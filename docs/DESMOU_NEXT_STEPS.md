@@ -94,3 +94,6 @@ T004: versioned private collections, tags, many-to-many favorite membership, per
 
 ## T005 continuation (26/11/2026)
 T003 certified at d0b6d59e4539b2fff09514315078f1d72174eacb (45842218867 and 45842218904); T004 certified at 3afaf4016a91e06d5b21c01e9421f09f9fa6a6ad (45843242820). T005 candidate scope, evidence and limitations: DESMOU_T005_SYNC.md. Verify exact final HEAD, full foundation CI and actual public-sync live workflow before T006-A. No main merge. T006-A remains the exam-first shell/planner and configurable docking per S004-S007, not Mobile Lite, calendar or Forum implementation; use cache availability and preserve private references. T006-B/C/D remain separate acceptance gates.
+
+## T006-A internal A1 checkpoint (26/11/2026)
+T005 exact parent and both CI runs reverified. A1 candidate on lab-desmou-0.6.0-shell: exam-first cache browser, two dock groups and original home visual. See DESMOU_T006_A.md for implemented scope, test evidence, open gates and A2-A4 continuation on this same branch. Confirm A1 exact HEAD and CI before further integration. T006-A is not complete; package version stays 0.5.0. No T006-B/C/D, Mobile Lite, calendar, Forum, deployment or main merge.

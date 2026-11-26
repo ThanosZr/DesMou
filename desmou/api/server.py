@@ -3,11 +3,13 @@ import hmac
 import json
 import re
 import secrets
+import sqlite3
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from desmou import __version__
+from desmou.api.workspace import read_catalogue
 from desmou.sync import public_handlers, valid_path
 from desmou.workers.scheduler import Busy, Scheduler, demo
 
@@ -21,6 +23,8 @@ class Server(ThreadingHTTPServer):
     allow_reuse_address = False
 
     def __init__(self, workspace_root=None):
+        self.workspace_root = workspace_root
+        self.catalogue_slot = threading.BoundedSemaphore(1)
         self.slots = threading.BoundedSemaphore(8)
         self.secret = secrets.token_urlsafe(32)
         self.ready, self.stop = threading.Event(), threading.Event()
@@ -101,6 +105,18 @@ class Handler(BaseHTTPRequestHandler):
             return self.deny()
         if self.path == '/api/status':
             return self.reply(200, {'version': __version__, 'offline': True})
+        if self.path == '/api/catalogue':
+            if not self.server.catalogue_slot.acquire(blocking=False):
+                return self.deny(429)
+            try:
+                raw = json.dumps(read_catalogue(self.server.workspace_root), ensure_ascii=False).encode('utf-8')
+                if len(raw) > 8 * 1024 * 1024:
+                    return self.deny(413)
+                return self.reply(200, raw)
+            except (OSError, ValueError, KeyError, StopIteration, sqlite3.Error):
+                return self.deny(503)
+            finally:
+                self.server.catalogue_slot.release()
         if self.path.startswith('/api/jobs/'):
             try:
                 return self.reply(200, self.server.scheduler.status(self.path[10:]))

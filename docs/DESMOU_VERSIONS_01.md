@@ -60,3 +60,6 @@ S007 extension (USER): simultaneous problem/solution views, categorized favorite
 
 ## DESMOU-T004 certification / T005 candidate · 26/11/2026
 T004 HEAD 3afaf4016a91e06d5b21c01e9421f09f9fa6a6ad, tree f6721f707c7ebec0f66c9db5a696f74212abd707, foundation CI 45843242820 4/4 reverified. T005 v0.5.0 on lab-desmou-0.5.0-sync; 19/19 targeted local tests, compileall, actual outbound checker, exact tested code blob comparison. Full foundation and live public runtime CI pending final HEAD. Scope, evidence and blockers in DESMOU_T005_SYNC.md. No main or upstream writes, no GUI/Mobile Lite/Forum/Calendar.
+
+## DESMOU-T006-A internal A1 candidate · 26/11/2026
+Branch lab-desmou-0.6.0-shell; certified parent 1011401012caa2c6712727caffab462d59cf0011, Foundation CI 45845508322 and live sync CI 45845508313. Partial checkpoint, no version bump or certification claim. See DESMOU_T006_A.md for actual scope, tests, limitations and A2-A4 gates. No main or upstream changes. Exact new HEAD and CI in handoff.

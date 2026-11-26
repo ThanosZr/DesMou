@@ -57,3 +57,6 @@ OPT-025 (T006-A/T007/T012, OPEN): multi-document viewer cache and lifecycle; 1/4
 
 ## T005 review candidates
 OPT-005/027/028: see DESMOU_T005_SYNC.md for concrete transport, cache, scheduler commit and catalogue reconstruction symbols, workload, metrics and invariants. OPEN, suggested Opus/Fable; no measured performance change.
+
+## T006-A internal A1 review
+See DESMOU_T006_A.md for concrete OPT-006/023/025/028 file/symbol, workload, metric and invariants. Opus/Fable review candidates only; no startup, memory or latency claims because browser acceptance is blocked locally. Fix correctness/security issues before optimization.
