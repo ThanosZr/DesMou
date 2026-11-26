@@ -26,6 +26,15 @@ class JobContext:
                 j['progress'] = max(j['progress'], min(100, int(progress)))
                 j['seq'] += 1
 
+    def commit(self, action):
+        """Last, short transactional commit; cancellation wins until this boundary."""
+        with self._scheduler.cv:
+            self.checkpoint()
+            if self._job.get('sealed'):
+                raise RuntimeError('job already committed')
+            action()
+            self._job['sealed'] = True
+
     def wait(self, seconds):
         self._job['event'].wait(seconds)
         self.checkpoint()
@@ -90,7 +99,7 @@ class Scheduler:
             j['progress'] = 100
 
     def _request_stop(self, j, reason):
-        if j['state'] in TERMINAL or j['reason']:
+        if j['state'] in TERMINAL or j['reason'] or j.get('sealed'):
             return
         j['reason'] = reason
         j['event'].set()

@@ -57,3 +57,6 @@ v0.3.0 candidate, exact original tree 9a88b261122069f6efc44de7db67252be9cc90e0, 
 S006 configurable workspace and S007 exam-first experience, problem-level progress/topic facets, Forum integration, student usefulness ratings and interactive sky visual documented in existing requirements/roadmap/architecture/testing/optimization. Logged-in external screenshots inspected visually; no screenshots, account identifiers or external code copied. No implementation of these later features, no public release or reference repo writes. T003 final gate remains pending; exact HEAD and CI are reported in handoff.
 
 S007 extension (USER): simultaneous problem/solution views, categorized favorites and recommendations based on selected courses and solution ratings; R46-R48 and D059, planned only. No GUI, storage or ranking runtime implemented in T003.
+
+## DESMOU-T004 certification / T005 candidate · 26/11/2026
+T004 HEAD 3afaf4016a91e06d5b21c01e9421f09f9fa6a6ad, tree f6721f707c7ebec0f66c9db5a696f74212abd707, foundation CI 45843242820 4/4 reverified. T005 v0.5.0 on lab-desmou-0.5.0-sync; 19/19 targeted local tests, compileall, actual outbound checker, exact tested code blob comparison. Full foundation and live public runtime CI pending final HEAD. Scope, evidence and blockers in DESMOU_T005_SYNC.md. No main or upstream writes, no GUI/Mobile Lite/Forum/Calendar.

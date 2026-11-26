@@ -1,7 +1,7 @@
 [project]
 name = "desmou"
-version = "0.4.0"
-description = "Open Engineering Workspace — private SQLite library"
+version = "0.5.0"
+description = "Open Engineering Workspace — public read and private library"
 requires-python = ">=3.11"
 dependencies = []
 

@@ -1,12 +1,14 @@
 """Loopback-only HTTP/JSON boundary; fixed bundled assets and no CORS."""
 import hmac
 import json
+import re
 import secrets
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from desmou import __version__
+from desmou.sync import public_handlers, valid_path
 from desmou.workers.scheduler import Busy, Scheduler, demo
 
 ASSETS = {'/': ('index.html', 'text/html; charset=utf-8'), '/app.js': ('app.js', 'text/javascript; charset=utf-8'),
@@ -18,11 +20,11 @@ class Server(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = False
 
-    def __init__(self):
+    def __init__(self, workspace_root=None):
         self.slots = threading.BoundedSemaphore(8)
         self.secret = secrets.token_urlsafe(32)
         self.ready, self.stop = threading.Event(), threading.Event()
-        self.scheduler = Scheduler({'demo': demo})
+        self.scheduler = Scheduler({'demo': demo, **public_handlers(workspace_root)})
         self.assets = {p: ((ROOT / name).read_bytes(), mime) for p, (name, mime) in ASSETS.items()}
         super().__init__(('127.0.0.1', 0), Handler)
         self.host = f'127.0.0.1:{self.server_port}'
@@ -129,6 +131,17 @@ class Handler(BaseHTTPRequestHandler):
                 if type(data['steps']) is not int or not 1 <= data['steps'] <= 200:
                     raise ValueError()
                 key = s.scheduler.submit('demo', 'foundation-demo', data['revision'], {'steps': data['steps']})
+                return self.reply(202, {'id': key})
+            if self.path == '/api/public-sync':
+                if set(data) != {'revision'}:
+                    raise ValueError()
+                key = s.scheduler.submit('public-sync', 'public-catalogue', data['revision'], {}, priority=2, timeout=60)
+                return self.reply(202, {'id': key})
+            if self.path == '/api/public-download':
+                if set(data) != {'snapshot', 'path'} or not isinstance(data['snapshot'], str) or not re.fullmatch('[0-9a-f]{64}', data['snapshot']):
+                    raise ValueError()
+                valid_path(data['path'])
+                key = s.scheduler.submit('public-download', 'public-download', 0, data, timeout=60)
                 return self.reply(202, {'id': key})
             if self.path.startswith('/api/jobs/') and self.path.endswith('/cancel') and not data:
                 return self.reply(200, s.scheduler.cancel(self.path[10:-7]))
