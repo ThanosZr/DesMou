@@ -1,0 +1,17 @@
+# T006-A2 — planner API and desktop panel candidate
+
+Parent internal A2 core checkpoint d9ce642107794be6a7788b2884ea5c07edb5024b, tree 8a8d18471b2fc00604e7aa2931fa3a3800d47699: foundation CI 45855560362 verified 4/4, 82 Python tests per environment, 78 files scanned without rejection, Chromium readiness on both Linux jobs. Following that push, the two new SQLite tests were also executed locally against reconstructed exact Library/records/portable blobs (all three hashes matched Git); 10/10 core tests passed. Main remains A1.
+
+## Candidate scope
+
+`desmou/api/planner.py` uses the last validated public cache and the existing private revisioned SQLite library. No network requests, auth provider, publication or second private database. `server.py` exposes only `/api/planner` through existing Host/Origin/session boundary, serialized request slot, bounded JSON bodies and responses, duplicate-key/unsafe-number rejection, explicit 409 conflicts, no request logging. Private data remain readable when public catalogue reconstruction fails. The API is lazily initialized only when requested.
+
+The bundled EL/EN planner is a dockable A1 tab: real course and exam observation selectors, period filter, personal overrides, conflict indicators, plans/tasks/notes, per-topic or selected source-artifact progress, collections/tags and favorites, search/filter, local recommendations without invented ratings. Forms use textContent and explicit writes with expected revision. Drafts remain in their tab when rerendered; closing with pending/changed forms prompts. No auto-publication, Mobile Lite, calendar or Forum.
+
+## Evidence and gates
+
+Local targeted 14 Python tests passed: 8 projection, 2 SQLite storage, 3 API service and 1 real loopback HTTP/SQLite restart/security. The selected base dependencies were reconstructed from Git and their blob SHAs matched (Library, records, portable, server, workspace, sync, scheduler, app.js/index/app.css, package version). Synthetic test inputs only; the runtime uses actual T005 catalogue objects. Node syntax checks passed for both GUI scripts and the existing A1 JS contract assertions passed. Direct clone remains unavailable due DNS; no full local suite claimed. Actual local Chromium headless readiness attempt timed out after 15 s, so interactive GUI acceptance, live source replay in this GUI and performance are not verified. The existing full CI must run at the exact checkpoint HEAD. The new planner candidate does not complete T006-A. Keep package at 0.5.0; A3/A4 and remaining real browser acceptance are open. No main or upstream changes.
+
+## Optimization supplement (OPEN)
+
+OPT-015/026/028: `PlannerAPI.read`, `load_source`, `plannerSchedule`, `plannerStudy`, `plannerFavorites`: current full private projection and public cache reconstruction on reload; profile 300/2k/20k catalogue entries and 100/1k/10k private records, p95 API and event-to-paint, peak RSS and retained DOM. Consider bounded immutable snapshot index, pagination, incremental keyed lists and source-evidence limit handling. Do not move private inputs into public workers or weaken revision checks. OPT-006/025: A1 `render` still recreates active panels; preserve mounted panel state and independent view IDs, benchmark 100 lifecycle cycles. Opus/Fable review; no speedup claimed. A3 must add validated named presets, drag/drop, focus restore and safe actual document preview. A4 must measure actual startup, responsiveness, memory and mixed-job lifecycle; readiness alone is insufficient.

@@ -10,11 +10,16 @@ from pathlib import Path
 
 from desmou import __version__
 from desmou.api.workspace import read_catalogue
+from desmou.api.planner import PlannerAPI
+from desmou.library import RevisionConflict
+from desmou.portable import pairs, reject
 from desmou.sync import public_handlers, valid_path
 from desmou.workers.scheduler import Busy, Scheduler, demo
 
 ASSETS = {'/': ('index.html', 'text/html; charset=utf-8'), '/app.js': ('app.js', 'text/javascript; charset=utf-8'),
-          '/app.css': ('app.css', 'text/css; charset=utf-8')}
+          '/app.css': ('app.css', 'text/css; charset=utf-8'),
+          '/planner.js': ('planner.js', 'text/javascript; charset=utf-8'),
+          '/planner.css': ('planner.css', 'text/css; charset=utf-8')}
 ROOT = Path(__file__).resolve().parents[2] / 'web'
 
 
@@ -25,6 +30,8 @@ class Server(ThreadingHTTPServer):
     def __init__(self, workspace_root=None):
         self.workspace_root = workspace_root
         self.catalogue_slot = threading.BoundedSemaphore(1)
+        self.planner_slot = threading.BoundedSemaphore(1)
+        self.planner = PlannerAPI(workspace_root)
         self.slots = threading.BoundedSemaphore(8)
         self.secret = secrets.token_urlsafe(32)
         self.ready, self.stop = threading.Event(), threading.Event()
@@ -105,6 +112,16 @@ class Handler(BaseHTTPRequestHandler):
             return self.deny()
         if self.path == '/api/status':
             return self.reply(200, {'version': __version__, 'offline': True})
+        if self.path == '/api/planner':
+            if not self.server.planner_slot.acquire(blocking=False):
+                return self.deny(429)
+            try:
+                raw = json.dumps(self.server.planner.read(), ensure_ascii=False).encode('utf-8')
+                return self.deny(413) if len(raw) > 8 * 1024 * 1024 else self.reply(200, raw)
+            except (OSError, ValueError, KeyError, StopIteration, sqlite3.Error):
+                return self.deny(503)
+            finally:
+                self.server.planner_slot.release()
         if self.path == '/api/catalogue':
             if not self.server.catalogue_slot.acquire(blocking=False):
                 return self.deny(429)
@@ -128,14 +145,30 @@ class Handler(BaseHTTPRequestHandler):
         if not self.allowed(api=True, post=True):
             return self.deny()
         length = self.one('Content-Length')
+        private_request = self.path == '/api/planner'
+        limit = 1048576 if private_request else 16384
         if (self.headers.get_all('Transfer-Encoding') or not length or not length.isascii() or not length.isdecimal()
-                or len(length) > 5 or int(length) > 16384 or self.one('Content-Type') != 'application/json'):
+                or len(length) > len(str(limit)) or int(length) > limit or self.one('Content-Type') != 'application/json'):
             return self.deny(400)
         try:
-            data = json.loads(self.rfile.read(int(length)))
+            raw = self.rfile.read(int(length))
+            if len(raw) != int(length):
+                raise ValueError()
+            data = json.loads(raw, object_pairs_hook=pairs, parse_float=reject, parse_constant=reject) if private_request else json.loads(raw)
             if not isinstance(data, dict):
                 raise ValueError()
             s = self.server
+            if private_request:
+                if not s.planner_slot.acquire(blocking=False):
+                    return self.deny(429)
+                try:
+                    return self.reply(200, s.planner.write(data))
+                except RevisionConflict:
+                    return self.deny(409)
+                except (OSError, sqlite3.Error, StopIteration):
+                    return self.deny(503)
+                finally:
+                    s.planner_slot.release()
             if self.path == '/api/ready' and not data:
                 s.ready.set()
                 return self.reply(200, {'ready': True})
