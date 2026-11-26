@@ -1,0 +1,24 @@
+name: DesMou pinned catalogue replay
+on:
+  push:
+    branches: ['lab-desmou-0.3.0-catalogue']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Privacy gate
+        run: python tools/privacy_check.py --tracked
+      - name: Pinned public source adapter replay
+        run: python -m tools.replay_catalogue
