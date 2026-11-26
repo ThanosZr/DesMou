@@ -1,0 +1,174 @@
+"""Actual Chromium docking acceptance and measured lifecycle baseline (Linux CI)."""
+import json
+import platform
+import statistics
+import subprocess
+import threading
+import time
+from urllib.parse import urlsplit
+
+
+def distribution(values):
+    ordered = sorted(values)
+    return {'samples': len(ordered), 'p50_ms': round(statistics.median(ordered), 2),
+            'p95_ms': round(ordered[(95 * len(ordered) + 99) // 100 - 1], 2)}
+
+
+class BrowserRSS:
+    """Sample aggregate Chromium descendant RSS; shared pages can be counted twice."""
+    def __init__(self):
+        self.stop = threading.Event()
+        self.values = []
+        self.thread = threading.Thread(target=self.sample, daemon=True)
+
+    def sample(self):
+        import os
+        root = os.getpid()
+        while not self.stop.is_set():
+            try:
+                rows = [line.split(maxsplit=3) for line in subprocess.check_output(
+                    ['ps', '-eo', 'pid=,ppid=,rss=,comm='], text=True).splitlines()]
+                descendants = {root}
+                while True:
+                    updated = descendants | {int(pid) for pid, ppid, rss, name in rows if int(ppid) in descendants}
+                    if updated == descendants:
+                        break
+                    descendants = updated
+                self.values.append(sum(int(rss) for pid, _, rss, name in rows
+                                       if int(pid) in descendants and ('chrome' in name or 'chromium' in name or 'headless_shell' in name)))
+            except (OSError, ValueError, subprocess.SubprocessError):
+                pass
+            self.stop.wait(.1)
+
+    def __enter__(self):
+        self.thread.start()
+        return self
+
+    def __exit__(self, *args):
+        self.stop.set()
+        self.thread.join()
+
+
+def assert_clean(page):
+    page.wait_for_function('!dockDirty && !dockWriting', timeout=15000)
+
+
+def state(page):
+    return page.evaluate('dockSnapshot()')
+
+
+def confirm_click(page, selector):
+    page.once('dialog', lambda dialog: dialog.accept())
+    page.locator(selector).click()
+
+
+def lifecycle(page, course_index):
+    cdp = page.context.new_cdp_session(page)
+    try:
+        cdp.send('HeapProfiler.collectGarbage')
+        heap_before = cdp.send('Runtime.getHeapUsage')['usedSize']
+        dom_before = cdp.send('Memory.getDOMCounters')
+        with BrowserRSS() as rss:
+            samples = page.evaluate('''async (index) => {
+                const results=[], longTasks=[];
+                const observer=new PerformanceObserver(list=>longTasks.push(...list.getEntries().map(e=>e.duration)));
+                observer.observe({entryTypes:['longtask']});
+                const paint=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+                for(let i=0;i<100;i++){
+                    const t=performance.now();
+                    document.querySelectorAll('#courses button')[index].click();
+                    await paint();results.push(performance.now()-t);
+                    document.querySelector('#left [data-dock-action="close"]').click();
+                    await paint();
+                }
+                observer.disconnect();return {results,longTasks};
+            }''', course_index)
+        assert_clean(page)
+        cdp.send('HeapProfiler.collectGarbage')
+        heap_after = cdp.send('Runtime.getHeapUsage')['usedSize']
+        dom_after = cdp.send('Memory.getDOMCounters')
+        return {'course_open_to_double_raf': distribution(samples['results']),
+                'cycles': 100, 'long_tasks': len(samples['longTasks']),
+                'js_heap_before_bytes': heap_before, 'js_heap_after_bytes': heap_after,
+                'dom_before': dom_before, 'dom_after': dom_after,
+                'sampled_chromium_peak_aggregate_rss_kib': max(rss.values, default=None)}
+    finally:
+        cdp.detach()
+
+
+def run_docking(browser, server, expected=None):
+    from playwright.sync_api import expect
+    context = browser.new_context(viewport={'width': 1440, 'height': 900}, service_workers='block')
+    page = context.new_page()
+    page.set_default_timeout(15000)
+    errors, foreign = [], []
+    origin = urlsplit(server.origin)
+    page.on('pageerror', lambda _: errors.append(True))
+    page.on('request', lambda req: foreign.append(True) if urlsplit(req.url).netloc != origin.netloc else None)
+    try:
+        page.goto(server.origin + '/#' + server.secret + ':en')
+        expect(page.locator('#state')).to_have_text('Local cache loaded')
+        page.locator('#view-menu summary').click()
+        if expected is not None:
+            assert state(page) == expected, 'persisted layout differs after restart'
+            expect(page.locator('#layout-presets option').filter(has_text='Synthetic study layout')).to_have_count(1)
+            assert not errors and not foreign
+            return {'restart': 'passed'}
+        page.wait_for_function('!dockTabs().some(t=>t.planner?.pending)')
+        confirm_click(page, '#reset-layout')
+        assert_clean(page)
+        page.locator('#view-menu summary').click()
+        expect(page.locator('#left [data-view]')).to_have_count(1)
+        index = page.evaluate('data.courses.findIndex(c=>data.exams.some(e=>e.course_id===c.id))')
+        assert index >= 0
+        bench = lifecycle(page, index)
+        expect(page.locator('#left [data-view]')).to_have_count(1)
+        page.locator('#courses button').nth(index).click()
+        year = page.locator('#left select').first
+        year.select_option(index=1)
+        selected_year = year.input_value()
+        first = state(page)['groups'][0]['active']
+        page.locator('#courses button').nth(index).click()
+        second = state(page)['groups'][0]['active']
+        assert first != second
+        page.locator('#left [data-dock-action="move"]').click()
+        expect(page.locator('#right [data-view]')).to_have_count(1)
+        page.locator(f'#left [data-view="{first}"]').drag_to(page.locator(f'#right [data-view="{second}"]'))
+        expect(page.locator('#right [data-view]')).to_have_count(2)
+        page.locator(f'#right [data-view="{second}"]').drag_to(page.locator('#left [data-view]').first)
+        expect(page.locator('#left [data-view]')).to_have_count(2)
+        page.locator('#right [data-dock-action="max"]').click()
+        expect(page.locator('#left')).to_be_hidden()
+        page.locator('#right [data-dock-action="max"]').click()
+        expect(page.locator('#left')).to_be_visible()
+        page.locator('#split').focus()
+        page.locator('#split').press('End')
+        page.locator('#view-menu summary').click()
+        page.locator('#toggle-sidebar').click()
+        expect(page.locator('aside')).to_be_hidden()
+        page.keyboard.press('Control+k')
+        expect(page.locator('aside')).to_be_visible()
+        page.locator('#toggle-planner').click()
+        page.locator('#toggle-planner').click()
+        assert any(v['kind']=='planner' and not v['visible'] for v in state(page)['views'])
+        page.locator('#layout-name').fill('Synthetic study layout')
+        assert_clean(page)
+        page.locator('#save-layout').click()
+        expect(page.locator('#layout-presets option').filter(has_text='Synthetic study layout')).to_have_count(1)
+        saved = state(page)
+        views = {v['id']:v for v in saved['views']}
+        assert views[first]['year'] == selected_year and views[second]['year'] == ''
+        assert saved['split'] == 75
+        page.wait_for_function('!dockTabs().some(t=>t.planner?.pending)')
+        confirm_click(page, '#reset-layout')
+        assert_clean(page)
+        expect(page.locator('#left [data-view]')).to_have_count(1)
+        page.locator('#layout-presets').select_option(label='Synthetic study layout')
+        confirm_click(page, '#load-layout')
+        assert_clean(page)
+        assert state(page) == saved, 'preset restore differs'
+        assert not errors and not foreign, 'browser errors or non-local requests'
+        return {'layout': saved, 'benchmark': bench, 'browser': browser.version,
+                'platform': platform.platform(), 'machine': platform.machine()}
+    finally:
+        context.close()

@@ -2,7 +2,8 @@
 // Synthetic DOM contract test, not browser or end-to-end acceptance.
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
 const source=fs.readFileSync(path.join(__dirname,'../web/app.js'),'utf8');
-const context=vm.createContext({location:{hash:'#synthetic:el',pathname:'/'},history:{replaceState(){}},document:{},console});
+const context=vm.createContext({location:{hash:'#synthetic:el',pathname:'/'},history:{replaceState(){}},document:{getElementById:id=>id==='split'?{value:'50'}:null},console});
+vm.runInContext(fs.readFileSync(path.join(__dirname,'../web/docking.js'),'utf8'),context);
 vm.runInContext(source.slice(0,source.indexOf("document.addEventListener('keydown'")),context);
 const run=code=>vm.runInContext(code,context);
 assert.equal(run("norm('Συνθέσεις')"),'συνθεσεισ');
@@ -12,4 +13,10 @@ run("render=()=>{};open('home');open('course','synthetic');open('course','synthe
 assert.equal(run('groups[0].tabs.length'),3);
 assert.equal(run('groups[0].tabs[1].id!==groups[0].tabs[2].id'),true);
 run("groups[0].tabs[1].year='2026'");assert.equal(run('groups[0].tabs[2].year'),'');
-console.log('6 workspace JS contract assertions passed');
+run("dockMove(groups[0].tabs[1].id,1)");assert.equal(run('groups[1].tabs.length'),1);
+assert.equal(run('groups[1].tabs[0].year'),'2026');
+assert.equal(run('dockSnapshot().groups[1].active===groups[1].tabs[0].id'),true);
+run("open('planner');dockToggle('planner');");assert.equal(run("dockTabs().find(t=>t.kind==='planner').visible"),false);
+run("dockToggle('planner')");assert.equal(run("dockTabs().find(t=>t.kind==='planner').visible"),true);
+assert.equal(run('dockSnapshot().views.length'),4);
+console.log('12 workspace JS contract assertions passed');

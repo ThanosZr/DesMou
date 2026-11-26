@@ -20,7 +20,9 @@ from desmou.workers.scheduler import Busy, Scheduler, demo
 ASSETS = {'/': ('index.html', 'text/html; charset=utf-8'), '/app.js': ('app.js', 'text/javascript; charset=utf-8'),
           '/app.css': ('app.css', 'text/css; charset=utf-8'),
           '/planner.js': ('planner.js', 'text/javascript; charset=utf-8'),
-          '/planner.css': ('planner.css', 'text/css; charset=utf-8')}
+          '/planner.css': ('planner.css', 'text/css; charset=utf-8'),
+          '/docking.js': ('docking.js', 'text/javascript; charset=utf-8'),
+          '/docking.css': ('docking.css', 'text/css; charset=utf-8')}
 ROOT = Path(__file__).resolve().parents[2] / 'web'
 
 

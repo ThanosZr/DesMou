@@ -1,0 +1,15 @@
+/* Desktop workspace controls; no global theme or external assets. */
+.layout.sidebar-hidden{grid-template-columns:minmax(0,1fr)}
+#view-menu{position:relative;flex:none}
+#view-menu summary{cursor:pointer;background:#fff;border:1px solid var(--line);border-radius:5px;padding:.45rem .75rem;font-weight:600;list-style:none}
+#view-menu summary::after{content:' ▾';color:#50718d}
+#view-menu summary:focus-visible{outline:3px solid #2888c7;outline-offset:2px}
+.view-menu-body{position:absolute;right:0;top:calc(100% + 5px);width:min(330px,85vw);z-index:5;display:grid;gap:6px;padding:12px;border:1px solid var(--line);border-radius:10px;background:#f7fafc;box-shadow:0 8px 24px #17344d26}
+.view-menu-body strong{font-size:.9rem;margin-bottom:3px}.view-menu-body label{font-weight:600;margin-top:6px}.view-menu-body input,.view-menu-body select{width:100%;min-width:0}.view-menu-body button{text-align:left}.view-menu-actions{display:grid;grid-template-columns:1fr 1fr;gap:5px}.view-menu-actions button{white-space:normal}
+#dock-status{flex:0 1 auto;color:#536d81;font-size:.76rem;max-width:26rem}
+#docks.dragging{grid-template-columns:minmax(0,var(--split)) minmax(0,1fr)}
+#docks.dragging section{border:2px dashed #4d93c9;background:#f7fafc}
+.tabs button[draggable=true]{cursor:grab}.tabs button[draggable=true]:active{cursor:grabbing}
+.dock-actions{background:#f8fafc;border-top:1px solid var(--line);padding:4px 6px}
+.dock-actions button{font-size:.8rem;padding:.3rem .55rem}
+@media(max-width:720px){#docks.dragging{grid-template-columns:1fr}.view-menu-body{left:0;right:auto}}

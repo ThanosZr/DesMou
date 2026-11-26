@@ -101,14 +101,23 @@ def run_session(browser, server, first):
 
 def main():
     from playwright.sync_api import sync_playwright
+    from tools.docking_e2e import run_docking
     with tempfile.TemporaryDirectory(prefix='desmou-e2e-') as root, sync_playwright() as playwright:
+        start = time.perf_counter()
         browser = playwright.chromium.launch(headless=True)
+        launch_ms = (time.perf_counter() - start) * 1000
         try:
             with running_server(root) as server:
                 first = run_session(browser, server, True)
             with running_server(root) as server:
                 second = run_session(browser, server, False)
-            print(json.dumps({'a2_live_browser': 'passed', 'first': first, 'restart': second}))
+            print(json.dumps({'a2_live_browser': 'passed', 'first': first, 'restart': second, 'headless_launch_ms': round(launch_ms, 2)}))
+            with running_server(root) as server:
+                docking = run_docking(browser, server)
+            layout = docking.pop('layout')  # never print private layout metadata
+            with running_server(root) as server:
+                restart = run_docking(browser, server, layout)
+            print(json.dumps({'a3_docking_browser': 'passed', 'restart': restart, **docking}))
         finally:
             browser.close()
 
