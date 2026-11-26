@@ -11,6 +11,7 @@ from pathlib import Path
 from desmou import __version__
 from desmou.api.workspace import read_catalogue
 from desmou.api.planner import PlannerAPI
+from desmou.api.layout import LayoutAPI
 from desmou.library import RevisionConflict
 from desmou.portable import pairs, reject
 from desmou.sync import public_handlers, valid_path
@@ -32,6 +33,8 @@ class Server(ThreadingHTTPServer):
         self.catalogue_slot = threading.BoundedSemaphore(1)
         self.planner_slot = threading.BoundedSemaphore(1)
         self.planner = PlannerAPI(workspace_root)
+        self.layout_slot = threading.BoundedSemaphore(1)
+        self.layout = LayoutAPI(workspace_root)
         self.slots = threading.BoundedSemaphore(8)
         self.secret = secrets.token_urlsafe(32)
         self.ready, self.stop = threading.Event(), threading.Event()
@@ -112,6 +115,16 @@ class Handler(BaseHTTPRequestHandler):
             return self.deny()
         if self.path == '/api/status':
             return self.reply(200, {'version': __version__, 'offline': True})
+        if self.path == '/api/layout':
+            if not self.server.layout_slot.acquire(blocking=False):
+                return self.deny(429)
+            try:
+                raw = json.dumps(self.server.layout.read(), ensure_ascii=False).encode('utf-8')
+                return self.deny(413) if len(raw) > 8 * 1024 * 1024 else self.reply(200, raw)
+            except (OSError, ValueError, sqlite3.Error):
+                return self.deny(503)
+            finally:
+                self.server.layout_slot.release()
         if self.path == '/api/planner':
             if not self.server.planner_slot.acquire(blocking=False):
                 return self.deny(429)
@@ -145,7 +158,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self.allowed(api=True, post=True):
             return self.deny()
         length = self.one('Content-Length')
-        private_request = self.path == '/api/planner'
+        private_request = self.path in ('/api/planner', '/api/layout')
         limit = 1048576 if private_request else 16384
         if (self.headers.get_all('Transfer-Encoding') or not length or not length.isascii() or not length.isdecimal()
                 or len(length) > len(str(limit)) or int(length) > limit or self.one('Content-Type') != 'application/json'):
@@ -158,6 +171,17 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(data, dict):
                 raise ValueError()
             s = self.server
+            if self.path == '/api/layout':
+                if not s.layout_slot.acquire(blocking=False):
+                    return self.deny(429)
+                try:
+                    return self.reply(200, s.layout.write(data))
+                except RevisionConflict:
+                    return self.deny(409)
+                except (OSError, sqlite3.Error):
+                    return self.deny(503)
+                finally:
+                    s.layout_slot.release()
             if private_request:
                 if not s.planner_slot.acquire(blocking=False):
                     return self.deny(429)

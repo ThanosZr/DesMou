@@ -1,6 +1,7 @@
 """Bounded, private-only record contracts. No publication schema."""
 import json
 from desmou import portable as p
+from desmou.core.docking import validate as validate_docking
 
 FIELDS = {
     'course': 'title selected identity_status sources',
@@ -72,7 +73,11 @@ def encode(kind, entity_id, value):
     ident(entity_id)
     p.require(kind in FIELDS)
     p.walk(value)
-    p.object_fields(value, FIELDS[kind].split())
+    desktop_layout = kind == 'layout' and type(value) is dict and value.get('schema_version') == 2
+    if desktop_layout:
+        validate_docking(value)
+    else:
+        p.object_fields(value, FIELDS[kind].split())
     v = value
     if kind == 'course':
         text(v['title']); boolean(v['selected']); source_list(v['sources'], True)
@@ -109,7 +114,8 @@ def encode(kind, entity_id, value):
         ident(v['item_id']); optional_id(v['pinned_revision']); text(v['label']); source_list(v['sources'])
         identifiers(v['collection_ids']); identifiers(v['tag_ids'])
     elif kind == 'layout':
-        layout(v)
+        if not desktop_layout:
+            layout(v)
     elif kind == 'preferences':
         p.require(type(v['schema_version']) is int and v['schema_version'] == 1 and v['language'] in ('el', 'en') and v['theme'] in ('system', 'light', 'dark', 'sky'))
         for key in ('reduced_motion', 'ambient_motion', 'recommendations_enabled', 'use_ratings'):
