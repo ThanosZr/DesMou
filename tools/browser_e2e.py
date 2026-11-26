@@ -102,6 +102,7 @@ def run_session(browser, server, first):
 def main():
     from playwright.sync_api import sync_playwright
     from tools.docking_e2e import run_docking
+    from tools.pdf_e2e import run_pdf, seed_pdf
     with tempfile.TemporaryDirectory(prefix='desmou-e2e-') as root, sync_playwright() as playwright:
         start = time.perf_counter()
         browser = playwright.chromium.launch(headless=True)
@@ -118,6 +119,13 @@ def main():
             with running_server(root) as server:
                 restart = run_docking(browser, server, layout)
             print(json.dumps({'a3_docking_browser': 'passed', 'restart': restart, **docking}))
+            refs = seed_pdf(root)
+            with running_server(root) as server:
+                preview = run_pdf(browser, server, refs)
+            layout = preview.pop('layout')
+            with running_server(root) as server:
+                restart = run_pdf(browser, server, refs, layout)
+            print(json.dumps({'a3_pdf_browser': 'passed', 'restart': restart, **preview}))
         finally:
             browser.close()
 

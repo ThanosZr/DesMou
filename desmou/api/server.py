@@ -12,6 +12,7 @@ from desmou import __version__
 from desmou.api.workspace import read_catalogue
 from desmou.api.planner import PlannerAPI
 from desmou.api.layout import LayoutAPI
+from desmou.api.pdf_http import serve_pdf
 from desmou.library import RevisionConflict
 from desmou.portable import pairs, reject
 from desmou.sync import public_handlers, valid_path
@@ -22,7 +23,9 @@ ASSETS = {'/': ('index.html', 'text/html; charset=utf-8'), '/app.js': ('app.js',
           '/planner.js': ('planner.js', 'text/javascript; charset=utf-8'),
           '/planner.css': ('planner.css', 'text/css; charset=utf-8'),
           '/docking.js': ('docking.js', 'text/javascript; charset=utf-8'),
-          '/docking.css': ('docking.css', 'text/css; charset=utf-8')}
+          '/docking.css': ('docking.css', 'text/css; charset=utf-8'),
+          '/pdf-viewer.js': ('pdf_viewer.js', 'text/javascript; charset=utf-8'),
+          '/pdf-viewer.css': ('pdf_viewer.css', 'text/css; charset=utf-8')}
 ROOT = Path(__file__).resolve().parents[2] / 'web'
 
 
@@ -37,6 +40,7 @@ class Server(ThreadingHTTPServer):
         self.planner = PlannerAPI(workspace_root)
         self.layout_slot = threading.BoundedSemaphore(1)
         self.layout = LayoutAPI(workspace_root)
+        self.pdf_slot = threading.BoundedSemaphore(2)
         self.slots = threading.BoundedSemaphore(8)
         self.secret = secrets.token_urlsafe(32)
         self.ready, self.stop = threading.Event(), threading.Event()
@@ -79,15 +83,18 @@ class Handler(BaseHTTPRequestHandler):
         values = self.headers.get_all(name, [])
         return values[0] if len(values) == 1 else None
 
-    def reply(self, status, data, mime='application/json; charset=utf-8'):
+    def reply(self, status, data, mime='application/json; charset=utf-8', pdf_meta=None):
         if not isinstance(data, bytes):
             data = json.dumps(data, ensure_ascii=False).encode('utf-8')
         self.send_response(status)
         for k, v in {'Content-Type': mime, 'Content-Length': str(len(data)), 'Cache-Control': 'no-store',
-                     'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+                     'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
                      'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer',
                      'X-Frame-Options': 'DENY', 'Cross-Origin-Resource-Policy': 'same-origin', 'Connection': 'close'}.items():
             self.send_header(k, v)
+        if pdf_meta is not None:
+            self.send_header('X-DesMou-Page', str(pdf_meta[0]))
+            self.send_header('X-DesMou-Pages', str(pdf_meta[1]))
         self.end_headers()
         self.wfile.write(data)
 
@@ -169,10 +176,12 @@ class Handler(BaseHTTPRequestHandler):
             raw = self.rfile.read(int(length))
             if len(raw) != int(length):
                 raise ValueError()
-            data = json.loads(raw, object_pairs_hook=pairs, parse_float=reject, parse_constant=reject) if private_request else json.loads(raw)
+            data = json.loads(raw, object_pairs_hook=pairs, parse_float=reject, parse_constant=reject) if private_request or self.path == '/api/pdf-preview' else json.loads(raw)
             if not isinstance(data, dict):
                 raise ValueError()
             s = self.server
+            if self.path == '/api/pdf-preview':
+                return serve_pdf(self, data)
             if self.path == '/api/layout':
                 if not s.layout_slot.acquire(blocking=False):
                     return self.deny(429)

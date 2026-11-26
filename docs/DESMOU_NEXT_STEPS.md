@@ -97,3 +97,7 @@ T003 certified at d0b6d59e4539b2fff09514315078f1d72174eacb (45842218867 and 4584
 
 ## T006-A internal A1 checkpoint (26/11/2026)
 T005 exact parent and both CI runs reverified. A1 candidate on lab-desmou-0.6.0-shell: exam-first cache browser, two dock groups and original home visual. See DESMOU_T006_A.md for implemented scope, test evidence, open gates and A2-A4 continuation on this same branch. Confirm A1 exact HEAD and CI before further integration. T006-A is not complete; package version stays 0.5.0. No T006-B/C/D, Mobile Lite, calendar, Forum, deployment or main merge.
+
+
+## T006-A3 PDF viewer integration candidate (active)
+See DESMOU_T006_A3_VIEWER.md and DESMOU_T006_A3_PDF_CORE.md. Linux isolated cached PDF renderer and dock controls are candidate scope; full exact-HEAD CI and A4 evidence pending. Version remains 0.5.0. Preserve S004-S007 and all excluded tasks.

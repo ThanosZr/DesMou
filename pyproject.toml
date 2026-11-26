@@ -5,5 +5,8 @@ description = "Open Engineering Workspace — public read and private library"
 requires-python = ">=3.11"
 dependencies = []
 
+[project.optional-dependencies]
+pdf = ["pypdfium2==5.8.0", "Pillow==12.3.0"]
+
 [tool.setuptools.packages.find]
 include = ["desmou*"]

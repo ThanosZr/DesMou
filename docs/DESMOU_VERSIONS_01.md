@@ -63,3 +63,7 @@ T004 HEAD 3afaf4016a91e06d5b21c01e9421f09f9fa6a6ad, tree f6721f707c7ebec0f66c9db
 
 ## DESMOU-T006-A internal A1 candidate · 26/11/2026
 Branch lab-desmou-0.6.0-shell; certified parent 1011401012caa2c6712727caffab462d59cf0011, Foundation CI 45845508322 and live sync CI 45845508313. Partial checkpoint, no version bump or certification claim. See DESMOU_T006_A.md for actual scope, tests, limitations and A2-A4 gates. No main or upstream changes. Exact new HEAD and CI in handoff.
+
+
+## T006-A3 PDF viewer integration candidate
+See DESMOU_T006_A3_VIEWER.md. Actual local targeted tests and privacy evidence; full new HEAD certification and real browser benchmarks pending. Package remains 0.5.0; no main/upstream writes.

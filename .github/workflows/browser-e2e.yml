@@ -22,7 +22,11 @@ jobs:
         run: python tools/privacy_check.py --tracked
       - name: Install browser test dependencies
         run: |
-          python -m pip install playwright==1.51.0
+          python -m pip install playwright==1.51.0 pypdfium2==5.8.0 Pillow==12.3.0
           python -m playwright install --with-deps chromium
+      - name: Actual sandboxed raster tests
+        run: python -m unittest discover -s tests -p test_pdf_preview.py -v
       - name: Actual public-source and private planner browser acceptance
         run: python -m tools.browser_e2e
+      - name: Actual app window startup benchmark
+        run: xvfb-run -a python -m tools.startup_benchmark

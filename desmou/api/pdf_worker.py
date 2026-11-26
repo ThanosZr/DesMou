@@ -41,6 +41,7 @@ def main():
     resource.setrlimit(resource.RLIMIT_AS, (768 * 1024 * 1024,) * 2)
     resource.setrlimit(resource.RLIMIT_CPU, (8, 8))
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+    resource.setrlimit(resource.RLIMIT_FSIZE, (32 * 1024 * 1024 + 8,) * 2)
     import pypdfium2 as pdf
     from PIL import Image, PngImagePlugin
     Image.init()

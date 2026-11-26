@@ -60,3 +60,7 @@ OPT-005/027/028: see DESMOU_T005_SYNC.md for concrete transport, cache, schedule
 
 ## T006-A internal A1 review
 See DESMOU_T006_A.md for concrete OPT-006/023/025/028 file/symbol, workload, metric and invariants. Opus/Fable review candidates only; no startup, memory or latency claims because browser acceptance is blocked locally. Fix correctness/security issues before optimization.
+
+
+## T006-A3 PDF viewer concrete optimization candidates
+See DESMOU_T006_A3_PDF_CORE.md and DESMOU_T006_A3_VIEWER.md for measured raster baseline, OPT-025 actual symbols, workload, invariants and Opus/Fable review. No measured speedup or release claim.

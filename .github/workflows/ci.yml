@@ -32,6 +32,8 @@ jobs:
         run: |
           node --check web/app.js
           node --check web/portable-v1.js
+          node --check web/pdf_viewer.js
+          node tests/test_pdf_js.js
       - name: Portable contract parity fixtures
         run: node tests/test_portable_js.js
       - name: Unit and real loopback tests

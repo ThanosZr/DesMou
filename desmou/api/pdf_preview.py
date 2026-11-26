@@ -5,6 +5,7 @@ import re
 import struct
 import subprocess
 import sys
+import tempfile
 
 MAX_PDF = 32 * 1024 * 1024
 MAX_PNG = 32 * 1024 * 1024
@@ -45,13 +46,17 @@ def render(data, page, zoom):
     worker = Path(__file__).with_name('pdf_worker.py')
     env = {k: os.environ[k] for k in ('SYSTEMROOT', 'WINDIR', 'LANG', 'LC_ALL') if k in os.environ}
     env['PYTHONUTF8'] = '1'
+    # A regular, anonymous temporary file plus child RLIMIT_FSIZE bounds output
+    # even if a faulty native parser writes arbitrary bytes to stdout.
     try:
-        result = subprocess.run([sys.executable, '-I', str(worker), str(page), str(zoom)],
-                                input=data, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                                timeout=12, env=env, check=False)
+        with tempfile.TemporaryFile() as output:
+            result = subprocess.run([sys.executable, '-I', str(worker), str(page), str(zoom)],
+                                    input=data, stdout=output, stderr=subprocess.DEVNULL,
+                                    timeout=12, env=env, check=False)
+            output.seek(0)
+            out = output.read(MAX_PNG + 9)
     except subprocess.TimeoutExpired:
         raise OSError('PDF renderer timed out') from None
-    out = result.stdout
     if result.returncode or not 16 <= len(out) <= MAX_PNG + 8 or out[8:16] != PNG:
         raise OSError('PDF renderer unavailable or rejected document')
     count, actual = struct.unpack('>II', out[:8])
