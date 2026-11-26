@@ -1,6 +1,8 @@
 """Explicit read-only replay of T003 pinned public sources; no data persisted."""
 import hashlib
 import json
+import subprocess
+from tempfile import TemporaryDirectory
 from collections import Counter
 from urllib.request import Request, urlopen
 
@@ -61,7 +63,23 @@ def replay(tree, flow, atlas):
 
 
 def main():
-    tree = json.loads(read(f'https://api.github.com/repos/{MPLAS}/git/trees/{MPLAS_TREE}?recursive=1'))
+    # Developer-only CI transport. A partial fetch avoids API rate limits and
+    # does not check out or execute upstream files. No Git runtime dependency.
+    with TemporaryDirectory() as directory:
+        def git(*args):
+            return subprocess.check_output(['git', '-C', directory, *args], timeout=60)
+        git('init', '-q')
+        git('fetch', '--quiet', '--depth=1', '--filter=blob:none', '--no-tags',
+            'https://github.com/' + MPLAS + '.git', MPLAS_COMMIT)
+        sha = git('rev-parse', 'FETCH_HEAD^{tree}').decode('ascii').strip()
+        require(sha == MPLAS_TREE, 'upstream commit tree SHA')
+        entries = []
+        for row in git('ls-tree', '-r', '-t', '-z', 'FETCH_HEAD').split(b'\0'):
+            if row:
+                meta, path = row.split(b'\t', 1)
+                mode, kind, blob = meta.decode('ascii').split()
+                entries.append({'path': path.decode('utf-8'), 'type': kind, 'sha': blob, 'mode': mode})
+        tree = {'sha': sha, 'truncated': False, 'tree': entries}
     flow = raw(FLOW, FLOW_COMMIT, 'src/data/catalog.ts', '8ede7d644b263ffa1576f9c9a467a01b42a2e2fe')
     atlas = raw(ATLAS, ATLAS_COMMIT, 'data.csv', 'a57582d1f291cff324d151ca9b13d717aa38bf59')
     replay(tree, flow, atlas)
