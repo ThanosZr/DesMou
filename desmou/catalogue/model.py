@@ -135,6 +135,21 @@ class Catalogue:
         for key, ids in sorted(self.mapping.items()):
             if len(ids) > 1:
                 self.conflicts.append(Conflict('source-key', str(key), tuple(sorted(ids))))
+                # A source key can occur with inconsistent semester metadata across
+                # sittings. Never split it between confirmed and unresolved identities.
+                records = [r for cid in sorted(ids) for r in self.courses[cid]
+                           if (r.source.kind, r.key) == key]
+                if records and all(r.code is None for r in records):
+                    target = stable_id('unresolved', *key)
+                    for cid in sorted(ids):
+                        remaining = [r for r in self.courses[cid]
+                                     if (r.source.kind, r.key) != key]
+                        if remaining:
+                            self.courses[cid] = remaining
+                        else:
+                            del self.courses[cid]
+                    self.courses[target].extend(records)
+                    self.mapping[key] = {target}
         for cid, records in sorted(self.courses.items()):
             for field in ('semester', 'title', 'taught', 'code', 'flow'):
                 values = {title_key(v) if isinstance(v, str) else str(v) for r in records if (v := getattr(r, field)) is not None}
