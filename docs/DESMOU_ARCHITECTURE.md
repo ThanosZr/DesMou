@@ -1,0 +1,70 @@
+# DesMou · Προτεινόμενη αρχιτεκτονική · v0.4
+
+Όλες οι επιλογές με ένδειξη PROPOSAL δοκιμάζονται πριν κλειδώσουν. Δεν υπάρχει υλοποίηση ακόμη.
+
+## Υποψήφια βάση GUI (T002)
+Python 3.11/3.12 (ακριβής support matrix μετά δοκιμή), τοπικός server δεσμευμένος αποκλειστικά στο loopback, bundled HTML/CSS/JS. Υποχρεωτικό default: υπάρχον Chromium-based browser σε `--app=<local URL>` με αποκλειστικό `--user-data-dir`, χωρίς address bar ή browser tabs. Ανίχνευση Chrome/Edge/Chromium/Brave, προαιρετικό browser override, σαφές fallback. Minimal dependencies, χωρίς bundled Chromium στην πρώτη Python έκδοση. Τεχνικό spike για launch/readiness/cleanup και security, όχι αλλαγή της απαίτησης ούτε αυτούσια αντιγραφή PCL. `python run.py` και `requirements.txt`. Το GUI δεν είναι δημόσιο site: το browser χρησιμοποιείται ως renderer του τοπικού προγράμματος. Χωρίς CDN για κύρια λειτουργία, χωρίς remote JS. Διακριτός local UI origin από Forum/Discord, ποτέ credentials ή privileged local API σε εξωτερική σελίδα. Forum workspace tab οργανώνει course links, threads και επιτρεπτή πρόσβαση. Εξωτερικό Forum origin ποτέ με privileged local API· live inline embedding μόνο αν υποστηρίζεται από site/browser security policies. Αν X-Frame-Options/CSP, auth ή άλλοι περιορισμοί εμποδίζουν embedding, ασφαλές ξεχωριστό browser window/tab με διατήρηση του οργανωμένου Forum panel. Δεν παρακάμπτουμε πολιτικές ούτε ενσωματώνουμε credentials. Εξωτερικοί σύνδεσμοι ανοίγουν με ρητή επιλογή.
+
+## Δομή (πρόταση)
+```
+run.py
+pyproject.toml
+requirements.txt
+desmou/
+  core/           # domain types, versioned schema, errors, application services
+  catalogue/      # upstream adapter, course IDs, normalization
+  library/        # SQLite migrations, cache, private drafts, backup
+  sync/           # GitHub REST transport, manifest, jobs/recovery
+  workflow/       # state machine, assignments, review/publication policies
+  documents/      # Markdown, PDF, templates, attachments
+  extensions/     # user-facing tool registry, manifests, adapters/launchers
+  materials/      # educational source registry and links; no private blobs
+  search/         # Greek normalization, index, filters
+  community/      # outbound link/adapters; no forum credential scraping
+  security/       # keyring, export/privacy checks, permission boundary
+  workers/        # bounded queue, cancellation, revision guard
+  api/            # local typed API, validation and launch/session
+web/              # app shell, panels, i18n, assets, views, workers
+fixtures/         # synthetic only
+tests/            # unit, integration, UI, security, perf
+tools/            # developer utilities only: codemap, privacy check, benchmarks, handoff checker
+docs/             # active DESMOU_*.md, guides
+.github/workflows/
+```
+
+## Storage and domain
+SQLite local database (transactions, schema migrations, single writer or safe serialized writes, tested backup/restore). Managed immutable downloaded blobs identified by hash; separate private document storage and outbox. Never put SQLite personal workspace in public repo. Stable CourseID and ExamID distinct from display name and upstream raw path. Repository URL/ref/commit/tree SHA and remote path captured; Unicode NFC/casefold for search, exact remote path preserved. Detect mixed Greek/Latin and ambiguous collisions; do not auto-merge or rename upstream. No fake catalogue entries. Support unknown semesters/periods visibly; use aliases only with verified mapping.
+
+Entities: Course, ExamSession, Problem, SourceArtifact, Solution, Revision, Review, Comment, Assignment, Request, Publication, SyncManifest, SyncJob, LocalDraft, UserIdentity, RoleBinding. Stable UUID/official course code when verified, JSON version and migration rules. Dates UTC internally; human display locale. Content hash covers manifest + document/attachments; distinguish formatting changes if policy explicitly defines canonical scientific revision. No client self-asserted review approval. Approved state imported from trusted remote evidence, not guessed from filename `lysi.pdf`.
+
+## GitHub / network
+- Source repository (read-only during development): `ece-ntua-exam-solutions/Problems-Solutions`. Use real tree pinned per sync, raw exact path and blob SHA; public reads without local git/gh. Fetch only requested items, conditional reads, bounded concurrency, retries with backoff and rate-limit response; no repeated full fetch when unchanged. Handle pagination/truncated tree by traversing subtrees. Verify expected size/hash, stage then atomically commit manifest, resume or recover from crash. Do not delete local drafts on remote changes. Offline reads from validated cache.
+- Authenticated submission: design OAuth device/browser or alternative supported flow after current official docs/permission check. App registration and credentials/permissions owner approval. Use OS keyring, no token in frontend/log/URL. REST-based fork/branch/commit/PR path only after explicit review of outgoing files. Idempotent retries, conflict resolution, no direct main write. Test with mock transport and approved sandbox repo. No write to mplas repository in development.
+- Public proposals vs accepted data: separate namespace/PR state or separate repository; schema migration proposed to mplas before touching live data. Avoid direct trust in arbitrary YAML/metadata from forks. Authoritative approval gate (trusted CI policy/maintainer protection or later backend) enforces same revision, independent authorized reviewers and coordinator. Tests for fork privilege escalation and untrusted PR events; never execute submitted code or use secrets in untrusted PR jobs.
+- Anonymous relay deferred: service with authentication/abuse controls, moderation, retention policy and a least-privilege GitHub App. A public bot credential cannot live in a local client. No cloud dependency for local functions.
+
+## Local security
+Bind loopback + random port or controlled config, session secret/anti-CSRF, validate Host/Origin including DNS rebinding, restrict CORS, no arbitrary local file-serving or upload path. Limit request size, image dimensions, document decompression, safe filenames, symlink/traversal defenses, sanitize HTML/Markdown and block remote tracking resources by default. Workers sandbox/limit untrusted rendering where possible. No shell interpolation from user input; timeout subprocesses and prohibit execution of repository scripts from untrusted content. UI previews outgoing bytes, metadata and public identity; secrets redacted from error logs.
+
+## Performance and resilience
+Job IDs, input revision, bounded queues/CPU/RAM, progress and cancel; worker threads for I/O, processes where needed for heavy PDF/OCR after measurement. Prioritize interactive jobs, ignore stale results, cache by content hash+renderer version+options, tile/page virtualization for PDF, debounced indexed search (Greek normalization), incremental DOM updates, lazy-load optional engines. Atomic writes and safe undo/redo; recovery journal, backup snapshots. Quantify p50/p95 response/frame time, memory peak, cancellation latency, startup and sync throughput with declared machine and dataset. No unmeasured GPU or optimization claim.
+
+## Existing source integration
+Markdown Studio modules are candidates, not drop-in production components. Extract pure logic with tests and stable API; leave legacy launchers, raw feedback attachments, SMTP and hardcoded repo settings out until reviewed. PCL gives window management and CI design patterns, not a code base. Separate licence and provenance gate. Flow Map/Exam Atlas/Drive Hub and other educational tools enter the common registry and are integrated progressively by explicit module contracts and verified data licensing.
+## Workspace contract (S001)
+Το `--app` αφαιρεί τις native καρτέλες του browser: το DesMou υλοποιεί δικές του tabs/panels με route state, document IDs, dirty state, focus, keyboard navigation, restore layout και ανεξάρτητα worker jobs. Προτεινόμενα: Library, Editor, LaTeX, Forum, Community/Reviews, Help. Όλα τα document tools ενεργούν μέσω κοινού Document API στο ενεργό έγγραφο, με undo/redo, autosave, preview, import/export και δυνατότητα split view. Help assets bundled σε EL/EN, context links ανά εργαλείο. Forum adapter: οργανωμένοι σύνδεσμοι, επιτρεπτή ανάγνωση/ρητή εισαγωγή, offline bookmarks, όχι scraping credentials ή auto-post. Ακριβές embedding spike στο T011. Ειδικό LaTeX integration adapter με versioned contract: source, render/compile, diagnostics, assets, export, job/cancel, sandbox/limits. Repo `ThanosZr/ntua-ece-thesis-template` και MIT LICENSE εντοπίστηκαν· η επιλεκτική επαναχρησιμοποίηση απαιτεί audit notices/dependencies/security στο T007. No shell-escape by default όπου εφαρμόζεται, no arbitrary source execution. Δεν φορτώνουμε όλο το LaTeX/OCR stack στο startup.
+## S002: Job engine contract (σχεδιαστική πρόταση, validation T002)
+- Κεντρικός scheduler στο Python application service, bounded priority queue και global/per-class capacity, admission/backpressure, lazy workers. Interactive preview/search > foreground export > background sync/index. Fairness ώστε τα background jobs να μην λιμοκτονούν. Όρια με βάση πραγματικές μετρήσεις, όχι ανεξέλεγκτο `hardwareConcurrency`.
+- Job envelope: `job_id`, `kind`, `document_id`/resource ID, `input_revision`, immutable input snapshot/hash, priority, deadline, cancel token, result schema. States queued/running/cancelling/succeeded/failed/cancelled. Ακριβώς ένα terminal state· cancellation δεν σημαίνει μόνο κλείσιμο spinner. API: submit, status/events, cancel, result; UI events με monotonic sequence, stale job results απορρίπτονται. Worker crash/timeout -> terminal error και ελεγχόμενο recovery. Clean shutdown, log redaction.
+- I/O (GitHub, cache): bounded ThreadPoolExecutor ή equivalent, timeouts, retries/idempotency, explicit consent πριν outbound writes. CPU (PDF/OCR): process or native worker μόνο μετά profiling, lazy model initialization, memory budget, no nested pools. LaTeX: external subprocess/job, isolated temporary workspace, cancel entire process tree, bounded logs/pass/time, no shell interpolation. SQLite writer service/transactions; workers δεν μοιράζονται connection αυθαίρετα. Browser Web Workers για pure parse/index/preview όταν κερδίζει latency, transfer buffers μόνο αν μετρηθεί όφελος. Δεν μεταφέρουμε busy-spin/SharedArrayBuffer του live solver: async messages επαρκούν αρχικά. Μη επιτρεπτή απομακρυσμένη προέλευση δεν έχει access στο job API.
+- Debounce/coalesce edits, one active compile per document, supersede obsolete queued previews; stale results cannot overwrite document or last valid PDF. Bounded per-user cache keyed by content+engine version+options+dependencies; invalidate on asset/config changes. Jobs με private content δεν εμφανίζονται σε telemetry/logs. Crash-safe atomic promotion, backup/restore.
+
+## S002: LaTeX adapter and editing
+Πηγή: `ThanosZr/ntua-ece-thesis-template/compile.py` (1106 γραμμές στο αναγνωσμένο ref, `Compiler`, `find_tex`, `_run`, `stop`, `parse_log`, `parse_warnings`, `make_handler`). Υποψήφια εξαγωγή compiler logic με MIT notices, χωρίς τον standalone HTTP server και embedded standalone GUI. Διατήρηση κοινών document IDs/revision, editor/preview/diagnostics panel, job scheduler, common undo/save/export. Υποστήριξη multi-file `.tex`/`.bib`/assets, main document selection, manual compile/opt-in auto-compile, engine detection, reruns/BibTeX, cancel, last-good PDF, file/line jump και καθαρισμός μόνο generated outputs. Separate thesis template optional, solution template default; δεν αντιγράφουμε thesis-specific black-white class assumptions σε κάθε template. Explicit missing TeX/packages/GS diagnostics; no implicit installer/network; preflight and clear optional dependency guidance. MIT notice για επιτρεπτή επαναχρησιμοποίηση· επιμέρους assets/σήματα/TeX distribution licenses χωριστά.
+Security: downloaded/untrusted TeX never auto-compiled; `-no-shell-escape`, safe controlled env/cwd, path allowlist and symlink checks; OS-enforced sandbox/file and network isolation for untrusted compile (flag alone insufficient). If safe sandbox unavailable, deny untrusted compile; trusted local projects only after user action and warning. Limits for malicious expansion/resources; preserve personal source on failure. Never run untrusted PR compile with secrets/write privileges. Test actual TeX engines in installed CI environment and compare features vs source, not reuse historical result as proof.
+## S003 — Tools & Materials ecosystem (proposed paths)
+`desmou/extensions/` + `web/views/tools/` for student-facing tools, `desmou/materials/` + `web/views/materials/` for learning resources. Root `tools/` remains developer utilities; avoid ambiguity. Registry entries use stable ID, bilingual labels/descriptions, type/category, course tags, source URL/ref, provenance/license, adapter kind, dependencies/platforms, install/availability status, permissions, offline capability, help and test links. Initial manifest bundled offline; runtime capabilities detected locally. See `DESMOU_TOOL_REGISTRY.md`.
+Integration modes: native document plugin on shared document/job APIs; local adapter for data-driven tools; optional isolated launcher for PCL or large runtimes; authorized external links with clear network requirement. No automatic remote code execution or hidden installation; no default network write; never expose privileged local API to external origin. Bundling allowed only after license/security and size checks. Tools can open internal panels, or separate safe window when technically needed; preserve workspace context. Measure startup with modules unloaded, per-module cold/warm launch, resource usage and clean shutdown. Materials are indexed references or selectively downloaded authorized data, never an indiscriminate mirror.
+
+## T001 implementation boundary
+The package namespaces and web/tools directories are reserved; only offline CLI status/version and test fixtures exist. All runtime architecture above remains planned. See DESMOU_T001_BASELINE.md.

@@ -1,0 +1,35 @@
+# DesMou · Εκδόσεις και κατάσταση εργασίας · Μέρος 1
+
+## DESMOU-S000 · 26/11/2026 · Οργάνωση
+**Docs v0.1; software version: none.** Reviewed CAD/project management examples, PCL decisions sample and portions of both source archives. ZIP SHA-256 and scope in SOURCES. Prior read-only GitHub inspection of mplas tree (tree SHA 9bea57bf6ed1a4a4772afa76c979449bb9ca0575, revalidate T001). Proposed private `ThanosZr/desmou` lookup returned 404: existence/access unconfirmed. No repo creation, branch, commit, push, CI, software implementation or code tests performed in this turn. No upstream modifications.
+
+Delivered eight DESMOU docs: instructions, requirements, architecture, next steps, decisions, sources, testing, versions. They are initial proposed specifications and user requirements, not completed software. No project attachment update or Git persistence claimed. User can upload documents; Git becomes authoritative after T001.
+
+Next: T001, see DESMOU_NEXT_STEPS. Repository creation/access and explicit branch write authorization are required. The user can use the prepared handoff prompt.
+
+## Entry template
+```
+DESMOU-Sxxx · date · task(s) · model actually selected if known
+Repo / visibility / base branch / exact base SHA / previous certification:
+Working branch / parent / remote HEAD before and after:
+Software version / docs version:
+Scope / changed files / explicit exclusions:
+Local execution: commands, environment, pass/fail/skip, logs:
+GitHub CI: run ID, URL, SHA, required jobs, status/conclusion:
+Privacy/licensing: actual checks, results, blockers:
+Benchmarks: dataset, hardware, p50/p95/peak memory; or not applicable:
+Verified capabilities vs untested/mocked/deferred:
+New decisions / unresolved decisions / optimization candidates:
+Next task and required sources:
+Exact continuation prompt:
+```
+Do not record the same CI result as certifying a new commit. Avoid a self-referential SHA: use final chat handoff or a separate clearly identified status record.
+## DESMOU-S001 · 26/11/2026 · Αναθεώρηση προδιαγραφών
+Docs v0.2, software version: none. Explicit user requirements for Chromium app-mode, Git-free GUI read/write, organised Forum tab, unified editor tools, in-app guides, separate LaTeX repository. Re-read existing eight docs and PCL `engine/appwin.py` from uploaded ZIP. Updated all eight docs with requirements, architecture, decisions, task gates, source and test additions. LaTeX repo not yet provided; Forum embedding not tested. No Python implementation, code tests, Git changes, CI or project attachment update. T001 still next; repository access previously unconfirmed (not rechecked in S001).
+## DESMOU-S002 · 26/11/2026 · Source/engine specification
+Docs v0.3, software version none. Read PCL source archive selected architecture, launcher, pool/worker contracts, window/CI/benchmark files. Read-only GitHub LaTeX repo inspection at commit `1d9012af5b38a74912de7bbb457df0c6ead85eb9`: compiler, MIT license, workflow, recorded 19/19 historical tests. No new runtime test, performance benchmark, code port, CI or Git changes. Updated eight original docs and added PCL engine map and optimization register. T001 remains next; DesMou repo access not rechecked in S002. No Project File replacement claimed. Proposed scheduler and integration design not implemented; sandbox/permissions/license details pending.
+## DESMOU-S003 · 26/11/2026 · Unified Tools & Materials
+Docs v0.4; software version none. Re-read v0.3 docs plus corrected source-links file, preserved repository URLs. User broadened scope to all relevant educational tools/materials. Added R26–R28, D035–D038, registry, staged T016–T020 proposals and earlier registry gates. Read-only owner repository listing confirmed additional repository names, not features/rights; no full inventory of inaccessible sources. No app implementation, Git mutation, tests/CI or Project attachment update. T001 remains next; repository access not rechecked in S003.
+
+## DESMOU-T001 · 26/11/2026 · Repository baseline
+Software 0.1.0; v0.4 seed plus T001 amendments. Private repo verified; initial main ee01a668e633cbac6faa15280d4edec543a5a2e9; target lab-desmou-0.1.0-baseline. Read-only source review, snapshot metadata, synthetic fixture, 13 reserved namespaces, CLI, tests, CI. Local Linux Python 3.13.5: 8/8 unit tests, compileall and four CLI smoke invocations passed. No imported code or assets; no runtime source tests. Remote SHA/CI not yet certified in this commit; final handoff records actual results. T002 blocked until certification.

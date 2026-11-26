@@ -1,0 +1,36 @@
+name: DesMou baseline CI
+on:
+  push:
+    branches: ['lab-desmou-*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  baseline:
+    name: Baseline (${{ matrix.os }}, Python ${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ['3.11', '3.12']
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Syntax
+        run: python -m compileall -q desmou run.py tests
+      - name: Unit tests
+        run: python -m unittest discover -s tests -v
+      - name: Offline entrypoint smoke
+        run: |
+          python run.py
+          python run.py --version
+          python run.py --lang el
+          python -m desmou --version

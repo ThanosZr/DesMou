@@ -1,0 +1,53 @@
+{
+  "schema": 1,
+  "kind": "observed_aggregate",
+  "repository": "ece-ntua-exam-solutions/Problems-Solutions",
+  "ref": "main",
+  "commit": "9bea57bf6ed1a4a4772afa76c979449bb9ca0575",
+  "tree": "b54c6cd21ef9eb394a46ce46821d03a51914fc48",
+  "truncated": false,
+  "semesters": [
+    {
+      "path": "1o_Εξάμηνο",
+      "courses": 8
+    },
+    {
+      "path": "2o_Εξάμηνο",
+      "courses": 7
+    },
+    {
+      "path": "3o_Εξάμηνο",
+      "courses": 7
+    },
+    {
+      "path": "4ο_Εξάμηνο",
+      "courses": 8
+    },
+    {
+      "path": "5ο_Εξάμηνο",
+      "courses": 6
+    },
+    {
+      "path": "6ο_Εξάμηνο",
+      "courses": 1
+    },
+    {
+      "path": "7ο_Εξάμηνο",
+      "courses": 2
+    }
+  ],
+  "years": {
+    "2025": 39,
+    "2026": 39
+  },
+  "periods": {
+    "KΑΝ": 78,
+    "ΕΠΑΝ": 78
+  },
+  "trees": 280,
+  "blobs": 158,
+  "pdfs": 0,
+  "placeholders": 157,
+  "extra_placeholder": "6ο_Εξάμηνο/.gitkeep",
+  "root_readme": "README.md"
+}

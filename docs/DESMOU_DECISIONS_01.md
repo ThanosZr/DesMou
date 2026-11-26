@@ -1,0 +1,62 @@
+# DesMou · Αποφάσεις · Μέρος 1
+
+26/11/2026 · S000. Status: USER = ρητή κατεύθυνση χρήστη, PROPOSED = πρόταση προς έγκριση/δοκιμή, OPEN = εκκρεμές, VERIFIED = ελεγμένο πραγματικό στοιχείο.
+
+| ID | Status | Απόφαση / ζήτημα |
+|---|---|---|
+| D001 | USER | Όνομα DesMou — Open Engineering Workspace. Δεν κοινοποιείται προσωπική ετυμολογία. |
+| D002 | USER | Αρχικά ιδιωτικό ξεχωριστό repo· απλό Chat μέχρι νεότερη εντολή. |
+| D003 | USER | Offline-first, Python εκκίνηση, αργότερα εφαρμογή χωρίς εγκατεστημένη Python. |
+| D004 | USER | Ελεύθερη ανάγνωση, προσωπικές λύσεις local, επιλεκτική δημοσίευση προτάσεων, Git sync. |
+| D005 | USER | Συνεργασία με ομάδα mplas, EL/EN, αξιόπιστο GUI/engine και εκτεταμένοι έλεγχοι, μεταβίβαση συντήρησης. |
+| D006 | USER | Διαφάνεια και credits όπως συμφωνηθούν· δεν αποδίδουμε δημιουργία σε άτομο που δεν την έκανε. Δημόσιοι ρόλοι/ταυτότητες μόνο με συναίνεση. |
+| D007 | PROPOSED | Ξεχωριστό code repo `ThanosZr/desmou` και read-only source adapter. Μη τροποποίηση upstream κατά την ανάπτυξη. |
+| D008 | VERIFIED | Upstream tree έχει πραγματικά mixed Latin/Greek `1o_Εξάμηνο`, `4ο_Εξάμηνο`, `KΑΝ` και `ΕΠΑΝ`, .gitkeep. Tree SHA που ανακτήθηκε στην προηγούμενη συζήτηση: 9bea57bf6ed1a4a4772afa76c979449bb9ca0575 (tree, όχι commit). Revalidate T001. |
+| D009 | PROPOSED | Python loopback server + bundled frontend όπως το σχεδιαστικό υπόδειγμα PCL. Spike πριν επιλογή τεχνολογίας. |
+| D010 | PROPOSED | SQLite, versioned schema, immutable cache, separate local drafts, job engine. |
+| D011 | PROPOSED | GitHub REST read/write χωρίς git/gh, auth flow βάσει επίσημων docs. Αρχικά public read-only. |
+| D012 | OPEN | Πώς θα επιτραπούν ανώνυμες υποβολές χωρίς λογαριασμό; relay μετά από έγκριση, privacy/abuse model. |
+| D013 | PROPOSED | Workflow δύο reviewers ίδιας revision, no blocking comments, τελικός συντονιστής, trusted online gate. Αρχικός οδηγός μία canonical εγκεκριμένη λύση με εναλλακτικές· προτάσεις εμφανίζονται χωριστά. |
+| D014 | OPEN | Άδεια κώδικα και εκπαιδευτικού υλικού, δικαιώματα τρίτων και provenance. PCL PolyForm Noncommercial, Markdown Studio ZIP χωρίς εμφανές LICENSE. Καμία αυτούσια εισαγωγή πριν review. |
+| D015 | PROPOSED | Branch ανά task, local+CI gates, append-only logs, Git authoritative μετά bootstrap, handoff. |
+| D016 | OPEN | mplas approval για schema/namespace, πραγματικές permissions, public release, moderation και governance. |
+| D017 | PROPOSED | Στόχοι απόδοσης/coverage με πραγματικό baseline, όχι αυθαίρετο test count ως μοναδικό metric. |
+| D018 | OPEN | Forum/Discord integration (official APIs/permissions), no central hosting για prototype, optional cloud αργότερα. |
+| D019 | VERIFIED | Markdown Studio v10.0.1 backend/github_pr.py απαιτεί git+gh· OCR πραγματική inference δεν δοκιμάστηκε σύμφωνα με bundled report. Απαιτείται audit και ανεξάρτητο rerun. |
+| D020 | OPEN | `ThanosZr/desmou` connector 404· μπορεί να λείπει ή να μην έχει δοθεί πρόσβαση. Δεν έχει πιστοποιηθεί repo. |
+
+Νέες αποφάσεις προστίθενται με ημερομηνία, scope, αιτιολόγηση, source/evidence και status. Μην ξαναγράφεις ιστορικές επιλογές· καταχώρισε superseding ID.
+## DESMOU-S001 · 26/11/2026
+| ID | Status | Απόφαση / ζήτημα |
+|---|---|---|
+| D021 | USER | PCL-like Chromium app-mode default, bare minimum dependencies, isolated profile, local Python/HTML/JS. Εξειδικεύει D009. |
+| D022 | USER | No Git/gh installation για GUI read και authenticated upload. Εξειδικεύει D011 ως υποχρεωτικό acceptance. |
+| D023 | USER | Οργανωμένη εσωτερική καρτέλα Forum και κοινός editor με όλα τα document tools. Εξειδικεύει D018· τεχνική ενσωμάτωση open. |
+| D024 | USER | Οδηγίες χρήσης εντός εφαρμογής, EL/EN. |
+| D025 | USER | Ξεχωριστό LaTeX tool προς integration, repo θα δοθεί. |
+| D026 | OPEN | LaTeX URL/ref/license/API, Forum embedding/auth δυνατότητα. |
+| D027 | PROPOSED | Internal tabs και safe external fallback για Forum όταν live embed δεν επιτρέπεται· lightweight launcher πριν standalone packaging. |
+## DESMOU-S002 · 26/11/2026
+| ID | Status | Decision |
+|---|---|---|
+| D028 | USER | Επιβεβαιωμένη πηγή LaTeX: ThanosZr/ntua-ece-thesis-template. |
+| D029 | VERIFIED | Remote main commit `1d9012af5b38a74912de7bbb457df0c6ead85eb9`, tree `76ea3d9e3d82c745bdd7569e4fc4919ed2a76873`. `compile.py` με πραγματικό subprocess compiler, threading, stop, logs, multi-pass και MIT LICENSE. Historical results 19/19, όχι νέα εκτέλεση. D026 LaTeX URL/ref closed; integration/security and Forum open. |
+| D030 | USER | Μελέτη PCL engine/workers και καταγραφή σημείων βελτιστοποίησης για SOL/Opus/Fable. |
+| D031 | PROPOSED | Κοινός bounded scheduler, native I/O/process workers, async browser jobs· όχι αντιγραφή physics solver ή busy spin. Βλ. engine map. |
+| D032 | PROPOSED | LaTeX adapter στο ίδιο editor, extract pure compiler services, own safe job/temp workspace, explicit dependency detection. |
+| D033 | OPEN | Exact scheduler implementation, profiling budgets, TeX sandbox cross-platform feasibility, fonts/assets licences, compiler feature parity and installation UX. |
+| D034 | PROPOSED | Ζωντανό optimization register με IDs, benchmark, invariants, suggested reviewer, status· κανένα unmeasured speedup. |
+## DESMOU-S003 · 26/11/2026
+| ID | Status | Απόφαση |
+|---|---|---|
+| D035 | USER | Όλα τα συναφή υφιστάμενα εκπαιδευτικά εργαλεία και υλικά να είναι προσβάσιμα μέσα από το DesMou. |
+| D036 | PROPOSED | Διακριτές καρτέλες Tools και Materials, κοινό registry, ενσωμάτωση κατάλληλου βάθους ανά εργαλείο· όχι μαζική αντιγραφή repos. |
+| D037 | PROPOSED | Lazy loading, optional runtimes, σαφείς καταστάσεις, άδειες και dependency/security review πριν από integration· staged functional adapters. |
+| D038 | OPEN | Πλήρης απογραφή, δικαιώματα, repo για μη διαθέσιμα εργαλεία, ακριβής σύνδεση Forum και είδος integration ανά πηγή. |
+
+## DESMOU-T001 · 26/11/2026
+| ID | Status | Decision |
+|---|---|---|
+| D039 | VERIFIED | Private ThanosZr/desmou and push permission confirmed; D020 superseded. Main baseline ee01a668e633cbac6faa15280d4edec543a5a2e9. |
+| D040 | VERIFIED | D008 correction: mplas commit 9bea57bf6ed1a4a4772afa76c979449bb9ca0575; tree b54c6cd21ef9eb394a46ce46821d03a51914fc48; 39 course folders, 156 exam-period folders, zero PDFs. |
+| D041 | PROPOSED | Stdlib-only skeleton, provisional Python 3.11/3.12 Linux/Windows CI; retain lowercase existing readme.md to avoid case collision. No licence selection or imported source. |
