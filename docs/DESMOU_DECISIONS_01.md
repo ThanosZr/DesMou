@@ -79,3 +79,15 @@
 | D050 | PROPOSED | Accountless reviewed package to consenting maintainer vs optional authenticated direct PR; status requires evidence; pseudonym not GitHub anonymity. |
 | D051 | OPEN | Dedicated public viewer origin/hosting and deploy permission, actual mobile devices and OS share capabilities, data limits, approved maintainer channel and licence/redaction policy; no public deployment now. |
 | D052 | VERIFIED | T002 branch still baseline SHA 1433fa1533e9f83e67463142c4b6cb3aae9a776b; candidate tree 1494abb331b8f29280e3f64c78d48f822d02e3d1 contains uncommitted foundation. No T003 implementation in S004. |
+
+## DESMOU-S005 · 26/11/2026
+D053 USER: Calendar event/reminder export must be accessible from personal exam schedule HTML on Android/iPhone.
+D054 PROPOSED: offline iCalendar projection (per event/bulk), shared Mobile Lite A/B action, optional explicit provider create link, no mandatory OAuth or provider dependency; actual-device support, alarm preservation and stable sitting lineage open. S004 privacy and staged roadmap remain binding.
+
+## DESMOU-S006/S007 · 26/11/2026
+D055 USER: Default exam-first view and configurable docking per S006 R41; optional panels lazy-loaded.
+D056 USER: Exam-first simplicity, Forum integration, Git contribution and student evaluation of solutions; supplied logged-in screenshots are comparison evidence only.
+D057 PROPOSED: Stable problem-level progress and topic facets; separate scientific approval, community usefulness and AI provenance. No invented availability or unrestricted automated Forum access.
+D058 USER: Interactive soft sky-blue NTUA-inspired home visual, layered clouds following pointer movement, geometric accents and smooth effects. PROPOSED: lightweight SVG/CSS/JS, reduced motion and static mode; T006-A/T012, no implementation in T003.
+
+D059 USER: Simultaneous multi-problem views, saved categorized favorites, and recommendations tailored to student-selected courses and solution ratings. PROPOSED: local private study collections and explainable ranking, with community rating aggregates separate from scientific approval. T004 data foundation, T006-A GUI, T007 document lifecycle, T008-T010 ratings, T012 performance. No automatic access to official enrollment or private upload.

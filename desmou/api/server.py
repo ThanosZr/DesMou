@@ -6,6 +6,7 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from desmou import __version__
 from desmou.workers.scheduler import Busy, Scheduler, demo
 
 ASSETS = {'/': ('index.html', 'text/html; charset=utf-8'), '/app.js': ('app.js', 'text/javascript; charset=utf-8'),
@@ -97,7 +98,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self.allowed(api=True):
             return self.deny()
         if self.path == '/api/status':
-            return self.reply(200, {'version': '0.2.0', 'offline': True})
+            return self.reply(200, {'version': __version__, 'offline': True})
         if self.path.startswith('/api/jobs/'):
             try:
                 return self.reply(200, self.server.scheduler.status(self.path[10:]))

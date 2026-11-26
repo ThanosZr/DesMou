@@ -1,1 +1,1 @@
-"""Reserved catalogue namespace; no engine implementation in T001."""
+"""Read-only source adapters and evidence-based course/exam identities."""

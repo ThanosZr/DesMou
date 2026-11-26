@@ -1,7 +1,7 @@
 [project]
 name = "desmou"
-version = "0.2.0"
-description = "Open Engineering Workspace — application foundation"
+version = "0.3.0"
+description = "Open Engineering Workspace — catalogue and portable contract"
 requires-python = ">=3.11"
 dependencies = []
 

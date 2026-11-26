@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "bundle_type": "study_plan",
+  "bundle_id": "00000000-0000-4000-8000-000000000001",
+  "revision": "00000000-0000-4000-8000-000000000002",
+  "parent_revision": null,
+  "exported_at": "2026-11-26T12:00:00+02:00",
+  "scope": {"included": ["courses", "exams", "tasks"], "omitted": ["notes", "progress"], "course_ids": ["course:demo"], "date_from": "2027-01-01", "date_to": "2027-03-31"},
+  "payload": {
+    "courses": [{"id": "course:demo", "title": "Δοκιμαστικό μάθημα", "semester": 7, "sources": [{"kind":"synthetic","url":"https://example.invalid/guide","revision":"demo-v1","locator":"page:1","year":"2026-27"}]}],
+    "exams": [{"id":"exam:demo","exam_id":"exam:family","course_id":"course:demo","year":2027,"period":"winter","date":null,"time":null,"timezone":"Europe/Athens","sources":[{"kind":"synthetic","url":"https://example.invalid/schedule","revision":"demo-v1","locator":"row:1","year":"2027"}]}],
+    "tasks": [{"id":"task:demo","course_id":"course:demo","title":"Μελέτη 🧪","date":"2027-03-28","priority":2,"done":false}]
+  }
+}

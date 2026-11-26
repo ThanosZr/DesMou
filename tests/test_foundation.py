@@ -5,6 +5,7 @@ import time
 import unittest
 from pathlib import Path
 
+from desmou import __version__
 from desmou.api.launcher import command, find_browser
 from desmou.api.server import Server
 from desmou.workers.scheduler import Busy, Scheduler, TERMINAL, demo
@@ -168,6 +169,11 @@ class API(unittest.TestCase):
         self.assertEqual(self.req('/api/status', headers={**self.auth(), 'X-DesMou-Session': 'incorrect'})[0], 403)
         self.assertEqual(self.req('/api/ready', 'POST', '{}', {'X-DesMou-Session': self.s.secret, 'Content-Type': 'application/json'})[0], 403)
         self.assertEqual(self.req('/api/ready', 'OPTIONS', headers=self.auth())[0], 403)
+
+    def test_status_version_matches_package(self):
+        status, _, body = self.req('/api/status', headers=self.auth())
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body), {'version': __version__, 'offline': True})
 
     def test_live_job_and_shutdown(self):
         self.assertEqual(self.req('/api/ready', 'POST', '{}', self.auth())[0], 200)

@@ -1,0 +1,17 @@
+[
+  {"name":"valid","replace":null,"with":null,"valid":true},
+  {"name":"unknown-version","replace":"\"schema_version\": 1","with":"\"schema_version\": 2","valid":false},
+  {"name":"duplicate-key","replace":"\"schema_version\": 1","with":"\"schema_version\": 1, \"schema_version\": 1","valid":false},
+  {"name":"unsafe-key","replace":"\"schema_version\": 1","with":"\"schema_version\": 1, \"__proto__\": {}","valid":false},
+  {"name":"invalid-date","replace":"2027-03-28","with":"2027-02-29","valid":false},
+  {"name":"out-of-scope","replace":"2027-03-28","with":"2027-04-01","valid":false},
+  {"name":"duplicate-entity","replace":"task:demo","with":"exam:demo","valid":false},
+  {"name":"missing-reference","replace":"\"course_id\":\"course:demo\"","with":"\"course_id\":\"course:other\"","valid":false},
+  {"name":"wrong-timezone","replace":"Europe/Athens","with":"UTC","valid":false},
+  {"name":"float","replace":"\"priority\":2","with":"\"priority\":2.0","valid":false},
+  {"name":"invalid-surrogate","replace":"Μελέτη 🧪","with":"\\ud800","valid":false},
+  {"name":"plain-text-not-executable","replace":"Μελέτη 🧪","with":"</script><img src=x>","valid":true},
+  {"name":"missing-offset","replace":"+02:00","with":"","valid":false},
+  {"name":"wrong-revision","replace":"\"parent_revision\": null","with":"\"parent_revision\": \"00000000-0000-4000-8000-000000000002\"","valid":false},
+  {"name":"omission-not-deletion","replace":"\"notes\", \"progress\"","with":"\"progress\"","valid":false}
+]

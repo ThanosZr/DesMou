@@ -42,3 +42,18 @@ Design only; no new code or software version. Read user addendum and compared au
 
 ## DESMOU-T002 continuation · 26/11/2026
 Software candidate 0.2.0, source recovered from tree cd328ff236fb609b855d612b607aa5cfa0137055 without reimplementation. T001 base 1433fa1533e9f83e67463142c4b6cb3aae9a776b, run 45790682308 reconfirmed. Local rerun: 21/21 executed tests, syntax/CLI/JS passed, 29-file Python privacy scan passed; full Git doc/path and pattern review; local actual Chromium readiness failed in sandbox. See T002_FOUNDATION for benchmark and limitations. This commit is an implementation candidate until full CI is checked. No T003 implementation, reference writes or Mobile Lite deployment. Main integration explicitly authorized subsequently, conditional on certification, without force push.
+
+## v0.3.0 candidate — T003
+
+Branch lab-desmou-0.3.0-catalogue, based on certified v0.2.0. Implementation, source revisions, scope, tests and pending certification in [DESMOU_T003_CATALOGUE.md](DESMOU_T003_CATALOGUE.md). Record final HEAD and CI from GitHub handoff; no main merge authorized.
+
+## DESMOU-S005 · 26/11/2026
+Documentation-only extension of S004 requested by user: personal exam schedule calendar/reminder export. No feature implementation, runtime tests, deployment, main change or certification. T003 candidate remains pending; continue from latest tree recorded in handoff.
+
+## DESMOU-T003 recovery · 26/11/2026
+v0.3.0 candidate, exact original tree 9a88b261122069f6efc44de7db67252be9cc90e0, base 940404953103b5ea6ece82c1b8921c91b54c6f6f (run 45819445562). Local original 34/34, JS 20/20, 58 files privacy scan zero rejects; API status version correction and new loopback test bring Python to 35/35, compileall/JS syntax/CLI smoke pass. S004/S005/S006 retained as roadmap. Source audit and remaining limitations in T003_CATALOGUE; exetastiki.com benchmark requested but inaccessible, no unsupported feature claims. Final CI and full historical reconciliation not yet certified. No main merge, upstream writes, planner GUI, Mobile Lite or public release. Exact final HEAD and CI evidence in handoff, not in this self-referential record.
+
+## DESMOU-S006/S007 · 26/11/2026
+S006 configurable workspace and S007 exam-first experience, problem-level progress/topic facets, Forum integration, student usefulness ratings and interactive sky visual documented in existing requirements/roadmap/architecture/testing/optimization. Logged-in external screenshots inspected visually; no screenshots, account identifiers or external code copied. No implementation of these later features, no public release or reference repo writes. T003 final gate remains pending; exact HEAD and CI are reported in handoff.
+
+S007 extension (USER): simultaneous problem/solution views, categorized favorites and recommendations based on selected courses and solution ratings; R46-R48 and D059, planned only. No GUI, storage or ranking runtime implemented in T003.

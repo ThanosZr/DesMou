@@ -1,6 +1,6 @@
 # DesMou — Open Engineering Workspace
 
-Version 0.2.0 · DESMOU-T002 application foundation. Not yet a complete workspace.
+Version 0.3.0 · DESMOU-T003 catalogue and portable contract. Not yet a complete workspace.
 
 Offline-first engineering workspace for exam solutions, documents, tools and materials.
 Το DesMou είναι περιβάλλον ακαδημαϊκής εργασίας με προτεραιότητα στην τοπική χρήση.
@@ -23,10 +23,11 @@ The default opens a local application-mode window with a temporary isolated prof
 
 ```sh
 python -m unittest discover -s tests -v
+node tests/test_portable_js.js
 python -m compileall -q desmou run.py tests tools
 python tools/privacy_check.py --staged
 python tools/privacy_check.py --tracked
 python tools/benchmark_foundation.py --samples 100
 ```
 
-Read [project instructions](docs/DESMOU_PROJECT_INSTRUCTIONS.md), [roadmap](docs/DESMOU_NEXT_STEPS.md) and [T002 evidence](docs/DESMOU_T002_FOUNDATION.md). The scheduler currently runs trusted synthetic jobs only. The source catalogue and library are not implemented. Upstream and reference repositories are read-only. No licence for redistribution has been selected; do not bundle reference code or educational PDFs before review.
+Read [project instructions](docs/DESMOU_PROJECT_INSTRUCTIONS.md), [roadmap](docs/DESMOU_NEXT_STEPS.md) and [T002 evidence](docs/DESMOU_T002_FOUNDATION.md). The scheduler currently runs trusted synthetic jobs only. The source catalogue adapters and portable v1 validation are implemented; the library, live sync and personal planner are not implemented. See [T003 evidence](docs/DESMOU_T003_CATALOGUE.md). Upstream and reference repositories are read-only. No licence for redistribution has been selected; do not bundle reference code or educational PDFs before review.
