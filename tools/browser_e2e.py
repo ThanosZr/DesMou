@@ -1,0 +1,117 @@
+"""Developer-only live source + Chromium A2 test; no production data persisted."""
+import json
+import tempfile
+import threading
+import time
+from contextlib import contextmanager
+from urllib.parse import urlsplit
+
+
+def require(condition, label):
+    if not condition:
+        raise AssertionError(label)
+
+
+@contextmanager
+def running_server(root):
+    from desmou.api.server import Server
+    server = Server(root)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield server
+    finally:
+        server.shutdown()
+        thread.join()
+        server.server_close()
+        server.scheduler.close()
+
+
+def run_session(browser, server, first):
+    from playwright.sync_api import expect
+    context = browser.new_context(viewport={'width': 1440, 'height': 900}, service_workers='block')
+    page = context.new_page()
+    page.set_default_timeout(15000)
+    errors, foreign = [], []
+    origin = urlsplit(server.origin)
+
+    def inspect(request):
+        url = urlsplit(request.url)
+        if (url.scheme, url.netloc) != (origin.scheme, origin.netloc):
+            foreign.append(True)
+
+    page.on('request', inspect)
+    page.on('pageerror', lambda _: errors.append(True))
+    try:
+        start = time.perf_counter()
+        page.goto(server.origin + '/#' + server.secret + ':en')
+        expect(page.locator('#sync')).to_be_enabled()
+        startup_ms = (time.perf_counter() - start) * 1000
+        if first:
+            page.locator('#sync').click()
+            expect(page.locator('#state')).to_have_text('Local cache loaded', timeout=90000)
+        else:
+            expect(page.locator('#state')).to_have_text('Local cache loaded')
+        expect(page.locator('#sync')).to_be_enabled()
+        evidence = page.evaluate('''() => {
+            const e = data.exams.find(x => x.exam_id && x.course_id && x.date &&
+                data.courses.some(c => c.id === x.course_id));
+            if (!e) return null;
+            return {course: e.course_id, observation: e.observation_id,
+                    date: e.date, courses: data.courses.length, exams: data.exams.length};
+        }''')
+        require(evidence and evidence['courses'] > 0 and evidence['exams'] > 0, 'real source evidence missing')
+        page.locator('#planner').click()
+        panel = page.locator('.planner-root')
+        course_card = panel.locator('.planner-card').filter(has=page.get_by_role('heading', name='Select course', exact=True))
+        if first:
+            course_card.locator('select').select_option(evidence['course'])
+            course_card.get_by_role('button', name='Select course', exact=True).click()
+            expect(course_card.get_by_role('button', name='Remove selection')).to_have_count(1)
+            exam_card = panel.locator('.planner-card').filter(has=page.get_by_role('heading', name='Select exam', exact=True))
+            exam_card.locator('select').nth(0).select_option(evidence['course'])
+            exam_card.locator('select').nth(2).select_option(evidence['observation'])
+            exam_card.get_by_role('button', name='Select exam', exact=True).click()
+            expect(panel.locator('.planner-exam')).to_have_count(1)
+            expect(panel.locator('.planner-exam')).to_contain_text(evidence['date'])
+        else:
+            expect(course_card.get_by_role('button', name='Remove selection')).to_have_count(1)
+            expect(panel.locator('.planner-exam')).to_have_count(1)
+            expect(panel.locator('.planner-exam')).to_contain_text(evidence['date'])
+        panel.get_by_role('button', name='Notes', exact=True).click()
+        note = panel.locator('textarea')
+        if first:
+            note.fill('Synthetic browser acceptance note')
+            panel.get_by_role('button', name='Save', exact=True).click()
+            expect(panel.locator('.planner-status')).to_have_text('Saved locally')
+            expect(note).to_have_value('Synthetic browser acceptance note')
+        else:
+            panel.locator('.planner-card select').first.select_option(label='Synthetic browser acceptance note')
+            expect(note).to_have_value('Synthetic browser acceptance note')
+        page.locator('#lang').select_option('el')
+        expect(page.locator('html')).to_have_attribute('lang', 'el')
+        expect(panel.get_by_role('heading', name='Προσωπικός προγραμματισμός')).to_be_visible()
+        expect(note).to_have_value('Synthetic browser acceptance note')
+        require(not errors, 'browser JavaScript error')
+        require(not foreign, 'unexpected non-local browser request')
+        return {'startup_ms': round(startup_ms, 2), 'courses': evidence['courses'], 'exams': evidence['exams']}
+    finally:
+        context.close()
+
+
+def main():
+    from playwright.sync_api import sync_playwright
+    with tempfile.TemporaryDirectory(prefix='desmou-e2e-') as root, sync_playwright() as playwright:
+        browser = playwright.chromium.launch(headless=True)
+        try:
+            with running_server(root) as server:
+                first = run_session(browser, server, True)
+            with running_server(root) as server:
+                second = run_session(browser, server, False)
+            print(json.dumps({'a2_live_browser': 'passed', 'first': first, 'restart': second}))
+        finally:
+            browser.close()
+
+
+if __name__ == '__main__':
+    main()
