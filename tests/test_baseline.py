@@ -23,8 +23,8 @@ class BaselineTests(unittest.TestCase):
         self.assertEqual(p.stdout.strip(), desmou.__version__)
 
     def test_module_entrypoint(self):
-        p = subprocess.run([sys.executable, "-X", "utf8", "-m", "desmou", "--lang", "el"], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", check=True, timeout=10)
-        self.assertIn("Αρχική βάση", p.stdout)
+        p = subprocess.run([sys.executable, "-X", "utf8", "-m", "desmou", "--status", "--lang", "el"], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", check=True, timeout=10)
+        self.assertIn("Βάση εφαρμογής", p.stdout)
         self.assertIn("T002", p.stdout)
 
     def test_invalid_language(self):
@@ -64,7 +64,7 @@ class BaselineTests(unittest.TestCase):
         self.assertTrue(all(p.endswith("/.gitkeep") for p in paths))
 
     def test_required_docs(self):
-        names = "ARCHITECTURE DECISIONS_01 NEXT_STEPS OPTIMIZATION PCL_ENGINE_MAP PROJECT_INSTRUCTIONS REQUIREMENTS SOURCES TESTING TOOL_REGISTRY VERSIONS_01 T001_BASELINE".split()
+        names = "ARCHITECTURE DECISIONS_01 NEXT_STEPS OPTIMIZATION PCL_ENGINE_MAP PROJECT_INSTRUCTIONS REQUIREMENTS SOURCES TESTING TOOL_REGISTRY VERSIONS_01 T001_BASELINE T002_FOUNDATION".split()
         for name in names:
             with self.subTest(name=name):
                 self.assertTrue((ROOT / f"docs/DESMOU_{name}.md").read_text(encoding="utf-8").startswith("#"))

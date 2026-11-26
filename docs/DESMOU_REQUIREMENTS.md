@@ -61,3 +61,31 @@ R09/R11/R18–R22 είναι δεσμευτικές λειτουργικές α�
 
 ## T001 scope note
 No R01–R28 feature is claimed complete by the bootstrap skeleton; source mapping and bilingual CLI status are preliminary evidence only. See DESMOU_T001_BASELINE.md.
+
+## S004 — Personal-first and Mobile Lite requirements (26/11/2026)
+Source: user-supplied DESMOU_REQUIREMENTS_ADDENDUM.md, sections 2–10. User sets MVP goal; architecture mechanisms below are proposed until tested/approved. This extends R01–R28 rather than replacing the original community workflow.
+| ID | Priority | Requirement | Acceptance / task |
+|---|---|---|---|
+| R29 | P0 | Private, Portable, Community scopes | T004/T006: local-only private records, explicit projection into portable snapshots and separately selected community candidate; negative tests prevent cross-scope publication; no login/telemetry. |
+| R30 | P0 | Personal Planner | T003/T004/T006-A: course/period selection from verified Exam Atlas/Flow Map, personal exam/read schedule, tasks, priorities, progress, optional notes; save/open offline and display schedule changes without silently overwriting personal edits. |
+| R31 | P0 | Versioned portable JSON | T003 contract/T004 persistence/T006-B: bundle ID, type, schema version, revision/parent, timezone-aware export time, stable entity IDs, data and optional integrity hash; validation, migrations, limits, filtered export preview and safe default omit notes; no private identifiers in filename. |
+| R32 | P0 | Mobile Lite B (primary) | T006-C: public static viewer, File API local JSON import, filters/calendar/checklists/progress display, optional IndexedDB local copy/reopen/delete, offline after successful asset cache where supported; no payload outbound or URL, no third-party scripts; no login. |
+| R33 | P0 | Mobile Lite A (parallel) | T006-C: single HTML with embedded assets/data, responsive and interactive filters; safe JSON encoding, no external dependencies/network, no dependence on file storage; explicit JSON export if edits supported. Actual Android/iOS compatibility matrix, fallback to B on unsupported preview/browser. |
+| R34 | P0 | Send to mobile | T006-B: select interval/courses/fields, preview exact data, choose JSON/HTML, create file, reveal folder/copy path and OS share when supported; email/messaging manual attachment always available, URL/QR points only to viewer. No automatic delivery or upload. |
+| R35 | P1 (P0 foundations) | Safe manual round-trip | T004/T006-B version metadata, safe import and duplicate detection; T006-E mobile edits/export, conflict preview/keep/merge/backup/undo, no timestamp-only overwrite. P0 does not claim mobile editing if unavailable. |
+| R36 | P0 | Accountless public catalogue/read/update | T003/T005/T006-A: course/type/period/tags/version/license/provenance, public read without token, bounded cache/refresh and offline last-good data; unknown rights/metadata shown explicitly. |
+| R37 | P0/P1 | Optional community contribution | T006-D P0 explicit package export for approved maintainer channel with redaction/rights preview and local random reference ID, no implied receipt; T008–T010 authenticated PR, trusted moderation/publication; P1 status evidence where actual channel exists. |
+| R38 | P0 | Portable privacy and mobile compatibility | T006-B/C/D: malicious JSON/HTML/Markdown, size/schema, no outbound payload, IndexedDB quota/eviction/shared device warnings, real-device E2E or explicit blocker/emulation, no misleading offline or anonymity claim. |
+| R39 | P2 | Optional encrypted export / advanced sync | Only after threat model, reviewed crypto/key handling, pairing/conflict model and approval; no account requirement, no home-grown crypto. |
+R31 does not require ZIP in P0: single JSON baseline; bounded ZIP attachments optional after archive security audit. R37 does not relax R07/R08 or require maintainer to publish unreviewed submissions.
+## S004 traceability audit
+Live Git branch lab-desmou-0.2.0-foundation HEAD 1433fa1533e9f83e67463142c4b6cb3aae9a776b (T001); run 45801332514 is success for that same baseline, not T002. Candidate tree 1494abb331b8f29280e3f64c78d48f822d02e3d1 inspected, not a commit. Prior local evidence in T002_FOUNDATION, not rerun by S004.
+| Scope | State | Evidence / gap |
+|---|---|---|
+| Desktop/accountless/offline assets | PARTIAL | Candidate desmou/api/launcher.py, server.py, web/app.js; demo-only, real browser readiness blocked locally. |
+| Bounded engine | PARTIAL / prior local tested | Candidate desmou/workers/scheduler.py and tests/test_foundation.py; trusted cooperative jobs only. No planner/sync/portable handlers. |
+| Privacy developer gate | PARTIAL / prior local tested | Candidate tools/privacy_check.py; source scan only; not runtime publication redaction or mobile network audit. |
+| Catalogue/public read/cache | PLANNED | T001 aggregate fixture, T003/T005 docs; catalogue/sync namespaces placeholders; no actual application fetch. |
+| Private storage/planner | PLANNED/MISSING | T004 SQLite planned; library namespace placeholder, no persistence in candidate. Planner is new scope. |
+| Portable JSON/HTML/Pages/share/round-trip | MISSING | Candidate contains only demo UI/HTTP APIs, no portable module, File API, IndexedDB, service worker or native sharing. |
+| Contributions/review/publication | PLANNED | T008–T010 docs, workflow/community namespaces placeholders; no app auth, PR, status or live review gate. Package route new. |

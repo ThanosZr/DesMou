@@ -1,0 +1,143 @@
+"""Loopback-only HTTP/JSON boundary; fixed bundled assets and no CORS."""
+import hmac
+import json
+import secrets
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+from desmou.workers.scheduler import Busy, Scheduler, demo
+
+ASSETS = {'/': ('index.html', 'text/html; charset=utf-8'), '/app.js': ('app.js', 'text/javascript; charset=utf-8'),
+          '/app.css': ('app.css', 'text/css; charset=utf-8')}
+ROOT = Path(__file__).resolve().parents[2] / 'web'
+
+
+class Server(ThreadingHTTPServer):
+    daemon_threads = True
+    allow_reuse_address = False
+
+    def __init__(self):
+        self.slots = threading.BoundedSemaphore(8)
+        self.secret = secrets.token_urlsafe(32)
+        self.ready, self.stop = threading.Event(), threading.Event()
+        self.scheduler = Scheduler({'demo': demo})
+        self.assets = {p: ((ROOT / name).read_bytes(), mime) for p, (name, mime) in ASSETS.items()}
+        super().__init__(('127.0.0.1', 0), Handler)
+        self.host = f'127.0.0.1:{self.server_port}'
+        self.origin = 'http://' + self.host
+
+    def get_request(self):
+        sock, address = super().get_request()
+        sock.settimeout(3)
+        return sock, address
+
+    def process_request(self, request, address):
+        if not self.slots.acquire(blocking=False):
+            self.shutdown_request(request)
+            return
+        try:
+            super().process_request(request, address)
+        except BaseException:
+            self.slots.release()
+            raise
+
+    def process_request_thread(self, request, address):
+        try:
+            super().process_request_thread(request, address)
+        finally:
+            self.slots.release()
+
+    def handle_error(self, request, client_address):
+        pass  # no request content or secrets in logs
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def one(self, name):
+        values = self.headers.get_all(name, [])
+        return values[0] if len(values) == 1 else None
+
+    def reply(self, status, data, mime='application/json; charset=utf-8'):
+        if not isinstance(data, bytes):
+            data = json.dumps(data, ensure_ascii=False).encode('utf-8')
+        self.send_response(status)
+        for k, v in {'Content-Type': mime, 'Content-Length': str(len(data)), 'Cache-Control': 'no-store',
+                     'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+                     'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer',
+                     'X-Frame-Options': 'DENY', 'Cross-Origin-Resource-Policy': 'same-origin', 'Connection': 'close'}.items():
+            self.send_header(k, v)
+        self.end_headers()
+        self.wfile.write(data)
+
+    def deny(self, status=403):
+        self.reply(status, {'error': 'request rejected'})
+
+    def allowed(self, api=False, post=False):
+        s = self.server
+        origins = self.headers.get_all('Origin', [])
+        if self.one('Host') != s.host or (origins and origins != [s.origin]) or (post and origins != [s.origin]):
+            return False
+        site = self.headers.get_all('Sec-Fetch-Site', [])
+        if site and site not in (['same-origin'], ['none']):
+            return False
+        if api:
+            token = self.one('X-DesMou-Session')
+            return bool(token and hmac.compare_digest(token.encode('utf-8'), s.secret.encode('utf-8')))
+        return True
+
+    def do_GET(self):
+        if not self.allowed():
+            return self.deny()
+        if self.path in self.server.assets:
+            data, mime = self.server.assets[self.path]
+            return self.reply(200, data, mime)
+        if not self.allowed(api=True):
+            return self.deny()
+        if self.path == '/api/status':
+            return self.reply(200, {'version': '0.2.0', 'offline': True})
+        if self.path.startswith('/api/jobs/'):
+            try:
+                return self.reply(200, self.server.scheduler.status(self.path[10:]))
+            except KeyError:
+                pass
+        self.deny(404)
+
+    def do_POST(self):
+        if not self.allowed(api=True, post=True):
+            return self.deny()
+        length = self.one('Content-Length')
+        if (self.headers.get_all('Transfer-Encoding') or not length or not length.isascii() or not length.isdecimal()
+                or len(length) > 5 or int(length) > 16384 or self.one('Content-Type') != 'application/json'):
+            return self.deny(400)
+        try:
+            data = json.loads(self.rfile.read(int(length)))
+            if not isinstance(data, dict):
+                raise ValueError()
+            s = self.server
+            if self.path == '/api/ready' and not data:
+                s.ready.set()
+                return self.reply(200, {'ready': True})
+            if self.path == '/api/shutdown' and not data:
+                self.reply(200, {'stopping': True})
+                s.stop.set()
+                return
+            if self.path == '/api/jobs' and set(data) == {'revision', 'steps'}:
+                if type(data['steps']) is not int or not 1 <= data['steps'] <= 200:
+                    raise ValueError()
+                key = s.scheduler.submit('demo', 'foundation-demo', data['revision'], {'steps': data['steps']})
+                return self.reply(202, {'id': key})
+            if self.path.startswith('/api/jobs/') and self.path.endswith('/cancel') and not data:
+                return self.reply(200, s.scheduler.cancel(self.path[10:-7]))
+            return self.deny(404)
+        except Busy:
+            self.deny(429)
+        except KeyError:
+            self.deny(404)
+        except (ValueError, TypeError, RecursionError, OverflowError):
+            self.deny(400)
+
+    def do_OPTIONS(self):
+        self.deny()

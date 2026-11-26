@@ -30,3 +30,6 @@ E03–E10 repository presence and README/root inspection confirmed; exact refs a
 
 ## T001 addendum — E03/E04 dual role
 E03 Flow Map and E04 Exam Atlas are required course metadata references in T003 (see DESMOU_SOURCES.md for pinned refs and paths). T016 still delivers their full educational tool adapters; neither is integrated yet. Display catalogue courses without exam artifacts and distinguish metadata coverage from material availability.
+
+## S004 — Core planner and portable workspace
+E03/E04 supply course/exam metadata and published schedule revisions to core T003–T006 planner; full tool integrations remain T016. Personal selection/notes/progress are not part of those sources or public registry. Add core internal features (not external repos): Personal Planner, Portable Data/Share, Mobile Lite A/B. States PLANNED; source internal shared contract, no external app installation or actual mobile deployment. Viewer URL must remain unset until approved/verified; no link to personal files. Community index and contribution package are distinct from portable files. Tools/Materials remain staged per existing roadmap.

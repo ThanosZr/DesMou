@@ -25,3 +25,17 @@ Additional candidate: registry search/index, lazy module imports and isolated op
 
 ## OPT-014 · T002 · OPEN hypothesis
 Planned desmou/workers scheduler submit/reply/recovery and desmou/api launcher readiness: PCL reference pool does not explicitly bound queue length or compare reply ID to the active job; do not copy. Benchmark synthetic mixed interactive/background jobs at 10/100/1000 admissions, p95 queue wait/cancel, peak RSS and clean shutdown. Invariants: bounded queue, exact job/revision match, one terminal state, no orphan process. SOL/Opus review; no measurements yet. T001 namespaces only; no runtime bottleneck claimed.
+
+## S004 — Review candidates (OPEN; no implementation or measurement yet)
+| ID | Task / proposed symbol | Benchmark / invariants | Suggested reviewer |
+|---|---|---|---|
+| OPT-015 | T003/T004 catalogue/planner canonical mapping & storage | 200/2k/20k courses and 100/1k/10k tasks; query/write p95 and peak RAM; no false identity merges, preserve public vs private provenance | SOL/Opus |
+| OPT-016 | T006-B portable projection/validation/migration (proposed desmou/portable) | 0.1/1/5 MiB synthetic JSON, Python/JS golden corpus, p95/peak RSS, bounded input and cancellation; omitted fields never exported/deleted, atomic import | SOL/Opus |
+| OPT-017 | T006-C shared mobile runtime/build (proposed web/mobile/common) | actual Android/iOS cold/warm load, p95 interaction/scroll, JS heap, single HTML size, asset cache; identical schema semantics, zero private outbound, no unsafe rendering | Opus/Fable |
+| OPT-018 | T006-C IndexedDB/service worker update lifecycle | 100 repeat import/reopen/update/delete cycles, quota/eviction, recovery; no private cache/telemetry, preserve last-good data, origin isolation | Opus/Fable |
+| OPT-019 | T006-E revision-based merge and conflict UI | 1k/10k entities, sparse/dense concurrent edits, time/memory, deterministic merge; no silent overwrite, partial export/tombstone correctness and rollback | SOL/Opus/Fable |
+| OPT-020 | T006-B/D publication and share capability adapters | export preview latency, large malicious input, actual OS launch/fallback, network trace; no implicit send or credential exposure, exact outgoing bytes | Opus/Fable |
+T002 existing OPT-001/002/014 remain open: candidate launcher.launch real browser readiness, scheduler._sweep/_trim/status scanning and resource lifecycle, API session/reload, 16 KiB limit and future streaming; security/correctness regressions are fixes not deferred optimization. No source runtime optimization claimed by S004.
+
+## T002 continuation · concrete review candidates
+OPT-001: launcher.launch / command — investigate readiness diagnostics, full browser process-tree teardown and isolated profile cleanup; use normal sandbox on Windows/Linux, cold/warm real window handshake with process RSS and zero leaked processes (Opus/Fable). Local launch blocked; no speedup claim. OPT-002/014: Scheduler._sweep, _trim, status and close — measure 10/100/1000 mixed admissions, p95 lock wait and cancel, terminal/revision invariants, resource lifecycle; current 100 sequential synthetic baseline in T002_FOUNDATION (SOL/Opus). web/app.js poll and start — profile polling overhead and rapid repeated start/failure handling; preserve latest revision, no token leakage or hidden requests (Opus/Fable). These are review hypotheses, not completed optimizations. Correctness and security fixes must not be deferred as optimization.

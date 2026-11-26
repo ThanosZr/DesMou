@@ -1,23 +1,32 @@
 # DesMou — Open Engineering Workspace
 
-Version 0.1.0 · DESMOU-T001 repository baseline (not a usable desktop application yet).
+Version 0.2.0 · DESMOU-T002 application foundation. Not yet a complete workspace.
 
 Offline-first engineering workspace for exam solutions, documents, tools and materials.
 Το DesMou είναι περιβάλλον ακαδημαϊκής εργασίας με προτεραιότητα στην τοπική χρήση.
 
 ## Run / Εκτέλεση
 
-Python 3.11 or newer; no runtime dependencies at this stage.
+Python 3.11+ and an installed Chromium-family browser. No Python runtime dependencies or Git/GitHub CLI required to launch from a source checkout.
 
 ```sh
 python run.py
+python run.py --lang el
+python run.py --status
 python run.py --version
-python -m unittest discover -s tests -v
-python -m compileall -q desmou run.py tests
+python run.py --smoke-browser
 ```
 
-The launcher prints baseline status only. Chromium app-mode, local API, i18n and jobs follow in T002 after certification. No account, network, Git or GitHub CLI is needed to run the baseline.
+The default opens a local application-mode window with a temporary isolated profile. If detection fails, set DESMOU_BROWSER to a trusted executable or explicitly select `python run.py --browser` for a system-browser tab (not an isolated profile). A failed authenticated readiness handshake exits with a nonzero status; no silent fallback. Exit via the application button or Ctrl+C; the temporary session ends. No user workspace or educational source is loaded yet. Reload after the one-time fragment is cleared requires a new launch.
 
 ## Development / Ανάπτυξη
 
-Read [project instructions](docs/DESMOU_PROJECT_INSTRUCTIONS.md), [roadmap](docs/DESMOU_NEXT_STEPS.md) and [T001 evidence](docs/DESMOU_T001_BASELINE.md). Engine namespaces are reserved, not implemented. `tools/` is for developer utilities; student tools live under `desmou/extensions/`. Upstream is read-only. No licence for redistribution has been selected; do not bundle reference code or educational PDFs before review.
+```sh
+python -m unittest discover -s tests -v
+python -m compileall -q desmou run.py tests tools
+python tools/privacy_check.py --staged
+python tools/privacy_check.py --tracked
+python tools/benchmark_foundation.py --samples 100
+```
+
+Read [project instructions](docs/DESMOU_PROJECT_INSTRUCTIONS.md), [roadmap](docs/DESMOU_NEXT_STEPS.md) and [T002 evidence](docs/DESMOU_T002_FOUNDATION.md). The scheduler currently runs trusted synthetic jobs only. The source catalogue and library are not implemented. Upstream and reference repositories are read-only. No licence for redistribution has been selected; do not bundle reference code or educational PDFs before review.

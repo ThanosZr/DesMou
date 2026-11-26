@@ -66,3 +66,16 @@
 |---|---|---|
 | D042 | USER | Flow Map and Exam Atlas are course catalogue reference sources in addition to educational tools. |
 | D043 | PROPOSED | T003 reconciles their metadata and official study-guide coverage with mplas artifact paths; stable IDs, provenance, explicit aliases and visible gaps; no inferred completeness or automatic merge. |
+
+## DESMOU-S004 · 26/11/2026 · Design revision
+| ID | Status | Decision |
+|---|---|---|
+| D044 | USER | Useful first release: personal planner, accountless local use, GitHub public material, explicit portable sharing and privacy. |
+| D045 | PROPOSED | Three data scopes Private/Portable/Community; separate stores/projections and explicit publication boundary, no central backend. |
+| D046 | PROPOSED | B Pages viewer primary plus A self-contained HTML; common schema/assets, actual mobile compatibility checks; no file-local persistence reliance. |
+| D047 | PROPOSED | Versioned JSON, opaque stable bundle/entity/revision IDs, scope and ancestry, explicit import preview and conflict handling; initial JSON only, ZIP/encryption/P2P later. |
+| D048 | PROPOSED | Extend T003–T006 with planner/storage/sync/portable/mobile, T006-D early MVP gate, T006-E P1; preserve T007–T020 goals and original pilot gate. |
+| D049 | PROPOSED | OS share/file reveal/manual attach, no automatic third-party send or assumed Viber API; QR viewer URL only. |
+| D050 | PROPOSED | Accountless reviewed package to consenting maintainer vs optional authenticated direct PR; status requires evidence; pseudonym not GitHub anonymity. |
+| D051 | OPEN | Dedicated public viewer origin/hosting and deploy permission, actual mobile devices and OS share capabilities, data limits, approved maintainer channel and licence/redaction policy; no public deployment now. |
+| D052 | VERIFIED | T002 branch still baseline SHA 1433fa1533e9f83e67463142c4b6cb3aae9a776b; candidate tree 1494abb331b8f29280e3f64c78d48f822d02e3d1 contains uncommitted foundation. No T003 implementation in S004. |
