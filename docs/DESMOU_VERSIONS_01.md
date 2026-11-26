@@ -33,3 +33,6 @@ Docs v0.4; software version none. Re-read v0.3 docs plus corrected source-links 
 
 ## DESMOU-T001 · 26/11/2026 · Repository baseline
 Software 0.1.0; v0.4 seed plus T001 amendments. Private repo verified; initial main ee01a668e633cbac6faa15280d4edec543a5a2e9; target lab-desmou-0.1.0-baseline. Read-only source review, snapshot metadata, synthetic fixture, 13 reserved namespaces, CLI, tests, CI. Local Linux Python 3.13.5: 8/8 unit tests, compileall and four CLI smoke invocations passed. No imported code or assets; no runtime source tests. Remote SHA/CI not yet certified in this commit; final handoff records actual results. T002 blocked until certification.
+
+## DESMOU-T001 addendum · 26/11/2026
+Documentation only; software remains 0.1.0. Original baseline `44e905ca8ea5197867bcff2e6cf4e2592c40e79f` CI run 45789834689 completed with four successful jobs. Added course reference requirements for Flow Map and Exam Atlas (D042/D043); no code or data import. New documentation HEAD requires its own CI verification; T002 not started.

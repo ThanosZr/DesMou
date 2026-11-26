@@ -48,3 +48,8 @@ R004: expanded PCL inspection from uploaded ZIP; see `DESMOU_PCL_ENGINE_MAP.md` 
 
 ## T001 revalidation
 See DESMOU_T001_BASELINE.md for pinned current source commits, actual mplas tree/counts, source review and limitations. D008 historical tree label corrected; ZIP reference distinct from remote PCL. No source code or PDF copied.
+
+## T001 addendum — Course reference data (USER)
+- R007 / E03: https://github.com/ThanosZr/semmy-flow-map — pinned commit `5b4e3de233a2b0c30397832efd525bf411c1ca9d`; `src/data/catalog.ts` describes 177 courses of semesters 6–9 (2025–26 guide), with course codes, IDs, categories and not-taught flags; `src/data/ects.ts`, `src/data/rules.ts` are additional reference candidates.
+- R008 / E04: https://github.com/ThanosZr/ece-ntua-exam-atlas — pinned commit `eee371e1497c42802c67fc6efa0df7ade3bbf2fa`; `metadata.js` maps names to semester/flow/category and source links; `data.csv` and `data/regular-*.js`, `data/degree-*.js` contain exam observations. At this ref the schedule scope is winter 2024–2026, regular and degree exams.
+- Both are required read-only catalogue references from T003, not only future UI integrations. Verify combined coverage against the official study guide (including semesters 1–5, electives, inactive courses and aliases); do not claim completeness or infer missing data. mplas remains the source of exam artifacts, not the complete course inventory. Audit provenance and rights before importing data. No code execution or writes to reference repos.

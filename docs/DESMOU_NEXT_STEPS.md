@@ -47,3 +47,6 @@ Additional planned packages after core (or earlier by explicit user instruction;
 
 ## T001 handoff (supersedes S003 status)
 Access verified and baseline skeleton prepared for lab-desmou-0.1.0-baseline. See DESMOU_T001_BASELINE.md for actual source snapshot and scope. T001 is certification-pending; confirm remote HEAD, local test evidence and four required CI jobs before T002. T002 requires fresh branch authorization, app-mode launcher/API, executable privacy checker, EL/EN foundation and scheduler vertical slice. Do not begin T002 if any gate is pending.
+
+## T001 addendum — T003 catalogue acceptance
+Use R007/E03 (Flow Map) and R008/E04 (Exam Atlas) as required read-only course reference datasets, not just T016 tools. Audit their coverage against official study guides, reconcile exact codes and explicit aliases with mplas raw paths, retain per-field provenance and year, flag ambiguous matches and gaps, and retain courses without uploaded exams. Do not silently merge or treat schedule absence as course absence. T016 remains full tool integration. No implementation in this documentation-only addendum.

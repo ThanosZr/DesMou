@@ -68,3 +68,6 @@ Integration modes: native document plugin on shared document/job APIs; local ada
 
 ## T001 implementation boundary
 The package namespaces and web/tools directories are reserved; only offline CLI status/version and test fixtures exist. All runtime architecture above remains planned. See DESMOU_T001_BASELINE.md.
+
+## T001 addendum — Course catalogue sources
+Separate course identity and metadata from exam artifact availability. T003 uses Flow Map (course IDs/codes/semesters/flows) and Exam Atlas (course names/semester/category/exam observations) as read-only references, with official guide reconciliation, source commit and per-field provenance. mplas raw path and artifact identifiers remain intact. Courses with zero artifacts are valid; unresolved aliases and coverage gaps stay visible. No runtime coupling to either external tool; T016 full tool integration remains separate.

@@ -60,3 +60,9 @@
 | D039 | VERIFIED | Private ThanosZr/desmou and push permission confirmed; D020 superseded. Main baseline ee01a668e633cbac6faa15280d4edec543a5a2e9. |
 | D040 | VERIFIED | D008 correction: mplas commit 9bea57bf6ed1a4a4772afa76c979449bb9ca0575; tree b54c6cd21ef9eb394a46ce46821d03a51914fc48; 39 course folders, 156 exam-period folders, zero PDFs. |
 | D041 | PROPOSED | Stdlib-only skeleton, provisional Python 3.11/3.12 Linux/Windows CI; retain lowercase existing readme.md to avoid case collision. No licence selection or imported source. |
+
+## DESMOU-T001 addendum · 26/11/2026
+| ID | Status | Decision |
+|---|---|---|
+| D042 | USER | Flow Map and Exam Atlas are course catalogue reference sources in addition to educational tools. |
+| D043 | PROPOSED | T003 reconciles their metadata and official study-guide coverage with mplas artifact paths; stable IDs, provenance, explicit aliases and visible gaps; no inferred completeness or automatic merge. |

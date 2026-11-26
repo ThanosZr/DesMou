@@ -27,3 +27,6 @@ T001 audit catalogue, include discovered tools rather than inventing entries. Ad
 
 ## T001 source verification
 E03–E10 repository presence and README/root inspection confirmed; exact refs and findings in DESMOU_T001_BASELINE.md. E09 is a 4D geometry visualizer, not OCR. E10 main is a catalogue with ReaderCapture version branches. E11 lookup 404, not proof of nonexistence. No adapter or rights audit completed; all remain planned.
+
+## T001 addendum — E03/E04 dual role
+E03 Flow Map and E04 Exam Atlas are required course metadata references in T003 (see DESMOU_SOURCES.md for pinned refs and paths). T016 still delivers their full educational tool adapters; neither is integrated yet. Display catalogue courses without exam artifacts and distinguish metadata coverage from material availability.
