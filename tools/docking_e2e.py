@@ -49,8 +49,17 @@ class BrowserRSS:
         self.thread.join()
 
 
+def wait_state(page, predicate):
+    deadline = time.monotonic() + 15
+    while time.monotonic() < deadline:
+        if page.evaluate(predicate):
+            return
+        page.wait_for_timeout(50)
+    raise AssertionError('Docking state did not settle: ' + predicate)
+
+
 def assert_clean(page):
-    page.wait_for_function('!dockDirty && !dockWriting', timeout=15000)
+    wait_state(page, '() => !dockDirty && !dockWriting')
 
 
 def state(page):
@@ -114,7 +123,7 @@ def run_docking(browser, server, expected=None):
             expect(page.locator('#layout-presets option').filter(has_text='Synthetic study layout')).to_have_count(1)
             assert not errors and not foreign
             return {'restart': 'passed'}
-        page.wait_for_function('!dockTabs().some(t=>t.planner?.pending)')
+        wait_state(page, '() => !dockTabs().some(t=>t.planner?.pending)')
         confirm_click(page, '#reset-layout')
         assert_clean(page)
         page.locator('#view-menu summary').click()
@@ -159,7 +168,7 @@ def run_docking(browser, server, expected=None):
         views = {v['id']:v for v in saved['views']}
         assert views[first]['year'] == selected_year and views[second]['year'] == ''
         assert saved['split'] == 75
-        page.wait_for_function('!dockTabs().some(t=>t.planner?.pending)')
+        wait_state(page, '() => !dockTabs().some(t=>t.planner?.pending)')
         confirm_click(page, '#reset-layout')
         assert_clean(page)
         expect(page.locator('#left [data-view]')).to_have_count(1)
