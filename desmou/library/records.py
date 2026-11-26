@@ -1,0 +1,123 @@
+"""Bounded, private-only record contracts. No publication schema."""
+import json
+from desmou import portable as p
+
+FIELDS = {
+    'course': 'title selected identity_status sources',
+    'exam': 'course_id exam_id observation_id date time timezone sources selected override_date override_time',
+    'plan': 'title date_from date_to',
+    'task': 'course_id title date priority done',
+    'note': 'course_id text',
+    'progress': 'course_id subject_kind subject_id sources percent topic_ids',
+    'draft': 'title format text sources',
+    'collection': 'name',
+    'tag': 'name',
+    'favorite': 'item_kind item_id sources pinned_revision label collection_ids tag_ids',
+    'layout': 'schema_version name views active_view',
+    'preferences': 'schema_version language theme reduced_motion ambient_motion recommendations_enabled use_ratings',
+    'reminder': 'observation_id enabled offsets_minutes',
+}
+
+
+def ident(value):
+    p.require(p.match(p.ID, value))
+
+
+def optional_id(value):
+    if value is not None:
+        ident(value)
+
+
+def identifiers(value):
+    p.require(type(value) is list and len(value) <= 1000)
+    for item in value:
+        ident(item)
+    p.require(len(value) == len(set(value)))
+
+
+def boolean(value):
+    p.require(type(value) is bool)
+
+
+def source_list(value, required=False):
+    p.require(type(value) is list and len(value) <= 100)
+    if required or value:
+        p.sources(value)
+
+
+def text(value, limit=2000, nonempty=True):
+    p.require(isinstance(value, str) and len(value) <= limit and (not nonempty or bool(value.strip())))
+
+
+def layout(value):
+    p.require(type(value['schema_version']) is int and value['schema_version'] == 1)
+    text(value['name'])
+    views = value['views']
+    p.require(type(views) is list and len(views) <= 64)
+    ids = set()
+    for view in views:
+        p.object_fields(view, 'id document_id kind group visible page zoom geometry'.split())
+        ident(view['id']); optional_id(view['document_id']); ident(view['group'])
+        p.require(view['id'] not in ids and view['kind'] in ('problem', 'solution', 'document', 'forum', 'library', 'planner', 'tool'))
+        ids.add(view['id']); boolean(view['visible'])
+        p.require(p.integer(view['page'], 1, 100000) and p.integer(view['zoom'], 10, 1000))
+        g = view['geometry']
+        if g is not None:
+            p.require(type(g) is list and len(g) == 4 and all(p.integer(x, -100000, 100000) for x in g) and g[2] > 0 and g[3] > 0)
+    optional_id(value['active_view'])
+    p.require(value['active_view'] is None or value['active_view'] in ids)
+
+
+def encode(kind, entity_id, value):
+    ident(entity_id)
+    p.require(kind in FIELDS)
+    p.walk(value)
+    p.object_fields(value, FIELDS[kind].split())
+    v = value
+    if kind == 'course':
+        text(v['title']); boolean(v['selected']); source_list(v['sources'], True)
+        p.require(v['identity_status'] in ('canonical_reference', 'unresolved'))
+        p.require(entity_id.startswith('unresolved:') if v['identity_status'] == 'unresolved' else entity_id.startswith('ntua-ece:course:'))
+    elif kind == 'exam':
+        for key in ('course_id', 'exam_id', 'observation_id'):
+            ident(v[key])
+        p.require(entity_id == v['observation_id'] and v['timezone'] == 'Europe/Athens')
+        for key in ('date', 'override_date'):
+            p.day(v[key])
+        for key in ('time', 'override_time'):
+            p.require(v[key] is None or p.match(p.TIME, v[key]))
+        boolean(v['selected']); source_list(v['sources'], True)
+    elif kind == 'plan':
+        text(v['title']); p.day(v['date_from']); p.day(v['date_to'])
+        p.require(v['date_from'] is None or v['date_to'] is None or v['date_from'] <= v['date_to'])
+    elif kind == 'task':
+        optional_id(v['course_id']); text(v['title']); p.day(v['date']); boolean(v['done'])
+        p.require(p.integer(v['priority'], 0, 3))
+    elif kind == 'note':
+        optional_id(v['course_id']); text(v['text'], 200000, False)
+    elif kind == 'progress':
+        optional_id(v['course_id']); ident(v['subject_id']); identifiers(v['topic_ids'])
+        p.require(v['subject_kind'] in ('problem', 'topic') and p.integer(v['percent'], 0, 100))
+        source_list(v['sources'], v['subject_kind'] == 'problem')
+    elif kind == 'draft':
+        text(v['title']); text(v['text'], 200000, False); source_list(v['sources'])
+        p.require(v['format'] in ('markdown', 'latex', 'text'))
+    elif kind in ('collection', 'tag'):
+        text(v['name'], 200)
+    elif kind == 'favorite':
+        p.require(v['item_kind'] in ('problem', 'exam', 'solution', 'document', 'forum', 'material', 'course'))
+        ident(v['item_id']); optional_id(v['pinned_revision']); text(v['label']); source_list(v['sources'])
+        identifiers(v['collection_ids']); identifiers(v['tag_ids'])
+    elif kind == 'layout':
+        layout(v)
+    elif kind == 'preferences':
+        p.require(type(v['schema_version']) is int and v['schema_version'] == 1 and v['language'] in ('el', 'en') and v['theme'] in ('system', 'light', 'dark', 'sky'))
+        for key in ('reduced_motion', 'ambient_motion', 'recommendations_enabled', 'use_ratings'):
+            boolean(v[key])
+    elif kind == 'reminder':
+        ident(v['observation_id']); boolean(v['enabled'])
+        a = v['offsets_minutes']
+        p.require(type(a) is list and len(a) <= 10 and all(p.integer(x, 0, 43200) for x in a) and len(set(a)) == len(a))
+    raw = json.dumps(v, ensure_ascii=False, sort_keys=True, separators=(',', ':'), allow_nan=False)
+    p.require(len(raw.encode('utf-8')) <= 1048576)
+    return raw

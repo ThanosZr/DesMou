@@ -1,1 +1,311 @@
-"""Reserved library namespace; no engine implementation in T001."""
+"""Private, offline SQLite library; no UI, network or publication side effects."""
+from contextlib import closing, contextmanager
+from dataclasses import dataclass
+from datetime import datetime, timezone
+import json
+import os
+from pathlib import Path
+import sqlite3
+import sys
+from uuid import uuid4
+
+from desmou import portable
+from .records import FIELDS, encode, ident
+
+SCHEMA_VERSION = 2
+APPLICATION_ID = 0x4D415256
+MIGRATIONS = {
+    1: (
+        'CREATE TABLE revisions (seq INTEGER PRIMARY KEY, kind TEXT NOT NULL, entity_id TEXT NOT NULL, revision TEXT NOT NULL UNIQUE, parent TEXT REFERENCES revisions(revision), data TEXT, created_at TEXT NOT NULL)',
+        'CREATE TABLE heads (kind TEXT NOT NULL, entity_id TEXT NOT NULL, revision TEXT NOT NULL REFERENCES revisions(revision), PRIMARY KEY(kind, entity_id))',
+        'CREATE INDEX revision_history ON revisions(kind, entity_id, seq)',
+    ),
+    2: (
+        'CREATE TABLE favorite_links (favorite_id TEXT NOT NULL, target_kind TEXT NOT NULL, target_id TEXT NOT NULL, PRIMARY KEY(favorite_id, target_kind, target_id), FOREIGN KEY(target_kind,target_id) REFERENCES heads(kind,entity_id))',
+        'CREATE INDEX favorite_target ON favorite_links(target_kind,target_id,favorite_id)',
+        'CREATE TABLE portable_imports (bundle_id TEXT NOT NULL, revision TEXT NOT NULL, parent TEXT, data BLOB NOT NULL, PRIMARY KEY(bundle_id,revision))',
+        'CREATE TABLE portable_heads (bundle_id TEXT PRIMARY KEY, revision TEXT NOT NULL, FOREIGN KEY(bundle_id,revision) REFERENCES portable_imports(bundle_id,revision))',
+    ),
+}
+
+
+class RevisionConflict(ValueError):
+    """Expected head does not match; caller must explicitly resolve."""
+
+
+def now():
+    return datetime.now(timezone.utc).isoformat(timespec='seconds')
+
+
+def default_root():
+    if sys.platform == 'win32':
+        base = Path(os.environ.get('LOCALAPPDATA') or Path.home() / 'AppData' / 'Local')
+    elif sys.platform == 'darwin':
+        base = Path.home() / 'Library' / 'Application Support'
+    else:
+        candidate = Path(os.environ.get('XDG_DATA_HOME') or Path.home() / '.local' / 'share')
+        base = candidate if candidate.is_absolute() else Path.home() / '.local' / 'share'
+    return base / 'DesMou'
+
+
+@dataclass(frozen=True)
+class WorkspacePaths:
+    root: Path
+
+    @property
+    def private(self): return self.root / 'private'
+
+    @property
+    def public_cache(self): return self.root / 'cache'
+
+    @property
+    def portable(self): return self.root / 'portable'
+
+    @property
+    def community(self): return self.root / 'community'
+
+    @property
+    def database(self): return self.private / 'library.sqlite3'
+
+
+def directory(path):
+    path.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if path.is_symlink() or not path.is_dir():
+        raise ValueError('unsafe workspace directory')
+
+
+def regular(path):
+    if path.is_symlink() or not path.is_file():
+        raise ValueError('unsafe database file')
+
+
+def new_file(path):
+    fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    os.close(fd)
+
+
+def connect(path, readonly=False):
+    regular(path)
+    target = path.absolute().as_uri() + '?mode=ro' if readonly else str(path)
+    db = sqlite3.connect(target, uri=readonly, timeout=5, isolation_level=None)
+    db.row_factory = sqlite3.Row
+    db.execute('PRAGMA foreign_keys=ON')
+    db.execute('PRAGMA trusted_schema=OFF')
+    db.execute('PRAGMA busy_timeout=5000')
+    return db
+
+
+@contextmanager
+def transaction(db):
+    db.execute('BEGIN IMMEDIATE')
+    try:
+        yield
+        db.commit()
+    except BaseException:
+        db.rollback()
+        raise
+
+
+def migrate(db, target=SCHEMA_VERSION):
+    with transaction(db):
+        version = db.execute('PRAGMA user_version').fetchone()[0]
+        app = db.execute('PRAGMA application_id').fetchone()[0]
+        if not 0 <= version <= target <= SCHEMA_VERSION or app != (APPLICATION_ID if version else 0):
+            raise ValueError('unsupported library schema')
+        if not version and db.execute("SELECT 1 FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'").fetchone():
+            raise ValueError('not an empty DesMou database')
+        for number in range(version + 1, target + 1):
+            for sql in MIGRATIONS[number]:
+                db.execute(sql)
+            if number == 2:
+                for row in db.execute("SELECT h.entity_id,r.data FROM heads h JOIN revisions r USING(revision) WHERE h.kind='favorite' AND r.data IS NOT NULL"):
+                    link_favorite(db, row['entity_id'], json.loads(row['data']))
+            db.execute(f'PRAGMA user_version={number}')
+        db.execute(f'PRAGMA application_id={APPLICATION_ID}')
+
+
+def check(db):
+    if db.execute('PRAGMA application_id').fetchone()[0] != APPLICATION_ID or not 1 <= db.execute('PRAGMA user_version').fetchone()[0] <= SCHEMA_VERSION:
+        raise ValueError('unsupported backup schema')
+    if db.execute('PRAGMA integrity_check').fetchone()[0] != 'ok' or db.execute('PRAGMA foreign_key_check').fetchone():
+        raise ValueError('invalid backup integrity')
+    # Backups are local DesMou files, not arbitrary SQLite imports. Reject added
+    # executable schema objects and unexpected table/index definitions.
+    version = db.execute('PRAGMA user_version').fetchone()[0]
+    expected = {('table', 'revisions'), ('table', 'heads'), ('index', 'revision_history')}
+    if version >= 2:
+        expected |= {('table', 'favorite_links'), ('index', 'favorite_target'), ('table', 'portable_imports'), ('table', 'portable_heads')}
+    actual = {(r['type'], r['name']) for r in db.execute("SELECT type,name FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'")}
+    if actual != expected:
+        raise ValueError('unexpected backup schema objects')
+
+
+@dataclass(frozen=True)
+class Revision:
+    kind: str
+    entity_id: str
+    revision: str
+    parent: str | None
+    value: dict | None
+    created_at: str
+
+
+@dataclass(frozen=True)
+class Change:
+    kind: str
+    entity_id: str
+    value: dict | None
+    expected: str | None = None
+
+
+def record(row):
+    if row is None:
+        return None
+    return Revision(row['kind'], row['entity_id'], row['revision'], row['parent'], None if row['data'] is None else json.loads(row['data']), row['created_at'])
+
+
+def head(db, kind, entity_id):
+    return db.execute('SELECT r.* FROM heads h JOIN revisions r USING(revision) WHERE h.kind=? AND h.entity_id=?', (kind, entity_id)).fetchone()
+
+
+def link_favorite(db, entity_id, value):
+    db.execute('DELETE FROM favorite_links WHERE favorite_id=?', (entity_id,))
+    if value:
+        for kind in ('collection', 'tag'):
+            for target in value[kind + '_ids']:
+                r = head(db, kind, target)
+                if r is None or r['data'] is None:
+                    raise ValueError('unknown favorite category or tag')
+                db.execute('INSERT INTO favorite_links VALUES (?,?,?)', (entity_id, kind, target))
+
+
+class Library:
+    def __init__(self, root=None):
+        self.paths = WorkspacePaths(Path(root if root is not None else default_root()).absolute())
+        directory(self.paths.root); directory(self.paths.private)
+        try:
+            new_file(self.paths.database)
+        except FileExistsError:
+            pass
+        with closing(connect(self.paths.database)) as db:
+            migrate(db)
+            db.execute('PRAGMA journal_mode=WAL')
+
+    def get(self, kind, entity_id):
+        with closing(connect(self.paths.database)) as db:
+            return record(head(db, kind, entity_id))
+
+    def list(self, kind):
+        with closing(connect(self.paths.database)) as db:
+            return [record(r) for r in db.execute('SELECT r.* FROM heads h JOIN revisions r USING(revision) WHERE h.kind=? AND r.data IS NOT NULL ORDER BY h.entity_id', (kind,))]
+
+    def history(self, kind, entity_id):
+        with closing(connect(self.paths.database)) as db:
+            return [record(r) for r in db.execute('SELECT * FROM revisions WHERE kind=? AND entity_id=? ORDER BY seq', (kind, entity_id))]
+
+    def save(self, kind, entity_id, value, expected=None):
+        return self.apply([Change(kind, entity_id, value, expected)])[0]
+
+    def apply(self, changes):
+        changes = tuple(changes)
+        if not 1 <= len(changes) <= 1000 or len({(c.kind, c.entity_id) for c in changes}) != len(changes):
+            raise ValueError('invalid change batch')
+        prepared = []
+        for c in changes:
+            ident(c.entity_id)
+            if c.kind not in FIELDS:
+                raise ValueError('unknown private record kind')
+            data = None if c.value is None else encode(c.kind, c.entity_id, c.value)
+            prepared.append((c, data))
+        if sum(len(data.encode('utf-8')) for _, data in prepared if data is not None) > 8 * 1024 * 1024:
+            raise ValueError('private change batch too large')
+        with closing(connect(self.paths.database)) as db, transaction(db):
+            result = []
+            for c, data in prepared:
+                old = head(db, c.kind, c.entity_id)
+                if (old['revision'] if old else None) != c.expected:
+                    raise RevisionConflict('private revision conflict')
+                if old is None and data is None:
+                    raise ValueError('cannot delete missing record')
+                if old is not None and old['data'] == data:
+                    result.append(record(old)); continue
+                revision = str(uuid4())
+                db.execute('INSERT INTO revisions(kind,entity_id,revision,parent,data,created_at) VALUES (?,?,?,?,?,?)', (c.kind,c.entity_id,revision,c.expected,data,now()))
+                db.execute('INSERT INTO heads VALUES (?,?,?) ON CONFLICT(kind,entity_id) DO UPDATE SET revision=excluded.revision', (c.kind,c.entity_id,revision))
+                result.append(record(head(db,c.kind,c.entity_id)))
+            for c, data in prepared:
+                if c.kind == 'favorite':
+                    link_favorite(db, c.entity_id, None if data is None else json.loads(data))
+            if db.execute('SELECT 1 FROM favorite_links l JOIN heads h ON h.kind=l.target_kind AND h.entity_id=l.target_id JOIN revisions r USING(revision) WHERE r.data IS NULL LIMIT 1').fetchone():
+                raise ValueError('favorite category or tag is still in use')
+            return result
+
+    def favorites(self, collection=None, tag=None):
+        sql = "SELECT r.* FROM heads h JOIN revisions r USING(revision) WHERE h.kind='favorite' AND r.data IS NOT NULL"
+        args = []
+        for kind, value in (('collection',collection), ('tag',tag)):
+            if value is not None:
+                sql += ' AND EXISTS (SELECT 1 FROM favorite_links l WHERE l.favorite_id=h.entity_id AND l.target_kind=? AND l.target_id=?)'
+                args.extend((kind, value))
+        with closing(connect(self.paths.database)) as db:
+            return [record(r) for r in db.execute(sql + ' ORDER BY h.entity_id', args)]
+
+    def stage_portable(self, data):
+        """Store validated canonical bytes locally; never apply to live private records."""
+        b = portable.loads(data); data = portable.dumps(b)
+        key = (b['bundle_id'], b['revision'])
+        with closing(connect(self.paths.database)) as db, transaction(db):
+            old = db.execute('SELECT data FROM portable_imports WHERE bundle_id=? AND revision=?', key).fetchone()
+            if old:
+                if old['data'] != data:
+                    raise RevisionConflict('portable revision has different content')
+                return 'duplicate'
+            db.execute('INSERT INTO portable_imports VALUES (?,?,?,?)', (*key,b['parent_revision'],data))
+            active = db.execute('SELECT revision FROM portable_heads WHERE bundle_id=?', key[:1]).fetchone()
+            current = active[0] if active else None
+            if current != b['parent_revision']:
+                return 'conflict'
+            return 'ready'
+
+    def accept_portable(self, bundle_id, revision, expected=None):
+        """Advance staged snapshot lineage only. No planner merge or implicit deletion."""
+        with closing(connect(self.paths.database)) as db, transaction(db):
+            row = db.execute('SELECT parent FROM portable_imports WHERE bundle_id=? AND revision=?', (bundle_id,revision)).fetchone()
+            active = db.execute('SELECT revision FROM portable_heads WHERE bundle_id=?', (bundle_id,)).fetchone()
+            current = active[0] if active else None
+            if row is None or current != expected or row['parent'] != current:
+                raise RevisionConflict('portable ancestry conflict')
+            db.execute('INSERT INTO portable_heads VALUES (?,?) ON CONFLICT(bundle_id) DO UPDATE SET revision=excluded.revision', (bundle_id,revision))
+
+    def portable_snapshot(self, bundle_id, revision=None):
+        with closing(connect(self.paths.database)) as db:
+            if revision is None:
+                row = db.execute('SELECT i.data FROM portable_heads h JOIN portable_imports i USING(bundle_id,revision) WHERE h.bundle_id=?', (bundle_id,)).fetchone()
+            else:
+                row = db.execute('SELECT data FROM portable_imports WHERE bundle_id=? AND revision=?', (bundle_id,revision)).fetchone()
+            return row[0] if row else None
+
+    def backup(self):
+        folder = self.paths.private / 'backups'; directory(folder)
+        final = folder / (str(uuid4()) + '.sqlite3'); temp = final.with_suffix('.tmp')
+        new_file(temp)
+        try:
+            with closing(connect(self.paths.database, True)) as source, closing(connect(temp)) as dest:
+                source.backup(dest, pages=256, sleep=0.01); check(dest)
+            os.replace(temp, final)
+            return final
+        finally:
+            temp.unlink(missing_ok=True)
+
+    @classmethod
+    def restore(cls, backup, root):
+        """Recover into a new, nonexisting workspace; never overwrite active data."""
+        source_path = Path(backup).absolute(); root = Path(root).absolute()
+        with closing(connect(source_path, True)) as source:
+            check(source)
+            root.mkdir(mode=0o700, parents=True, exist_ok=False)
+            paths = WorkspacePaths(root); directory(paths.private)
+            new_file(paths.database)
+            with closing(connect(paths.database)) as dest:
+                source.backup(dest, pages=256, sleep=0.01); check(dest)
+        return cls(root)

@@ -1,6 +1,6 @@
 # DesMou — Open Engineering Workspace
 
-Version 0.3.0 · DESMOU-T003 catalogue and portable contract. Not yet a complete workspace.
+Version 0.4.0 · DESMOU-T004 private SQLite library candidate. Not yet a complete workspace.
 
 Offline-first engineering workspace for exam solutions, documents, tools and materials.
 Το DesMou είναι περιβάλλον ακαδημαϊκής εργασίας με προτεραιότητα στην τοπική χρήση.
@@ -17,7 +17,7 @@ python run.py --version
 python run.py --smoke-browser
 ```
 
-The default opens a local application-mode window with a temporary isolated profile. If detection fails, set DESMOU_BROWSER to a trusted executable or explicitly select `python run.py --browser` for a system-browser tab (not an isolated profile). A failed authenticated readiness handshake exits with a nonzero status; no silent fallback. Exit via the application button or Ctrl+C; the temporary session ends. No user workspace or educational source is loaded yet. Reload after the one-time fragment is cleared requires a new launch.
+The default opens a local application-mode window with a temporary isolated profile. If detection fails, set DESMOU_BROWSER to a trusted executable or explicitly select `python run.py --browser` for a system-browser tab (not an isolated profile). A failed authenticated readiness handshake exits with a nonzero status; no silent fallback. Exit via the application button or Ctrl+C; the temporary session ends. No user workspace or educational source is loaded yet by the launcher. Reload after the one-time fragment is cleared requires a new launch.
 
 ## Development / Ανάπτυξη
 
@@ -30,4 +30,4 @@ python tools/privacy_check.py --tracked
 python tools/benchmark_foundation.py --samples 100
 ```
 
-Read [project instructions](docs/DESMOU_PROJECT_INSTRUCTIONS.md), [roadmap](docs/DESMOU_NEXT_STEPS.md) and [T002 evidence](docs/DESMOU_T002_FOUNDATION.md). The scheduler currently runs trusted synthetic jobs only. The source catalogue adapters and portable v1 validation are implemented; the library, live sync and personal planner are not implemented. See [T003 evidence](docs/DESMOU_T003_CATALOGUE.md). Upstream and reference repositories are read-only. No licence for redistribution has been selected; do not bundle reference code or educational PDFs before review.
+Read [project instructions](docs/DESMOU_PROJECT_INSTRUCTIONS.md), [roadmap](docs/DESMOU_NEXT_STEPS.md) and [T002 evidence](docs/DESMOU_T002_FOUNDATION.md). The scheduler currently runs trusted synthetic jobs only. The catalogue adapters and portable v1 validation are implemented; see [T003 replay](docs/DESMOU_T003_SOURCE_REPLAY.md). The private SQLite library API is implemented but not wired to GUI; see [T004 scope and evidence](docs/DESMOU_T004_LIBRARY.md). Live sync, planner GUI and community publication remain deferred. Upstream and reference repositories are read-only. No licence for redistribution has been selected; do not bundle reference code or educational PDFs before review.
