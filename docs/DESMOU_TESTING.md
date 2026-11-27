@@ -103,3 +103,5 @@ Correction 27/11/2026 (iteration 04 follow-up): the D064 window shell is `web/vi
 - `tools/window_soak.py`: OPT-030 100-cycle long session (separate `window-soak` job: Linux/Windows all cells, macOS 1x1, 2x4, 4x8).
 - `tools/pdf_stress.py`: now also Windows/macOS (portable workflow) with process-tree peaks.
 - `tools/startup_cold_probe.py`: OPT-001 first-start probe before the startup benchmark (browser job).
+- Iteration 06: `tests/test_pdf_diagnostics.py` (redacted worker records, real worker silent by default; skips without wasmtime and the asset), `tests/test_server_backlog.py` (32-connection burst against a busy accept loop; fails with backlog 5), `tools/backlog_probe.py` (informational, soak job: outcome classes per backlog), `tools/window_soak.py` options `--arm no_occlusion`, `--layout cascade`, `--continue`, `--cycles 500` with `long_trend` (Linux CI 1x1, 4x8), `tools/pdf_stress.py --requests/--portable` in diagnostic mode (Windows informational 500-request step).
+

@@ -98,6 +98,10 @@ jobs:
           python -m tools.install_pdf_wasm
       - name: Process-tree sampler tests
         run: python -m unittest discover -s tests -p test_process_tree.py -v
+      # Informational evidence for D072: a burst of connections against a busy accept loop
+      # with the socketserver default backlog (5) and with the server's backlog.
+      - name: Listen-backlog probe (informational)
+        run: python -m tools.backlog_probe
       - name: Long-session separate windows (headed, Linux X11)
         if: runner.os == 'Linux'
         run: xvfb-run -a -s "-screen 0 1920x1200x24" python -m tools.window_soak --cycles 100 --cells ${{ matrix.cells }} --probe --out soak-report.json

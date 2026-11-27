@@ -29,13 +29,15 @@ Status: all cases **OPEN** until a person runs them on real hardware and records
 | M13 | Ctrl/⌘+K in a separate window | Search opens in the main window | |
 | M14 | Start a PDF render, immediately close its view in a separate window | No orphan `pdf_worker`/`pdf_wasm_worker` process remains (Task Manager / Activity Monitor) | |
 | M15 | Exit DesMou from the main window with separate windows open | All DesMou windows close; no browser process of the DesMou profile remains | |
-| M16 | Popup blocking: if the browser blocks a window (e.g. drag held > 5 s) | Message "Window unavailable; view retained in dock"; the view stays where it was | |
+| M16 | Popup blocking: if the browser blocks a window (e.g. drag held > 5 s) | Message "Window unavailable; view retained in dock"; the view stays where it was. A window that opens but does not load shows "Window did not load; view returned to its default position" instead: record which message appeared | |
 
 Record: pass/fail, timings if visible, screenshots without personal data, and any OS-specific limitation (e.g. macOS full-screen Spaces, Windows Snap). Report results in `DESMOU_T006_ACCEPTANCE_CHECKLIST.md` with the exact commit; do not mark R49 physical gates PASS without them.
 
 ## Results log (append one block per run; do not edit earlier blocks)
 
 Iteration 05 (27/11/2026): no physical results had been received, so every case above stays OPEN. Automated evidence added for M0 only (not a substitute for the manual run): the old `#popout` child-realm path does not exist in any served script; a static Node check fails if any script declaration replaces a Window member such as `open` (the root cause of the report) and found and fixed one more such declaration (`status` in app.js, now `appStatus`); the cross-platform headless test confirms in real Chromium that native Window methods stay native and that loading `/#popout:…` creates no tab, no window and no session.
+
+Iteration 06 (27/11/2026): again no physical results were received (Git, project documents and repository issues checked), so every case stays OPEN. Automated Windows CI evidence (not a substitute): with trusted clicks on ⧉, 0 of the failed separate windows were popup-blocked; they were windows whose document loaded but whose ready ping was lost, and PDF fetches refused at the server's listen backlog (fixed, D072). For M4 and M16 please record the exact message shown and whether the view stayed docked or returned to its default position.
 
 ```
 Date / tester:

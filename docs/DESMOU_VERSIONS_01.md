@@ -84,3 +84,7 @@ Software remains 0.5.0. Base f62357b (Browser CI failed on the live network step
 
 ## T006-A iteration 05 candidate · 27/11/2026
 Software remains 0.5.0. Base 9f83183 (D069 rewrite of d631c1c, identical tree). Candidate: R49 re-check automation, OPT-030 long session and renderer-retention fixes, move-during-decode fix, cross-platform process-tree sampler and portable stress, complex PDF fidelity (native/WASM), OPT-001 first-start probe. See DESMOU_T006_WORK_ITERATION_05.md; exact HEAD and CI in the evidence commit/handoff.
+
+## T006-A iteration 06 candidate · 27/11/2026
+Software remains 0.5.0. Base 8c1b781. Candidate: Windows separate-window failures diagnosed (not popup blocking: listen backlog refusals), backlog 64 (D072), main-realm readiness check (D071), portable worker diagnostic mode (D073), 500-cycle long session. See DESMOU_T006_WORK_ITERATION_06.md; exact HEAD and CI in the handoff.
+
