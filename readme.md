@@ -31,3 +31,6 @@ python tools/benchmark_foundation.py --samples 100
 ```
 
 Read [project instructions](docs/DESMOU_PROJECT_INSTRUCTIONS.md), [roadmap](docs/DESMOU_NEXT_STEPS.md) and [T002 evidence](docs/DESMOU_T002_FOUNDATION.md). The scheduler currently runs trusted synthetic jobs only. The catalogue adapters and portable v1 validation are implemented; see [T003 replay](docs/DESMOU_T003_SOURCE_REPLAY.md). The private SQLite library API is implemented but not wired to GUI; see [T004 scope and evidence](docs/DESMOU_T004_LIBRARY.md). Live sync, planner GUI and community publication remain deferred. Upstream and reference repositories are read-only. No licence for redistribution has been selected; do not bundle reference code or educational PDFs before review.
+
+## Optional PDF preview (T006 candidate)
+Linux: install `python -m pip install '.[pdf]'` and system libseccomp. Windows/macOS: from a trusted source checkout, explicitly run `python -m pip install ".[pdf]"` and `python -m tools.install_pdf_wasm`. The installer verifies pinned binary bytes and retrieves pinned licence notices; the app never automatically fetches a renderer. Missing or altered WASM or missing runtime fails closed; no unsandboxed fallback. Portable backend acceptance is pending CI. Do not distribute the binary until licence and packaging review.

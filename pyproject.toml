@@ -6,7 +6,7 @@ requires-python = ">=3.11"
 dependencies = []
 
 [project.optional-dependencies]
-pdf = ["pypdfium2==5.8.0", "Pillow==12.3.0"]
+pdf = ["pypdfium2==5.8.0; sys_platform == 'linux'", "Pillow==12.3.0; sys_platform == 'linux'", "wasmtime==51.0.0; sys_platform == 'win32' or sys_platform == 'darwin'"]
 
 [tool.setuptools.packages.find]
 include = ["desmou*"]

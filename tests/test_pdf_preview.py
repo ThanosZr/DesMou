@@ -77,12 +77,20 @@ for operation in (lambda: os.open('/dev/null', os.O_RDONLY), lambda: socket.sock
 
     def test_unsupported_platform_fails_closed(self):
         from unittest.mock import patch
-        for platform in ('win32', 'darwin'):
+        for platform in ('freebsd', 'aix'):
             with self.subTest(platform=platform):
                 with patch('desmou.api.pdf_preview.sys.platform', platform), patch('desmou.api.pdf_preview.supervise') as spawn:
                     with self.assertRaisesRegex(OSError, 'unavailable on this platform'):
                         render(fixture(), 1, 100)
                     spawn.assert_not_called()
+
+    def test_portable_missing_asset_fails_closed(self):
+        from unittest.mock import patch
+        for platform in ('win32', 'darwin'):
+            with self.subTest(platform=platform), patch('desmou.api.pdf_preview.sys.platform', platform), patch('desmou.api.pdf_preview.Path.is_file', return_value=False), patch('desmou.api.pdf_preview.supervise') as spawn:
+                with self.assertRaisesRegex(OSError, 'asset unavailable'):
+                    render(fixture(), 1, 100)
+                spawn.assert_not_called()
 
 
 if __name__ == '__main__': unittest.main()

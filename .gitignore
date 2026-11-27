@@ -24,3 +24,7 @@ outbox/
 cache/
 backups/
 browser-profile/
+
+# Explicitly installed, digest-pinned renderer and accompanying notices.
+*.wasm
+desmou/api/pdfium-notices/

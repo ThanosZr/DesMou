@@ -39,18 +39,21 @@ def render(data, page, zoom, cancelled=lambda: False):
             or type(zoom) is not int or not 10 <= zoom <= 1000
             or not isinstance(data, bytes) or len(data) > MAX_PDF):
         raise ValueError('invalid preview parameters')
-    # Native parsing occurs in a disposable process, with no PDF path or URL supplied.
-    # Fail closed where hard resource bounds have not been implemented.
-    if sys.platform != 'linux':
+    portable = sys.platform in ('win32', 'darwin')
+    if sys.platform != 'linux' and not portable:
         raise OSError('bounded PDF renderer unavailable on this platform')
-    worker = Path(__file__).with_name('pdf_worker.py')
+    worker = Path(__file__).with_name('pdf_wasm_worker.py' if portable else 'pdf_worker.py')
+    if portable and not worker.with_name('pdfium.wasm').is_file():
+        raise OSError('pinned WASM renderer asset unavailable')
     env = {k: os.environ[k] for k in ('SYSTEMROOT', 'WINDIR', 'LANG', 'LC_ALL') if k in os.environ}
     env['PYTHONUTF8'] = '1'
-    # A regular, anonymous temporary file plus child RLIMIT_FSIZE bounds output
-    # even if a faulty native parser writes arbitrary bytes to stdout.
+    # WASM output is bounded by trusted host code; Linux also has RLIMIT_FSIZE.
     with tempfile.TemporaryFile() as output:
-        returncode = supervise([sys.executable, '-I', str(worker), str(page), str(zoom)],
-                               data, output, env, cancelled)
+        command = [sys.executable, '-I', str(worker), str(page), str(zoom)]
+        if portable:
+            returncode = supervise(command, data, output, env, cancelled, timeout=25, buffered_input=True)
+        else:
+            returncode = supervise(command, data, output, env, cancelled)
         output.seek(0)
         out = output.read(MAX_PNG + 9)
     if returncode or not 16 <= len(out) <= MAX_PNG + 8 or out[8:16] != PNG:

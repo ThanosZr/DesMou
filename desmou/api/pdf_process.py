@@ -3,6 +3,8 @@ import select
 import socket
 import subprocess
 import time
+import tempfile
+from contextlib import nullcontext
 
 
 class RenderCancelled(OSError):
@@ -22,30 +24,37 @@ def disconnected(connection):
         return True
 
 
-def supervise(command, data, output, env, cancelled, timeout=12):
+def supervise(command, data, output, env, cancelled, timeout=12, buffered_input=False):
     """Bound wall time and reap the child before releasing its admission slot."""
     if cancelled():
         raise RenderCancelled('PDF request cancelled')
     deadline = time.monotonic() + timeout
-    with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=output,
-                          stderr=subprocess.DEVNULL, env=env) as child:
-        pending = data
-        try:
-            while True:
-                if cancelled():
-                    raise RenderCancelled('PDF request cancelled')
-                remaining = deadline - time.monotonic()
-                if remaining <= 0:
-                    raise OSError('PDF renderer timed out')
-                try:
-                    child.communicate(input=pending, timeout=min(.05, remaining))
-                except subprocess.TimeoutExpired:
-                    pending = None
-                    continue
-                if cancelled():
-                    raise RenderCancelled('PDF request cancelled')
-                return child.returncode
-        finally:
-            if child.poll() is None:
-                child.kill()
-            child.wait()
+    # Avoid blocking Windows pipe writes for large PDF inputs.
+    with (tempfile.TemporaryFile() if buffered_input else nullcontext()) as source:
+        if source is not None:
+            source.write(data)
+            source.seek(0)
+        if cancelled():
+            raise RenderCancelled('PDF request cancelled')
+        with subprocess.Popen(command, stdin=source if source is not None else subprocess.PIPE,
+                              stdout=output, stderr=subprocess.DEVNULL, env=env) as child:
+            pending = None if source is not None else data
+            try:
+                while True:
+                    if cancelled():
+                        raise RenderCancelled('PDF request cancelled')
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0:
+                        raise OSError('PDF renderer timed out')
+                    try:
+                        child.communicate(input=pending, timeout=min(.05, remaining))
+                    except subprocess.TimeoutExpired:
+                        pending = None
+                        continue
+                    if cancelled():
+                        raise RenderCancelled('PDF request cancelled')
+                    return child.returncode
+            finally:
+                if child.poll() is None:
+                    child.kill()
+                child.wait()

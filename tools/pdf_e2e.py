@@ -34,6 +34,7 @@ def prove_backend_cancellation(page, server, ref, ready):
     """Fault-injection: pause a real child so cancellation cannot race its normal exit."""
     import os
     import signal
+    import sys
     import subprocess
     import threading
     from unittest.mock import patch
@@ -45,9 +46,13 @@ def prove_backend_cancellation(page, server, ref, ready):
 
         def observed(command, *args, **kwargs):
             child = popen(command, *args, **kwargs)
-            if not spawned.is_set() and any(str(arg).endswith('pdf_worker.py') for arg in command):
+            if not spawned.is_set() and any(str(arg).endswith(('pdf_worker.py', 'pdf_wasm_worker.py')) for arg in command):
                 children.append(child)
-                os.kill(child.pid, signal.SIGSTOP)
+                if sys.platform == 'win32':
+                    import psutil
+                    psutil.Process(child.pid).suspend()
+                else:
+                    os.kill(child.pid, signal.SIGSTOP)
                 spawned.set()
             return child
 
@@ -110,7 +115,7 @@ def prove_backend_cancellation(page, server, ref, ready):
     finally:
         page.remove_listener('request', observed_request)
     return {'direct_cancel_to_reap_ms': direct_ms, 'ui_cancel_to_recovery_ms': ui_ms,
-            'real_child_reaped': True, 'both_slots_reclaimed': True, 'fault_injection': 'SIGSTOP'}
+            'real_child_reaped': True, 'both_slots_reclaimed': True, 'fault_injection': 'process suspension'}
 
 
 def run_pdf(browser, server, refs, expected=None):
@@ -124,7 +129,7 @@ def run_pdf(browser, server, refs, expected=None):
     page.on('pageerror', lambda _: errors.append(True)); page.on('request', inspect)
     def ready(side, p, z):
         panel = page.locator('#'+side+' .panel')
-        expect(panel).to_have_attribute('data-pdf-ready', f'{p}:{z}')
+        expect(panel).to_have_attribute('data-pdf-ready', f'{p}:{z}', timeout=35000)
         expect(panel.locator('img')).to_be_visible()
         return panel.locator('img').evaluate('(img)=>[img.naturalWidth,img.naturalHeight]')
     try:
@@ -169,7 +174,7 @@ def run_pdf(browser, server, refs, expected=None):
                     const panel=document.querySelector('#left .panel'),paint=()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
                     for(let i=0;i<12;i++){
                         const p=i%2?1:2,start=performance.now();panel.querySelector('[data-pdf="'+(p===2?'next':'prev')+'"]').click();
-                        while(panel.dataset.pdfReady!==p+':150'){if(performance.now()-start>18000)throw Error('PDF render timeout');await new Promise(r=>setTimeout(r,20));}
+                        while(panel.dataset.pdfReady!==p+':150'){if(performance.now()-start>35000)throw Error('PDF render timeout');await new Promise(r=>setTimeout(r,20));}
                         await paint();samples.push(performance.now()-start);
                     }
                     observer.disconnect();return {samples,longTasks};

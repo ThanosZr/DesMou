@@ -7,6 +7,7 @@ import zlib
 
 BLOB = '712b8222775d7df23cba15a3d27e4ff859e82ae9'
 SIZE = 5298237
+SHA256 = 'beeaf5bbff216d555fecec7cd486072838c4632a2272d31b52ef1fd05008fe7c'
 MEMORY = 256 * 1024 * 1024
 FUEL = 2_000_000_000
 MAX_PDF = 32 * 1024 * 1024
@@ -21,7 +22,10 @@ PURE = frozenset('_abort_js _emscripten_throw_longjmp _gmtime_js _localtime_js _
 def check_artifact(data):
     if len(data) != SIZE or hashlib.sha1(b'blob ' + str(len(data)).encode() + b'\0' + data).hexdigest() != BLOB:
         raise ValueError('PDFium artifact does not match pinned source')
-    return hashlib.sha256(data).hexdigest()
+    digest = hashlib.sha256(data).hexdigest()
+    if digest != SHA256:
+        raise ValueError('PDFium SHA-256 mismatch')
+    return digest
 
 
 def dimensions(width, height, zoom):
@@ -96,7 +100,7 @@ def host_function(name):
 def instantiate(wasm, fuel=FUEL):
     """Developer harness; production entrypoint must pin bytes before calling."""
     import wasmtime as w
-    cfg = w.Config(); cfg.consume_fuel = True
+    cfg = w.Config(); cfg.consume_fuel = True; cfg.cranelift_opt_level = 'none'
     engine = w.Engine(cfg); module = w.Module(engine, wasm)
     store = w.Store(engine); store.set_limits(memory_size=MEMORY, table_elements=100000, instances=1, tables=1, memories=1); store.set_fuel(fuel)
     linker = w.Linker(engine)
