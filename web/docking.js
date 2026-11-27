@@ -4,12 +4,12 @@ const dockWords={en:{view:'View',panels:'Panels',sidebar:'Course sidebar',planne
 const dw=k=>dockWords[lang][k]||k;
 let dockFocus=null,dockSidebar=true,dockDrag=null,dockReady=false,dockDirty=false,dockTimer=0,dockWriting=null,dockBlocked=false,dockRevision=null,dockPresets=[],dockUnavailable=0,dockMessage='loading',dockPresetBusy=false,dockTouched=false;
 const dockTabs=()=>groups.flatMap(g=>g.tabs);
-const dockVisible=g=>g.tabs.filter(t=>t.visible!==false);
+const dockVisible=g=>g.tabs.filter(t=>t.visible!==false&&!t.detached);
 function dockNew(kind,ref=null){let id;do{id='view-'+(++serial);}while(dockTabs().some(t=>t.id===id));return {id,kind,course:kind==='course'?ref:null,ref:kind==='document'?ref:null,visible:true,year:'',period:'',page:1,zoom:100};}
 function dockNormalize(){
     for(const g of groups){const tabs=dockVisible(g);if(!tabs.some(t=>t.id===g.active))g.active=tabs.at(-1)?.id??null;}
     if(!groups.some(g=>g.active!==null)){
-        let t=dockTabs().find(t=>t.kind==='home')||dockTabs()[0];
+        let t=dockTabs().find(t=>t.kind==='home'&&!t.detached)||dockTabs().find(t=>!t.detached);
         if(!t){t=dockNew('home');groups[0].tabs.push(t);}
         t.visible=true;groups.find(g=>g.tabs.includes(t)).active=t.id;
     }
@@ -25,25 +25,31 @@ function dockOpen(kind,ref=null){
 }
 function dockMove(id,target,before=null){
     const from=groups.find(g=>g.tabs.some(t=>t.id===id)),to=groups[target];if(!from||!to||before===id)return false;
-    const t=from.tabs.find(t=>t.id===id);if(t.visible===false)return false;
+    const t=from.tabs.find(t=>t.id===id);if(t.visible===false||t.detached)return false;
     from.tabs=from.tabs.filter(v=>v!==t);if(from.active===id)from.active=null;
     const index=before===null?-1:to.tabs.findIndex(v=>v.id===before);to.tabs.splice(index<0?to.tabs.length:index,0,t);to.active=id;dockFocus=id;maximized=null;dockNormalize();render();dockChanged();return true;
 }
 function dockActivate(i,id){groups[i].active=id;dockFocus=id;dockNormalize();render();dockChanged();}
-function dockClose(i,t){if(t.planner?.pending){dockMessage='pending';dockStatus();return;}if(t.kind==='planner'&&!plannerMayClose(t))return;groups[i].tabs=groups[i].tabs.filter(v=>v!==t);groups[i].active=null;maximized=null;dockNormalize();render();dockChanged();}
+function dockClose(i,t){windowHints.delete(t.id);if(t.planner?.pending){dockMessage='pending';dockStatus();return;}if(t.kind==='planner'&&!plannerMayClose(t))return;groups[i].tabs=groups[i].tabs.filter(v=>v!==t);groups[i].active=null;maximized=null;dockNormalize();render();dockChanged();}
 function dockToggle(kind){const tabs=dockTabs().filter(t=>t.kind===kind);if(!tabs.length){dockOpen(kind);return;}const show=!tabs.some(t=>t.visible!==false);for(const t of tabs)t.visible=show;if(show){const t=tabs[0];groups.find(g=>g.tabs.includes(t)).active=t.id;dockFocus=t.id;maximized=null;}dockNormalize();render();dockChanged();}
 function dockSnapshot(name='Current'){
-    dockNormalize();return {schema_version:2,name,views:dockTabs().map(t=>({id:t.id,kind:t.kind,ref:t.kind==='course'?t.course:t.kind==='document'?t.ref:null,visible:t.visible!==false,year:t.year,period:t.period,page:t.page,zoom:t.zoom})),groups:groups.map(g=>({tabs:g.tabs.map(t=>t.id),active:g.active})),split:Number($('split').value),maximized,active_view:dockFocus,sidebar_visible:dockSidebar};
+    dockNormalize();const snapshot={schema_version:2,name,views:dockTabs().map(t=>({id:t.id,kind:t.kind,ref:t.kind==='course'?t.course:t.kind==='document'?t.ref:null,visible:t.visible!==false,year:t.year,period:t.period,page:t.page,zoom:t.zoom})),groups:groups.map(g=>({tabs:g.tabs.map(t=>t.id),active:g.active})),split:Number($('split').value),maximized,active_view:dockFocus,sidebar_visible:dockSidebar};
+    // A persisted snapshot is always restorable as docked tabs, even if popups are blocked.
+    for(let i=0;i<2;i++){const g=snapshot.groups[i];if(!g.active)g.active=groups[i].tabs.filter(t=>t.visible!==false).at(-1)?.id??null;}
+    const floating=[...windowHints].filter(([id])=>dockTabs().some(t=>t.id===id)).map(([id,geometry])=>({id,...geometry}));
+    if(floating.length){snapshot.schema_version=3;snapshot.floating=floating;}
+    return snapshot;
 }
 function dockRestore(value){
-    if(value?.schema_version!==2||!Array.isArray(value.views)||value.groups?.length!==2)throw Error('unsupported layout');
+    if(![2,3].includes(value?.schema_version)||!Array.isArray(value.views)||value.groups?.length!==2)throw Error('unsupported layout');
     const views=new Map(value.views.map(v=>[v.id,{id:v.id,kind:v.kind,course:v.kind==='course'?v.ref:null,ref:v.kind==='document'?v.ref:null,visible:v.visible,year:v.year,period:v.period,page:v.page,zoom:v.zoom}]));
     const next=value.groups.map(g=>({tabs:g.tabs.map(id=>{const t=views.get(id);if(!t)throw Error('missing view');return t;}),active:g.active}));
     for(let i=0;i<2;i++){groups[i].tabs=next[i].tabs;groups[i].active=next[i].active;}
+    windowHints.clear();for(const hint of value.floating||[]){const {id,...geometry}=hint;windowHints.set(id,geometry);}
     dockFocus=value.active_view;dockSidebar=value.sidebar_visible;maximized=value.maximized;serial=0;$('split').value=String(value.split);document.documentElement.style.setProperty('--split',value.split+'%');dockNormalize();render();
 }
 function dockStatus(){const e=$('dock-status');if(e)e.textContent=dw(dockMessage)+(dockUnavailable?' · '+dw('unavailable')+': '+dockUnavailable:'');}
-function dockChanged(){dockTouched=true;if(!dockReady)return;dockDirty=true;if(dockBlocked){dockStatus();return;}dockMessage='unsaved';dockStatus();clearTimeout(dockTimer);dockTimer=setTimeout(()=>{dockFlush();},300);}
+function dockChanged(){if(childNonce){childChanged();return;}dockTouched=true;if(!dockReady)return;dockDirty=true;if(dockBlocked){dockStatus();return;}dockMessage='unsaved';dockStatus();clearTimeout(dockTimer);dockTimer=setTimeout(()=>{dockFlush();},300);}
 async function dockFlush(){
     clearTimeout(dockTimer);if(!dockReady||dockBlocked)return !dockDirty;if(dockPresetBusy)return false;
     if(dockWriting){const ok=await dockWriting;return ok&&(!dockDirty||await dockFlush());}
@@ -51,7 +57,7 @@ async function dockFlush(){
     dockWriting=(async()=>{try{const row=await api('/api/layout',{id:'current-layout',expected:dockRevision,value});dockRevision=row.revision;dockMessage=dockDirty?'unsaved':'saved';return true;}catch(e){dockDirty=true;dockBlocked=e.status===409;dockMessage=dockBlocked?'conflict':'error';return false;}finally{dockStatus();}})();
     const ok=await dockWriting;dockWriting=null;if(ok&&dockDirty&&!dockPresetBusy){clearTimeout(dockTimer);dockTimer=setTimeout(()=>{dockFlush();},300);}return ok&&!dockDirty;
 }
-function dockMayReplace(){if(dockTabs().some(t=>t.planner?.pending)){dockMessage='pending';dockStatus();return false;}return !dockTabs().some(t=>t.kind==='planner'&&!plannerMayClose(t))&&confirm(dw('confirm'));}
+function dockMayReplace(){if(windowRecords.size){windowStatus('returnFirst');return false;}if(dockTabs().some(t=>t.planner?.pending)){dockMessage='pending';dockStatus();return false;}return !dockTabs().some(t=>t.kind==='planner'&&!plannerMayClose(t))&&confirm(dw('confirm'));}
 async function dockLoadState(initial=false){
     if(!initial&&!dockMayReplace())return;clearTimeout(dockTimer);if(dockWriting)await dockWriting;
     try{const result=await api('/api/layout');dockRevision=result.revision;dockPresets=result.presets;dockUnavailable=result.unavailable;dockReady=true;dockBlocked=result.status==='unsupported';dockDirty=false;dockMessage=dockBlocked?'unsupported':'saved';if(!initial||!dockTouched)dockRestore(result.current);else{dockDirty=true;dockBlocked=true;dockMessage='conflict';}}
@@ -64,7 +70,7 @@ async function dockSavePreset(){
 }
 async function dockDeletePreset(){const row=dockPresets.find(r=>r.entity_id===$('layout-presets').value);if(!row||dockPresetBusy||!confirm(dw('delete'))||!await dockFlush())return;dockPresetBusy=true;dockToolbarUpdate();try{await api('/api/layout',{id:row.entity_id,expected:row.revision,value:null});dockPresets=dockPresets.filter(r=>r!==row);dockMessage='saved';}catch{dockMessage='error';}finally{dockPresetBusy=false;dockToolbarUpdate();dockStatus();if(dockDirty)dockChanged();}}
 function dockLoadPreset(){const row=dockPresets.find(r=>r.entity_id===$('layout-presets').value);if(!row||!dockMayReplace())return;dockRestore(row.value);dockChanged();}
-function dockReset(){if(!dockReady||!dockMayReplace())return;if(dockBlocked&&dockMessage==='conflict')return;dockBlocked=false;groups.forEach(g=>{g.tabs=[];g.active=null;});dockSidebar=true;maximized=null;serial=0;$('split').value='50';document.documentElement.style.setProperty('--split','50%');dockFocus=null;dockOpen('home');}
+function dockReset(){if(!dockReady||!dockMayReplace())return;if(dockBlocked&&dockMessage==='conflict')return;dockBlocked=false;windowHints.clear();groups.forEach(g=>{g.tabs=[];g.active=null;});dockSidebar=true;maximized=null;serial=0;$('split').value='50';document.documentElement.style.setProperty('--split','50%');dockFocus=null;dockOpen('home');}
 function dockToolbar(){
     const menu=node('details');menu.id='view-menu';const summary=node('summary');summary.dataset.dockLabel='view';menu.append(summary);const body=node('div');body.className='view-menu-body';menu.append(body);
     const heading=node('strong');heading.dataset.dockLabel='panels';body.append(heading);
@@ -88,9 +94,10 @@ function dockRender(){
         const key=[t,lang,data,t.year,t.period,connected,active,reading,staticHome],same=dock.key?.every((v,j)=>v===key[j]);
         const tabs=node('div');tabs.className='tabs';for(const v of visible){const b=button(dockTitle(v),()=>dockActivate(i,v.id));b.dataset.view=v.id;b.setAttribute('aria-pressed',String(v===t));b.draggable=true;b.ondragstart=e=>{dockDrag=v.id;e.dataTransfer.setData('application/x-desmou-view',v.id);e.dataTransfer.effectAllowed='move';$('docks').classList.add('dragging');$('left').hidden=$('right').hidden=false;};b.ondragover=e=>{if(dockDrag)e.preventDefault();};b.ondrop=e=>dockDrop(e,i,v.id);b.ondragend=dockEndDrag;tabs.append(b);}
         const actions=node('div');actions.className='tabs dock-actions';for(const [id,fn] of [['move',()=>dockMove(t.id,1-i)],['max',()=>{maximized=maximized===i?null:i;dockFocus=t.id;render();dockChanged();}],['close',()=>dockClose(i,t)]]){const b=button(tr(id),fn);b.dataset.dockAction=id;b.dataset.actionView=t.id;actions.append(b);}
+        if(windowCanDetach(t)){const b=button(ww('detach'),()=>windowDetach(t));b.dataset.dockAction='detach';b.dataset.actionView=t.id;actions.append(b);}
         if(!same||!dock.panel){stopMotion(dock);const panel=node('div');panel.className='panel';panel.dataset.panelView=t.id;dock.panel=panel;dock.key=key;dock.replaceChildren(tabs,actions,panel);if(t.kind==='home'){home(panel);dock.cleanup=panel.cleanup;}else if(t.kind==='help')panel.append(node('h2',tr('help')),node('p',tr('guide')));else if(t.kind==='planner')plannerPanel(panel,t);else if(t.kind==='document'){dockDocument(panel,t);dock.cleanup=panel.cleanup;}else coursePanel(panel,t);}
         else{dock.replaceChild(tabs,dock.firstChild);dock.replaceChild(actions,dock.children[1]);}
     }
-    $('docks').classList.toggle('single',maximized!==null||groups.some(g=>!g.active));const sidebar=document.querySelector('aside');sidebar.hidden=!dockSidebar;document.querySelector('.layout').classList.toggle('sidebar-hidden',!dockSidebar);dockToolbarUpdate();
+    $('docks').classList.toggle('single',maximized!==null||groups.some(g=>!g.active));const sidebar=document.querySelector('aside');sidebar.hidden=!dockSidebar;document.querySelector('.layout').classList.toggle('sidebar-hidden',!dockSidebar);dockToolbarUpdate();windowMenuUpdate();
     if(oldFocus&&!oldFocus.isConnected){let next=[...document.querySelectorAll('[data-view]')].find(b=>b.dataset.view===focusId);if(!next&&action)next=[...document.querySelectorAll('[data-dock-action]')].find(b=>b.dataset.dockAction===action&&b.dataset.actionView===actionView);if(!next&&panelView&&field){const panel=[...document.querySelectorAll('[data-panel-view]')].find(p=>p.dataset.panelView===panelView);next=[...(panel?.querySelectorAll('[aria-label]')||[])].find(e=>e.getAttribute('aria-label')===field);}if(!next&&(action||focusId))next=[...document.querySelectorAll('[data-view]')].find(b=>b.dataset.view===dockFocus);next?.focus({preventScroll:true});}
 }

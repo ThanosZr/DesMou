@@ -44,3 +44,6 @@ jobs:
       - name: Real portable backend and browser acceptance
         if: runner.os != 'Linux'
         run: python -m tools.pdf_portable_e2e
+      - name: Detached window acceptance
+        if: runner.os != 'Linux'
+        run: python -m tools.windows_e2e

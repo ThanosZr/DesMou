@@ -4,6 +4,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('nod
 const source=fs.readFileSync(path.join(__dirname,'../web/app.js'),'utf8');
 const context=vm.createContext({location:{hash:'#synthetic:el',pathname:'/'},history:{replaceState(){}},document:{getElementById:id=>id==='split'?{value:'50'}:null},console});
 vm.runInContext(fs.readFileSync(path.join(__dirname,'../web/docking.js'),'utf8'),context);
+vm.runInContext(fs.readFileSync(path.join(__dirname,'../web/windows.js'),'utf8'),context);
 vm.runInContext(source.slice(0,source.indexOf("document.addEventListener('keydown'")),context);
 const run=code=>vm.runInContext(code,context);
 assert.equal(run("norm('Συνθέσεις')"),'συνθεσεισ');
@@ -19,4 +20,4 @@ assert.equal(run('dockSnapshot().groups[1].active===groups[1].tabs[0].id'),true)
 run("open('planner');dockToggle('planner');");assert.equal(run("dockTabs().find(t=>t.kind==='planner').visible"),false);
 run("dockToggle('planner')");assert.equal(run("dockTabs().find(t=>t.kind==='planner').visible"),true);
 assert.equal(run('dockSnapshot().views.length'),4);
-console.log('12 workspace JS contract assertions passed');
+run("const testFloat=dockTabs().find(t=>t.kind==='course');testFloat.detached=true;windowHints.set(testFloat.id,{x:0,y:0,width:800,height:600});dockNormalize();");assert.equal(run("dockVisible(groups[1]).some(t=>t===testFloat)"),false);assert.equal(run("dockSnapshot().schema_version"),3);assert.equal(run("dockSnapshot().floating[0].id"),run("testFloat.id"));console.log('15 workspace JS contract assertions passed');

@@ -25,6 +25,7 @@ ASSETS = {'/': ('index.html', 'text/html; charset=utf-8'), '/app.js': ('app.js',
           '/planner.css': ('planner.css', 'text/css; charset=utf-8'),
           '/docking.js': ('docking.js', 'text/javascript; charset=utf-8'),
           '/docking.css': ('docking.css', 'text/css; charset=utf-8'),
+          '/windows.js': ('windows.js', 'text/javascript; charset=utf-8'),
           '/pdf-viewer.js': ('pdf_viewer.js', 'text/javascript; charset=utf-8'),
           '/pdf-viewer.css': ('pdf_viewer.css', 'text/css; charset=utf-8')}
 ROOT = Path(__file__).resolve().parents[2] / 'web'

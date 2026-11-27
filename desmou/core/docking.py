@@ -40,8 +40,9 @@ def document_ref(value):
 
 
 def validate(value):
-    fields(value, 'schema_version name views groups split maximized active_view sidebar_visible')
-    require(type(value['schema_version']) is int and value['schema_version'] == 2)
+    require(type(value) is dict and type(value.get('schema_version')) is int and value['schema_version'] in (2, 3))
+    version = value['schema_version']
+    fields(value, 'schema_version name views groups split maximized active_view sidebar_visible' + (' floating' if version == 3 else ''))
     require(clean_text(value['name'], 100) and integer(value['split'], 25, 75))
     require(type(value['sidebar_visible']) is bool)
     views = value['views']
@@ -67,6 +68,18 @@ def validate(value):
         if kind != 'document':
             require(view['page'] == 1 and view['zoom'] == 100)
         index[ident] = view
+    if version == 3:
+        floating = value['floating']
+        require(type(floating) is list and 1 <= len(floating) <= 4)
+        floated = set()
+        for hint in floating:
+            fields(hint, 'id x y width height')
+            ident = hint['id']
+            require(match(ID, ident) and ident in index and ident not in floated)
+            require(index[ident]['kind'] in ('course', 'document') and index[ident]['visible'])
+            require(integer(hint['x'], -32768, 32768) and integer(hint['y'], -32768, 32768))
+            require(integer(hint['width'], 320, 8192) and integer(hint['height'], 240, 8192))
+            floated.add(ident)
     groups = value['groups']
     require(type(groups) is list and len(groups) == 2)
     seen, active = set(), []
