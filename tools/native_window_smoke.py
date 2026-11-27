@@ -17,7 +17,14 @@ from tools.pdf_portable_e2e import seed
 
 
 def titles():
-    raw = subprocess.check_output(['xwininfo','-root','-tree'],encoding='utf-8',errors='replace')
+    for attempt in range(5):
+        try:  # a window destroyed during the tree query makes xwininfo fail (BadWindow): retry
+            raw = subprocess.check_output(['xwininfo','-root','-tree'],encoding='utf-8',errors='replace',stderr=subprocess.DEVNULL)
+            break
+        except subprocess.CalledProcessError:
+            if attempt == 4:
+                raise
+            time.sleep(.05)
     return {line.strip().split()[0] for line in raw.splitlines() if '"DesMou' in line and line.strip().startswith('0x')}
 
 

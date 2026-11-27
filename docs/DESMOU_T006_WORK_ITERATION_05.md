@@ -63,7 +63,13 @@ Per-role sampling shows that the extra processes are renderers. With default swi
 
 **Windows Server 2025 runner:**
 - 1x1 and 1x4 passed: orphans 0 including EnumWindows; steady state 0 listeners, nodes +1/+7, USS +15/+21 MB, private +14/+18 MB; detach p50 214 / 264 ms.
-- At the third cell's new session the app did not report "Local cache loaded" within 30 s, and the run failed. At 126c907 the first session failed earlier, reading `DevToolsActivePort` while the browser still held it open (Windows sharing violation, PermissionError). The read now retries until the 30 s endpoint deadline. At 8349427 the third cell (2x4, the first with two windows per cycle) failed again, this time inside a cycle: the two separate windows were not open after 20 s. Both Windows failures fall at the third cell, about 200 window creations into the run. Leading hypothesis (not proven): a cumulative resource limit of the runner's non-interactive desktop, since Linux and macOS pass every cell. The Windows step now runs one process per cell, continues after a failed cell and fails at the end. A failure now records each host's state, its readiness, the pages and the OS windows. Fc990ea had failed earlier for every OS on a harness bug (`app page absent`, the sync API does not see new pages without event pumping, now fixed).
+- At the third cell's new session the app did not report "Local cache loaded" within 30 s, and the run failed. At 126c907 the first session failed earlier, reading `DevToolsActivePort` while the browser still held it open (Windows sharing violation, PermissionError). The read now retries until the 30 s endpoint deadline. At 8349427 the third cell (2x4, the first with two windows per cycle) failed again, this time inside a cycle: the two separate windows were not open after 20 s. Both Windows failures fall at the third cell, about 200 window creations into the run. Leading hypothesis (not proven): a cumulative resource limit of the runner's non-interactive desktop, since Linux and macOS pass every cell. The Windows step now runs one process per cell, continues after a failed cell and fails at the end. A failure now records each host's state, its readiness, the pages and the OS windows.
+
+At 4e946a5 (run 45999997977), one process per cell:
+- 1x1 and 1x4 passed; 2x4, 4x4, 1x8, 2x8 and 4x8 failed, each in a fresh process, so the failure is **not cumulative** and the desktop-heap hypothesis is dropped.
+- Diagnostics: the windows that did open were `open`/`complete`, and the next `window.open` returned null ("Window unavailable; view retained in dock"), i.e. Chrome's popup blocking.
+- Cause: after a separate window takes the focus, the CDP gesture on the unfocused main page no longer permits a popup on Windows. A user's click always focuses the main window first. The soak now brings the main window to the front before each open, as a click does (local 2x4 and 4x8 pass). The product's visible fallback behaved as designed: no view was lost, and it stayed docked with the message.
+- Physical Windows behaviour when opening from an unfocused main window is a manual check: case M16 of the script. Fc990ea had failed earlier for every OS on a harness bug (`app page absent`, the sync API does not see new pages without event pumping, now fixed).
 - The soak now waits 60 s, records what the window showed, retries one start visibly (`failed_session_start`), reports each session's launch-to-ready time and uploads the full report as an artifact.
 
 Headed Linux X11 `aux_windows_e2e` at 184617d failed once with `TargetClosedError` on `mouse.up()`: the drop emptied and closed the source window before Playwright acknowledged the release. This is the same harness case as `click_closing`; that drag now tolerates only this error and the next assertions check the effect. It passed 3/3 locally.
@@ -97,6 +103,7 @@ Portable stress (`pdf_stress`, 100 requests, 2 workers, process-tree sampler):
 - Windows: session compile 6253 ms; render p50 / p95 479 / 573 ms; queue p95 22.9 s; cancellation 47 ms (Windows monotonic clock resolution about 15.6 ms); peak 2 workers, largest worker 90.5 MB, worker tree 157 MB; parent peak working set 133 MB.
 - macOS: session compile 1501 ms; render 134 / 168 ms; cancellation p95 38.6 ms; largest render worker 101 MB, worker tree 195 MB; `ru_maxrss` of children 495 MB, which includes the session compile child before sampling started: compile memory is an OPT-025 item.
 - Orphan workers after cancellation: 0.
+- At 4e946a5, Windows had 0 of 100 failures, render p95 1003 ms; cancellation p95 860 ms against 47 ms at fc990ea, so runner variance is large and no conclusion is drawn. macOS had 0 of 100 failures, render p95 165 ms, cancellation p95 39.5 ms.
 - At 8349427, one Windows render of the 100-request burst failed with "PDF renderer unavailable or rejected document"; fc990ea had 0 of 100. The inputs are the same fixed fixtures, so the failure is intermittent. The cause is unknown because the worker deliberately exits silently with code 1. The stress tool now records each failure (index, page, zoom, time, immediate retry result), finishes the run and then fails. OPEN: an intermittent portable worker failure under a two-worker burst on Windows; a diagnostic worker mode with redacted exception categories is proposed.
 
 `windows_e2e` on Windows and macOS at fc990ea: `/#popout` inert and move during decode recovered.
@@ -136,7 +143,15 @@ CI, two runs (Chrome 158, ubuntu-24.04; the browser files are about 430 MiB in 2
 
   E rebuilt the per-user fontconfig cache (20 files) and read 117 MiB of fonts from disk, yet cost only about 140 ms more than F. **The fontconfig hypothesis is refuted.**
 - Across the three runs, A's excess appears in whichever phase first touches new files: spawn-to-document +9.4 s / +3.4 s, or ready-to-usable +3.3 s / +4.4 s (first rendering). It reads the same ~350 MiB as C.
-- New hypothesis: on a fresh cloud runner, blocks of the disk image are fetched on first read, below the page cache, so first reads are slow but later reads are fast even after a page-cache drop. The probe now times a plain read of ~256 MiB of large files unrelated to the browser, once before A and once after the drop. The result at the final HEAD is in the handoff. If confirmed, the outlier is a property of first-touch runner storage, not of DesMou. A user's first launch after installation can show a similar cold-storage cost that DesMou cannot remove; the 20 s deadline stays.
+- New hypothesis: on a fresh cloud runner, blocks of the disk image are fetched on first read, below the page cache, so first reads are slow but later reads are fast even after a page-cache drop. The probe now times a plain read of ~256 MiB of large files unrelated to the browser, once before A and once after the drop.
+- **Result at 8349427 (run 45998951486):**
+  - Unrelated files (6 files, 260.5 MiB, never used by the browser): first read 12.7 s = 20.5 MiB/s; the same blocks after a page-cache drop 1.0 s = 260 MiB/s, about 13 times faster.
+  - A: 12 584 ms (spawn-to-document 10 292 ms) for 347 MiB.
+  - C: 1940 ms for 339 MiB of the same files.
+  - E: 1522 ms; F: 862 ms.
+  - A's 347 MiB at the measured first-touch rate (~20–30 MiB/s) accounts for its 10–13 s.
+- **Conclusion (OPT-001, measured):** the CI first-start outlier is the first read of the browser's ~350 MiB on a freshly provisioned runner disk, a property of the runner storage below the page cache. It is not DesMou code, page-cache state or fontconfig. It also explains why the excess moved between phases: it lands wherever the files are first touched.
+- A user's very first launch from a cold disk can pay a similar one-time cost that DesMou cannot remove; normal and page-cache-cold starts stay at 0.75–2 s. No product change; the 20 s deadline is unchanged. Real Windows/macOS desktop first starts stay OPEN.
 - The 2×20 benchmark after the probe: p95 829 / 785 ms with max 842 / 1639 ms at fc990ea, and p95 920 / 1690 ms with max 1045 / 1729 ms at 184617d. No start was near the 20 s deadline.
 
 ## 5. Tests and commands (local, this candidate)
@@ -152,7 +167,8 @@ CI, two runs (Chrome 158, ubuntu-24.04; the browser files are about 430 MiB in 2
 - Windows/macOS soak evidence is from CI runners, not from physical desktops.
 - The remaining retention is about one empty element per affected `<img>` (nodes without listeners). It is Chromium-side, grows only with moves, and amounted to at most 133 nodes in 100 CI cycles.
 - Native renderer/GPU memory grows +0.16–0.35 MB per cycle after purge on Linux CI: OPEN, needs a 500-cycle run.
-- Windows CI soak stops at the third cell (cumulative-limit hypothesis) and one Windows portable render in 100 failed once: OPEN, with diagnostics added.
+- Windows CI soak cells with a second open per cycle were blocked as popups after focus moved (harness now focuses the main window first; final-HEAD result in the handoff), and one Windows portable render in 100 failed once (0/100 in the two other runs): OPEN, with diagnostics added.
+- Latent `xwininfo` BadWindow race also hit `native_window_smoke` at 4e946a5; it now retries like the other X11 tools.
 - The fidelity fixture is synthetic: real exam scans (JBIG2, large CCITT, Type1 PFB, CJK) are not covered.
 - Spare-renderer attribution is by experiment, not by Chromium internals.
 - Exact-HEAD CI for this candidate is recorded in the follow-up evidence commit and the handoff.

@@ -279,6 +279,10 @@ def cycle(s, ids, windows, method, base_windows, while_open=None):
     t0 = time.perf_counter()
     groups = []
     for w in range(windows):
+        # A user opens a window by clicking in the main window, which also focuses it. The
+        # CDP gesture alone does not; on Windows Chrome then blocked the next popup once a
+        # separate window had the focus (CI at 4e946a5: "Window unavailable"). Focus first.
+        s.page.bring_to_front()
         ok = s.page.evaluate('([id, x, y])=>dockPlace(id, "window", {x, y, width: 640, height: 480})',
                              [ids[w], 80 + 60 * w, 60 + 50 * w])
         if not ok:
@@ -433,6 +437,7 @@ def process_probe(pw, server, refs, mode, extra_args, label):
         s.poll(RENDERED_JS, None, 30, 'view rendered')
         s.page.wait_for_timeout(1500)
         base = s.snapshot('base')
+        s.page.bring_to_front()
         if not s.page.evaluate('id=>dockPlace(id, "window", {x: 100, y: 80, width: 640, height: 480})', ids[0]):
             raise Failure('separate window refused')
         s.poll(ATTACHED_JS, [ids, 1], 30, 'attached')
