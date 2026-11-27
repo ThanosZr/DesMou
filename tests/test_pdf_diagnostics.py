@@ -48,7 +48,7 @@ class Records(unittest.TestCase):
     def test_worker_record_has_no_exception_text(self):
         self.assertEqual(worker.record(ValueError('PDF rejected'), 'guest'),
                          {'stage': 'guest', 'error': 'ValueError', 'reason': 'pdf_rejected'})
-        secret = worker.record(ValueError('C:/Users/someone/private.pdf'), 'guest')
+        secret = worker.record(ValueError('D:/synthetic/private-notes.pdf'), 'guest')
         self.assertEqual(secret, {'stage': 'guest', 'error': 'ValueError'})
         self.assertNotIn('private', json.dumps(secret))
         self.assertEqual(worker.record(OSError(errno.ENOMEM, 'detail /tmp/x'), 'input'),
