@@ -1,6 +1,7 @@
 """Read-only workspace projection of the validated T005 public snapshot."""
 from dataclasses import asdict
 from desmou.library import default_root
+from desmou.catalogue.model import stable_id
 from desmou.sync import SyncService
 
 
@@ -14,11 +15,16 @@ def project(catalogue, exams, folders, artifacts):
                         'unresolved': cid.startswith('unresolved:')})
     def material(row):
         return {**asdict(row), 'course_id': catalogue.resolve('mplas', row.course_key)}
+    def artifact(row):
+        # A blob may occur at several distinct paths. Include source and locator,
+        # not just content hash, and require the current snapshot at navigation.
+        return {**material(row), 'artifact_id': stable_id('artifact', row.source.url,
+                                                        row.path, row.blob)}
     return {'courses': courses,
             'exams': [{**asdict(e), 'course_id': catalogue.resolve('atlas', e.course_key),
                        'exam_id': e.identity(catalogue), 'observation_id': e.observation_id} for e in exams],
             'folders': [material(f) for f in folders],
-            'artifacts': [material(a) for a in artifacts]}
+            'artifacts': [artifact(a) for a in artifacts]}
 
 
 def read_catalogue(root=None):

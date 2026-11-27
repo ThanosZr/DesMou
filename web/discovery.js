@@ -2,24 +2,42 @@
 // Read-only discovery over the already-authorized public catalogue and bundled help.
 // No planner records, network requests, arbitrary URLs, or executable commands.
 const Discovery=(()=>{
-    const normalize=value=>String(value??'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/ς/g,'σ').trim();
-    const guides=[{id:'study',en:'Find past exams and study material',el:'Βρες παλιά θέματα και υλικό μελέτης',aliases:'exam exams previous past study θέματα εξεταστική'},{id:'git',en:'Contribute a solution through Git',el:'Συνεισφορά λύσης μέσω Git',aliases:'git branch commit review pr solution λύσεις υποβολή'},{id:'planner',en:'Private planner and notes',el:'Ιδιωτικός planner και σημειώσεις',aliases:'planner progress notes πρόγραμμα μελέτη'},{id:'pdf',en:'PDF previews and separate windows',el:'Προβολή PDF και ξεχωριστά παράθυρα',aliases:'pdf document docking windows έγγραφα παράθυρα'}];
+    const normalize=value=>String(value??'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/ς/g,'σ').replace(/[_/.-]+/g,' ').replace(/\s+/g,' ').trim();
+    const guides=[{id:'study',en:'Find past exams and study material',el:'Βρες παλιά θέματα και υλικό μελέτης',aliases:'exam exams previous past study θέματα εξεταστική'},{id:'git',en:'Contribute a solution through Git',el:'Συνεισφορά λύσης μέσω Git',aliases:'git branch commit review pr solution λύσεις υποβολή'},{id:'planner',en:'Private planner and notes',el:'Ιδιωτικός planner και σημειώσεις',aliases:'planner progress notes πρόγραμμα μελέτη'},{id:'pdf',en:'PDF previews and separate windows',el:'Προβολή PDF και ξεχωριστά παράθυρα',aliases:'pdf document docking windows έγγραφα παράθυρα'},{id:'forum',en:'Forum and course discussions',el:'Forum και συζητήσεις μαθημάτων',aliases:'forum discord community discussions questions συζητήσεις ερωτήσεις κοινότητα'}];
+    // Lazy derived index, independent of planner state. The app replaces its
+    // public projection on cache refresh; never persist this derived index.
+    const indexes=new WeakMap();
+    function index(snapshot){
+        if(!snapshot?.snapshot)return [];
+        const previous=indexes.get(snapshot);if(previous?.revision===snapshot.snapshot)return previous.rows;
+        const rows=[],courses=new Map(snapshot.courses.map(c=>[c.id,c]));
+        const add=(kind,id,title,detail,terms,source,course)=>{if(typeof id!=='string'||!id)return;rows.push({kind,id,title,detail,source,course,revision:snapshot.snapshot,name:normalize(title),hay:normalize(terms)});};
+        const courseTerms=c=>`${c.title} ${(c.titles||[]).join(' ')} ${c.id}`;
+        for(const c of snapshot.courses)add('course',c.id,c.title,c.unresolved?'?':c.semesters.join(' / '),courseTerms(c),'catalogue',c.id);
+        for(const e of snapshot.exams){const c=courses.get(e.course_id);if(!c)continue;const detail=[e.year,e.raw_period,e.date].filter(Boolean).join(' · ');add('exam',e.observation_id,c.title+' · '+detail,detail,`${courseTerms(c)} ${detail} ${e.period}`,e.source?.kind||'atlas',c.id);}
+        for(const a of snapshot.artifacts||[]){const c=courses.get(a.course_id);if(!c||typeof a.path!=='string')continue;const title=a.path.split('/').at(-1),detail=[c.title,a.year,a.raw_period].filter(Boolean).join(' · ');add('artifact',a.artifact_id,title,detail,`${courseTerms(c)} ${title} ${a.year??''} ${a.raw_period??''} ${a.period??''}`,a.source?.kind||'mplas',c.id);}
+        indexes.set(snapshot,{revision:snapshot.snapshot,rows});return rows;
+    }
     function search(snapshot,query,language='en',filter='all'){
         const q=normalize(String(query??'').slice(0,200)),tokens=q.split(/\s+/).filter(Boolean).slice(0,12);const hits=[];
-        const add=(kind,id,title,detail,terms,revision=null)=>{
+        const add=row=>{
+            const {kind,name,hay}=row;
             if(filter!=='all'&&filter!==kind)return;
-            const name=normalize(title),hay=normalize(terms);
             if(tokens.some(t=>!hay.includes(t)))return;
-            const score=(q&&name===q?100:q&&name.startsWith(q)?60:q&&name.includes(q)?30:0)+(kind==='course'?5:kind==='guide'?(q?2:10):0);
-            hits.push({kind,id,title,detail,revision,score});
+            const match=q&&name===q?'exact':q&&name.startsWith(q)?'prefix':q&&name.includes(q)?'title':'keywords';
+            const score=({exact:100,prefix:60,title:30,keywords:0})[match]+(kind==='course'?5:kind==='guide'?(q?2:10):0);
+            const {name:_name,hay:_hay,...result}=row;
+            hits.push({...result,score,match});
         };
-        for(const g of guides)add('guide',g.id,g[language]||g.en,language==='el'?'Ενσωματωμένος οδηγός':'Bundled guide',`${g.en} ${g.el} ${g.aliases}`);
-        if(snapshot?.snapshot){
-            const courses=new Map(snapshot.courses.map(c=>[c.id,c]));
-            for(const c of snapshot.courses)add('course',c.id,c.title,c.unresolved?'?':c.semesters.join(' / '),`${c.title} ${(c.titles||[]).join(' ')} ${c.id}`,snapshot.snapshot);
-            if(q||filter==='exam')for(const e of snapshot.exams){const c=courses.get(e.course_id);if(!c||!e.observation_id)continue;const detail=[e.year,e.raw_period,e.date].filter(Boolean).join(' · ');add('exam',e.observation_id,c.title+' · '+detail,language==='el'?'Εγγραφή προγράμματος — όχι αρχείο θέματος':'Schedule observation — not an exam paper',`${(c.titles||[]).join(' ')} ${c.title} ${detail} ${e.period}`,snapshot.snapshot);}
-        }
-        return hits.sort((a,b)=>b.score-a.score||a.title.localeCompare(b.title)||a.id.localeCompare(b.id)).slice(0,60);
+        for(const g of guides){const title=g[language]||g.en;add({kind:'guide',id:g.id,title,detail:language==='el'?'Ενσωματωμένος οδηγός':'Bundled guide',source:'bundled',revision:null,name:normalize(title),hay:normalize(`${g.en} ${g.el} ${g.aliases}`)});}
+        for(const row of index(snapshot))if(q||row.kind==='course'||filter===row.kind)add(row);
+        hits.sort((a,b)=>b.score-a.score||a.title.localeCompare(b.title)||a.id.localeCompare(b.id));
+        if(filter!=='all')return hits.slice(0,60);
+        // Reserve space for each matching type before filling the remaining
+        // slots by score; a prolific exam period must not hide every file.
+        const counts=new Map(),chosen=[],rest=[];
+        for(const hit of hits){const n=counts.get(hit.kind)||0;if(n<15){chosen.push(hit);counts.set(hit.kind,n+1);}else rest.push(hit);}
+        return chosen.concat(rest.slice(0,60-chosen.length));
     }
     function resolve(snapshot,result){
         if(!result||typeof result.id!=='string')return null;
@@ -27,6 +45,12 @@ const Discovery=(()=>{
         if(!snapshot?.snapshot||result.revision!==snapshot.snapshot)return null;
         if(result.kind==='course'&&snapshot.courses.some(c=>c.id===result.id))return {kind:'course',ref:result.id};
         if(result.kind==='exam'){const e=snapshot.exams.find(e=>e.observation_id===result.id);if(e&&snapshot.courses.some(c=>c.id===e.course_id))return {kind:'course',ref:e.course_id,year:String(e.year??'?'),period:e.period};}
+        if(result.kind==='artifact'){
+            const a=(snapshot.artifacts||[]).find(a=>a.artifact_id===result.id);
+            if(!a||!snapshot.courses.some(c=>c.id===a.course_id)||typeof a.path!=='string'||!(/^[a-f0-9]{40}$/).test(a.blob))return null;
+            if(a.path.toLowerCase().endsWith('.pdf'))return {kind:'document',ref:{snapshot:snapshot.snapshot,path:a.path,blob:a.blob}};
+            return {kind:'course',ref:a.course_id,year:String(a.year??'?'),period:a.period,artifact:a.artifact_id};
+        }
         return null;
     }
     return {search,resolve,guides};
@@ -49,8 +73,8 @@ function discoveryBoot(){
 function discoveryLabels(){
     const dialog=$('discovery-dialog');if(!dialog)return;const el=lang==='el',filter=$('discovery-filter'),old=filter.value;
     $('discovery-launch').textContent=el?'Αναζήτηση · Ctrl+K':'Search workspace · Ctrl+K';$('discovery-title').textContent=el?'Αναζήτηση χώρου εργασίας':'Search workspace';
-    $('discovery-query').setAttribute('aria-label',el?'Αναζήτηση μαθημάτων, εξετάσεων και οδηγών':'Find courses, exams and guides');$('discovery-filter').setAttribute('aria-label',el?'Τύπος αποτελέσματος':'Result type');
-    filter.replaceChildren(...select([['all',el?'Όλα':'All'],['course',el?'Μαθήματα':'Courses'],['exam',el?'Εξετάσεις':'Exams'],['guide',el?'Οδηγοί':'Guides']],old||'all',()=>{}).children);filter.value=old||'all';$('discovery-close').textContent=el?'Κλείσιμο':'Close';
+    $('discovery-query').setAttribute('aria-label',el?'Αναζήτηση μαθημάτων, εξετάσεων, αρχείων και οδηγών':'Find courses, exams, files and guides');$('discovery-filter').setAttribute('aria-label',el?'Τύπος αποτελέσματος':'Result type');
+    filter.replaceChildren(...select([['all',el?'Όλα':'All'],['course',el?'Μαθήματα':'Courses'],['exam',el?'Εξετάσεις':'Exams'],['artifact',el?'Αρχεία':'Files'],['guide',el?'Οδηγοί':'Guides']],old||'all',()=>{}).children);filter.value=old||'all';$('discovery-close').textContent=el?'Κλείσιμο':'Close';
     if(dialog.open)discoveryRender();
 }
 function discoveryOpen(){const dialog=$('discovery-dialog');if(!dialog)return;if(!dialog.open)dialog.showModal();discoveryRender();$('discovery-query').focus();}
@@ -58,13 +82,18 @@ function discoveryRender(){
     const el=lang==='el',target=$('discovery-results');if(!target)return;
     const rows=Discovery.search(data,$('discovery-query').value,lang,$('discovery-filter').value);target.replaceChildren();
     if(!rows.length)target.append(node('p',el?'Δεν βρέθηκε αποτέλεσμα':'No matching result'));
-    for(const row of rows){const b=button('',()=>{
+    const labels={course:el?'Μάθημα':'Course',exam:el?'Πρόγραμμα εξέτασης (όχι αρχείο θέματος)':'Schedule observation (not an exam paper)',artifact:el?'Καταχωρισμένο αρχείο (όχι επαληθευμένη λύση)':'Listed file (not a verified solution)',guide:el?'Οδηγός':'Guide'};
+    const matches={exact:el?'ακριβής τίτλος':'exact title',prefix:el?'αρχή τίτλου':'title prefix',title:el?'μέρος τίτλου':'title match',keywords:el?'λέξεις-κλειδιά':'keywords'};
+    if(rows.length)target.append(node('p',el?`Εμφανίζονται ${rows.length} αποτελέσματα (έως 60)`:`Showing ${rows.length} results (up to 60)`));
+    const sections=new Map();
+    for(const row of rows){if(!sections.has(row.kind)){const section=node('section');section.className='discovery-group';section.append(node('h3',labels[row.kind]));sections.set(row.kind,section);target.append(section);}const b=button('',()=>{
         const route=Discovery.resolve(data,row);if(!route){discoveryRender();return;}
-        $('discovery-dialog').close();if(route.kind==='help'){workspaceOpen('help');$('guide-'+route.section)?.focus();}else dockOpen('course',route.ref,route);
-    });b.className='discovery-result';b.dataset.kind=row.kind;const kind={course:el?'Μάθημα':'Course',exam:el?'Εξέταση':'Exam',guide:el?'Οδηγός':'Guide'}[row.kind];b.append(node('strong',row.title),node('span',kind+' · '+row.detail));target.append(b);}
+        $('discovery-dialog').close();if(route.kind==='help'){workspaceOpen('help');$('guide-'+route.section)?.focus();}else if(route.kind==='document'){dockOpen('document',route.ref);}else{dockOpen('course',route.ref,route);if(route.artifact)[...document.querySelectorAll('[data-artifact]')].find(e=>e.dataset.artifact===route.artifact)?.focus();}
+    });b.className='discovery-result';b.dataset.kind=row.kind;b.append(node('strong',row.title),node('span',[row.detail,row.source,matches[row.match]].filter(Boolean).join(' · ')));sections.get(row.kind).append(b);}
 }
 function helpPanel(panel){
     const el=lang==='el';panel.append(node('h2',tr('help')));
     const descriptions={study:el?'Ενημέρωσε τις δημόσιες πηγές ρητά ή διάβασε την τοπική cache. Αναζήτησε μάθημα/εξέταση και προσπάθησε πρώτα να λύσεις το θέμα. Οι εγγραφές προγράμματος δεν είναι αρχεία θεμάτων.':'Refresh approved public sources explicitly or read the local cache. Find a course or exam and attempt the problem first. Schedule observations are not exam files.',git:el?'Μελλοντική ροή: επιλογή θέματος, σύνταξη λύσης, Git branch/PR, δύο ανεξάρτητοι έλεγχοι και έγκριση συντονιστή. Η υποβολή δεν είναι ακόμη ενεργή.':'Planned flow: choose a problem, write a solution, Git branch/PR, two independent reviews, and coordinator approval. Submission is not enabled yet.',planner:el?'Ο planner αποθηκεύει επιλογές, πρόοδο και σημειώσεις τοπικά. Δεν δημοσιεύει τα δεδομένα σου.':'The planner stores selections, progress, and notes locally. It does not publish your records.',pdf:el?'Από το μάθημα, κατέβασε διαθέσιμο PDF και άνοιξε το preview. Μετακίνησε την προβολή στο dock ή σε ξεχωριστό παράθυρο, όταν υποστηρίζεται.':'From a course, download an available PDF and open its preview. Move the view between docks or into a separate window where supported.'};
+    descriptions.forum=el?'Η οργανωμένη καρτέλα Forum θα συνδέει μαθήματα, θέματα και σχετικές συζητήσεις με ελεγχόμενη πρόσβαση. Η σύνδεση δεν έχει ακόμη ενεργοποιηθεί. Οι συζητήσεις δεν υποκαθιστούν τους επιστημονικούς ελέγχους μιας λύσης μέσω Git.':'The planned Forum workspace connects courses, problems and related discussion with authorized access. The connection is not enabled yet. Discussion does not replace scientific review of a Git solution.';
     for(const g of Discovery.guides){const h=node('h3',el?g.el:g.en);h.id='guide-'+g.id;h.tabIndex=-1;panel.append(h,node('p',descriptions[g.id]));if(g.id==='study')panel.append(button(el?'Αναζήτηση':'Search',discoveryOpen));if(g.id==='planner')panel.append(button(tr('planner'),()=>workspaceOpen('planner')));}
 }

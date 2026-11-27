@@ -182,9 +182,12 @@ function nativeDrop(event,target,before){
 async function nativeChildBoot(){
     try{
         const row=await api('/api/window-claim',{});session=row.session;nativeDrag=row.drag;nativeFocus=row.focus;
-        const v=row.view;childView={...v,course:v.kind==='course'?v.ref:null,ref:v.kind==='document'?v.ref:null};lang=row.lang==='el'?'el':'en';$('lang').value=lang;connected=true;
+        const v=row.view;lang=row.lang==='el'?'el':'en';$('lang').value=lang;connected=true;
+        // Bootstrap catalogue before mounting the child viewer. Otherwise
+        // translate/readCache remounts and cancels the first raster unnecessarily.
+        await readCache();childView={...v,course:v.kind==='course'?v.ref:null,ref:v.kind==='document'?v.ref:null};
         const handle=button(lang==='el'?'⇤ Σύρετε στο dock':'⇤ Drag to dock',childReturn);handle.id='native-drag';handle.draggable=true;handle.ondragstart=e=>{const payload='DESMOU-DOCK|'+childView.id+'|'+nativeDrag;e.dataTransfer.setData('application/x-desmou-native-dock',payload);e.dataTransfer.setData('text/plain',payload);e.dataTransfer.effectAllowed='move';childChanged();};document.querySelector('header').insertBefore(handle,$('exit'));
-        translate();await readCache();childTimer=setInterval(async()=>{
+        translate();childTimer=setInterval(async()=>{
             if(childReturning||nativeChildPolling)return;nativeChildPolling=true;
             childChanged();try{const info=await api('/api/window-self');nativeErrors=0;if(info.focus!==nativeFocus){nativeFocus=info.focus;window.focus();}if(info.return_requested)await childReturn();}
             catch(e){if(e.status===403||++nativeErrors>=3){clearInterval(childTimer);stopMotion($('left'));session=null;document.querySelector('#left').textContent=ww('closed');window.close();}}

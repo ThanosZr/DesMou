@@ -57,6 +57,18 @@ class Preview(unittest.TestCase):
         with self.assertRaises(OSError): render(b'%PDF-1.4\ninvalid', 1, 100)
         with self.assertRaises(ValueError): render(data, 0, 100)
 
+    @unittest.skipUnless(sys.platform == 'linux' and importlib.util.find_spec('pypdfium2') and importlib.util.find_spec('PIL'), 'optional Linux raster dependencies absent')
+    def test_embedded_glyph_image_and_vector(self):
+        import io
+        from PIL import Image
+        from tools.pdf_fidelity import fixture, check_pixels
+        result = render(fixture(), 1, 100)
+        self.assertEqual((result['pages'], result['page']), (1, 1))
+        with Image.open(io.BytesIO(result['png'])) as image:
+            self.assertEqual(image.size, (200, 200))
+            rgb = image.convert('RGB')
+            check_pixels(lambda x, y: rgb.getpixel((x, y)))
+
     @unittest.skipUnless(sys.platform == 'linux', 'Linux sandbox only')
     def test_sandbox_denies_open_and_socket(self):
         from pathlib import Path

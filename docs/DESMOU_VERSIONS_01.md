@@ -75,3 +75,6 @@ Active development on `lab-desmou-0.6.0-shell`, base fa96b8fcd5b7b934fed836af3fd
 Base verified code HEAD d39d78674a421041d1de7ca294a7753585b1bbb5; tree cfa6a96870675f953f01cdfd3c7b3b5b16a44965; Foundation 45935757472 4/4, Browser 45935757556 success, Portable 45935757537 3/3. User expanded the active UX plan and provided both indicative bot ZIPs as Project Files; see DESMOU_UX_SEARCH_GUIDANCE.md. No executable code, dependency, runtime version or public/upstream deployment change; package remains 0.5.0. Documentation HEAD and its CI must be reported separately. Physical R49 gate remains open.
 ## T006-A iteration 02 candidate · 27/11/2026
 Software remains 0.5.0. Base 8ca08c12 exact CI green; R49 owner-acknowledged return and R50 initial public lexical discovery/help candidate. Added local and CI tests; exact final certification and physical acceptance outstanding. Evidence: DESMOU_T006_WORK_ITERATION_02.md. No main/upstream write or next task started.
+
+## T006-A iteration 03 candidate · 27/11/2026
+Software remains 0.5.0. Base b7c0a75f exact CI green; grouped R50 public artifact discovery, original interface and explicit Forum guide, native child raster lifecycle test, embedded fidelity probe and repeated startup acceptance. See DESMOU_T006_WORK_ITERATION_03.md. Exact candidate certification pending, physical gates retained. No main/upstream change.

@@ -48,6 +48,19 @@ class WorkspaceProjection(unittest.TestCase):
         with patch('desmou.api.workspace.SyncService', return_value=service):
             self.assertEqual(read_catalogue('synthetic')['snapshot'], 'synthetic')
 
+    def test_artifact_id_distinguishes_paths_and_content(self):
+        from desmou.catalogue.adapters import Artifact
+        from desmou.catalogue.model import Source
+        source = Source('synthetic', 'https://example.invalid/material', 'rev', 'locator')
+        cat = NS(courses={}, resolve=lambda kind, key: 'synthetic-course')
+        artifacts = [Artifact(path, 'course', 2026, 'resit', 'resit', blob, source)
+                     for path, blob in [('a.pdf', 'a'*40), ('b.pdf', 'a'*40), ('a.pdf', 'b'*40)]]
+        first = project(cat, [], [], artifacts)['artifacts']
+        replay = project(cat, [], [], artifacts)['artifacts']
+        self.assertEqual(first, replay)
+        self.assertEqual(len({row['artifact_id'] for row in first}), 3)
+        self.assertTrue(all(row['course_id'] == 'synthetic-course' for row in first))
+
     def test_empty_snapshot(self):
         with tempfile.TemporaryDirectory() as root:
             with patch('desmou.api.workspace.SyncService', return_value=NS(cache=NS(head=lambda: (None,None)))):

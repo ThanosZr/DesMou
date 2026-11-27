@@ -12,7 +12,7 @@ from pathlib import Path
 from tools.docking_e2e import distribution
 
 
-def main():
+def profile_batch(batch):
     values, lifetime, samples = [], [], []
     with tempfile.TemporaryDirectory(prefix='desmou-startup-') as root:
         for index in range(20):
@@ -33,7 +33,7 @@ def main():
                 if line != 'DesMou browser readiness confirmed':
                     # Only output our structured redacted diagnostic, never browser stderr.
                     diagnostic = json.loads(line) if line and line.startswith('{') else {'failure':'no readiness output'}
-                    print(json.dumps({'startup_failure':diagnostic,'iteration':index+1}), flush=True)
+                    print(json.dumps({'startup_failure':diagnostic,'batch':batch,'iteration':index+1}), flush=True)
                     raise RuntimeError('actual application window did not become ready')
                 values.append((timestamp-start)*1000)
                 if proc.wait(timeout=20) != 0: raise RuntimeError('application shutdown failed')
@@ -41,7 +41,7 @@ def main():
                 phases = json.loads(lines.get(timeout=2)[1])['launch_phases_ms']
                 assert len(phases) == 15 and all(v >= 0 for v in phases.values())
                 assert phases['spawn_to_usable_ms'] >= phases['ready_to_usable_ms']
-                sample = {'iteration':index+1, 'ready_ms':round(values[-1],2),
+                sample = {'batch':batch,'iteration':index+1, 'ready_ms':round(values[-1],2),
                           'lifetime_ms':round(lifetime[-1],2), 'teardown_ms':round(lifetime[-1]-values[-1],2), 'launch_phases_ms':phases}
                 samples.append(sample)
                 print(json.dumps({'startup_sample':sample}), flush=True)
@@ -49,7 +49,14 @@ def main():
                 if proc.poll() is None: proc.kill(); proc.wait()
                 reader.join(timeout=2)
                 proc.stdout.close()
-    print(json.dumps({'app_process_to_ready':distribution(values),'app_process_lifetime':distribution(lifetime),'raw_samples':samples,'phase_distributions':{key:distribution([s['launch_phases_ms'][key] for s in samples]) for key in samples[0]['launch_phases_ms']},'fresh_browser_profiles':True,'platform':platform.platform(),'python':platform.python_version()}))
+    print(json.dumps({'batch':batch,'app_process_to_ready':distribution(values),'app_process_lifetime':distribution(lifetime),'raw_samples':samples,'phase_distributions':{key:distribution([s['launch_phases_ms'][key] for s in samples]) for key in samples[0]['launch_phases_ms']},'fresh_browser_profiles':True,'platform':platform.platform(),'python':platform.python_version()}))
+
+
+def main():
+    # Repeat the exact protocol on the same runner. Two fresh-profile batches
+    # are not proof of a cold OS cache, but help separate one-off stalls.
+    for batch in (1, 2):
+        profile_batch(batch)
 
 
 if __name__ == '__main__': main()

@@ -9,6 +9,7 @@ from urllib.request import urlopen
 
 from desmou.api.pdf_wasm import check_artifact, compile_pinned, instantiate, render_candidate, SIZE
 from tools.pdf_stress import fixture
+from tools.pdf_fidelity import fixture as fidelity_fixture, check_wasm_png
 
 URL = 'https://raw.githubusercontent.com/hyzyla/pdfium/ff2083e4109840ce4157ec59ccdb1b253271d0bf/src/vendor/pdfium.wasm'
 
@@ -59,10 +60,13 @@ def main():
         started = time.perf_counter(); result = render_candidate(wasm,fixture(0),page,zoom,trusted_compiled=trusted)
         assert result['png'] == images[i]
         warm.append(round((time.perf_counter()-started)*1000,2))
+    fidelity = render_candidate(wasm, fidelity_fixture(), 1, 100, trusted_compiled=trusted)
+    assert (fidelity['pages'], fidelity['page']) == (1,1)
+    check_wasm_png(fidelity['png'])
     try: render_candidate(wasm, b'%PDF-1.4\ninvalid', 1, 100)
     except Exception: pass
     else: raise AssertionError('invalid PDF accepted')
-    print(json.dumps({'platform': platform.platform(), 'wasm_sha256': digest, 'real_raster_ms': samples, 'phase_samples_ms': profiles, 'trusted_session_compile_ms':round(compile_ms,2), 'warm_fresh_store_ms':warm, 'compiled_bytes':len(trusted), 'identical_rasters':True, 'boundary_probes': 'passed'}))
+    print(json.dumps({'platform': platform.platform(), 'wasm_sha256': digest, 'real_raster_ms': samples, 'phase_samples_ms': profiles, 'trusted_session_compile_ms':round(compile_ms,2), 'warm_fresh_store_ms':warm, 'compiled_bytes':len(trusted), 'identical_rasters':True, 'boundary_probes': 'passed', 'embedded_glyph_image_vector_pixels':'passed'}))
 
 
 if __name__ == '__main__': main()

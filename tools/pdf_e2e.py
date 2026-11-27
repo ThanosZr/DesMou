@@ -150,8 +150,17 @@ def run_pdf(browser, server, refs, expected=None):
         index = page.evaluate('(path)=>data.courses.findIndex(c=>c.id===data.artifacts.find(a=>a.path===path).course_id)', refs[0]['path'])
         assert index >= 0
         page.locator('#courses button').nth(index).click()
-        page.locator('#left p').filter(has_text='alpha.pdf').get_by_role('button', name='Preview PDF').click()
+        # R50: discover a real revision-bound artifact, not a guessed URL.
+        page.keyboard.press('Control+k')
+        page.locator('#discovery-filter').select_option('artifact')
+        page.locator('#discovery-query').fill('DesMou Synthetic PDF alpha.pdf')
+        result = page.locator('#discovery-results button[data-kind="artifact"]')
+        expect(result).to_have_count(1)
+        start = time.monotonic()
+        result.click()
         assert ready('left', 1, 100) == [320, 240]
+        page.evaluate("() => new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
+        discovery_route_ms = round((time.monotonic()-start)*1000,2)
         page.locator('#left [data-dock-action="move"]').click()
         assert ready('right', 1, 100) == [320, 240]
         page.locator('#left p').filter(has_text='beta.pdf').get_by_role('button', name='Preview PDF').click()
@@ -195,7 +204,7 @@ def run_pdf(browser, server, refs, expected=None):
             assert job_state == 'succeeded', job_state
             assert ready('left', 1, 150) == [480, 360] and ready('right', 2, 125) == [400, 300]
             saved = state(page); assert not errors and not foreign, (errors, foreign)
-            return {'layout': saved, 'backend_cancellation': cancellation, 'page_to_decoded_double_raf': distribution(results['samples']), 'long_tasks':len(results['longTasks']), 'heap_before_bytes':heap_before, 'heap_after_bytes':heap_after, 'dom_before':dom_before, 'dom_after':dom_after, 'peak_chromium_rss_kib':max(rss.values,default=None),'mixed_job':job_state}
+            return {'layout': saved, 'backend_cancellation': cancellation, 'discovery_pdf_route_to_paint_ms':discovery_route_ms, 'page_to_decoded_double_raf': distribution(results['samples']), 'long_tasks':len(results['longTasks']), 'heap_before_bytes':heap_before, 'heap_after_bytes':heap_after, 'dom_before':dom_before, 'dom_after':dom_after, 'peak_chromium_rss_kib':max(rss.values,default=None),'mixed_job':job_state}
         finally:
             cdp.detach()
     finally:
