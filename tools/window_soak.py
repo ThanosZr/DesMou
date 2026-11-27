@@ -94,7 +94,8 @@ class Session:
     def __init__(self, pw, server, mode, extra_args=()):
         self.server, self.mode = server, mode
         self.proc = self.browser = None
-        self.profile = tempfile.TemporaryDirectory(prefix='desmou-soak-profile-')
+        # Windows may still hold profile files briefly after the browser exits.
+        self.profile = tempfile.TemporaryDirectory(prefix='desmou-soak-profile-', ignore_cleanup_errors=True)
         url = server.origin + '/#' + server.secret + ':en'
         if mode == 'headed':
             exe = find_browser()
@@ -137,12 +138,21 @@ class Session:
         self.page.evaluate('()=>{window.__soakLong=0;try{new PerformanceObserver(l=>{window.__soakLong+=l.getEntries().length}).observe({entryTypes:["longtask"]})}catch{}}')
 
     def wait_page(self, predicate, timeout=30):
+        """The sync API only learns about new pages and navigations while it is called:
+        pump events (a page wait, or waiting for the 'page' event) instead of sleeping."""
+        from playwright.sync_api import TimeoutError as PlaywrightTimeout
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
             page = next((p for p in self.context.pages if predicate(p)), None)
             if page:
                 return page
-            time.sleep(.05)
+            if self.context.pages:
+                self.context.pages[0].wait_for_timeout(50)
+            else:
+                try:
+                    self.context.wait_for_event('page', timeout=500)
+                except PlaywrightTimeout:
+                    pass
         raise Failure('app page absent')
 
     def poll(self, js, arg=None, timeout=20, label='condition'):
@@ -192,17 +202,26 @@ class Session:
             if self.browser is not None:
                 self.browser.close()
         finally:
-            if self.proc is not None and self.proc.poll() is None:
-                self.proc.terminate()
-                try:
-                    self.proc.wait(10)
-                except subprocess.TimeoutExpired:
-                    self.proc.kill()
-                    self.proc.wait()
-            try:
-                self.profile.cleanup()
-            except OSError:
-                pass
+            if self.proc is not None:
+                import psutil
+                try:  # the whole browser tree, so the next cell starts from a clean process set
+                    family = psutil.Process(self.proc.pid).children(recursive=True)
+                except psutil.Error:
+                    family = []
+                if self.proc.poll() is None:
+                    self.proc.terminate()
+                    try:
+                        self.proc.wait(10)
+                    except subprocess.TimeoutExpired:
+                        self.proc.kill()
+                        self.proc.wait()
+                _, alive = psutil.wait_procs(family, timeout=10)
+                for p in alive:
+                    try:
+                        p.kill()
+                    except psutil.Error:
+                        pass
+            self.profile.cleanup()
 
 
 def open_views(s, refs, count):
@@ -324,24 +343,15 @@ def run_cell(pw, server, refs, mode, windows, views, cycles):
         if s.errors or s.foreign:
             raise Failure('page errors %r / foreign requests %r' % (s.errors[:3], s.foreign[:3]))
         closed = [x for x in samples if 'windows open' not in x['label']]
-        first, last = closed[0], closed[-1]
+        first, warm, last = closed[0], closed[1], closed[-1]
         return {
             'cell': '%dx%d' % (windows, views), 'windows': windows, 'views': views, 'cycles': cycles,
             'return_methods': methods, 'detach_all_ms': distribution(detach), 'return_all_ms': distribution(back),
             'samples': samples,
-            'growth_cycle0_to_last': {
-                'browser_processes': last['browser']['processes'] - first['browser']['processes'],
-                'browser_roles': delta({'by_role': first['by_role']}, {'by_role': last['by_role']}),
-                'heap_bytes': last['heap_used_bytes'] - first['heap_used_bytes'],
-                'dom_documents': last['dom_counters']['documents'] - first['dom_counters']['documents'],
-                'dom_nodes': last['dom_counters']['nodes'] - first['dom_counters']['nodes'],
-                'js_event_listeners': last['dom_counters']['jsEventListeners'] - first['dom_counters']['jsEventListeners'],
-                'main_elements': last['app']['elements'] - first['app']['elements'],
-                'browser_pss_kib': diff(last['browser']['pss_kib'], first['browser']['pss_kib']),
-                'browser_uss_kib': diff(last['browser']['uss_kib'], first['browser']['uss_kib']),
-                'browser_private_kib': diff(last['browser']['private_kib'], first['browser']['private_kib']),
-                'browser_rss_kib': last['browser']['rss_kib'] - first['browser']['rss_kib'],
-            },
+            # One-time growth of the first cycle (registry, caches, first window) is reported
+            # apart from the steady state after it, which is what a leak would show.
+            'warmup_cycle0_to_1': growth(first, warm),
+            'growth_cycle1_to_last': growth(warm, last),
             'orphans_after_last_cycle': {'pages': last['pages'] - 1, 'hosts': last['app']['hosts'],
                                          'pdf_workers': last['pdf_workers'],
                                          'os_windows': None if base_windows is None else last['os_windows'] - base_windows},
@@ -353,6 +363,22 @@ def run_cell(pw, server, refs, mode, windows, views, cycles):
 
 def diff(a, b):
     return None if a is None or b is None else a - b
+
+
+def growth(first, last):
+    return {
+        'browser_processes': last['browser']['processes'] - first['browser']['processes'],
+        'browser_roles': delta({'by_role': first['by_role']}, {'by_role': last['by_role']}),
+        'heap_bytes': last['heap_used_bytes'] - first['heap_used_bytes'],
+        'dom_documents': last['dom_counters']['documents'] - first['dom_counters']['documents'],
+        'dom_nodes': last['dom_counters']['nodes'] - first['dom_counters']['nodes'],
+        'js_event_listeners': last['dom_counters']['jsEventListeners'] - first['dom_counters']['jsEventListeners'],
+        'main_elements': last['app']['elements'] - first['app']['elements'],
+        'browser_pss_kib': diff(last['browser']['pss_kib'], first['browser']['pss_kib']),
+        'browser_uss_kib': diff(last['browser']['uss_kib'], first['browser']['uss_kib']),
+        'browser_private_kib': diff(last['browser']['private_kib'], first['browser']['private_kib']),
+        'browser_rss_kib': last['browser']['rss_kib'] - first['browser']['rss_kib'],
+    }
 
 
 def process_probe(pw, server, refs, mode, extra_args, label):
@@ -424,7 +450,8 @@ def main(argv=None):
                 cell = run_cell(pw, server, refs, args.mode, windows, views, args.cycles)
             cell['wall_s'] = round(time.perf_counter() - t, 1)
             report['cells'].append(cell)
-            print(json.dumps({'cell_done': cell['cell'], 'wall_s': cell['wall_s'], 'growth': cell['growth_cycle0_to_last'],
+            print(json.dumps({'cell_done': cell['cell'], 'wall_s': cell['wall_s'], 'warmup': cell['warmup_cycle0_to_1'],
+                              'steady_growth': cell['growth_cycle1_to_last'], 'detach_ms': cell['detach_all_ms'],
                               'orphans': cell['orphans_after_last_cycle']}), flush=True)
         if args.probe:
             report['process_probe'] = []
