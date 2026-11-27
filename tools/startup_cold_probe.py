@@ -14,10 +14,15 @@ per-user fontconfig cache state:
   B  immediately again (warm);
   C  after dropping the page cache (`sync; echo 3 > /proc/sys/vm/drop_caches` through
      passwordless sudo, CI runners only; skipped and reported if not permitted);
-  D  warm again.
+  D  warm again;
+  E  warm page cache, but an empty per-user cache directory (XDG_CACHE_HOME set to a new
+     temporary directory, so fontconfig finds no user font cache and builds one there;
+     nothing of the user's own cache is touched);
+  F  again with E's cache directory (now populated).
 
 If C reproduces A's tail and its disk reads, a cold file cache explains the outlier; if
-A is slow but C is not, a one-time first-run initialisation does. Only sizes, counts,
+A is slow but C is not, a one-time first-run initialisation does, and E/F test whether
+it is the per-user fontconfig cache. Only sizes, counts,
 fractions and timings are printed: no paths, command lines or session data.
 """
 import ctypes
@@ -119,8 +124,9 @@ def browser_files():
     return files, real
 
 
-def fontconfig_cache():
-    base = Path(os.environ.get('XDG_CACHE_HOME') or Path.home() / '.cache') / 'fontconfig'
+def fontconfig_cache(env=None):
+    env = env or os.environ
+    base = Path(env.get('XDG_CACHE_HOME') or Path.home() / '.cache') / 'fontconfig'
     files = [p for p in base.glob('*') if p.is_file()] if base.is_dir() else []
     return {'exists': base.is_dir(), 'files': len(files), 'mib': round(sum(p.stat().st_size for p in files) / 2**20, 2)}
 
@@ -144,22 +150,26 @@ def main():
               'browser_binary_mib': round(binary.stat().st_size / 2**20, 1), 'large_browser_files': len(files),
               'deadline_s': 20, 'samples': []}
     with tempfile.TemporaryDirectory(prefix='desmou-cold-') as root:
-        for label in ('A first start as found', 'B warm', 'C after page-cache drop', 'D warm'):
+        user_cache = Path(root) / 'xdg-cache'
+        user_cache.mkdir()
+        for label in ('A first start as found', 'B warm', 'C after page-cache drop', 'D warm',
+                      'E empty user cache dir', 'F same user cache dir again'):
+            extra = {'XDG_CACHE_HOME': str(user_cache)} if label[0] in 'EF' else None
             if label.startswith('C'):
                 report['drop_caches'] = drop_caches()
                 if report['drop_caches'] != 'dropped':
                     report['samples'].append({'label': label, 'skipped': report['drop_caches']})
                     continue
-            before_cache, fonts_before = residency(files), fontconfig_cache()
+            before_cache, fonts_before = residency(files), fontconfig_cache(extra)
             reads = disk_read_bytes()
-            sample = measure_start(str(Path(root) / label[0]), 0, len(report['samples']) + 1)
+            sample = measure_start(str(Path(root) / label[0]), 0, len(report['samples']) + 1, extra)
             phases = sample['launch_phases_ms']
             entry = {'label': label, 'ready_ms': sample['ready_ms'], 'spawn_to_document_ms': phases['spawn_to_document_ms'],
                      'document_to_last_asset_ms': phases['document_to_last_asset_ms'],
                      'last_asset_to_ready_ms': phases['last_asset_to_ready_ms'], 'ready_to_usable_ms': phases['ready_to_usable_ms'],
                      'disk_read_mib_during_start': round((disk_read_bytes() - reads) / 2**20, 1),
                      'browser_files_resident_before': before_cache, 'fontconfig_user_cache_before': fonts_before,
-                     'fontconfig_user_cache_after': fontconfig_cache()}
+                     'fontconfig_user_cache_after': fontconfig_cache(extra)}
             report['samples'].append(entry)
             print(json.dumps({'cold_probe_sample': entry}), flush=True)
     report['startup_cold_probe'] = 'measured'

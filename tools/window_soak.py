@@ -94,8 +94,16 @@ class Session:
     def __init__(self, pw, server, mode, extra_args=()):
         self.server, self.mode = server, mode
         self.proc = self.browser = None
+        self.started = time.perf_counter()  # launch to "Local cache loaded" (startup evidence)
         # Windows may still hold profile files briefly after the browser exits.
         self.profile = tempfile.TemporaryDirectory(prefix='desmou-soak-profile-', ignore_cleanup_errors=True)
+        try:
+            self._start(pw, server, mode, extra_args)
+        except BaseException:
+            self.close()  # a start that failed must not leave its browser tree running
+            raise
+
+    def _start(self, pw, server, mode, extra_args):
         url = server.origin + '/#' + server.secret + ':en'
         if mode == 'headed':
             exe = find_browser()
@@ -132,8 +140,13 @@ class Session:
                 self.foreign.append(target.scheme)
         self.context.on('request', inspect)
         self.page.set_default_timeout(30000)
-        self.poll('()=>typeof connected!=="undefined" && connected && document.getElementById("state")?.textContent==="Local cache loaded"',
-                  None, 30, 'app ready')
+        try:
+            self.poll('()=>typeof connected!=="undefined" && connected && document.getElementById("state")?.textContent==="Local cache loaded"',
+                      None, 60, 'app ready')
+        except Failure:  # report what the window showed (UI text and path only, no fragment)
+            state = self.page.evaluate('()=>[location.pathname, typeof connected!=="undefined" && connected, document.readyState, document.getElementById("state")?.textContent || null]')
+            raise Failure('app not ready after 60 s: %r' % (state,))
+        self.ready_ms = round((time.perf_counter() - self.started) * 1000, 2)
         self.cdp = self.context.new_cdp_session(self.page)
         self.page.evaluate('()=>{window.__soakLong=0;try{new PerformanceObserver(l=>{window.__soakLong+=l.getEntries().length}).observe({entryTypes:["longtask"]})}catch{}}')
 
@@ -323,8 +336,17 @@ def open_sampler(samples, n, windows):
     return hook
 
 
+def start_session(pw, server, mode, extra_args=()):
+    """Launch with one visible retry: a start that is not ready in 60 s is recorded with what
+    the window showed (startup evidence), not hidden, and the soak goes on with a new start."""
+    try:
+        return Session(pw, server, mode, extra_args), None
+    except Failure as first:
+        return Session(pw, server, mode, extra_args), str(first)
+
+
 def run_cell(pw, server, refs, mode, windows, views, cycles):
-    s = Session(pw, server, mode)
+    s, failed_start = start_session(pw, server, mode)
     try:
         ids = open_views(s, refs, views)
         s.poll(RENDERED_JS, None, 30, 'first view rendered')
@@ -356,6 +378,7 @@ def run_cell(pw, server, refs, mode, windows, views, cycles):
                                          'pdf_workers': last['pdf_workers'],
                                          'os_windows': None if base_windows is None else last['os_windows'] - base_windows},
             'pdf_slots_free': slots_free(server), 'long_tasks': last['app']['long_tasks'],
+            'session_launch_to_ready_ms': s.ready_ms, 'failed_session_start': failed_start,
         }
     finally:
         s.close()
@@ -383,7 +406,7 @@ def growth(first, last):
 
 def process_probe(pw, server, refs, mode, extra_args, label):
     """Per-role process deltas: base, one separate window open, after return, after 10 cycles."""
-    s = Session(pw, server, mode, extra_args)
+    s, failed_start = start_session(pw, server, mode, extra_args)
     try:
         ids = open_views(s, refs, 1)
         s.poll(RENDERED_JS, None, 30, 'view rendered')
@@ -402,7 +425,7 @@ def process_probe(pw, server, refs, mode, extra_args, label):
             cycle(s, ids, 1, RETURNS[n % 3], None)
         s.page.wait_for_timeout(1500)
         after10 = s.snapshot('after 10 cycles')
-        return {'label': label, 'switches': list(extra_args),
+        return {'label': label, 'switches': list(extra_args), 'failed_session_start': failed_start,
                 'roles': {x['label']: x['by_role'] for x in (base, opened, after, after10)},
                 'delta_open_vs_base': delta({'by_role': base['by_role']}, {'by_role': opened['by_role']}),
                 'delta_after_return_vs_base': delta({'by_role': base['by_role']}, {'by_role': after['by_role']}),
@@ -452,6 +475,7 @@ def main(argv=None):
             report['cells'].append(cell)
             print(json.dumps({'cell_done': cell['cell'], 'wall_s': cell['wall_s'], 'warmup': cell['warmup_cycle0_to_1'],
                               'steady_growth': cell['growth_cycle1_to_last'], 'detach_ms': cell['detach_all_ms'],
+                              'launch_to_ready_ms': cell['session_launch_to_ready_ms'], 'failed_start': cell['failed_session_start'],
                               'orphans': cell['orphans_after_last_cycle']}), flush=True)
         if args.probe:
             report['process_probe'] = []
@@ -464,7 +488,11 @@ def main(argv=None):
     report['wall_s'] = round(time.perf_counter() - started, 1)
     text = json.dumps(report)
     if args.out:
+        # The full report (all samples) goes to the file; CI log lines are length-limited,
+        # so print a compact summary without the per-sample records.
         args.out.write_text(text, encoding='utf-8')
+        compact = dict(report, cells=[{k: v for k, v in c.items() if k != 'samples'} for c in report['cells']])
+        text = json.dumps(compact)
     print(text)
 
 

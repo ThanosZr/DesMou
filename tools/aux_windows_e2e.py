@@ -110,8 +110,13 @@ def set_bounds(context, page, left, top, width, height):
     wait(lambda: page.evaluate('[screenX, screenY, outerWidth, outerHeight]') == [left, top, width, height], 5, 'window bounds')
 
 
-def drag(page, start, end_screen, steps=12, escape_before_release=False):
-    """Trusted press on a client point, moves in screen space, release (pointer captured)."""
+def drag(page, start, end_screen, steps=12, escape_before_release=False, source_closes=False):
+    """Trusted press on a client point, moves in screen space, release (pointer captured).
+
+    source_closes: the drop empties and closes the source window, which may close before
+    Playwright acknowledges the release (TargetClosedError, CI at 184617d); only that error
+    is tolerated, and the caller asserts the effect (window closed, view moved).
+    """
     o = origin(page)
     page.mouse.move(*start)
     page.mouse.down()
@@ -120,7 +125,15 @@ def drag(page, start, end_screen, steps=12, escape_before_release=False):
         page.mouse.move(start[0] + (ex - start[0]) * i / steps, start[1] + (ey - start[1]) * i / steps)
     if escape_before_release:
         page.keyboard.press('Escape')
-    page.mouse.up()
+    if not source_closes:
+        page.mouse.up()
+        return
+    from playwright.sync_api import Error
+    try:
+        page.mouse.up()
+    except Error as exc:
+        if 'closed' not in str(exc).lower():
+            raise
 
 
 def click_closing(locator):
@@ -265,7 +278,7 @@ def main():
                     assert len(set(xwindows()) - main_ids) == 2
                     o1 = origin(aux1)
                     tx, ty = centre(aux1.locator('.dock-head > .tabs:not(.dock-actions)'))
-                    drag(aux2, centre(aux2.locator(f'[data-view="{course}"]')), (o1['x'] + tx + 120, o1['y'] + ty))
+                    drag(aux2, centre(aux2.locator(f'[data-view="{course}"]')), (o1['x'] + tx + 120, o1['y'] + ty), source_closes=True)
                     wait(lambda: aux2.is_closed(), 10, 'emptied window closes')
                     expect(aux1.locator('.dock-head [data-view]')).to_have_count(2)
                     assert aux1.locator('select[aria-label="Year"]').input_value() == selected_year

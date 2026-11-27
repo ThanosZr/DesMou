@@ -100,7 +100,15 @@ jobs:
         run: python -m unittest discover -s tests -p test_process_tree.py -v
       - name: Long-session separate windows (headed, Linux X11)
         if: runner.os == 'Linux'
-        run: xvfb-run -a -s "-screen 0 1920x1200x24" python -m tools.window_soak --cycles 100 --cells ${{ matrix.cells }} --probe
+        run: xvfb-run -a -s "-screen 0 1920x1200x24" python -m tools.window_soak --cycles 100 --cells ${{ matrix.cells }} --probe --out soak-report.json
       - name: Long-session separate windows (headed, installed Chrome)
         if: runner.os != 'Linux'
-        run: python -m tools.window_soak --cycles 100 --cells ${{ matrix.cells }} --probe
+        run: python -m tools.window_soak --cycles 100 --cells ${{ matrix.cells }} --probe --out soak-report.json
+      - name: Keep the full soak report (synthetic data, all samples)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: window-soak-${{ matrix.os }}
+          path: soak-report.json
+          if-no-files-found: ignore
+          retention-days: 14

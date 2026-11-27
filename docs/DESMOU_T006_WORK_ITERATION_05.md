@@ -34,7 +34,9 @@ Automated re-check (not a substitute for M0): the report matches the old root ca
 
 ### Local evidence (Linux x86_64, Xvfb 1920×1200, Chrome for Testing 153 headed --app, 2 vCPU shared with other work, so timings are indicative only)
 
-After fixes 1–3, 100 cycles per cell, closed-state samples:
+Final local run (all fixes, 100 cycles per cell): steady state from cycle 1 to 100 shows 0 JS listeners, documents back to 1 and nodes +0…+19 in every cell; process count constant at 11; heap +0.2–0.37 MB. Detach p50 / p95: 1x1 164 / 217 ms, 4x8 756 / 884 ms.
+
+Earlier local run, after fixes 1–3, 100 cycles per cell, closed-state samples:
 - Orphans after the last cycle: 0 pages, 0 hosts, 0 OS windows and 0 PDF workers in every cell. Both PDF slots were free.
 - Documents return to 1 in every cell. Retainer probe (1x8, 60 cycles): no detached panel; listeners flat at 179; nodes +6.
 - Browser-tree PSS after purge, cycle 10 / 50 / 100: 4x4 619 / 607 / 597 MB, 4x8 618 / 605 / 584 MB, 1x1 528 / 524 / 529 MB. The first-cycle rise (40–140 MB, mostly renderer and browser process) plateaus; no unbounded growth.
@@ -44,6 +46,27 @@ After fixes 1–3, 100 cycles per cell, closed-state samples:
 ### +1 / +2 Chromium processes explained
 
 Per-role sampling shows that the extra processes are renderers. With default switches, the base has 3 renderers (plus 2 component-extension renderers). After an aux-window cycle a 4th renderer appeared in some runs (iteration 04 also saw "+1 after cycles"). With `--disable-features=SpareRendererForSitePerProcess` the base has 2 renderers and no extra process appears in any phase. The aux window itself shares the opener's renderer: the count does not change while it is open. The extra process is Chromium's speculative spare renderer, kept warm for the next navigation and bounded (never more than one in 100-cycle runs). It is not a DesMou process or leak, and the product command is unchanged. The CI "+2 while one window is open" on Chrome 158 is attributed by role in the CI evidence once available.
+
+### CI evidence (fc990ea and 184617d; same window code, harness fixes in between)
+
+**Linux, Chrome 158 headed, ubuntu-24.04, run 45995900946 (all 7 cells, 100 cycles):**
+- Orphans: 0 everywhere; both PDF slots free.
+- Steady state from cycle 1 to 100: 0 listeners and documents +0 in every cell; nodes +1…+133 with no listeners (empty `<img>` elements, see the limitations); process count unchanged or −1 (spare renderer).
+- Browser PSS after purge: +16…+34 MB over 99 cycles (about 0.16–0.35 MB per cycle). Characterising this native growth needs a longer run: OPEN.
+- Detach all, p50 / p95: 1x1 82 / 113 ms, 1x4 101 / 131 ms, 2x4 161 / 189 ms, 4x4 302 / 335 ms, 1x8 134 / 204 ms, 2x8 199 / 227 ms, 4x8 364 / 422 ms (max 1234 ms).
+
+**macOS arm64 runner, cells 1x1, 2x4 and 4x8, same run:**
+- Orphans 0; each separate view group has its own browser window (2/3/5 distinct window ids).
+- Steady state: 0 listeners; nodes +1/+25/+91; RSS +25/+52/+68 MB (macOS gives RSS only).
+- Detach p50 / p95: 82 / 103, 173 / 240 and 429 / 491 ms.
+- Spare renderer: the base has 2 renderers with default switches and 1 with the spare renderer disabled. No process delta in any phase.
+
+**Windows Server 2025 runner:**
+- 1x1 and 1x4 passed: orphans 0 including EnumWindows; steady state 0 listeners, nodes +1/+7, USS +15/+21 MB, private +14/+18 MB; detach p50 214 / 264 ms.
+- At the third cell's new session the app did not report "Local cache loaded" within 30 s, and the run failed. Fc990ea had failed earlier for every OS on a harness bug (`app page absent`, the sync API does not see new pages without event pumping, now fixed).
+- The soak now waits 60 s, records what the window showed, retries one start visibly (`failed_session_start`), reports each session's launch-to-ready time and uploads the full report as an artifact.
+
+Headed Linux X11 `aux_windows_e2e` at 184617d failed once with `TargetClosedError` on `mouse.up()`: the drop emptied and closed the source window before Playwright acknowledged the release. This is the same harness case as `click_closing`; that drag now tolerates only this error and the next assertions check the effect. It passed 3/3 locally.
 
 ## 3. A3/A4 complex representative PDF (tools/pdf_complex_fixture.py, tools/pdf_complex_e2e.py)
 
@@ -62,7 +85,20 @@ Local results:
 - Native vs WASM: pixel-identical on all 5 pages (pypdfium2 5.14 locally; CI pins 5.8.0).
 - Text layer: `ΑΩΔ` via ToUnicode, plus the base-14 strings.
 
-CI runs it on the native Linux path (browser job), native vs WASM on Linux, and on the production portable worker plus in-process WASM on Windows and macOS.
+CI at fc990ea (portable run 45994913827; browser jobs at fc990ea and 184617d), all five pages passed everywhere:
+
+| | Production renderer | In-process WASM |
+|---|---|---|
+| Linux, native sandboxed worker (pypdfium2 5.8.0) | 68–79 ms per page | compile 2850 ms; 28–40 ms per page; pixel-identical to native (0 pixels differ by more than 32, mean difference 0.0) on every page |
+| Windows Server 2025, portable WASM worker | first page 6332 ms (session compile included), then 314–324 ms | compile 5698 ms; 44–57 ms per page |
+| macOS arm64, portable WASM worker | first page 1757 ms (compile included), then 121–133 ms | compile 1099 ms; 22–26 ms per page |
+
+Portable stress (`pdf_stress`, 100 requests, 2 workers, process-tree sampler):
+- Windows: session compile 6253 ms; render p50 / p95 479 / 573 ms; queue p95 22.9 s; cancellation 47 ms (Windows monotonic clock resolution about 15.6 ms); peak 2 workers, largest worker 90.5 MB, worker tree 157 MB; parent peak working set 133 MB.
+- macOS: session compile 1501 ms; render 134 / 168 ms; cancellation p95 38.6 ms; largest render worker 101 MB, worker tree 195 MB; `ru_maxrss` of children 495 MB, which includes the session compile child before sampling started: compile memory is an OPT-025 item.
+- Orphan workers after cancellation: 0.
+
+`windows_e2e` on Windows and macOS at fc990ea: `/#popout` inert and move during decode recovered.
 
 ## 4. OPT-001 first-start outlier (tools/startup_cold_probe.py), deadline unchanged (20 s)
 
@@ -76,6 +112,18 @@ For each start it records the phases, the MiB read from block devices during the
 
 Locally (busy machine), C read 38.9 MiB and took 4.3 s against 2.7 s warm; B and D read 0 MiB. Locally this only shows that a cold cache adds disk reads and time; it does not establish the CI cause. The CI probe runs before the 2×20 benchmark, so the benchmark now measures starts after the probe; the cold first start is measured explicitly by A and C. No timeout, retry or security change.
 
+CI, two runs (Chrome 158, ubuntu-24.04; the browser files are about 430 MiB in 28 files ≥ 1 MiB):
+
+| Run | A first start | B warm | C after cache drop | D warm |
+|---|---|---|---|---|
+| fc990ea | 13 862 ms (spawn-to-document 9804) | 816 ms | 2174 ms (spawn-to-document 1511) | 746 ms |
+| 184617d | 4286 ms (spawn-to-document 3919) | 923 ms | 1833 ms (spawn-to-document 1290) | 798 ms |
+
+- Disk reads: A read 350 / 347 MiB with 0 % of the files resident; C read 338 / 338 MiB with 0 % resident; B and D read at most 0.8 MiB.
+- Fontconfig: the per-user cache did not exist before A and was created during A (20 files).
+- Reading: a cold page cache with the same reads costs about 1.0–1.4 s (C − D), so it does not explain A's 3.5–13 s extra. That extra is a one-time first-start cost that coincides with creating the per-user fontconfig cache, the leading hypothesis. Samples E and F (empty user cache directory, then the same directory again) test it at the final HEAD (see the handoff).
+- The 2×20 benchmark after the probe: p95 829 / 785 ms with max 842 / 1639 ms at fc990ea, and p95 920 / 1690 ms with max 1045 / 1729 ms at 184617d. No start was near the 20 s deadline.
+
 ## 5. Tests and commands (local, this candidate)
 
 - `python -m unittest discover -s tests`: **148/148**. New: `test_process_tree.py` (2), `test_pdf_complex.py` (7; native tests skip without pypdfium2).
@@ -87,7 +135,8 @@ Locally (busy machine), C read 38.9 MiB and took 4.3 s against 2.7 s warm; B and
 
 - Physical two-monitor, DPI, negative coordinates, unplugged display, OS focus, second-screen permission and the user's M0 re-check: OPEN.
 - Windows/macOS soak evidence is from CI runners, not from physical desktops.
-- The remaining 1-node retention per affected `<img>` is Chromium-side and bounded by moves.
+- The remaining retention is about one empty element per affected `<img>` (nodes without listeners). It is Chromium-side, grows only with moves, and amounted to at most 133 nodes in 100 CI cycles.
+- Native renderer/GPU memory grows +0.16–0.35 MB per cycle after purge on Linux CI: OPEN, needs a 500-cycle run.
 - The fidelity fixture is synthetic: real exam scans (JBIG2, large CCITT, Type1 PFB, CJK) are not covered.
 - Spare-renderer attribution is by experiment, not by Chromium internals.
 - Exact-HEAD CI for this candidate is recorded in the follow-up evidence commit and the handoff.

@@ -12,13 +12,13 @@ from pathlib import Path
 from tools.docking_e2e import distribution
 
 
-def measure_start(sample_root, batch, iteration):
+def measure_start(sample_root, batch, iteration, extra_env=None):
     """One fresh-profile, fresh-data-root start of run.py --smoke-browser; returns the sample.
 
     Ready is the first stdout line; lifetime ends at process exit; the launcher prints its
     redacted phase profile (DESMOU_STARTUP_PROFILE=1) after shutdown.
     """
-    env = dict(os.environ, XDG_DATA_HOME=sample_root, DESMOU_STARTUP_PROFILE='1')
+    env = dict(os.environ, XDG_DATA_HOME=sample_root, DESMOU_STARTUP_PROFILE='1', **(extra_env or {}))
     start = time.perf_counter()
     proc = subprocess.Popen([sys.executable, '-u', 'run.py', '--smoke-browser'], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env, text=True)
     lines = queue.Queue()
