@@ -141,6 +141,8 @@ def main():
                 page.locator('#left [data-dock-action="detach"]').click()
                 expect(page.locator('#window-status')).to_have_text('Window unavailable; view retained in dock')
                 assert page.evaluate('id=>dockGroupOf(id).id', course) == 'left' and page.evaluate('auxHosts.size') == 0
+                # Recorded as popup blocking, not as a window that did not load.
+                assert page.evaluate('()=>[auxFailures.last.reason, auxFailures.load_timeout]') == ['blocked', 0]
                 page.evaluate('()=>{window.open=window.__open}')
 
                 # In-app window: ⇱, resize from an edge, ⛶ maximize, Escape, dock bottom.

@@ -56,6 +56,7 @@ class Server(ThreadingHTTPServer):
         self.pdf_compiler = CompiledPDF()
         self.native_windows = NativeWindows()
         self.slots = threading.BoundedSemaphore(8)
+        self.shed_connections = 0  # connections closed unanswered because every slot was busy
         self.secret = secrets.token_urlsafe(32)
         self.ready, self.stop = threading.Event(), threading.Event()
         self.scheduler = Scheduler({'demo': demo, **public_handlers(workspace_root)})
@@ -71,6 +72,7 @@ class Server(ThreadingHTTPServer):
 
     def process_request(self, request, address):
         if not self.slots.acquire(blocking=False):
+            self.shed_connections += 1  # accept loop only: one writer, count only
             self.shutdown_request(request)
             return
         try:

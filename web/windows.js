@@ -10,7 +10,11 @@ const windowRecords = new Map(), // legacy native child windows (flag only), by 
   windowHints = new Map(), // runtime geometry hints (v3 migration, legacy native path)
   windowLimit = 4;
 const auxHosts = new Map(), // window group id -> auxiliary window host
-  auxOrigins = new WeakMap(); // Window -> last measured screen origin of its viewport
+  auxOrigins = new WeakMap(), // Window -> last measured screen origin of its viewport
+  // Why separate windows did not open, by cause (in memory only, no URLs or content):
+  // "blocked" = window.open returned no window (popup blocking), "load_timeout" = the window
+  // was created but its document did not report ready in time.
+  auxFailures = { blocked: 0, load_timeout: 0, last: null };
 let auxOrder = [], // focus recency, most recent first
   auxMeasure = null; // last detach/attach timing sample (OPT-030 instrumentation)
 let windowClosing = false,
@@ -40,6 +44,7 @@ const windowWords = {
     tab: "Tab",
     hidden: "Hidden tab",
     failed: "Window unavailable; view retained in dock",
+    loadFailed: "Window did not load; view returned to its default position",
     returnFirst: "Return separate windows to dock before replacing the layout",
     limit: "Four separate windows maximum",
     waiting: "Waiting for main workspace",
@@ -64,6 +69,7 @@ const windowWords = {
     tab: "Καρτέλα",
     hidden: "Κρυφή καρτέλα",
     failed: "Το παράθυρο δεν άνοιξε· η προβολή παραμένει στο dock",
+    loadFailed: "Το παράθυρο δεν φόρτωσε· η προβολή επέστρεψε στην προεπιλεγμένη θέση",
     returnFirst: "Επιστρέψτε τα παράθυρα στο dock πριν αλλάξετε διάταξη",
     limit: "Έως τέσσερα ξεχωριστά παράθυρα",
     waiting: "Αναμονή κεντρικού χώρου εργασίας",
@@ -268,8 +274,16 @@ function auxOpen(g, started) {
     // Fixed same-origin page; no session, view or path in the URL.
     win = window.open("/viewhost.html", "desmou-" + g.id + "-" + crypto.randomUUID().slice(0, 8), windowsFeatures(g.geometry));
   } catch {}
-  if (!win) return null;
-  const host = { g: g.id, win, doc: null, section: null, state: "opening", closing: false, started, timer: 0, max: null };
+  if (!win) {
+    auxFailures.blocked++;
+    let focused = null;
+    try {
+      focused = document.hasFocus();
+    } catch {}
+    auxFailures.last = { reason: "blocked", open_windows: auxHosts.size, visibility: document.visibilityState ?? null, focused };
+    return null;
+  }
+  const host = { g: g.id, win, doc: null, section: null, state: "opening", closing: false, started, timer: 0, max: null, readyMs: null };
   host.timer = setTimeout(() => auxTimeout(host), 10000);
   auxHosts.set(g.id, host);
   return host;
@@ -293,6 +307,7 @@ function auxAttach(host) {
   clearTimeout(host.timer);
   host.doc = doc;
   host.state = "open";
+  host.readyMs = Math.round(performance.now() - host.started);
   const section = doc.createElement("section");
   section.className = "dock-group dock-window";
   section.dataset.group = host.g;
@@ -375,13 +390,32 @@ function auxClosed(host) {
 }
 function auxTimeout(host) {
   if (auxHosts.get(host.g) !== host || host.state !== "opening") return;
-  // The window never loaded: return its views to their default positions.
+  // The window never loaded: return its views to their default positions. Record what the
+  // window showed (document kind and state only), so this is not mistaken for popup blocking.
+  auxFailures.load_timeout++;
+  auxFailures.last = { reason: "load_timeout", open_windows: auxHosts.size - 1, ...auxProbe(host.win) };
   host.state = "failed";
   auxClosed(host);
   try {
     host.win.close();
   } catch {}
-  windowStatus("failed");
+  windowStatus("loadFailed");
+}
+function auxProbe(w) {
+  // "viewhost": our page loaded; "initial": still the initial empty document; "inaccessible":
+  // not same-origin (for example a browser error page); "closed": the window is gone.
+  const r = { page: "closed", ready: null, visibility: null, root: false };
+  try {
+    if (w.closed) return r;
+    const d = w.document;
+    r.page = d.location?.pathname === "/viewhost.html" ? "viewhost" : d.URL === "about:blank" ? "initial" : "other";
+    r.ready = d.readyState;
+    r.visibility = d.visibilityState;
+    r.root = !!d.getElementById("aux-root");
+  } catch {
+    r.page = "inaccessible";
+  }
+  return r;
 }
 function windowsRelease(g) {
   // The window group became empty or the layout is replaced: close without returning views.

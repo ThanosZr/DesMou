@@ -9,7 +9,8 @@ rotates per cycle over the three user paths: ⇲ default position for each view,
 default positions, and closing every OS window (pagehide). Each cycle verifies that no
 window, page or browser window id is left behind.
 
-Samples (after a forced GC and a short settle) at cycles 0, 1, 10, 25, 50, 75 and 100:
+Samples (after a forced GC and a short settle) at cycles 0, 1, 10, 25, 50, 75, 100 and
+every 100th cycle after that (long runs, e.g. --cycles 500), plus the last:
 process count and memory per role (tools.process_tree: browser/renderer/gpu/utility:*,
 PDF workers), JS heap, Memory.getDOMCounters (documents, nodes, JS event listeners) of
 the main renderer, the main document's element count, workspace bookkeeping (views,
@@ -47,10 +48,23 @@ NOT_APPLICABLE = {'2x1': 'a separate window holds at least one view', '4x1': 'a 
 SAMPLE_AT = (0, 1, 10, 25, 50, 75, 100)
 RETURNS = ('default', 'reset', 'os_close')
 NO_SPARE = '--disable-features=SpareRendererForSitePerProcess'
+# Test-only experiment arms (never the production command). `no_occlusion` keeps occluded
+# windows foreground for rendering: Chromium on Windows marks a window that other windows
+# cover completely as hidden (native occlusion tracking) and stops producing its frames.
+ARMS = {
+    'default': (),
+    'no_spare': (NO_SPARE,),
+    'no_occlusion': ('--disable-backgrounding-occluded-windows', '--disable-features=CalculateNativeWinOcclusion'),
+}
 
 
 class Failure(AssertionError):
     pass
+
+
+def sample_points(cycles):
+    """Closed-state sample cycles: 1, 10, 25, 50, 75, 100, then every 100th, and the last."""
+    return {n for n in SAMPLE_AT if 1 <= n <= cycles} | set(range(200, cycles + 1, 100)) | {cycles}
 
 
 def os_windows():
@@ -269,11 +283,15 @@ RENDERED_JS = '''()=>{const t=dockTabs().find(v=>v.kind==="document"), p=t && do
     return !t || !p || !!p.dataset.pdfReady}'''
 
 
-def cycle(s, ids, windows, method, base_windows, while_open=None):
+def cycle(s, ids, windows, method, base_windows, while_open=None, n=0, stats=None, cascade=False):
     """Detach all views into `windows` separate windows, verify, return them by `method`.
 
     Returns (detach_ms, return_ms); `while_open(session, distinct_window_ids)` runs while
-    the windows are open and is excluded from both timings.
+    the windows are open and is excluded from both timings. `stats` collects the main
+    window's visibility/focus at each click and each window's open-to-ready time.
+    `cascade` (harness experiment) moves each new window 40 px further than the previous one
+    right after it is created, so that no separate window covers another one completely;
+    the product opens every ⧉ window at the same offset from the main window.
     """
     t0 = time.perf_counter()
     groups = []
@@ -283,21 +301,33 @@ def cycle(s, ids, windows, method, base_windows, while_open=None):
         # one popup per cycle through on Windows CI (4e946a5, 2e0131f: "Window unavailable").
         s.page.bring_to_front()
         s.page.evaluate('id=>{const g=dockGroupOf(id); dockActivate(g.id, id)}', ids[w])
+        hidden, focused = s.page.evaluate('()=>[document.visibilityState==="hidden", document.hasFocus()]')
+        if stats is not None:
+            stats['main_hidden_at_click'] += hidden
+            stats['main_unfocused_at_click'] += not focused
         area = s.page.evaluate('id=>dockGroupOf(id).id', ids[w])
         s.page.locator(f'#{area} [data-dock-action="detach"][data-action-view="{ids[w]}"]').click()
         try:
             s.poll('(id)=>dockGroupOf(id)?.place==="window"', ids[w], 10, 'view placed in a separate window')
         except Failure:
-            raise Failure('separate window refused (popup or limit): %r' % (diagnose(s),))
+            raise Failure('cycle %d, window %d: separate window refused (popup or limit): %r' % (n, w + 1, diagnose(s)))
         groups.append(s.page.evaluate('id=>dockGroupOf(id).id', ids[w]))
+        if cascade and w:
+            s.page.evaluate('([g, d])=>{const h=auxHosts.get(g); try{h.win.moveTo(h.win.screenX+d, h.win.screenY+d)}catch{}}',
+                            [groups[-1], 40 * w])
     try:
         s.poll('(w)=>auxHosts.size===w && [...auxHosts.values()].every(h=>h.state==="open")', windows, 20, 'windows open')
     except Failure:
-        raise Failure('windows not open after 20 s: %r' % (diagnose(s),))
+        raise Failure('cycle %d: windows not open after 20 s: %r' % (n, diagnose(s)))
+    if stats is not None:
+        stats['aux_ready_ms'] += s.page.evaluate('()=>[...auxHosts.values()].map(h=>h.readyMs)')
     for i in range(windows, len(ids)):
         if not s.page.evaluate('([id, g])=>dockPlace(id, "tab", {group: g})', [ids[i], groups[i % windows]]):
-            raise Failure('tab move into a separate window refused')
-    s.poll(ATTACHED_JS, [ids, windows], 30, 'views attached and rendered')
+            raise Failure('cycle %d: tab move into a separate window refused' % n)
+    try:
+        s.poll(ATTACHED_JS, [ids, windows], 30, 'views attached and rendered')
+    except Failure:
+        raise Failure('cycle %d: views not attached and rendered after 30 s: %r' % (n, diagnose(s)))
     detach_ms = (time.perf_counter() - t0) * 1000
     if len(s.context.pages) != 1 + windows:
         raise Failure('expected %d pages, got %d' % (1 + windows, len(s.context.pages)))
@@ -325,16 +355,32 @@ def cycle(s, ids, windows, method, base_windows, while_open=None):
     return detach_ms, return_ms
 
 
+DIAGNOSE_JS = '''()=>{
+    // [visibilityState, hasFocus, screenX, screenY, outerWidth, outerHeight] of a window
+    const win=(w)=>{try{const d=w.document; return [d.visibilityState, d.hasFocus(), w.screenX, w.screenY, w.outerWidth, w.outerHeight]}catch{return null}};
+    const docs=dockTabs().filter(t=>t.kind==="document").map(t=>{
+      const g=dockGroupOf(t.id), p=dockMounts.get(t.id)?.panel, text=p?.querySelector(".pdf-status")?.textContent ?? null;
+      const status=text===null?null:text===pdfWord("ready")?"ready":text===pdfWord("loading")?"loading":text===pdfWord("unavailable")?"unavailable":"other";
+      return {place:g?.place ?? null, active:g?.active===t.id, ready:!!p?.dataset.pdfReady, status,
+              decode_pending:!!p && !p.dataset.pdfReady && !!p.querySelector(".pdf-viewport img")?.getAttribute("src"),
+              visibility:p ? p.ownerDocument.visibilityState : null}});
+    return {hosts:[...auxHosts.values()].map(h=>{
+              let closed="?", ready="?";
+              try{closed=h.win.closed}catch{}
+              try{ready=h.win.document.readyState}catch{}
+              return {state:h.state, closed, ready, ms:Math.round(performance.now()-h.started), ready_ms:h.readyMs, window:win(h.win)}}),
+            main:win(window), screen:[screen.availLeft, screen.availTop, screen.availWidth, screen.availHeight],
+            failures:auxFailures, documents:docs, status:document.getElementById("window-status")?.textContent || null}}'''
+
+
 def diagnose(s):
-    """States of the separate-window hosts, pages and OS windows at a failure (no URLs)."""
-    hosts = s.page.evaluate('''()=>[...auxHosts.values()].map(h=>{
-        let closed='?', ready='?';
-        try{closed=h.win.closed}catch{}
-        try{ready=h.win.document.readyState}catch{}
-        return {state:h.state, closed, ready, ms:Math.round(performance.now()-h.started)}})''')
+    """Hosts, window visibility/focus/geometry, document views, failure causes, pages, OS
+    windows and shed server connections at a failure (states and sizes only, no URLs)."""
+    state = s.page.evaluate(DIAGNOSE_JS)
     windows = os_windows()
-    return {'hosts': hosts, 'pages': len(s.context.pages), 'os_windows': None if windows is None else len(windows),
-            'status': s.page.evaluate('()=>document.getElementById("window-status")?.textContent || null')}
+    state.update(pages=len(s.context.pages), os_windows=None if windows is None else len(windows),
+                 shed_connections=s.server.shed_connections)
+    return state
 
 
 def slots_free(server):
@@ -372,22 +418,24 @@ def start_session(pw, server, mode, extra_args=()):
         return Session(pw, server, mode, extra_args), str(first)
 
 
-def run_cell(pw, server, refs, mode, windows, views, cycles):
-    s, failed_start = start_session(pw, server, mode)
+def run_cell(pw, server, refs, mode, windows, views, cycles, extra_args=(), cascade=False):
+    s, failed_start = start_session(pw, server, mode, extra_args)
     try:
         ids = open_views(s, refs, views)
         s.poll(RENDERED_JS, None, 30, 'first view rendered')
         base_windows = None if os_windows() is None else len(os_windows())
         samples, detach, back, methods = [settled_snapshot(s, ids, 'cycle 0')], [], [], {m: 0 for m in RETURNS}
+        stats = {'main_hidden_at_click': 0, 'main_unfocused_at_click': 0, 'aux_ready_ms': []}
+        sample_at = sample_points(cycles)
         for n in range(1, cycles + 1):
             method = RETURNS[(n - 1) % len(RETURNS)]
             # One sample while the separate windows are open, in the first and last cycle.
             hook = open_sampler(samples, n, windows) if n in (1, cycles) else None
-            d, r = cycle(s, ids, windows, method, base_windows, hook)
+            d, r = cycle(s, ids, windows, method, base_windows, hook, n, stats, cascade)
             detach.append(d)
             back.append(r)
             methods[method] += 1
-            if n in SAMPLE_AT or n == cycles:
+            if n in sample_at:
                 samples.append(settled_snapshot(s, ids, 'cycle %d' % n))
         if s.errors or s.foreign:
             raise Failure('page errors %r / foreign requests %r' % (s.errors[:3], s.foreign[:3]))
@@ -406,6 +454,10 @@ def run_cell(pw, server, refs, mode, windows, views, cycles):
                                          'os_windows': None if base_windows is None else last['os_windows'] - base_windows},
             'pdf_slots_free': slots_free(server), 'long_tasks': last['app']['long_tasks'],
             'session_launch_to_ready_ms': s.ready_ms, 'failed_session_start': failed_start,
+            'main_hidden_at_click': stats['main_hidden_at_click'], 'main_unfocused_at_click': stats['main_unfocused_at_click'],
+            'aux_open_to_ready_ms': distribution([x for x in stats['aux_ready_ms'] if x is not None]),
+            'aux_failures': s.page.evaluate('()=>auxFailures'), 'shed_connections': server.shed_connections,
+            'switches': list(extra_args), 'layout': 'cascade' if cascade else 'stacked',
         }
     finally:
         s.close()
@@ -480,6 +532,12 @@ def main(argv=None):
     parser.add_argument('--cycles', type=int, default=100)
     parser.add_argument('--cells', default='all', help='comma list WxV, e.g. 1x1,4x8')
     parser.add_argument('--probe', action='store_true', help='also run the process-role / spare-renderer probe')
+    parser.add_argument('--arm', choices=sorted(ARMS), default='default',
+                        help='test-only Chromium switches for an experiment (never the production command)')
+    parser.add_argument('--layout', choices=('stacked', 'cascade'), default='stacked',
+                        help='stacked: windows where the product opens them; cascade: harness offsets each new one')
+    parser.add_argument('--continue', dest='keep_going', action='store_true',
+                        help='record a failed cell and go on with the next one; exit 1 at the end')
     parser.add_argument('--out', type=Path)
     args = parser.parse_args(argv)
     if not 1 <= args.cycles <= 1000:
@@ -491,20 +549,34 @@ def main(argv=None):
     from playwright.sync_api import sync_playwright
     started = time.perf_counter()
     report = {'window_soak': 'running', 'mode': args.mode, 'platform': platform.platform(), 'python': platform.python_version(),
-              'not_applicable': NOT_APPLICABLE, 'cells': [], 'os_window_identity': None}
+              'arm': args.arm, 'switches': list(ARMS[args.arm]), 'layout': args.layout, 'not_applicable': NOT_APPLICABLE, 'cells': [],
+              'failed_cells': [], 'os_window_identity': None}
     with offline_public_sources(), sync_playwright() as pw:
         # Each cell (and each probe) gets a fresh data root and server: a saved layout of
         # the previous session must not leak views into the next one.
         for windows, views in cells:
             t = time.perf_counter()
-            with fresh_server() as (server, refs):
-                cell = run_cell(pw, server, refs, args.mode, windows, views, args.cycles)
+            try:
+                with fresh_server() as (server, refs):
+                    cell = run_cell(pw, server, refs, args.mode, windows, views, args.cycles, ARMS[args.arm],
+                                    args.layout == 'cascade')
+            except Failure as failure:
+                if not args.keep_going:
+                    raise
+                record = {'cell': '%dx%d' % (windows, views), 'failure': str(failure)[:4000],
+                          'wall_s': round(time.perf_counter() - t, 1)}
+                report['failed_cells'].append(record)
+                print(json.dumps({'cell_failed': record['cell'], 'arm': args.arm, 'layout': args.layout, 'failure': record['failure']}), flush=True)
+                continue
             cell['wall_s'] = round(time.perf_counter() - t, 1)
             report['cells'].append(cell)
-            print(json.dumps({'cell_done': cell['cell'], 'wall_s': cell['wall_s'], 'warmup': cell['warmup_cycle0_to_1'],
+            print(json.dumps({'cell_done': cell['cell'], 'arm': args.arm, 'layout': args.layout, 'wall_s': cell['wall_s'], 'warmup': cell['warmup_cycle0_to_1'],
                               'steady_growth': cell['growth_cycle1_to_last'], 'detach_ms': cell['detach_all_ms'],
                               'launch_to_ready_ms': cell['session_launch_to_ready_ms'], 'failed_start': cell['failed_session_start'],
-                              'orphans': cell['orphans_after_last_cycle']}), flush=True)
+                              'orphans': cell['orphans_after_last_cycle'], 'aux_open_to_ready_ms': cell['aux_open_to_ready_ms'],
+                              'aux_failures': cell['aux_failures'], 'shed_connections': cell['shed_connections'],
+                              'main_hidden_at_click': cell['main_hidden_at_click'],
+                              'main_unfocused_at_click': cell['main_unfocused_at_click']}), flush=True)
         if args.probe:
             report['process_probe'] = []
             for switches, label in (((), 'default switches'), ((NO_SPARE,), 'spare renderer disabled (test only)')):
@@ -512,7 +584,7 @@ def main(argv=None):
                     report['process_probe'].append(process_probe(pw, server, refs, args.mode, switches, label))
     report['os_window_identity'] = ('xwininfo' if sys.platform.startswith('linux') and args.mode == 'headed'
                                     else 'EnumWindows' if os.name == 'nt' and args.mode == 'headed' else 'not observed')
-    report['window_soak'] = 'passed'
+    report['window_soak'] = 'failed' if report['failed_cells'] else 'passed'
     report['wall_s'] = round(time.perf_counter() - started, 1)
     text = json.dumps(report)
     if args.out:
@@ -522,6 +594,8 @@ def main(argv=None):
         compact = dict(report, cells=[{k: v for k, v in c.items() if k != 'samples'} for c in report['cells']])
         text = json.dumps(compact)
     print(text)
+    if report['failed_cells']:
+        raise SystemExit(1)
 
 
 if __name__ == '__main__':

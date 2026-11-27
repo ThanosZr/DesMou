@@ -67,6 +67,7 @@ run("session='SECRET-SESSION'");
 const homeId=run("dockTabs().find(t=>t.kind==='home').id");
 eq(run(`windowsOpenView(dockTabs().find(t=>t.id==='${homeId}'))`),false);
 eq(run(`dockGroupOf('${homeId}').id`),'left','denied popup leaves the view in place');
+eq(run('[auxFailures.blocked,auxFailures.load_timeout,auxFailures.last.reason]'),[1,0,'blocked'],'a denied popup is recorded as blocked');
 const opened=[];
 const listeners={};
 const fakeDoc={title:'',documentElement:{lang:''},root:null,addEventListener(){},getElementById(id){return id==='aux-root'?this.root:null},createElement(){return {className:'',dataset:{}}}};
@@ -86,6 +87,17 @@ eq(run(`dockGroupOf('${homeId}').id`),wgroup);
 listeners.pagehide();// user closes the OS window: views return to their default position
 eq(run(`dockGroupOf('${homeId}').id`),'left');eq(run(`dockGroup('${wgroup}')`),undefined);
 eq(run('auxHosts.size'),0);
+// A window that is created but never reports ready is a load timeout, not popup blocking.
+const stuck={document:{URL:'about:blank',readyState:'complete',visibilityState:'hidden',location:{pathname:'blank'},getElementById:()=>null},closed:false,close(){this.closed=true}};
+context.open=()=>stuck;
+run(`windowsOpenView(dockTabs().find(t=>t.id==='${homeId}'))`);
+const stuckGroup=run(`dockGroupOf('${homeId}').id`);eq(run(`windowsState(dockGroup('${stuckGroup}'))`),'opening');
+run(`auxTimeout(auxHosts.get('${stuckGroup}'))`);
+eq(run(`dockGroupOf('${homeId}').id`),'left','a window that never loads returns its views to their default position');
+eq(stuck.closed,true,'the unloaded window is closed');
+eq(run('[auxFailures.blocked,auxFailures.load_timeout,auxHosts.size]'),[1,1,0]);
+eq(run('auxFailures.last'),{reason:'load_timeout',open_windows:0,page:'initial',ready:'complete',visibility:'hidden',root:false});
+eq(run('auxProbe({get closed(){throw Error("cross-origin")}})').page,'inaccessible','a foreign document is reported without its address');
 // Clamping: saved geometry on an unplugged monitor returns to the current screen.
 eq(run("windowsClamp({x:-3000,y:5000,width:9000,height:400})"),{x:0,y:680,width:1920,height:400});
 eq(run("windowsClamp({x:-1500,y:40,width:800,height:600},{availLeft:-1920,availTop:0,availWidth:1920,availHeight:1080})"),{x:-1500,y:40,width:800,height:600});
