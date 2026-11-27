@@ -2,9 +2,8 @@
 
 For each feasible cell of 1/2/4 separate windows x 1/4/8 views (a separate window holds
 at least one view, so 2 or 4 windows with one view do not exist) the main window opens
-W separate windows through the production entry point of the placement menu
-(`dockPlace(id, "window")`, run with a CDP user gesture, one gesture per window as
-Chromium requires), distributes the V views over them as tabs, waits until every window
+W separate windows by a trusted click on each view's visible ⧉ control (one user
+gesture per window, as Chromium requires), distributes the V views over them as tabs, waits until every window
 is attached and its active view is rendered, then returns all views. The return method
 rotates per cycle over the three user paths: ⇲ default position for each view, ↺ all to
 default positions, and closing every OS window (pagehide). Each cycle verifies that no
@@ -279,14 +278,17 @@ def cycle(s, ids, windows, method, base_windows, while_open=None):
     t0 = time.perf_counter()
     groups = []
     for w in range(windows):
-        # A user opens a window by clicking in the main window, which also focuses it. The
-        # CDP gesture alone does not; on Windows Chrome then blocked the next popup once a
-        # separate window had the focus (CI at 4e946a5: "Window unavailable"). Focus first.
+        # Open each window the way a user does: activate the view's tab in the main window and
+        # press its visible ⧉ control (a trusted click). A script-level CDP gesture let only
+        # one popup per cycle through on Windows CI (4e946a5, 2e0131f: "Window unavailable").
         s.page.bring_to_front()
-        ok = s.page.evaluate('([id, x, y])=>dockPlace(id, "window", {x, y, width: 640, height: 480})',
-                             [ids[w], 80 + 60 * w, 60 + 50 * w])
-        if not ok:
-            raise Failure('separate window refused (popup or limit)')
+        s.page.evaluate('id=>{const g=dockGroupOf(id); dockActivate(g.id, id)}', ids[w])
+        area = s.page.evaluate('id=>dockGroupOf(id).id', ids[w])
+        s.page.locator(f'#{area} [data-dock-action="detach"][data-action-view="{ids[w]}"]').click()
+        try:
+            s.poll('(id)=>dockGroupOf(id)?.place==="window"', ids[w], 10, 'view placed in a separate window')
+        except Failure:
+            raise Failure('separate window refused (popup or limit): %r' % (diagnose(s),))
         groups.append(s.page.evaluate('id=>dockGroupOf(id).id', ids[w]))
     try:
         s.poll('(w)=>auxHosts.size===w && [...auxHosts.values()].every(h=>h.state==="open")', windows, 20, 'windows open')
