@@ -40,6 +40,9 @@ function discoveryBoot(){
     const filter=node('select');filter.id='discovery-filter';const results=node('div');results.id='discovery-results';results.setAttribute('aria-live','polite');
     const close=button('',()=>dialog.close());close.id='discovery-close';dialog.append(heading,query,filter,results,close);document.body.append(dialog);
     query.oninput=discoveryRender;filter.onchange=discoveryRender;
+    // Search inputs may consume the first Escape to clear text. The command
+    // palette owns Escape explicitly, so it always dismisses the modal.
+    dialog.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();dialog.close();}},true);
     query.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key==='ArrowDown'){e.preventDefault();results.querySelector('button')?.focus();}});
     discoveryLabels();
 }
