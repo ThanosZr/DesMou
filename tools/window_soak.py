@@ -363,6 +363,7 @@ DIAGNOSE_JS = '''()=>{
       const status=text===null?null:text===pdfWord("ready")?"ready":text===pdfWord("loading")?"loading":text===pdfWord("unavailable")?"unavailable":"other";
       return {place:g?.place ?? null, active:g?.active===t.id, ready:!!p?.dataset.pdfReady, status,
               decode_pending:!!p && !p.dataset.pdfReady && !!p.querySelector(".pdf-viewport img")?.getAttribute("src"),
+              error:p?.dataset.pdfError ?? null,
               visibility:p ? p.ownerDocument.visibilityState : null}});
     return {hosts:[...auxHosts.values()].map(h=>{
               let closed="?", ready="?";
@@ -379,7 +380,7 @@ def diagnose(s):
     state = s.page.evaluate(DIAGNOSE_JS)
     windows = os_windows()
     state.update(pages=len(s.context.pages), os_windows=None if windows is None else len(windows),
-                 shed_connections=s.server.shed_connections)
+                 shed_connections=s.server.shed_connections, pdf_failures=dict(s.server.pdf_failures))
     return state
 
 
@@ -449,6 +450,7 @@ def run_cell(pw, server, refs, mode, windows, views, cycles, extra_args=(), casc
             # apart from the steady state after it, which is what a leak would show.
             'warmup_cycle0_to_1': growth(first, warm),
             'growth_cycle1_to_last': growth(warm, last),
+            'long_trend': long_trend(samples),
             'orphans_after_last_cycle': {'pages': last['pages'] - 1, 'hosts': last['app']['hosts'],
                                          'pdf_workers': last['pdf_workers'],
                                          'os_windows': None if base_windows is None else last['os_windows'] - base_windows},
@@ -457,6 +459,7 @@ def run_cell(pw, server, refs, mode, windows, views, cycles, extra_args=(), casc
             'main_hidden_at_click': stats['main_hidden_at_click'], 'main_unfocused_at_click': stats['main_unfocused_at_click'],
             'aux_open_to_ready_ms': distribution([x for x in stats['aux_ready_ms'] if x is not None]),
             'aux_failures': s.page.evaluate('()=>auxFailures'), 'shed_connections': server.shed_connections,
+            'pdf_failures': dict(server.pdf_failures),
             'switches': list(extra_args), 'layout': 'cascade' if cascade else 'stacked',
         }
     finally:
@@ -465,6 +468,37 @@ def run_cell(pw, server, refs, mode, windows, views, cycles, extra_args=(), casc
 
 def diff(a, b):
     return None if a is None or b is None else a - b
+
+
+def slope_per_100(points):
+    """Least-squares slope of (cycle, value) points, per 100 cycles."""
+    n = len(points)
+    mx, my = sum(x for x, _ in points) / n, sum(y for _, y in points) / n
+    den = sum((x - mx) ** 2 for x, _ in points)
+    return round(100 * sum((x - mx) * (y - my) for x, y in points) / den, 1) if den else None
+
+
+def long_trend(samples, start=100):
+    """Steady-state trend of closed-state samples from cycle `start` on (needs at least three
+    such samples, e.g. --cycles 500): browser memory per 100 cycles, total and by role
+    (PSS where the platform has it, else USS, else RSS), DOM nodes, listeners and heap."""
+    closed = [(int(x['label'].split()[1]), x) for x in samples if 'windows open' not in x['label']]
+    points = [(n, x) for n, x in closed if n >= start]
+    if len(points) < 3:
+        return None
+    metric = next((f for f in ('pss', 'uss', 'rss') if all(x['browser'][f + '_kib'] is not None for _, x in points)), None)
+    roles = set.intersection(*(set((x['browser_kib_by_role'].get(metric) or {})) for _, x in points)) if metric else set()
+    return {
+        'from_cycle': start, 'cycles': [n for n, _ in points], 'metric': metric,
+        'browser_kib_per_100_cycles': slope_per_100([(n, x['browser'][metric + '_kib']) for n, x in points]) if metric else None,
+        'by_role_kib_per_100_cycles': {r: slope_per_100([(n, x['browser_kib_by_role'][metric][r]) for n, x in points])
+                                       for r in sorted(roles)},
+        'browser_kib': [x['browser'][metric + '_kib'] for _, x in points] if metric else None,
+        'dom_nodes_per_100_cycles': slope_per_100([(n, x['dom_counters']['nodes']) for n, x in points]),
+        'js_listeners_per_100_cycles': slope_per_100([(n, x['dom_counters']['jsEventListeners']) for n, x in points]),
+        'heap_bytes_per_100_cycles': slope_per_100([(n, x['heap_used_bytes']) for n, x in points]),
+        'processes': [x['browser']['processes'] for _, x in points],
+    }
 
 
 def growth(first, last):
@@ -547,6 +581,9 @@ def main(argv=None):
         if c not in CELLS:
             parser.error('unsupported cell %dx%d' % c)
     from playwright.sync_api import sync_playwright
+    # The in-process server's portable worker writes redacted failure categories (stage,
+    # exception class, trap/OS code); no effect on the Linux native worker.
+    os.environ['DESMOU_PDF_DIAGNOSTICS'] = '1'
     started = time.perf_counter()
     report = {'window_soak': 'running', 'mode': args.mode, 'platform': platform.platform(), 'python': platform.python_version(),
               'arm': args.arm, 'switches': list(ARMS[args.arm]), 'layout': args.layout, 'not_applicable': NOT_APPLICABLE, 'cells': [],
@@ -574,7 +611,9 @@ def main(argv=None):
                               'steady_growth': cell['growth_cycle1_to_last'], 'detach_ms': cell['detach_all_ms'],
                               'launch_to_ready_ms': cell['session_launch_to_ready_ms'], 'failed_start': cell['failed_session_start'],
                               'orphans': cell['orphans_after_last_cycle'], 'aux_open_to_ready_ms': cell['aux_open_to_ready_ms'],
+                              'long_trend': cell['long_trend'],
                               'aux_failures': cell['aux_failures'], 'shed_connections': cell['shed_connections'],
+                              'pdf_failures': cell['pdf_failures'],
                               'main_hidden_at_click': cell['main_hidden_at_click'],
                               'main_unfocused_at_click': cell['main_unfocused_at_click']}), flush=True)
         if args.probe:

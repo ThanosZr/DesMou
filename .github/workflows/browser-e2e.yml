@@ -101,24 +101,15 @@ jobs:
       - name: Long-session separate windows (headed, Linux X11)
         if: runner.os == 'Linux'
         run: xvfb-run -a -s "-screen 0 1920x1200x24" python -m tools.window_soak --cycles 100 --cells ${{ matrix.cells }} --probe --out soak-report.json
+      # OPT-030: native renderer/GPU memory trend over 500 cycles (100-cycle runs showed
+      # +0.16-0.35 MB per cycle after purge); the report's long_trend gives the slope per
+      # 100 cycles from cycle 100 on, total and by process role.
+      - name: Long-session separate windows, 500 cycles (headed, Linux X11)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a -s "-screen 0 1920x1200x24" python -m tools.window_soak --cycles 500 --cells 1x1,4x8 --out soak-long-500.json
       - name: Long-session separate windows (headed, installed Chrome, macOS)
         if: runner.os == 'macOS'
         run: python -m tools.window_soak --cycles 100 --cells ${{ matrix.cells }} --probe --out soak-report.json
-      # Windows separate-window diagnosis (informational, never gating): 10 cycles of the
-      # cells that failed at 8c1b781, as the product opens windows (stacked), with the
-      # harness offsetting each new window (cascade), and with Chromium's occluded-window
-      # backgrounding disabled (test-only switches). Failure records include the cause
-      # (blocked popup vs window that did not load), window visibility/focus/geometry,
-      # document view states and shed server connections.
-      - name: Windows separate-window diagnosis (informational)
-        if: runner.os == 'Windows'
-        continue-on-error: true
-        shell: pwsh
-        run: |
-          python -m tools.window_soak --cycles 10 --cells 2x4,4x4,2x8,4x8 --continue --out soak-diag-stacked.json
-          python -m tools.window_soak --cycles 10 --cells 2x4,4x4,2x8,4x8 --layout cascade --continue --out soak-diag-cascade.json
-          python -m tools.window_soak --cycles 10 --cells 2x4,4x4,2x8,4x8 --arm no_occlusion --continue --out soak-diag-no-occlusion.json
-          exit 0
       # Windows: one process per cell, every cell runs even after a failure, so a stall that
       # appears only after earlier cells (seen twice at the third cell) can be told apart
       # from a per-cell defect. The step fails if any cell fails.

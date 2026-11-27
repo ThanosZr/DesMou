@@ -14,7 +14,11 @@ const auxHosts = new Map(), // window group id -> auxiliary window host
   // Why separate windows did not open, by cause (in memory only, no URLs or content):
   // "blocked" = window.open returned no window (popup blocking), "load_timeout" = the window
   // was created but its document did not report ready in time.
-  auxFailures = { blocked: 0, load_timeout: 0, last: null };
+  auxFailures = { blocked: 0, load_timeout: 0, last: null, ready_fallback: 0, last_fallback: null };
+// While a window opens, this realm checks the same-origin document itself (bounded: every
+// AUX_CHECK_MS until AUX_LOAD_MS), so readiness does not depend only on the page's ping.
+const AUX_CHECK_MS = 200,
+  AUX_LOAD_MS = 10000;
 let auxOrder = [], // focus recency, most recent first
   auxMeasure = null; // last detach/attach timing sample (OPT-030 instrumentation)
 let windowClosing = false,
@@ -284,9 +288,27 @@ function auxOpen(g, started) {
     return null;
   }
   const host = { g: g.id, win, doc: null, section: null, state: "opening", closing: false, started, timer: 0, max: null, readyMs: null };
-  host.timer = setTimeout(() => auxTimeout(host), 10000);
+  host.timer = setTimeout(() => auxCheck(host), AUX_CHECK_MS);
   auxHosts.set(g.id, host);
   return host;
+}
+function auxCheck(host) {
+  if (auxHosts.get(host.g) !== host || host.state !== "opening") return;
+  // "complete" means the deferred /viewhost.js has run or failed; had it run, its ping would
+  // already have attached the window. So a loaded viewhost document still opening here lost
+  // its ping (Windows CI, iteration 06): attach it from this realm and record the case.
+  const p = auxProbe(host.win);
+  if (p.page === "viewhost" && p.root && p.ready === "complete") {
+    auxFailures.ready_fallback++;
+    auxFailures.last_fallback = { ...p, after_ms: Math.round(performance.now() - host.started) };
+    auxAttach(host);
+    return;
+  }
+  if (performance.now() - host.started >= AUX_LOAD_MS) {
+    auxTimeout(host);
+    return;
+  }
+  host.timer = setTimeout(() => auxCheck(host), AUX_CHECK_MS);
 }
 // Called by /viewhost.js in the new window (same origin) once its document is parsed.
 globalThis.desmouAuxReady = function (w) {
@@ -404,7 +426,9 @@ function auxTimeout(host) {
 function auxProbe(w) {
   // "viewhost": our page loaded; "initial": still the initial empty document; "inaccessible":
   // not same-origin (for example a browser error page); "closed": the window is gone.
-  const r = { page: "closed", ready: null, visibility: null, root: false };
+  // script: response status of /viewhost.js from the page's resource timing ("none": no
+  // entry); waiting: the page showed its "opens from the main workspace" text (no opener).
+  const r = { page: "closed", ready: null, visibility: null, root: false, script: null, resources: null, styles: null, waiting: null };
   try {
     if (w.closed) return r;
     const d = w.document;
@@ -414,7 +438,17 @@ function auxProbe(w) {
     r.root = !!d.getElementById("aux-root");
   } catch {
     r.page = "inaccessible";
+    return r;
   }
+  try {
+    const d = w.document,
+      entries = w.performance?.getEntriesByType?.("resource") ?? [],
+      script = entries.find((e) => String(e.name).endsWith("/viewhost.js"));
+    r.script = script ? script.responseStatus || "loaded" : "none";
+    r.resources = entries.length;
+    r.styles = d.styleSheets?.length ?? null;
+    r.waiting = d.getElementById("aux-wait")?.textContent?.startsWith("DesMou:") ?? null;
+  } catch {}
   return r;
 }
 function windowsRelease(g) {

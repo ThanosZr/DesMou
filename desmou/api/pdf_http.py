@@ -2,7 +2,7 @@
 import sqlite3
 from functools import partial
 from hashlib import sha256
-from desmou.api.pdf_preview import cached_pdf, render
+from desmou.api.pdf_preview import cached_pdf, describe_failure, render
 from desmou.api.pdf_process import RenderCancelled, disconnected
 from desmou.api.pdf_requests import valid_id
 from desmou.library import default_root
@@ -66,7 +66,10 @@ def serve_pdf(handler, payload):
         return handler.deny(404)
     except (ValueError, TypeError):
         return handler.deny(400)
-    except (OSError, sqlite3.Error):
+    except OSError as error:
+        server.note_pdf_failure(describe_failure(error))
+        return handler.deny(503)
+    except sqlite3.Error:
         return handler.deny(503)
     finally:
         if event is not None:

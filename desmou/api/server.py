@@ -57,6 +57,7 @@ class Server(ThreadingHTTPServer):
         self.native_windows = NativeWindows()
         self.slots = threading.BoundedSemaphore(8)
         self.shed_connections = 0  # connections closed unanswered because every slot was busy
+        self.pdf_failures, self._pdf_failures_lock = {}, threading.Lock()  # redacted key -> count (bounded)
         self.secret = secrets.token_urlsafe(32)
         self.ready, self.stop = threading.Event(), threading.Event()
         self.scheduler = Scheduler({'demo': demo, **public_handlers(workspace_root)})
@@ -64,6 +65,24 @@ class Server(ThreadingHTTPServer):
         super().__init__(('127.0.0.1', 0), Handler)
         self.host = f'127.0.0.1:{self.server_port}'
         self.origin = 'http://' + self.host
+
+    def note_pdf_failure(self, diagnostic):
+        """Count a failed render by its redacted category, e.g. 'worker_exit rc=1 guest/Trap
+        trap=OUT_OF_FUEL' (allowlisted names and codes only; developer diagnostics, never
+        sent to the client). At most 32 distinct keys; further ones count as 'other'."""
+        worker = diagnostic.get('worker') or {}
+        key = ' '.join(str(part) for part in (
+            diagnostic.get('category', 'other'),
+            'rc=%s' % diagnostic['returncode'] if diagnostic.get('returncode') not in (None, 0) else None,
+            '/'.join(str(worker[k]) for k in ('stage', 'error') if k in worker) or None,
+            *('%s=%s' % (k, worker[k]) for k in ('reason', 'trap', 'errno', 'winerror', 'record') if k in worker),
+            'errno=%s' % diagnostic['errno'] if diagnostic.get('errno') else None,
+            'winerror=%s' % diagnostic['winerror'] if diagnostic.get('winerror') is not None else None,
+        ) if part is not None)[:160]
+        with self._pdf_failures_lock:
+            if key not in self.pdf_failures and len(self.pdf_failures) >= 32:
+                key = 'other'
+            self.pdf_failures[key] = self.pdf_failures.get(key, 0) + 1
 
     def get_request(self):
         sock, address = super().get_request()

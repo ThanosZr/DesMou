@@ -55,6 +55,13 @@ jobs:
       - name: Portable raster stress with process-tree memory (100 requests, 2 workers)
         if: runner.os != 'Linux'
         run: python -m tools.pdf_stress
+      # Informational: a longer burst on Windows in diagnostic mode, so that the intermittent
+      # portable worker failure (1 of 100 once at 8349427) is recorded with its redacted
+      # category (stage, exception class, trap/OS code, return code). Never gating.
+      - name: Windows portable stress, 500 requests, diagnostic categories (informational)
+        if: runner.os == 'Windows'
+        continue-on-error: true
+        run: python -m tools.pdf_stress --requests 500
       - name: Authenticated raster cache acceptance
         if: runner.os != 'Linux'
         run: python -m tools.raster_cache_e2e

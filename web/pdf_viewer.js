@@ -49,7 +49,7 @@ function pdfPanel(panel,t){
     async function load(){
         if(disposed)return;
         cancelRequest();const request=new AbortController();request.requestId=crypto.randomUUID().replaceAll('-','');controller=request;
-        clearImage();syncControls();status.textContent=pdfWord('loading');
+        clearImage();delete panel.dataset.pdfError;syncControls();status.textContent=pdfWord('loading');
         const requestedPage=t.page,requestedZoom=t.zoom;
         const current=()=>!disposed&&controller===request&&!request.signal.aborted;
         try{
@@ -61,7 +61,7 @@ function pdfPanel(panel,t){
                 await new Promise(resolve=>setTimeout(resolve,200));
             }while(performance.now()<deadline);
             if(!current())return;
-            if(!response.ok){status.textContent=pdfWord(response.status===404?'missing':response.status===400?'invalid':'unavailable');return;}
+            if(!response.ok){panel.dataset.pdfError='status:'+response.status;status.textContent=pdfWord(response.status===404?'missing':response.status===400?'invalid':'unavailable');return;}
             const count=Number(response.headers.get('X-DesMou-Pages')),actual=Number(response.headers.get('X-DesMou-Page'));
             if(!Number.isSafeInteger(count)||count<1||count>100000||actual!==Math.min(requestedPage,count)||response.headers.get('Content-Type')!=='image/png')throw Error('invalid raster response');
             const blob=await response.blob();if(!current())return;
@@ -69,7 +69,8 @@ function pdfPanel(panel,t){
             objectURL=URL.createObjectURL(blob);image.src=objectURL;
             await decoded(current);if(!current())return;
             pages=count;if(t.page!==actual){t.page=actual;dockChanged();}syncControls();image.hidden=false;status.textContent=pdfWord('ready');panel.dataset.pdfReady=actual+':'+requestedZoom;
-        }catch{if(current()){clearImage();status.textContent=pdfWord('unavailable');}}
+        // Kind of failure only (diagnostics): a fetch network error, a decode error or an invalid response.
+        }catch(error){if(current()){clearImage();panel.dataset.pdfError=error?.name==='TypeError'?'network':error?.name==='EncodingError'?'decode':'invalid';status.textContent=pdfWord('unavailable');}}
         finally{if(controller===request)controller=null;}
     }
     // An <img> that has lived in another document (a separate window, D064) stays

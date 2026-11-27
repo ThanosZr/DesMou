@@ -96,7 +96,21 @@ run(`auxTimeout(auxHosts.get('${stuckGroup}'))`);
 eq(run(`dockGroupOf('${homeId}').id`),'left','a window that never loads returns its views to their default position');
 eq(stuck.closed,true,'the unloaded window is closed');
 eq(run('[auxFailures.blocked,auxFailures.load_timeout,auxHosts.size]'),[1,1,0]);
-eq(run('auxFailures.last'),{reason:'load_timeout',open_windows:0,page:'initial',ready:'complete',visibility:'hidden',root:false});
+eq(run('auxFailures.last'),{reason:'load_timeout',open_windows:0,page:'initial',ready:'complete',visibility:'hidden',root:false,script:'none',resources:0,styles:null,waiting:null});
+// A loaded viewhost document whose ping never arrived is attached by the main realm itself.
+const lateRoot={replaceChildren(x){this.child=x}};
+const late={document:{URL:'http://127.0.0.1/viewhost.html',readyState:'complete',visibilityState:'visible',location:{pathname:'/viewhost.html'},
+  documentElement:{lang:''},styleSheets:{length:5},getElementById:id=>id==='aux-root'?lateRoot:null,createElement(){return {className:'',dataset:{}}},addEventListener(){}},
+  performance:{getEntriesByType:()=>[{name:'http://127.0.0.1/viewhost.js',responseStatus:200}]},
+  closed:false,screenX:300,screenY:200,outerWidth:1000,outerHeight:756,innerWidth:1000,innerHeight:700,addEventListener(){},close(){this.closed=true},focus(){}};
+context.open=()=>late;
+run(`windowsOpenView(dockTabs().find(t=>t.id==='${homeId}'))`);
+const lateGroup=run(`dockGroupOf('${homeId}').id`);
+run(`auxCheck(auxHosts.get('${lateGroup}'))`);
+eq(run(`windowsState(dockGroup('${lateGroup}'))`),'open','a loaded window is attached without its ping');
+eq(run('[auxFailures.ready_fallback,auxFailures.last_fallback.script,auxFailures.last_fallback.styles,auxFailures.load_timeout]'),[1,200,5,1]);
+eq(lateRoot.child.dataset.group,lateGroup);
+run(`dockPlace('${homeId}','default')`);eq(run('auxHosts.size'),0);
 eq(run('auxProbe({get closed(){throw Error("cross-origin")}})').page,'inaccessible','a foreign document is reported without its address');
 // Clamping: saved geometry on an unplugged monitor returns to the current screen.
 eq(run("windowsClamp({x:-3000,y:5000,width:9000,height:400})"),{x:0,y:680,width:1920,height:400});

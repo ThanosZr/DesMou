@@ -11,6 +11,10 @@ class RenderCancelled(OSError):
     """The request ended before the raster could be delivered."""
 
 
+class RenderTimeout(OSError):
+    """The child exceeded its wall-clock deadline and was killed."""
+
+
 def disconnected(connection):
     """Inspect a loopback HTTP connection without consuming any request bytes."""
     try:
@@ -24,8 +28,11 @@ def disconnected(connection):
         return True
 
 
-def supervise(command, data, output, env, cancelled, timeout=12, buffered_input=False):
-    """Bound wall time and reap the child before releasing its admission slot."""
+def supervise(command, data, output, env, cancelled, timeout=12, buffered_input=False, errors=None):
+    """Bound wall time and reap the child before releasing its admission slot.
+
+    `errors` is a parent-owned file for the child's stderr (diagnostic mode only); by
+    default the child's stderr is discarded."""
     if cancelled():
         raise RenderCancelled('PDF request cancelled')
     deadline = time.monotonic() + timeout
@@ -37,7 +44,8 @@ def supervise(command, data, output, env, cancelled, timeout=12, buffered_input=
         if cancelled():
             raise RenderCancelled('PDF request cancelled')
         with subprocess.Popen(command, stdin=source if source is not None else subprocess.PIPE,
-                              stdout=output, stderr=subprocess.DEVNULL, env=env) as child:
+                              stdout=output, stderr=subprocess.DEVNULL if errors is None else errors,
+                              env=env) as child:
             pending = None if source is not None else data
             try:
                 while True:
@@ -45,7 +53,7 @@ def supervise(command, data, output, env, cancelled, timeout=12, buffered_input=
                         raise RenderCancelled('PDF request cancelled')
                     remaining = deadline - time.monotonic()
                     if remaining <= 0:
-                        raise OSError('PDF renderer timed out')
+                        raise RenderTimeout('PDF renderer timed out')
                     try:
                         # Short bounded waits reduce cancellation and completion quantization
                         # without adding a permanent polling thread or weakening isolation.
