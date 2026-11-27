@@ -18,10 +18,11 @@ function dockNormalize(){
     if(maximized!==null)dockFocus=groups[maximized].active;
     else if(dockFocus===null||!groups.some(g=>g.active===dockFocus))dockFocus=groups.find(g=>g.active!==null).active;
 }
-function dockOpen(kind,ref=null){
+function dockOpen(kind,ref=null,selection=null){
     let t=['home','planner','help'].includes(kind)?dockTabs().find(v=>v.kind===kind):null;
     if(t){t.visible=true;const g=groups.find(g=>g.tabs.includes(t));g.active=t.id;}
     else{if(dockTabs().length>=32){dockMessage='limit';dockStatus();return;}t=dockNew(kind,ref);groups[0].tabs.push(t);groups[0].active=t.id;}
+    if(kind==='course'&&selection){t.year=selection.year||'';t.period=selection.period||'';}
     dockFocus=t.id;maximized=null;dockNormalize();render();dockChanged();
 }
 function dockMove(id,target,before=null){
@@ -111,7 +112,7 @@ function dockRender(){
         const tabs=node('div');tabs.className='tabs';for(const v of visible){const b=button(dockTitle(v),()=>dockActivate(i,v.id));b.dataset.view=v.id;b.setAttribute('aria-pressed',String(v===t));b.draggable=true;b.ondragstart=e=>{dockDrag=v.id;e.dataTransfer.setData('application/x-desmou-view',v.id);e.dataTransfer.effectAllowed='move';$('docks').classList.add('dragging');$('left').hidden=$('right').hidden=false;};b.ondragover=e=>{if(dockDrag)e.preventDefault();};b.ondrop=e=>dockDrop(e,i,v.id);b.ondragend=dockEndDrag;if(windowNative&&windowCanDetach(v))nativeTabDrag(b,v);tabs.append(b);}
         const actions=node('div');actions.className='tabs dock-actions';for(const [id,fn] of [['move',()=>dockMove(t.id,1-i)],['max',()=>{maximized=maximized===i?null:i;dockFocus=t.id;render();dockChanged();}],['close',()=>dockClose(i,t)]]){const b=button(tr(id),fn);b.dataset.dockAction=id;b.dataset.actionView=t.id;actions.append(b);}
         if(windowCanDetach(t)){const b=button(ww('detach'),()=>windowDetach(t));b.dataset.dockAction='detach';b.dataset.actionView=t.id;actions.append(b);}
-        if(!same||!dock.panel){stopMotion(dock);const panel=node('div');panel.className='panel';panel.dataset.panelView=t.id;dock.panel=panel;dock.key=key;dock.replaceChildren(tabs,actions,panel);if(t.kind==='home'){home(panel);dock.cleanup=panel.cleanup;}else if(t.kind==='help')panel.append(node('h2',tr('help')),node('p',tr('guide')));else if(t.kind==='planner')plannerPanel(panel,t);else if(t.kind==='document'){dockDocument(panel,t);dock.cleanup=panel.cleanup;}else coursePanel(panel,t);}
+        if(!same||!dock.panel){stopMotion(dock);const panel=node('div');panel.className='panel';panel.dataset.panelView=t.id;dock.panel=panel;dock.key=key;dock.replaceChildren(tabs,actions,panel);if(t.kind==='home'){home(panel);dock.cleanup=panel.cleanup;}else if(t.kind==='help')helpPanel(panel);else if(t.kind==='planner')plannerPanel(panel,t);else if(t.kind==='document'){dockDocument(panel,t);dock.cleanup=panel.cleanup;}else coursePanel(panel,t);}
         else{dock.replaceChild(tabs,dock.firstChild);dock.replaceChild(actions,dock.children[1]);}
     }
     $('docks').classList.toggle('single',maximized!==null||groups.some(g=>!g.active));const sidebar=document.querySelector('aside');sidebar.hidden=!dockSidebar;document.querySelector('.layout').classList.toggle('sidebar-hidden',!dockSidebar);dockToolbarUpdate();windowMenuUpdate();

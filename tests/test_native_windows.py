@@ -45,8 +45,18 @@ class NativeWindowHTTP(unittest.TestCase):
             self.assertEqual(req('/api/window-state',{**state,'view':{**state['view'],'id':'wrong'}},child)[0],400)
             self.assertEqual(req('/api/windows/close',{'id':'view-1','drag':'invalid'})[0],400)
             self.assertEqual(req('/api/windows/focus',{'id':'view-1'})[1]['focus'],1)
-            status,result=req('/api/windows/close',{'id':'view-1','drag':claim['drag']});self.assertEqual(status,200)
-            self.assertEqual(result['view']['year'],'2026');self.assertTrue(hosts[0].closed)
+            self.assertEqual(req('/api/windows/return',{'id':'view-1','drag':'invalid'})[0],400)
+            self.assertEqual(req('/api/windows/return',{'id':'view-1'},child)[0],403)
+            status,result=req('/api/windows/return',{'id':'view-1','drag':claim['drag']});self.assertEqual(status,200)
+            self.assertTrue(result['return_requested']);self.assertFalse(hosts[0].closed)
+            self.assertTrue(req('/api/window-self',token=child)[1]['return_requested'])
+            final={**state,'view':{**state['view'],'year':'2027'},'geometry':{**geometry,'width':1000}}
+            self.assertEqual(req('/api/window-return',final,child)[0],200)
+            self.assertEqual(req('/api/window-self',token=child)[0],403)
+            self.assertEqual(req('/api/windows')[1]['windows'][0]['view']['year'],'2027')
+            self.assertFalse(hosts[0].closed)
+            status,result=req('/api/windows/close',{'id':'view-1'});self.assertEqual(status,200)
+            self.assertEqual(result['view']['year'],'2027');self.assertEqual(result['geometry']['width'],1000);self.assertTrue(hosts[0].closed)
             self.assertEqual(req('/api/window-self',token=child)[0],403)
             self.assertEqual(req('/api/windows')[1]['windows'],[])
 
@@ -61,3 +71,27 @@ class NativeWindowHTTP(unittest.TestCase):
         windows.create({'view':{**view,'kind':'course','ref':'demo'},'geometry':geometry,'lang':'en'})
         clock[0]=21;self.assertFalse(windows.can_claim(tickets[0]));self.assertEqual(windows.list()['windows'][0]['state'],'closed')
         windows.shutdown();self.assertFalse(windows.records)
+
+    def test_repeated_return_lifecycle_and_window_limit(self):
+        from desmou.api.native_windows import NativeWindows
+        tickets=[];hosts=[]
+        def launch(ticket, geometry):
+            tickets.append(ticket);host=Host();hosts.append(host);return host
+        windows=NativeWindows(launch)
+        geometry={'x':0,'y':0,'width':800,'height':600}
+        for iteration in range(25):
+            records=[]
+            for index in range(4):
+                view={'id':f'view-{index}','kind':'course','ref':'demo','visible':True,'page':1,'zoom':100,'year':'','period':''}
+                row=windows.create({'view':view,'geometry':geometry,'lang':'en'})
+                child=windows.claim(tickets[-1]);records.append((row,child,windows.auth(child['session'])))
+            with self.assertRaises(OverflowError):
+                windows.create({'view':{**view,'id':'view-5'},'geometry':geometry,'lang':'en'})
+            for row,child,record in records:
+                ident=row['view']['id'];windows.request_return(ident,child['drag'])
+                state={'view':{'id':ident,'page':1,'zoom':100,'year':'2026','period':''},'geometry':geometry}
+                windows.return_child(record,state)
+                self.assertIsNone(windows.auth(child['session']))
+                self.assertEqual(windows.close(ident)['view']['year'],'2026')
+            self.assertEqual(windows.list()['windows'],[])
+        self.assertEqual(len(hosts),100);self.assertTrue(all(host.closed for host in hosts))

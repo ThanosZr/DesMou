@@ -153,7 +153,7 @@ class API(unittest.TestCase):
 
     def test_static_and_headers(self):
         self.assertEqual(self.s.server_address[0], '127.0.0.1')
-        for path in ('/', '/app.js', '/app.css'):
+        for path in ('/', '/app.js', '/app.css', '/discovery.js'):
             status, headers, data = self.req(path)
             self.assertEqual(status, 200)
             self.assertIn("connect-src 'self'", headers['Content-Security-Policy'])

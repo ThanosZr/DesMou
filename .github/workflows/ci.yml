@@ -35,7 +35,9 @@ jobs:
           node --check web/pdf_viewer.js
           node --check web/windows.js
           node --check web/docking.js
+          node --check web/discovery.js
           node --check web/sky.js
+          node tests/test_discovery_js.js
           node tests/test_pdf_js.js
       - name: Portable contract parity fixtures
         run: node tests/test_portable_js.js

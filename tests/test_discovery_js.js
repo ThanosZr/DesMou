@@ -1,0 +1,16 @@
+'use strict';
+const assert=require('node:assert/strict'),{search,resolve}=require('../web/discovery.js');
+const snapshot={snapshot:'synthetic-revision',courses:[{id:'one',title:'Ηλεκτρονικά Ισχύος',titles:['Power Electronics','Ηλεκτρονικά Ισχύος'],semesters:[7]},{id:'two',title:'Ηλεκτρονικά Ισχύος',titles:['Ηλεκτρονικά Ισχύος'],semesters:[8]}],exams:[{observation_id:'exam-one',course_id:'one',year:2026,raw_period:'Winter',period:'winter',date:'2026-01-20'}],private_records:[{title:'not-searchable'}]};
+assert.equal(search(snapshot,'ηλεκτρονικα ισχυος','el','course').length,2);
+assert.equal(search(snapshot,'power electronics','en','course')[0].id,'one');
+const exam=search(snapshot,'Power 2026','en','exam')[0];assert.equal(exam.id,'exam-one');
+assert.deepEqual(resolve(snapshot,exam),{kind:'course',ref:'one',year:'2026',period:'winter'});
+assert.equal(resolve({...snapshot,snapshot:'changed'},exam),null);
+assert.equal(resolve(snapshot,{kind:'course',id:'not-found',revision:snapshot.snapshot}),null);
+assert.equal(resolve(snapshot,{kind:'external',id:'https://invalid.example',revision:snapshot.snapshot}),null);
+assert.equal(search(snapshot,'not-searchable').length,0);
+assert.deepEqual(resolve(null,search(null,'git')[0]),{kind:'help',section:'git'});
+assert.equal(search(null,'power').length,0);
+const large={...snapshot,courses:Array.from({length:200},(_,i)=>({id:'c'+i,title:'Synthetic course '+i,titles:['Synthetic course '+i],semesters:[7]})),exams:Array.from({length:5000},(_,i)=>({observation_id:'o'+i,course_id:'c'+(i%200),year:2026,raw_period:'Winter',period:'winter',date:'2026-01-20'}))};
+const samples=[];for(let i=0;i<25;i++){const start=performance.now(),rows=search(large,'synthetic 2026','en','exam');assert.equal(rows.length,60);samples.push(performance.now()-start);}samples.sort((a,b)=>a-b);
+console.log(JSON.stringify({discovery_contract:'passed',synthetic_courses:200,synthetic_exams:5000,samples:samples.length,p50_ms:samples[12],p95_ms:samples[23],max_ms:samples.at(-1)}));

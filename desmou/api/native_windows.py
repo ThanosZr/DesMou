@@ -33,7 +33,7 @@ class NativeWindows:
 
     @staticmethod
     def public(record):
-        return copy.deepcopy({key: record[key] for key in ('view', 'geometry', 'state', 'drag', 'focus', 'open')})
+        return copy.deepcopy({key: record[key] for key in ('view', 'geometry', 'state', 'drag', 'focus', 'open', 'return_requested')})
 
     def create(self, payload):
         fields(payload, 'view geometry lang')
@@ -44,7 +44,7 @@ class NativeWindows:
             if view['id'] in self.records or len(self.records) >= 4: raise OverflowError('window limit')
             record = {'view': view, 'geometry': geometry, 'lang': payload['lang'], 'state': 'opening',
                       'ticket': secrets.token_hex(16), 'token': None, 'drag': secrets.token_hex(16),
-                      'focus': 0, 'open': None, 'deadline': self.clock()+20, 'host': None}
+                      'focus': 0, 'open': None, 'return_requested': False, 'deadline': self.clock()+20, 'host': None}
             self.records[view['id']] = record
             try:
                 record['host'] = self.launch(record['ticket'], geometry)
@@ -125,6 +125,17 @@ class NativeWindows:
             record = self.records[ident]; ref = record['open']; record['open'] = None
             return ref
 
+    def request_return(self, ident, drag=None):
+        """Ask the owner to flush its latest view state before relinquishing it."""
+        with self.lock:
+            record = self.records[ident]
+            self._refresh(record)
+            if drag is not None and (not isinstance(drag, str) or not hmac.compare_digest(record['drag'], drag)):
+                raise ValueError('invalid dock transfer')
+            if record['state'] == 'active':
+                record['return_requested'] = True
+            return self.public(record)
+
     def close(self, ident, drag=None):
         with self.lock:
             record = self.records[ident]
@@ -135,8 +146,8 @@ class NativeWindows:
         return result
 
     def return_child(self, record, state):
-        self.update(record, state)
         with self.lock:
+            self.update(record, state)
             record['state'] = 'closed'; record['token'] = record['ticket'] = None
         # Main will reclaim the record and close the process after reading the final state.
 

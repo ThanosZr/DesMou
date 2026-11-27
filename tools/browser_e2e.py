@@ -61,6 +61,15 @@ def run_session(browser, server, first):
                     date: e.date, courses: data.courses.length, exams: data.exams.length};
         }''')
         require(evidence and evidence['courses'] > 0 and evidence['exams'] > 0, 'real source evidence missing')
+        page.keyboard.press('Control+k')
+        expect(page.locator('#discovery-dialog')).to_be_visible()
+        page.locator('#discovery-filter').select_option('exam')
+        page.locator('#discovery-query').fill(page.evaluate('''id => data.courses.find(c=>c.id===id).title''', evidence['course']))
+        result=page.locator('#discovery-results button[data-kind="exam"]').first
+        expect(result).to_be_visible()
+        result.click()
+        expect(page.locator('#discovery-dialog')).to_be_hidden()
+        assert page.evaluate("() => dockTabs().some(t=>t.kind==='course' && t.year && t.period)")
         page.locator('#planner').click()
         panel = page.locator('.planner-root')
         course_card = panel.locator('.planner-card').filter(has=page.get_by_role('heading', name='Select course', exact=True))

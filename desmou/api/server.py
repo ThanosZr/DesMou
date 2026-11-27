@@ -29,6 +29,7 @@ ASSETS = {'/': ('index.html', 'text/html; charset=utf-8'), '/app.js': ('app.js',
           '/docking.js': ('docking.js', 'text/javascript; charset=utf-8'),
           '/docking.css': ('docking.css', 'text/css; charset=utf-8'),
           '/windows.js': ('windows.js', 'text/javascript; charset=utf-8'),
+          '/discovery.js': ('discovery.js', 'text/javascript; charset=utf-8'),
           '/sky.js': ('sky.js', 'text/javascript; charset=utf-8'), '/sky.css': ('sky.css', 'text/css; charset=utf-8'),
           '/pdf-viewer.js': ('pdf_viewer.js', 'text/javascript; charset=utf-8'),
           '/pdf-viewer.css': ('pdf_viewer.css', 'text/css; charset=utf-8')}
@@ -217,6 +218,7 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == '/api/windows/create': return self.reply(200, windows.create(data))
             if self.path == '/api/windows/focus' and set(data) == {'id'}: return self.reply(200, windows.focus(data['id']))
             if self.path == '/api/windows/consume' and set(data) == {'id'}: return self.reply(200, {'ref':windows.consume_open(data['id'])})
+            if self.path == '/api/windows/return' and set(data) in ({'id'}, {'id','drag'}): return self.reply(200, windows.request_return(data['id'], data.get('drag')))
             if self.path == '/api/windows/close' and set(data) in ({'id'}, {'id','drag'}): return self.reply(200, windows.close(data['id'], data.get('drag')))
             if self.path == '/api/pdf-preview':
                 return serve_pdf(self, data)

@@ -2,9 +2,12 @@
 // Main window owns placement and saved layout. Detached windows never write the layout.
 const windowRecords=new Map(),windowHints=new Map(),windowLimit=4;
 let windowClosing=false,childView=null,childParent=null,childKey=null,childTimer=null,childLast=null,childReturning=false;
-let windowNative=false,nativePolling=false,nativeDrag=null,nativeFocus=0,nativeWrites=Promise.resolve(),nativeErrors=0;
+let windowNative=false,nativePolling=false,nativeDrag=null,nativeFocus=0,nativeWrites=null,nativeErrors=0,nativeChildPolling=false;
 const windowWords={en:{menu:'Windows / open views',detach:'Open in separate window',dock:'Return to dock',focus:'Focus',saved:'Reopen saved window',opening:'Opening',floating:'Separate window',tab:'Tab',hidden:'Hidden tab',failed:'Window unavailable; view retained in dock',returnFirst:'Return separate windows to dock before replacing the layout',limit:'Four separate windows maximum',waiting:'Waiting for main workspace',closed:'Main workspace unavailable'},el:{menu:'Παράθυρα / ανοιχτές προβολές',detach:'Άνοιγμα σε ξεχωριστό παράθυρο',dock:'Επιστροφή στο dock',focus:'Εστίαση',saved:'Άνοιγμα αποθηκευμένου παραθύρου',opening:'Ανοίγει',floating:'Ξεχωριστό παράθυρο',tab:'Καρτέλα',hidden:'Κρυφή καρτέλα',failed:'Το παράθυρο δεν άνοιξε· η προβολή παραμένει στο dock',returnFirst:'Επιστρέψτε τα παράθυρα στο dock πριν αλλάξετε διάταξη',limit:'Έως τέσσερα ξεχωριστά παράθυρα',waiting:'Αναμονή κεντρικού χώρου εργασίας',closed:'Ο κεντρικός χώρος εργασίας δεν είναι διαθέσιμος'}};
 const ww=k=>windowWords[lang][k]||k;
+windowWords.en.returning='Returning to dock';windowWords.el.returning='Επιστρέφει στο dock';
+windowWords.en.returned='View returned to dock';windowWords.el.returned='Η προβολή επέστρεψε στο dock';
+windowWords.en.returnSlow='Window has not acknowledged return; view remains separate. Retry or close it normally.';windowWords.el.returnSlow='Δεν επιβεβαιώθηκε η επιστροφή· η προβολή παραμένει ξεχωριστή. Δοκιμάστε ξανά ή κλείστε το παράθυρο.';
 const windowCanDetach=t=>connected&&['course','document'].includes(t.kind)&&t.visible!==false&&!t.detached;
 const boundedInt=(v,min,max,fallback)=>Number.isSafeInteger(v)?Math.max(min,Math.min(max,v)):fallback;
 function windowGeometry(){return {x:boundedInt(window.screenX,-32768,32768,0),y:boundedInt(window.screenY,-32768,32768,0),width:boundedInt(window.outerWidth,320,8192,960),height:boundedInt(window.outerHeight,240,8192,720)};}
@@ -20,12 +23,12 @@ function windowMenuUpdate(){
     list.replaceChildren();
     for(const t of dockTabs()){
         const rec=windowRecords.get(t.id),row=node('div');row.className='window-row';row.dataset.windowView=t.id;
-        const state=rec?(rec.ready?'floating':'opening'):t.visible===false?'hidden':'tab';
+        const state=rec?(rec.requestedAt?'returning':rec.ready?'floating':'opening'):t.visible===false?'hidden':'tab';
         const focus=button(dockTitle(t)+' · '+ww(state),()=>{
             if(rec){if(rec.native){api('/api/windows/focus',{id:t.id}).catch(()=>windowStatus('failed'));}else try{rec.win.focus();}catch{windowStatus('failed');}return;}
             const i=groups.findIndex(g=>g.tabs.includes(t));if(i<0)return;t.visible=true;maximized=null;dockActivate(i,t.id);
         });focus.dataset.windowAction='focus';focus.dataset.windowId=t.id;row.append(focus);
-        if(rec){const b=button(ww('dock'),()=>windowRedock(rec));b.dataset.windowAction='dock';b.dataset.windowId=t.id;row.append(b);}
+        if(rec){const b=button(ww('dock'),()=>rec.native?nativeRequestReturn(rec):windowRedock(rec));b.dataset.windowAction='dock';b.dataset.windowId=t.id;row.append(b);}
         else if(windowCanDetach(t)){const b=button(ww(windowHints.has(t.id)?'saved':'detach'),()=>windowDetach(t));b.dataset.windowAction='detach';b.dataset.windowId=t.id;row.append(b);}
         list.append(row);
     }
@@ -56,21 +59,32 @@ async function nativePoll(){
     try{
         const result=await api('/api/windows');
         for(const rec of [...windowRecords.values()]){
-            if(!rec.native||rec.pending||rec.returning)continue;
+            if(!rec.native||rec.pending||rec.returning||rec.requesting)continue;
             const row=result.windows.find(w=>w.view.id===rec.t.id);
             if(!row){windowRedock(rec,true);continue;}
             if(row.state==='active'){
                 windowUpdate(rec,row);if(!rec.ready){rec.ready=true;rec.t.detached=true;maximized=null;render();dockChanged();}
+                if(rec.requestedAt&&performance.now()-rec.requestedAt>10000){rec.requestedAt=null;windowStatus('returnSlow');windowMenuUpdate();}
                 if(row.open){const result=await api('/api/windows/consume',{id:rec.t.id});const r=result.ref;if(r&&data?.snapshot===r.snapshot&&data.artifacts.some(a=>a.path===r.path&&a.blob===r.blob))dockOpen('document',r);}
-            }else if(row.state==='closed'){windowUpdate(rec,row);windowRedock(rec,!rec.ready);}
+            }else if(row.state==='closed'){windowUpdate(rec,row);windowRedock(rec,!rec.ready,rec.destination);}
         }
     }catch{windowStatus('failed');}finally{nativePolling=false;}
+}
+async function nativeRequestReturn(rec,destination=null){
+    if(rec.pending||rec.returning||rec.requesting)return;
+    rec.requesting=true;
+    try{
+        const row=await api('/api/windows/return',{id:rec.t.id,...(destination?{drag:destination.drag}:{})});
+        rec.destination=destination||rec.destination;
+        if(row.state!=='active'){windowUpdate(rec,row);await windowRedock(rec,!rec.ready,rec.destination);}
+        else{rec.requestedAt=performance.now();windowStatus('returning');windowMenuUpdate();}
+    }catch{windowStatus('failed');}finally{rec.requesting=false;}
 }
 async function windowRedock(rec,failed=false,destination=null){
     if(windowRecords.get(rec.t.id)!==rec)return;
     if(rec.native){
         if(rec.returning)return;rec.returning=true;
-        try{const row=await api('/api/windows/close',{id:rec.t.id,...(destination?{drag:destination.drag}:{})});windowUpdate(rec,row);}
+        try{const row=await api('/api/windows/close',{id:rec.t.id});windowUpdate(rec,row);}
         catch(e){if(e.status!==404){rec.returning=false;windowStatus('failed');return;}}
     }
     windowRecords.delete(rec.t.id);if(!failed)windowHints.delete(rec.t.id);
@@ -79,7 +93,7 @@ async function windowRedock(rec,failed=false,destination=null){
     const i=groups.findIndex(g=>g.tabs.includes(rec.t));
     if(i>=0){groups[i].active=rec.t.id;dockFocus=rec.t.id;maximized=null;render();dockChanged();}
     if(destination)dockMove(rec.t.id,destination.target,destination.before);
-    if(failed)windowStatus('failed');
+    windowStatus(failed?'failed':'returned');
 }
 function windowUpdate(rec,msg){
     const t=rec.t,v=msg.view,h=msg.geometry;if(!v||!h||v.id!==t.id)return false;
@@ -132,7 +146,7 @@ function windowShutdown(){
 }
 function childSend(type,payload={}){
     if(nativeChild){
-        if(type==='state')nativeWrites=nativeWrites.then(()=>api('/api/window-state',payload)).then(row=>{if(row.focus!==nativeFocus){nativeFocus=row.focus;window.focus();}}).catch(()=>{});
+        if(type==='state'&&!nativeWrites){nativeWrites=api('/api/window-state',payload).then(row=>{if(row.focus!==nativeFocus){nativeFocus=row.focus;window.focus();}}).catch(()=>{childLast=null;}).finally(()=>{nativeWrites=null;});}
         if(type==='open'&&payload.kind==='document')api('/api/window-open',payload.ref).catch(()=>windowStatus('failed'));
         return;
     }
@@ -140,7 +154,7 @@ function childSend(type,payload={}){
 }
 function childState(){return {view:{id:childView.id,page:childView.page,zoom:childView.zoom,year:childView.year,period:childView.period},geometry:windowGeometry()};}
 function childChanged(){
-    if(!childView||childReturning)return;const value=childState(),key=JSON.stringify(value);
+    if(!childView||childReturning||(nativeChild&&nativeWrites))return;const value=childState(),key=JSON.stringify(value);
     if(key!==childLast){childLast=key;childSend('state',value);}
 }
 function childRender(){
@@ -154,7 +168,7 @@ function childRender(){
 async function childReturn(){
     if(!childView||childReturning)return;
     childReturning=true;stopMotion($('left'));
-    if(nativeChild){try{await nativeWrites;await api('/api/window-return',childState());}catch{childReturning=false;return;}}
+    if(nativeChild){try{await nativeWrites;await api('/api/window-return',childState());}catch{childReturning=false;childLast=null;windowStatus('failed');childKey=null;childRender();return;}}
     else childSend('return',childState());session=null;window.close();
 }
 function nativeDropType(event){return windowNative&&[...windowRecords.values()].some(r=>r.native&&r.ready)&&Array.from(event.dataTransfer?.types||[]).some(t=>t==='application/x-desmou-native-dock'||t==='text/plain');}
@@ -163,7 +177,7 @@ function nativeDrop(event,target,before){
     const value=event.dataTransfer.getData('application/x-desmou-native-dock')||event.dataTransfer.getData('text/plain');
     const [prefix,id,drag]=value.split('|'),rec=windowRecords.get(id);
     if(prefix!=='DESMOU-DOCK'||!rec?.native||rec.drag!==drag)return false;
-    event.preventDefault();event.stopPropagation();windowRedock(rec,false,{target,before,drag});return true;
+    event.preventDefault();event.stopPropagation();nativeRequestReturn(rec,{target,before,drag});return true;
 }
 async function nativeChildBoot(){
     try{
@@ -171,9 +185,10 @@ async function nativeChildBoot(){
         const v=row.view;childView={...v,course:v.kind==='course'?v.ref:null,ref:v.kind==='document'?v.ref:null};lang=row.lang==='el'?'el':'en';$('lang').value=lang;connected=true;
         const handle=button(lang==='el'?'⇤ Σύρετε στο dock':'⇤ Drag to dock',childReturn);handle.id='native-drag';handle.draggable=true;handle.ondragstart=e=>{const payload='DESMOU-DOCK|'+childView.id+'|'+nativeDrag;e.dataTransfer.setData('application/x-desmou-native-dock',payload);e.dataTransfer.setData('text/plain',payload);e.dataTransfer.effectAllowed='move';childChanged();};document.querySelector('header').insertBefore(handle,$('exit'));
         translate();await readCache();childTimer=setInterval(async()=>{
-            if(childReturning)return;
-            childChanged();try{const info=await api('/api/window-self');nativeErrors=0;if(info.focus!==nativeFocus){nativeFocus=info.focus;window.focus();}}
+            if(childReturning||nativeChildPolling)return;nativeChildPolling=true;
+            childChanged();try{const info=await api('/api/window-self');nativeErrors=0;if(info.focus!==nativeFocus){nativeFocus=info.focus;window.focus();}if(info.return_requested)await childReturn();}
             catch(e){if(e.status===403||++nativeErrors>=3){clearInterval(childTimer);stopMotion($('left'));session=null;document.querySelector('#left').textContent=ww('closed');window.close();}}
+            finally{nativeChildPolling=false;}
         },500);
         window.addEventListener('pagehide',()=>{clearInterval(childTimer);if(childView&&!childReturning&&session){const body=JSON.stringify(childState());fetch('/api/window-return',{method:'POST',headers:{'X-DesMou-Session':session,'Content-Type':'application/json'},body,keepalive:true,credentials:'omit'}).catch(()=>{});}stopMotion($('left'));session=null;});
     }catch{session=null;$('left').textContent=ww('closed');}

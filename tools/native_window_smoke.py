@@ -43,10 +43,14 @@ def main():
                 wait(lambda:server.native_windows.list()['windows'][0]['state']=='active')
                 wait(lambda:len(titles()-main_ids)>=1)
                 child=server.native_windows.records[view['id']]['host'];assert not child.exited()
+                # Exercise the real Chromium child's acknowledgement before terminating it.
+                start=time.monotonic();server.native_windows.request_return(view['id'])
+                wait(lambda:server.native_windows.list()['windows'][0]['state']=='closed')
+                ack_ms=round((time.monotonic()-start)*1000,2)
                 server.native_windows.close(view['id']);assert child.exited()
                 wait(lambda:not titles()-main_ids)
                 assert proc.poll() is None
-                print(json.dumps({'native_linux_x11':'passed','distinct_os_window':True,'scoped_claim':True,'child_reaped':True,'main_remains':True,'manual_drag_multimonitor':'open'}))
+                print(json.dumps({'native_linux_x11':'passed','distinct_os_window':True,'scoped_claim':True,'child_return_ack_ms':ack_ms,'child_reaped':True,'main_remains':True,'manual_drag_multimonitor':'open'}))
             finally:
                 server.native_windows.shutdown();proc.terminate()
                 try:proc.wait(5)
