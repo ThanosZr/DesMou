@@ -62,7 +62,16 @@ def main():
     def one(i, submitted):
         page, zoom = 1+i%2, 100+25*(i%3)
         start = time.perf_counter()
-        result = renderer(fixture(i%32), page, zoom)
+        try:
+            result = renderer(fixture(i%32), page, zoom)
+        except OSError as error:  # recorded and reported; the run still fails at the end
+            failed_at = time.perf_counter()
+            try:  # transient or deterministic? one immediate retry of the same request
+                renderer(fixture(i%32), page, zoom)
+                retry = 'succeeded'
+            except OSError:
+                retry = 'failed'
+            return {'index':i,'failed':str(error),'page':page,'zoom':zoom,'after_ms':round((failed_at-start)*1000,2),'retry':retry}
         assert result['page'] == page and result['pages'] == 2
         assert struct.unpack('>II', result['png'][16:24]) == (320*zoom//100, 240*zoom//100)
         done = time.perf_counter()
@@ -71,7 +80,9 @@ def main():
     with PeakSampler([os.getpid()], interval=.02, include={'pdf_worker'}) as peak:
         with ThreadPoolExecutor(max_workers=2) as pool:
             futures = [pool.submit(one, i, time.perf_counter()) for i in range(100)]
-            values = [future.result() for future in futures]
+            outcomes = [future.result() for future in futures]
+    failures = [v for v in outcomes if 'failed' in v]
+    values = [v for v in outcomes if 'failed' not in v]
     cancelled = []
     for i in range(10):
         start = time.monotonic()
@@ -85,6 +96,7 @@ def main():
     leftover = sample([os.getpid()], full=False, include={'pdf_worker'})['processes']
     assert leftover == 0, 'orphan PDF worker after cancellations'
     report = {'distinct_documents':32, 'workers':2, 'backend': backend, 'session_compile_warmup_ms': warmup_ms,
+              'failed_renders': failures,
               'render':stats([v['render_ms'] for v in values]),'queue':stats([v['queue_ms'] for v in values]),'end_to_end':stats([v['end_to_end_ms'] for v in values]),'raw_render_samples':values,
               'cancel_from_submission':stats(cancelled),'raw_cancel_ms':[round(v,2) for v in cancelled],
               'worker_tree_peak': peak.peak, 'orphan_workers_after_cancel': leftover,
@@ -103,6 +115,8 @@ def main():
     except ImportError:  # Windows
         pass
     print(json.dumps(report))
+    if failures:
+        raise SystemExit('%d of 100 renders failed (see failed_renders)' % len(failures))
 
 
 if __name__ == '__main__':

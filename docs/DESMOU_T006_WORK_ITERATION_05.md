@@ -63,7 +63,7 @@ Per-role sampling shows that the extra processes are renderers. With default swi
 
 **Windows Server 2025 runner:**
 - 1x1 and 1x4 passed: orphans 0 including EnumWindows; steady state 0 listeners, nodes +1/+7, USS +15/+21 MB, private +14/+18 MB; detach p50 214 / 264 ms.
-- At the third cell's new session the app did not report "Local cache loaded" within 30 s, and the run failed. At 126c907 the first session failed earlier, reading `DevToolsActivePort` while the browser still held it open (Windows sharing violation, PermissionError). The read now retries until the 30 s endpoint deadline. Fc990ea had failed earlier for every OS on a harness bug (`app page absent`, the sync API does not see new pages without event pumping, now fixed).
+- At the third cell's new session the app did not report "Local cache loaded" within 30 s, and the run failed. At 126c907 the first session failed earlier, reading `DevToolsActivePort` while the browser still held it open (Windows sharing violation, PermissionError). The read now retries until the 30 s endpoint deadline. At 8349427 the third cell (2x4, the first with two windows per cycle) failed again, this time inside a cycle: the two separate windows were not open after 20 s. Both Windows failures fall at the third cell, about 200 window creations into the run. Leading hypothesis (not proven): a cumulative resource limit of the runner's non-interactive desktop, since Linux and macOS pass every cell. The Windows step now runs one process per cell, continues after a failed cell and fails at the end. A failure now records each host's state, its readiness, the pages and the OS windows. Fc990ea had failed earlier for every OS on a harness bug (`app page absent`, the sync API does not see new pages without event pumping, now fixed).
 - The soak now waits 60 s, records what the window showed, retries one start visibly (`failed_session_start`), reports each session's launch-to-ready time and uploads the full report as an artifact.
 
 Headed Linux X11 `aux_windows_e2e` at 184617d failed once with `TargetClosedError` on `mouse.up()`: the drop emptied and closed the source window before Playwright acknowledged the release. This is the same harness case as `click_closing`; that drag now tolerates only this error and the next assertions check the effect. It passed 3/3 locally.
@@ -97,6 +97,7 @@ Portable stress (`pdf_stress`, 100 requests, 2 workers, process-tree sampler):
 - Windows: session compile 6253 ms; render p50 / p95 479 / 573 ms; queue p95 22.9 s; cancellation 47 ms (Windows monotonic clock resolution about 15.6 ms); peak 2 workers, largest worker 90.5 MB, worker tree 157 MB; parent peak working set 133 MB.
 - macOS: session compile 1501 ms; render 134 / 168 ms; cancellation p95 38.6 ms; largest render worker 101 MB, worker tree 195 MB; `ru_maxrss` of children 495 MB, which includes the session compile child before sampling started: compile memory is an OPT-025 item.
 - Orphan workers after cancellation: 0.
+- At 8349427, one Windows render of the 100-request burst failed with "PDF renderer unavailable or rejected document"; fc990ea had 0 of 100. The inputs are the same fixed fixtures, so the failure is intermittent. The cause is unknown because the worker deliberately exits silently with code 1. The stress tool now records each failure (index, page, zoom, time, immediate retry result), finishes the run and then fails. OPEN: an intermittent portable worker failure under a two-worker burst on Windows; a diagnostic worker mode with redacted exception categories is proposed.
 
 `windows_e2e` on Windows and macOS at fc990ea: `/#popout` inert and move during decode recovered.
 
@@ -151,6 +152,7 @@ CI, two runs (Chrome 158, ubuntu-24.04; the browser files are about 430 MiB in 2
 - Windows/macOS soak evidence is from CI runners, not from physical desktops.
 - The remaining retention is about one empty element per affected `<img>` (nodes without listeners). It is Chromium-side, grows only with moves, and amounted to at most 133 nodes in 100 CI cycles.
 - Native renderer/GPU memory grows +0.16–0.35 MB per cycle after purge on Linux CI: OPEN, needs a 500-cycle run.
+- Windows CI soak stops at the third cell (cumulative-limit hypothesis) and one Windows portable render in 100 failed once: OPEN, with diagnostics added.
 - The fidelity fixture is synthetic: real exam scans (JBIG2, large CCITT, Type1 PFB, CJK) are not covered.
 - Spare-renderer attribution is by experiment, not by Chromium internals.
 - Exact-HEAD CI for this candidate is recorded in the follow-up evidence commit and the handoff.

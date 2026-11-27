@@ -101,14 +101,29 @@ jobs:
       - name: Long-session separate windows (headed, Linux X11)
         if: runner.os == 'Linux'
         run: xvfb-run -a -s "-screen 0 1920x1200x24" python -m tools.window_soak --cycles 100 --cells ${{ matrix.cells }} --probe --out soak-report.json
-      - name: Long-session separate windows (headed, installed Chrome)
-        if: runner.os != 'Linux'
+      - name: Long-session separate windows (headed, installed Chrome, macOS)
+        if: runner.os == 'macOS'
         run: python -m tools.window_soak --cycles 100 --cells ${{ matrix.cells }} --probe --out soak-report.json
+      # Windows: one process per cell, every cell runs even after a failure, so a stall that
+      # appears only after earlier cells (seen twice at the third cell) can be told apart
+      # from a per-cell defect. The step fails if any cell fails.
+      - name: Long-session separate windows (headed, installed Chrome, Windows, one process per cell)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $failed = @()
+          foreach ($cell in @('1x1', '1x4', '2x4', '4x4', '1x8', '2x8', '4x8')) {
+            python -m tools.window_soak --cycles 100 --cells $cell --out "soak-report-$cell.json"
+            if ($LASTEXITCODE -ne 0) { $failed += $cell }
+          }
+          python -m tools.window_soak --cycles 10 --cells 1x1 --probe --out soak-report-probe.json
+          if ($LASTEXITCODE -ne 0) { $failed += 'probe' }
+          if ($failed.Count -gt 0) { Write-Output "failed cells: $($failed -join ', ')"; exit 1 }
       - name: Keep the full soak report (synthetic data, all samples)
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: window-soak-${{ matrix.os }}
-          path: soak-report.json
+          path: soak-report*.json
           if-no-files-found: ignore
           retention-days: 14

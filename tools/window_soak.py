@@ -284,7 +284,10 @@ def cycle(s, ids, windows, method, base_windows, while_open=None):
         if not ok:
             raise Failure('separate window refused (popup or limit)')
         groups.append(s.page.evaluate('id=>dockGroupOf(id).id', ids[w]))
-    s.poll('(w)=>auxHosts.size===w && [...auxHosts.values()].every(h=>h.state==="open")', windows, 20, 'windows open')
+    try:
+        s.poll('(w)=>auxHosts.size===w && [...auxHosts.values()].every(h=>h.state==="open")', windows, 20, 'windows open')
+    except Failure:
+        raise Failure('windows not open after 20 s: %r' % (diagnose(s),))
     for i in range(windows, len(ids)):
         if not s.page.evaluate('([id, g])=>dockPlace(id, "tab", {group: g})', [ids[i], groups[i % windows]]):
             raise Failure('tab move into a separate window refused')
@@ -314,6 +317,18 @@ def cycle(s, ids, windows, method, base_windows, while_open=None):
             raise Failure('separate window left open after return (%s)' % method)
         s.page.wait_for_timeout(20)
     return detach_ms, return_ms
+
+
+def diagnose(s):
+    """States of the separate-window hosts, pages and OS windows at a failure (no URLs)."""
+    hosts = s.page.evaluate('''()=>[...auxHosts.values()].map(h=>{
+        let closed='?', ready='?';
+        try{closed=h.win.closed}catch{}
+        try{ready=h.win.document.readyState}catch{}
+        return {state:h.state, closed, ready, ms:Math.round(performance.now()-h.started)}})''')
+    windows = os_windows()
+    return {'hosts': hosts, 'pages': len(s.context.pages), 'os_windows': None if windows is None else len(windows),
+            'status': s.page.evaluate('()=>document.getElementById("window-status")?.textContent || null')}
 
 
 def slots_free(server):
