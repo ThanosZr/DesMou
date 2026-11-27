@@ -104,3 +104,7 @@ See DESMOU_T006_A3_VIEWER.md and DESMOU_T006_A3_PDF_CORE.md. Linux isolated cach
 
 ## T006-A3/A4 current candidate
 See DESMOU_T006_A4_PARTIAL.md for the portable Wasmtime probe and deeper startup markers. Production Windows/macOS PDF rendering remains fail-closed pending actual sandbox and backend integration acceptance. Keep software version 0.5.0; no T006-B/C/D or main/upstream changes. User inspected the current GUI and wants a coherent later SOL aesthetic redesign; defer cosmetic scope until the current A3/A4 gates are satisfied.
+
+
+## S006/S007 clarification — detachable windows (2026-11-27)
+Within T006-A3, after the portable PDF backend integration, implement real detach/reattach for supported views and a central Window/Open views registry per R49. Run the acceptance cases in DESMOU_TESTING.md on actual desktop platforms before certifying A3/A4 and raising the version. This is a refinement of the existing docking requirement, not T006-B/C/D or a new release branch. Full visual redesign remains a separate later SOL pass; preserve S004-S007, no Mobile Lite, calendar, Forum, public deployment or main/upstream changes.
