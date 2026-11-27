@@ -171,6 +171,7 @@ def run_pdf(browser, server, refs, expected=None):
         cdp = context.new_cdp_session(page)
         try:
             cdp.send('HeapProfiler.collectGarbage'); heap_before = cdp.send('Runtime.getHeapUsage')['usedSize']; dom_before = cdp.send('Memory.getDOMCounters')
+            mixed_start = time.monotonic()
             job = page.evaluate("api('/api/jobs',{revision:1,steps:80})")['id']
             with BrowserRSS() as rss:
                 results = page.evaluate('''async()=>{
@@ -184,7 +185,14 @@ def run_pdf(browser, server, refs, expected=None):
                     observer.disconnect();return {samples,longTasks};
                 }''')
             assert_clean(page); cdp.send('HeapProfiler.collectGarbage'); heap_after = cdp.send('Runtime.getHeapUsage')['usedSize']; dom_after = cdp.send('Memory.getDOMCounters')
-            job_state = page.evaluate("id=>api('/api/jobs/'+id)", job)['state']; assert job_state == 'succeeded', job_state
+            # Raster optimization can finish the twelve frames before the concurrent
+            # job completes. Observe its real terminal state, bounded by its own deadline.
+            deadline = mixed_start+10
+            while True:
+                job_state = page.evaluate("id=>api('/api/jobs/'+id)", job)['state']
+                if job_state not in ('queued','running') or time.monotonic()>=deadline: break
+                page.wait_for_timeout(30)
+            assert job_state == 'succeeded', job_state
             assert ready('left', 1, 150) == [480, 360] and ready('right', 2, 125) == [400, 300]
             saved = state(page); assert not errors and not foreign, (errors, foreign)
             return {'layout': saved, 'backend_cancellation': cancellation, 'page_to_decoded_double_raf': distribution(results['samples']), 'long_tasks':len(results['longTasks']), 'heap_before_bytes':heap_before, 'heap_after_bytes':heap_after, 'dom_before':dom_before, 'dom_after':dom_after, 'peak_chromium_rss_kib':max(rss.values,default=None),'mixed_job':job_state}

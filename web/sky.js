@@ -29,10 +29,10 @@ void main(){vec2 uv=gl_FragCoord.xy/resolution;uv.x=(uv.x-.5)*max(1.,resolution.
   gl_FragColor=over(over(rear,middle),nearLayer);
 }`;
 
-function mountSky(hero,isStatic){
+function mountSky(hero,isStatic,isUsable=()=>true){
     const canvas=document.createElement('canvas');canvas.className='sky-clouds';canvas.setAttribute('aria-hidden','true');hero.prepend(canvas);
     const motion=matchMedia('(prefers-reduced-motion: reduce)');let gl=null,program=null,buffer=null,frame=0,timer=0,disposed=false,px=0,py=0,tx=0,ty=0;
-    let resolution,position,detail,parallax,observer=null;const shaders=[];
+    let resolution,position,detail,parallax,observer=null;const shaders=[],bootDeadline=performance.now()+22000;
     const pause=()=>isStatic()||motion.matches||document.hidden;
     function shader(type,source){const s=gl.createShader(type);shaders.push(s);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error('sky shader unavailable');return s;}
     function release(){if(!gl)return;try{if(buffer)gl.deleteBuffer(buffer);if(program)gl.deleteProgram(program);for(const s of shaders)gl.deleteShader(s);gl.getExtension('WEBGL_lose_context')?.loseContext();}catch{}gl=null;}
@@ -54,6 +54,9 @@ function mountSky(hero,isStatic){
     function visibility(){if(document.hidden&&frame){cancelAnimationFrame(frame);frame=0;}else schedule();}
     function init(){
         timer=0;if(disposed)return;
+        // The decorative GPU work must never contend with layout/cache bootstrap,
+        // even when the first cold Chromium launch is an outlier.
+        if(!isUsable()){if(performance.now()<bootDeadline)timer=setTimeout(init,200);return;}
         try{gl=canvas.getContext('webgl',{alpha:true,premultipliedAlpha:false,antialias:false,depth:false,stencil:false,preserveDrawingBuffer:false,powerPreference:'low-power'});if(!gl)throw Error('GPU unavailable');
             program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,skyVertex));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,skyFragment));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error('sky link failed');
             buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);position=gl.getAttribLocation(program,'position');resolution=gl.getUniformLocation(program,'resolution');parallax=gl.getUniformLocation(program,'parallax');detail=gl.getUniformLocation(program,'detail');
