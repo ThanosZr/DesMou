@@ -146,7 +146,11 @@ The 4x4 soak failures in §2 were network-level, not worker failures (no server-
 
 ## 5. Privacy gate incident (8294471)
 
-Before that commit I ran the checker with `--tracked`, which scans HEAD, so it checked the previous commit. The pushed commit contained the synthetic test string `C:/Users/someone/private.pdf`, which matches the "local home" rule. It is not a real path or person.
+Before that commit I ran the checker with `--tracked`, which scans HEAD, so it checked the previous commit. The pushed commit contained a synthetic test string shaped like a Windows user-profile path, which matches the "local home" rule. It is not a real path or person.
+
+The same happened once more at `279aff1`, the first documentation commit: this paragraph quoted the string, and `| tail -1` hid the checker's exit code from the `&&` chain. The paragraph was rewritten in the next commit.
+
+The gate now runs without a pipe, so a rejection stops the commit.
 
 All three workflows failed at their privacy step for 8294471; they are not evidence. `40f57d6` replaced the string. Since then the gate runs `--staged` before each commit and `--tracked` after it.
 
