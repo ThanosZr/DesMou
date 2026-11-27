@@ -2,6 +2,7 @@
 import json
 import platform
 import tempfile
+from pathlib import Path
 
 from desmou.sync import PublicCache, SOURCES, git_hash
 from tools.browser_e2e import running_server
@@ -32,6 +33,7 @@ def seed(root):
 def main():
     from playwright.sync_api import sync_playwright
     with tempfile.TemporaryDirectory(prefix='desmou-portable-e2e-') as root, sync_playwright() as pw:
+        root = Path(root).resolve(strict=True)  # canonicalize trusted OS temporary directory
         refs = seed(root)
         browser = pw.chromium.launch(headless=True, chromium_sandbox=True)
         try:
