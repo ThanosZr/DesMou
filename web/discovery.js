@@ -88,7 +88,7 @@ function discoveryRender(){
     const sections=new Map();
     for(const row of rows){if(!sections.has(row.kind)){const section=node('section');section.className='discovery-group';section.append(node('h3',labels[row.kind]));sections.set(row.kind,section);target.append(section);}const b=button('',()=>{
         const route=Discovery.resolve(data,row);if(!route){discoveryRender();return;}
-        $('discovery-dialog').close();if(route.kind==='help'){workspaceOpen('help');$('guide-'+route.section)?.focus();}else if(route.kind==='document'){dockOpen('document',route.ref);}else{dockOpen('course',route.ref,route);if(route.artifact)[...document.querySelectorAll('[data-artifact]')].find(e=>e.dataset.artifact===route.artifact)?.focus();}
+        $('discovery-dialog').close();if(route.kind==='help'){workspaceOpen('help');$('guide-'+route.section)?.focus();}else if(route.kind==='document'){dockOpen('document',route.ref);}else{dockOpen('course',route.ref,route);if(route.artifact)dockQueryAll('[data-artifact]').find(e=>e.dataset.artifact===route.artifact)?.focus();}
     });b.className='discovery-result';b.dataset.kind=row.kind;b.append(node('strong',row.title),node('span',[row.detail,row.source,matches[row.match]].filter(Boolean).join(' · ')));sections.get(row.kind).append(b);}
 }
 function helpPanel(panel){

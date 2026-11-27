@@ -1,101 +1,166 @@
-"""Actual Chromium pop-up lifecycle with real backend; no OS focus claim."""
+"""Cross-platform Chromium acceptance of the v4 placement model and D064 aux windows.
+
+Headless (popups are pages; no OS window identity, focus or multi-monitor claim): runs on
+Linux, Windows and macOS. Covers the separate-window path through the visible controls
+(⧉, ▾ menu, ⇲), moving views between the main window and a separate window, in-app
+floating windows with edge resize, maximize and Escape, the bottom area, reset of all
+positions, saved layouts with a separate window restored as an explicit reopen action,
+popup denial fallback and no credential in the auxiliary page. Real OS windows, drag-out
+and X11 identity are tools/aux_windows_e2e.py (headed Linux).
+"""
 import json
 import platform
 import tempfile
+import time
 from pathlib import Path
+from urllib.parse import urlsplit
+
 from tools.browser_e2e import running_server
-from tools.pdf_portable_e2e import seed
 from tools.docking_e2e import wait_state
+from tools.synthetic_cache import offline_public_sources, seed
 
 
 def main():
-    from playwright.sync_api import sync_playwright, expect
-    with tempfile.TemporaryDirectory(prefix='desmou-window-e2e-') as directory, sync_playwright() as pw:
-        root=Path(directory).resolve(strict=True); refs=seed(root)
-        browser=pw.chromium.launch(headless=True)
+    from playwright.sync_api import expect, sync_playwright
+    out = {}
+    with tempfile.TemporaryDirectory(prefix='desmou-window-e2e-') as directory, sync_playwright() as pw, offline_public_sources():
+        root = Path(directory).resolve(strict=True)
+        refs = seed(root)
+        browser = pw.chromium.launch(headless=True)
         try:
-            with running_server(root) as server:
-                context=browser.new_context()
-                page=context.new_page();page.set_default_timeout(40000)
-                errors=[]
-                context.on('page',lambda child: child.on('pageerror',lambda _: errors.append(True)))
-                page.on('pageerror',lambda _: errors.append(True))
-                foreign=[]
-                from urllib.parse import urlsplit
-                origin=urlsplit(server.origin)
+            errors, foreign = [], []
+
+            def session_page(server):
+                context = browser.new_context(viewport={'width': 1400, 'height': 900}, service_workers='block')
+                origin = urlsplit(server.origin)
+
                 def inspect(request):
-                    target=urlsplit(request.url.removeprefix('blob:'))
-                    if (target.scheme,target.netloc)!=(origin.scheme,origin.netloc): foreign.append(True)
-                context.on('request',inspect)
-                page.goto(server.origin+'/#'+server.secret+':en')
+                    target = urlsplit(request.url.removeprefix('blob:'))
+                    if (target.scheme, target.netloc) != (origin.scheme, origin.netloc):
+                        foreign.append(True)
+                context.on('page', lambda p: p.on('pageerror', lambda e: errors.append(str(e))))
+                context.on('request', inspect)
+                page = context.new_page()
+                page.on('pageerror', lambda e: errors.append(str(e)))
+                page.set_default_timeout(40000)
+                page.goto(server.origin + '/#' + server.secret + ':en')
                 expect(page.locator('#state')).to_have_text('Local cache loaded')
-                assert page.evaluate('()=>window.open!==workspaceOpen')
-                index=page.evaluate('(path)=>data.courses.findIndex(c=>c.id===data.artifacts.find(a=>a.path===path).course_id)',refs[0]['path'])
-                page.locator('#courses button').nth(index).click()
-                course=page.locator('#left .panel').get_attribute('data-panel-view')
-                page.locator('#left p').filter(has_text='alpha.pdf').get_by_role('button',name='Preview PDF').click()
-                expect(page.locator('#left .panel')).to_have_attribute('data-pdf-ready','1:100',timeout=40000)
-                document=page.locator('#left .panel').get_attribute('data-panel-view')
-                with page.expect_popup() as popup:
-                    page.locator('#left [data-dock-action="detach"]').click()
-                pdf=popup.value; pdf.set_default_timeout(40000)
-                expect(pdf.locator('#left .panel')).to_have_attribute('data-panel-view',document)
-                expect(pdf.locator('#left .panel')).to_have_attribute('data-pdf-ready','1:100',timeout=40000)
-                expect(page.locator('#left .panel')).to_have_attribute('data-panel-view',course)
-                with page.expect_popup() as popup:
-                    page.locator('#left [data-dock-action="detach"]').click()
-                child=popup.value; child.set_default_timeout(40000)
-                expect(child.locator('#left .panel')).to_have_attribute('data-panel-view',course)
-                expect(child.locator('#left .panel h2').first).not_to_have_text('Unknown')
-                assert pdf.evaluate('()=>location.hash')=='' and child.evaluate('()=>location.hash')==''
-                page.locator('#window-menu summary').click()
-                expect(page.locator('#window-list [data-window-view="'+document+'"]')).to_contain_text('Separate window')
-                expect(page.locator('#window-list [data-window-view="'+course+'"]')).to_contain_text('Separate window')
-                # Wrong source/nonce must not alter the main registry or document state.
-                page.evaluate('''id=>{const r=windowRecords.get(id);window.postMessage({channel:'desmou-window',type:'state',nonce:r.nonce,view:{id,page:99,zoom:999},geometry:{}},location.origin)}''',document)
-                pdf.evaluate('''id=>window.opener.postMessage({channel:'desmou-window',type:'state',nonce:'0'.repeat(32),view:{id,page:99,zoom:999},geometry:{}},location.origin)''',document)
-                page.wait_for_timeout(150)
-                assert page.evaluate('(id)=>dockTabs().find(t=>t.id===id).page===1&&dockTabs().find(t=>t.id===id).zoom===100',document)
-                pdf.locator('[data-pdf="next"]').click()
-                expect(pdf.locator('#left .panel')).to_have_attribute('data-pdf-ready','2:100',timeout=40000)
-                pdf.locator('[data-pdf="in"]').click()
-                expect(pdf.locator('#left .panel')).to_have_attribute('data-pdf-ready','2:125',timeout=40000)
-                wait_state(page, '()=>dockTabs().some(t=>t.id==='+json.dumps(document)+'&&t.page===2&&t.zoom===125)')
-                wait_state(page, '()=>!dockDirty&&!dockWriting')
-                saved=page.evaluate("api('/api/layout')")
-                assert saved['current']['schema_version']==3 and len(saved['current']['floating'])==2
-                assert page.evaluate('()=>groups.flatMap(g=>g.tabs).filter(t=>t.detached).length')==2
-                pdf.locator('#exit').click()
-                expect(page.locator('#left .panel')).to_have_attribute('data-panel-view',document)
-                expect(page.locator('#left .panel')).to_have_attribute('data-pdf-ready','2:125',timeout=40000)
-                child.close()
-                wait_state(page, '()=>windowRecords.size===0')
-                wait_state(page, '()=>!dockDirty&&!dockWriting')
-                assert page.evaluate('()=>dockTabs().every(t=>!t.detached)')
-                page.locator('#window-menu summary').click()
-                # Popup denied: no ownership change, no loss of view.
-                page.evaluate("()=>{window.open=()=>null}")
-                page.locator('#left [data-dock-action="detach"]').click()
-                assert page.evaluate('()=>windowRecords.size===0')
-                assert page.evaluate('(id)=>dockTabs().some(t=>t.id===id)',document)
-                assert not errors, 'window lifecycle JavaScript error'
-                assert not foreign, 'unexpected external browser request'
-                context.close()
-            # Saved floating placements recover as docked tabs on a new session.
-            from desmou.api.layout import LayoutAPI
-            service=LayoutAPI(root); current=service.read()
-            service.write({'id':'current-layout','expected':current['revision'],'value':saved['current']})
+                return context, page
+
             with running_server(root) as server:
-                context=browser.new_context();page=context.new_page()
-                page.goto(server.origin+'/#'+server.secret+':en')
-                expect(page.locator('#state')).to_have_text('Local cache loaded')
-                assert page.evaluate('()=>windowHints.size===2&&windowRecords.size===0')
-                assert page.evaluate('(id)=>dockTabs().some(t=>t.id===id&&t.page===2&&t.zoom===125)',document)
+                context, page = session_page(server)
+                assert page.evaluate('()=>window.open!==workspaceOpen')
+                index = page.evaluate('(p)=>data.courses.findIndex(c=>c.id===data.artifacts.find(a=>a.path===p).course_id)', refs[0]['path'])
+                page.locator('#courses button').nth(index).click()
+                course = page.locator('#left .panel').get_attribute('data-panel-view')
+                page.locator('#left select[aria-label="Year"]').select_option(index=1)
+                year = page.locator('#left select[aria-label="Year"]').input_value()
+                page.locator('#left p').filter(has_text='alpha.pdf').get_by_role('button', name='Preview PDF').click()
+                expect(page.locator('#left .panel')).to_have_attribute('data-pdf-ready', '1:100', timeout=40000)
+                doc = page.locator('#left .panel').get_attribute('data-panel-view')
+                page.evaluate('id=>{dockMounts.get(id).panel.__desmouNode="same"}', doc)
+
+                # Separate window via ⧉: the same mounted view moves into /aux.html.
+                start = time.perf_counter()
+                with page.expect_popup() as popup:
+                    page.locator('#left [data-dock-action="detach"]').click()
+                aux = popup.value
+                expect(aux.locator(f'.panel[data-panel-view="{doc}"]')).to_have_attribute('data-pdf-ready', '1:100')
+                out['detach_to_attached_ms'] = round((time.perf_counter() - start) * 1000, 2)
+                assert page.evaluate('id=>dockMounts.get(id).panel.__desmouNode', doc) == 'same'
+                state = aux.evaluate('[location.pathname,location.search,location.hash,sessionStorage.length,localStorage.length,document.cookie]')
+                assert state == ['/aux.html', '', '', 0, 0, ''], state
+                assert server.secret not in aux.content()
+                page.locator('#window-menu summary').click()
+                expect(page.locator(f'#window-list [data-window-view="{doc}"]')).to_contain_text('Separate window')
+                page.locator('#window-menu summary').click()  # close the registry popover
+                aux.locator('[data-pdf="next"]').click()
+                expect(aux.locator('.panel')).to_have_attribute('data-pdf-ready', '2:100', timeout=40000)
+                aux.locator('[data-pdf="in"]').click()
+                expect(aux.locator('.panel')).to_have_attribute('data-pdf-ready', '2:125', timeout=40000)
+                group = page.evaluate('id=>dockGroupOf(id).id', doc)
+
+                # Placement menu: the course goes as a tab into the separate window.
+                page.locator(f'#left [data-dock-action="menu"][data-action-view="{course}"]').click()
+                page.locator(f'.dock-menu [data-place="tab:{group}"]').click()
+                expect(aux.locator('.dock-head [data-view]')).to_have_count(2)
+                assert aux.locator('select[aria-label="Year"]').input_value() == year
+                # ⇲ returns the PDF to its default position with page/zoom.
+                aux.locator(f'.dock-head [data-view="{doc}"]').click()
+                aux.locator('[data-dock-action="home"]').click()
+                expect(page.locator(f'#left .panel[data-panel-view="{doc}"]')).to_have_attribute('data-pdf-ready', '2:125', timeout=40000)
+                wait_state(page, '()=>!dockDirty&&!dockWriting')
+                saved = page.evaluate("api('/api/layout')")['current']
+                assert saved['schema_version'] == 4 and [g['place'] for g in saved['groups']][3:] == ['window'], saved['groups']
+                page.locator('#window-menu summary').click()
+                expect(page.locator('#window-list .window-group[data-window-group="' + group + '"]')).to_be_visible()
+                page.locator('#window-menu summary').click()
+                wait_state(page, '()=>!dockDirty&&!dockWriting')
+                persisted = page.evaluate("api('/api/layout')")['current']
+                assert persisted == page.evaluate('dockSnapshot()')
                 context.close()
-            print(json.dumps({'detached_browser':'passed','platform':platform.platform(),'browser':browser.version,
-                              'popup_count':2,'independent_view':True,'redock':True,'closed_window_recovery':True,
-                              'restart_docked_fallback':True,'popup_denial':True,'forged_messages_denied':True}))
-        finally: browser.close()
+
+            # Restart: the separate window restores as a visible, explicit reopen action.
+            with running_server(root) as server:
+                context, page = session_page(server)
+                assert page.evaluate('dockSnapshot()') == persisted
+                frame = page.locator(f'#floats [data-group="{group}"]')
+                expect(frame.locator('.frame-banner')).to_contain_text('Saved separate window')
+                expect(frame.locator(f'.panel[data-panel-view="{course}"]')).to_be_attached()
+                with page.expect_popup() as popup:
+                    frame.locator('[data-dock-action="reopen"]').click()
+                aux = popup.value
+                expect(aux.locator(f'.panel[data-panel-view="{course}"]')).to_be_attached()
+                assert aux.locator('select[aria-label="Year"]').input_value() == year
+                expect(frame).to_have_count(0)
+                aux.close()  # closing the window returns its views to their default position
+                expect(page.locator(f'#left [data-view="{course}"]')).to_have_count(1)
+                wait_state(page, '()=>auxHosts.size===0')
+
+                # Popup denied: visible docked fallback, no ownership change.
+                page.evaluate('()=>{window.__open=window.open;window.open=()=>null}')
+                page.locator(f'#left [data-view="{course}"]').click()
+                page.locator('#left [data-dock-action="detach"]').click()
+                expect(page.locator('#window-status')).to_have_text('Window unavailable; view retained in dock')
+                assert page.evaluate('id=>dockGroupOf(id).id', course) == 'left' and page.evaluate('auxHosts.size') == 0
+                page.evaluate('()=>{window.open=window.__open}')
+
+                # In-app window: ⇱, resize from an edge, ⛶ maximize, Escape, dock bottom.
+                page.locator(f'#left [data-dock-action="float"][data-action-view="{course}"]').click()
+                frame = page.locator('#floats .dock-float').first
+                expect(frame.locator(f'.panel[data-panel-view="{course}"]')).to_be_attached()
+                fid = frame.get_attribute('data-group')
+                before = page.evaluate('id=>({...dockGroup(id).geometry})', fid)
+                handle = frame.locator('.frame-se').bounding_box()
+                page.mouse.move(handle['x'] + 5, handle['y'] + 5)
+                page.mouse.down()
+                page.mouse.move(handle['x'] + 85, handle['y'] + 65, steps=6)
+                page.mouse.up()
+                after = page.evaluate('id=>({...dockGroup(id).geometry})', fid)
+                assert after['width'] == before['width'] + 80 and after['height'] == before['height'] + 60, (before, after)
+                frame.locator('[data-dock-action="max"]').click()
+                expect(frame).to_have_class('dock-group dock-float maximized')
+                page.keyboard.press('Escape')
+                expect(frame).not_to_have_class('dock-group dock-float maximized')
+                frame.locator('[data-dock-action="menu"]').click()
+                page.locator('.dock-menu [data-place="bottom"]').click()
+                expect(page.locator(f'#bottom .panel[data-panel-view="{course}"]')).to_be_attached()
+                expect(page.locator('#floats .dock-float')).to_have_count(0)
+                page.locator('#view-menu summary').click()
+                page.locator('#reset-positions').click()
+                expect(page.locator(f'#left [data-view="{course}"]')).to_have_count(1)
+                expect(page.locator('#bottom')).to_be_hidden()
+                assert not errors, errors
+                assert not foreign, 'non-local request'
+                context.close()
+            out.update({'aux_windows_headless': 'passed', 'platform': platform.platform(), 'browser': browser.version,
+                        'moved_not_copied': True, 'credential_in_aux': False, 'saved_window_reopen': True,
+                        'popup_denied_fallback': True, 'in_app_resize_max_escape_bottom_reset': True,
+                        'os_window_identity': 'not claimed (headless)'})
+        finally:
+            browser.close()
+    print(json.dumps(out))
 
 
-if __name__=='__main__': main()
+if __name__ == '__main__':
+    main()

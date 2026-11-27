@@ -73,7 +73,7 @@ def encode(kind, entity_id, value):
     ident(entity_id)
     p.require(kind in FIELDS)
     p.walk(value)
-    desktop_layout = kind == 'layout' and type(value) is dict and value.get('schema_version') in (2, 3)
+    desktop_layout = kind == 'layout' and type(value) is dict and value.get('schema_version') in (2, 3, 4)
     if desktop_layout:
         validate_docking(value)
     else:

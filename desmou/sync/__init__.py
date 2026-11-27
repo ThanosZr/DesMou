@@ -51,6 +51,10 @@ class PublicTransport:
     def __init__(self, timeout=5, attempts=3):
         self.timeout, self.attempts = timeout, attempts
         self.opener = build_opener(ProxyHandler({}), NoRedirect())
+        # Redacted failure category of the last failed attempt (no URL, header or body),
+        # reported by the explicit live read-only check; the UI shows a generic message.
+        self.failure = None
+        self.rate_limit_reset = None
 
     def _get(self, url, ctx, etag=None, limit=MAX_BYTES):
         # Callers construct URLs exclusively from the fixed source registry.
@@ -85,17 +89,25 @@ class PublicTransport:
                 exc.close()
                 if code == 304 and etag:
                     return None, etag
+                self.failure = f'http_{code}' + ('_rate_limited' if limited else '')
+                self.rate_limit_reset = int(reset) if limited and reset.isdigit() else None
                 if not limited and code not in (500, 502, 503, 504):
-                    raise Unavailable('public source unavailable') from None
+                    raise Unavailable(f'public source unavailable ({self.failure})') from None
                 if limited:
                     delay = max(delay, int(retry) if retry.isdigit() else 0, int(reset)-int(time.time()) if reset.isdigit() else 0)
                     if delay > 10:
-                        raise Unavailable('public rate limit; retry later') from None
-            except (URLError, TimeoutError, http.client.HTTPException, Unavailable):
-                pass
+                        raise Unavailable(f'public rate limit; retry later ({self.failure})') from None
+            except TimeoutError:
+                self.failure = 'timeout'
+            except URLError as exc:
+                self.failure = 'timeout' if isinstance(exc.reason, TimeoutError) else 'network_unreachable'
+            except http.client.HTTPException:
+                self.failure = 'http_protocol_error'
+            except Unavailable:
+                self.failure = 'incomplete_response'
             if attempt + 1 < self.attempts:
                 ctx.wait(delay)
-        raise Unavailable('public read exhausted')
+        raise Unavailable(f'public read exhausted ({self.failure})')
 
     def head(self, kind, ctx, etag=None):
         repo = SOURCES[kind][0]

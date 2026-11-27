@@ -62,3 +62,6 @@ The user explicitly switched to Work Mode with SOL / Extra High and no subagents
 
 ## Approved roadmap amendment — guided student UX (USER, 27/11/2026)
 Follow the current Git plan `DESMOU_UX_SEARCH_GUIDANCE.md` in addition to S004–S007. The user uploaded both bot ZIPs as indicative references to adapt to DesMou, not prebuilt modules. Prioritize unified typed search, contextual study/Docs/Tools guidance and the Git-first solution workflow. App-native Navigator and approved Forum/Discord are phased; optional semantic and external AI consultation must not block the MVP or transmit private context automatically. Do not skip the current T006 acceptance gates or automatically switch model/agent.
+
+## USER direction — SOL/Opus alternation per chat (27/11/2026)
+The user alternates SOL and Opus between chats; both follow the same Git-first rules, roadmap, privacy gate, exact-HEAD CI and acceptance gates. This supersedes "SOL-only" in rule 1 and the 27/11 SOL/Extra High direction as to model choice, and the "defer to Opus" wording of the R49 follow-up. Work stays without subagents unless authorized; no automatic model switch or background-execution claim. Each chat verifies live HEAD/tree/visibility/CI first and ends with a continuation prompt usable by either model.

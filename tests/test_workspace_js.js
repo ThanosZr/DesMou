@@ -1,25 +1,92 @@
 'use strict';
-// Synthetic DOM contract test, not browser or end-to-end acceptance.
+// Synthetic DOM contract test for the v4 placement model and the D064 aux-window
+// lifecycle. Not browser or end-to-end acceptance (see tools/aux_windows_e2e.py).
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
 const source=fs.readFileSync(path.join(__dirname,'../web/app.js'),'utf8');
 const nativeOpen=()=>null;
-const context=vm.createContext({open:nativeOpen,location:{hash:'#synthetic:el',pathname:'/'},history:{replaceState(){}},document:{getElementById:id=>id==='split'?{value:'50'}:null},console});
-vm.runInContext(fs.readFileSync(path.join(__dirname,'../web/docking.js'),'utf8'),context);
-vm.runInContext(fs.readFileSync(path.join(__dirname,'../web/windows.js'),'utf8'),context);
+const split={value:'50'};
+const context=vm.createContext({open:nativeOpen,location:{hash:'#synthetic:el',pathname:'/'},history:{replaceState(){}},
+  document:{getElementById:id=>id==='split'?split:null,documentElement:{style:{setProperty(){}}}},
+  console,crypto:globalThis.crypto,performance,setTimeout,clearTimeout,
+  screen:{availLeft:0,availTop:0,availWidth:1920,availHeight:1080},screenX:10,screenY:10,outerWidth:1200,outerHeight:900,innerWidth:1200,innerHeight:844});
+context.window=context;
+for(const file of ['docking.js','windows.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../web',file),'utf8'),context);
 vm.runInContext(source.slice(0,source.indexOf("document.addEventListener('keydown'")),context);
 const run=code=>vm.runInContext(code,context);
-assert.equal(context.open,nativeOpen,'workspace must not shadow browser window.open');
-assert.equal(run("norm('Συνθέσεις')"),'συνθεσεισ');
-assert.equal(run("tr('courses')"),'Μαθήματα');
-run("lang='en'");assert.equal(run("tr('courses')"),'Courses');
-run("render=()=>{};workspaceOpen('home');workspaceOpen('course','synthetic');workspaceOpen('course','synthetic');");
-assert.equal(run('groups[0].tabs.length'),3);
-assert.equal(run('groups[0].tabs[1].id!==groups[0].tabs[2].id'),true);
-run("groups[0].tabs[1].year='2026'");assert.equal(run('groups[0].tabs[2].year'),'');
-run("dockMove(groups[0].tabs[1].id,1)");assert.equal(run('groups[1].tabs.length'),1);
-assert.equal(run('groups[1].tabs[0].year'),'2026');
-assert.equal(run('dockSnapshot().groups[1].active===groups[1].tabs[0].id'),true);
-run("workspaceOpen('planner');dockToggle('planner');");assert.equal(run("dockTabs().find(t=>t.kind==='planner').visible"),false);
-run("dockToggle('planner')");assert.equal(run("dockTabs().find(t=>t.kind==='planner').visible"),true);
-assert.equal(run('dockSnapshot().views.length'),4);
-run("const testFloat=dockTabs().find(t=>t.kind==='course');testFloat.detached=true;windowHints.set(testFloat.id,{x:0,y:0,width:800,height:600});dockNormalize();");assert.equal(run("dockVisible(groups[1]).some(t=>t===testFloat)"),false);assert.equal(run("dockSnapshot().schema_version"),3);assert.equal(run("dockSnapshot().floating[0].id"),run("testFloat.id"));console.log('16 workspace JS contract assertions passed');
+let checks=0;const plain=v=>v===undefined?v:JSON.parse(JSON.stringify(v));const eq=(a,b,m)=>{assert.deepEqual(typeof a==="function"?a:plain(a),typeof b==="function"?b:plain(b),m);checks++;};
+eq(context.open,nativeOpen,'workspace must not shadow browser window.open');
+eq(run("norm('Συνθέσεις')"),'συνθεσεισ');
+eq(run("tr('courses')"),'Μαθήματα');
+run("lang='en'");eq(run("tr('courses')"),'Courses');
+run("render=()=>{};connected=true;workspaceOpen('home');workspaceOpen('course','synthetic');workspaceOpen('course','synthetic');");
+eq(run('groups.map(g=>g.id)'),['left','right','bottom'],'three docked areas are always groups 0-2');
+eq(run('groups[0].tabs.length'),3);
+eq(run('groups[0].tabs[1].id!==groups[0].tabs[2].id'),true);
+run("groups[0].tabs[1].year='2026'");eq(run('groups[0].tabs[2].year'),'');
+run("dockMove(groups[0].tabs[1].id,1)");eq(run('groups[1].tabs.length'),1);
+eq(run('groups[1].tabs[0].year'),'2026');
+eq(run('dockSnapshot().groups[1].active===groups[1].tabs[0].id'),true);
+run("workspaceOpen('planner');dockToggle('planner');");eq(run("dockTabs().find(t=>t.kind==='planner').visible"),false);
+run("dockToggle('planner')");eq(run("dockTabs().find(t=>t.kind==='planner').visible"),true);
+const snap=run('dockSnapshot()');
+eq(snap.schema_version,4);eq(snap.views.length,4);eq(snap.groups.map(g=>g.id),['left','right','bottom']);
+eq(snap.views.every(v=>v.anchor==='left'),true,'new views return to where they open');
+eq(snap.bottom,35);
+// Placements: bottom, default, side, anchor, tab with, in-app float and reset of all positions.
+run("var c1=groups[0].tabs.find(t=>t.kind==='course'),c2=groups[1].tabs[0];dockPlace(c1.id,'bottom')");
+eq(run("dockGroupOf(c1.id).id"),'bottom');
+run("dockPlace(c1.id,'anchor')");eq(run('c1.anchor'),'bottom');
+run("dockPlace(c1.id,'left')");run("dockPlace(c1.id,'default')");eq(run("dockGroupOf(c1.id).id"),'bottom','default position follows the anchor');
+run("dockPlace(c2.id,'side')");eq(run("dockGroupOf(c2.id).id"),'left');
+run("dockPlace(c2.id,'tab',{group:'bottom',before:c1.id})");eq(run("groups[2].tabs.map(t=>t.id)"),run("[c2.id,c1.id]"));
+run("dockPlace(c2.id,'float',{x:100,y:90,width:500,height:300})");
+eq(run("dockGroupOf(c2.id).place"),'float');eq(run("dockGroupOf(c2.id).geometry"),{x:100,y:90,width:500,height:300});
+run("dockPlace(c2.id,'float',{x:5000,y:-50,width:20,height:20})");
+const moved=run("dockGroupOf(c2.id).geometry");eq(moved.width>=260&&moved.height>=180&&moved.x+moved.width<=1200&&moved.y>=0,true,'float clamps to the viewport');
+eq(run("groups.filter(g=>g.place==='float').length"),1,'moving a lone floating view moves its frame');
+run("maximized=dockGroupOf(c2.id).id;dockFocus=c2.id");eq(run('dockSnapshot().maximized'),run('dockGroupOf(c2.id).id'));
+run("dockResetPositions()");
+eq(run("groups.length"),3,'reset of positions removes in-app windows');
+eq(run("[dockGroupOf(c1.id).id,dockGroupOf(c2.id).id,maximized]"),['bottom','left',null]);
+// Migration v2/v3 -> v4 and exact restore round trip, including a saved separate window.
+const legacy={schema_version:3,name:'Legacy',split:60,maximized:1,active_view:'c',sidebar_visible:false,
+  views:[{id:'h',kind:'home',ref:null,visible:true,year:'',period:'',page:1,zoom:100},{id:'c',kind:'course',ref:'x:1',visible:true,year:'2026',period:'',page:1,zoom:100}],
+  groups:[{tabs:['h'],active:'h'},{tabs:['c'],active:'c'}],floating:[{id:'c',x:-900,y:20,width:800,height:600}]};
+const migrated=run('dockMigrate')(legacy);
+eq([migrated.schema_version,migrated.bottom,migrated.maximized,migrated.groups[2].tabs],[4,35,'right',[]]);
+eq(migrated.views.map(v=>v.anchor),['left','left']);
+run('dockRestore')(legacy);eq(run("windowHints.get('c')"),{x:-900,y:20,width:800,height:600},'v3 hints stay runtime hints');
+const v4=JSON.parse(JSON.stringify(snap));
+v4.views.push({id:'w1',kind:'course',ref:'x:2',visible:true,year:'',period:'',page:1,zoom:100,anchor:'right'});
+v4.groups.push({id:'window-7',place:'window',tabs:['w1'],active:'w1',geometry:{x:-1500,y:30,width:1000,height:700}});
+run('dockRestore')(v4);
+eq(run('dockSnapshot()'),v4,'restore -> snapshot is lossless for v4');
+eq(run("windowsState(dockGroup('window-7'))"),'pending','a saved window restores as an explicit reopen action');
+// Separate windows: popup denied keeps the view docked; an opened window carries no credential.
+run("session='SECRET-SESSION'");
+const homeId=run("dockTabs().find(t=>t.kind==='home').id");
+eq(run(`windowsOpenView(dockTabs().find(t=>t.id==='${homeId}'))`),false);
+eq(run(`dockGroupOf('${homeId}').id`),'left','denied popup leaves the view in place');
+const opened=[];
+const listeners={};
+const fakeDoc={title:'',documentElement:{lang:''},root:null,addEventListener(){},getElementById(id){return id==='aux-root'?this.root:null},createElement(){return {className:'',dataset:{}}}};
+fakeDoc.root={replaceChildren(x){this.child=x}};
+const fakeWin={document:fakeDoc,closed:false,screenX:300,screenY:200,outerWidth:1000,outerHeight:756,innerWidth:1000,innerHeight:700,
+  addEventListener(type,fn){listeners[type]=fn},close(){this.closed=true},focus(){},moveTo(){},resizeTo(){},screen:context.screen};
+context.open=(url,name,features)=>{opened.push([url,name,features]);return fakeWin};
+run(`windowsOpenView(dockTabs().find(t=>t.id==='${homeId}'),{x:300,y:200})`);
+eq(opened.length,1);eq(opened[0][0],'/aux.html','fixed aux page');
+eq(opened.flat().join(' ').includes('SECRET'),false,'no credential in URL, name or features');
+eq(/^popup=yes,width=\d+,height=\d+,left=300,top=200$/.test(opened[0][2]),true,opened[0][2]);
+const wgroup=run(`dockGroupOf('${homeId}').id`);eq(run(`windowsState(dockGroup('${wgroup}'))`),'opening');
+run('desmouAuxReady')(fakeWin);eq(run(`windowsState(dockGroup('${wgroup}'))`),'open');
+eq(run(`windowsGeometry(dockGroup('${wgroup}'))`),{x:300,y:200,width:1000,height:756});
+run('desmouAuxReady')({close(){this.closed=true}});// unknown window is ignored/closed, nothing changes
+eq(run(`dockGroupOf('${homeId}').id`),wgroup);
+listeners.pagehide();// user closes the OS window: views return to their default position
+eq(run(`dockGroupOf('${homeId}').id`),'left');eq(run(`dockGroup('${wgroup}')`),undefined);
+eq(run('auxHosts.size'),0);
+// Clamping: saved geometry on an unplugged monitor returns to the current screen.
+eq(run("windowsClamp({x:-3000,y:5000,width:9000,height:400})"),{x:0,y:680,width:1920,height:400});
+eq(run("windowsClamp({x:-1500,y:40,width:800,height:600},{availLeft:-1920,availTop:0,availWidth:1920,availHeight:1080})"),{x:-1500,y:40,width:800,height:600});
+console.log(checks+' workspace JS contract assertions passed');

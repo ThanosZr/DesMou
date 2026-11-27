@@ -34,3 +34,6 @@ Read [project instructions](docs/DESMOU_PROJECT_INSTRUCTIONS.md), [roadmap](docs
 
 ## Optional PDF preview (T006 candidate)
 Linux: install `python -m pip install '.[pdf]'` and system libseccomp. Windows/macOS: from a trusted source checkout, explicitly run `python -m pip install ".[pdf]"` and `python -m tools.install_pdf_wasm`. The installer verifies pinned binary bytes and retrieves pinned licence notices; the app never automatically fetches a renderer. Missing or altered WASM or missing runtime fails closed; no unsandboxed fallback. Portable backend acceptance is pending CI. Do not distribute the binary until licence and packaging review.
+
+## Windows and layouts (T006-A iteration 04 candidate)
+Every panel has ⠿ (drag; Enter opens the placement menu), ⇱/⇲ (in-app window ↔ default position), ⧉ (separate window), ⛶ (maximize, Esc restores) and ▾ (dock left/right/bottom, second screen, tab with, side by side, close). Dragging a tab outside the DesMou window opens a separate OS window that belongs to the same session (no new browser profile or login); closing it returns its views. View → "↺ All to default positions" resets placement; saved layouts keep window placement. The earlier separate-browser window host is only enabled with `DESMOU_NATIVE_WINDOWS=1`. Physical multi-monitor acceptance is pending: see `docs/DESMOU_R49_MANUAL_TEST_SCRIPT.md`.

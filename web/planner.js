@@ -41,7 +41,7 @@ function plannerCourseOptions(p,selected=false){
 }
 function plannerForm(p,key,initial){if(!p.forms.has(key)){p.forms.set(key,{...initial});p.baselines.set(key,JSON.stringify(initial));}return p.forms.get(key);}
 function plannerHasUnsaved(t){const p=t.planner;return !!p&&(p.pending||[...p.forms].some(([k,v])=>!['choices','favoriteFilter'].includes(k)&&p.baselines.get(k)!==JSON.stringify(v)));}
-function plannerMayClose(t){return !plannerHasUnsaved(t)||confirm(lang==='el'?'Υπάρχουν μη αποθηκευμένες αλλαγές ή ενεργή εργασία. Κλείσιμο;':'Unsaved changes or an active operation. Close?');}
+function plannerMayClose(t){return !plannerHasUnsaved(t)||windowsWindowOf(t).confirm(lang==='el'?'Υπάρχουν μη αποθηκευμένες αλλαγές ή ενεργή εργασία. Κλείσιμο;':'Unsaved changes or an active operation. Close?');}
 function plannerSelect(p,kind,id){
     if(!id||!data?.snapshot)return;
     const old=plannerRecords(p,kind).find(r=>r.entity_id===id);

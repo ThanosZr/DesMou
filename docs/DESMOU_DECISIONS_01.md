@@ -107,3 +107,12 @@ USER: from now on use SOL at Extra High thinking effort for all DesMou developme
 
 ## User-approved UX/discovery roadmap adaptation (27/11/2026)
 Record S007 extension in DESMOU_UX_SEARCH_GUIDANCE.md (R50–R55): user-owned bot ZIPs are inspiration/reference for selective audited adaptation; Git-first shared solution workflow remains central. One coherent scoped discovery service and typed deep links, contextual study/editor/tool help, app-native Navigator and authorized community adapters. Optional semantic/external AI consultation is future expansion, no mandatory provider account or model. Preserve S004–S007 and existing acceptance gates; this amendment is documentation only.
+
+## T006-A iteration 04 · 27/11/2026
+| ID | Status | Decision |
+|---|---|---|
+| D064 | IMPLEMENTED CANDIDATE | Separate OS windows are same-origin auxiliary documents (`/aux.html`, no credential) opened by `window.open` from a user gesture; the main realm moves view DOM into them (`adoptNode`). One realm/engine/process tree, unsaved work preserved by construction, no child claim protocol or polling. Linux spike and headed Xvfb E2E: distinct X11 window, no location bar, no extra process. Separate-Chromium NativeApp kept behind `DESMOU_NATIVE_WINDOWS=1`; `#popout` child realm removed; no `--window-position/--window-size` on the main process. Physical/Windows/macOS gates OPEN. PCL used as pattern only (PolyForm Noncommercial); no code copied. |
+| D065 | USER | SOL and Opus alternate per chat under identical rules (supersedes SOL-only and defer-to-Opus wording). |
+| D066 | IMPLEMENTED CANDIDATE | Layout schema v4 extends v2/v3 (areas left/right/bottom as groups 0–2, extra float/window groups, per-view anchor, bottom size, group-id maximize); client and Python migrate v2/v3; saved separate windows restore as explicit reopen frames. |
+| D067 | IMPLEMENTED CANDIDATE | Browser UI acceptance uses a seeded synthetic snapshot and a controlled offline transport; the live accountless read is a separate informational step that prints a redacted reason and never counts as a pass when unavailable. |
+| D068 | PROPOSED | R56 Forum window + downloads Inbox (T011/T007). |

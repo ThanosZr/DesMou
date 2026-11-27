@@ -1,0 +1,33 @@
+# R49 / R41 manual desktop acceptance — Windows and macOS, two monitors
+
+Status: all cases **OPEN** until a person runs them on real hardware and records results. Automated Xvfb/headless evidence does not replace these. Use synthetic or authorized material only; do not record private notes, paths or account data in results.
+
+## Setup (record in the result table)
+
+1. Machine, OS version and build, CPU architecture (macOS: Intel or Apple silicon), browser and version (`chrome://version`), DesMou branch `lab-desmou-0.6.0-shell` and **exact commit** (`git rev-parse HEAD`).
+2. Two physical monitors: resolution and scaling of each (e.g. 2560×1440 @125 % and 1920×1080 @100 %), arrangement (secondary **left of** primary to get negative coordinates; repeat once with it **above**).
+3. Fresh start: `python run.py` (default single-realm windows). Optional comparison: `DESMOU_NATIVE_WINDOWS=1 python run.py` (legacy host, flagged).
+4. Load the local cache (or Refresh public sources if online), open a course with a PDF (synthetic fixture from `tools/synthetic_cache.py` or an authorized file).
+
+## Cases
+
+| # | Action | Expected | Result / notes |
+|---|---|---|---|
+| M1 | Drag the PDF tab (or ⠿) outside the DesMou window and release on the desktop | A new OS window titled "DesMou — Document · …" appears at the release point; no tab strip, no address bar; the main window keeps working | |
+| M2 | Move that window to the second monitor, resize it, maximize with ⛶, restore | Moves/resizes freely; ⛶ fills the monitor's work area and restores | |
+| M3 | Drag a tab from the second-monitor window back onto the **left edge** of the main window | Dashed zones and a highlight show while dragging; the view docks left with the same page/zoom | |
+| M4 | Open two separate windows (⧉ and ▾ → Separate window); drag a tab from one onto the other's title bar | View becomes a tab there; the emptied window closes | |
+| M5 | Start a drag outside the window, press **Esc** before releasing | Nothing moves; no window opens | |
+| M6 | Close a separate window with the OS close button | Its views return to their default positions; filters and page/zoom kept | |
+| M7 | Planner → Notes: type text, do **not** save; move the planner to a separate window; type more; ⇲ back | Text intact everywhere; "unsaved" protection still prompts on close/exit | |
+| M8 | Second window on the left monitor (negative x). Save a layout preset. Exit DesMou and restart | Restart shows a dashed "Saved separate window" frame; ↗ reopens it on the same monitor (or clamped onto the current one if not permitted) | |
+| M9 | Unplug or disable the second monitor while a window is on it; then reopen a saved window | No window is lost off-screen; it is clamped onto an available display | |
+| M10 | Different DPI: move a window between 100 % and 125–150 % monitors | Text/PDF stays sharp after the move; hit-testing of drop zones still matches the pointer | |
+| M11 | Focus: Windows / open views menu → click a view in another window | That window comes to the front (record if the OS refuses focus stealing) | |
+| M12 | ▾ → Second screen (first without, then with "window management" permission if the browser offers it) | Without permission: opens beside the app with a hint; with permission: opens on the other monitor | |
+| M13 | Ctrl/⌘+K in a separate window | Search opens in the main window | |
+| M14 | Start a PDF render, immediately close its view in a separate window | No orphan `pdf_worker`/`pdf_wasm_worker` process remains (Task Manager / Activity Monitor) | |
+| M15 | Exit DesMou from the main window with separate windows open | All DesMou windows close; no browser process of the DesMou profile remains | |
+| M16 | Popup blocking: if the browser blocks a window (e.g. drag held > 5 s) | Message "Window unavailable; view retained in dock"; the view stays where it was | |
+
+Record: pass/fail, timings if visible, screenshots without personal data, and any OS-specific limitation (e.g. macOS full-screen Spaces, Windows Snap). Report results in `DESMOU_T006_ACCEPTANCE_CHECKLIST.md` with the exact commit; do not mark R49 physical gates PASS without them.

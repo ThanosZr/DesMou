@@ -1,4 +1,8 @@
-"""Developer-only live source + Chromium A2 test; no production data persisted."""
+"""Developer-only Chromium A2/A3 UI acceptance on a seeded synthetic snapshot, fully offline.
+
+The live accountless public read is a separate check (tools/live_sync.py); a GitHub API
+outage or rate limit must not mask UI regressions, and UI acceptance must not need it.
+"""
 import json
 import tempfile
 import threading
@@ -47,11 +51,12 @@ def run_session(browser, server, first):
         page.goto(server.origin + '/#' + server.secret + ':en')
         expect(page.locator('#sync')).to_be_enabled()
         startup_ms = (time.perf_counter() - start) * 1000
+        expect(page.locator('#state')).to_have_text('Local cache loaded')
         if first:
+            # Explicit refresh with the public source unreachable: the validated snapshot
+            # stays and the UI says so (controlled offline transport, no socket opened).
             page.locator('#sync').click()
-            expect(page.locator('#state')).to_have_text('Local cache loaded', timeout=90000)
-        else:
-            expect(page.locator('#state')).to_have_text('Local cache loaded')
+            expect(page.locator('#state')).to_have_text('Last validated snapshot (offline fallback)')
         expect(page.locator('#sync')).to_be_enabled()
         evidence = page.evaluate('''() => {
             const e = data.exams.find(x => x.exam_id && x.course_id && x.date &&
@@ -114,8 +119,10 @@ def run_session(browser, server, first):
 def main():
     from playwright.sync_api import sync_playwright
     from tools.docking_e2e import run_docking
-    from tools.pdf_e2e import run_pdf, seed_pdf
-    with tempfile.TemporaryDirectory(prefix='desmou-e2e-') as root, sync_playwright() as playwright:
+    from tools.pdf_e2e import run_pdf
+    from tools.synthetic_cache import offline_public_sources, seed
+    with tempfile.TemporaryDirectory(prefix='desmou-e2e-') as root, sync_playwright() as playwright, offline_public_sources() as offline:
+        refs = seed(root)
         start = time.perf_counter()
         browser = playwright.chromium.launch(headless=True)
         launch_ms = (time.perf_counter() - start) * 1000
@@ -124,14 +131,16 @@ def main():
                 first = run_session(browser, server, True)
             with running_server(root) as server:
                 second = run_session(browser, server, False)
-            print(json.dumps({'a2_live_browser': 'passed', 'first': first, 'restart': second, 'headless_launch_ms': round(launch_ms, 2)}))
+            require(offline.attempts_seen >= 1, 'explicit refresh did not reach the controlled transport')
+            print(json.dumps({'a2_browser': 'passed', 'source': 'synthetic seeded snapshot', 'network': 'controlled offline',
+                              'refresh_attempts_refused': offline.attempts_seen, 'first': first, 'restart': second,
+                              'headless_launch_ms': round(launch_ms, 2)}))
             with running_server(root) as server:
                 docking = run_docking(browser, server)
             layout = docking.pop('layout')  # never print private layout metadata
             with running_server(root) as server:
                 restart = run_docking(browser, server, layout)
             print(json.dumps({'a3_docking_browser': 'passed', 'restart': restart, **docking}))
-            refs = seed_pdf(root)
             with running_server(root) as server:
                 preview = run_pdf(browser, server, refs)
             layout = preview.pop('layout')

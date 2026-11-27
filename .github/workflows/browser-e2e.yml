@@ -6,6 +6,8 @@ on:
 permissions:
   contents: read
 jobs:
+  # UI acceptance runs on a seeded synthetic snapshot with a controlled offline transport;
+  # the live accountless read is the last, separate, informational step.
   live-browser:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -22,14 +24,14 @@ jobs:
         run: python tools/privacy_check.py --tracked
       - name: Install browser test dependencies
         run: |
-          python -m pip install playwright==1.51.0 pypdfium2==5.8.0 Pillow==12.3.0
+          python -m pip install playwright==1.51.0 pypdfium2==5.8.0 Pillow==12.3.0 psutil==7.0.0
           python -m playwright install --with-deps chromium
           sudo apt-get install -y --no-install-recommends x11-utils
       - name: Actual sandboxed raster tests
         run: python -m unittest discover -s tests -p test_pdf_preview.py -v
       - name: Raster process cancellation tests
         run: python -m unittest discover -s tests -p test_pdf_process.py -v
-      - name: Actual public-source and private planner browser acceptance
+      - name: Offline UI acceptance on seeded synthetic snapshot (planner, docking, PDF)
         run: python -m tools.browser_e2e
       - name: Authenticated raster cache acceptance
         run: python -m tools.raster_cache_e2e
@@ -37,9 +39,13 @@ jobs:
         run: python -m tools.pdf_stress
       - name: Actual app window startup benchmark
         run: xvfb-run -a python -m tools.startup_benchmark
-      - name: Native app-mode OS window lifecycle (Linux X11)
+      - name: Legacy separate-Chromium window host behind flag (Linux X11)
         run: xvfb-run -a python -m tools.native_window_smoke
       - name: Offline sky rendering and reduced-motion acceptance
         run: python -m tools.sky_e2e
-      - name: Detached window acceptance (prototype only; R49 native gate remains open)
+      - name: Placement v4 and aux windows (headless; OS identity not claimed)
         run: python -m tools.windows_e2e
+      - name: Single-realm aux OS windows, headed Linux X11 (D064; physical gates remain open)
+        run: xvfb-run -a -s "-screen 0 1920x1200x24" python -m tools.aux_windows_e2e
+      - name: Live accountless public read (informational; prints the unavailable reason)
+        run: python -m tools.live_sync --annotate-unavailable

@@ -1,0 +1,69 @@
+"""Deterministic synthetic public snapshot and a controlled offline transport.
+
+Browser UI acceptance must not depend on the live GitHub API (shared runner IPs are
+rate limited and the old failure reason was never printed). UI tests seed the real
+PublicCache with this synthetic snapshot through the production validation path and
+replace the public transport with one that refuses every request, so an explicit
+"Refresh public sources" deterministically exercises the offline-fallback UI. The live
+accountless read stays a separate check (tools/live_sync.py) that prints its reason.
+Synthetic data only: no upstream bytes, no personal data, no network.
+"""
+from contextlib import contextmanager
+from unittest.mock import patch
+
+from desmou.sync import SOURCES, PublicCache, PublicTransport, Unavailable, git_hash
+
+
+class _Context:
+    def checkpoint(self, progress=None):
+        pass
+
+    def commit(self, action):
+        action()
+
+
+FLOW = 'const RAW = `\n#A|Demo\n3.4.1234.6|Demo\n`;'
+ATLAS = ('period_id,source_year,date,time,course,source_title,semester,category,flow,note,source_id,source_page,'
+         'source_cell_id,source_date,source_time,date_status\n'
+         'winter,2027,18/01/2027,08:30,Demo,Demo,6,A,A,,demo,1,c1,,,inferred-year\n')
+
+
+def seed_catalogue(root):
+    """Publish the synthetic catalogue snapshot (flow, atlas, empty mplas tree)."""
+    ctx = _Context()
+    cache = PublicCache(root)
+    manifest = {kind: {'commit': 'a' * 40, 'tree': 'b' * 40, 'etag': None, 'entries': []} for kind in SOURCES}
+    for kind, value in [('flow', FLOW), ('atlas', ATLAS)]:
+        data = value.encode()
+        sha = git_hash(data)
+        cache.put(sha, data, ctx)
+        manifest[kind]['entries'] = [{'path': SOURCES[kind][1], 'type': 'blob', 'mode': '100644',
+                                      'sha': sha, 'size': len(data)}]
+    return cache.publish(cache.head()[0], manifest, ctx)
+
+
+def seed(root):
+    """Synthetic catalogue plus the pinned synthetic PDFs used by viewer tests."""
+    from tools.pdf_e2e import seed_pdf
+    seed_catalogue(root)
+    return seed_pdf(root)
+
+
+class OfflineTransport(PublicTransport):
+    """Refuses every public read, counting attempts; never opens a socket."""
+    attempts_seen = 0
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.failure = 'controlled_offline'
+
+    def _get(self, url, ctx, etag=None, limit=None):
+        type(self).attempts_seen += 1
+        raise Unavailable('controlled offline acceptance')
+
+
+@contextmanager
+def offline_public_sources():
+    OfflineTransport.attempts_seen = 0
+    with patch('desmou.sync.PublicTransport', OfflineTransport):
+        yield OfflineTransport

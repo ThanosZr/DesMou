@@ -18,3 +18,6 @@ Priority: T002 launcher and job runtime; T004 storage; T005 sync; T006 workspace
 
 ## T001 live reference
 Remote PCL main 7ec7a374109dd6c0d77e44e34c3a2ce77e4c546b; selected launcher, server, pool/workers, dock/winframe, codemap, test sharding and CI read. See DESMOU_T001_BASELINE.md for observed patterns and limitations. No source copied, no performance measurements.
+
+## Iteration 04 live reference (read-only)
+`ThanosZr/power-control-lab` main `5313b9029607985183dac39165202bdfae60177e`: `web/studio/dock.js` (pure group model with places main/left/right/bottom/float/screen, anchors, edge/centre/title drop zones, named layouts, second-screen window), `winframe.js` (8-direction resize, move by title, maximize by double click), `screen.js` (second-screen window that hands itself to the page; polls the opener every 250 ms). DesMou reimplemented the interaction pattern in its own code (layout v4, D064); no PCL source copied (PolyForm Noncommercial 1.0.0). Differences: DesMou persists layouts in its private revisioned store, validates them server-side, opens real OS windows by drag-out, and replaces the 250 ms hello polling with a one-shot ready call.

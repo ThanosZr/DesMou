@@ -1,12 +1,25 @@
-"""Private desktop layout v2; pure validation, no I/O or document execution."""
+"""Private desktop layout v2-v4; pure validation, no I/O or document execution.
+
+v4 (T006-A iteration 04, R41/R49) extends the same schema rather than adding a second
+system: three docked areas (left, right, bottom) are always groups 0-2; extra tab
+groups are in-app floating windows ("float", CSS pixels of the main viewport) or
+separate OS windows hosted by the main realm ("window", screen pixels). Every view
+keeps the docked area it returns to (its anchor). v2/v3 remain readable and are
+migrated by the client; :func:`migrate` documents the same mapping for tests.
+"""
+import copy
 import re
 
 CURRENT_ID = 'current-layout'
 MAX_VIEWS = 32
 MAX_PRESETS = 20
+MAX_FLOATS = 6
+MAX_WINDOWS = 4
+AREAS = ('left', 'right', 'bottom')
 ID = re.compile(r'[A-Za-z0-9][A-Za-z0-9._:-]{0,127}')
 SHA = re.compile(r'[0-9a-f]{40}')
 SNAPSHOT = re.compile(r'[0-9a-f]{64}')
+KINDS = ('home', 'help', 'course', 'planner', 'document')
 
 
 def require(condition):
@@ -39,9 +52,44 @@ def document_ref(value):
     # This is an opaque catalogue locator, never a local filesystem path.
 
 
+def _view(view, version):
+    fields(view, 'id kind ref visible year period page zoom' + (' anchor' if version == 4 else ''))
+    kind, ref = view['kind'], view['ref']
+    require(match(ID, view['id']))
+    require(type(kind) is str and kind in KINDS)
+    require(type(view['visible']) is bool)
+    require(clean_text(view['year'], 4, True) and (view['year'] in ('', '?') or re.fullmatch(r'[0-9]{4}', view['year'])))
+    require(clean_text(view['period'], 80, True))
+    require(integer(view['page'], 1, 100000) and integer(view['zoom'], 10, 1000))
+    if kind == 'course':
+        require(match(ID, ref))
+    elif kind == 'document':
+        document_ref(ref)
+    else:
+        require(ref is None)
+    if kind != 'course':
+        require(view['year'] == view['period'] == '')
+    if kind != 'document':
+        require(view['page'] == 1 and view['zoom'] == 100)
+    if version == 4:
+        require(type(view['anchor']) is str and view['anchor'] in AREAS)
+
+
+def _geometry(value, place):
+    fields(value, 'x y width height')
+    if place == 'float':  # CSS pixels inside the main application viewport
+        require(integer(value['x'], -4096, 16384) and integer(value['y'], -4096, 16384))
+        require(integer(value['width'], 160, 16384) and integer(value['height'], 120, 16384))
+    else:  # screen pixels of a separate OS window (multi-monitor coordinates may be negative)
+        require(integer(value['x'], -32768, 32768) and integer(value['y'], -32768, 32768))
+        require(integer(value['width'], 320, 8192) and integer(value['height'], 240, 8192))
+
+
 def validate(value):
-    require(type(value) is dict and type(value.get('schema_version')) is int and value['schema_version'] in (2, 3))
+    require(type(value) is dict and type(value.get('schema_version')) is int and value['schema_version'] in (2, 3, 4))
     version = value['schema_version']
+    if version == 4:
+        return _validate_v4(value)
     fields(value, 'schema_version name views groups split maximized active_view sidebar_visible' + (' floating' if version == 3 else ''))
     require(clean_text(value['name'], 100) and integer(value['split'], 25, 75))
     require(type(value['sidebar_visible']) is bool)
@@ -49,25 +97,9 @@ def validate(value):
     require(type(views) is list and 1 <= len(views) <= MAX_VIEWS)
     index = {}
     for view in views:
-        fields(view, 'id kind ref visible year period page zoom')
-        ident, kind, ref = view['id'], view['kind'], view['ref']
-        require(match(ID, ident) and ident not in index)
-        require(type(kind) is str and kind in ('home', 'help', 'course', 'planner', 'document'))
-        require(type(view['visible']) is bool)
-        require(clean_text(view['year'], 4, True) and (view['year'] in ('', '?') or re.fullmatch(r'[0-9]{4}', view['year'])))
-        require(clean_text(view['period'], 80, True))
-        require(integer(view['page'], 1, 100000) and integer(view['zoom'], 10, 1000))
-        if kind == 'course':
-            require(match(ID, ref))
-        elif kind == 'document':
-            document_ref(ref)
-        else:
-            require(ref is None)
-        if kind != 'course':
-            require(view['year'] == view['period'] == '')
-        if kind != 'document':
-            require(view['page'] == 1 and view['zoom'] == 100)
-        index[ident] = view
+        _view(view, version)
+        require(view['id'] not in index)
+        index[view['id']] = view
     if version == 3:
         floating = value['floating']
         require(type(floating) is list and 1 <= len(floating) <= 4)
@@ -85,16 +117,7 @@ def validate(value):
     seen, active = set(), []
     for group in groups:
         fields(group, 'tabs active')
-        tabs = group['tabs']
-        require(type(tabs) is list and len(tabs) <= MAX_VIEWS)
-        visible = []
-        for ident in tabs:
-            require(match(ID, ident) and ident in index and ident not in seen)
-            seen.add(ident)
-            if index[ident]['visible']:
-                visible.append(ident)
-        current = group['active']
-        require((current is None and not visible) or (match(ID, current) and current in visible))
+        current = _tabs(group, index, seen)
         active.append(current)
     require(seen == set(index) and any(active))
     maximized = value['maximized']
@@ -105,7 +128,85 @@ def validate(value):
     return value
 
 
+def _tabs(group, index, seen):
+    tabs = group['tabs']
+    require(type(tabs) is list and len(tabs) <= MAX_VIEWS)
+    visible = []
+    for ident in tabs:
+        require(match(ID, ident) and ident in index and ident not in seen)
+        seen.add(ident)
+        if index[ident]['visible']:
+            visible.append(ident)
+    current = group['active']
+    require((current is None and not visible) or (match(ID, current) and current in visible))
+    return current
+
+
+def _validate_v4(value):
+    fields(value, 'schema_version name views groups split bottom maximized active_view sidebar_visible')
+    require(clean_text(value['name'], 100) and integer(value['split'], 25, 75) and integer(value['bottom'], 15, 70))
+    require(type(value['sidebar_visible']) is bool)
+    views = value['views']
+    require(type(views) is list and 1 <= len(views) <= MAX_VIEWS)
+    index = {}
+    for view in views:
+        _view(view, 4)
+        require(view['id'] not in index)
+        index[view['id']] = view
+    groups = value['groups']
+    require(type(groups) is list and len(AREAS) <= len(groups) <= len(AREAS) + MAX_FLOATS + MAX_WINDOWS)
+    seen, ids, active, places = set(), set(), {}, {}
+    for position, group in enumerate(groups):
+        fields(group, 'id place tabs active geometry')
+        ident, place = group['id'], group['place']
+        require(match(ID, ident) and ident not in ids)
+        ids.add(ident)
+        if position < len(AREAS):
+            require(ident == place == AREAS[position] and group['geometry'] is None)
+        else:
+            require(type(place) is str and place in ('float', 'window') and ident not in AREAS)
+            require(type(group['tabs']) is list and len(group['tabs']) >= 1)  # empty extra groups are not persisted
+            _geometry(group['geometry'], place)
+        active[ident] = _tabs(group, index, seen)
+        places[ident] = place
+    require(sum(p == 'float' for p in places.values()) <= MAX_FLOATS)
+    require(sum(p == 'window' for p in places.values()) <= MAX_WINDOWS)
+    require(seen == set(index) and any(v is not None for v in active.values()))
+    maximized = value['maximized']
+    # An OS window is maximized by the operating system, not by the saved layout.
+    require(maximized is None or (match(ID, maximized) and maximized in places and places[maximized] != 'window'
+                                  and active[maximized] is not None))
+    focus = value['active_view']
+    require(match(ID, focus) and focus in active.values())
+    require(maximized is None or focus == active[maximized])
+    return value
+
+
+def migrate(value):
+    """Validated v2/v3 layout -> v4, matching web/docking.js dockMigrate.
+
+    Views keep their dock, gain the default anchor 'left' (where new views open), and
+    the bottom area starts empty. v3 floating popup hints were placement suggestions for
+    the removed popup prototype; they become no saved window (the view stays docked).
+    """
+    value = copy.deepcopy(validate(value))
+    if value['schema_version'] == 4:
+        return value
+    groups = [{'id': area, 'place': area, 'tabs': [], 'active': None, 'geometry': None} for area in AREAS]
+    for target, group in zip(groups, value['groups']):
+        target['tabs'], target['active'] = list(group['tabs']), group['active']
+    maximized = value['maximized']
+    return validate({
+        'schema_version': 4, 'name': value['name'],
+        'views': [dict(view, anchor='left') for view in value['views']],
+        'groups': groups, 'split': value['split'], 'bottom': 35,
+        'maximized': None if maximized is None else AREAS[maximized],
+        'active_view': value['active_view'], 'sidebar_visible': value['sidebar_visible'],
+    })
+
+
 def default_layout():
+    # The server default stays v2 for compatibility with stored history; clients migrate.
     return {'schema_version': 2, 'name': 'Default', 'split': 50, 'maximized': None,
             'active_view': 'home-1', 'sidebar_visible': True,
             'views': [{'id': 'home-1', 'kind': 'home', 'ref': None, 'visible': True,

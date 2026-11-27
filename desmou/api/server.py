@@ -32,7 +32,9 @@ ASSETS = {'/': ('index.html', 'text/html; charset=utf-8'), '/app.js': ('app.js',
           '/discovery.js': ('discovery.js', 'text/javascript; charset=utf-8'),
           '/sky.js': ('sky.js', 'text/javascript; charset=utf-8'), '/sky.css': ('sky.css', 'text/css; charset=utf-8'),
           '/pdf-viewer.js': ('pdf_viewer.js', 'text/javascript; charset=utf-8'),
-          '/pdf-viewer.css': ('pdf_viewer.css', 'text/css; charset=utf-8')}
+          '/pdf-viewer.css': ('pdf_viewer.css', 'text/css; charset=utf-8'),
+          # D064 auxiliary window shell: no credential, no application state.
+          '/aux.html': ('aux.html', 'text/html; charset=utf-8'), '/aux.js': ('aux.js', 'text/javascript; charset=utf-8')}
 ROOT = Path(__file__).resolve().parents[2] / 'web'
 
 

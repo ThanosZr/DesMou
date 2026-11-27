@@ -100,7 +100,9 @@ def launch(tab=False, lang='en', smoke=False):
     profile = tempfile.TemporaryDirectory(prefix='desmou-profile-')
     phase('profile_creation_ms')
     url = s.origin + '/#' + s.secret + ':' + lang
-    if not tab and not smoke:
+    # D064: separate windows are same-realm auxiliary documents of this app window. The
+    # earlier separate-Chromium host stays available only behind an explicit flag.
+    if not tab and not smoke and os.environ.get('DESMOU_NATIVE_WINDOWS') == '1':
         s.native_windows.launch = lambda ticket, geometry: NativeApp(exe, s.origin, ticket, geometry)
     failure = None
     try:

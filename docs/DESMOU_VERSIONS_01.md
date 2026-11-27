@@ -78,3 +78,6 @@ Software remains 0.5.0. Base 8ca08c12 exact CI green; R49 owner-acknowledged ret
 
 ## T006-A iteration 03 candidate · 27/11/2026
 Software remains 0.5.0. Base b7c0a75f exact CI green; grouped R50 public artifact discovery, original interface and explicit Forum guide, native child raster lifecycle test, embedded fidelity probe and repeated startup acceptance. See DESMOU_T006_WORK_ITERATION_03.md. Exact candidate certification pending, physical gates retained. No main/upstream change.
+
+## T006-A iteration 04 candidate · 27/11/2026
+Software remains 0.5.0. Base f62357b (Browser CI failed on the live network step). Candidate: CI decoupled from the live API, layout schema v4 (R41/R49 card model), D064 single-realm separate windows (NativeApp behind a flag). Local evidence in DESMOU_T006_WORK_ITERATION_04.md; exact HEAD and CI in handoff. No main/upstream change.

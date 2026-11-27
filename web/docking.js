@@ -1,120 +1,1450 @@
-'use strict';
-// View identity and local layout persistence are independent of mounted DOM.
-const dockWords={en:{view:'View',panels:'Panels',sidebar:'Course sidebar',planner:'Planner',help:'Help',presets:'Saved layouts',name:'Layout name',save:'Save preset',load:'Load preset',remove:'Delete preset',reset:'Reset layout',saveCurrent:'Save current layout',reload:'Reload saved layout',saved:'Layout saved locally',unsaved:'Layout not yet saved',loading:'Loading layout',error:'Layout save failed; retry or reload',conflict:'Layout changed elsewhere; reload before saving',unsupported:'Unsupported layout preserved; reset explicitly to replace',pending:'Wait for the active planner operation to finish',exitUnsaved:'Exit without saving the current layout?',limit:'View limit reached',choose:'Choose a layout',confirm:'Replace the current layout?',delete:'Delete this preset?',unavailable:'Unavailable saved layouts',document:'Document',renderer:'Document renderer not yet available',source:'Pinned source'},el:{view:'Προβολή',panels:'Πάνελ',sidebar:'Πλευρική λίστα μαθημάτων',planner:'Planner',help:'Βοήθεια',presets:'Αποθηκευμένες διατάξεις',name:'Όνομα διάταξης',save:'Αποθήκευση προτύπου',load:'Φόρτωση προτύπου',remove:'Διαγραφή προτύπου',reset:'Επαναφορά διάταξης',saveCurrent:'Αποθήκευση διάταξης',reload:'Επαναφόρτωση διάταξης',saved:'Η διάταξη αποθηκεύτηκε τοπικά',unsaved:'Η διάταξη δεν έχει αποθηκευτεί',loading:'Φόρτωση διάταξης',error:'Αποτυχία αποθήκευσης· επανάληψη ή επαναφόρτωση',conflict:'Η διάταξη άλλαξε αλλού· απαιτείται επαναφόρτωση',unsupported:'Η παλιά διάταξη διατηρείται· ρητή επαναφορά για αντικατάσταση',pending:'Αναμένεται ολοκλήρωση ενεργής εργασίας του planner',exitUnsaved:'Έξοδος χωρίς αποθήκευση της διάταξης;',limit:'Μέγιστος αριθμός προβολών',choose:'Επιλογή διάταξης',confirm:'Αντικατάσταση της τρέχουσας διάταξης;',delete:'Διαγραφή αυτού του προτύπου;',unavailable:'Μη διαθέσιμες διατάξεις',document:'Έγγραφο',renderer:'Η προβολή εγγράφου δεν είναι ακόμη διαθέσιμη',source:'Δεσμευμένη πηγή'}};
-const dw=k=>dockWords[lang][k]||k;
-let dockFocus=null,dockSidebar=true,dockDrag=null,dockReady=false,dockDirty=false,dockTimer=0,dockWriting=null,dockBlocked=false,dockRevision=null,dockPresets=[],dockUnavailable=0,dockMessage='loading',dockPresetBusy=false,dockTouched=false;
-const dockTabs=()=>groups.flatMap(g=>g.tabs);
-let dockNativeCancel=null;
-const dockVisible=g=>g.tabs.filter(t=>t.visible!==false&&!t.detached);
-function dockNew(kind,ref=null){let id;do{id='view-'+(++serial);}while(dockTabs().some(t=>t.id===id));return {id,kind,course:kind==='course'?ref:null,ref:kind==='document'?ref:null,visible:true,year:'',period:'',page:1,zoom:100};}
-function dockNormalize(){
-    for(const g of groups){const tabs=dockVisible(g);if(!tabs.some(t=>t.id===g.active))g.active=tabs.at(-1)?.id??null;}
-    if(!groups.some(g=>g.active!==null)){
-        let t=dockTabs().find(t=>t.kind==='home'&&!t.detached)||dockTabs().find(t=>!t.detached);
-        if(!t){t=dockNew('home');groups[0].tabs.push(t);}
-        t.visible=true;groups.find(g=>g.tabs.includes(t)).active=t.id;
+"use strict";
+// DesMou placement model (layout schema v4, R41/R49). Three docked areas (left, right,
+// bottom) are always groups 0-2; extra tab groups are in-app floating windows or separate
+// OS windows. Separate windows are auxiliary documents of this same realm (D064,
+// windows.js): a view is moved, never copied, so its state and listeners stay here.
+// View identity and saved layout are independent of mounted DOM. Interaction pattern
+// (card tools ⠿ ⇱/⇲ ⛶ ▾, edge/centre/title drop zones, anchors) follows the user's Power
+// Control Lab reference; no PCL code is copied (PolyForm Noncommercial, patterns only).
+const dockWords = {
+  en: {
+    view: "View",
+    panels: "Panels",
+    sidebar: "Course sidebar",
+    planner: "Planner",
+    help: "Help",
+    presets: "Saved layouts",
+    name: "Layout name",
+    save: "Save preset",
+    load: "Load preset",
+    remove: "Delete preset",
+    reset: "Reset layout",
+    saveCurrent: "Save current layout",
+    reload: "Reload saved layout",
+    saved: "Layout saved locally",
+    unsaved: "Layout not yet saved",
+    loading: "Loading layout",
+    error: "Layout save failed; retry or reload",
+    conflict: "Layout changed elsewhere; reload before saving",
+    unsupported: "Unsupported layout preserved; reset explicitly to replace",
+    pending: "Wait for the active planner operation to finish",
+    exitUnsaved: "Exit without saving the current layout?",
+    limit: "View limit reached",
+    choose: "Choose a layout",
+    confirm: "Replace the current layout?",
+    delete: "Delete this preset?",
+    unavailable: "Unavailable saved layouts",
+    document: "Document",
+    renderer: "Document renderer not yet available",
+    source: "Pinned source",
+    dragView: "Drag to move this view (Enter: placement menu)",
+    floatIn: "Float in an in-app window",
+    toDefault: "Return to its default position",
+    placement: "Placement",
+    dockLeft: "Dock left",
+    dockRight: "Dock right",
+    dockBottom: "Dock at the bottom",
+    window: "Separate window",
+    screen: "Second screen",
+    tabWith: "As tab with",
+    side: "Side by side",
+    setDefault: "Make this its default position",
+    resetPositions: "↺ All to default positions",
+    positionsReset: "All views returned to their default positions",
+    reopen: "Open saved window",
+    savedWindow: "Saved separate window (not open)",
+    floatLimit: "In-app window limit reached",
+    area_left: "left",
+    area_right: "right",
+    area_bottom: "bottom",
+    inApp: "In-app window",
+    bottomSize: "Bottom panel height",
+    zoneTab: "As tab here",
+    zoneDefault: "Default position",
+    zoneFloat: "In-app window here",
+    zoneWindow: "New separate window",
+    zoneNone: "Release to cancel",
+    empty: "All views are in separate windows.",
+    resize: "Resize",
+  },
+  el: {
+    view: "Προβολή",
+    panels: "Πάνελ",
+    sidebar: "Πλευρική λίστα μαθημάτων",
+    planner: "Planner",
+    help: "Βοήθεια",
+    presets: "Αποθηκευμένες διατάξεις",
+    name: "Όνομα διάταξης",
+    save: "Αποθήκευση προτύπου",
+    load: "Φόρτωση προτύπου",
+    remove: "Διαγραφή προτύπου",
+    reset: "Επαναφορά διάταξης",
+    saveCurrent: "Αποθήκευση διάταξης",
+    reload: "Επαναφόρτωση διάταξης",
+    saved: "Η διάταξη αποθηκεύτηκε τοπικά",
+    unsaved: "Η διάταξη δεν έχει αποθηκευτεί",
+    loading: "Φόρτωση διάταξης",
+    error: "Αποτυχία αποθήκευσης· επανάληψη ή επαναφόρτωση",
+    conflict: "Η διάταξη άλλαξε αλλού· απαιτείται επαναφόρτωση",
+    unsupported: "Η παλιά διάταξη διατηρείται· ρητή επαναφορά για αντικατάσταση",
+    pending: "Αναμένεται ολοκλήρωση ενεργής εργασίας του planner",
+    exitUnsaved: "Έξοδος χωρίς αποθήκευση της διάταξης;",
+    limit: "Μέγιστος αριθμός προβολών",
+    choose: "Επιλογή διάταξης",
+    confirm: "Αντικατάσταση της τρέχουσας διάταξης;",
+    delete: "Διαγραφή αυτού του προτύπου;",
+    unavailable: "Μη διαθέσιμες διατάξεις",
+    document: "Έγγραφο",
+    renderer: "Η προβολή εγγράφου δεν είναι ακόμη διαθέσιμη",
+    source: "Δεσμευμένη πηγή",
+    dragView: "Σύρετε για μετακίνηση της προβολής (Enter: μενού τοποθέτησης)",
+    floatIn: "Σε παράθυρο εντός εφαρμογής",
+    toDefault: "Επιστροφή στην προεπιλεγμένη θέση",
+    placement: "Τοποθέτηση",
+    dockLeft: "Κούμπωμα αριστερά",
+    dockRight: "Κούμπωμα δεξιά",
+    dockBottom: "Κούμπωμα κάτω",
+    window: "Σε ξεχωριστό παράθυρο",
+    screen: "Σε δεύτερη οθόνη",
+    tabWith: "Ως καρτέλα μαζί με",
+    side: "Δίπλα δίπλα",
+    setDefault: "Ορισμός ως προεπιλεγμένης θέσης",
+    resetPositions: "↺ Όλα στη θέση τους",
+    positionsReset: "Όλες οι προβολές επέστρεψαν στη θέση τους",
+    reopen: "Άνοιγμα αποθηκευμένου παραθύρου",
+    savedWindow: "Αποθηκευμένο ξεχωριστό παράθυρο (κλειστό)",
+    floatLimit: "Μέγιστος αριθμός παραθύρων εντός εφαρμογής",
+    area_left: "αριστερά",
+    area_right: "δεξιά",
+    area_bottom: "κάτω",
+    inApp: "Παράθυρο εντός εφαρμογής",
+    bottomSize: "Ύψος κάτω πάνελ",
+    zoneTab: "Ως καρτέλα εδώ",
+    zoneDefault: "Προεπιλεγμένη θέση",
+    zoneFloat: "Παράθυρο εντός εφαρμογής εδώ",
+    zoneWindow: "Νέο ξεχωριστό παράθυρο",
+    zoneNone: "Αφήστε για ακύρωση",
+    empty: "Όλες οι προβολές βρίσκονται σε ξεχωριστά παράθυρα.",
+    resize: "Αλλαγή μεγέθους",
+  },
+};
+const dw = (k) => dockWords[lang][k] || k;
+const DOCK_AREAS = ["left", "right", "bottom"];
+const DOCK_LIMIT = { views: 32, floats: 6 };
+const dockClamp = (v, low, high) => Math.max(low, Math.min(high, v));
+let dockFocus = null,
+  dockSidebar = true,
+  dockReady = false,
+  dockDirty = false,
+  dockTimer = 0,
+  dockWriting = null,
+  dockBlocked = false,
+  dockRevision = null,
+  dockPresets = [],
+  dockUnavailable = 0,
+  dockMessage = "loading",
+  dockPresetBusy = false,
+  dockTouched = false,
+  dockBottom = 35,
+  dockGroupSerial = 0,
+  dockDrag = null,
+  dockMenuState = null,
+  dockFrameZ = 10;
+const dockMounts = new Map(); // view id -> mounted panel (moved between documents, never copied)
+const dockFrames = new Map(); // group id -> in-app frame element in the main document
+const dockArea = (id) => ({ id, place: id, tabs: [], active: null, geometry: null });
+const dockTabs = () => groups.flatMap((g) => g.tabs);
+const dockVisible = (g) => g.tabs.filter((t) => t.visible !== false && !t.detached);
+function dockGroup(x) {
+  if (typeof x === "number") return groups[x];
+  if (typeof x === "string") return groups.find((g) => g.id === x);
+  return x && groups.includes(x) ? x : null;
+}
+const dockGroupOf = (id) => groups.find((g) => g.tabs.some((t) => t.id === id));
+function dockGroupId(place) {
+  let id;
+  do id = place + "-" + ++dockGroupSerial;
+  while (groups.some((g) => g.id === id));
+  return id;
+}
+function dockNew(kind, ref = null) {
+  let id;
+  do {
+    id = "view-" + ++serial;
+  } while (dockTabs().some((t) => t.id === id));
+  return {
+    id,
+    kind,
+    course: kind === "course" ? ref : null,
+    ref: kind === "document" ? ref : null,
+    visible: true,
+    year: "",
+    period: "",
+    page: 1,
+    zoom: 100,
+    anchor: "left",
+  };
+}
+function dockNormalize() {
+  for (const g of groups) {
+    const tabs = dockVisible(g);
+    if (!tabs.some((t) => t.id === g.active)) g.active = tabs.at(-1)?.id ?? null;
+  }
+  for (let i = groups.length - 1; i >= DOCK_AREAS.length; i--)
+    if (!groups[i].tabs.length) {
+      const [g] = groups.splice(i, 1);
+      windowsRelease(g);
+      dockFrames.get(g.id)?.remove();
+      dockFrames.delete(g.id);
     }
-    if(maximized!==null&&!groups[maximized]?.active)maximized=null;
-    if(maximized!==null)dockFocus=groups[maximized].active;
-    else if(dockFocus===null||!groups.some(g=>g.active===dockFocus))dockFocus=groups.find(g=>g.active!==null).active;
-}
-function dockOpen(kind,ref=null,selection=null){
-    let t=['home','planner','help'].includes(kind)?dockTabs().find(v=>v.kind===kind):null;
-    if(t){t.visible=true;const g=groups.find(g=>g.tabs.includes(t));g.active=t.id;}
-    else{if(dockTabs().length>=32){dockMessage='limit';dockStatus();return;}t=dockNew(kind,ref);groups[0].tabs.push(t);groups[0].active=t.id;}
-    if(kind==='course'&&selection){t.year=selection.year||'';t.period=selection.period||'';}
-    dockFocus=t.id;maximized=null;dockNormalize();render();dockChanged();
-}
-function dockMove(id,target,before=null){
-    const from=groups.find(g=>g.tabs.some(t=>t.id===id)),to=groups[target];if(!from||!to||before===id)return false;
-    const t=from.tabs.find(t=>t.id===id);if(t.visible===false||t.detached)return false;
-    from.tabs=from.tabs.filter(v=>v!==t);if(from.active===id)from.active=null;
-    const index=before===null?-1:to.tabs.findIndex(v=>v.id===before);to.tabs.splice(index<0?to.tabs.length:index,0,t);to.active=id;dockFocus=id;maximized=null;dockNormalize();render();dockChanged();return true;
-}
-function dockActivate(i,id){groups[i].active=id;dockFocus=id;dockNormalize();render();dockChanged();}
-function dockClose(i,t){if(windowRecords.has(t.id)){windowStatus('returnFirst');return;}windowHints.delete(t.id);if(t.planner?.pending){dockMessage='pending';dockStatus();return;}if(t.kind==='planner'&&!plannerMayClose(t))return;groups[i].tabs=groups[i].tabs.filter(v=>v!==t);groups[i].active=null;maximized=null;dockNormalize();render();dockChanged();}
-function dockToggle(kind){const tabs=dockTabs().filter(t=>t.kind===kind);if(!tabs.length){dockOpen(kind);return;}const show=!tabs.some(t=>t.visible!==false);for(const t of tabs)t.visible=show;if(show){const t=tabs[0];groups.find(g=>g.tabs.includes(t)).active=t.id;dockFocus=t.id;maximized=null;}dockNormalize();render();dockChanged();}
-function dockSnapshot(name='Current'){
-    dockNormalize();const snapshot={schema_version:2,name,views:dockTabs().map(t=>({id:t.id,kind:t.kind,ref:t.kind==='course'?t.course:t.kind==='document'?t.ref:null,visible:t.visible!==false,year:t.year,period:t.period,page:t.page,zoom:t.zoom})),groups:groups.map(g=>({tabs:g.tabs.map(t=>t.id),active:g.active})),split:Number($('split').value),maximized,active_view:dockFocus,sidebar_visible:dockSidebar};
-    // A persisted snapshot is always restorable as docked tabs, even if popups are blocked.
-    for(let i=0;i<2;i++){const g=snapshot.groups[i];if(!g.active)g.active=groups[i].tabs.filter(t=>t.visible!==false).at(-1)?.id??null;}
-    const floating=[...windowHints].filter(([id])=>dockTabs().some(t=>t.id===id)).map(([id,geometry])=>({id,...geometry}));
-    if(floating.length){snapshot.schema_version=3;snapshot.floating=floating;}
-    return snapshot;
-}
-function dockRestore(value){
-    if(![2,3].includes(value?.schema_version)||!Array.isArray(value.views)||value.groups?.length!==2)throw Error('unsupported layout');
-    const views=new Map(value.views.map(v=>[v.id,{id:v.id,kind:v.kind,course:v.kind==='course'?v.ref:null,ref:v.kind==='document'?v.ref:null,visible:v.visible,year:v.year,period:v.period,page:v.page,zoom:v.zoom}]));
-    const next=value.groups.map(g=>({tabs:g.tabs.map(id=>{const t=views.get(id);if(!t)throw Error('missing view');return t;}),active:g.active}));
-    for(let i=0;i<2;i++){groups[i].tabs=next[i].tabs;groups[i].active=next[i].active;}
-    windowHints.clear();for(const hint of value.floating||[]){const {id,...geometry}=hint;windowHints.set(id,geometry);}
-    dockFocus=value.active_view;dockSidebar=value.sidebar_visible;maximized=value.maximized;serial=0;$('split').value=String(value.split);document.documentElement.style.setProperty('--split',value.split+'%');dockNormalize();render();
-}
-function dockStatus(){const e=$('dock-status');if(e)e.textContent=dw(dockMessage)+(dockUnavailable?' · '+dw('unavailable')+': '+dockUnavailable:'');}
-function dockChanged(){if(childNonce){childChanged();return;}dockTouched=true;if(!dockReady)return;dockDirty=true;if(dockBlocked){dockStatus();return;}dockMessage='unsaved';dockStatus();clearTimeout(dockTimer);dockTimer=setTimeout(()=>{dockFlush();},300);}
-async function dockFlush(){
-    clearTimeout(dockTimer);if(!dockReady||dockBlocked)return !dockDirty;if(dockPresetBusy)return false;
-    if(dockWriting){const ok=await dockWriting;return ok&&(!dockDirty||await dockFlush());}
-    if(!dockDirty)return true;dockDirty=false;const value=dockSnapshot();
-    dockWriting=(async()=>{try{const row=await api('/api/layout',{id:'current-layout',expected:dockRevision,value});dockRevision=row.revision;dockMessage=dockDirty?'unsaved':'saved';return true;}catch(e){dockDirty=true;dockBlocked=e.status===409;dockMessage=dockBlocked?'conflict':'error';return false;}finally{dockStatus();}})();
-    const ok=await dockWriting;dockWriting=null;if(ok&&dockDirty&&!dockPresetBusy){clearTimeout(dockTimer);dockTimer=setTimeout(()=>{dockFlush();},300);}return ok&&!dockDirty;
-}
-function dockMayReplace(){if(windowRecords.size){windowStatus('returnFirst');return false;}if(dockTabs().some(t=>t.planner?.pending)){dockMessage='pending';dockStatus();return false;}return !dockTabs().some(t=>t.kind==='planner'&&!plannerMayClose(t))&&confirm(dw('confirm'));}
-async function dockLoadState(initial=false){
-    if(!initial&&!dockMayReplace())return;clearTimeout(dockTimer);if(dockWriting)await dockWriting;
-    try{const result=await (initial?bootstrapAPI('/api/layout'):api('/api/layout'));dockRevision=result.revision;dockPresets=result.presets;dockUnavailable=result.unavailable;dockReady=true;dockBlocked=result.status==='unsupported';dockDirty=false;dockMessage=dockBlocked?'unsupported':'saved';if(!initial||!dockTouched)dockRestore(result.current);else{dockDirty=true;dockBlocked=true;dockMessage='conflict';}}
-    catch{dockReady=false;dockBlocked=true;dockMessage='error';}dockToolbarUpdate();dockStatus();
-}
-async function dockSavePreset(){
-    const name=$('layout-name').value.trim();if(!name||!dockReady||dockBlocked||dockPresetBusy||!await dockFlush())return;dockPresetBusy=true;dockToolbarUpdate();
-    try{const row=await api('/api/layout',{id:crypto.randomUUID(),expected:null,value:dockSnapshot(name)});dockPresets.push(row);$('layout-name').value='';dockMessage='saved';dockToolbarUpdate();$('layout-presets').value=row.entity_id;}
-    catch{dockMessage='error';}finally{dockPresetBusy=false;dockToolbarUpdate();dockStatus();if(dockDirty)dockChanged();}
-}
-async function dockDeletePreset(){const row=dockPresets.find(r=>r.entity_id===$('layout-presets').value);if(!row||dockPresetBusy||!confirm(dw('delete'))||!await dockFlush())return;dockPresetBusy=true;dockToolbarUpdate();try{await api('/api/layout',{id:row.entity_id,expected:row.revision,value:null});dockPresets=dockPresets.filter(r=>r!==row);dockMessage='saved';}catch{dockMessage='error';}finally{dockPresetBusy=false;dockToolbarUpdate();dockStatus();if(dockDirty)dockChanged();}}
-function dockLoadPreset(){const row=dockPresets.find(r=>r.entity_id===$('layout-presets').value);if(!row||!dockMayReplace())return;dockRestore(row.value);dockChanged();}
-function dockReset(){if(!dockReady||!dockMayReplace())return;if(dockBlocked&&dockMessage==='conflict')return;dockBlocked=false;windowHints.clear();groups.forEach(g=>{g.tabs=[];g.active=null;});dockSidebar=true;maximized=null;serial=0;$('split').value='50';document.documentElement.style.setProperty('--split','50%');dockFocus=null;dockOpen('home');}
-function dockToolbar(){
-    const menu=node('details');menu.id='view-menu';const summary=node('summary');summary.dataset.dockLabel='view';menu.append(summary);const body=node('div');body.className='view-menu-body';menu.append(body);
-    const heading=node('strong');heading.dataset.dockLabel='panels';body.append(heading);
-    for(const [id,label,fn] of [['toggle-sidebar','sidebar',()=>{dockSidebar=!dockSidebar;render();dockChanged();}],['toggle-planner','planner',()=>dockToggle('planner')],['toggle-help','help',()=>dockToggle('help')]]){const b=button('',fn);b.id=id;b.dataset.dockLabel=label;body.append(b);}
-    const label=node('label');label.htmlFor='layout-presets';label.dataset.dockLabel='presets';const presets=node('select');presets.id='layout-presets';body.append(label,presets);
-    const name=node('input');name.id='layout-name';name.maxLength=100;body.append(name);
-    const actions=node('div');actions.className='view-menu-actions';for(const [id,label,fn] of [['save-layout','save',dockSavePreset],['load-layout','load',dockLoadPreset],['delete-layout','remove',dockDeletePreset],['reset-layout','reset',dockReset],['save-current','saveCurrent',dockFlush],['reload-layout','reload',()=>dockLoadState()]]){const b=button('',fn);b.id=id;b.dataset.dockLabel=label;actions.append(b);}body.append(actions);
-    const status=node('span');status.id='dock-status';status.setAttribute('role','status');document.querySelector('.toolbar').append(menu,status);
-}
-function dockToolbarUpdate(){if(!$('view-menu'))return;document.querySelectorAll('[data-dock-label]').forEach(e=>e.textContent=dw(e.dataset.dockLabel));$('layout-name').placeholder=dw('name');$('layout-name').setAttribute('aria-label',dw('name'));const p=$('layout-presets'),old=p.value;p.replaceChildren(...select([['',dw('choose')],...dockPresets.map(r=>[r.entity_id,r.value.name])],old,()=>{}).children);p.value=old;for(const id of ['save-layout','load-layout','delete-layout','save-current'])$(id).disabled=!dockReady||dockBlocked||dockPresetBusy;$('reset-layout').disabled=!dockReady||dockPresetBusy||(dockBlocked&&dockMessage==='conflict');$('reload-layout').disabled=dockPresetBusy;for(const [id,on] of [['toggle-sidebar',dockSidebar],['toggle-planner',dockTabs().some(t=>t.kind==='planner'&&t.visible!==false)],['toggle-help',dockTabs().some(t=>t.kind==='help'&&t.visible!==false)]])$(id).setAttribute('aria-pressed',String(on));dockStatus();}
-function dockTitle(t){return t.kind==='course'?(data?.courses.find(c=>c.id===t.course)?.title||tr('unknown')):t.kind==='document'?dw('document')+' · '+t.ref.path.split('/').at(-1):tr(t.kind);}
-function dockDocument(panel,t){pdfPanel(panel,t);}
-function nativeTabDrag(button,t){
-    // Pointer capture preserves the release outside the app surface; no popup
-    // user-activation tricks or browser-global drag-to-new-tab behavior.
-    let drag=null,ghost=null,suppress=false;
-    button.draggable=false;
-    const cleanup=()=>{if(!drag)return;const pointer=drag.pointer;drag=null;dockNativeCancel=null;if(button.hasPointerCapture(pointer))button.releasePointerCapture(pointer);ghost?.remove();ghost=null;$('docks').classList.remove('dragging');document.removeEventListener('keydown',escape,true);};
-    const escape=e=>{if(e.key==='Escape'&&drag){e.preventDefault();suppress=drag.active;cleanup();render();}};
-    button.addEventListener('click',e=>{if(suppress){suppress=false;e.preventDefault();e.stopImmediatePropagation();}},true);
-    button.addEventListener('pointerdown',e=>{if(e.button!==0||!e.isPrimary||!windowCanDetach(t))return;dockNativeCancel?.();drag={pointer:e.pointerId,x:e.screenX,y:e.screenY,active:false};suppress=false;try{button.setPointerCapture(e.pointerId);}catch{drag=null;return;}dockNativeCancel=cleanup;document.addEventListener('keydown',escape,true);});
-    button.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.pointer)return;if(!drag.active&&Math.hypot(e.screenX-drag.x,e.screenY-drag.y)<9)return;if(!drag.active){drag.active=true;suppress=true;ghost=node('div',dockTitle(t));ghost.className='native-drag-ghost';document.body.append(ghost);$('docks').classList.add('dragging');$('left').hidden=$('right').hidden=false;}ghost.style.left=Math.max(5,e.clientX+14)+'px';ghost.style.top=Math.max(5,e.clientY+12)+'px';});
-    button.addEventListener('pointerup',e=>{if(!drag||e.pointerId!==drag.pointer)return;const active=drag.active;cleanup();if(!active)return;e.preventDefault();const x=e.screenX,y=e.screenY,outside=x<window.screenX||x>window.screenX+window.outerWidth||y<window.screenY||y>window.screenY+window.outerHeight;if(outside){windowDetach(t,{x:boundedInt(Math.round(x-150),-32768,32768,0),y:boundedInt(Math.round(y-30),-32768,32768,0),width:960,height:720});render();return;}const hit=document.elementFromPoint(e.clientX,e.clientY),dock=hit?.closest('#docks section'),before=hit?.closest('[data-view]')?.dataset.view??null;if(dock&&dockMove(t.id,dock.id==='right'?1:0,before))return;render();});
-    button.addEventListener('pointercancel',()=>{if(drag){suppress=drag.active;cleanup();render();}});
-    button.addEventListener('lostpointercapture',()=>{if(drag){suppress=drag.active;cleanup();render();}});
-}
-function dockEndDrag(e){const id=dockDrag;dockDrag=null;$('docks').classList.remove('dragging');const t=dockTabs().find(v=>v.id===id);const x=e?.screenX,y=e?.screenY;const outside=Number.isFinite(x)&&Number.isFinite(y)&&(x!==0||y!==0)&&(x<window.screenX||x>window.screenX+window.outerWidth||y<window.screenY||y>window.screenY+window.outerHeight);if(windowNative&&t&&outside&&e.dataTransfer?.dropEffect==='none'&&windowCanDetach(t))windowDetach(t,{x:boundedInt(Math.round(x-150),-32768,32768,0),y:boundedInt(Math.round(y-30),-32768,32768,0),width:960,height:720});render();}
-function dockDrop(e,i,before=null){if(!dockDrag){nativeDrop(e,i,before);return;}e.preventDefault();e.stopPropagation();const id=dockDrag;dockDrag=null;$('docks').classList.remove('dragging');if(!dockMove(id,i,before))render();}
-function dockRender(){
-    dockNativeCancel?.();
-    dockNormalize();const oldFocus=document.activeElement;const focusId=oldFocus?.dataset?.view;const action=oldFocus?.dataset?.dockAction,actionView=oldFocus?.dataset?.actionView;const panelView=oldFocus?.closest?.('.panel')?.dataset?.panelView,field=oldFocus?.getAttribute?.('aria-label');
-    for(let i=0;i<2;i++){
-        const dock=$(i?'right':'left'),g=groups[i],visible=dockVisible(g),t=visible.find(v=>v.id===g.active);
-        dock.hidden=(maximized!==null&&maximized!==i)||!t;dock.ondragover=e=>{if(dockDrag||nativeDropType(e)){e.preventDefault();e.dataTransfer.dropEffect='move';}};dock.ondrop=e=>dockDrop(e,i);dock.onfocusin=()=>{if(g.active&&dockFocus!==g.active&&(maximized===null||maximized===i)){dockFocus=g.active;dockChanged();}};
-        if(dock.hidden){stopMotion(dock);dock.replaceChildren();dock.panel=null;dock.key=null;continue;}
-        const key=[t,lang,data,t.year,t.period,connected,active,reading,staticHome],same=dock.key?.every((v,j)=>v===key[j]);
-        const tabs=node('div');tabs.className='tabs';for(const v of visible){const b=button(dockTitle(v),()=>dockActivate(i,v.id));b.dataset.view=v.id;b.setAttribute('aria-pressed',String(v===t));b.draggable=true;b.ondragstart=e=>{dockDrag=v.id;e.dataTransfer.setData('application/x-desmou-view',v.id);e.dataTransfer.effectAllowed='move';$('docks').classList.add('dragging');$('left').hidden=$('right').hidden=false;};b.ondragover=e=>{if(dockDrag)e.preventDefault();};b.ondrop=e=>dockDrop(e,i,v.id);b.ondragend=dockEndDrag;if(windowNative&&windowCanDetach(v))nativeTabDrag(b,v);tabs.append(b);}
-        const actions=node('div');actions.className='tabs dock-actions';for(const [id,fn] of [['move',()=>dockMove(t.id,1-i)],['max',()=>{maximized=maximized===i?null:i;dockFocus=t.id;render();dockChanged();}],['close',()=>dockClose(i,t)]]){const b=button(tr(id),fn);b.dataset.dockAction=id;b.dataset.actionView=t.id;actions.append(b);}
-        if(windowCanDetach(t)){const b=button(ww('detach'),()=>windowDetach(t));b.dataset.dockAction='detach';b.dataset.actionView=t.id;actions.append(b);}
-        if(!same||!dock.panel){stopMotion(dock);const panel=node('div');panel.className='panel';panel.dataset.panelView=t.id;dock.panel=panel;dock.key=key;dock.replaceChildren(tabs,actions,panel);if(t.kind==='home'){home(panel);dock.cleanup=panel.cleanup;}else if(t.kind==='help')helpPanel(panel);else if(t.kind==='planner')plannerPanel(panel,t);else if(t.kind==='document'){dockDocument(panel,t);dock.cleanup=panel.cleanup;}else coursePanel(panel,t);}
-        else{dock.replaceChild(tabs,dock.firstChild);dock.replaceChild(actions,dock.children[1]);}
+  if (!groups.some((g) => g.active !== null)) {
+    let t = dockTabs().find((t) => t.kind === "home" && !t.detached) || dockTabs().find((t) => !t.detached);
+    if (!t) {
+      t = dockNew("home");
+      groups[0].tabs.push(t);
     }
-    $('docks').classList.toggle('single',maximized!==null||groups.some(g=>!g.active));const sidebar=document.querySelector('aside');sidebar.hidden=!dockSidebar;document.querySelector('.layout').classList.toggle('sidebar-hidden',!dockSidebar);dockToolbarUpdate();windowMenuUpdate();
-    if(oldFocus&&!oldFocus.isConnected){let next=[...document.querySelectorAll('[data-view]')].find(b=>b.dataset.view===focusId);if(!next&&action)next=[...document.querySelectorAll('[data-dock-action]')].find(b=>b.dataset.dockAction===action&&b.dataset.actionView===actionView);if(!next&&panelView&&field){const panel=[...document.querySelectorAll('[data-panel-view]')].find(p=>p.dataset.panelView===panelView);next=[...(panel?.querySelectorAll('[aria-label]')||[])].find(e=>e.getAttribute('aria-label')===field);}if(!next&&(action||focusId))next=[...document.querySelectorAll('[data-view]')].find(b=>b.dataset.view===dockFocus);next?.focus({preventScroll:true});}
+    t.visible = true;
+    dockGroupOf(t.id).active = t.id;
+  }
+  const max = maximized === null ? null : dockGroup(maximized);
+  if (!max || max.place === "window" || !max.active) maximized = null;
+  if (maximized !== null) dockFocus = max.active;
+  else if (dockFocus === null || !groups.some((g) => g.active === dockFocus)) dockFocus = groups.find((g) => g.active !== null).active;
+}
+function dockOpen(kind, ref = null, selection = null) {
+  let t = ["home", "planner", "help"].includes(kind) ? dockTabs().find((v) => v.kind === kind) : null;
+  if (t) {
+    t.visible = true;
+    dockGroupOf(t.id).active = t.id;
+  } else {
+    if (dockTabs().length >= DOCK_LIMIT.views) {
+      dockMessage = "limit";
+      dockStatus();
+      return;
+    }
+    t = dockNew(kind, ref);
+    groups[0].tabs.push(t);
+    groups[0].active = t.id;
+  }
+  if (kind === "course" && selection) {
+    t.year = selection.year || "";
+    t.period = selection.period || "";
+  }
+  dockFocus = t.id;
+  maximized = null;
+  dockNormalize();
+  render();
+  dockChanged();
+  windowsReveal(dockGroupOf(t.id));
+}
+function dockMove(id, target, before = null) {
+  const from = dockGroupOf(id),
+    to = dockGroup(target);
+  if (!from || !to || before === id) return false;
+  const t = from.tabs.find((t) => t.id === id);
+  if (t.visible === false || t.detached) return false;
+  from.tabs = from.tabs.filter((v) => v !== t);
+  if (from.active === id) from.active = null;
+  const index = before === null ? -1 : to.tabs.findIndex((v) => v.id === before);
+  to.tabs.splice(index < 0 ? to.tabs.length : index, 0, t);
+  to.active = id;
+  dockFocus = id;
+  maximized = null;
+  dockNormalize();
+  render();
+  dockChanged();
+  windowsReveal(to);
+  return true;
+}
+function dockActivate(group, id) {
+  const g = dockGroup(group);
+  if (!g) return;
+  g.active = id;
+  dockFocus = id;
+  dockNormalize();
+  render();
+  dockChanged();
+}
+function dockClose(group, t) {
+  if (windowRecords.has(t.id)) {
+    windowStatus("returnFirst");
+    return;
+  }
+  windowHints.delete(t.id);
+  if (t.planner?.pending) {
+    dockMessage = "pending";
+    dockStatus();
+    return;
+  }
+  if (t.kind === "planner" && !plannerMayClose(t)) return;
+  const g = dockGroupOf(t.id);
+  if (!g) return;
+  g.tabs = g.tabs.filter((v) => v !== t);
+  g.active = null;
+  maximized = null;
+  dockUnmount(t.id);
+  dockNormalize();
+  render();
+  dockChanged();
+}
+function dockToggle(kind) {
+  const tabs = dockTabs().filter((t) => t.kind === kind);
+  if (!tabs.length) {
+    dockOpen(kind);
+    return;
+  }
+  const show = !tabs.some((t) => t.visible !== false);
+  for (const t of tabs) t.visible = show;
+  if (show) {
+    const t = tabs[0];
+    dockGroupOf(t.id).active = t.id;
+    dockFocus = t.id;
+    maximized = null;
+  }
+  dockNormalize();
+  render();
+  dockChanged();
+}
+function dockViewport() {
+  return { width: globalThis.innerWidth || 1280, height: globalThis.innerHeight || 800 };
+}
+function dockFloatGeometry(o = {}) {
+  const { width: W, height: H } = dockViewport();
+  const n = groups.filter((g) => g.place === "float").length;
+  const width = Math.round(dockClamp(o.width ?? W * 0.42, 260, Math.max(260, W - 16)));
+  const height = Math.round(dockClamp(o.height ?? H * 0.52, 180, Math.max(180, H - 16)));
+  const x = Math.round(dockClamp(o.x ?? (W - width) / 2 + n * 28, 0, Math.max(0, W - width)));
+  const y = Math.round(dockClamp(o.y ?? (H - height) / 3 + n * 28, 0, Math.max(0, H - 40)));
+  return { x, y, width, height };
+}
+// One entry point for menu actions, keyboard alternatives and drag drops.
+function dockPlace(id, place, opts = {}) {
+  const t = dockTabs().find((v) => v.id === id),
+    from = t && dockGroupOf(id);
+  if (!t || t.visible === false || t.detached) return false;
+  if (DOCK_AREAS.includes(place)) return dockMove(id, place, opts.before ?? null);
+  if (place === "default") return dockMove(id, t.anchor || "left");
+  if (place === "tab") return windowsState(dockGroup(opts.group)) !== "opening" && dockMove(id, opts.group, opts.before ?? null);
+  if (place === "side") return dockMove(id, from.id === "left" ? "right" : "left");
+  if (place === "float") {
+    const geometry = dockFloatGeometry(opts);
+    if (from.place === "float" && from.tabs.length === 1) {
+      from.geometry = geometry;
+      render();
+      dockChanged();
+      return true;
+    }
+    if (groups.filter((g) => g.place === "float").length >= DOCK_LIMIT.floats) {
+      dockMessage = "floatLimit";
+      dockStatus();
+      return false;
+    }
+    const g = { id: dockGroupId("float"), place: "float", tabs: [], active: null, geometry };
+    groups.push(g);
+    if (!dockMove(id, g)) {
+      dockNormalize();
+      return false;
+    }
+    return true;
+  }
+  if (place === "window") return opts.screen ? (windowsOpenOnScreen(t), true) : windowsOpenView(t, opts);
+  if (place === "anchor") {
+    if (DOCK_AREAS.includes(from.id)) t.anchor = from.id;
+    render();
+    dockChanged();
+    return true;
+  }
+  if (place === "max") return dockToggleMax(from), true;
+  if (place === "close") return dockClose(from, t), true;
+  return false;
+}
+function dockToggleMax(g) {
+  if (!g?.active) return;
+  if (g.place === "window" && windowsState(g) === "open") {
+    windowsToggleMax(g);
+    return;
+  }
+  if (g.place === "window") return;
+  maximized = maximized === g.id ? null : g.id;
+  dockFocus = g.active;
+  render();
+  dockChanged();
+}
+function dockResetPositions() {
+  for (const g of [...groups])
+    for (const t of [...g.tabs]) {
+      if (t.detached) continue; // legacy native windows are returned explicitly
+      const target = dockGroup(t.anchor || "left");
+      if (target === g) continue;
+      g.tabs = g.tabs.filter((v) => v !== t);
+      if (g.active === t.id) g.active = null;
+      target.tabs.push(t);
+      if (t.visible !== false) target.active = t.id;
+    }
+  maximized = null;
+  dockNormalize();
+  render();
+  dockChanged();
+  dockMessage = "positionsReset";
+  dockStatus();
+}
+function dockSavedGeometry(g) {
+  if (DOCK_AREAS.includes(g.place)) return null;
+  return { ...(g.place === "window" ? windowsGeometry(g) : g.geometry) };
+}
+function dockSnapshot(name = "Current") {
+  dockNormalize();
+  return {
+    schema_version: 4,
+    name,
+    views: dockTabs().map((t) => ({
+      id: t.id,
+      kind: t.kind,
+      ref: t.kind === "course" ? t.course : t.kind === "document" ? t.ref : null,
+      visible: t.visible !== false,
+      year: t.year,
+      period: t.period,
+      page: t.page,
+      zoom: t.zoom,
+      anchor: DOCK_AREAS.includes(t.anchor) ? t.anchor : "left",
+    })),
+    // A persisted snapshot is always restorable, even if separate windows are blocked.
+    groups: groups.map((g) => ({
+      id: g.id,
+      place: g.place,
+      tabs: g.tabs.map((t) => t.id),
+      active: g.active ?? g.tabs.filter((t) => t.visible !== false).at(-1)?.id ?? null,
+      geometry: dockSavedGeometry(g),
+    })),
+    split: Number($("split").value),
+    bottom: dockBottom,
+    maximized,
+    active_view: dockFocus,
+    sidebar_visible: dockSidebar,
+  };
+}
+// v2/v3 -> v4 (mirrors desmou.core.docking.migrate). v3 popup hints stay runtime hints.
+function dockMigrate(value) {
+  if (value?.schema_version === 4) return value;
+  if (![2, 3].includes(value?.schema_version) || !Array.isArray(value.views) || value.groups?.length !== 2)
+    throw Error("unsupported layout");
+  return {
+    schema_version: 4,
+    name: value.name,
+    views: value.views.map((v) => ({ ...v, anchor: "left" })),
+    groups: [
+      { id: "left", place: "left", tabs: value.groups[0].tabs, active: value.groups[0].active, geometry: null },
+      { id: "right", place: "right", tabs: value.groups[1].tabs, active: value.groups[1].active, geometry: null },
+      { id: "bottom", place: "bottom", tabs: [], active: null, geometry: null },
+    ],
+    split: value.split,
+    bottom: 35,
+    maximized: value.maximized === null || value.maximized === undefined ? null : DOCK_AREAS[value.maximized] ?? null,
+    active_view: value.active_view,
+    sidebar_visible: value.sidebar_visible,
+    hints: value.floating || [],
+  };
+}
+function dockRestore(value) {
+  const v = dockMigrate(value);
+  if (!Array.isArray(v.views) || !Array.isArray(v.groups) || v.groups.length < 3) throw Error("unsupported layout");
+  const views = new Map(
+    v.views.map((x) => [
+      x.id,
+      {
+        id: x.id,
+        kind: x.kind,
+        course: x.kind === "course" ? x.ref : null,
+        ref: x.kind === "document" ? x.ref : null,
+        visible: x.visible,
+        year: x.year,
+        period: x.period,
+        page: x.page,
+        zoom: x.zoom,
+        anchor: DOCK_AREAS.includes(x.anchor) ? x.anchor : "left",
+      },
+    ]),
+  );
+  const next = v.groups.map((g, i) => {
+    if (i < 3 ? g.id !== DOCK_AREAS[i] || g.place !== DOCK_AREAS[i] : !["float", "window"].includes(g.place)) throw Error("unsupported layout");
+    return {
+      id: g.id,
+      place: g.place,
+      tabs: g.tabs.map((id) => {
+        const t = views.get(id);
+        if (!t) throw Error("missing view");
+        return t;
+      }),
+      active: g.active,
+      geometry: g.geometry ? { ...g.geometry } : null,
+    };
+  });
+  windowsReleaseAll();
+  for (const id of [...dockMounts.keys()]) dockUnmount(id);
+  groups.splice(0, groups.length, ...next);
+  dockGroupSerial = 0;
+  windowHints.clear();
+  for (const hint of v.hints || []) {
+    const { id, ...geometry } = hint;
+    windowHints.set(id, geometry);
+  }
+  dockFocus = v.active_view;
+  dockSidebar = v.sidebar_visible;
+  maximized = v.maximized;
+  dockBottom = v.bottom;
+  serial = 0;
+  $("split").value = String(v.split);
+  document.documentElement.style.setProperty("--split", v.split + "%");
+  document.documentElement.style.setProperty("--bottom", v.bottom + "%");
+  dockNormalize();
+  render();
+}
+function dockStatus() {
+  const e = $("dock-status");
+  if (e) e.textContent = dw(dockMessage) + (dockUnavailable ? " · " + dw("unavailable") + ": " + dockUnavailable : "");
+}
+function dockChanged() {
+  if (childNonce) {
+    childChanged();
+    return;
+  }
+  dockTouched = true;
+  if (!dockReady) return;
+  dockDirty = true;
+  if (dockBlocked) {
+    dockStatus();
+    return;
+  }
+  dockMessage = "unsaved";
+  dockStatus();
+  clearTimeout(dockTimer);
+  dockTimer = setTimeout(() => {
+    dockFlush();
+  }, 300);
+}
+async function dockFlush() {
+  clearTimeout(dockTimer);
+  if (!dockReady || dockBlocked) return !dockDirty;
+  if (dockPresetBusy) return false;
+  if (dockWriting) {
+    const ok = await dockWriting;
+    return ok && (!dockDirty || (await dockFlush()));
+  }
+  if (!dockDirty) return true;
+  dockDirty = false;
+  const value = dockSnapshot();
+  dockWriting = (async () => {
+    try {
+      const row = await api("/api/layout", { id: "current-layout", expected: dockRevision, value });
+      dockRevision = row.revision;
+      dockMessage = dockDirty ? "unsaved" : "saved";
+      return true;
+    } catch (e) {
+      dockDirty = true;
+      dockBlocked = e.status === 409;
+      dockMessage = dockBlocked ? "conflict" : "error";
+      return false;
+    } finally {
+      dockStatus();
+    }
+  })();
+  const ok = await dockWriting;
+  dockWriting = null;
+  if (ok && dockDirty && !dockPresetBusy) {
+    clearTimeout(dockTimer);
+    dockTimer = setTimeout(() => {
+      dockFlush();
+    }, 300);
+  }
+  return ok && !dockDirty;
+}
+function dockMayReplace() {
+  if (windowRecords.size) {
+    windowStatus("returnFirst");
+    return false;
+  }
+  if (dockTabs().some((t) => t.planner?.pending)) {
+    dockMessage = "pending";
+    dockStatus();
+    return false;
+  }
+  return !dockTabs().some((t) => t.kind === "planner" && !plannerMayClose(t)) && confirm(dw("confirm"));
+}
+async function dockLoadState(initial = false) {
+  if (!initial && !dockMayReplace()) return;
+  clearTimeout(dockTimer);
+  if (dockWriting) await dockWriting;
+  try {
+    const result = await (initial ? bootstrapAPI("/api/layout") : api("/api/layout"));
+    dockRevision = result.revision;
+    dockPresets = result.presets;
+    dockUnavailable = result.unavailable;
+    dockReady = true;
+    dockBlocked = result.status === "unsupported";
+    dockDirty = false;
+    dockMessage = dockBlocked ? "unsupported" : "saved";
+    if (!initial || !dockTouched) dockRestore(result.current);
+    else {
+      dockDirty = true;
+      dockBlocked = true;
+      dockMessage = "conflict";
+    }
+  } catch {
+    dockReady = false;
+    dockBlocked = true;
+    dockMessage = "error";
+  }
+  dockToolbarUpdate();
+  dockStatus();
+}
+async function dockSavePreset() {
+  const name = $("layout-name").value.trim();
+  if (!name || !dockReady || dockBlocked || dockPresetBusy || !(await dockFlush())) return;
+  dockPresetBusy = true;
+  dockToolbarUpdate();
+  try {
+    const row = await api("/api/layout", { id: crypto.randomUUID(), expected: null, value: dockSnapshot(name) });
+    dockPresets.push(row);
+    $("layout-name").value = "";
+    dockMessage = "saved";
+    dockToolbarUpdate();
+    $("layout-presets").value = row.entity_id;
+  } catch {
+    dockMessage = "error";
+  } finally {
+    dockPresetBusy = false;
+    dockToolbarUpdate();
+    dockStatus();
+    if (dockDirty) dockChanged();
+  }
+}
+async function dockDeletePreset() {
+  const row = dockPresets.find((r) => r.entity_id === $("layout-presets").value);
+  if (!row || dockPresetBusy || !confirm(dw("delete")) || !(await dockFlush())) return;
+  dockPresetBusy = true;
+  dockToolbarUpdate();
+  try {
+    await api("/api/layout", { id: row.entity_id, expected: row.revision, value: null });
+    dockPresets = dockPresets.filter((r) => r !== row);
+    dockMessage = "saved";
+  } catch {
+    dockMessage = "error";
+  } finally {
+    dockPresetBusy = false;
+    dockToolbarUpdate();
+    dockStatus();
+    if (dockDirty) dockChanged();
+  }
+}
+function dockLoadPreset() {
+  const row = dockPresets.find((r) => r.entity_id === $("layout-presets").value);
+  if (!row || !dockMayReplace()) return;
+  dockRestore(row.value);
+  dockChanged();
+}
+function dockReset() {
+  if (!dockReady || !dockMayReplace()) return;
+  if (dockBlocked && dockMessage === "conflict") return;
+  dockBlocked = false;
+  windowHints.clear();
+  windowsReleaseAll();
+  groups.splice(DOCK_AREAS.length);
+  groups.forEach((g) => {
+    g.tabs = [];
+    g.active = null;
+  });
+  dockSidebar = true;
+  maximized = null;
+  serial = 0;
+  dockBottom = 35;
+  $("split").value = "50";
+  document.documentElement.style.setProperty("--split", "50%");
+  document.documentElement.style.setProperty("--bottom", "35%");
+  dockFocus = null;
+  dockOpen("home");
+}
+function dockToolbar() {
+  const menu = node("details");
+  menu.id = "view-menu";
+  const summary = node("summary");
+  summary.dataset.dockLabel = "view";
+  menu.append(summary);
+  const body = node("div");
+  body.className = "view-menu-body";
+  menu.append(body);
+  const heading = node("strong");
+  heading.dataset.dockLabel = "panels";
+  body.append(heading);
+  for (const [id, label, fn] of [
+    [
+      "toggle-sidebar",
+      "sidebar",
+      () => {
+        dockSidebar = !dockSidebar;
+        render();
+        dockChanged();
+      },
+    ],
+    ["toggle-planner", "planner", () => dockToggle("planner")],
+    ["toggle-help", "help", () => dockToggle("help")],
+    ["reset-positions", "resetPositions", dockResetPositions],
+  ]) {
+    const b = button("", fn);
+    b.id = id;
+    b.dataset.dockLabel = label;
+    body.append(b);
+  }
+  const label = node("label");
+  label.htmlFor = "layout-presets";
+  label.dataset.dockLabel = "presets";
+  const presets = node("select");
+  presets.id = "layout-presets";
+  body.append(label, presets);
+  const name = node("input");
+  name.id = "layout-name";
+  name.maxLength = 100;
+  body.append(name);
+  const actions = node("div");
+  actions.className = "view-menu-actions";
+  for (const [id, label, fn] of [
+    ["save-layout", "save", dockSavePreset],
+    ["load-layout", "load", dockLoadPreset],
+    ["delete-layout", "remove", dockDeletePreset],
+    ["reset-layout", "reset", dockReset],
+    ["save-current", "saveCurrent", dockFlush],
+    ["reload-layout", "reload", () => dockLoadState()],
+  ]) {
+    const b = button("", fn);
+    b.id = id;
+    b.dataset.dockLabel = label;
+    actions.append(b);
+  }
+  body.append(actions);
+  const status = node("span");
+  status.id = "dock-status";
+  status.setAttribute("role", "status");
+  document.querySelector(".toolbar").append(menu, status);
+  dockBoot();
+}
+function dockToolbarUpdate() {
+  if (!$("view-menu")) return;
+  document.querySelectorAll("[data-dock-label]").forEach((e) => (e.textContent = dw(e.dataset.dockLabel)));
+  $("layout-name").placeholder = dw("name");
+  $("layout-name").setAttribute("aria-label", dw("name"));
+  const p = $("layout-presets"),
+    old = p.value;
+  p.replaceChildren(...select([["", dw("choose")], ...dockPresets.map((r) => [r.entity_id, r.value.name])], old, () => {}).children);
+  p.value = old;
+  for (const id of ["save-layout", "load-layout", "delete-layout", "save-current"])
+    $(id).disabled = !dockReady || dockBlocked || dockPresetBusy;
+  $("reset-layout").disabled = !dockReady || dockPresetBusy || (dockBlocked && dockMessage === "conflict");
+  $("reload-layout").disabled = dockPresetBusy;
+  for (const [id, on] of [
+    ["toggle-sidebar", dockSidebar],
+    ["toggle-planner", dockTabs().some((t) => t.kind === "planner" && t.visible !== false)],
+    ["toggle-help", dockTabs().some((t) => t.kind === "help" && t.visible !== false)],
+  ])
+    $(id).setAttribute("aria-pressed", String(on));
+  const resize = $("bottom-resize");
+  if (resize) {
+    resize.setAttribute("aria-label", dw("bottomSize"));
+    resize.setAttribute("aria-valuenow", String(dockBottom));
+  }
+  dockStatus();
+}
+function dockTitle(t) {
+  return t.kind === "course"
+    ? data?.courses.find((c) => c.id === t.course)?.title || tr("unknown")
+    : t.kind === "document"
+      ? dw("document") + " · " + t.ref.path.split("/").at(-1)
+      : tr(t.kind);
+}
+function dockPlaceName(g) {
+  if (DOCK_AREAS.includes(g.place)) return dw("area_" + g.place);
+  return g.place === "float" ? dw("inApp") : dw("window");
+}
+function dockDocument(panel, t) {
+  pdfPanel(panel, t);
+}
+// ---------------------------------------------------------------- mounting
+function dockMountContent(panel, t) {
+  if (t.kind === "home") home(panel);
+  else if (t.kind === "help") helpPanel(panel);
+  else if (t.kind === "planner") plannerPanel(panel, t);
+  else if (t.kind === "document") dockDocument(panel, t);
+  else coursePanel(panel, t);
+}
+function dockUnmount(id) {
+  const m = dockMounts.get(id);
+  if (!m) return;
+  dockMounts.delete(id);
+  stopMotion(m.panel);
+  m.panel.remove();
+}
+function dockDetachPanel(panel) {
+  const m = dockMounts.get(panel.dataset.panelView);
+  if (m && panel.isConnected) m.scroll = panel.scrollTop;
+  panel.remove();
+}
+// Places [head, panel] in a group section, moving (adopting) the mounted panel when it
+// changes document instead of re-creating it; the scroll offset survives the move.
+function dockPlaceChildren(section, head, panel) {
+  for (const c of [...section.children]) {
+    if (c === panel) continue;
+    if (c.classList.contains("panel")) dockDetachPanel(c);
+    else if (c.classList.contains("dock-head")) c.remove();
+  }
+  const before = section.querySelector(":scope > .frame-h");
+  if (panel.parentNode !== section) {
+    const m = dockMounts.get(panel.dataset.panelView);
+    if (panel.isConnected && m) m.scroll = panel.scrollTop;
+    if (panel.ownerDocument !== section.ownerDocument) section.ownerDocument.adoptNode(panel);
+    section.insertBefore(panel, before);
+    if (m?.scroll) panel.scrollTop = m.scroll;
+  }
+  section.insertBefore(head, panel);
+}
+function dockClearSection(section) {
+  for (const c of [...section.children]) {
+    if (c.classList.contains("panel")) dockDetachPanel(c);
+    else if (c.classList.contains("dock-head") || c.classList.contains("frame-banner")) c.remove();
+  }
+}
+function dockRenderGroup(g, section, t) {
+  const head = dockHead(g, t);
+  const key = [t, lang, data, t.year, t.period, connected, active, reading, staticHome];
+  let m = dockMounts.get(t.id);
+  // Home owns a WebGL canvas and document-bound listeners: remount it in a new document.
+  if (m && !(m.key.every((v, j) => v === key[j]) && (m.panel.ownerDocument === section.ownerDocument || t.kind !== "home"))) {
+    dockUnmount(t.id);
+    m = null;
+  }
+  let fresh = false;
+  if (!m) {
+    const panel = node("div");
+    panel.className = "panel";
+    panel.dataset.panelView = t.id;
+    m = { panel, key, scroll: 0 };
+    dockMounts.set(t.id, m);
+    fresh = true;
+  }
+  dockPlaceChildren(section, head, m.panel);
+  const banner = section.querySelector(":scope > .frame-banner");
+  if (banner) section.insertBefore(banner, head);
+  if (fresh) dockMountContent(m.panel, t);
+}
+function dockTool(action, symbol, label, fn, t) {
+  const b = button(symbol, fn);
+  b.dataset.dockAction = action;
+  b.dataset.actionView = t.id;
+  b.title = label;
+  b.setAttribute("aria-label", label);
+  b.className = "dock-tool";
+  return b;
+}
+function dockHead(g, t) {
+  const head = node("div");
+  head.className = "dock-head";
+  head.dataset.group = g.id;
+  const tabs = node("div");
+  tabs.className = "tabs";
+  const grip = dockTool("drag", "⠿", dw("dragView"), (e) => dockMenuOpen(g.id, t.id, e.currentTarget), t);
+  grip.classList.add("dock-grip");
+  dockDragSource(grip, t.id, g.id);
+  tabs.append(grip);
+  for (const v of dockVisible(g)) {
+    const b = button(dockTitle(v), () => dockActivate(g.id, v.id));
+    b.dataset.view = v.id;
+    b.className = "dock-tab";
+    b.setAttribute("aria-pressed", String(v === t));
+    dockDragSource(b, v.id, g.id);
+    tabs.append(b);
+  }
+  const actions = node("div");
+  actions.className = "tabs dock-actions";
+  const docked = DOCK_AREAS.includes(g.place);
+  const tools = [
+    docked
+      ? ["float", "⇱", dw("floatIn"), () => dockPlace(t.id, "float")]
+      : ["home", "⇲", dw("toDefault") + " (" + dw("area_" + t.anchor) + ")", () => dockPlace(t.id, "default")],
+  ];
+  if (g.place !== "window" && windowsCanOpen(t)) tools.push(["detach", "⧉", ww("detach"), () => windowsDetach(t)]);
+  if (g.id === "left" || g.id === "right") tools.push(["move", "⇆", tr("move"), () => dockMove(t.id, g.id === "left" ? "right" : "left")]);
+  tools.push(
+    ["max", "⛶", tr("max"), () => dockToggleMax(g)],
+    ["menu", "▾", dw("placement"), (e) => dockMenuOpen(g.id, t.id, e.currentTarget)],
+    ["close", "✕", tr("close"), () => dockClose(g, t)],
+  );
+  for (const [action, symbol, label, fn] of tools) actions.append(dockTool(action, symbol, label, fn, t));
+  head.append(tabs, actions);
+  if (g.place === "float")
+    head.addEventListener("pointerdown", (e) => {
+      if (e.target === head || e.target === tabs) dockDragBegin(e, head, t.id, g.id, true);
+    });
+  return head;
+}
+function dockSection(g) {
+  if (DOCK_AREAS.includes(g.place)) return $(g.place);
+  if (g.place === "window") {
+    const state = windowsState(g);
+    if (state === "open") return windowsSection(g);
+    if (state === "opening") return null;
+  }
+  let frame = dockFrames.get(g.id);
+  if (!frame) {
+    frame = dockFrameCreate(g.id);
+    dockFrames.set(g.id, frame);
+    $("floats").append(frame);
+  }
+  const pending = g.place === "window";
+  frame.classList.toggle("pending-window", pending);
+  let banner = frame.querySelector(":scope > .frame-banner");
+  if (pending && !banner) {
+    banner = node("div");
+    banner.className = "frame-banner";
+    frame.prepend(banner);
+  }
+  if (!pending) banner?.remove();
+  if (banner) {
+    const reopen = button("↗ " + dw("reopen"), () => windowsOpenGroup(dockGroup(g.id)));
+    reopen.dataset.dockAction = "reopen";
+    banner.replaceChildren(node("span", dw("savedWindow")), reopen);
+  }
+  dockFrameApply(g, frame);
+  return frame;
+}
+function dockRender() {
+  if (dockDrag) dockDragEnd(dockDrag, null, true);
+  dockMenuClose();
+  dockNormalize();
+  const focus = windowsDocs().map((doc) => {
+    const a = doc.activeElement;
+    return {
+      doc,
+      el: a,
+      view: a?.dataset?.view,
+      action: a?.dataset?.dockAction,
+      actionView: a?.dataset?.actionView,
+      panelView: a?.closest?.(".panel")?.dataset?.panelView,
+      field: a?.getAttribute?.("aria-label"),
+    };
+  });
+  const shown = new Set();
+  for (const g of groups) {
+    const section = dockSection(g);
+    if (!section) {
+      if (g.active) shown.add(g.active); // window still opening: keep the mounted panel alive
+      continue;
+    }
+    section.dataset.group = g.id;
+    if (DOCK_AREAS.includes(g.place)) dockNativeDropTarget(section, g.id);
+    const t = dockVisible(g).find((v) => v.id === g.active);
+    const hidden = !t || (DOCK_AREAS.includes(g.place) && maximized !== null && maximized !== g.id);
+    section.hidden = hidden;
+    section.classList.toggle("maximized", maximized === g.id);
+    if (hidden) {
+      dockClearSection(section);
+      continue;
+    }
+    dockRenderGroup(g, section, t);
+    shown.add(t.id);
+  }
+  for (const id of [...dockMounts.keys()]) if (!shown.has(id)) dockUnmount(id);
+  for (const [id, frame] of dockFrames)
+    if (!groups.some((g) => g.id === id && (g.place === "float" || windowsState(g) === "pending"))) {
+      dockClearSection(frame);
+      frame.remove();
+      dockFrames.delete(id);
+    }
+  const docks = $("docks"),
+    shownArea = (id) => !$(id).hidden;
+  docks.classList.toggle("single", !(shownArea("left") && shownArea("right")));
+  docks.classList.toggle("no-top", !shownArea("left") && !shownArea("right"));
+  docks.classList.toggle("no-bottom", !shownArea("bottom"));
+  const resize = $("bottom-resize");
+  if (resize) resize.hidden = !shownArea("bottom") || (!shownArea("left") && !shownArea("right"));
+  const empty = $("docks-empty");
+  if (empty) {
+    empty.hidden = DOCK_AREAS.some(shownArea) || [...dockFrames.values()].some((f) => !f.hidden);
+    empty.replaceChildren(node("p", dw("empty")), button(dw("resetPositions"), dockResetPositions));
+  }
+  const sidebar = document.querySelector("aside");
+  sidebar.hidden = !dockSidebar;
+  document.querySelector(".layout").classList.toggle("sidebar-hidden", !dockSidebar);
+  windowsRenderTitles();
+  dockToolbarUpdate();
+  windowMenuUpdate();
+  for (const f of focus) {
+    if (!f.el || f.el.isConnected) continue;
+    const all = (sel) => windowsDocs().flatMap((doc) => [...doc.querySelectorAll(sel)]);
+    let next = f.view ? all("[data-view]").find((b) => b.dataset.view === f.view) : null;
+    if (!next && f.action)
+      next = all("[data-dock-action]").find((b) => b.dataset.dockAction === f.action && b.dataset.actionView === f.actionView);
+    if (!next && f.panelView && f.field) {
+      const panel = all("[data-panel-view]").find((p) => p.dataset.panelView === f.panelView);
+      next = [...(panel?.querySelectorAll("[aria-label]") || [])].find((e) => e.getAttribute("aria-label") === f.field);
+    }
+    if (!next && (f.action || f.view)) next = all("[data-view]").find((b) => b.dataset.view === dockFocus);
+    if (next && (next.ownerDocument === f.doc || f.doc === document)) next.focus({ preventScroll: true });
+  }
+}
+// ---------------------------------------------------------------- in-app frames
+function dockFrameCreate(id) {
+  const f = node("section");
+  f.className = "dock-group dock-float";
+  f.dataset.group = id;
+  f.setAttribute("aria-label", dw("inApp"));
+  for (const dir of ["n", "s", "e", "w", "ne", "nw", "se", "sw"]) {
+    const h = node("div");
+    h.className = "frame-h frame-" + dir;
+    h.dataset.frame = dir;
+    h.title = dw("resize");
+    h.addEventListener("pointerdown", (e) => dockFrameResize(e, id, dir));
+    f.append(h);
+  }
+  f.addEventListener("pointerdown", () => (f.style.zIndex = String(++dockFrameZ)), true);
+  f.addEventListener("dblclick", (e) => {
+    if (e.target.closest(".dock-head") && !e.target.closest("button")) dockToggleMax(dockGroup(id));
+  });
+  return f;
+}
+function dockFrameRect(g) {
+  const { width: W, height: H } = dockViewport();
+  if (maximized === g.id) {
+    const r = $("docks").getBoundingClientRect();
+    return { x: r.left, y: r.top, width: r.width, height: r.height };
+  }
+  let q = g.geometry;
+  if (g.place === "window") {
+    // A saved window that is not open is shown where it would appear, inside the app.
+    const o = windowsOrigin(window);
+    q = { x: q.x - o.x, y: q.y - o.y, width: Math.min(q.width, W * 0.6), height: Math.min(q.height, H * 0.6) };
+  }
+  const width = dockClamp(q.width, 240, Math.max(240, W - 8)),
+    height = dockClamp(q.height, 160, Math.max(160, H - 8));
+  return { x: dockClamp(q.x, 0, Math.max(0, W - width)), y: dockClamp(q.y, 0, Math.max(0, H - 40)), width, height };
+}
+function dockFrameApply(g, frame = dockFrames.get(g.id), rect = dockFrameRect(g)) {
+  if (!frame) return;
+  frame.style.left = Math.round(rect.x) + "px";
+  frame.style.top = Math.round(rect.y) + "px";
+  frame.style.width = Math.round(rect.width) + "px";
+  frame.style.height = Math.round(rect.height) + "px";
+}
+function dockFrameResize(e, id, dir) {
+  const g = dockGroup(id),
+    h = e.currentTarget;
+  if (e.button !== 0 || !g || g.place !== "float" || maximized === g.id) return;
+  e.preventDefault();
+  e.stopPropagation();
+  try {
+    h.setPointerCapture(e.pointerId);
+  } catch {
+    return;
+  }
+  const r0 = dockFrameRect(g),
+    x0 = e.clientX,
+    y0 = e.clientY,
+    { width: W, height: H } = dockViewport();
+  let q = null,
+    raf = 0;
+  const move = (ev) => {
+    const dx = ev.clientX - x0,
+      dy = ev.clientY - y0;
+    let { x, y, width, height } = r0;
+    if (dir.includes("e")) width = dockClamp(r0.width + dx, 240, W - x);
+    if (dir.includes("s")) height = dockClamp(r0.height + dy, 160, H - y);
+    if (dir.includes("w")) {
+      x = dockClamp(r0.x + dx, 0, r0.x + r0.width - 240);
+      width = r0.width + r0.x - x;
+    }
+    if (dir.includes("n")) {
+      y = dockClamp(r0.y + dy, 0, r0.y + r0.height - 160);
+      height = r0.height + r0.y - y;
+    }
+    q = { x: Math.round(x), y: Math.round(y), width: Math.round(width), height: Math.round(height) };
+    if (!raf) raf = requestAnimationFrame(() => ((raf = 0), q && dockFrameApply(g, undefined, q)));
+  };
+  const up = () => {
+    h.removeEventListener("pointermove", move);
+    h.removeEventListener("pointerup", up);
+    h.removeEventListener("pointercancel", up);
+    if (raf) cancelAnimationFrame(raf);
+    if (q && dockGroup(id) === g) {
+      g.geometry = q;
+      dockFrameApply(g);
+      dockChanged();
+    }
+  };
+  h.addEventListener("pointermove", move);
+  h.addEventListener("pointerup", up);
+  h.addEventListener("pointercancel", up);
+}
+// ---------------------------------------------------------------- placement menu
+function dockMenuClose(refocus = false) {
+  const s = dockMenuState;
+  if (!s) return;
+  dockMenuState = null;
+  s.off();
+  s.menu.remove();
+  if (refocus)
+    windowsDocs()
+      .flatMap((doc) => [...doc.querySelectorAll('[data-dock-action="menu"]')])
+      .find((b) => b.dataset.actionView === s.view)
+      ?.focus();
+}
+function dockMenuOpen(gid, id, anchor) {
+  dockMenuClose();
+  const g = dockGroup(gid),
+    t = dockTabs().find((v) => v.id === id);
+  if (!g || !t || !anchor?.isConnected) return;
+  const doc = anchor.ownerDocument,
+    win = doc.defaultView;
+  const menu = node("div");
+  menu.className = "dock-menu";
+  menu.setAttribute("role", "menu");
+  menu.setAttribute("aria-label", dw("placement") + ": " + dockTitle(t));
+  menu.dataset.menuView = id;
+  const item = (place, label, opts = {}, disabled = false) => {
+    const b = button(label, () => {
+      dockMenuClose();
+      dockPlace(id, place, opts);
+    });
+    b.setAttribute("role", "menuitem");
+    b.dataset.place = opts.screen ? "screen" : place + (opts.group ? ":" + opts.group : "");
+    b.disabled = disabled;
+    menu.append(b);
+  };
+  const single = g.tabs.length === 1;
+  item("default", "⇲ " + dw("toDefault") + " · " + dw("area_" + t.anchor), {}, g.id === t.anchor);
+  item("left", dw("dockLeft"), {}, g.id === "left");
+  item("right", dw("dockRight"), {}, g.id === "right");
+  item("bottom", dw("dockBottom"), {}, g.id === "bottom");
+  item("float", "⇱ " + dw("floatIn"), {}, g.place === "float" && single);
+  item("window", "⧉ " + dw("window"), {}, !windowsCanOpen(t) || (g.place === "window" && single));
+  item("window", "🖵 " + dw("screen"), { screen: true }, !windowsCanOpen(t) || (g.place === "window" && single));
+  for (const o of groups) {
+    const other = o.active && dockTabs().find((v) => v.id === o.active);
+    if (o !== g && other && windowsState(o) !== "opening")
+      item("tab", dw("tabWith") + " " + dockTitle(other) + " · " + dockPlaceName(o), { group: o.id });
+  }
+  item("side", dw("side"));
+  if (DOCK_AREAS.includes(g.id) && t.anchor !== g.id) item("anchor", dw("setDefault"));
+  item("max", "⛶ " + tr("max"), {}, g.place === "window" && windowsState(g) !== "open");
+  item("close", "✕ " + tr("close"));
+  doc.body.append(menu);
+  const r = anchor.getBoundingClientRect(),
+    w = menu.offsetWidth,
+    h = menu.offsetHeight;
+  menu.style.left = Math.round(dockClamp(r.right - w, 4, Math.max(4, win.innerWidth - w - 4))) + "px";
+  menu.style.top = Math.round(r.bottom + 4 + h > win.innerHeight ? Math.max(4, r.top - h - 4) : r.bottom + 4) + "px";
+  const items = () => [...menu.querySelectorAll("button:not(:disabled)")];
+  const key = (e) => {
+    const list = items(),
+      i = list.indexOf(doc.activeElement);
+    if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      dockMenuClose(true);
+    } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      list[(i + (e.key === "ArrowDown" ? 1 : -1) + list.length) % list.length]?.focus();
+    } else if (e.key === "Home" || e.key === "End") {
+      e.preventDefault();
+      (e.key === "Home" ? list[0] : list.at(-1))?.focus();
+    }
+  };
+  const outside = (e) => {
+    if (!menu.contains(e.target) && e.target !== anchor) dockMenuClose();
+  };
+  menu.addEventListener("keydown", key);
+  doc.addEventListener("pointerdown", outside, true);
+  dockMenuState = { menu, view: id, off: () => doc.removeEventListener("pointerdown", outside, true) };
+  items()[0]?.focus();
+}
+// ---------------------------------------------------------------- pointer drag
+// One controller for tabs, grips and frame headers in every window of the session. The
+// pointer stays captured by the source element, so a release outside the window still
+// arrives; the drop target is found by screen hit-testing the session's windows.
+function dockDragSource(el, id, gid) {
+  el.addEventListener("pointerdown", (e) => dockDragBegin(e, el, id, gid, false));
+  el.addEventListener(
+    "click",
+    (e) => {
+      if (el.dataset.suppressClick) {
+        delete el.dataset.suppressClick;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      }
+    },
+    true,
+  );
+}
+function dockDragBegin(e, el, id, gid, frameOnly) {
+  const t = dockTabs().find((v) => v.id === id),
+    g = dockGroup(gid);
+  if (e.button !== 0 || !e.isPrimary || dockDrag || !t || !g || t.visible === false || t.detached || !connected) return;
+  // A lone view in an in-app window moves its frame live, as an IDE tool window does.
+  const frame = g.place === "float" && dockVisible(g).length === 1 && maximized !== g.id ? dockFrames.get(g.id) : null;
+  if (frameOnly && !frame) return;
+  try {
+    el.setPointerCapture(e.pointerId);
+  } catch {
+    return;
+  }
+  const d = {
+    t,
+    g,
+    el,
+    doc: el.ownerDocument,
+    win: el.ownerDocument.defaultView,
+    frame,
+    rect: frame ? dockFrameRect(g) : null,
+    pointer: e.pointerId,
+    sx: e.screenX,
+    sy: e.screenY,
+    live: false,
+    zone: null,
+    ghost: null,
+    done: false,
+  };
+  windowsCalibrate(d.win, e);
+  const move = (ev) => dockDragMove(d, ev),
+    up = (ev) => ev.pointerId === d.pointer && dockDragEnd(d, ev, false),
+    cancel = () => dockDragEnd(d, null, true);
+  d.key = (ev) => {
+    if (ev.key === "Escape") {
+      ev.preventDefault();
+      ev.stopPropagation();
+      dockDragEnd(d, null, true);
+    }
+  };
+  d.docs = windowsDocs();
+  d.off = () => {
+    el.removeEventListener("pointermove", move);
+    el.removeEventListener("pointerup", up);
+    el.removeEventListener("pointercancel", cancel);
+    el.removeEventListener("lostpointercapture", cancel);
+    for (const doc of d.docs) doc.removeEventListener("keydown", d.key, true);
+  };
+  el.addEventListener("pointermove", move);
+  el.addEventListener("pointerup", up);
+  el.addEventListener("pointercancel", cancel);
+  el.addEventListener("lostpointercapture", cancel);
+  for (const doc of d.docs) doc.addEventListener("keydown", d.key, true);
+  dockDrag = d;
+}
+function dockDragMove(d, ev) {
+  if (ev.pointerId !== d.pointer || d.done) return;
+  windowsCalibrate(d.win, ev);
+  if (!d.live) {
+    if (Math.hypot(ev.screenX - d.sx, ev.screenY - d.sy) < 9) return;
+    d.live = true;
+    d.el.dataset.suppressClick = "1";
+    dockMenuClose();
+    document.body.classList.add("dock-dragging");
+    if (!d.frame) {
+      d.ghost = node("div");
+      d.ghost.className = "native-drag-ghost dock-overlay";
+      d.doc.body.append(d.ghost);
+    }
+  }
+  ev.preventDefault();
+  d.zone = dockZoneAt(d, ev.screenX, ev.screenY, ev);
+  if (d.frame) {
+    const r = d.rect,
+      { width: W, height: H } = dockViewport();
+    dockFrameApply(d.g, d.frame, {
+      x: dockClamp(r.x + ev.screenX - d.sx, 0, Math.max(0, W - r.width)),
+      y: dockClamp(r.y + ev.screenY - d.sy, 0, Math.max(0, H - 40)),
+      width: r.width,
+      height: r.height,
+    });
+  } else {
+    d.ghost.textContent = dockTitle(d.t) + " · " + dw(d.zone.label);
+    d.ghost.style.left = Math.max(5, Math.min(d.win.innerWidth - 40, ev.clientX + 14)) + "px";
+    d.ghost.style.top = Math.max(5, Math.min(d.win.innerHeight - 30, ev.clientY + 12)) + "px";
+  }
+  dockPreview(d.zone);
+}
+// Screen point -> drop zone. Edges dock, the centre returns to the default position, a
+// title bar adds a tab, elsewhere in the app floats, outside every window opens one.
+function dockZoneAt(d, sx, sy, ev) {
+  for (const host of windowsHosts(d.win)) {
+    const w = host.win;
+    if (sx < w.screenX || sx >= w.screenX + w.outerWidth || sy < w.screenY || sy >= w.screenY + w.outerHeight) continue;
+    const o = w === d.win && ev ? { x: ev.screenX - ev.clientX, y: ev.screenY - ev.clientY } : windowsOrigin(w);
+    const cx = sx - o.x,
+      cy = sy - o.y;
+    if (cx < 0 || cy < 0 || cx >= w.innerWidth || cy >= w.innerHeight) return { type: "none", label: "zoneNone" };
+    const hit = host.doc
+      .elementsFromPoint(cx, cy)
+      .find((e) => !(d.frame && d.frame.contains(e)) && !e.closest(".dock-overlay, .dock-menu"));
+    const head = hit?.closest(".dock-head");
+    if (head && dockGroup(head.dataset.group) && windowsState(dockGroup(head.dataset.group)) !== "opening")
+      return {
+        type: "tab",
+        group: head.dataset.group,
+        before: hit.closest("[data-view]")?.dataset.view ?? null,
+        label: "zoneTab",
+        doc: host.doc,
+        rect: head.getBoundingClientRect(),
+      };
+    if (host.group) return { type: "tab", group: host.group.id, before: null, label: "zoneTab", doc: host.doc, rect: host.section.getBoundingClientRect() };
+    const r = $("docks").getBoundingClientRect();
+    if (cx >= r.left && cx <= r.right && cy >= r.top && cy <= r.bottom) {
+      const bw = dockClamp(r.width * 0.14, 60, 200),
+        bh = dockClamp(r.height * 0.18, 50, 170),
+        mx = r.left + r.width / 2,
+        my = r.top + r.height / 2,
+        cw = Math.max(56, r.width * 0.1),
+        ch = Math.max(44, r.height * 0.1);
+      const box = (x, y, width, height) => ({ left: x, top: y, width, height });
+      if (Math.abs(cx - mx) < cw && Math.abs(cy - my) < ch) {
+        const a = $(d.t.anchor || "left").getBoundingClientRect();
+        return { type: "default", label: "zoneDefault", doc: document, rect: a.width ? a : box(mx - cw, my - ch, 2 * cw, 2 * ch) };
+      }
+      if (cx < r.left + bw) return { type: "area", area: "left", label: "dockLeft", doc: document, rect: box(r.left, r.top, r.width * 0.45, r.height) };
+      if (cx > r.right - bw)
+        return { type: "area", area: "right", label: "dockRight", doc: document, rect: box(r.right - r.width * 0.45, r.top, r.width * 0.45, r.height) };
+      if (cy > r.bottom - bh)
+        return { type: "area", area: "bottom", label: "dockBottom", doc: document, rect: box(r.left, r.bottom - r.height * 0.35, r.width, r.height * 0.35) };
+    }
+    const x = Math.round(cx - 140),
+      y = Math.round(cy - 16);
+    return { type: "float", x, y, label: "zoneFloat", doc: document, rect: { left: x, top: y, width: 380, height: 260 } };
+  }
+  return { type: "window", x: Math.round(sx - 160), y: Math.round(sy - 20), label: "zoneWindow" };
+}
+function dockPreview(zone) {
+  for (const doc of windowsDocs()) {
+    let p = doc.getElementById("dock-preview");
+    const on = zone && zone.doc === doc && zone.rect && !(dockDrag?.frame && zone.type === "float");
+    if (!on) {
+      if (p) p.hidden = true;
+      continue;
+    }
+    if (!p) {
+      p = node("div");
+      p.id = "dock-preview";
+      p.className = "dock-preview dock-overlay";
+      doc.body.append(p);
+    }
+    p.hidden = false;
+    p.textContent = dw(zone.label);
+    p.style.left = Math.round(zone.rect.left) + "px";
+    p.style.top = Math.round(zone.rect.top) + "px";
+    p.style.width = Math.round(zone.rect.width) + "px";
+    p.style.height = Math.round(zone.rect.height) + "px";
+  }
+  const zones = $("dock-zones");
+  if (zones) zones.hidden = !dockDrag?.live;
+}
+function dockDragEnd(d, ev, cancelled) {
+  if (d.done) return;
+  d.done = true;
+  if (dockDrag === d) dockDrag = null;
+  d.off();
+  try {
+    if (d.el.hasPointerCapture(d.pointer)) d.el.releasePointerCapture(d.pointer);
+  } catch {}
+  d.ghost?.remove();
+  document.body.classList.remove("dock-dragging");
+  dockPreview(null);
+  if (!d.live) return;
+  if (cancelled || !ev) {
+    if (d.frame) dockFrameApply(d.g, d.frame);
+    render();
+    return;
+  }
+  windowsCalibrate(d.win, ev);
+  dockDrop(d, dockZoneAt(d, ev.screenX, ev.screenY, ev), ev);
+}
+function dockDrop(d, zone, ev) {
+  const { t, g } = d;
+  if (!dockGroup(g.id) || !dockTabs().includes(t)) return render();
+  if (zone.type === "tab") {
+    if (zone.group === g.id && (zone.before === t.id || (dockVisible(g).length === 1 && !zone.before))) return render();
+    if (!dockMove(t.id, zone.group, zone.before)) render();
+    return;
+  }
+  if (zone.type === "area") return dockPlace(t.id, zone.area) || render();
+  if (zone.type === "default") return dockPlace(t.id, "default") || render();
+  if (zone.type === "float") {
+    if (d.frame) {
+      const r = d.rect,
+        { width: W, height: H } = dockViewport();
+      g.geometry = {
+        x: Math.round(dockClamp(r.x + ev.screenX - d.sx, 0, Math.max(0, W - r.width))),
+        y: Math.round(dockClamp(r.y + ev.screenY - d.sy, 0, Math.max(0, H - 40))),
+        width: Math.round(r.width),
+        height: Math.round(r.height),
+      };
+      render();
+      dockChanged();
+      return;
+    }
+    return dockPlace(t.id, "float", { x: zone.x, y: zone.y }) || render();
+  }
+  if (zone.type === "window") {
+    if (g.place === "window" && windowsState(g) === "open" && g.tabs.length === 1) return windowsMove(g, zone);
+    // Synchronous within the release handler: the press is the user gesture.
+    return windowsOpenView(t, { x: zone.x, y: zone.y }) || render();
+  }
+  render();
+}
+// ---------------------------------------------------------------- boot
+function dockNativeDropTarget(section, gid) {
+  // Legacy separate-Chromium windows (DESMOU_NATIVE_WINDOWS=1) return by OS drag and drop.
+  section.ondragover = (e) => {
+    if (nativeDropType(e)) {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "move";
+    }
+  };
+  section.ondrop = (e) => nativeDrop(e, gid, e.target.closest?.("[data-view]")?.dataset.view ?? null);
+}
+function dockBoot() {
+  document.documentElement.style.setProperty("--bottom", dockBottom + "%");
+  const resize = $("bottom-resize");
+  if (resize) {
+    const set = (value) => {
+      dockBottom = Math.round(dockClamp(value, 15, 70));
+      document.documentElement.style.setProperty("--bottom", dockBottom + "%");
+      resize.setAttribute("aria-valuenow", String(dockBottom));
+    };
+    resize.addEventListener("keydown", (e) => {
+      const step = { ArrowUp: 5, ArrowDown: -5, PageUp: 10, PageDown: -10 }[e.key];
+      if (step === undefined) return;
+      e.preventDefault();
+      set(dockBottom + step);
+      dockChanged();
+    });
+    resize.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      resize.setPointerCapture(e.pointerId);
+      const r = $("docks").getBoundingClientRect();
+      const move = (ev) => set(((r.bottom - ev.clientY) / r.height) * 100);
+      const up = () => {
+        resize.removeEventListener("pointermove", move);
+        resize.removeEventListener("pointerup", up);
+        resize.removeEventListener("pointercancel", up);
+        dockChanged();
+      };
+      resize.addEventListener("pointermove", move);
+      resize.addEventListener("pointerup", up);
+      resize.addEventListener("pointercancel", up);
+    });
+  }
+  window.addEventListener("resize", () => {
+    for (const g of groups) if (dockFrames.has(g.id)) dockFrameApply(g);
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || e.defaultPrevented || dockDrag || dockMenuState || maximized === null) return;
+    if (document.querySelector("dialog[open]")) return;
+    maximized = null;
+    render();
+    dockChanged();
+  });
 }
