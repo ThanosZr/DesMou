@@ -41,7 +41,7 @@ function windowDetach(t){
 }
 function windowRedock(rec,failed=false){
     if(windowRecords.get(rec.t.id)!==rec)return;
-    windowRecords.delete(rec.t.id);windowHints.delete(rec.t.id);
+    windowRecords.delete(rec.t.id);if(!failed)windowHints.delete(rec.t.id);
     try{rec.win.close();}catch{}
     rec.t.detached=false;rec.t.visible=true;
     const i=groups.findIndex(g=>g.tabs.includes(rec.t));
@@ -70,7 +70,7 @@ function windowMainBoot(){
         const rec=[...windowRecords.values()].find(r=>r.win===event.source&&r.nonce===m.nonce);
         if(!rec)return;
         if(m.type==='hello'&&!rec.handed){
-            rec.handed=true;rec.t.detached=true;maximized=null;
+            if(!dockTabs().includes(rec.t)){windowRedock(rec,true);return;}rec.handed=true;rec.t.detached=true;maximized=null;
             windowHints.set(rec.t.id,windowHints.get(rec.t.id)||{x:0,y:0,width:960,height:720});
             render();dockChanged();
             rec.win.postMessage({channel:'desmou-window',type:'init',nonce:rec.nonce,session,lang,view:{...rec.t,detached:false}},location.origin);

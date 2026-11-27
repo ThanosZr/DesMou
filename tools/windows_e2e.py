@@ -53,6 +53,7 @@ def main():
                 page.wait_for_function('()=>windowRecords.size===0')
                 page.wait_for_function('()=>!dockDirty&&!dockWriting')
                 assert page.evaluate('()=>dockTabs().every(t=>!t.detached)')
+                page.locator('#window-menu summary').click()
                 # Popup denied: no ownership change, no loss of view.
                 page.evaluate("()=>{window.open=()=>null}")
                 page.locator('#left [data-dock-action="detach"]').click()
