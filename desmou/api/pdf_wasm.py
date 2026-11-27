@@ -1,0 +1,140 @@
+"""Experimental PDFium WASM host. No WASI, host filesystem, network or JS glue."""
+import hashlib
+import math
+import struct
+import time
+import zlib
+
+BLOB = '712b8222775d7df23cba15a3d27e4ff859e82ae9'
+SIZE = 5298237
+MEMORY = 256 * 1024 * 1024
+FUEL = 2_000_000_000
+MAX_PDF = 32 * 1024 * 1024
+MAX_PIXELS = 8_000_000
+DENIED = frozenset(('__syscall_' + name) for name in (
+    'fcntl64 fstat64 ftruncate64 getdents64 ioctl lstat64 newfstatat openat rmdir stat64 unlinkat').split()) | {'_mmap_js', '_munmap_js'}
+FD = frozenset('fd_close fd_read fd_seek fd_sync fd_write'.split())
+INVOKE = frozenset('invoke_ii invoke_iii invoke_iiii invoke_iiiii invoke_viii invoke_viiii'.split())
+PURE = frozenset('_abort_js _emscripten_throw_longjmp _gmtime_js _localtime_js _tzset_js emscripten_date_now emscripten_errn emscripten_resize_heap environ_get environ_sizes_get'.split())
+
+
+def check_artifact(data):
+    if len(data) != SIZE or hashlib.sha1(b'blob ' + str(len(data)).encode() + b'\0' + data).hexdigest() != BLOB:
+        raise ValueError('PDFium artifact does not match pinned source')
+    return hashlib.sha256(data).hexdigest()
+
+
+def dimensions(width, height, zoom):
+    if not math.isfinite(width) or not math.isfinite(height):
+        raise ValueError('nonfinite dimensions')
+    w, h = math.ceil(width * zoom / 75), math.ceil(height * zoom / 75)
+    if not 1 <= w <= 8192 or not 1 <= h <= 8192 or w*h > MAX_PIXELS:
+        raise ValueError('pixel limit')
+    return w, h
+
+
+def png_rgba(raw, width, height):
+    if not 1 <= width <= 8192 or not 1 <= height <= 8192 or width*height > MAX_PIXELS or len(raw) != 4*width*height:
+        raise ValueError('invalid bitmap')
+    def chunk(kind, data):
+        return struct.pack('>I', len(data)) + kind + data + struct.pack('>I', zlib.crc32(kind+data))
+    compressor = zlib.compressobj(3)
+    stride = width*4
+    pieces = [compressor.compress(b'\0' + raw[i:i+stride]) for i in range(0, len(raw), stride)]
+    pieces.append(compressor.flush())
+    output = b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', width, height, 8, 6, 0, 0, 0)) + chunk(b'IDAT', b''.join(pieces)) + chunk(b'IEND', b'')
+    if len(output) > MAX_PDF:
+        raise ValueError('PNG output limit')
+    return output
+
+
+def host_function(name):
+    """Explicit host capability mapping. File descriptors and path calls have no host implementation."""
+    if name in DENIED:
+        return lambda caller, *args: -63  # Emscripten EPERM
+    if name in FD:
+        return lambda caller, *args: 8  # WASI EBADF, not a real descriptor
+    if name in INVOKE:
+        return lambda caller, index, *args: caller.get('__indirect_function_table').get(caller, index)(caller, *args)
+    def write(caller, ptr, data):
+        memory = caller.get('memory')
+        if ptr < 0 or ptr + len(data) > memory.data_len(caller):
+            raise ValueError('invalid guest pointer')
+        memory.write(caller, data, ptr)
+    def env_sizes(caller, count, size):
+        write(caller, count, b'\0'*4); write(caller, size, b'\0'*4)
+        return 0
+    def resize(caller, requested):
+        memory = caller.get('memory')
+        if requested < 0 or requested > MEMORY:
+            return 0
+        pages = (requested + 65535)//65536 - memory.size(caller)
+        if pages > 0:
+            try: memory.grow(caller, pages)
+            except Exception: return 0
+        return 1
+    def utc(caller, seconds, ptr):
+        t = time.gmtime(seconds)
+        write(caller, ptr, struct.pack('<10i', t.tm_sec, t.tm_min, t.tm_hour, t.tm_mday,
+              t.tm_mon-1, t.tm_year-1900, (t.tm_wday+1)%7, t.tm_yday-1, 0, 0))
+    def timezone(caller, offset, daylight, standard, summer):
+        write(caller, offset, b'\0'*4); write(caller, daylight, b'\0'*4)
+        write(caller, standard, b'UTC\0'); write(caller, summer, b'UTC\0')
+    def abort(caller, *args):
+        raise ValueError('guest aborted')
+    callbacks = {'_abort_js': abort, '_emscripten_throw_longjmp': abort,
+                 '_gmtime_js': utc, '_localtime_js': utc, '_tzset_js': timezone,
+                 'emscripten_date_now': lambda caller: 0.0,
+                 'emscripten_errn': lambda caller, *args: None,
+                 'emscripten_resize_heap': resize, 'environ_get': lambda caller, *args: 0,
+                 'environ_sizes_get': env_sizes}
+    if name not in callbacks:
+        raise ValueError('unrecognized WASM host import')
+    return callbacks[name]
+
+
+def instantiate(wasm, fuel=FUEL):
+    """Developer harness; production entrypoint must pin bytes before calling."""
+    import wasmtime as w
+    cfg = w.Config(); cfg.consume_fuel = True
+    engine = w.Engine(cfg); module = w.Module(engine, wasm)
+    store = w.Store(engine); store.set_limits(memory_size=MEMORY, table_elements=100000, instances=1, tables=1, memories=1); store.set_fuel(fuel)
+    linker = w.Linker(engine)
+    for item in module.imports:
+        if item.module not in ('env', 'wasi_snapshot_preview1') or not isinstance(item.type, w.FuncType):
+            raise ValueError('unexpected WASM import')
+        linker.define_func(item.module, item.name, item.type, host_function(item.name), access_caller=True)
+    return store, linker.instantiate(store, module).exports(store)
+
+
+def render_candidate(wasm, data, page, zoom):
+    if type(page) is not int or not 1 <= page <= 100000 or type(zoom) is not int or not 10 <= zoom <= 1000 or not isinstance(data, bytes) or not 1 <= len(data) <= MAX_PDF:
+        raise ValueError('invalid preview parameters')
+    check_artifact(wasm)
+    store, exports = instantiate(wasm)
+    def call(name, *args): return exports[name](store, *args)
+    memory = exports['memory']
+    def allocate(data):
+        ptr = call('malloc', len(data))
+        if ptr <= 0 or ptr + len(data) > memory.data_len(store): raise ValueError('allocation failed')
+        memory.write(store, data, ptr)
+        return ptr
+    call('emscripten_stack_init'); call('__wasm_call_ctors'); call('PDFium_Init')
+    ptr = allocate(data)
+    document = call('FPDF_LoadMemDocument', ptr, len(data), 0)
+    if not document: raise ValueError('PDF rejected')
+    count = call('FPDF_GetPageCount', document)
+    if not 1 <= count <= 100000: raise ValueError('page count limit')
+    actual = min(page, count); selected = call('FPDF_LoadPage', document, actual-1)
+    if not selected: raise ValueError('page rejected')
+    width, height = dimensions(call('FPDF_GetPageWidth', selected), call('FPDF_GetPageHeight', selected), zoom)
+    size = width*height*4; pixels = call('malloc', size)
+    if pixels <= 0 or pixels + size > memory.data_len(store): raise ValueError('bitmap allocation failed')
+    bitmap = call('FPDFBitmap_CreateEx', width, height, 4, pixels, width*4)
+    if not bitmap: raise ValueError('bitmap rejected')
+    call('FPDFBitmap_FillRect', bitmap, 0, 0, width, height, -1)
+    call('FPDF_RenderPageBitmap', bitmap, selected, 0, 0, width, height, 0, 16)
+    raw = bytes(memory.read(store, pixels, pixels+size))
+    call('FPDFBitmap_Destroy', bitmap); call('free', pixels); call('FPDF_ClosePage', selected)
+    call('FPDF_CloseDocument', document); call('free', ptr); call('FPDF_DestroyLibrary')
+    return {'pages': count, 'page': actual, 'png': png_rgba(raw, width, height)}

@@ -101,3 +101,6 @@ T005 exact parent and both CI runs reverified. A1 candidate on lab-desmou-0.6.0-
 
 ## T006-A3 PDF viewer integration candidate (active)
 See DESMOU_T006_A3_VIEWER.md and DESMOU_T006_A3_PDF_CORE.md. Linux isolated cached PDF renderer and dock controls are candidate scope; full exact-HEAD CI and A4 evidence pending. Version remains 0.5.0. Preserve S004-S007 and all excluded tasks.
+
+## T006-A3/A4 current candidate
+See DESMOU_T006_A4_PARTIAL.md for the portable Wasmtime probe and deeper startup markers. Production Windows/macOS PDF rendering remains fail-closed pending actual sandbox and backend integration acceptance. Keep software version 0.5.0; no T006-B/C/D or main/upstream changes. User inspected the current GUI and wants a coherent later SOL aesthetic redesign; defer cosmetic scope until the current A3/A4 gates are satisfied.

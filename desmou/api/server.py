@@ -35,6 +35,7 @@ class Server(ThreadingHTTPServer):
     allow_reuse_address = False
 
     def __init__(self, workspace_root=None):
+        self.startup_profile = None
         self.workspace_root = workspace_root
         self.catalogue_slot = threading.BoundedSemaphore(1)
         self.planner_slot = threading.BoundedSemaphore(1)
@@ -121,6 +122,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.deny()
         if self.path in self.server.assets:
             data, mime = self.server.assets[self.path]
+            if self.server.startup_profile is not None and not self.server.ready.is_set():
+                self.server.startup_profile.mark('document' if self.path == '/' else 'asset')
             return self.reply(200, data, mime)
         if not self.allowed(api=True):
             return self.deny()
@@ -209,7 +212,13 @@ class Handler(BaseHTTPRequestHandler):
                 finally:
                     s.planner_slot.release()
             if self.path == '/api/ready' and not data:
+                if s.startup_profile is not None:
+                    s.startup_profile.mark('ready')
                 s.ready.set()
+                return self.reply(200, {'ready': True, 'profile_startup': True} if s.startup_profile is not None else {'ready': True})
+            if self.path == '/api/bootstrap-ready' and not data and s.startup_profile is not None and s.ready.is_set():
+                s.startup_profile.mark('usable')
+                s.startup_profile.usable.set()
                 return self.reply(200, {'ready': True})
             if self.path == '/api/shutdown' and not data:
                 self.reply(200, {'stopping': True})

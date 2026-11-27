@@ -11,6 +11,7 @@ import webbrowser
 from pathlib import Path
 
 from .server import Server
+from .startup_profile import StartupProfile
 
 
 def find_browser(env=None, platform=None):
@@ -63,6 +64,8 @@ def launch(tab=False, lang='en', smoke=False):
         return 2
     phase('browser_discovery_ms')
     s = Server()
+    if profile_startup:
+        s.startup_profile = StartupProfile()
     phase('server_initialization_ms')
     thread = threading.Thread(target=s.serve_forever, daemon=True)
     thread.start()
@@ -72,6 +75,8 @@ def launch(tab=False, lang='en', smoke=False):
     phase('profile_creation_ms')
     url = s.origin + '/#' + s.secret + ':' + lang
     try:
+        if profile_startup:
+            s.startup_profile.mark('spawn')
         if tab:
             if not webbrowser.open(url):
                 raise RuntimeError('browser fallback failed')
@@ -84,6 +89,12 @@ def launch(tab=False, lang='en', smoke=False):
             if time.monotonic() >= deadline or (proc is not None and proc.poll() is not None):
                 raise RuntimeError('application readiness failed; try --browser explicitly')
         phase('authenticated_ready_wait_ms')
+        if profile_startup:
+            while not s.startup_profile.usable.wait(.05):
+                if time.monotonic() >= deadline or (proc is not None and proc.poll() is not None):
+                    raise RuntimeError('workspace bootstrap readiness failed')
+            phases.update(s.startup_profile.snapshot())
+            last = time.perf_counter()
         if smoke:
             print('DesMou browser readiness confirmed')
             return 0
@@ -93,7 +104,7 @@ def launch(tab=False, lang='en', smoke=False):
         return 0
     except KeyboardInterrupt:
         return 0
-    except (OSError, RuntimeError):
+    except (OSError, RuntimeError, ValueError):
         print('DesMou launch failed; check browser availability or use --browser.', file=sys.stderr)
         return 2
     finally:

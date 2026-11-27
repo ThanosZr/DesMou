@@ -25,7 +25,8 @@ def main():
                 if proc.wait(timeout=20) != 0: raise RuntimeError('application shutdown failed')
                 lifetime.append((time.perf_counter()-start)*1000)
                 phases = json.loads(proc.stdout.readline())['launch_phases_ms']
-                assert len(phases) == 10 and all(v >= 0 for v in phases.values())
+                assert len(phases) == 15 and all(v >= 0 for v in phases.values())
+                assert phases['spawn_to_usable_ms'] >= phases['ready_to_usable_ms']
                 sample = {'iteration':index+1, 'ready_ms':round(values[-1],2),
                           'lifetime_ms':round(lifetime[-1],2), 'teardown_ms':round(lifetime[-1]-values[-1],2), 'launch_phases_ms':phases}
                 samples.append(sample)

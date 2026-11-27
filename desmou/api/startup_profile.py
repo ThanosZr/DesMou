@@ -1,0 +1,32 @@
+"""Smoke-only timing markers, no URLs, tokens, profile paths or payloads."""
+import threading
+import time
+
+
+class StartupProfile:
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._times = {}
+        self.usable = threading.Event()
+
+    def mark(self, name):
+        with self._lock:
+            if name == 'asset':
+                self._times['last_asset'] = time.perf_counter()
+            elif name not in self._times:
+                self._times[name] = time.perf_counter()
+
+    def snapshot(self):
+        with self._lock:
+            t = dict(self._times)
+        pairs = {'spawn_to_document_ms': ('spawn', 'document'),
+                 'document_to_last_asset_ms': ('document', 'last_asset'),
+                 'last_asset_to_ready_ms': ('last_asset', 'ready'),
+                 'ready_to_usable_ms': ('ready', 'usable'),
+                 'spawn_to_usable_ms': ('spawn', 'usable')}
+        result = {}
+        for name, (start, stop) in pairs.items():
+            if start not in t or stop not in t or t[stop] < t[start]:
+                raise ValueError('missing or inconsistent startup markers')
+            result[name] = round((t[stop]-t[start])*1000, 2)
+        return result
