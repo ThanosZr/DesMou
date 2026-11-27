@@ -16,5 +16,10 @@ class Profile(unittest.TestCase):
     def test_missing_markers(self):
         with self.assertRaises(ValueError): StartupProfile().snapshot()
 
+    def test_redacted_diagnostic(self):
+        p = StartupProfile(); p.mark('spawn'); p.fail('paint')
+        self.assertEqual(p.diagnostic(), {'markers':['spawn'],'failure':'paint'})
+        with self.assertRaises(ValueError): p.fail('arbitrary text')
+
 
 if __name__ == '__main__': unittest.main()

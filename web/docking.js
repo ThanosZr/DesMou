@@ -4,6 +4,7 @@ const dockWords={en:{view:'View',panels:'Panels',sidebar:'Course sidebar',planne
 const dw=k=>dockWords[lang][k]||k;
 let dockFocus=null,dockSidebar=true,dockDrag=null,dockReady=false,dockDirty=false,dockTimer=0,dockWriting=null,dockBlocked=false,dockRevision=null,dockPresets=[],dockUnavailable=0,dockMessage='loading',dockPresetBusy=false,dockTouched=false;
 const dockTabs=()=>groups.flatMap(g=>g.tabs);
+let dockNativeCancel=null;
 const dockVisible=g=>g.tabs.filter(t=>t.visible!==false&&!t.detached);
 function dockNew(kind,ref=null){let id;do{id='view-'+(++serial);}while(dockTabs().some(t=>t.id===id));return {id,kind,course:kind==='course'?ref:null,ref:kind==='document'?ref:null,visible:true,year:'',period:'',page:1,zoom:100};}
 function dockNormalize(){
@@ -60,7 +61,7 @@ async function dockFlush(){
 function dockMayReplace(){if(windowRecords.size){windowStatus('returnFirst');return false;}if(dockTabs().some(t=>t.planner?.pending)){dockMessage='pending';dockStatus();return false;}return !dockTabs().some(t=>t.kind==='planner'&&!plannerMayClose(t))&&confirm(dw('confirm'));}
 async function dockLoadState(initial=false){
     if(!initial&&!dockMayReplace())return;clearTimeout(dockTimer);if(dockWriting)await dockWriting;
-    try{const result=await api('/api/layout');dockRevision=result.revision;dockPresets=result.presets;dockUnavailable=result.unavailable;dockReady=true;dockBlocked=result.status==='unsupported';dockDirty=false;dockMessage=dockBlocked?'unsupported':'saved';if(!initial||!dockTouched)dockRestore(result.current);else{dockDirty=true;dockBlocked=true;dockMessage='conflict';}}
+    try{const result=await (initial?bootstrapAPI('/api/layout'):api('/api/layout'));dockRevision=result.revision;dockPresets=result.presets;dockUnavailable=result.unavailable;dockReady=true;dockBlocked=result.status==='unsupported';dockDirty=false;dockMessage=dockBlocked?'unsupported':'saved';if(!initial||!dockTouched)dockRestore(result.current);else{dockDirty=true;dockBlocked=true;dockMessage='conflict';}}
     catch{dockReady=false;dockBlocked=true;dockMessage='error';}dockToolbarUpdate();dockStatus();
 }
 async function dockSavePreset(){
@@ -83,16 +84,31 @@ function dockToolbar(){
 function dockToolbarUpdate(){if(!$('view-menu'))return;document.querySelectorAll('[data-dock-label]').forEach(e=>e.textContent=dw(e.dataset.dockLabel));$('layout-name').placeholder=dw('name');$('layout-name').setAttribute('aria-label',dw('name'));const p=$('layout-presets'),old=p.value;p.replaceChildren(...select([['',dw('choose')],...dockPresets.map(r=>[r.entity_id,r.value.name])],old,()=>{}).children);p.value=old;for(const id of ['save-layout','load-layout','delete-layout','save-current'])$(id).disabled=!dockReady||dockBlocked||dockPresetBusy;$('reset-layout').disabled=!dockReady||dockPresetBusy||(dockBlocked&&dockMessage==='conflict');$('reload-layout').disabled=dockPresetBusy;for(const [id,on] of [['toggle-sidebar',dockSidebar],['toggle-planner',dockTabs().some(t=>t.kind==='planner'&&t.visible!==false)],['toggle-help',dockTabs().some(t=>t.kind==='help'&&t.visible!==false)]])$(id).setAttribute('aria-pressed',String(on));dockStatus();}
 function dockTitle(t){return t.kind==='course'?(data?.courses.find(c=>c.id===t.course)?.title||tr('unknown')):t.kind==='document'?dw('document')+' · '+t.ref.path.split('/').at(-1):tr(t.kind);}
 function dockDocument(panel,t){pdfPanel(panel,t);}
-function dockEndDrag(){dockDrag=null;$('docks').classList.remove('dragging');render();}
-function dockDrop(e,i,before=null){if(!dockDrag)return;e.preventDefault();e.stopPropagation();const id=dockDrag;dockDrag=null;$('docks').classList.remove('dragging');if(!dockMove(id,i,before))render();}
+function nativeTabDrag(button,t){
+    // Pointer capture preserves the release outside the app surface; no popup
+    // user-activation tricks or browser-global drag-to-new-tab behavior.
+    let drag=null,ghost=null,suppress=false;
+    button.draggable=false;
+    const cleanup=()=>{if(!drag)return;const pointer=drag.pointer;drag=null;dockNativeCancel=null;if(button.hasPointerCapture(pointer))button.releasePointerCapture(pointer);ghost?.remove();ghost=null;$('docks').classList.remove('dragging');document.removeEventListener('keydown',escape,true);};
+    const escape=e=>{if(e.key==='Escape'&&drag){e.preventDefault();suppress=drag.active;cleanup();render();}};
+    button.addEventListener('click',e=>{if(suppress){suppress=false;e.preventDefault();e.stopImmediatePropagation();}},true);
+    button.addEventListener('pointerdown',e=>{if(e.button!==0||!e.isPrimary||!windowCanDetach(t))return;dockNativeCancel?.();drag={pointer:e.pointerId,x:e.screenX,y:e.screenY,active:false};suppress=false;try{button.setPointerCapture(e.pointerId);}catch{drag=null;return;}dockNativeCancel=cleanup;document.addEventListener('keydown',escape,true);});
+    button.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.pointer)return;if(!drag.active&&Math.hypot(e.screenX-drag.x,e.screenY-drag.y)<9)return;if(!drag.active){drag.active=true;suppress=true;ghost=node('div',dockTitle(t));ghost.className='native-drag-ghost';document.body.append(ghost);$('docks').classList.add('dragging');$('left').hidden=$('right').hidden=false;}ghost.style.left=Math.max(5,e.clientX+14)+'px';ghost.style.top=Math.max(5,e.clientY+12)+'px';});
+    button.addEventListener('pointerup',e=>{if(!drag||e.pointerId!==drag.pointer)return;const active=drag.active;cleanup();if(!active)return;e.preventDefault();const x=e.screenX,y=e.screenY,outside=x<window.screenX||x>window.screenX+window.outerWidth||y<window.screenY||y>window.screenY+window.outerHeight;if(outside){windowDetach(t,{x:boundedInt(Math.round(x-150),-32768,32768,0),y:boundedInt(Math.round(y-30),-32768,32768,0),width:960,height:720});render();return;}const hit=document.elementFromPoint(e.clientX,e.clientY),dock=hit?.closest('#docks section'),before=hit?.closest('[data-view]')?.dataset.view??null;if(dock&&dockMove(t.id,dock.id==='right'?1:0,before))return;render();});
+    button.addEventListener('pointercancel',()=>{if(drag){suppress=drag.active;cleanup();render();}});
+    button.addEventListener('lostpointercapture',()=>{if(drag){suppress=drag.active;cleanup();render();}});
+}
+function dockEndDrag(e){const id=dockDrag;dockDrag=null;$('docks').classList.remove('dragging');const t=dockTabs().find(v=>v.id===id);const x=e?.screenX,y=e?.screenY;const outside=Number.isFinite(x)&&Number.isFinite(y)&&(x!==0||y!==0)&&(x<window.screenX||x>window.screenX+window.outerWidth||y<window.screenY||y>window.screenY+window.outerHeight);if(windowNative&&t&&outside&&e.dataTransfer?.dropEffect==='none'&&windowCanDetach(t))windowDetach(t,{x:boundedInt(Math.round(x-150),-32768,32768,0),y:boundedInt(Math.round(y-30),-32768,32768,0),width:960,height:720});render();}
+function dockDrop(e,i,before=null){if(!dockDrag){nativeDrop(e,i,before);return;}e.preventDefault();e.stopPropagation();const id=dockDrag;dockDrag=null;$('docks').classList.remove('dragging');if(!dockMove(id,i,before))render();}
 function dockRender(){
+    dockNativeCancel?.();
     dockNormalize();const oldFocus=document.activeElement;const focusId=oldFocus?.dataset?.view;const action=oldFocus?.dataset?.dockAction,actionView=oldFocus?.dataset?.actionView;const panelView=oldFocus?.closest?.('.panel')?.dataset?.panelView,field=oldFocus?.getAttribute?.('aria-label');
     for(let i=0;i<2;i++){
         const dock=$(i?'right':'left'),g=groups[i],visible=dockVisible(g),t=visible.find(v=>v.id===g.active);
-        dock.hidden=(maximized!==null&&maximized!==i)||!t;dock.ondragover=e=>{if(dockDrag){e.preventDefault();e.dataTransfer.dropEffect='move';}};dock.ondrop=e=>dockDrop(e,i);dock.onfocusin=()=>{if(g.active&&dockFocus!==g.active&&(maximized===null||maximized===i)){dockFocus=g.active;dockChanged();}};
+        dock.hidden=(maximized!==null&&maximized!==i)||!t;dock.ondragover=e=>{if(dockDrag||nativeDropType(e)){e.preventDefault();e.dataTransfer.dropEffect='move';}};dock.ondrop=e=>dockDrop(e,i);dock.onfocusin=()=>{if(g.active&&dockFocus!==g.active&&(maximized===null||maximized===i)){dockFocus=g.active;dockChanged();}};
         if(dock.hidden){stopMotion(dock);dock.replaceChildren();dock.panel=null;dock.key=null;continue;}
         const key=[t,lang,data,t.year,t.period,connected,active,reading,staticHome],same=dock.key?.every((v,j)=>v===key[j]);
-        const tabs=node('div');tabs.className='tabs';for(const v of visible){const b=button(dockTitle(v),()=>dockActivate(i,v.id));b.dataset.view=v.id;b.setAttribute('aria-pressed',String(v===t));b.draggable=true;b.ondragstart=e=>{dockDrag=v.id;e.dataTransfer.setData('application/x-desmou-view',v.id);e.dataTransfer.effectAllowed='move';$('docks').classList.add('dragging');$('left').hidden=$('right').hidden=false;};b.ondragover=e=>{if(dockDrag)e.preventDefault();};b.ondrop=e=>dockDrop(e,i,v.id);b.ondragend=dockEndDrag;tabs.append(b);}
+        const tabs=node('div');tabs.className='tabs';for(const v of visible){const b=button(dockTitle(v),()=>dockActivate(i,v.id));b.dataset.view=v.id;b.setAttribute('aria-pressed',String(v===t));b.draggable=true;b.ondragstart=e=>{dockDrag=v.id;e.dataTransfer.setData('application/x-desmou-view',v.id);e.dataTransfer.effectAllowed='move';$('docks').classList.add('dragging');$('left').hidden=$('right').hidden=false;};b.ondragover=e=>{if(dockDrag)e.preventDefault();};b.ondrop=e=>dockDrop(e,i,v.id);b.ondragend=dockEndDrag;if(windowNative&&windowCanDetach(v))nativeTabDrag(b,v);tabs.append(b);}
         const actions=node('div');actions.className='tabs dock-actions';for(const [id,fn] of [['move',()=>dockMove(t.id,1-i)],['max',()=>{maximized=maximized===i?null:i;dockFocus=t.id;render();dockChanged();}],['close',()=>dockClose(i,t)]]){const b=button(tr(id),fn);b.dataset.dockAction=id;b.dataset.actionView=t.id;actions.append(b);}
         if(windowCanDetach(t)){const b=button(ww('detach'),()=>windowDetach(t));b.dataset.dockAction='detach';b.dataset.actionView=t.id;actions.append(b);}
         if(!same||!dock.panel){stopMotion(dock);const panel=node('div');panel.className='panel';panel.dataset.panelView=t.id;dock.panel=panel;dock.key=key;dock.replaceChildren(tabs,actions,panel);if(t.kind==='home'){home(panel);dock.cleanup=panel.cleanup;}else if(t.kind==='help')panel.append(node('h2',tr('help')),node('p',tr('guide')));else if(t.kind==='planner')plannerPanel(panel,t);else if(t.kind==='document'){dockDocument(panel,t);dock.cleanup=panel.cleanup;}else coursePanel(panel,t);}

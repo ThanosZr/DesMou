@@ -11,7 +11,7 @@ from urllib.parse import urlsplit
 def distribution(values):
     ordered = sorted(values)
     return {'samples': len(ordered), 'p50_ms': round(statistics.median(ordered), 2),
-            'p95_ms': round(ordered[(95 * len(ordered) + 99) // 100 - 1], 2)}
+            'p95_ms': round(ordered[(95 * len(ordered) + 99) // 100 - 1], 2), 'max_ms':round(ordered[-1],2)}
 
 
 class BrowserRSS:
@@ -26,6 +26,17 @@ class BrowserRSS:
         root = os.getpid()
         while not self.stop.is_set():
             try:
+                if os.name == 'nt':
+                    import psutil
+                    total = 0; found = False
+                    for proc in psutil.Process(root).children(recursive=True):
+                        try:
+                            if any(name in proc.name().lower() for name in ('chrome','chromium','headless_shell','msedge')):
+                                total += proc.memory_info().rss // 1024; found = True
+                        except (psutil.NoSuchProcess, psutil.AccessDenied): pass
+                    if found: self.values.append(total)
+                    self.stop.wait(.1)
+                    continue
                 rows = [line.split(maxsplit=3) for line in subprocess.check_output(
                     ['ps', '-eo', 'pid=,ppid=,rss=,comm='], text=True).splitlines()]
                 descendants = {root}
@@ -36,7 +47,7 @@ class BrowserRSS:
                     descendants = updated
                 self.values.append(sum(int(rss) for pid, _, rss, name in rows
                                        if int(pid) in descendants and ('chrome' in name or 'chromium' in name or 'headless_shell' in name)))
-            except (OSError, ValueError, subprocess.SubprocessError):
+            except (ImportError, OSError, ValueError, subprocess.SubprocessError):
                 pass
             self.stop.wait(.1)
 

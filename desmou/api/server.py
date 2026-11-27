@@ -15,6 +15,8 @@ from desmou.api.layout import LayoutAPI
 from desmou.api.pdf_http import cancel_pdf, serve_pdf
 from desmou.api.pdf_requests import PDFRequests
 from desmou.api.pdf_raster_cache import RasterCache
+from desmou.api.pdf_compile_cache import CompiledPDF
+from desmou.api.native_windows import NativeWindows
 from desmou.library import RevisionConflict
 from desmou.portable import pairs, reject
 from desmou.sync import public_handlers, valid_path
@@ -27,6 +29,7 @@ ASSETS = {'/': ('index.html', 'text/html; charset=utf-8'), '/app.js': ('app.js',
           '/docking.js': ('docking.js', 'text/javascript; charset=utf-8'),
           '/docking.css': ('docking.css', 'text/css; charset=utf-8'),
           '/windows.js': ('windows.js', 'text/javascript; charset=utf-8'),
+          '/sky.js': ('sky.js', 'text/javascript; charset=utf-8'), '/sky.css': ('sky.css', 'text/css; charset=utf-8'),
           '/pdf-viewer.js': ('pdf_viewer.js', 'text/javascript; charset=utf-8'),
           '/pdf-viewer.css': ('pdf_viewer.css', 'text/css; charset=utf-8')}
 ROOT = Path(__file__).resolve().parents[2] / 'web'
@@ -47,6 +50,8 @@ class Server(ThreadingHTTPServer):
         self.pdf_slot = threading.BoundedSemaphore(2)
         self.pdf_requests = PDFRequests()
         self.pdf_rasters = RasterCache()
+        self.pdf_compiler = CompiledPDF()
+        self.native_windows = NativeWindows()
         self.slots = threading.BoundedSemaphore(8)
         self.secret = secrets.token_urlsafe(32)
         self.ready, self.stop = threading.Event(), threading.Event()
@@ -117,7 +122,12 @@ class Handler(BaseHTTPRequestHandler):
             return False
         if api:
             token = self.one('X-DesMou-Session')
-            return bool(token and hmac.compare_digest(token.encode('utf-8'), s.secret.encode('utf-8')))
+            if not token: return False
+            if hmac.compare_digest(token.encode('utf-8'), s.secret.encode('utf-8')): return True
+            if not re.fullmatch('[0-9a-f]{32,64}', token): return False
+            if post and self.path == '/api/window-claim': return s.native_windows.can_claim(token)
+            self.window_context = s.native_windows.auth(token)
+            return self.window_context is not None and (self.path in (('/api/window-state','/api/window-return','/api/window-open','/api/pdf-preview','/api/pdf-cancel') if post else ('/api/catalogue','/api/window-self')))
         return True
 
     def do_GET(self):
@@ -130,6 +140,12 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200, data, mime)
         if not self.allowed(api=True):
             return self.deny()
+        if self.path == '/api/windows': return self.reply(200, self.server.native_windows.list())
+        if self.path == '/api/window-self':
+            record = getattr(self, 'window_context', None)
+            if record is None: return self.deny()
+            try: return self.reply(200, self.server.native_windows.own_state(record))
+            except KeyError: return self.deny()
         if self.path == '/api/status':
             return self.reply(200, {'version': __version__, 'offline': True})
         if self.path == '/api/layout':
@@ -188,6 +204,20 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(data, dict):
                 raise ValueError()
             s = self.server
+            windows = s.native_windows
+            record = getattr(self, 'window_context', None)
+            if self.path == '/api/window-claim' and not data:
+                return self.reply(200, windows.claim(self.one('X-DesMou-Session')))
+            if self.path == '/api/window-state' and record is not None:
+                return self.reply(200, windows.update(record, data))
+            if self.path == '/api/window-return' and record is not None:
+                windows.return_child(record, data); return self.reply(200, {'returned': True})
+            if self.path == '/api/window-open' and record is not None:
+                windows.request_open(record, data); return self.reply(200, {'pending': True})
+            if self.path == '/api/windows/create': return self.reply(200, windows.create(data))
+            if self.path == '/api/windows/focus' and set(data) == {'id'}: return self.reply(200, windows.focus(data['id']))
+            if self.path == '/api/windows/consume' and set(data) == {'id'}: return self.reply(200, {'ref':windows.consume_open(data['id'])})
+            if self.path == '/api/windows/close' and set(data) in ({'id'}, {'id','drag'}): return self.reply(200, windows.close(data['id'], data.get('drag')))
             if self.path == '/api/pdf-preview':
                 return serve_pdf(self, data)
             if self.path == '/api/pdf-cancel':
@@ -218,11 +248,14 @@ class Handler(BaseHTTPRequestHandler):
                 if s.startup_profile is not None:
                     s.startup_profile.mark('ready')
                 s.ready.set()
-                return self.reply(200, {'ready': True, 'profile_startup': True} if s.startup_profile is not None else {'ready': True})
+                return self.reply(200, {'ready': True, 'profile_startup': s.startup_profile is not None, 'native_windows': windows.launch is not None})
             if self.path == '/api/bootstrap-ready' and not data and s.startup_profile is not None and s.ready.is_set():
                 s.startup_profile.mark('usable')
                 s.startup_profile.usable.set()
                 return self.reply(200, {'ready': True})
+            if self.path == '/api/bootstrap-failed' and set(data) == {'stage'} and s.startup_profile is not None and s.ready.is_set():
+                s.startup_profile.fail(data['stage'])
+                return self.reply(200, {'received': True})
             if self.path == '/api/shutdown' and not data:
                 self.reply(200, {'stopping': True})
                 s.stop.set()
@@ -248,6 +281,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.deny(404)
         except Busy:
             self.deny(429)
+        except OSError:
+            self.deny(503)
         except KeyError:
             self.deny(404)
         except (ValueError, TypeError, RecursionError, OverflowError):

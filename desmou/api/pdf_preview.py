@@ -5,6 +5,7 @@ import re
 import struct
 import sys
 import tempfile
+import time
 from desmou.api.pdf_process import supervise
 
 MAX_PDF = 32 * 1024 * 1024
@@ -41,7 +42,7 @@ def validate_parameters(data, page, zoom):
         raise ValueError('invalid preview parameters')
 
 
-def render(data, page, zoom, cancelled=lambda: False):
+def render(data, page, zoom, cancelled=lambda: False, compiled_cache=None):
     validate_parameters(data, page, zoom)
     portable = sys.platform in ('win32', 'darwin')
     if sys.platform != 'linux' and not portable:
@@ -55,7 +56,12 @@ def render(data, page, zoom, cancelled=lambda: False):
     with tempfile.TemporaryFile() as output:
         command = [sys.executable, '-I', str(worker), str(page), str(zoom)]
         if portable:
-            returncode = supervise(command, data, output, env, cancelled, timeout=25, buffered_input=True)
+            deadline = time.monotonic() + 25
+            if compiled_cache is not None:
+                compiled = compiled_cache.get(worker, env, cancelled, deadline)
+                command.append('compiled')
+                data = struct.pack('>I', len(compiled)) + compiled + data
+            returncode = supervise(command, data, output, env, cancelled, timeout=deadline-time.monotonic(), buffered_input=True)
         else:
             returncode = supervise(command, data, output, env, cancelled)
         output.seek(0)

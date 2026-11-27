@@ -47,7 +47,9 @@ def supervise(command, data, output, env, cancelled, timeout=12, buffered_input=
                     if remaining <= 0:
                         raise OSError('PDF renderer timed out')
                     try:
-                        child.communicate(input=pending, timeout=min(.05, remaining))
+                        # Short bounded waits reduce cancellation and completion quantization
+                        # without adding a permanent polling thread or weakening isolation.
+                        child.communicate(input=pending, timeout=min(.015, remaining))
                     except subprocess.TimeoutExpired:
                         pending = None
                         continue

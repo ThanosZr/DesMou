@@ -1,4 +1,5 @@
 /* Desktop workspace controls; no global theme or external assets. */
+.native-drag-ghost{position:fixed;z-index:1000;padding:.6rem .9rem;max-width:260px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;border:1px solid #80afca;border-radius:8px;background:#effaff;box-shadow:0 12px 30px #153c6350;color:#153d57;font-weight:600}
 .layout.sidebar-hidden{grid-template-columns:minmax(0,1fr)}
 #view-menu{position:relative;flex:none}
 #view-menu summary{cursor:pointer;background:#fff;border:1px solid var(--line);border-radius:5px;padding:.45rem .75rem;font-weight:600;list-style:none}

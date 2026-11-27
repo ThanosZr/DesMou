@@ -12,6 +12,7 @@ MEMORY = 256 * 1024 * 1024
 FUEL = 2_000_000_000
 MAX_PDF = 32 * 1024 * 1024
 MAX_PIXELS = 8_000_000
+MAX_COMPILED = 64 * 1024 * 1024
 DENIED = frozenset(('__syscall_' + name) for name in (
     'fcntl64 fstat64 ftruncate64 getdents64 ioctl lstat64 newfstatat openat rmdir stat64 unlinkat').split()) | {'_mmap_js', '_munmap_js'}
 FD = frozenset('fd_close fd_read fd_seek fd_sync fd_write'.split())
@@ -97,14 +98,35 @@ def host_function(name):
     return callbacks[name]
 
 
-def instantiate(wasm, fuel=FUEL, profile=None):
+def engine_config(w):
+    cfg = w.Config(); cfg.consume_fuel = True; cfg.cranelift_opt_level = 'none'
+    return cfg
+
+
+def compile_pinned(wasm):
+    """Compile only verified bundled bytes; output is never accepted from disk or HTTP."""
+    check_artifact(wasm)
+    import wasmtime as w
+    engine = w.Engine(engine_config(w))
+    return bytes(w.Module(engine, wasm).serialize())
+
+
+def instantiate(wasm, fuel=FUEL, profile=None, trusted_compiled=None):
     """Developer harness; production entrypoint must pin bytes before calling."""
     started = time.perf_counter()
     import wasmtime as w
     if profile is not None: profile['import_ms'] = (time.perf_counter()-started)*1000
     started = time.perf_counter()
-    cfg = w.Config(); cfg.consume_fuel = True; cfg.cranelift_opt_level = 'none'
-    engine = w.Engine(cfg); module = w.Module(engine, wasm)
+    engine = w.Engine(engine_config(w))
+    if trusted_compiled is None:
+        module = w.Module(engine, wasm)
+    else:
+        # Serialization is native executable data. Only the trusted parent-owned
+        # anonymous input stream from its own compiler child reaches this path.
+        check_artifact(wasm)
+        if not isinstance(trusted_compiled, bytes) or not 1 <= len(trusted_compiled) <= MAX_COMPILED:
+            raise ValueError('invalid compiled artifact size')
+        module = w.Module.deserialize(engine, trusted_compiled)
     if profile is not None: profile['engine_compile_ms'] = (time.perf_counter()-started)*1000
     started = time.perf_counter()
     store = w.Store(engine); store.set_limits(memory_size=MEMORY, table_elements=100000, instances=1, tables=1, memories=1); store.set_fuel(fuel)
@@ -118,13 +140,13 @@ def instantiate(wasm, fuel=FUEL, profile=None):
     return store, exports
 
 
-def render_candidate(wasm, data, page, zoom, profile=None):
+def render_candidate(wasm, data, page, zoom, profile=None, trusted_compiled=None):
     if type(page) is not int or not 1 <= page <= 100000 or type(zoom) is not int or not 10 <= zoom <= 1000 or not isinstance(data, bytes) or not 1 <= len(data) <= MAX_PDF:
         raise ValueError('invalid preview parameters')
     started = time.perf_counter()
     check_artifact(wasm)
     if profile is not None: profile['artifact_check_ms'] = (time.perf_counter()-started)*1000
-    store, exports = instantiate(wasm, profile=profile)
+    store, exports = instantiate(wasm, profile=profile, trusted_compiled=trusted_compiled)
     started = time.perf_counter()
     def call(name, *args): return exports[name](store, *args)
     memory = exports['memory']

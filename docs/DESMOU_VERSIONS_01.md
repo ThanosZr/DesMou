@@ -67,3 +67,6 @@ Branch lab-desmou-0.6.0-shell; certified parent 1011401012caa2c6712727caffab462d
 
 ## T006-A3 PDF viewer integration candidate
 See DESMOU_T006_A3_VIEWER.md. Actual local targeted tests and privacy evidence; full new HEAD certification and real browser benchmarks pending. Package remains 0.5.0; no main/upstream writes.
+
+## 27/11/2026 — T006 Work integrated candidate (not a release)
+Active development on `lab-desmou-0.6.0-shell`, base fa96b8fcd5b7b934fed836af3fdeb0a388588b25. Work Mode, SOL / Extra High, no subagents. See `DESMOU_T006_WORK_CANDIDATE.md`. No version bump: still 0.5.0; exact candidate commit/tree/CI and open gates must be reported by handoff.

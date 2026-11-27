@@ -46,6 +46,32 @@ def command(exe, url, profile):
             '--disable-background-networking', '--disable-sync', '--disable-extensions', '--no-proxy-server']
 
 
+class NativeApp:
+    """Separate ephemeral Chromium app profile/window, sharing only the loopback engine."""
+    def __init__(self, exe, origin, ticket, geometry):
+        self.profile = tempfile.TemporaryDirectory(prefix='desmou-window-')
+        try:
+            args = command(exe, origin+'/#native:'+ticket, self.profile.name)
+            args += ['--window-position='+str(geometry['x'])+','+str(geometry['y']),
+                     '--window-size='+str(geometry['width'])+','+str(geometry['height'])]
+            self.proc = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except BaseException:
+            self.profile.cleanup()
+            raise
+
+    def exited(self):
+        return self.proc.poll() is not None
+
+    def close(self):
+        if not self.exited():
+            self.proc.terminate()
+            try: self.proc.wait(3)
+            except subprocess.TimeoutExpired:
+                self.proc.kill(); self.proc.wait()
+        try: self.profile.cleanup()
+        except OSError: pass
+
+
 def launch(tab=False, lang='en', smoke=False):
     profile_startup = smoke and os.environ.get('DESMOU_STARTUP_PROFILE') == '1'
     phases = {}
@@ -74,6 +100,9 @@ def launch(tab=False, lang='en', smoke=False):
     profile = tempfile.TemporaryDirectory(prefix='desmou-profile-')
     phase('profile_creation_ms')
     url = s.origin + '/#' + s.secret + ':' + lang
+    if not tab and not smoke:
+        s.native_windows.launch = lambda ticket, geometry: NativeApp(exe, s.origin, ticket, geometry)
+    failure = None
     try:
         if profile_startup:
             s.startup_profile.mark('spawn')
@@ -87,11 +116,13 @@ def launch(tab=False, lang='en', smoke=False):
         deadline = time.monotonic()+20
         while not s.ready.wait(0.05):
             if time.monotonic() >= deadline or (proc is not None and proc.poll() is not None):
+                failure = 'browser_exit' if proc is not None and proc.poll() is not None else 'authenticated_ready_timeout'
                 raise RuntimeError('application readiness failed; try --browser explicitly')
         phase('authenticated_ready_wait_ms')
         if profile_startup:
             while not s.startup_profile.usable.wait(.05):
-                if time.monotonic() >= deadline or (proc is not None and proc.poll() is not None):
+                if s.startup_profile.failure or time.monotonic() >= deadline or (proc is not None and proc.poll() is not None):
+                    failure = 'bootstrap_failure' if s.startup_profile.failure else 'browser_exit' if proc is not None and proc.poll() is not None else 'bootstrap_timeout'
                     raise RuntimeError('workspace bootstrap readiness failed')
             phases.update(s.startup_profile.snapshot())
             last = time.perf_counter()
@@ -105,12 +136,15 @@ def launch(tab=False, lang='en', smoke=False):
     except KeyboardInterrupt:
         return 0
     except (OSError, RuntimeError, ValueError):
+        failure = failure or 'launcher_error'
         print('DesMou launch failed; check browser availability or use --browser.', file=sys.stderr)
         return 2
     finally:
         phase('ready_to_shutdown_ms')
+        s.stop.set()
         s.shutdown()
         thread.join()
+        s.native_windows.shutdown()
         s.server_close()
         s.scheduler.close()
         phase('server_shutdown_ms')
@@ -128,4 +162,7 @@ def launch(tab=False, lang='en', smoke=False):
             print('Temporary browser profile cleanup incomplete.', file=sys.stderr)
         phase('profile_cleanup_ms')
         if profile_startup:
-            print(json.dumps({'launch_phases_ms': phases}), flush=True)
+            report = {'launch_phases_ms': phases}
+            if failure:
+                report.update({'failure': failure, 'bootstrap': s.startup_profile.diagnostic()})
+            print(json.dumps(report), flush=True)

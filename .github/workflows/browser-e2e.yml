@@ -36,5 +36,9 @@ jobs:
         run: python -m tools.pdf_stress
       - name: Actual app window startup benchmark
         run: xvfb-run -a python -m tools.startup_benchmark
+      - name: Native app-mode OS window lifecycle (Linux X11)
+        run: xvfb-run -a python -m tools.native_window_smoke
+      - name: Offline sky rendering and reduced-motion acceptance
+        run: python -m tools.sky_e2e
       - name: Detached window acceptance (prototype only; R49 native gate remains open)
         run: python -m tools.windows_e2e

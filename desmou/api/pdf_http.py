@@ -1,5 +1,7 @@
 """Authenticated preview route adapter; no public serving of original PDF bytes."""
 import sqlite3
+from functools import partial
+from hashlib import sha256
 from desmou.api.pdf_preview import cached_pdf, render
 from desmou.api.pdf_process import RenderCancelled, disconnected
 from desmou.api.pdf_requests import valid_id
@@ -11,11 +13,17 @@ def cancel_pdf(handler, payload):
     if set(payload) != {'request_id'} or not valid_id(payload['request_id']):
         return handler.deny(400)
     try:
-        active = handler.server.pdf_requests.cancel(payload['request_id'])
+        active = handler.server.pdf_requests.cancel(scoped_key(handler, payload['request_id']))
     except OverflowError:
         return handler.deny(429)
     # Acknowledges the signal, not completion of process teardown.
     return handler.reply(200, {'active': active})
+
+
+def scoped_key(handler, key):
+    record = getattr(handler, 'window_context', None)
+    if record is None or key is None: return key
+    return sha256((record['drag']+key).encode()).hexdigest()[:32]
 
 
 def serve_pdf(handler, payload):
@@ -24,6 +32,10 @@ def serve_pdf(handler, payload):
     key = payload.get('request_id')
     if 'request_id' in payload and not valid_id(key):
         return handler.deny(400)
+    record = getattr(handler, 'window_context', None)
+    if record is not None and (record['view']['kind'] != 'document' or payload.get('ref') != record['view']['ref']):
+        return handler.deny(403)
+    key = scoped_key(handler, key)
     server = handler.server
     if not server.pdf_slot.acquire(blocking=False):
         return handler.deny(429)
@@ -34,11 +46,12 @@ def serve_pdf(handler, payload):
             if event is None:
                 return handler.deny(409)
         def cancelled():
-            return (event is not None and event.is_set()) or server.stop.is_set() or disconnected(handler.connection)
+            return (event is not None and event.is_set()) or server.stop.is_set() or (record is not None and not server.native_windows.active(record)) or disconnected(handler.connection)
         cache = PublicCache(server.workspace_root if server.workspace_root is not None else default_root())
         # Always revalidate pinned manifest and cached bytes, including on a raster hit.
         data = cached_pdf(cache, payload['ref'])
-        result = server.pdf_rasters.get_or_render(data, payload['page'], payload['zoom'], render, cancelled)
+        renderer = partial(render, compiled_cache=server.pdf_compiler)
+        result = server.pdf_rasters.get_or_render(data, payload['page'], payload['zoom'], renderer, cancelled)
         if cancelled():
             raise RenderCancelled('PDF request cancelled')
         return handler.reply(200, result['png'], 'image/png',

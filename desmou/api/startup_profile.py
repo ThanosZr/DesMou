@@ -8,6 +8,17 @@ class StartupProfile:
         self._lock = threading.Lock()
         self._times = {}
         self.usable = threading.Event()
+        self.failure = None
+
+    def fail(self, stage):
+        if stage not in ('layout', 'catalogue', 'paint', 'bootstrap'):
+            raise ValueError('invalid bootstrap stage')
+        with self._lock:
+            self.failure = stage
+
+    def diagnostic(self):
+        with self._lock:
+            return {'markers': sorted(self._times), 'failure': self.failure}
 
     def mark(self, name):
         with self._lock:
