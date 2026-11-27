@@ -70,3 +70,6 @@ See DESMOU_T006_A3_VIEWER.md. Actual local targeted tests and privacy evidence; 
 
 ## 27/11/2026 — T006 Work integrated candidate (not a release)
 Active development on `lab-desmou-0.6.0-shell`, base fa96b8fcd5b7b934fed836af3fdeb0a388588b25. Work Mode, SOL / Extra High, no subagents. See `DESMOU_T006_WORK_CANDIDATE.md`. No version bump: still 0.5.0; exact candidate commit/tree/CI and open gates must be reported by handoff.
+
+## 27/11/2026 — UX/discovery roadmap amendment (documentation only)
+Base verified code HEAD d39d78674a421041d1de7ca294a7753585b1bbb5; tree cfa6a96870675f953f01cdfd3c7b3b5b16a44965; Foundation 45935757472 4/4, Browser 45935757556 success, Portable 45935757537 3/3. User expanded the active UX plan and provided both indicative bot ZIPs as Project Files; see DESMOU_UX_SEARCH_GUIDANCE.md. No executable code, dependency, runtime version or public/upstream deployment change; package remains 0.5.0. Documentation HEAD and its CI must be reported separately. Physical R49 gate remains open.

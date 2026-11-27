@@ -59,3 +59,6 @@ USER: from now on use SOL at Extra High thinking effort for all DesMou developme
 
 ## Work Mode and Git-first product direction (USER, 27/11/2026)
 The user explicitly switched to Work Mode with SOL / Extra High and no subagents. Optimize coherently across implementation and UI. The central user journey is shared exam solution development and contribution through the mplas Git workflow; course reviews, questions, suggestions, teaching material, explanations, and private planner are complementary. Scientific revision approval is separate from community opinion. See `DESMOU_T006_WORK_CANDIDATE.md`; retain all S004–S007 and acceptance gates.
+
+## Approved roadmap amendment — guided student UX (USER, 27/11/2026)
+Follow the current Git plan `DESMOU_UX_SEARCH_GUIDANCE.md` in addition to S004–S007. The user uploaded both bot ZIPs as indicative references to adapt to DesMou, not prebuilt modules. Prioritize unified typed search, contextual study/Docs/Tools guidance and the Git-first solution workflow. App-native Navigator and approved Forum/Discord are phased; optional semantic and external AI consultation must not block the MVP or transmit private context automatically. Do not skip the current T006 acceptance gates or automatically switch model/agent.
