@@ -30,6 +30,89 @@ def seed_pdf(root):
     return [dict(ref, snapshot=sid) for ref in refs]
 
 
+def prove_backend_cancellation(page, server, ref, ready):
+    """Fault-injection: pause a real child so cancellation cannot race its normal exit."""
+    import os
+    import signal
+    import subprocess
+    import threading
+    from unittest.mock import patch
+
+    def exercise(action, cancel):
+        spawned = threading.Event()
+        children = []
+        popen = subprocess.Popen
+
+        def observed(command, *args, **kwargs):
+            child = popen(command, *args, **kwargs)
+            if not spawned.is_set() and any(str(arg).endswith('pdf_worker.py') for arg in command):
+                children.append(child)
+                os.kill(child.pid, signal.SIGSTOP)
+                spawned.set()
+            return child
+
+        try:
+            with patch('desmou.api.pdf_process.subprocess.Popen', side_effect=observed):
+                value = action()
+                assert spawned.wait(5), 'real raster child not observed'
+                start = time.perf_counter()
+                cancel(value)
+                assert children[0].poll() is not None, 'raster child not reaped'
+                elapsed = round((time.perf_counter()-start)*1000, 2)
+            deadline = time.monotonic()+3
+            while time.monotonic() < deadline:
+                first = server.pdf_slot.acquire(blocking=False)
+                second = first and server.pdf_slot.acquire(blocking=False)
+                if second:
+                    server.pdf_slot.release()
+                if first:
+                    server.pdf_slot.release()
+                if second:
+                    return elapsed
+                time.sleep(.01)
+            raise AssertionError('PDF slots not reclaimed')
+        finally:
+            for child in children:
+                if child.poll() is None:
+                    child.kill()
+                    child.wait()
+
+    def start_direct():
+        return page.evaluate("""ref=>{
+            const request_id=crypto.randomUUID().replaceAll('-','');
+            const headers={'Content-Type':'application/json','X-DesMou-Session':session};
+            window.__desmouCancelTest=fetch('/api/pdf-preview',{method:'POST',headers,body:JSON.stringify({ref,page:1,zoom:100,request_id})}).then(r=>r.status);
+            return request_id;
+        }""", ref)
+
+    def cancel_direct(key):
+        result = page.evaluate("""async request_id=>{
+            const response=await fetch('/api/pdf-cancel',{method:'POST',headers:{'Content-Type':'application/json','X-DesMou-Session':session},body:JSON.stringify({request_id})});
+            const ack=await response.json();
+            return [response.status,ack.active,await window.__desmouCancelTest];
+        }""", key)
+        assert result == [200, True, 409], result
+
+    direct_ms = exercise(start_direct, cancel_direct)
+    calls = []
+    def observed_request(request):
+        if urlsplit(request.url).path == '/api/pdf-cancel':
+            calls.append(True)
+    page.on('request', observed_request)
+    try:
+        def start_ui():
+            page.locator('#left [data-pdf="next"]').click()
+        def cancel_ui(_):
+            page.locator('#left [data-pdf="prev"]').click()
+            assert ready('left', 1, 150) == [480, 360]
+        ui_ms = exercise(start_ui, cancel_ui)
+        assert calls, 'viewer did not send explicit cancellation'
+    finally:
+        page.remove_listener('request', observed_request)
+    return {'direct_cancel_to_reap_ms': direct_ms, 'ui_cancel_to_recovery_ms': ui_ms,
+            'real_child_reaped': True, 'both_slots_reclaimed': True, 'fault_injection': 'SIGSTOP'}
+
+
 def run_pdf(browser, server, refs, expected=None):
     from playwright.sync_api import expect
     context = browser.new_context(viewport={'width': 1440, 'height': 900}, service_workers='block')
@@ -75,6 +158,7 @@ def run_pdf(browser, server, refs, expected=None):
             return [await post(refs[0],false),await post({...refs[0],blob:'a'.repeat(40)},true),await post(refs[2],true)];
         }''', refs)
         assert denied == [403, 400, 404], denied
+        cancellation = prove_backend_cancellation(page, server, refs[0], ready)
         cdp = context.new_cdp_session(page)
         try:
             cdp.send('HeapProfiler.collectGarbage'); heap_before = cdp.send('Runtime.getHeapUsage')['usedSize']; dom_before = cdp.send('Memory.getDOMCounters')
@@ -94,7 +178,7 @@ def run_pdf(browser, server, refs, expected=None):
             job_state = page.evaluate("id=>api('/api/jobs/'+id)", job)['state']; assert job_state == 'succeeded', job_state
             assert ready('left', 1, 150) == [480, 360] and ready('right', 2, 125) == [400, 300]
             saved = state(page); assert not errors and not foreign, (errors, foreign)
-            return {'layout': saved, 'page_to_decoded_double_raf': distribution(results['samples']), 'long_tasks':len(results['longTasks']), 'heap_before_bytes':heap_before, 'heap_after_bytes':heap_after, 'dom_before':dom_before, 'dom_after':dom_after, 'peak_chromium_rss_kib':max(rss.values,default=None),'mixed_job':job_state}
+            return {'layout': saved, 'backend_cancellation': cancellation, 'page_to_decoded_double_raf': distribution(results['samples']), 'long_tasks':len(results['longTasks']), 'heap_before_bytes':heap_before, 'heap_after_bytes':heap_after, 'dom_before':dom_before, 'dom_after':dom_after, 'peak_chromium_rss_kib':max(rss.values,default=None),'mixed_job':job_state}
         finally:
             cdp.detach()
     finally:

@@ -12,7 +12,8 @@ from desmou import __version__
 from desmou.api.workspace import read_catalogue
 from desmou.api.planner import PlannerAPI
 from desmou.api.layout import LayoutAPI
-from desmou.api.pdf_http import serve_pdf
+from desmou.api.pdf_http import cancel_pdf, serve_pdf
+from desmou.api.pdf_requests import PDFRequests
 from desmou.library import RevisionConflict
 from desmou.portable import pairs, reject
 from desmou.sync import public_handlers, valid_path
@@ -41,6 +42,7 @@ class Server(ThreadingHTTPServer):
         self.layout_slot = threading.BoundedSemaphore(1)
         self.layout = LayoutAPI(workspace_root)
         self.pdf_slot = threading.BoundedSemaphore(2)
+        self.pdf_requests = PDFRequests()
         self.slots = threading.BoundedSemaphore(8)
         self.secret = secrets.token_urlsafe(32)
         self.ready, self.stop = threading.Event(), threading.Event()
@@ -176,12 +178,14 @@ class Handler(BaseHTTPRequestHandler):
             raw = self.rfile.read(int(length))
             if len(raw) != int(length):
                 raise ValueError()
-            data = json.loads(raw, object_pairs_hook=pairs, parse_float=reject, parse_constant=reject) if private_request or self.path == '/api/pdf-preview' else json.loads(raw)
+            data = json.loads(raw, object_pairs_hook=pairs, parse_float=reject, parse_constant=reject) if private_request or self.path in ('/api/pdf-preview', '/api/pdf-cancel') else json.loads(raw)
             if not isinstance(data, dict):
                 raise ValueError()
             s = self.server
             if self.path == '/api/pdf-preview':
                 return serve_pdf(self, data)
+            if self.path == '/api/pdf-cancel':
+                return cancel_pdf(self, data)
             if self.path == '/api/layout':
                 if not s.layout_slot.acquire(blocking=False):
                     return self.deny(429)

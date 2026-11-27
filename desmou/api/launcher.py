@@ -1,4 +1,5 @@
 """Chromium application window with a fresh, isolated profile each launch."""
+import json
 import os
 import shutil
 import subprocess
@@ -45,15 +46,30 @@ def command(exe, url, profile):
 
 
 def launch(tab=False, lang='en', smoke=False):
+    profile_startup = smoke and os.environ.get('DESMOU_STARTUP_PROFILE') == '1'
+    phases = {}
+    last = time.perf_counter()
+
+    def phase(name):
+        nonlocal last
+        now = time.perf_counter()
+        if profile_startup:
+            phases[name] = round((now-last)*1000, 2)
+        last = now
+
     exe = None if tab else find_browser()
     if not exe and not tab:
         print('No Chromium browser found. Install one or explicitly opt into --browser.', file=sys.stderr)
         return 2
+    phase('browser_discovery_ms')
     s = Server()
+    phase('server_initialization_ms')
     thread = threading.Thread(target=s.serve_forever, daemon=True)
     thread.start()
+    phase('server_thread_ms')
     proc = None
     profile = tempfile.TemporaryDirectory(prefix='desmou-profile-')
+    phase('profile_creation_ms')
     url = s.origin + '/#' + s.secret + ':' + lang
     try:
         if tab:
@@ -62,10 +78,12 @@ def launch(tab=False, lang='en', smoke=False):
         else:
             proc = subprocess.Popen(command(exe, url, profile.name), stdin=subprocess.DEVNULL,
                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        phase('browser_spawn_ms')
         deadline = time.monotonic()+20
         while not s.ready.wait(0.05):
             if time.monotonic() >= deadline or (proc is not None and proc.poll() is not None):
                 raise RuntimeError('application readiness failed; try --browser explicitly')
+        phase('authenticated_ready_wait_ms')
         if smoke:
             print('DesMou browser readiness confirmed')
             return 0
@@ -79,10 +97,12 @@ def launch(tab=False, lang='en', smoke=False):
         print('DesMou launch failed; check browser availability or use --browser.', file=sys.stderr)
         return 2
     finally:
+        phase('ready_to_shutdown_ms')
         s.shutdown()
         thread.join()
         s.server_close()
         s.scheduler.close()
+        phase('server_shutdown_ms')
         if proc is not None and proc.poll() is None:
             proc.terminate()
             try:
@@ -90,7 +110,11 @@ def launch(tab=False, lang='en', smoke=False):
             except subprocess.TimeoutExpired:
                 proc.kill()
                 proc.wait()
+        phase('browser_shutdown_ms')
         try:
             profile.cleanup()
         except OSError:
             print('Temporary browser profile cleanup incomplete.', file=sys.stderr)
+        phase('profile_cleanup_ms')
+        if profile_startup:
+            print(json.dumps({'launch_phases_ms': phases}), flush=True)

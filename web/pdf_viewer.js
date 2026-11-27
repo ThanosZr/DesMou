@@ -23,9 +23,15 @@ function pdfPanel(panel,t){
     function syncControls(){page.value=String(t.page);page.max=String(pages??100000);zoom.value=String(t.zoom);counter.textContent='/ '+(pages??'?');prev.disabled=t.page<=1;next.disabled=pages!==null&&t.page>=pages;out.disabled=t.zoom<=10;inn.disabled=t.zoom>=1000;download.disabled=!connected||!!active||reading;}
     function clearImage(){image.hidden=true;image.removeAttribute('src');if(objectURL){URL.revokeObjectURL(objectURL);objectURL=null;}delete panel.dataset.pdfReady;}
     function change(p,z){const nextPage=pdfBound(p,1,pages??100000,t.page),nextZoom=pdfBound(z,10,1000,t.zoom);if(nextPage===t.page&&nextZoom===t.zoom){syncControls();return;}t.page=nextPage;t.zoom=nextZoom;syncControls();dockChanged();load();}
+    function cancelRequest(){
+        if(!controller)return;
+        const previous=controller;controller=null;
+        fetch('/api/pdf-cancel',{method:'POST',headers:{'X-DesMou-Session':session,'Content-Type':'application/json'},credentials:'omit',cache:'no-store',keepalive:true,body:JSON.stringify({request_id:previous.requestId})}).catch(()=>{});
+        previous.abort();
+    }
     async function load(){
         if(disposed)return;
-        if(controller)controller.abort();const request=new AbortController();controller=request;
+        cancelRequest();const request=new AbortController();request.requestId=crypto.randomUUID().replaceAll('-','');controller=request;
         clearImage();syncControls();status.textContent=pdfWord('loading');
         const requestedPage=t.page,requestedZoom=t.zoom;
         const current=()=>!disposed&&controller===request&&!request.signal.aborted;
@@ -33,7 +39,7 @@ function pdfPanel(panel,t){
             let response;const deadline=performance.now()+15000;
             do{
                 if(!current())return;
-                response=await fetch('/api/pdf-preview',{method:'POST',headers:{'X-DesMou-Session':session,'Content-Type':'application/json'},credentials:'omit',cache:'no-store',signal:request.signal,body:JSON.stringify({ref:t.ref,page:requestedPage,zoom:requestedZoom})});
+                response=await fetch('/api/pdf-preview',{method:'POST',headers:{'X-DesMou-Session':session,'Content-Type':'application/json'},credentials:'omit',cache:'no-store',signal:request.signal,body:JSON.stringify({ref:t.ref,page:requestedPage,zoom:requestedZoom,request_id:request.requestId})});
                 if(response.status!==429)break;
                 await new Promise(resolve=>setTimeout(resolve,200));
             }while(performance.now()<deadline);
@@ -47,7 +53,8 @@ function pdfPanel(panel,t){
             await image.decode();if(!current())return;
             pages=count;if(t.page!==actual){t.page=actual;dockChanged();}syncControls();image.hidden=false;status.textContent=pdfWord('ready');panel.dataset.pdfReady=actual+':'+requestedZoom;
         }catch{if(current()){clearImage();status.textContent=pdfWord('unavailable');}}
+        finally{if(controller===request)controller=null;}
     }
-    panel.cleanup=()=>{disposed=true;if(controller)controller.abort();clearImage();};
+    panel.cleanup=()=>{disposed=true;cancelRequest();clearImage();};
     syncControls();load();
 }

@@ -36,15 +36,17 @@ def stats(values):
 
 def main():
     import resource
-    def one(i):
+    def one(i, submitted):
         page, zoom = 1+i%2, 100+25*(i%3)
         start = time.perf_counter()
         result = render(fixture(i%32), page, zoom)
         assert result['page'] == page and result['pages'] == 2
         assert struct.unpack('>II', result['png'][16:24]) == (320*zoom//100, 240*zoom//100)
-        return (time.perf_counter()-start)*1000
+        done = time.perf_counter()
+        return {'index':i,'queue_ms':round((start-submitted)*1000,2),'render_ms':round((done-start)*1000,2),'end_to_end_ms':round((done-submitted)*1000,2)}
     with ThreadPoolExecutor(max_workers=2) as pool:
-        values = list(pool.map(one, range(100)))
+        futures = [pool.submit(one, i, time.perf_counter()) for i in range(100)]
+        values = [future.result() for future in futures]
     cancelled = []
     for i in range(10):
         start = time.monotonic()
@@ -54,8 +56,8 @@ def main():
             cancelled.append((time.monotonic()-start)*1000)
         else:
             raise AssertionError('cancellation did not reach worker')
-    print(json.dumps({'distinct_documents':32, 'workers':2, 'render':stats(values),
-                      'cancel_from_submission':stats(cancelled), 'child_peak_rss_kib':resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss,
+    print(json.dumps({'distinct_documents':32, 'workers':2, 'render':stats([v['render_ms'] for v in values]),'queue':stats([v['queue_ms'] for v in values]),'end_to_end':stats([v['end_to_end_ms'] for v in values]),'raw_render_samples':values,
+                      'cancel_from_submission':stats(cancelled),'raw_cancel_ms':[round(v,2) for v in cancelled],'parent_peak_rss_kib':resource.getrusage(resource.RUSAGE_SELF).ru_maxrss, 'child_peak_rss_kib':resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss,
                       'platform':platform.platform(),'python':platform.python_version()}))
 
 
