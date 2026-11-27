@@ -3,9 +3,9 @@ import os
 from pathlib import Path
 import re
 import struct
-import subprocess
 import sys
 import tempfile
+from desmou.api.pdf_process import supervise
 
 MAX_PDF = 32 * 1024 * 1024
 MAX_PNG = 32 * 1024 * 1024
@@ -34,7 +34,7 @@ def cached_pdf(cache, ref):
     return data
 
 
-def render(data, page, zoom):
+def render(data, page, zoom, cancelled=lambda: False):
     if (type(page) is not int or not 1 <= page <= 100000
             or type(zoom) is not int or not 10 <= zoom <= 1000
             or not isinstance(data, bytes) or len(data) > MAX_PDF):
@@ -48,16 +48,12 @@ def render(data, page, zoom):
     env['PYTHONUTF8'] = '1'
     # A regular, anonymous temporary file plus child RLIMIT_FSIZE bounds output
     # even if a faulty native parser writes arbitrary bytes to stdout.
-    try:
-        with tempfile.TemporaryFile() as output:
-            result = subprocess.run([sys.executable, '-I', str(worker), str(page), str(zoom)],
-                                    input=data, stdout=output, stderr=subprocess.DEVNULL,
-                                    timeout=12, env=env, check=False)
-            output.seek(0)
-            out = output.read(MAX_PNG + 9)
-    except subprocess.TimeoutExpired:
-        raise OSError('PDF renderer timed out') from None
-    if result.returncode or not 16 <= len(out) <= MAX_PNG + 8 or out[8:16] != PNG:
+    with tempfile.TemporaryFile() as output:
+        returncode = supervise([sys.executable, '-I', str(worker), str(page), str(zoom)],
+                               data, output, env, cancelled)
+        output.seek(0)
+        out = output.read(MAX_PNG + 9)
+    if returncode or not 16 <= len(out) <= MAX_PNG + 8 or out[8:16] != PNG:
         raise OSError('PDF renderer unavailable or rejected document')
     count, actual = struct.unpack('>II', out[:8])
     if not 1 <= actual <= count <= 100000 or actual != min(page, count):

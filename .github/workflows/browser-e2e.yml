@@ -8,7 +8,7 @@ permissions:
 jobs:
   live-browser:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 15
     env:
       PYTHONUTF8: '1'
     steps:
@@ -26,7 +26,11 @@ jobs:
           python -m playwright install --with-deps chromium
       - name: Actual sandboxed raster tests
         run: python -m unittest discover -s tests -p test_pdf_preview.py -v
+      - name: Raster process cancellation tests
+        run: python -m unittest discover -s tests -p test_pdf_process.py -v
       - name: Actual public-source and private planner browser acceptance
         run: python -m tools.browser_e2e
+      - name: Synthetic multidocument raster stress
+        run: python -m tools.pdf_stress
       - name: Actual app window startup benchmark
         run: xvfb-run -a python -m tools.startup_benchmark
