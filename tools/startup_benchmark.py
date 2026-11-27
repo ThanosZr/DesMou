@@ -1,4 +1,12 @@
-"""Developer-only measured process-to-authenticated-app readiness, Linux/Xvfb."""
+"""Developer-only measured process-to-authenticated-app readiness (Linux/Xvfb, Windows, macOS).
+
+Each sample is one `run.py --smoke-browser` start of the production --app window with a
+fresh browser profile (the launcher always creates one) and, where the platform lets the
+harness choose it, a fresh empty data root: XDG_DATA_HOME on Linux, LOCALAPPDATA on
+Windows. On macOS the data root is the account's default location (Application Support),
+created by the first sample and reused by the others; the browser profile is still fresh.
+"""
+import argparse
 import json
 import os
 import platform
@@ -18,7 +26,11 @@ def measure_start(sample_root, batch, iteration, extra_env=None):
     Ready is the first stdout line; lifetime ends at process exit; the launcher prints its
     redacted phase profile (DESMOU_STARTUP_PROFILE=1) after shutdown.
     """
-    env = dict(os.environ, XDG_DATA_HOME=sample_root, DESMOU_STARTUP_PROFILE='1', **(extra_env or {}))
+    os.makedirs(sample_root, exist_ok=True)
+    root = {'win32': 'LOCALAPPDATA', 'darwin': None}.get(sys.platform, 'XDG_DATA_HOME')
+    env = dict(os.environ, DESMOU_STARTUP_PROFILE='1', **(extra_env or {}))
+    if root:
+        env[root] = sample_root
     start = time.perf_counter()
     proc = subprocess.Popen([sys.executable, '-u', 'run.py', '--smoke-browser'], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env, text=True)
     lines = queue.Queue()
@@ -49,24 +61,30 @@ def measure_start(sample_root, batch, iteration, extra_env=None):
         proc.stdout.close()
 
 
-def profile_batch(batch):
+def profile_batch(batch, count=20):
     samples = []
-    with tempfile.TemporaryDirectory(prefix='desmou-startup-') as root:
-        for index in range(20):
+    with tempfile.TemporaryDirectory(prefix='desmou-startup-', ignore_cleanup_errors=True) as root:
+        for index in range(count):
             # Each sample has a separate empty data root as well as a fresh browser profile.
             sample = measure_start(str(Path(root) / str(index)), batch, index+1)
             samples.append(sample)
             print(json.dumps({'startup_sample':sample}), flush=True)
     values = [s['ready_ms'] for s in samples]
     lifetime = [s['lifetime_ms'] for s in samples]
-    print(json.dumps({'batch':batch,'app_process_to_ready':distribution(values),'app_process_lifetime':distribution(lifetime),'raw_samples':samples,'phase_distributions':{key:distribution([s['launch_phases_ms'][key] for s in samples]) for key in samples[0]['launch_phases_ms']},'fresh_browser_profiles':True,'platform':platform.platform(),'python':platform.python_version()}))
+    print(json.dumps({'batch':batch,'app_process_to_ready':distribution(values),'app_process_lifetime':distribution(lifetime),'raw_samples':samples,'phase_distributions':{key:distribution([s['launch_phases_ms'][key] for s in samples]) for key in samples[0]['launch_phases_ms']},'fresh_browser_profiles':True,'fresh_data_roots':sys.platform!='darwin','platform':platform.platform(),'python':platform.python_version()}))
 
 
-def main():
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument('--batches', type=int, default=2)
+    parser.add_argument('--samples', type=int, default=20)
+    args = parser.parse_args(argv)
+    if not 1 <= args.batches <= 5 or not 1 <= args.samples <= 50:
+        parser.error('out of range')
     # Repeat the exact protocol on the same runner. Two fresh-profile batches
     # are not proof of a cold OS cache, but help separate one-off stalls.
-    for batch in (1, 2):
-        profile_batch(batch)
+    for batch in range(1, args.batches + 1):
+        profile_batch(batch, args.samples)
 
 
 if __name__ == '__main__': main()

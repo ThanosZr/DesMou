@@ -38,6 +38,9 @@ jobs:
         run: |
           python -m pip install --only-binary=:all: pypdfium2==5.8.0 Pillow==12.3.0
           python -m tools.pdf_complex_e2e --wasm pdfium-candidate.wasm
+      - name: Exam-scan classes, native vs WASM pixels (Linux)
+        if: runner.os == 'Linux'
+        run: python -m tools.pdf_complex_e2e --fixture scan --wasm pdfium-candidate.wasm
       - name: Install explicit offline asset
         if: runner.os != 'Linux'
         run: python -m tools.install_pdf_wasm
@@ -52,6 +55,18 @@ jobs:
       - name: Complex representative PDF, production portable worker and in-process WASM
         if: runner.os != 'Linux'
         run: python -m tools.pdf_complex_e2e --wasm pdfium-candidate.wasm
+      - name: Exam-scan classes, production portable worker and in-process WASM
+        if: runner.os != 'Linux'
+        run: python -m tools.pdf_complex_e2e --fixture scan --wasm pdfium-candidate.wasm
+      # A3/A4: the real desktop start of the production --app window (run.py --smoke-browser)
+      # on the runner's desktop session with the installed Chrome, 20 fresh browser profiles.
+      # Informational until its first results are read: a failure prints the redacted
+      # startup diagnostic (stage) and is reported as the exact blocker.
+      - name: Real desktop startup, 20 fresh starts (Windows/macOS, informational)
+        if: runner.os != 'Linux'
+        continue-on-error: true
+        timeout-minutes: 8
+        run: python -m tools.startup_benchmark --batches 1 --samples 20
       - name: Portable raster stress with process-tree memory (100 requests, 2 workers)
         if: runner.os != 'Linux'
         run: python -m tools.pdf_stress

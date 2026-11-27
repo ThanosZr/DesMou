@@ -3,7 +3,8 @@
 The earlier samplers summed Chromium RSS from `ps` (not available on Windows) or only
 counted browser processes, and `resource.getrusage` (pdf_stress) does not exist on
 Windows. This sampler walks the descendants of given root PIDs with psutil, classifies
-each process by role (browser, renderer, gpu, utility:<service>, zygote, crashpad, the
+each process by role (browser, renderer, renderer:extension, renderer:top_chrome (the
+browser's own WebUI, e.g. the omnibox popup), gpu, utility:<service>, zygote, crashpad, the
 DesMou PDF workers, the Playwright driver, ...) from its executable name and its
 Chromium `--type=` / `--utility-sub-type=` switches, and reports per-role counts and
 memory. Only roles, counts and sizes are reported; never command lines, paths or
@@ -47,7 +48,10 @@ def role(proc):
             sub = _switch(cmdline, 'utility-sub-type') or 'unknown'
             return 'utility:' + sub.split('.')[0]
         if kind == 'renderer':
-            return 'renderer:extension' if '--extension-process' in cmdline else 'renderer'
+            if '--extension-process' in cmdline:
+                return 'renderer:extension'
+            # Chromium's own browser UI drawn as WebUI (e.g. the omnibox popup), not a page.
+            return 'renderer:top_chrome' if '--top-chrome-webui' in cmdline else 'renderer'
         return {'gpu-process': 'gpu', 'crashpad-handler': 'crashpad'}.get(kind, kind)
     if 'python' in name or name.startswith('py'):
         if any(a.endswith(_PDF_WORKERS) for a in cmdline):

@@ -28,6 +28,7 @@ class ProcessTreeTest(unittest.TestCase):
             (Fake('chrome'), 'browser'),
             (Fake('chrome.exe', '--type=renderer', '--renderer-client-id=7'), 'renderer'),
             (Fake('Google Chrome Helper (Renderer)', '--type=renderer', '--extension-process'), 'renderer:extension'),
+            (Fake('chrome', '--type=renderer', '--top-chrome-webui', '--renderer-client-id=5'), 'renderer:top_chrome'),
             (Fake('chrome', '--type=gpu-process'), 'gpu'),
             (Fake('msedge.exe', '--type=utility', '--utility-sub-type=network.mojom.NetworkService'), 'utility:network'),
             (Fake('chromium', '--type=utility', '--utility-sub-type=storage.mojom.StorageService'), 'utility:storage'),

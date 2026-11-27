@@ -18,6 +18,15 @@ mounts, hosts, groups, frames, focus order), long tasks and free PDF slots. A se
 probe explains extra Chromium processes by role and repeats the measurement with
 Chromium's spare renderer disabled (test-only switch, never the production command).
 
+OPT-030 attribution options (test-only, nothing changes in the product):
+`--views courses|documents` opens only course views or only PDF views instead of the
+alternating mix, so the two kinds of moved content can be compared;
+`--memory-infra` adds to every closed-state sample a Chromium memory dump per process role
+(allocators and private footprint, tools.memory_infra) and, on Linux, PSS by mapping
+class, and reports their trend per 100 cycles; `--idle-probe S` samples the process roles
+of an idle session (views open, no window cycles) every 30 s for S seconds, to tell
+processes that Chromium starts on a timer from those caused by the cycles.
+
 Modes: `headed` runs the production --app command (fresh profile) with a test-only
 DevTools port; on Linux use xvfb-run (X11 window identity via xwininfo), on Windows the
 top-level windows are enumerated with EnumWindows; `headless` launches Playwright's
@@ -40,12 +49,14 @@ from urllib.parse import urlsplit
 from desmou.api.launcher import command, find_browser
 from tools.browser_e2e import running_server
 from tools.docking_e2e import distribution
+from tools.memory_infra import memory_trend, slope_per_100
 from tools.process_tree import NON_BROWSER, browser_subtotal, delta, sample, subtotal
 from tools.synthetic_cache import offline_public_sources, seed
 
 CELLS = [(1, 1), (1, 4), (2, 4), (4, 4), (1, 8), (2, 8), (4, 8)]
 NOT_APPLICABLE = {'2x1': 'a separate window holds at least one view', '4x1': 'a separate window holds at least one view'}
 SAMPLE_AT = (0, 1, 10, 25, 50, 75, 100)
+VIEW_KINDS = ('mixed', 'courses', 'documents')
 RETURNS = ('default', 'reset', 'os_close')
 NO_SPARE = '--disable-features=SpareRendererForSitePerProcess'
 # Test-only experiment arms (never the production command). `no_occlusion` keeps occluded
@@ -55,6 +66,9 @@ ARMS = {
     'default': (),
     'no_spare': (NO_SPARE,),
     'no_occlusion': ('--disable-backgrounding-occluded-windows', '--disable-features=CalculateNativeWinOcclusion'),
+    # OPT-030: Chromium draws the omnibox popup of each browser window as WebUI in the shared
+    # top-chrome renderer (renderer:top_chrome); this arm uses the native popup instead.
+    'no_webui_omnibox': ('--disable-features=WebUIOmniboxPopup,WebUIOmniboxAimPopup,WebUIOmniboxFullPopup',),
 }
 
 
@@ -104,8 +118,8 @@ def os_windows():
 class Session:
     """One fresh browser + app session on a running synthetic server."""
 
-    def __init__(self, pw, server, mode, extra_args=()):
-        self.server, self.mode = server, mode
+    def __init__(self, pw, server, mode, extra_args=(), memory_infra=False):
+        self.server, self.mode, self.memory_infra = server, mode, memory_infra
         self.proc = self.browser = None
         self.started = time.perf_counter()  # launch to "Local cache loaded" (startup evidence)
         # Windows may still hold profile files briefly after the browser exits.
@@ -223,11 +237,26 @@ class Session:
         tree = sample([os.getpid()])
         memory = {f: {r: v for r, v in (tree[f + '_by_role_kib'] or {}).items() if r not in NON_BROWSER}
                   for f in ('pss', 'uss', 'private', 'rss') if tree[f + '_by_role_kib'] is not None}
-        return {'label': label, 'heap_used_bytes': heap, 'dom_counters': dom, 'app': app,
+        shot = {'label': label, 'heap_used_bytes': heap, 'dom_counters': dom, 'app': app,
                 'browser': browser_subtotal(tree), 'browser_kib_by_role': memory,
                 'pdf_workers': subtotal(tree, lambda r: r == 'pdf_worker')['processes'],
                 'by_role': {r: n for r, n in tree['by_role'].items() if r not in ('python', 'driver', 'other')},
                 'pages': len(self.context.pages), 'os_windows': None if os_windows() is None else len(os_windows())}
+        if self.memory_infra:
+            shot['memory_infra'] = self.memory_attribution()
+        return shot
+
+    def memory_attribution(self):
+        """Chromium memory dump per process role (tools.memory_infra), with Linux mapping
+        classes; the browser tree is the descendants of this harness, as in sample()."""
+        import psutil
+        from tools.memory_infra import attribute, memory_dump
+        dump = memory_dump(self.browser, self.page.wait_for_timeout)
+        if 'error' in dump:
+            return {'error': dump['error']}
+        pids = {p.pid: p for p in psutil.Process(os.getpid()).children(recursive=True)}
+        return {'success': dump['success'],
+                'by_role': attribute(dump, pids, smaps=sys.platform.startswith('linux'))}
 
     def close(self):
         try:
@@ -256,17 +285,19 @@ class Session:
             self.profile.cleanup()
 
 
-def open_views(s, refs, count):
-    """Open `count` views (alternating pinned PDF documents and courses) in the main window."""
-    ids = s.page.evaluate('''([n, paths])=>{
+def open_views(s, refs, count, kinds='mixed'):
+    """Open `count` views in the main window: alternating pinned PDF documents and courses
+    (mixed, the default), only courses, or only documents (alternating the cached PDFs)."""
+    ids = s.page.evaluate('''([n, paths, kinds])=>{
         const docs = data.artifacts.filter(a=>paths.includes(a.path)), courses = data.courses.slice(0, n);
         for (let i = 0; i < n; i++) {
+          const doc = kinds === "documents" || (kinds === "mixed" && i % 2 === 0);
           const a = docs[i % docs.length];
-          if (i % 2 === 0) workspaceOpen("document", {snapshot: data.snapshot, path: a.path, blob: a.blob});
-          else workspaceOpen("course", courses[i].id);
+          if (doc) workspaceOpen("document", {snapshot: data.snapshot, path: a.path, blob: a.blob});
+          else workspaceOpen("course", courses[kinds === "courses" ? i % courses.length : i].id);
         }
         return dockTabs().filter(t=>t.kind!=="home").map(t=>t.id);
-    }''', [count, [r['path'] for r in refs]])
+    }''', [count, [r['path'] for r in refs], kinds])
     if len(ids) != count:
         raise Failure('views not opened: %r' % ids)
     return ids
@@ -395,10 +426,12 @@ def slots_free(server):
 
 
 def settled_snapshot(s, ids, label):
-    """Closed-state sample with the same view (the first PDF document) active and rendered,
-    so that DOM/listener/heap growth compares the same mounted content every time."""
+    """Closed-state sample with the same view (the first one: a PDF document unless only
+    courses are open) active and rendered, so that DOM/listener/heap growth compares the
+    same mounted content every time."""
     s.page.evaluate('id=>dockActivate(dockGroupOf(id).id, id)', ids[0])
-    s.poll('id=>!!dockMounts.get(id)?.panel?.dataset.pdfReady', ids[0], 30, 'reference view rendered')
+    s.poll('''id=>{const t=dockTabs().find(v=>v.id===id), p=dockMounts.get(id)?.panel;
+        return !!p && (t?.kind!=="document" || !!p.dataset.pdfReady)}''', ids[0], 30, 'reference view rendered')
     return s.snapshot(label)
 
 
@@ -410,19 +443,20 @@ def open_sampler(samples, n, windows):
     return hook
 
 
-def start_session(pw, server, mode, extra_args=()):
+def start_session(pw, server, mode, extra_args=(), memory_infra=False):
     """Launch with one visible retry: a start that is not ready in 60 s is recorded with what
     the window showed (startup evidence), not hidden, and the soak goes on with a new start."""
     try:
-        return Session(pw, server, mode, extra_args), None
+        return Session(pw, server, mode, extra_args, memory_infra), None
     except Failure as first:
-        return Session(pw, server, mode, extra_args), str(first)
+        return Session(pw, server, mode, extra_args, memory_infra), str(first)
 
 
-def run_cell(pw, server, refs, mode, windows, views, cycles, extra_args=(), cascade=False):
-    s, failed_start = start_session(pw, server, mode, extra_args)
+def run_cell(pw, server, refs, mode, windows, views, cycles, extra_args=(), cascade=False, kinds='mixed',
+             memory_infra=False):
+    s, failed_start = start_session(pw, server, mode, extra_args, memory_infra)
     try:
-        ids = open_views(s, refs, views)
+        ids = open_views(s, refs, views, kinds)
         s.poll(RENDERED_JS, None, 30, 'first view rendered')
         base_windows = None if os_windows() is None else len(os_windows())
         samples, detach, back, methods = [settled_snapshot(s, ids, 'cycle 0')], [], [], {m: 0 for m in RETURNS}
@@ -444,6 +478,7 @@ def run_cell(pw, server, refs, mode, windows, views, cycles, extra_args=(), casc
         first, warm, last = closed[0], closed[1], closed[-1]
         return {
             'cell': '%dx%d' % (windows, views), 'windows': windows, 'views': views, 'cycles': cycles,
+            'view_kinds': kinds, 'browser_version': s.browser.version,
             'return_methods': methods, 'detach_all_ms': distribution(detach), 'return_all_ms': distribution(back),
             'samples': samples,
             # One-time growth of the first cycle (registry, caches, first window) is reported
@@ -470,14 +505,6 @@ def diff(a, b):
     return None if a is None or b is None else a - b
 
 
-def slope_per_100(points):
-    """Least-squares slope of (cycle, value) points, per 100 cycles."""
-    n = len(points)
-    mx, my = sum(x for x, _ in points) / n, sum(y for _, y in points) / n
-    den = sum((x - mx) ** 2 for x, _ in points)
-    return round(100 * sum((x - mx) * (y - my) for x, y in points) / den, 1) if den else None
-
-
 def long_trend(samples, start=100):
     """Steady-state trend of closed-state samples from cycle `start` on (needs at least three
     such samples, e.g. --cycles 500): browser memory per 100 cycles, total and by role
@@ -488,6 +515,7 @@ def long_trend(samples, start=100):
         return None
     metric = next((f for f in ('pss', 'uss', 'rss') if all(x['browser'][f + '_kib'] is not None for _, x in points)), None)
     roles = set.intersection(*(set((x['browser_kib_by_role'].get(metric) or {})) for _, x in points)) if metric else set()
+    every = set().union(*(set((x['browser_kib_by_role'].get(metric) or {})) for _, x in points)) if metric else set()
     return {
         'from_cycle': start, 'cycles': [n for n, _ in points], 'metric': metric,
         'browser_kib_per_100_cycles': slope_per_100([(n, x['browser'][metric + '_kib']) for n, x in points]) if metric else None,
@@ -498,6 +526,12 @@ def long_trend(samples, start=100):
         'js_listeners_per_100_cycles': slope_per_100([(n, x['dom_counters']['jsEventListeners']) for n, x in points]),
         'heap_bytes_per_100_cycles': slope_per_100([(n, x['heap_used_bytes']) for n, x in points]),
         'processes': [x['browser']['processes'] for _, x in points],
+        # Every role at every point (0 where absent), so that a process that starts during
+        # the run is attributed instead of only inflating the total slope.
+        'by_role_kib': {r: [(x['browser_kib_by_role'].get(metric) or {}).get(r, 0) for _, x in points]
+                        for r in sorted(every)},
+        'roles_entering': sorted(every - roles),
+        'memory_infra': memory_trend(points),
     }
 
 
@@ -551,6 +585,36 @@ def process_probe(pw, server, refs, mode, extra_args, label):
         s.close()
 
 
+def idle_probe(pw, server, refs, mode, seconds, kinds='mixed'):
+    """Process roles and browser memory of an idle session (8 views open, no window cycles)
+    every 30 s: a role that appears here starts on Chromium's own schedule, not because of
+    the separate-window cycles."""
+    s, failed_start = start_session(pw, server, mode)
+    try:
+        ids = open_views(s, refs, 8, kinds)
+        s.poll(RENDERED_JS, None, 30, 'first view rendered')
+        points, t0 = [], time.monotonic()
+        while True:
+            elapsed = time.monotonic() - t0
+            tree = sample([os.getpid()])
+            points.append({'s': round(elapsed), 'by_role': {r: n for r, n in tree['by_role'].items() if r not in NON_BROWSER},
+                           'browser': browser_subtotal(tree)})
+            if elapsed >= seconds:
+                break
+            s.page.wait_for_timeout(int(min(30, seconds - elapsed) * 1000))
+        first = points[0]['by_role']
+        appeared = {}
+        for p in points:
+            for r, n in p['by_role'].items():
+                if n > first.get(r, 0) and r not in appeared:
+                    appeared[r] = p['s']
+        return {'seconds': seconds, 'views': len(ids), 'failed_session_start': failed_start,
+                'browser_version': s.browser.version, 'samples': points,
+                'roles_appeared_at_s': appeared}
+    finally:
+        s.close()
+
+
 @contextmanager
 def fresh_server():
     with tempfile.TemporaryDirectory(prefix='desmou-soak-') as root:
@@ -572,8 +636,16 @@ def main(argv=None):
                         help='stacked: windows where the product opens them; cascade: harness offsets each new one')
     parser.add_argument('--continue', dest='keep_going', action='store_true',
                         help='record a failed cell and go on with the next one; exit 1 at the end')
+    parser.add_argument('--views', choices=VIEW_KINDS, default='mixed',
+                        help='kind of the opened views (OPT-030 attribution: courses vs documents)')
+    parser.add_argument('--memory-infra', action='store_true',
+                        help='add a Chromium memory dump per role (and Linux mapping classes) to each sample')
+    parser.add_argument('--idle-probe', type=int, default=0, metavar='SECONDS',
+                        help='also sample the process roles of an idle session every 30 s for SECONDS')
     parser.add_argument('--out', type=Path)
     args = parser.parse_args(argv)
+    if not 0 <= args.idle_probe <= 1800:
+        parser.error('idle probe out of range')
     if not 1 <= args.cycles <= 1000:
         parser.error('cycles out of range')
     cells = CELLS if args.cells == 'all' else [tuple(int(x) for x in c.split('x')) for c in args.cells.split(',')]
@@ -587,7 +659,7 @@ def main(argv=None):
     started = time.perf_counter()
     report = {'window_soak': 'running', 'mode': args.mode, 'platform': platform.platform(), 'python': platform.python_version(),
               'arm': args.arm, 'switches': list(ARMS[args.arm]), 'layout': args.layout, 'not_applicable': NOT_APPLICABLE, 'cells': [],
-              'failed_cells': [], 'os_window_identity': None}
+              'view_kinds': args.views, 'memory_infra': args.memory_infra, 'failed_cells': [], 'os_window_identity': None}
     with offline_public_sources(), sync_playwright() as pw:
         # Each cell (and each probe) gets a fresh data root and server: a saved layout of
         # the previous session must not leak views into the next one.
@@ -596,7 +668,7 @@ def main(argv=None):
             try:
                 with fresh_server() as (server, refs):
                     cell = run_cell(pw, server, refs, args.mode, windows, views, args.cycles, ARMS[args.arm],
-                                    args.layout == 'cascade')
+                                    args.layout == 'cascade', args.views, args.memory_infra)
             except Failure as failure:
                 if not args.keep_going:
                     raise
@@ -607,7 +679,8 @@ def main(argv=None):
                 continue
             cell['wall_s'] = round(time.perf_counter() - t, 1)
             report['cells'].append(cell)
-            print(json.dumps({'cell_done': cell['cell'], 'arm': args.arm, 'layout': args.layout, 'wall_s': cell['wall_s'], 'warmup': cell['warmup_cycle0_to_1'],
+            print(json.dumps({'cell_done': cell['cell'], 'arm': args.arm, 'layout': args.layout, 'views': args.views,
+                              'browser_version': cell['browser_version'], 'wall_s': cell['wall_s'], 'warmup': cell['warmup_cycle0_to_1'],
                               'steady_growth': cell['growth_cycle1_to_last'], 'detach_ms': cell['detach_all_ms'],
                               'launch_to_ready_ms': cell['session_launch_to_ready_ms'], 'failed_start': cell['failed_session_start'],
                               'orphans': cell['orphans_after_last_cycle'], 'aux_open_to_ready_ms': cell['aux_open_to_ready_ms'],
@@ -616,6 +689,10 @@ def main(argv=None):
                               'pdf_failures': cell['pdf_failures'],
                               'main_hidden_at_click': cell['main_hidden_at_click'],
                               'main_unfocused_at_click': cell['main_unfocused_at_click']}), flush=True)
+        if args.idle_probe:
+            with fresh_server() as (server, refs):
+                report['idle_probe'] = idle_probe(pw, server, refs, args.mode, args.idle_probe, args.views)
+            print(json.dumps({'idle_probe': {k: v for k, v in report['idle_probe'].items() if k != 'samples'}}), flush=True)
         if args.probe:
             report['process_probe'] = []
             for switches, label in (((), 'default switches'), ((NO_SPARE,), 'spare renderer disabled (test only)')):

@@ -1,0 +1,152 @@
+"""OPT-030 memory attribution helpers: dump parsing, mapping classes, per-role trend."""
+import importlib.util
+import unittest
+
+from tools import memory_infra as mi
+from tools.memory_infra import memory_trend
+
+
+def size(kib):
+    return {'attrs': {'size': {'type': 'scalar', 'units': 'bytes', 'value': '%x' % (kib * 1024)}}}
+
+
+EVENTS = [
+    {'ph': 'M', 'pid': 7, 'name': 'process_name', 'args': {'name': 'Renderer'}},
+    {'ph': 'v', 'pid': 7, 'name': 'explicitly_triggered',
+     'args': {'dumps': {'process_totals': {'private_footprint_bytes': '%x' % (900 * 1024),
+                                           'is_peak_rss_resettable': True, 'Odd-Key': 'ff'}}}},
+    {'ph': 'v', 'pid': 7, 'name': 'explicitly_triggered',
+     'args': {'dumps': {'allocators': {
+         'malloc': size(300), 'malloc/allocated_objects': size(250),
+         'partition_alloc': size(100), 'partition_alloc/partitions/buffer': size(90),
+         'partition_alloc/partitions/Bad Name': size(5),
+         'blink_gc': size(40), 'v8': size(60), 'shared_memory': size(70), 'discardable': size(10),
+         'cc': size(20), 'web_cache/resource_x/http_example': size(3),
+         'blink_objects': size(30), 'blink_objects/Document': size(12), 'blink_objects/odd type': size(1),
+         'global/0x1234': size(999), 'Strange': size(1), 'gpu': {'attrs': {'size': {'type': 'string', 'value': 'x'}}}}}}},
+    {'ph': 'X', 'pid': 7, 'name': 'ThreadControllerImpl::RunTask'},
+    {'ph': 'v', 'pid': 9, 'args': {'dumps': {'allocators': {'malloc': size(5)}}}},
+    'not an event',
+]
+
+
+class DumpParsing(unittest.TestCase):
+    def test_events_of_a_pid_are_merged_and_names_filtered(self):
+        dumps = mi.parse_dumps(EVENTS)
+        self.assertEqual(sorted(dumps), [7, 9])
+        renderer = dumps[7]
+        self.assertEqual(renderer['name'], 'renderer')
+        self.assertEqual(renderer['totals'], {'private_footprint_bytes': 900})
+        self.assertEqual(renderer['allocators'], {
+            'blink_gc': 40, 'blink_objects': 30, 'blink_objects.Document': 12, 'cc': 20, 'discardable': 10, 'malloc': 300,
+            'malloc.allocated_objects': 250, 'partition_alloc': 100, 'partition_alloc.buffer': 90, 'shared_memory': 70, 'v8': 60})
+        # global dumps, non-identifier names, sub-dumps outside the allowlist and
+        # non-byte attributes are dropped
+        text = repr(dumps)
+        for dropped in ('global', 'Strange', 'Bad', 'http', 'resource', 'gpu', 'odd'):
+            self.assertNotIn(dropped, text)
+        self.assertIsNone(dumps[9]['name'])
+
+    def test_attribute_heaps_shared_and_remainders_per_role(self):
+        dump = {'success': True, 'processes': mi.parse_dumps(EVENTS)}
+        roles = mi.attribute(dump, {}, smaps=False)
+        renderer = roles['renderer']
+        self.assertEqual(renderer['processes'], 1)
+        self.assertEqual(renderer['heaps_kib'], 300 + 100 + 40 + 60)
+        self.assertEqual(renderer['shared_kib'], 80)
+        self.assertEqual(renderer['unattributed_footprint_kib'], 900 - 500)
+        self.assertIsNone(renderer['pss'])
+        self.assertIsNone(renderer['unattributed_anon_pss_kib'])
+        self.assertEqual(roles['unknown']['heaps_kib'], 5)
+        self.assertIsNone(roles['unknown']['unattributed_footprint_kib'])
+
+
+SMAPS = '''55d0c0000000-55d0c8000000 r-xp 00000000 08:01 1234 /opt/browser/chrome
+Rss:                1000 kB
+Pss:                 400 kB
+55d0c8000000-55d0c9000000 r--p 00000000 08:01 1235 /opt/browser/resources.pak
+Pss:                 100 kB
+7f0000000000-7f0000100000 r-xp 00000000 08:01 1236 /usr/lib/x86_64-linux-gnu/libc.so.6
+Pss:                  50 kB
+7f0000100000-7f0000200000 rw-p 00000000 00:00 0
+Pss:                 300 kB
+7f0000200000-7f0000300000 rw-p 00000000 00:00 0 [anon:partition_alloc]
+Pss:                 200 kB
+7f0000300000-7f0000400000 rw-p 00000000 00:00 0 [anon:has space/and slash]
+Pss:                   7 kB
+7f0000400000-7f0000500000 rw-s 00000000 00:01 77 /memfd:shared_memory (deleted)
+Pss:                  60 kB
+7f0000500000-7f0000600000 rw-s 00000000 00:19 78 /dev/shm/.org.chromium.Chromium.x (deleted)
+Pss:                  30 kB
+7f0000600000-7f0000700000 r--p 00000000 08:01 79 /usr/share/fonts/truetype/synthetic.ttf
+Pss:                  20 kB
+55d0ca000000-55d0ca100000 rw-p 00000000 00:00 0 [heap]
+Pss:                  11 kB
+7ffd00000000-7ffd00100000 rw-p 00000000 00:00 0 [stack]
+Pss:                   5 kB
+7ffd00200000-7ffd00201000 r--p 00000000 00:00 0 [vvar]
+Pss:                   0 kB
+'''
+
+
+class MappingClasses(unittest.TestCase):
+    def test_classes_never_carry_file_names(self):
+        classes = mi.parse_smaps(SMAPS)
+        self.assertEqual(classes, {'anon': 300, 'anon:other': 7, 'anon:partition_alloc': 200, 'code': 400, 'file': 100,
+                                   'font': 20, 'heap': 11, 'lib': 50, 'memfd': 60, 'shm': 30, 'special': 0, 'stack': 5})
+        for key in classes:
+            self.assertNotIn('/', key)
+            self.assertNotIn('chrome', key)
+
+    def test_mapping_class_cases(self):
+        self.assertEqual(mi.mapping_class(''), 'anon')
+        self.assertEqual(mi.mapping_class('[anon:v8]'), 'anon:v8')
+        self.assertEqual(mi.mapping_class('[anon:' + 'x' * 60 + ']'), 'anon:other')
+        self.assertEqual(mi.mapping_class('/SYSV00000000 (deleted)'), 'shm')
+        self.assertEqual(mi.mapping_class('/opt/a/libfoo.so.1 (deleted)', 'r-xp'), 'lib')
+        self.assertEqual(mi.mapping_class('/opt/a/icudtl.dat', 'r--p'), 'file')
+
+
+def sample(cycle, pss_by_role, renderer_heaps=None, renderer_footprint=None):
+    shot = {'label': 'cycle %d' % cycle, 'heap_used_bytes': 1000, 'dom_counters': {'nodes': 10, 'jsEventListeners': 0},
+            'browser': {'pss_kib': sum(pss_by_role.values()), 'uss_kib': None, 'rss_kib': 1, 'processes': len(pss_by_role)},
+            'browser_kib_by_role': {'pss': pss_by_role}}
+    if renderer_heaps is not None:
+        shot['memory_infra'] = {'by_role': {'renderer': {
+            'processes': 1, 'heaps_kib': renderer_heaps, 'shared_kib': 5,
+            'totals': {'private_footprint_bytes': renderer_footprint}, 'pss': pss_by_role['renderer'],
+            'anon_pss_kib': renderer_footprint, 'unattributed_footprint_kib': renderer_footprint - renderer_heaps,
+            'unattributed_anon_pss_kib': renderer_footprint - renderer_heaps,
+            'allocators': {'blink_gc': renderer_heaps}, 'smaps': {'anon': renderer_footprint}}}}
+    return shot
+
+
+class Trend(unittest.TestCase):
+    @unittest.skipUnless(importlib.util.find_spec('psutil'), 'window soak needs psutil (browser CI jobs)')
+    def test_entering_roles_are_attributed(self):
+        from tools.window_soak import long_trend
+        samples = [sample(100, {'browser': 100, 'renderer': 200}),
+                   sample(200, {'browser': 100, 'renderer': 210}),
+                   sample(300, {'browser': 100, 'renderer': 220, 'utility:on_device_model': 50, 'broker': 5}),
+                   sample(300, {'browser': 1}) | {'label': 'cycle 300, 4 windows open'}]
+        trend = long_trend(samples)
+        self.assertEqual(trend['roles_entering'], ['broker', 'utility:on_device_model'])
+        self.assertEqual(trend['by_role_kib']['utility:on_device_model'], [0, 0, 50])
+        self.assertEqual(trend['by_role_kib_per_100_cycles'], {'browser': 0.0, 'renderer': 10.0})
+        self.assertIsNone(trend['memory_infra'])
+
+    def test_memory_trend_slopes(self):
+        points = [(n, sample(n, {'renderer': 100 + n}, renderer_heaps=50 + n // 10, renderer_footprint=80 + n))
+                  for n in (100, 200, 300)]
+        trend = memory_trend(points)
+        renderer = trend['renderer']
+        self.assertEqual(renderer['processes'], [1, 1, 1])
+        self.assertEqual(renderer['per_100_cycles']['heaps_kib'], 10.0)
+        self.assertEqual(renderer['per_100_cycles']['unattributed_footprint_kib'], 90.0)
+        self.assertEqual(renderer['per_100_cycles']['allocator.blink_gc'], 10.0)
+        self.assertEqual(renderer['series']['smaps.anon'], [180, 280, 380])
+        self.assertNotIn('allocator.v8', {k for k, v in renderer['per_100_cycles'].items() if v})
+
+
+if __name__ == '__main__':
+    unittest.main()

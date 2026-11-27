@@ -35,8 +35,14 @@ jobs:
         run: |
           python -m unittest discover -s tests -p test_pdf_complex.py -v
           python -m tools.pdf_complex_e2e
-      - name: Process-tree sampler tests
-        run: python -m unittest discover -s tests -p test_process_tree.py -v
+      - name: Exam-scan classes, sandboxed native renderer (CCITT A4 300 dpi, JBIG2 MMR/arithmetic, Type 1 PFB, CJK)
+        run: |
+          python -m unittest discover -s tests -p test_pdf_scan.py -v
+          python -m tools.pdf_complex_e2e --fixture scan
+      - name: Process-tree sampler and memory attribution tests
+        run: |
+          python -m unittest discover -s tests -p test_process_tree.py -v
+          python -m unittest discover -s tests -p test_memory_infra.py -v
       - name: Offline UI acceptance on seeded synthetic snapshot (planner, docking, PDF)
         run: python -m tools.browser_e2e
       - name: Authenticated raster cache acceptance
@@ -96,8 +102,10 @@ jobs:
           python -m pip install --only-binary=:all: wasmtime==51.0.0
           python -m tools.pdf_wasm_probe pdfium-candidate.wasm --fetch
           python -m tools.install_pdf_wasm
-      - name: Process-tree sampler tests
-        run: python -m unittest discover -s tests -p test_process_tree.py -v
+      - name: Process-tree sampler and memory attribution tests
+        run: |
+          python -m unittest discover -s tests -p test_process_tree.py -v
+          python -m unittest discover -s tests -p test_memory_infra.py -v
       # Informational evidence for D072: a burst of connections against a busy accept loop
       # with the socketserver default backlog (5) and with the server's backlog.
       - name: Listen-backlog probe (informational)
@@ -129,11 +137,61 @@ jobs:
           python -m tools.window_soak --cycles 10 --cells 1x1 --probe --out soak-report-probe.json
           if ($LASTEXITCODE -ne 0) { $failed += 'probe' }
           if ($failed.Count -gt 0) { Write-Output "failed cells: $($failed -join ', ')"; exit 1 }
+      # OPT-030 attribution on Windows: Chromium memory dumps per process role (allocators and
+      # private footprint; PSS does not exist on Windows) at cycles 0..300.
+      - name: Long-session memory attribution, 300 cycles 4x8 (headed, installed Chrome, Windows)
+        if: runner.os == 'Windows'
+        run: python -m tools.window_soak --cycles 300 --cells 4x8 --memory-infra --out soak-attr-windows.json
       - name: Keep the full soak report (synthetic data, all samples)
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: window-soak-${{ matrix.os }}
+          path: soak-*.json
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # OPT-030 attribution of the long-session growth (Linux, Chrome on the runner): every
+  # 500-cycle 4x8 run takes a Chromium memory dump per process role (allocators, private
+  # footprint, PSS by mapping class) at cycles 0..500. Same runner, same session protocol:
+  # mixed views (baseline), course views only, PDF views only, and the test-only switch
+  # that replaces Chromium's WebUI omnibox popup (renderer:top_chrome) with the native one.
+  # The idle probe tells processes Chromium starts on a timer from those the cycles cause.
+  memory-attribution:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Privacy gate
+        run: python tools/privacy_check.py --tracked
+      - name: Install soak dependencies
+        run: |
+          python -m pip install playwright==1.51.0 psutil==7.0.0 pypdfium2==5.8.0 Pillow==12.3.0
+          sudo apt-get update -q && sudo apt-get install -y --no-install-recommends x11-utils xvfb
+      - name: Browser version
+        run: google-chrome --version
+      - name: 500 cycles 4x8, mixed views (baseline), memory dumps per role
+        run: xvfb-run -a -s "-screen 0 1920x1200x24" python -m tools.window_soak --cycles 500 --cells 4x8 --memory-infra --out soak-attr-mixed.json
+      - name: 500 cycles 4x8, course views only
+        run: xvfb-run -a -s "-screen 0 1920x1200x24" python -m tools.window_soak --cycles 500 --cells 4x8 --views courses --memory-infra --out soak-attr-courses.json
+      - name: 500 cycles 4x8, PDF views only
+        run: xvfb-run -a -s "-screen 0 1920x1200x24" python -m tools.window_soak --cycles 500 --cells 4x8 --views documents --memory-infra --out soak-attr-documents.json
+      - name: 500 cycles 4x8, mixed views, native omnibox popup (test-only switch)
+        run: xvfb-run -a -s "-screen 0 1920x1200x24" python -m tools.window_soak --cycles 500 --cells 4x8 --arm no_webui_omnibox --memory-infra --out soak-attr-no-webui-omnibox.json
+      - name: Idle session process roles, 7 minutes, no window cycles
+        run: xvfb-run -a -s "-screen 0 1920x1200x24" python -m tools.window_soak --cycles 1 --cells 1x1 --idle-probe 420 --out soak-idle.json
+      - name: Keep the attribution reports (synthetic data, all samples)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: memory-attribution
           path: soak-*.json
           if-no-files-found: ignore
           retention-days: 14
