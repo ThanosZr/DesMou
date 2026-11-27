@@ -14,6 +14,7 @@ from desmou.api.planner import PlannerAPI
 from desmou.api.layout import LayoutAPI
 from desmou.api.pdf_http import cancel_pdf, serve_pdf
 from desmou.api.pdf_requests import PDFRequests
+from desmou.api.pdf_raster_cache import RasterCache
 from desmou.library import RevisionConflict
 from desmou.portable import pairs, reject
 from desmou.sync import public_handlers, valid_path
@@ -45,6 +46,7 @@ class Server(ThreadingHTTPServer):
         self.layout = LayoutAPI(workspace_root)
         self.pdf_slot = threading.BoundedSemaphore(2)
         self.pdf_requests = PDFRequests()
+        self.pdf_rasters = RasterCache()
         self.slots = threading.BoundedSemaphore(8)
         self.secret = secrets.token_urlsafe(32)
         self.ready, self.stop = threading.Event(), threading.Event()

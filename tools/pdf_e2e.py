@@ -120,6 +120,10 @@ def prove_backend_cancellation(page, server, ref, ready):
 
 def run_pdf(browser, server, refs, expected=None):
     from playwright.sync_api import expect
+    from desmou.api.pdf_raster_cache import RasterCache
+    # Preserve the historical cold-render and real child cancellation benchmark.
+    # The separate raster_cache_e2e runs the default production cache.
+    server.pdf_rasters = RasterCache(max_entries=0, max_bytes=0)
     context = browser.new_context(viewport={'width': 1440, 'height': 900}, service_workers='block')
     page = context.new_page(); page.set_default_timeout(20000)
     origin = urlsplit(server.origin); errors, foreign = [], []

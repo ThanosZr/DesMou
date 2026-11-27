@@ -30,9 +30,11 @@ jobs:
         run: python -m unittest discover -s tests -p test_pdf_process.py -v
       - name: Actual public-source and private planner browser acceptance
         run: python -m tools.browser_e2e
-      - name: Detached window acceptance
-        run: python -m tools.windows_e2e
+      - name: Authenticated raster cache acceptance
+        run: python -m tools.raster_cache_e2e
       - name: Synthetic multidocument raster stress
         run: python -m tools.pdf_stress
       - name: Actual app window startup benchmark
         run: xvfb-run -a python -m tools.startup_benchmark
+      - name: Detached window acceptance (prototype only; R49 native gate remains open)
+        run: python -m tools.windows_e2e

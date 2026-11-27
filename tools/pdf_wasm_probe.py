@@ -43,9 +43,12 @@ def main():
     wasm = args.asset.read_bytes(); digest = check_artifact(wasm)
     test_boundary()
     samples = []
+    profiles = []
     images = []
     for page, zoom in ((1, 100), (2, 100), (99, 200)):
-        start = time.perf_counter(); result = render_candidate(wasm, fixture(0), page, zoom)
+        profile = {}
+        start = time.perf_counter(); result = render_candidate(wasm, fixture(0), page, zoom, profile=profile)
+        profiles.append({k:round(v,2) for k,v in profile.items()})
         assert (result['pages'], result['page']) == (2, min(page, 2))
         assert struct.unpack('>II', result['png'][16:24]) == (320*zoom//100, 240*zoom//100)
         images.append(result['png']); samples.append(round((time.perf_counter()-start)*1000, 2))
@@ -53,7 +56,7 @@ def main():
     try: render_candidate(wasm, b'%PDF-1.4\ninvalid', 1, 100)
     except Exception: pass
     else: raise AssertionError('invalid PDF accepted')
-    print(json.dumps({'platform': platform.platform(), 'wasm_sha256': digest, 'real_raster_ms': samples, 'boundary_probes': 'passed'}))
+    print(json.dumps({'platform': platform.platform(), 'wasm_sha256': digest, 'real_raster_ms': samples, 'phase_samples_ms': profiles, 'boundary_probes': 'passed'}))
 
 
 if __name__ == '__main__': main()

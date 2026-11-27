@@ -34,11 +34,15 @@ def cached_pdf(cache, ref):
     return data
 
 
-def render(data, page, zoom, cancelled=lambda: False):
+def validate_parameters(data, page, zoom):
     if (type(page) is not int or not 1 <= page <= 100000
             or type(zoom) is not int or not 10 <= zoom <= 1000
             or not isinstance(data, bytes) or len(data) > MAX_PDF):
         raise ValueError('invalid preview parameters')
+
+
+def render(data, page, zoom, cancelled=lambda: False):
+    validate_parameters(data, page, zoom)
     portable = sys.platform in ('win32', 'darwin')
     if sys.platform != 'linux' and not portable:
         raise OSError('bounded PDF renderer unavailable on this platform')

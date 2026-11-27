@@ -5,6 +5,7 @@ import tempfile
 from pathlib import Path
 from tools.browser_e2e import running_server
 from tools.pdf_portable_e2e import seed
+from tools.docking_e2e import wait_state
 
 
 def main():
@@ -59,8 +60,8 @@ def main():
                 expect(pdf.locator('#left .panel')).to_have_attribute('data-pdf-ready','2:100',timeout=40000)
                 pdf.locator('[data-pdf="in"]').click()
                 expect(pdf.locator('#left .panel')).to_have_attribute('data-pdf-ready','2:125',timeout=40000)
-                page.wait_for_function('(id)=>dockTabs().find(t=>t.id===id).page===2&&dockTabs().find(t=>t.id===id).zoom===125',arg=document)
-                page.wait_for_function('()=>!dockDirty&&!dockWriting')
+                wait_state(page, '()=>dockTabs().some(t=>t.id==='+json.dumps(document)+'&&t.page===2&&t.zoom===125)')
+                wait_state(page, '()=>!dockDirty&&!dockWriting')
                 saved=page.evaluate("api('/api/layout')")
                 assert saved['current']['schema_version']==3 and len(saved['current']['floating'])==2
                 assert page.evaluate('()=>groups.flatMap(g=>g.tabs).filter(t=>t.detached).length')==2
@@ -68,8 +69,8 @@ def main():
                 expect(page.locator('#left .panel')).to_have_attribute('data-panel-view',document)
                 expect(page.locator('#left .panel')).to_have_attribute('data-pdf-ready','2:125',timeout=40000)
                 child.close()
-                page.wait_for_function('()=>windowRecords.size===0')
-                page.wait_for_function('()=>!dockDirty&&!dockWriting')
+                wait_state(page, '()=>windowRecords.size===0')
+                wait_state(page, '()=>!dockDirty&&!dockWriting')
                 assert page.evaluate('()=>dockTabs().every(t=>!t.detached)')
                 page.locator('#window-menu summary').click()
                 # Popup denied: no ownership change, no loss of view.

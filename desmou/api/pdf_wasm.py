@@ -97,25 +97,35 @@ def host_function(name):
     return callbacks[name]
 
 
-def instantiate(wasm, fuel=FUEL):
+def instantiate(wasm, fuel=FUEL, profile=None):
     """Developer harness; production entrypoint must pin bytes before calling."""
+    started = time.perf_counter()
     import wasmtime as w
+    if profile is not None: profile['import_ms'] = (time.perf_counter()-started)*1000
+    started = time.perf_counter()
     cfg = w.Config(); cfg.consume_fuel = True; cfg.cranelift_opt_level = 'none'
     engine = w.Engine(cfg); module = w.Module(engine, wasm)
+    if profile is not None: profile['engine_compile_ms'] = (time.perf_counter()-started)*1000
+    started = time.perf_counter()
     store = w.Store(engine); store.set_limits(memory_size=MEMORY, table_elements=100000, instances=1, tables=1, memories=1); store.set_fuel(fuel)
     linker = w.Linker(engine)
     for item in module.imports:
         if item.module not in ('env', 'wasi_snapshot_preview1') or not isinstance(item.type, w.FuncType):
             raise ValueError('unexpected WASM import')
         linker.define_func(item.module, item.name, item.type, host_function(item.name), access_caller=True)
-    return store, linker.instantiate(store, module).exports(store)
+    exports = linker.instantiate(store, module).exports(store)
+    if profile is not None: profile['link_instantiate_ms'] = (time.perf_counter()-started)*1000
+    return store, exports
 
 
-def render_candidate(wasm, data, page, zoom):
+def render_candidate(wasm, data, page, zoom, profile=None):
     if type(page) is not int or not 1 <= page <= 100000 or type(zoom) is not int or not 10 <= zoom <= 1000 or not isinstance(data, bytes) or not 1 <= len(data) <= MAX_PDF:
         raise ValueError('invalid preview parameters')
+    started = time.perf_counter()
     check_artifact(wasm)
-    store, exports = instantiate(wasm)
+    if profile is not None: profile['artifact_check_ms'] = (time.perf_counter()-started)*1000
+    store, exports = instantiate(wasm, profile=profile)
+    started = time.perf_counter()
     def call(name, *args): return exports[name](store, *args)
     memory = exports['memory']
     def allocate(data):
@@ -141,4 +151,8 @@ def render_candidate(wasm, data, page, zoom):
     raw = bytes(memory.read(store, pixels, pixels+size))
     call('FPDFBitmap_Destroy', bitmap); call('free', pixels); call('FPDF_ClosePage', selected)
     call('FPDF_CloseDocument', document); call('free', ptr); call('FPDF_DestroyLibrary')
-    return {'pages': count, 'page': actual, 'png': png_rgba(raw, width, height)}
+    if profile is not None: profile['guest_render_ms'] = (time.perf_counter()-started)*1000
+    started = time.perf_counter()
+    png = png_rgba(raw, width, height)
+    if profile is not None: profile['png_encode_ms'] = (time.perf_counter()-started)*1000
+    return {'pages': count, 'page': actual, 'png': png}

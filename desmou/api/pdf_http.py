@@ -36,7 +36,9 @@ def serve_pdf(handler, payload):
         def cancelled():
             return (event is not None and event.is_set()) or server.stop.is_set() or disconnected(handler.connection)
         cache = PublicCache(server.workspace_root if server.workspace_root is not None else default_root())
-        result = render(cached_pdf(cache, payload['ref']), payload['page'], payload['zoom'], cancelled=cancelled)
+        # Always revalidate pinned manifest and cached bytes, including on a raster hit.
+        data = cached_pdf(cache, payload['ref'])
+        result = server.pdf_rasters.get_or_render(data, payload['page'], payload['zoom'], render, cancelled)
         if cancelled():
             raise RenderCancelled('PDF request cancelled')
         return handler.reply(200, result['png'], 'image/png',
