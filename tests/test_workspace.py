@@ -54,4 +54,19 @@ class WorkspaceProjection(unittest.TestCase):
                 self.assertEqual(read_catalogue(root), {'snapshot':None,'courses':[],'exams':[],'folders':[],'artifacts':[]})
 
 
+    def test_actual_empty_cache_does_not_construct_transport(self):
+        with tempfile.TemporaryDirectory() as root:
+            with patch('desmou.sync.PublicTransport', side_effect=AssertionError('offline read initialized transport')):
+                self.assertEqual(read_catalogue(root), {'snapshot':None,'courses':[],'exams':[],'folders':[],'artifacts':[]})
+
+    def test_transport_created_once_on_demand(self):
+        from desmou.sync import SyncService
+        with tempfile.TemporaryDirectory() as root:
+            with patch('desmou.sync.PublicTransport', return_value=object()) as factory:
+                service = SyncService(root)
+                factory.assert_not_called()
+                self.assertIs(service.transport, service.transport)
+                factory.assert_called_once_with()
+
+
 if __name__=='__main__': unittest.main()

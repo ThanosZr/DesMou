@@ -242,7 +242,14 @@ class PublicCache:
 class SyncService:
     def __init__(self, workspace_root, transport=None):
         self.cache = PublicCache(workspace_root)
-        self.transport = transport or PublicTransport()
+        self._transport = transport
+
+    @property
+    def transport(self):
+        # Cached reads must not initialize the HTTPS opener or TLS trust store.
+        if self._transport is None:
+            self._transport = PublicTransport()
+        return self._transport
 
     def _bytes(self, kind, source, entry, ctx):
         data = self.cache.get(entry['sha'])

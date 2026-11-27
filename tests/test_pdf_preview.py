@@ -75,4 +75,14 @@ for operation in (lambda: os.open('/dev/null', os.O_RDONLY), lambda: socket.sock
         subprocess.run([sys.executable, '-I', '-c', code, str(worker)], check=True, timeout=10)
 
 
+    def test_unsupported_platform_fails_closed(self):
+        from unittest.mock import patch
+        for platform in ('win32', 'darwin'):
+            with self.subTest(platform=platform):
+                with patch('desmou.api.pdf_preview.sys.platform', platform), patch('desmou.api.pdf_preview.supervise') as spawn:
+                    with self.assertRaisesRegex(OSError, 'unavailable on this platform'):
+                        render(fixture(), 1, 100)
+                    spawn.assert_not_called()
+
+
 if __name__ == '__main__': unittest.main()
