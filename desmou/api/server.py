@@ -41,6 +41,13 @@ ROOT = Path(__file__).resolve().parents[2] / 'web'
 class Server(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = False
+    # Listen backlog (socketserver default 5). Every reply closes its connection, so a burst
+    # of requests is a burst of new connections: one separate window loads 7 resources while
+    # its views fetch rasters, and Chromium opens up to 6 connections per socket group.
+    # When the backlog is full, Windows refuses the connection (the request fails at network
+    # level in the browser; Windows CI, iteration 06) where Linux retries the SYN after 1 s.
+    # Pending connections hold no thread; the 8 request slots still bound concurrent work.
+    request_queue_size = 64
 
     def __init__(self, workspace_root=None):
         self.startup_profile = None

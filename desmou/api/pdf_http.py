@@ -66,6 +66,8 @@ def serve_pdf(handler, payload):
         return handler.deny(404)
     except (ValueError, TypeError):
         return handler.deny(400)
+    except ConnectionError:
+        return  # the browser closed the connection (cancelled or moved view): nothing to send
     except OSError as error:
         server.note_pdf_failure(describe_failure(error))
         return handler.deny(503)
