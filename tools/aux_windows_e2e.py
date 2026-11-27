@@ -232,7 +232,7 @@ def main():
                     assert x11_aux['title'] == 'DesMou — Document · alpha.pdf', x11_aux
                     aux_frame = aux1.evaluate('[outerWidth - innerWidth, outerHeight - innerHeight, locationbar.visible, location.pathname, location.search, location.hash, sessionStorage.length, localStorage.length, document.cookie, window.name]')
                     assert aux_frame[:2] == main_frame[:2] and aux_frame[2] is False, (aux_frame, main_frame)
-                    assert aux_frame[3:9] == ['/aux.html', '', '', 0, 0, ''], aux_frame
+                    assert aux_frame[3:9] == ['/viewhost.html', '', '', 0, 0, ''], aux_frame
                     assert server.secret not in aux_frame[9] and server.secret not in aux1.content()
                     moved = main.evaluate('id=>{const p=dockMounts.get(id).panel;return [p.__desmouNode, p.ownerDocument!==document, p.querySelector("img").src===window.__src, p.dataset.pdfReady]}', doc)
                     assert moved == ['same', True, True, '1:100'], moved  # moved, not copied or re-rendered

@@ -116,3 +116,5 @@ Record S007 extension in DESMOU_UX_SEARCH_GUIDANCE.md (R50–R55): user-owned bo
 | D066 | IMPLEMENTED CANDIDATE | Layout schema v4 extends v2/v3 (areas left/right/bottom as groups 0–2, extra float/window groups, per-view anchor, bottom size, group-id maximize); client and Python migrate v2/v3; saved separate windows restore as explicit reopen frames. |
 | D067 | IMPLEMENTED CANDIDATE | Browser UI acceptance uses a seeded synthetic snapshot and a controlled offline transport; the live accountless read is a separate informational step that prints a redacted reason and never counts as a pass when unavailable. |
 | D068 | PROPOSED | R56 Forum window + downloads Inbox (T011/T007). |
+
+Correction 27/11/2026 (iteration 04 follow-up): the D064 window shell is `web/viewhost.html` + `web/viewhost.js` (first committed as aux.html/aux.js in 0ba21c569372f4f12d7e515416ebea07184e7e24). `AUX` is a reserved device name on Windows: the Windows Foundation and Portable jobs of that commit (runs 45957464212, 45957464092) failed at checkout. `tests/test_portable_paths.py` now rejects reserved, invalid and case-colliding paths.

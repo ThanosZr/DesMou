@@ -1,6 +1,6 @@
 "use strict";
 // D064 separate windows. A view placed in a separate OS window moves into an auxiliary
-// same-origin document (/aux.html, opened by window.open from a user gesture). The aux
+// same-origin document (/viewhost.html, opened by window.open from a user gesture). The aux
 // page holds no credential and no application state: this realm keeps the views, their
 // listeners, requests and unsaved work, and only adopts their DOM into that document.
 // One engine, one browser process tree, no polling and no child session protocol.
@@ -266,7 +266,7 @@ function auxOpen(g, started) {
   let win = null;
   try {
     // Fixed same-origin page; no session, view or path in the URL.
-    win = window.open("/aux.html", "desmou-" + g.id + "-" + crypto.randomUUID().slice(0, 8), windowsFeatures(g.geometry));
+    win = window.open("/viewhost.html", "desmou-" + g.id + "-" + crypto.randomUUID().slice(0, 8), windowsFeatures(g.geometry));
   } catch {}
   if (!win) return null;
   const host = { g: g.id, win, doc: null, section: null, state: "opening", closing: false, started, timer: 0, max: null };
@@ -274,7 +274,7 @@ function auxOpen(g, started) {
   auxHosts.set(g.id, host);
   return host;
 }
-// Called by /aux.js in the new window (same origin) once its document is parsed.
+// Called by /viewhost.js in the new window (same origin) once its document is parsed.
 globalThis.desmouAuxReady = function (w) {
   const host = [...auxHosts.values()].find((h) => h.win === w && h.state === "opening");
   if (!host) {

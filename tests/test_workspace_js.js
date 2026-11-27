@@ -75,7 +75,7 @@ const fakeWin={document:fakeDoc,closed:false,screenX:300,screenY:200,outerWidth:
   addEventListener(type,fn){listeners[type]=fn},close(){this.closed=true},focus(){},moveTo(){},resizeTo(){},screen:context.screen};
 context.open=(url,name,features)=>{opened.push([url,name,features]);return fakeWin};
 run(`windowsOpenView(dockTabs().find(t=>t.id==='${homeId}'),{x:300,y:200})`);
-eq(opened.length,1);eq(opened[0][0],'/aux.html','fixed aux page');
+eq(opened.length,1);eq(opened[0][0],'/viewhost.html','fixed aux page');
 eq(opened.flat().join(' ').includes('SECRET'),false,'no credential in URL, name or features');
 eq(/^popup=yes,width=\d+,height=\d+,left=300,top=200$/.test(opened[0][2]),true,opened[0][2]);
 const wgroup=run(`dockGroupOf('${homeId}').id`);eq(run(`windowsState(dockGroup('${wgroup}'))`),'opening');

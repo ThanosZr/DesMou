@@ -60,7 +60,7 @@ def main():
                 doc = page.locator('#left .panel').get_attribute('data-panel-view')
                 page.evaluate('id=>{dockMounts.get(id).panel.__desmouNode="same"}', doc)
 
-                # Separate window via ⧉: the same mounted view moves into /aux.html.
+                # Separate window via ⧉: the same mounted view moves into /viewhost.html.
                 start = time.perf_counter()
                 with page.expect_popup() as popup:
                     page.locator('#left [data-dock-action="detach"]').click()
@@ -69,7 +69,7 @@ def main():
                 out['detach_to_attached_ms'] = round((time.perf_counter() - start) * 1000, 2)
                 assert page.evaluate('id=>dockMounts.get(id).panel.__desmouNode', doc) == 'same'
                 state = aux.evaluate('[location.pathname,location.search,location.hash,sessionStorage.length,localStorage.length,document.cookie]')
-                assert state == ['/aux.html', '', '', 0, 0, ''], state
+                assert state == ['/viewhost.html', '', '', 0, 0, ''], state
                 assert server.secret not in aux.content()
                 page.locator('#window-menu summary').click()
                 expect(page.locator(f'#window-list [data-window-view="{doc}"]')).to_contain_text('Separate window')
