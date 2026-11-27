@@ -39,6 +39,8 @@ Iteration 05 (27/11/2026): no physical results had been received, so every case 
 
 Iteration 06 (27/11/2026): again no physical results were received (Git, project documents and repository issues checked), so every case stays OPEN. Automated Windows CI evidence (not a substitute): with trusted clicks on ⧉, 0 of the failed separate windows were popup-blocked; they were windows whose document loaded but whose ready ping was lost, and PDF fetches refused at the server's listen backlog (fixed, D072). For M4 and M16 please record the exact message shown and whether the view stayed docked or returned to its default position.
 
+Iteration 07 (27/11/2026, base 20201f3): no physical results were received (Git, the project documents and the repository issues checked again), so M0–M16 stay OPEN. Automated evidence at 20201f3 (not a substitute): Windows CI soak 8/8 cells with 0 blocked windows, 0 load timeouts, 0 readiness rescues and 0 PDF failures. When you run the script, record for M4/M16 the exact text ("Window unavailable; view retained in dock" or "Window did not load; view returned to its default position") and, for long sessions on a real machine, the DesMou memory in Task Manager / Activity Monitor before and after (iteration 07 attributes the long-session growth by process: the DesMou page renderer about 50–60 KB per window opened and closed, and in one local run Chromium's own WebUI omnibox-popup renderer; see `DESMOU_T006_WORK_ITERATION_07.md`).
+
 ```
 Date / tester:
 Commit (git rev-parse HEAD):

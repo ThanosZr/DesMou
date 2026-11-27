@@ -1,7 +1,7 @@
 name: DesMou foundation CI
+# USER decision 27/11/2026 (D079): manual runs only (Actions > Run workflow), once per
+# iteration on the exact final HEAD; a push starts no job (private repository allowance).
 on:
-  push:
-    branches: ['lab-desmou-*']
   workflow_dispatch:
 permissions:
   contents: read

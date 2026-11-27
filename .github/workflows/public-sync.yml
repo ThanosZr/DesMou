@@ -1,7 +1,7 @@
 name: DesMou public sync live
+# USER decision 27/11/2026 (D079): manual runs only (Actions > Run workflow), once per
+# iteration on the exact final HEAD; a push starts no job (private repository allowance).
 on:
-  push:
-    branches: ['lab-desmou-0.5.0-sync']
   workflow_dispatch:
 permissions:
   contents: read

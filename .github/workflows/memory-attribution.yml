@@ -1,0 +1,87 @@
+name: DesMou OPT-030 memory attribution
+# USER decision 27/11/2026 (D079): manual runs only (Actions > Run workflow), once per
+# iteration on the exact final HEAD; a push starts no job (private repository allowance).
+# Separate from the acceptance workflows: about 60 Linux and 12 Windows minutes, run only
+# when the OPT-030 attribution is needed, not for every certification.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  # OPT-030 attribution of the long-session growth (Linux, Chrome on the runner): every
+  # 500-cycle 4x8 run takes a Chromium memory dump per process role (allocators, private
+  # footprint, PSS by mapping class) at cycles 0..500. Same runner, same session protocol:
+  # mixed views (baseline), course views only, PDF views only, and the test-only switch
+  # that replaces Chromium's WebUI omnibox popup (renderer:top_chrome) with the native one.
+  # The idle probe tells processes Chromium starts on a timer from those the cycles cause.
+  memory-attribution:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Privacy gate
+        run: python tools/privacy_check.py --tracked
+      - name: Install soak dependencies
+        run: |
+          python -m pip install playwright==1.51.0 psutil==7.0.0 pypdfium2==5.8.0 Pillow==12.3.0
+          sudo apt-get update -q && sudo apt-get install -y --no-install-recommends x11-utils xvfb
+      - name: Browser version
+        run: google-chrome --version
+      - name: 500 cycles 4x8, mixed views (baseline), memory dumps per role
+        run: xvfb-run -a -s "-screen 0 1920x1200x24" python -m tools.window_soak --cycles 500 --cells 4x8 --memory-infra --out soak-attr-mixed.json
+      - name: 500 cycles 4x8, course views only
+        run: xvfb-run -a -s "-screen 0 1920x1200x24" python -m tools.window_soak --cycles 500 --cells 4x8 --views courses --memory-infra --out soak-attr-courses.json
+      - name: 500 cycles 4x8, PDF views only
+        run: xvfb-run -a -s "-screen 0 1920x1200x24" python -m tools.window_soak --cycles 500 --cells 4x8 --views documents --memory-infra --out soak-attr-documents.json
+      - name: 500 cycles 4x8, mixed views, native omnibox popup (test-only switch)
+        run: xvfb-run -a -s "-screen 0 1920x1200x24" python -m tools.window_soak --cycles 500 --cells 4x8 --arm no_webui_omnibox --memory-infra --out soak-attr-no-webui-omnibox.json
+      - name: Idle session process roles, 7 minutes, no window cycles
+        run: xvfb-run -a -s "-screen 0 1920x1200x24" python -m tools.window_soak --cycles 1 --cells 1x1 --idle-probe 420 --out soak-idle.json
+      - name: Keep the attribution reports (synthetic data, all samples)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: memory-attribution
+          path: soak-*.json
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # Windows: Chromium memory dumps per process role (allocators and private footprint; PSS
+  # does not exist on Windows) at cycles 0..300 of 4x8 with the installed Chrome.
+  memory-attribution-windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Privacy gate
+        run: python tools/privacy_check.py --tracked
+      - name: Install soak dependencies and the portable PDF asset
+        run: |
+          python -m pip install playwright==1.51.0 psutil==7.0.0 pypdfium2==5.8.0 Pillow==12.3.0
+          python -m pip install --only-binary=:all: wasmtime==51.0.0
+          python -m tools.pdf_wasm_probe pdfium-candidate.wasm --fetch
+          python -m tools.install_pdf_wasm
+      - name: 300 cycles 4x8, memory dumps per role (headed, installed Chrome)
+        run: python -m tools.window_soak --cycles 300 --cells 4x8 --memory-infra --out soak-attr-windows.json
+      - name: Keep the attribution report (synthetic data, all samples)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: memory-attribution-windows
+          path: soak-*.json
+          if-no-files-found: ignore
+          retention-days: 14

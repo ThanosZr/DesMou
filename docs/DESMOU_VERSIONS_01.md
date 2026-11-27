@@ -88,3 +88,5 @@ Software remains 0.5.0. Base 9f83183 (D069 rewrite of d631c1c, identical tree). 
 ## T006-A iteration 06 candidate · 27/11/2026
 Software remains 0.5.0. Base 8c1b781. Candidate: Windows separate-window failures diagnosed (not popup blocking: listen backlog refusals), backlog 64 (D072), main-realm readiness check (D071), portable worker diagnostic mode (D073), 500-cycle long session. See DESMOU_T006_WORK_ITERATION_06.md; exact HEAD and CI in the handoff.
 
+## T006-A iteration 07 candidate · 27/11/2026
+Software remains 0.5.0. Base 20201f3. Candidate: OPT-030 memory attribution per process role (D075), proposed WebUI omnibox switch (D076, not applied), exam-scan fidelity classes (D077), Windows/macOS real startup step; CI manual only (USER D079) after the private Actions allowance was exhausted (D078). See DESMOU_T006_WORK_ITERATION_07.md; exact HEAD and the manual CI in the handoff.
