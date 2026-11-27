@@ -1,0 +1,74 @@
+'use strict';
+// Regression for the R49 report "a new tab with a truncated loopback /#popout URL": a
+// top-level `function open()` in a classic script replaced the browser's window.open, so
+// a detach created a workspace tab instead of a window. Classic scripts share one global
+// scope, so ANY top-level function/var/let/const/class with the name of a Window member
+// silently shadows it. This loads every script exactly as index.html / viewhost.html
+// order them into a bare V8 context in which each Window member below is a sentinel, and
+// fails if a script declaration replaces or shadows one. Declarations are hoisted (or put
+// in the global lexical scope) before the first statement runs, so scripts that stop
+// early on the missing DOM are still fully checked.
+const assert = require('node:assert/strict'), fs = require('node:fs'), vm = require('node:vm'), path = require('node:path');
+const WEB = path.join(__dirname, '..', 'web');
+const WINDOW_MEMBERS = [
+  'open', 'close', 'closed', 'stop', 'focus', 'blur', 'print', 'alert', 'confirm', 'prompt', 'find', 'postMessage',
+  'name', 'status', 'length', 'parent', 'top', 'opener', 'frames', 'self', 'window', 'document', 'location', 'history',
+  'navigator', 'screen', 'origin', 'event', 'external', 'menubar', 'toolbar', 'statusbar', 'scrollbars', 'personalbar',
+  'locationbar', 'frameElement', 'scroll', 'scrollTo', 'scrollBy', 'moveTo', 'moveBy', 'resizeTo', 'resizeBy',
+  'getComputedStyle', 'getSelection', 'matchMedia', 'requestAnimationFrame', 'cancelAnimationFrame',
+  'requestIdleCallback', 'cancelIdleCallback', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval',
+  'queueMicrotask', 'fetch', 'atob', 'btoa', 'createImageBitmap', 'structuredClone', 'reportError', 'crypto',
+  'performance', 'indexedDB', 'caches', 'localStorage', 'sessionStorage', 'customElements', 'visualViewport',
+  'devicePixelRatio', 'innerWidth', 'innerHeight', 'outerWidth', 'outerHeight', 'screenX', 'screenY', 'screenLeft',
+  'screenTop', 'scrollX', 'scrollY', 'pageXOffset', 'pageYOffset', 'addEventListener', 'removeEventListener',
+  'dispatchEvent', 'onload', 'onerror', 'onmessage', 'onkeydown', 'onpagehide', 'onbeforeunload', 'getScreenDetails',
+  'Image', 'Option', 'Audio', 'URL', 'URLSearchParams', 'Blob', 'File', 'FileReader', 'Event', 'CustomEvent', 'Node',
+  'Element', 'HTMLElement', 'Request', 'Response', 'Headers', 'Worker', 'WebSocket', 'XMLHttpRequest', 'FormData',
+  'AbortController', 'TextEncoder', 'TextDecoder', 'DOMParser', 'MutationObserver', 'ResizeObserver',
+  'IntersectionObserver', 'PerformanceObserver', 'BroadcastChannel', 'MessageChannel',
+];
+// The server serves fixed asset names; map the URL path to the repository file.
+const FILES = { '/pdf-viewer.js': 'pdf_viewer.js' };
+const scriptsOf = (html) => [...fs.readFileSync(path.join(WEB, html), 'utf8').matchAll(/<script[^>]*\bsrc="([^"]+)"/g)].map((m) => m[1]);
+let checks = 0;
+
+function check(page) {
+  const scripts = scriptsOf(page);
+  assert.ok(scripts.length >= 1, page + ' loads no script');
+  const sentinels = {}, sandbox = {};
+  for (const name of WINDOW_MEMBERS) sandbox[name] = sentinels[name] = { sentinel: name };
+  sandbox.__sentinels = sentinels;
+  const context = vm.createContext(sandbox);
+  const shadowed = [];
+  for (const src of scripts) {
+    const file = FILES[src] || src.replace(/^\//, '');
+    const code = fs.readFileSync(path.join(WEB, file), 'utf8');
+    try {
+      vm.runInContext(code, context, { filename: file });
+    } catch (error) {
+      if (error instanceof SyntaxError) throw error; // a real parse error, not the missing DOM
+    }
+    for (const name of WINDOW_MEMBERS) {
+      let state;
+      try {
+        state = vm.runInContext(`${name} === __sentinels.${name} ? 'intact' : 'replaced'`, context);
+      } catch {
+        state = 'shadowed (lexical binding)';
+      }
+      if (state !== 'intact') shadowed.push(`${file}: ${name} ${state}`);
+      checks++;
+    }
+  }
+  assert.deepEqual(shadowed, [], page + ': script declarations must not shadow Window members');
+}
+
+check('index.html');
+check('viewhost.html');
+// The order that index.html uses must still include every application script.
+assert.deepEqual(scriptsOf('index.html'), ['/planner.js', '/docking.js', '/pdf-viewer.js', '/windows.js', '/sky.js', '/discovery.js', '/app.js']);
+assert.deepEqual(scriptsOf('viewhost.html'), ['/viewhost.js']);
+// The removed child-realm protocol must not come back in any served script.
+for (const file of fs.readdirSync(WEB).filter((f) => f.endsWith('.js')))
+  assert.ok(!/popout/i.test(fs.readFileSync(path.join(WEB, file), 'utf8')), file + ' must not contain the removed #popout path');
+checks += 4;
+console.log(`web globals: ${checks} checks passed`);

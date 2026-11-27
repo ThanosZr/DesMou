@@ -33,7 +33,15 @@ from tools.synthetic_cache import offline_public_sources, seed
 
 
 def xwindows():
-    raw = subprocess.check_output(['xwininfo', '-root', '-tree'], encoding='utf-8', errors='replace')
+    for attempt in range(5):
+        try:  # a window destroyed during the tree query makes xwininfo fail (BadWindow): retry
+            raw = subprocess.check_output(['xwininfo', '-root', '-tree'], encoding='utf-8', errors='replace',
+                                          stderr=subprocess.DEVNULL)
+            break
+        except subprocess.CalledProcessError:
+            if attempt == 4:
+                raise
+            time.sleep(.05)
     found = {}
     for line in raw.splitlines():
         line = line.strip()

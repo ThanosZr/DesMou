@@ -33,6 +33,11 @@ jobs:
         run: python -m tools.pdf_wasm_probe pdfium-candidate.wasm --fetch
       - name: Portable supervisor regression
         run: python -m unittest discover -s tests -p test_pdf_portable_process.py -v
+      - name: Complex representative PDF, native vs WASM pixels (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          python -m pip install --only-binary=:all: pypdfium2==5.8.0 Pillow==12.3.0
+          python -m tools.pdf_complex_e2e --wasm pdfium-candidate.wasm
       - name: Install explicit offline asset
         if: runner.os != 'Linux'
         run: python -m tools.install_pdf_wasm
@@ -44,6 +49,12 @@ jobs:
       - name: Real portable backend and browser acceptance
         if: runner.os != 'Linux'
         run: python -m tools.pdf_portable_e2e
+      - name: Complex representative PDF, production portable worker and in-process WASM
+        if: runner.os != 'Linux'
+        run: python -m tools.pdf_complex_e2e --wasm pdfium-candidate.wasm
+      - name: Portable raster stress with process-tree memory (100 requests, 2 workers)
+        if: runner.os != 'Linux'
+        run: python -m tools.pdf_stress
       - name: Authenticated raster cache acceptance
         if: runner.os != 'Linux'
         run: python -m tools.raster_cache_e2e

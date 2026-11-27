@@ -13,6 +13,7 @@ Status: all cases **OPEN** until a person runs them on real hardware and records
 
 | # | Action | Expected | Result / notes |
 |---|---|---|---|
+| M0 | Re-check of the earlier report ("a new tab with a truncated loopback `/#popout` URL"): with the exact commit, open a PDF, press ⧉ and also drag its tab outside | A separate window titled "DesMou — Document · …" (no tab strip, no address bar); **no** workspace tab whose title is a URL; nothing containing `popout` anywhere. Record the commit you tested and, if you can, the commit of the original report | |
 | M1 | Drag the PDF tab (or ⠿) outside the DesMou window and release on the desktop | A new OS window titled "DesMou — Document · …" appears at the release point; no tab strip, no address bar; the main window keeps working | |
 | M2 | Move that window to the second monitor, resize it, maximize with ⛶, restore | Moves/resizes freely; ⛶ fills the monitor's work area and restores | |
 | M3 | Drag a tab from the second-monitor window back onto the **left edge** of the main window | Dashed zones and a highlight show while dragging; the view docks left with the same page/zoom | |
@@ -31,3 +32,17 @@ Status: all cases **OPEN** until a person runs them on real hardware and records
 | M16 | Popup blocking: if the browser blocks a window (e.g. drag held > 5 s) | Message "Window unavailable; view retained in dock"; the view stays where it was | |
 
 Record: pass/fail, timings if visible, screenshots without personal data, and any OS-specific limitation (e.g. macOS full-screen Spaces, Windows Snap). Report results in `DESMOU_T006_ACCEPTANCE_CHECKLIST.md` with the exact commit; do not mark R49 physical gates PASS without them.
+
+## Results log (append one block per run; do not edit earlier blocks)
+
+Iteration 05 (27/11/2026): no physical results had been received, so every case above stays OPEN. Automated evidence added for M0 only (not a substitute for the manual run): the old `#popout` child-realm path does not exist in any served script; a static Node check fails if any script declaration replaces a Window member such as `open` (the root cause of the report) and found and fixed one more such declaration (`status` in app.js, now `appStatus`); the cross-platform headless test confirms in real Chromium that native Window methods stay native and that loading `/#popout:…` creates no tab, no window and no session.
+
+```
+Date / tester:
+Commit (git rev-parse HEAD):
+OS + build, CPU (Intel / Apple silicon / x64 / ARM64):
+Browser + version (chrome://version):
+Displays (resolution @ scaling, arrangement):
+Command (python run.py / DESMOU_NATIVE_WINDOWS=1 python run.py):
+M0..M16: PASS / FAIL / N/A + notes (no personal data, paths or screenshots with private content)
+```

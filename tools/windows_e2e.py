@@ -50,6 +50,24 @@ def main():
             with running_server(root) as server:
                 context, page = session_page(server)
                 assert page.evaluate('()=>window.open!==workspaceOpen')
+                # R49 "/#popout tab" regression, in the real browser realm: no script
+                # declaration may replace a native Window method (tests/test_web_globals_js.js
+                # checks every member statically) and window.status stays the native string.
+                replaced = page.evaluate('''()=>["open","close","stop","focus","blur","print","alert","confirm","prompt",
+                  "find","postMessage","scroll","scrollTo","scrollBy","moveTo","moveBy","resizeTo","resizeBy",
+                  "getComputedStyle","getSelection","matchMedia","requestAnimationFrame","setTimeout","fetch",
+                  "addEventListener"].filter(n=>typeof window[n]!=="function"||
+                  !Function.prototype.toString.call(window[n]).includes("[native code]"))''')
+                assert replaced == [], replaced
+                assert page.evaluate('typeof window.status') == 'string'
+                # The removed child-realm URL: no tab, no window, no session, fragment erased.
+                stale = context.new_page()
+                stale.goto(server.origin + '/#popout:' + 'a' * 16 + ':en')
+                expect(stale.locator('#state')).to_have_text('Request failed; existing cache remains available.')
+                assert stale.evaluate('[location.hash, dockTabs().map(t=>t.kind), auxHosts.size, connected]') == ['', ['home'], 0, False]
+                assert 'popout' not in stale.title().lower() and len(context.pages) == 2
+                stale.close()
+                out['popout_fragment'] = 'no tab, no window, unauthenticated, fragment erased'
                 index = page.evaluate('(p)=>data.courses.findIndex(c=>c.id===data.artifacts.find(a=>a.path===p).course_id)', refs[0]['path'])
                 page.locator('#courses button').nth(index).click()
                 course = page.locator('#left .panel').get_attribute('data-panel-view')
@@ -150,6 +168,26 @@ def main():
                 page.locator('#reset-positions').click()
                 expect(page.locator(f'#left [data-view="{course}"]')).to_have_count(1)
                 expect(page.locator('#bottom')).to_be_hidden()
+
+                # Real race (Windows CI flake at 9f83183): the view moves back to the main
+                # window while its raster decodes. Chromium rejects the pending decode()
+                # (EncodingError) on adoption; the viewer must retry, not show "unavailable".
+                # The hook starts the real move synchronously right after the real decode().
+                page.locator(f'#left [data-view="{doc}"]').click()
+                expect(page.locator(f'#left .panel[data-panel-view="{doc}"]')).to_have_attribute('data-pdf-ready', '2:125', timeout=40000)
+                with page.expect_popup() as popup:
+                    page.locator('#left [data-dock-action="detach"]').click()
+                aux = popup.value
+                expect(aux.locator(f'.panel[data-panel-view="{doc}"]')).to_have_attribute('data-pdf-ready', '2:125', timeout=40000)
+                page.evaluate('''id=>{const original=HTMLImageElement.prototype.decode;
+                  HTMLImageElement.prototype.decode=function(){const p=original.call(this);
+                    if(this.closest(".panel")?.dataset.panelView===id&&!window.__moved){window.__moved=true;dockPlace(id,"default");}
+                    return p;}}''', doc)
+                aux.locator('[data-pdf="in"]').click()
+                expect(page.locator(f'#left .panel[data-panel-view="{doc}"]')).to_have_attribute('data-pdf-ready', '2:150', timeout=40000)
+                assert page.evaluate('window.__moved') is True
+                assert page.locator(f'#left .panel[data-panel-view="{doc}"] .pdf-status').text_content() == 'Cached page ready'
+                out['move_during_decode'] = 'recovered'
                 assert not errors, errors
                 assert not foreign, 'non-local request'
                 context.close()

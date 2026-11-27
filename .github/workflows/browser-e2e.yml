@@ -31,13 +31,21 @@ jobs:
         run: python -m unittest discover -s tests -p test_pdf_preview.py -v
       - name: Raster process cancellation tests
         run: python -m unittest discover -s tests -p test_pdf_process.py -v
+      - name: Complex representative PDF, sandboxed native renderer (fonts, images, vector, rotation, xref stream)
+        run: |
+          python -m unittest discover -s tests -p test_pdf_complex.py -v
+          python -m tools.pdf_complex_e2e
+      - name: Process-tree sampler tests
+        run: python -m unittest discover -s tests -p test_process_tree.py -v
       - name: Offline UI acceptance on seeded synthetic snapshot (planner, docking, PDF)
         run: python -m tools.browser_e2e
       - name: Authenticated raster cache acceptance
         run: python -m tools.raster_cache_e2e
       - name: Synthetic multidocument raster stress
         run: python -m tools.pdf_stress
-      - name: Actual app window startup benchmark
+      - name: OPT-001 first-start probe (first start as found, warm, after page-cache drop, warm)
+        run: xvfb-run -a python -m tools.startup_cold_probe
+      - name: Actual app window startup benchmark (2 x 20, after the cold probe)
         run: xvfb-run -a python -m tools.startup_benchmark
       - name: Legacy separate-Chromium window host behind flag (Linux X11)
         run: xvfb-run -a python -m tools.native_window_smoke
@@ -49,3 +57,50 @@ jobs:
         run: xvfb-run -a -s "-screen 0 1920x1200x24" python -m tools.aux_windows_e2e
       - name: Live accountless public read (informational; prints the unavailable reason)
         run: python -m tools.live_sync --annotate-unavailable
+
+  # OPT-030 long session: 100 detach/return cycles per cell of 1/2/4 separate windows x
+  # 1/4/8 views, production --app window (headed). Linux and Windows run every feasible
+  # cell; macOS (billed at a higher rate) runs one cell per window count.
+  window-soak:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            cells: all
+          - os: windows-latest
+            cells: all
+          - os: macos-latest
+            cells: 1x1,2x4,4x8
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Privacy gate
+        run: python tools/privacy_check.py --tracked
+      - name: Install soak dependencies
+        shell: bash
+        run: |
+          python -m pip install playwright==1.51.0 psutil==7.0.0 pypdfium2==5.8.0 Pillow==12.3.0
+          if [ "$RUNNER_OS" = "Linux" ]; then sudo apt-get update -q && sudo apt-get install -y --no-install-recommends x11-utils xvfb; fi
+      - name: Install portable PDF asset (Windows/macOS renderer)
+        if: runner.os != 'Linux'
+        run: |
+          python -m pip install --only-binary=:all: wasmtime==51.0.0
+          python -m tools.pdf_wasm_probe pdfium-candidate.wasm --fetch
+          python -m tools.install_pdf_wasm
+      - name: Process-tree sampler tests
+        run: python -m unittest discover -s tests -p test_process_tree.py -v
+      - name: Long-session separate windows (headed, Linux X11)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a -s "-screen 0 1920x1200x24" python -m tools.window_soak --cycles 100 --cells ${{ matrix.cells }} --probe
+      - name: Long-session separate windows (headed, installed Chrome)
+        if: runner.os != 'Linux'
+        run: python -m tools.window_soak --cycles 100 --cells ${{ matrix.cells }} --probe

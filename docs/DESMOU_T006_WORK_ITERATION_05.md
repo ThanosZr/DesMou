@@ -1,0 +1,93 @@
+# T006-A iteration 05 — R49 re-check, OPT-030 long session, complex PDF fidelity, OPT-001 probe (2026-11-27)
+
+Model: Opus (SOL/Opus alternate per chat; same rules, roadmap and gates). One task, no subagents. Branch `lab-desmou-0.6.0-shell`, package **0.5.0** (no bump). No main, upstream (`ece-ntua-exam-solutions/Problems-Solutions`) or `ThanosZr/power-control-lab` writes; PCL used as a pattern only.
+
+## Verified base and history rewrite (D069)
+
+Live before changes: repository private, main `0f77d8c06d4b4d646ff83aba944a49a44c3ed593`, branch HEAD `d631c1cc9dbe0b6d4317c299ab63c27d9dee7410` (tree `e4dc01f2c5e2071b83fde71821f51f1339abcd9b`), CI at d631c1c green (Foundation 45958063037, Portable 45958063059, Browser 45958063052). At the owner's explicit request the two iteration 04 commits were re-created under the owner's Git identity, without co-author or session trailers and unsigned, like the other branch commits, and the branch was force-pushed with a lease on d631c1c (main untouched):
+
+| old | new | tree (unchanged) |
+|---|---|---|
+| 0ba21c569372f4f12d7e515416ebea07184e7e24 | 6c459709754389dbe81f311f2649e4595abadfaa | 406d8896a2653ccdb6628e50d5de522fb01ce135 |
+| d631c1cc9dbe0b6d4317c299ab63c27d9dee7410 | 9f831830c169fa3334c2380a1661d0d629e7d54a | e4dc01f2c5e2071b83fde71821f51f1339abcd9b |
+
+CI at 9f83183 (same tree as d631c1c): Foundation 45990610478 success, Browser 45990610383 success, Portable 45990610564 **failure** on Windows only, step "Placement v4 and aux windows": after ⇲ the PDF view returned to the main window without a raster (`data-pdf-ready` stayed null for 40 s). Same tree passed at d631c1c, so this was an intermittent defect, now reproduced and fixed (section 3). New commits of this iteration use the same owner identity.
+
+## 1. R49 manual results and the "/#popout tab" report
+
+No results of `DESMOU_R49_MANUAL_TEST_SCRIPT.md` were received; every physical case (M1–M16, Windows/macOS, two monitors, DPI, focus) stays **OPEN**. Added M0 (re-check of the report with the exact commit) and a results log template to the script.
+
+Automated re-check (not a substitute for M0): the report matches the old root cause, a top-level `function open()` that replaced `window.open`, so a detach created a workspace tab labelled with the URL. `tests/test_web_globals_js.js` loads every script in index.html/viewhost.html order into a bare V8 context where ~110 Window members are sentinels and fails if any declaration replaces or lexically shadows one (980 checks). It found one more: `function status()` in app.js replaced `window.status`, renamed to `appStatus` (17 call sites, app.js only). It also asserts no served script contains `popout`. `tools/windows_e2e.py` (Linux/Windows/macOS) checks in real Chromium that 25 native Window methods stay native and that loading `/#popout:…` gives no tab, no window, no session and an erased fragment.
+
+## 2. OPT-030 long session (tools/window_soak.py, tools/process_tree.py)
+
+`tools/process_tree.py`: cross-platform psutil sampler (Linux, Windows, macOS). Walks the descendants of given PIDs and classifies each process by role from its name and Chromium switches (browser, renderer, renderer:extension, gpu, utility:<service>, zygote, crashpad, pdf_worker, python, driver). Reports per-role counts and RSS, USS (Linux/Windows), PSS (Linux) and Windows private bytes, plus a background peak sampler. It reports only roles and sizes, never command lines or paths. This is the Windows process-tree RSS sampler from the A4 register. `tools/pdf_stress.py` now uses it on all three OSes: Windows/macOS run the production portable worker with one session compile and report peak worker count, the largest single worker and the peak worker-tree RSS (`resource` peaks only where they exist).
+
+`tools/window_soak.py`: for every feasible cell of 1/2/4 separate windows × 1/4/8 views (2×1 and 4×1 do not exist because a window holds at least one view), the soak runs 100 cycles. Each cycle opens W windows through the production `dockPlace(id, "window")` entry point, one CDP user gesture per window, then spreads the views as tabs, waits until every window is attached and its active view is rendered, checks that every page has its own browser window id (a tab would share one) and that W+1 pages exist, and returns all views. The return path rotates ⇲ default / ↺ reset / OS close (pagehide). After each return it checks that no page, host, OS window (X11 xwininfo; Windows EnumWindows) or PDF worker is left. Samples at cycles 0, 1, 10, 25, 50, 75, 100, plus one while the windows are open, run after GC and a critical memory-pressure notification, with the same reference view mounted. Each sample records per-role processes and memory, JS heap, `Memory.getDOMCounters` (documents, nodes, JS listeners), workspace bookkeeping, long tasks and free PDF slots. A probe repeats base / one window / return / 10 cycles with Chromium's spare renderer disabled (test-only switch). The headed production `--app` command runs everywhere (macOS CI adds a test-only mock keychain). CI: Linux and Windows run all 7 cells, macOS runs 1x1, 2x4 and 4x8.
+
+### Defects found and fixed (heap-snapshot retainer paths, Chromium 153 local)
+
+1. **Detached PDF panels retained across window moves.** Path: main `HTMLDocument` → `MediaQueryMatcher` → `HTMLImageElement::ViewportChangeListener` → the panel's `<img>` → `pdf-viewport` → panel. An `<img>` that lived in another document stays registered with the main document's matcher after removal. Before the fix, a 4x4 run grew by about 86 DOM nodes and 16 listeners per cycle (two PDF panels per cycle). Fix: `panel.cleanup` removes the `<img>` from the panel, so only that empty element can be retained.
+2. **Unread `/api/pdf-cancel` keepalive responses.** Each one kept its fetch loader, body stream and reader alive in the renderer: 43 sets in 60 cycles of 4x8. Fix: release the body (`r.body?.cancel()`).
+3. **Pending `decode()` kept unmounted panels alive.** After a move and unmount, Chromium can keep an image decode request pending forever as a "pending activity", which holds the suspended `load()` and with it the panel (sporadic +43 nodes / +8 listeners). Fix: race `decode()` with a promise that settles on unmount.
+4. **Move during decode left a blank view** (the Windows CI failure at 9f83183). Adopting an `<img>` into another document rejects its pending `decode()` with EncodingError and reloads the same blob URL. This was verified in Chromium: the first decode rejects, a retry resolves. The viewer reported "Preview unavailable". Fix: retry the decode while the request is current (a non-moved failure is retried once and still reported). Real regression in `windows_e2e`: the view is moved back synchronously right after the real `decode()` starts. Old code: `data-pdf-ready` None, the exact CI signature. New code: `2:150` and "Cached page ready". The `test_pdf_js.js` contract covers retry and failure.
+
+### Local evidence (Linux x86_64, Xvfb 1920×1200, Chrome for Testing 153 headed --app, 2 vCPU shared with other work, so timings are indicative only)
+
+After fixes 1–3, 100 cycles per cell, closed-state samples:
+- Orphans after the last cycle: 0 pages, 0 hosts, 0 OS windows and 0 PDF workers in every cell. Both PDF slots were free.
+- Documents return to 1 in every cell. Retainer probe (1x8, 60 cycles): no detached panel; listeners flat at 179; nodes +6.
+- Browser-tree PSS after purge, cycle 10 / 50 / 100: 4x4 619 / 607 / 597 MB, 4x8 618 / 605 / 584 MB, 1x1 528 / 524 / 529 MB. The first-cycle rise (40–140 MB, mostly renderer and browser process) plateaus; no unbounded growth.
+- JS heap after GC: 1.15 → 1.6 MB over 100 cycles. The snapshot diff shows only bounded performance-timeline buffers, V8 code and DevTools network bookkeeping (a harness artifact: Playwright enables the Network domain).
+- Detach of all windows, p50 / p95: 1x1 159 / 195 ms, 2x4 351 / 401 ms, 4x4 627 / 731 ms, 4x8 734 / 862 ms. Return: 38–171 ms p50. The 4x4/4x8 cells had 11 long tasks over 100 cycles.
+
+### +1 / +2 Chromium processes explained
+
+Per-role sampling shows that the extra processes are renderers. With default switches, the base has 3 renderers (plus 2 component-extension renderers). After an aux-window cycle a 4th renderer appeared in some runs (iteration 04 also saw "+1 after cycles"). With `--disable-features=SpareRendererForSitePerProcess` the base has 2 renderers and no extra process appears in any phase. The aux window itself shares the opener's renderer: the count does not change while it is open. The extra process is Chromium's speculative spare renderer, kept warm for the next navigation and bounded (never more than one in 100-cycle runs). It is not a DesMou process or leak, and the product command is unchanged. The CI "+2 while one window is open" on Chrome 158 is attributed by role in the CI evidence once available.
+
+## 3. A3/A4 complex representative PDF (tools/pdf_complex_fixture.py, tools/pdf_complex_e2e.py)
+
+Generated deterministically in pure Python at test time; no committed binary, third-party font or document. The file is a 5-page PDF 1.5 with a compressed cross-reference stream and an object stream:
+- Page 1: an embedded TrueType program used both as a symbolic simple font and as a Type0/CIDFontType2 Identity-H font with a Greek ToUnicode; an embedded CFF/Type1C program; non-embedded Helvetica, Times-Roman and Courier.
+- Page 2: baseline JPEG (YCbCr 4:4:4), Flate RGB with a soft mask, CCITT Group 4, Indexed, 16-bit gray, DeviceCMYK.
+- Page 3: axial shading, constant alpha and overlap, even-odd fill, a clipped Bezier circle, a dashed stroke.
+- Page 4: `/Rotate 90`.
+- Page 5: one Form XObject translated, scaled and rotated.
+
+The fonts were validated locally with fontTools, the JPEG with Pillow and the file with pikepdf. Checks cover 44 interior pixel points, 4 ink regions (fonts that depend on substitution, dash), CMYK hue and the rotated layout.
+
+Local results:
+- Linux sandboxed native worker: all 5 pages pass, 122–170 ms per page.
+- Pinned WASM PDFium in-process: all 5 pages pass, 46–61 ms per page after the session compile.
+- Native vs WASM: pixel-identical on all 5 pages (pypdfium2 5.14 locally; CI pins 5.8.0).
+- Text layer: `ΑΩΔ` via ToUnicode, plus the base-14 strings.
+
+CI runs it on the native Linux path (browser job), native vs WASM on Linux, and on the production portable worker plus in-process WASM on Windows and macOS.
+
+## 4. OPT-001 first-start outlier (tools/startup_cold_probe.py), deadline unchanged (20 s)
+
+d631c1c batch evidence: batch 1 sample 1 took 17 530 ms, of which 16 511 ms was spawn-to-document. The other 39 samples took 679–1594 ms. This is the same shape as earlier batches (first sample 4.4–11.2 s). On the runner, the startup benchmark is the first launch of the system Chrome (earlier steps use Playwright's bundled Chromium). The probe runs that production smoke start four times:
+- A: first start as found;
+- B: warm;
+- C: after `sync; echo 3 > /proc/sys/vm/drop_caches` (passwordless sudo on CI);
+- D: warm again.
+
+For each start it records the phases, the MiB read from block devices during the start, the page-cache residency (mincore) of the browser installation's files ≥ 1 MiB, and the user fontconfig cache state. Only sizes and timings are printed.
+
+Locally (busy machine), C read 38.9 MiB and took 4.3 s against 2.7 s warm; B and D read 0 MiB. Locally this only shows that a cold cache adds disk reads and time; it does not establish the CI cause. The CI probe runs before the 2×20 benchmark, so the benchmark now measures starts after the probe; the cold first start is measured explicitly by A and C. No timeout, retry or security change.
+
+## 5. Tests and commands (local, this candidate)
+
+- `python -m unittest discover -s tests`: **148/148**. New: `test_process_tree.py` (2), `test_pdf_complex.py` (7; native tests skip without pypdfium2).
+- JS: `test_web_globals_js.js` 980 checks; `test_pdf_js.js` adds image release, cancel-body release, decode retry and failure; discovery, portable and workspace suites unchanged and passing.
+- Browser tools: `tools.browser_e2e`, `tools.windows_e2e` (incl. `/#popout` and move-during-decode), `xvfb-run tools.aux_windows_e2e` all pass. `tools.pdf_complex_e2e --wasm` passes. `tools.pdf_stress` passes (cross-platform version). `xvfb-run tools.startup_cold_probe` measured. `xvfb-run tools.window_soak --cycles 100 --probe` passed (all cells).
+- Harness hardening: `xwininfo` may fail with BadWindow when a window disappears during the tree query, which killed one local soak. `aux_windows_e2e` and `window_soak` retry it.
+
+## Limitations / OPEN
+
+- Physical two-monitor, DPI, negative coordinates, unplugged display, OS focus, second-screen permission and the user's M0 re-check: OPEN.
+- Windows/macOS soak evidence is from CI runners, not from physical desktops.
+- The remaining 1-node retention per affected `<img>` is Chromium-side and bounded by moves.
+- The fidelity fixture is synthetic: real exam scans (JBIG2, large CCITT, Type1 PFB, CJK) are not covered.
+- Spare-renderer attribution is by experiment, not by Chromium internals.
+- Exact-HEAD CI for this candidate is recorded in the follow-up evidence commit and the handoff.

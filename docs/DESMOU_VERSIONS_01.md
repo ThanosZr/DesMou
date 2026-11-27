@@ -81,3 +81,6 @@ Software remains 0.5.0. Base b7c0a75f exact CI green; grouped R50 public artifac
 
 ## T006-A iteration 04 candidate · 27/11/2026
 Software remains 0.5.0. Base f62357b (Browser CI failed on the live network step). Candidate: CI decoupled from the live API, layout schema v4 (R41/R49 card model), D064 single-realm separate windows (NativeApp behind a flag). Local evidence in DESMOU_T006_WORK_ITERATION_04.md; exact HEAD and CI in handoff. No main/upstream change.
+
+## T006-A iteration 05 candidate · 27/11/2026
+Software remains 0.5.0. Base 9f83183 (D069 rewrite of d631c1c, identical tree). Candidate: R49 re-check automation, OPT-030 long session and renderer-retention fixes, move-during-decode fix, cross-platform process-tree sampler and portable stress, complex PDF fidelity (native/WASM), OPT-001 first-start probe. See DESMOU_T006_WORK_ITERATION_05.md; exact HEAD and CI in the evidence commit/handoff.

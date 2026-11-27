@@ -4,7 +4,11 @@ const pdfWords={en:{preview:'Preview PDF',page:'Page',zoom:'Zoom (%)',prev:'Prev
 const pdfWord=k=>pdfWords[lang][k];
 const pdfBound=(value,low,high,fallback)=>Number.isSafeInteger(value)?Math.max(low,Math.min(high,value)):fallback;
 function pdfPanel(panel,t){
-    let controller=null,objectURL=null,pages=null,disposed=false;
+    let controller=null,objectURL=null,pages=null,disposed=false,release=null;
+    // Settles on unmount. Chromium can keep an image decode() pending forever after the
+    // view moved between windows and was unmounted (heap snapshots, OPT-030); awaiting it
+    // alone would keep this whole panel alive through the suspended load().
+    const unmounted=new Promise(resolve=>{release=resolve;});
     panel.append(node('h2',dockTitle(t)),node('p',dw('source')+': '+t.ref.path));
     const controls=node('div');controls.className='pdf-controls';
     const status=node('p');status.className='pdf-status';status.setAttribute('role','status');
@@ -23,10 +27,23 @@ function pdfPanel(panel,t){
     function syncControls(){page.value=String(t.page);page.max=String(pages??100000);zoom.value=String(t.zoom);counter.textContent='/ '+(pages??'?');prev.disabled=t.page<=1;next.disabled=pages!==null&&t.page>=pages;out.disabled=t.zoom<=10;inn.disabled=t.zoom>=1000;download.disabled=!connected||!!active||reading;}
     function clearImage(){image.hidden=true;image.removeAttribute('src');if(objectURL){URL.revokeObjectURL(objectURL);objectURL=null;}delete panel.dataset.pdfReady;}
     function change(p,z){const nextPage=pdfBound(p,1,pages??100000,t.page),nextZoom=pdfBound(z,10,1000,t.zoom);if(nextPage===t.page&&nextZoom===t.zoom){syncControls();return;}t.page=nextPage;t.zoom=nextZoom;syncControls();dockChanged();load();}
+    // Moving the view into another window (D064 adoptNode) while its raster decodes rejects
+    // the pending decode() with EncodingError and reloads the same blob URL in the new
+    // document (HTML adopting steps). Retry a few times while the request is still current
+    // instead of reporting the page as unavailable.
+    async function decoded(current){
+        for(let attempt=0;;attempt++){
+            const owner=image.ownerDocument;
+            try{await Promise.race([image.decode(),unmounted]);return;}
+            catch(error){if(attempt>=3||!current()||(image.ownerDocument===owner&&attempt>0))throw error;}
+        }
+    }
+    // The cancellation response is not needed, but an unread body keeps its fetch loader
+    // and stream alive in the renderer (OPT-030 heap snapshots): release it.
     function cancelRequest(){
         if(!controller)return;
         const previous=controller;controller=null;
-        fetch('/api/pdf-cancel',{method:'POST',headers:{'X-DesMou-Session':session,'Content-Type':'application/json'},credentials:'omit',cache:'no-store',keepalive:true,body:JSON.stringify({request_id:previous.requestId})}).catch(()=>{});
+        fetch('/api/pdf-cancel',{method:'POST',headers:{'X-DesMou-Session':session,'Content-Type':'application/json'},credentials:'omit',cache:'no-store',keepalive:true,body:JSON.stringify({request_id:previous.requestId})}).then(r=>r.body?.cancel()).catch(()=>{});
         previous.abort();
     }
     async function load(){
@@ -50,11 +67,15 @@ function pdfPanel(panel,t){
             const blob=await response.blob();if(!current())return;
             if(blob.size<8||blob.size>32*1024*1024)throw Error('invalid raster length');
             objectURL=URL.createObjectURL(blob);image.src=objectURL;
-            await image.decode();if(!current())return;
+            await decoded(current);if(!current())return;
             pages=count;if(t.page!==actual){t.page=actual;dockChanged();}syncControls();image.hidden=false;status.textContent=pdfWord('ready');panel.dataset.pdfReady=actual+':'+requestedZoom;
         }catch{if(current()){clearImage();status.textContent=pdfWord('unavailable');}}
         finally{if(controller===request)controller=null;}
     }
-    panel.cleanup=()=>{disposed=true;cancelRequest();clearImage();};
+    // An <img> that has lived in another document (a separate window, D064) stays
+    // registered as a viewport listener of the main document's media query matcher after
+    // it is removed (observed in Chromium heap snapshots, OPT-030). Detach it from the
+    // panel on unmount so that only this empty element, not the whole panel, is retained.
+    panel.cleanup=()=>{disposed=true;release();cancelRequest();clearImage();image.remove();};
     syncControls();load();
 }

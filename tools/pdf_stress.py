@@ -1,4 +1,4 @@
-"""Repeatable synthetic raster stress, two concurrent disposable workers."""
+"""Repeatable synthetic raster stress, two concurrent disposable workers (Linux, Windows, macOS)."""
 from concurrent.futures import ThreadPoolExecutor
 import json
 import platform
@@ -35,30 +35,74 @@ def stats(values):
 
 
 def main():
-    import resource
+    """100 renders of 32 documents on two workers, then ten cancellations.
+
+    Linux uses the sandboxed native worker; Windows/macOS the production portable WASM
+    worker with one session-only compiled module (as the server). Memory comes from the
+    cross-platform process-tree sampler (tools.process_tree): peak tree RSS, peak
+    concurrent workers and the largest single worker; `resource` peaks are added where
+    the platform has them (not Windows).
+    """
+    import os
+    import sys
+    from functools import partial
+    from tools.process_tree import PeakSampler
+    renderer = render
+    backend = 'native-sandboxed-worker'
+    if sys.platform in ('win32', 'darwin'):
+        from desmou.api.pdf_compile_cache import CompiledPDF
+        renderer = partial(render, compiled_cache=CompiledPDF())
+        backend = 'portable-wasm-worker'
+        started = time.perf_counter()
+        renderer(fixture(0), 1, 100)  # session compile, reported separately from the burst
+        warmup_ms = round((time.perf_counter() - started) * 1000, 2)
+    else:
+        warmup_ms = None
+
     def one(i, submitted):
         page, zoom = 1+i%2, 100+25*(i%3)
         start = time.perf_counter()
-        result = render(fixture(i%32), page, zoom)
+        result = renderer(fixture(i%32), page, zoom)
         assert result['page'] == page and result['pages'] == 2
         assert struct.unpack('>II', result['png'][16:24]) == (320*zoom//100, 240*zoom//100)
         done = time.perf_counter()
         return {'index':i,'queue_ms':round((start-submitted)*1000,2),'render_ms':round((done-start)*1000,2),'end_to_end_ms':round((done-submitted)*1000,2)}
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        futures = [pool.submit(one, i, time.perf_counter()) for i in range(100)]
-        values = [future.result() for future in futures]
+    # Only the disposable workers: a child between fork and exec still looks like 'python'.
+    with PeakSampler([os.getpid()], interval=.02, include={'pdf_worker'}) as peak:
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            futures = [pool.submit(one, i, time.perf_counter()) for i in range(100)]
+            values = [future.result() for future in futures]
     cancelled = []
     for i in range(10):
         start = time.monotonic()
         try:
-            render(fixture(i), 1, 100, cancelled=lambda: time.monotonic()-start >= .02)
+            renderer(fixture(i), 1, 100, cancelled=lambda: time.monotonic()-start >= .02)
         except RenderCancelled:
             cancelled.append((time.monotonic()-start)*1000)
         else:
             raise AssertionError('cancellation did not reach worker')
-    print(json.dumps({'distinct_documents':32, 'workers':2, 'render':stats([v['render_ms'] for v in values]),'queue':stats([v['queue_ms'] for v in values]),'end_to_end':stats([v['end_to_end_ms'] for v in values]),'raw_render_samples':values,
-                      'cancel_from_submission':stats(cancelled),'raw_cancel_ms':[round(v,2) for v in cancelled],'parent_peak_rss_kib':resource.getrusage(resource.RUSAGE_SELF).ru_maxrss, 'child_peak_rss_kib':resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss,
-                      'platform':platform.platform(),'python':platform.python_version()}))
+    from tools.process_tree import sample
+    leftover = sample([os.getpid()], full=False, include={'pdf_worker'})['processes']
+    assert leftover == 0, 'orphan PDF worker after cancellations'
+    report = {'distinct_documents':32, 'workers':2, 'backend': backend, 'session_compile_warmup_ms': warmup_ms,
+              'render':stats([v['render_ms'] for v in values]),'queue':stats([v['queue_ms'] for v in values]),'end_to_end':stats([v['end_to_end_ms'] for v in values]),'raw_render_samples':values,
+              'cancel_from_submission':stats(cancelled),'raw_cancel_ms':[round(v,2) for v in cancelled],
+              'worker_tree_peak': peak.peak, 'orphan_workers_after_cancel': leftover,
+              'platform':platform.platform(),'python':platform.python_version()}
+    import psutil
+    peak_wset = getattr(psutil.Process().memory_info(), 'peak_wset', None)  # Windows only
+    if peak_wset is not None:
+        report['parent_peak_working_set_kib'] = peak_wset // 1024
+    try:
+        import resource
+        report['parent_peak_rss_kib'] = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+        report['child_peak_rss_kib'] = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
+        if sys.platform == 'darwin':  # macOS reports bytes
+            report['parent_peak_rss_kib'] //= 1024
+            report['child_peak_rss_kib'] //= 1024
+    except ImportError:  # Windows
+        pass
+    print(json.dumps(report))
 
 
 if __name__ == '__main__':
