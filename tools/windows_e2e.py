@@ -16,8 +16,19 @@ def main():
             with running_server(root) as server:
                 context=browser.new_context()
                 page=context.new_page();page.set_default_timeout(40000)
+                errors=[]
+                context.on('page',lambda child: child.on('pageerror',lambda _: errors.append(True)))
+                page.on('pageerror',lambda _: errors.append(True))
+                foreign=[]
+                from urllib.parse import urlsplit
+                origin=urlsplit(server.origin)
+                def inspect(request):
+                    target=urlsplit(request.url.removeprefix('blob:'))
+                    if (target.scheme,target.netloc)!=(origin.scheme,origin.netloc): foreign.append(True)
+                context.on('request',inspect)
                 page.goto(server.origin+'/#'+server.secret+':en')
                 expect(page.locator('#state')).to_have_text('Local cache loaded')
+                assert page.evaluate('()=>window.open!==workspaceOpen')
                 index=page.evaluate('(path)=>data.courses.findIndex(c=>c.id===data.artifacts.find(a=>a.path===path).course_id)',refs[0]['path'])
                 page.locator('#courses button').nth(index).click()
                 course=page.locator('#left .panel').get_attribute('data-panel-view')
@@ -26,17 +37,24 @@ def main():
                 document=page.locator('#left .panel').get_attribute('data-panel-view')
                 with page.expect_popup() as popup:
                     page.locator('#left [data-dock-action="detach"]').click()
-                pdf=popup.value
+                pdf=popup.value; pdf.set_default_timeout(40000)
                 expect(pdf.locator('#left .panel')).to_have_attribute('data-panel-view',document)
                 expect(pdf.locator('#left .panel')).to_have_attribute('data-pdf-ready','1:100',timeout=40000)
                 expect(page.locator('#left .panel')).to_have_attribute('data-panel-view',course)
                 with page.expect_popup() as popup:
                     page.locator('#left [data-dock-action="detach"]').click()
-                child=popup.value
+                child=popup.value; child.set_default_timeout(40000)
                 expect(child.locator('#left .panel')).to_have_attribute('data-panel-view',course)
+                expect(child.locator('#left .panel h2').first).not_to_have_text('Unknown')
+                assert pdf.evaluate('()=>location.hash')=='' and child.evaluate('()=>location.hash')==''
                 page.locator('#window-menu summary').click()
                 expect(page.locator('#window-list [data-window-view="'+document+'"]')).to_contain_text('Separate window')
                 expect(page.locator('#window-list [data-window-view="'+course+'"]')).to_contain_text('Separate window')
+                # Wrong source/nonce must not alter the main registry or document state.
+                page.evaluate('''id=>{const r=windowRecords.get(id);window.postMessage({channel:'desmou-window',type:'state',nonce:r.nonce,view:{id,page:99,zoom:999},geometry:{}},location.origin)}''',document)
+                pdf.evaluate('''id=>window.opener.postMessage({channel:'desmou-window',type:'state',nonce:'0'.repeat(32),view:{id,page:99,zoom:999},geometry:{}},location.origin)''',document)
+                page.wait_for_timeout(150)
+                assert page.evaluate('(id)=>dockTabs().find(t=>t.id===id).page===1&&dockTabs().find(t=>t.id===id).zoom===100',document)
                 pdf.locator('[data-pdf="next"]').click()
                 expect(pdf.locator('#left .panel')).to_have_attribute('data-pdf-ready','2:100',timeout=40000)
                 pdf.locator('[data-pdf="in"]').click()
@@ -59,6 +77,8 @@ def main():
                 page.locator('#left [data-dock-action="detach"]').click()
                 assert page.evaluate('()=>windowRecords.size===0')
                 assert page.evaluate('(id)=>dockTabs().some(t=>t.id===id)',document)
+                assert not errors, 'window lifecycle JavaScript error'
+                assert not foreign, 'unexpected external browser request'
                 context.close()
             # Saved floating placements recover as docked tabs on a new session.
             from desmou.api.layout import LayoutAPI
@@ -73,7 +93,7 @@ def main():
                 context.close()
             print(json.dumps({'detached_browser':'passed','platform':platform.platform(),'browser':browser.version,
                               'popup_count':2,'independent_view':True,'redock':True,'closed_window_recovery':True,
-                              'restart_docked_fallback':True,'popup_denial':True}))
+                              'restart_docked_fallback':True,'popup_denial':True,'forged_messages_denied':True}))
         finally: browser.close()
 
 

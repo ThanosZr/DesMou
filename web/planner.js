@@ -80,7 +80,7 @@ function plannerSchedule(root,p){
     }
     const rec=plannerCard(root,pw('recommend'));
     if(!p.record.recommendations.length)rec.append(node('p',pw('missing')));
-    for(const r of p.record.recommendations){const line=node('p',`${r.path} · ${pw('rating')} `);line.append(button(pw('course'),()=>open('course',r.course_id)));rec.append(line);}
+    for(const r of p.record.recommendations){const line=node('p',`${r.path} · ${pw('rating')} `);line.append(button(pw('course'),()=>workspaceOpen('course',r.course_id)));rec.append(line);}
 }
 function plannerEditor(root,p,kind,title,initial,fields,encode=x=>x,customLabel){
     const card=plannerCard(root,title),rows=plannerRecords(p,kind);

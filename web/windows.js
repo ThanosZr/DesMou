@@ -69,7 +69,7 @@ function windowMainBoot(){
         const m=event.data;if(!m||m.channel!=='desmou-window')return;
         const rec=[...windowRecords.values()].find(r=>r.win===event.source&&r.nonce===m.nonce);
         if(!rec)return;
-        if(m.type==='hello'&&!rec.handed){
+        if(m.type==='hello'&&!rec.handed&&performance.now()<=rec.deadline){
             if(!dockTabs().includes(rec.t)){windowRedock(rec,true);return;}rec.handed=true;rec.t.detached=true;maximized=null;
             windowHints.set(rec.t.id,windowHints.get(rec.t.id)||{x:0,y:0,width:960,height:720});
             render();dockChanged();

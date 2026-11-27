@@ -91,3 +91,7 @@ Base 28c53dc41a2088349e3107a14618828579eed04a verified: Foundation 45929512987, 
 
 
 R49 implementation candidate: web/windows.js and docking.js parent-authoritative registry, same-origin source/nonce handoff, four live popups, detached course/PDF viewport updates and v3 geometry hints. OPT-030 remains open: measure actual OS focus/multi-monitor, startup restore and concurrent PDF cancellation. Browser CI headless popup proof does not establish native focus or desktop placement. No speedup claimed.
+
+
+## 2026-11-27 R49 regression and acceptance register
+At f3593daa0e944e47e25387c037e94e4d9549449a Foundation 45930482156 passed 4/4, privacy 125/0. Linux browser and portable macOS/Windows PDF steps passed, including cancellation, restart, slot recovery and mixed jobs. All three detached-window steps failed at first popup creation (40 s timeout). Root-cause candidate: the global workspace function open() shadows the native browser window.open(); rename workspace navigation to workspaceOpen() throughout app/planner/tests, retain native popup call, and add explicit native-global regression. Add wrong-source/wrong-nonce rejection and browser error/network checks. Exact new HEAD E2E required. Do not equate PDF step success with full R49 acceptance. User requested a durable record of outstanding tests and continued development; see DESMOU_T006_ACCEPTANCE_CHECKLIST.md. Manual desktop tests can be collected separately; no gate waived, no version bump or next task started.

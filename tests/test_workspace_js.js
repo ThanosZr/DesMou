@@ -2,22 +2,24 @@
 // Synthetic DOM contract test, not browser or end-to-end acceptance.
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
 const source=fs.readFileSync(path.join(__dirname,'../web/app.js'),'utf8');
-const context=vm.createContext({location:{hash:'#synthetic:el',pathname:'/'},history:{replaceState(){}},document:{getElementById:id=>id==='split'?{value:'50'}:null},console});
+const nativeOpen=()=>null;
+const context=vm.createContext({open:nativeOpen,location:{hash:'#synthetic:el',pathname:'/'},history:{replaceState(){}},document:{getElementById:id=>id==='split'?{value:'50'}:null},console});
 vm.runInContext(fs.readFileSync(path.join(__dirname,'../web/docking.js'),'utf8'),context);
 vm.runInContext(fs.readFileSync(path.join(__dirname,'../web/windows.js'),'utf8'),context);
 vm.runInContext(source.slice(0,source.indexOf("document.addEventListener('keydown'")),context);
 const run=code=>vm.runInContext(code,context);
+assert.equal(context.open,nativeOpen,'workspace must not shadow browser window.open');
 assert.equal(run("norm('Συνθέσεις')"),'συνθεσεισ');
 assert.equal(run("tr('courses')"),'Μαθήματα');
 run("lang='en'");assert.equal(run("tr('courses')"),'Courses');
-run("render=()=>{};open('home');open('course','synthetic');open('course','synthetic');");
+run("render=()=>{};workspaceOpen('home');workspaceOpen('course','synthetic');workspaceOpen('course','synthetic');");
 assert.equal(run('groups[0].tabs.length'),3);
 assert.equal(run('groups[0].tabs[1].id!==groups[0].tabs[2].id'),true);
 run("groups[0].tabs[1].year='2026'");assert.equal(run('groups[0].tabs[2].year'),'');
 run("dockMove(groups[0].tabs[1].id,1)");assert.equal(run('groups[1].tabs.length'),1);
 assert.equal(run('groups[1].tabs[0].year'),'2026');
 assert.equal(run('dockSnapshot().groups[1].active===groups[1].tabs[0].id'),true);
-run("open('planner');dockToggle('planner');");assert.equal(run("dockTabs().find(t=>t.kind==='planner').visible"),false);
+run("workspaceOpen('planner');dockToggle('planner');");assert.equal(run("dockTabs().find(t=>t.kind==='planner').visible"),false);
 run("dockToggle('planner')");assert.equal(run("dockTabs().find(t=>t.kind==='planner').visible"),true);
 assert.equal(run('dockSnapshot().views.length'),4);
-run("const testFloat=dockTabs().find(t=>t.kind==='course');testFloat.detached=true;windowHints.set(testFloat.id,{x:0,y:0,width:800,height:600});dockNormalize();");assert.equal(run("dockVisible(groups[1]).some(t=>t===testFloat)"),false);assert.equal(run("dockSnapshot().schema_version"),3);assert.equal(run("dockSnapshot().floating[0].id"),run("testFloat.id"));console.log('15 workspace JS contract assertions passed');
+run("const testFloat=dockTabs().find(t=>t.kind==='course');testFloat.detached=true;windowHints.set(testFloat.id,{x:0,y:0,width:800,height:600});dockNormalize();");assert.equal(run("dockVisible(groups[1]).some(t=>t===testFloat)"),false);assert.equal(run("dockSnapshot().schema_version"),3);assert.equal(run("dockSnapshot().floating[0].id"),run("testFloat.id"));console.log('16 workspace JS contract assertions passed');
