@@ -63,7 +63,7 @@ Per-role sampling shows that the extra processes are renderers. With default swi
 
 **Windows Server 2025 runner:**
 - 1x1 and 1x4 passed: orphans 0 including EnumWindows; steady state 0 listeners, nodes +1/+7, USS +15/+21 MB, private +14/+18 MB; detach p50 214 / 264 ms.
-- At the third cell's new session the app did not report "Local cache loaded" within 30 s, and the run failed. Fc990ea had failed earlier for every OS on a harness bug (`app page absent`, the sync API does not see new pages without event pumping, now fixed).
+- At the third cell's new session the app did not report "Local cache loaded" within 30 s, and the run failed. At 126c907 the first session failed earlier, reading `DevToolsActivePort` while the browser still held it open (Windows sharing violation, PermissionError). The read now retries until the 30 s endpoint deadline. Fc990ea had failed earlier for every OS on a harness bug (`app page absent`, the sync API does not see new pages without event pumping, now fixed).
 - The soak now waits 60 s, records what the window showed, retries one start visibly (`failed_session_start`), reports each session's launch-to-ready time and uploads the full report as an artifact.
 
 Headed Linux X11 `aux_windows_e2e` at 184617d failed once with `TargetClosedError` on `mouse.up()`: the drop emptied and closed the source window before Playwright acknowledged the release. This is the same harness case as `click_closing`; that drag now tolerates only this error and the next assertions check the effect. It passed 3/3 locally.
@@ -121,7 +121,21 @@ CI, two runs (Chrome 158, ubuntu-24.04; the browser files are about 430 MiB in 2
 
 - Disk reads: A read 350 / 347 MiB with 0 % of the files resident; C read 338 / 338 MiB with 0 % resident; B and D read at most 0.8 MiB.
 - Fontconfig: the per-user cache did not exist before A and was created during A (20 files).
-- Reading: a cold page cache with the same reads costs about 1.0–1.4 s (C − D), so it does not explain A's 3.5–13 s extra. That extra is a one-time first-start cost that coincides with creating the per-user fontconfig cache, the leading hypothesis. Samples E and F (empty user cache directory, then the same directory again) test it at the final HEAD (see the handoff).
+- Reading: a cold page cache with the same reads costs about 1.0–1.4 s (C − D), so it does not explain A's 3.5–13 s extra.
+- 126c907 (third run) added samples E and F:
+
+  | | Ready | spawn-to-document | ready-to-usable |
+  |---|---|---|---|
+  | A | 6559 ms | 1589 ms | 4643 ms |
+  | B | 971 ms | | |
+  | C | 1879 ms | | |
+  | D | 952 ms | | |
+  | E (empty per-user cache directory) | 1135 ms | | |
+  | F (same directory again) | 999 ms | | |
+
+  E rebuilt the per-user fontconfig cache (20 files) and read 117 MiB of fonts from disk, yet cost only about 140 ms more than F. **The fontconfig hypothesis is refuted.**
+- Across the three runs, A's excess appears in whichever phase first touches new files: spawn-to-document +9.4 s / +3.4 s, or ready-to-usable +3.3 s / +4.4 s (first rendering). It reads the same ~350 MiB as C.
+- New hypothesis: on a fresh cloud runner, blocks of the disk image are fetched on first read, below the page cache, so first reads are slow but later reads are fast even after a page-cache drop. The probe now times a plain read of ~256 MiB of large files unrelated to the browser, once before A and once after the drop. The result at the final HEAD is in the handoff. If confirmed, the outlier is a property of first-touch runner storage, not of DesMou. A user's first launch after installation can show a similar cold-storage cost that DesMou cannot remove; the 20 s deadline stays.
 - The 2×20 benchmark after the probe: p95 829 / 785 ms with max 842 / 1639 ms at fc990ea, and p95 920 / 1690 ms with max 1045 / 1729 ms at 184617d. No start was near the 20 s deadline.
 
 ## 5. Tests and commands (local, this candidate)

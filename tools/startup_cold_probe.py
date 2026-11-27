@@ -22,7 +22,11 @@ per-user fontconfig cache state:
 
 If C reproduces A's tail and its disk reads, a cold file cache explains the outlier; if
 A is slow but C is not, a one-time first-run initialisation does, and E/F test whether
-it is the per-user fontconfig cache. Only sizes, counts,
+it is the per-user fontconfig cache. To separate a first touch of the virtual disk (a
+cloud runner's image blocks may be fetched lazily on first read, below the page cache)
+from anything the browser does, the probe also times a plain sequential read of ~256
+MiB of large files unrelated to the browser: once before A (first read on this machine)
+and again right after the page-cache drop (same blocks, cold page cache). Only sizes, counts,
 fractions and timings are printed: no paths, command lines or session data.
 """
 import ctypes
@@ -131,6 +135,48 @@ def fontconfig_cache(env=None):
     return {'exists': base.is_dir(), 'files': len(files), 'mib': round(sum(p.stat().st_size for p in files) / 2**20, 2)}
 
 
+UNRELATED_ROOTS = ('/usr/lib/jvm', '/usr/share/dotnet', '/usr/local/lib/android', '/opt/hostedtoolcache',
+                   '/usr/share/swift', '/usr/local/share')
+
+
+def unrelated_files(exclude, budget=256 << 20):
+    """Large regular files that the browser does not use, up to `budget` bytes."""
+    chosen, total, excluded = [], 0, {p.resolve() for p in exclude}
+    for root in UNRELATED_ROOTS:
+        for directory, _, names in os.walk(root):
+            for name in names:
+                path = Path(directory, name)
+                try:
+                    if path.is_symlink() or not path.is_file() or path.stat().st_size < 8 << 20 or path.resolve() in excluded:
+                        continue
+                except OSError:
+                    continue
+                chosen.append(path)
+                total += path.stat().st_size
+                if total >= budget:
+                    return chosen
+    return chosen
+
+
+def read_throughput(files):
+    """Sequential read of `files`; MiB, seconds and MiB/s (no paths reported)."""
+    import time
+    total, started = 0, time.perf_counter()
+    for path in files:
+        try:
+            with open(path, 'rb', buffering=0) as f:
+                while True:
+                    chunk = f.read(1 << 20)
+                    if not chunk:
+                        break
+                    total += len(chunk)
+        except OSError:
+            continue
+    seconds = time.perf_counter() - started
+    return {'files': len(files), 'mib': round(total / 2**20, 1), 'seconds': round(seconds, 3),
+            'mib_per_s': round(total / 2**20 / seconds, 1) if seconds else None}
+
+
 def drop_caches():
     if shutil.which('sudo') is None:
         return 'sudo unavailable'
@@ -149,6 +195,8 @@ def main():
     report = {'startup_cold_probe': 'running', 'platform': platform.platform(), 'python': platform.python_version(),
               'browser_binary_mib': round(binary.stat().st_size / 2**20, 1), 'large_browser_files': len(files),
               'deadline_s': 20, 'samples': []}
+    unrelated = unrelated_files(files)
+    report['unrelated_first_read'] = read_throughput(unrelated) if unrelated else 'no unrelated large files found'
     with tempfile.TemporaryDirectory(prefix='desmou-cold-') as root:
         user_cache = Path(root) / 'xdg-cache'
         user_cache.mkdir()
@@ -160,6 +208,9 @@ def main():
                 if report['drop_caches'] != 'dropped':
                     report['samples'].append({'label': label, 'skipped': report['drop_caches']})
                     continue
+                if unrelated:  # same blocks as the first read, cold page cache again
+                    report['unrelated_read_after_drop'] = read_throughput(unrelated)
+                    drop_caches()  # the browser files must be as cold for C as they were dropped
             before_cache, fonts_before = residency(files), fontconfig_cache(extra)
             reads = disk_read_bytes()
             sample = measure_start(str(Path(root) / label[0]), 0, len(report['samples']) + 1, extra)

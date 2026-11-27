@@ -117,11 +117,17 @@ class Session:
             self.proc = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             port_file = Path(self.profile.name) / 'DevToolsActivePort'
             deadline = time.monotonic() + 30
-            while not (port_file.exists() and port_file.read_text().split()[:1]):
-                if time.monotonic() > deadline or self.proc.poll() is not None:
-                    raise Failure('DevTools endpoint of the app window unavailable')
-                time.sleep(.05)
-            self.browser = pw.chromium.connect_over_cdp('http://127.0.0.1:' + port_file.read_text().split()[0])
+            port = None
+            while port is None:
+                try:  # Windows: the browser may still hold the file open (sharing violation)
+                    port = (port_file.read_text().split() or [None])[0]
+                except OSError:
+                    port = None
+                if port is None:
+                    if time.monotonic() > deadline or self.proc.poll() is not None:
+                        raise Failure('DevTools endpoint of the app window unavailable')
+                    time.sleep(.05)
+            self.browser = pw.chromium.connect_over_cdp('http://127.0.0.1:' + port)
             self.context = self.browser.contexts[0]
             self.page = self.wait_page(lambda p: p.url.startswith(server.origin))
         else:
