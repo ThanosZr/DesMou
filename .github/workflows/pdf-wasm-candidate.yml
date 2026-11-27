@@ -25,7 +25,8 @@ jobs:
       - name: Privacy gate
         run: python tools/privacy_check.py --tracked
       - name: Install candidate runtime
-        run: python -m pip install --only-binary=:all: wasmtime==51.0.0
+        run: |
+          python -m pip install --only-binary=:all: wasmtime==51.0.0
       - name: Host contract tests
         run: python -m unittest discover -s tests -p test_pdf_wasm_host.py -v
       - name: Real WASM raster and capability denial
