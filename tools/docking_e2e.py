@@ -6,6 +6,7 @@ import subprocess
 import threading
 import time
 from urllib.parse import urlsplit
+from tools.browser_e2e import list_view
 
 
 def distribution(values):
@@ -128,6 +129,7 @@ def run_docking(browser, server, expected=None):
     try:
         page.goto(server.origin + '/#' + server.secret + ':en')
         expect(page.locator('#state')).to_have_text('Local cache loaded')
+        list_view(page)
         page.locator('#view-menu summary').click()
         if expected is not None:
             assert state(page) == expected, 'persisted layout differs after restart'

@@ -5,6 +5,7 @@ import runpy
 import time
 from urllib.parse import urlsplit
 from tools.docking_e2e import BrowserRSS, assert_clean, confirm_click, distribution, state, wait_state
+from tools.browser_e2e import list_view
 
 
 def seed_pdf(root):
@@ -139,6 +140,7 @@ def run_pdf(browser, server, refs, expected=None):
     try:
         page.goto(server.origin + '/#' + server.secret + ':en')
         expect(page.locator('#state')).to_have_text('Local cache loaded')
+        list_view(page)
         if expected is not None:
             assert state(page) == expected
             assert ready('left', 1, 150) == [480, 360]

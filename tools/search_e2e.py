@@ -22,7 +22,7 @@ import time
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from tools.browser_e2e import require, running_server
+from tools.browser_e2e import require, running_server, list_view
 
 PNG = b'\x89PNG\r\n\x1a\n' + b'\x00' * 64
 # A real 1×1 GIF (decodable), like the scanned exam images of the course folders.
@@ -87,6 +87,7 @@ def run(browser, server, root):
     try:
         page.goto(server.origin + '/#' + server.secret + ':en')
         expect(page.locator('#state')).to_have_text('Local cache loaded')
+        list_view(page)
         page.wait_for_function('() => settingsLoaded === true')
         # 1. Search in greeklish from the Navigator; open the document at the matched line.
         page.locator('#navigator').click()

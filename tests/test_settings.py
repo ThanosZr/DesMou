@@ -33,11 +33,20 @@ class SettingsContract(unittest.TestCase):
     def test_defaults_are_the_current_behaviour(self):
         value = default_settings()
         self.assertIs(validate(value), value)
-        self.assertEqual(value['course_list'], {'group': 'none', 'year_basis': 'study', 'filter': 'all', 'favorites': []})
+        self.assertEqual(value['course_list'], {'group': 'none', 'year_basis': 'study', 'filter': 'all', 'favorites': [], 'view': 'map'})  # view: T007 slice 4 (D120)
         self.assertEqual(value['experimental'], {'attach_render': 'full', 'static_cache': False, 'native_omnibox': False})
         self.assertEqual(value['contribution'], {'route': 'maintainer', 'relay_url': '', 'license': 'CC-BY-SA-4.0'})
         self.assertTrue(value['planner']['crash_safe_drafts'])
         self.assertEqual(value['forum'], {'url': 'https://shmmy.ntua.gr/forum/', 'search': '', 'courses': {}, 'window': 'browser', 'keep_signin': False})  # USER 28/11/2026; R56 iteration 11
+
+    def test_a_value_saved_before_slice_4_reads_with_the_map_view(self):
+        from desmou.core.settings import upgrade
+        old = default_settings()
+        del old['course_list']['view']
+        with self.assertRaises(ValueError):
+            validate(old)
+        self.assertEqual(validate(upgrade(old))['course_list']['view'], 'map')
+        self.assertNotIn('view', old['course_list'])  # upgrade works on a copy
 
     def test_every_alternative_is_accepted(self):
         for group in ('none', 'semester', 'year'):
@@ -45,6 +54,7 @@ class SettingsContract(unittest.TestCase):
                 for kind in ('all', 'favorites', 'material'):
                     validate(changed(course_list__group=group, course_list__year_basis=basis, course_list__filter=kind))
         validate(changed(course_list__favorites=['ntua-ece:course:abc', 'unresolved:x']))
+        validate(changed(course_list__view='list'))
         validate(changed(experimental__attach_render='targeted', experimental__static_cache=True, experimental__native_omnibox=True))
         validate(changed(planner__crash_safe_drafts=False))
         for url in ('https://desmou-submit.example.workers.dev', 'https://relay.example.org/submit/', 'https://a.example.org:8443/x'):
@@ -58,7 +68,7 @@ class SettingsContract(unittest.TestCase):
 
     def test_invalid_values_are_rejected(self):
         bad = [changed(course_list__group='alphabet'), changed(course_list__year_basis='calendar'),
-               changed(course_list__filter='recent'), changed(course_list__favorites=['a', 'a']),
+               changed(course_list__filter='recent'), changed(course_list__view='grid'), changed(course_list__favorites=['a', 'a']),
                changed(course_list__favorites=['bad id']), changed(course_list__favorites=['x'] * 1001),
                changed(planner__crash_safe_drafts=1), changed(experimental__attach_render='none'),
                changed(experimental__static_cache='yes'), changed(contribution__license='MIT'),

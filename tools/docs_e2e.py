@@ -23,7 +23,7 @@ import time
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from tools.browser_e2e import require, running_server
+from tools.browser_e2e import require, running_server, list_view
 
 
 def session(browser, server, errors, foreign):
@@ -69,6 +69,7 @@ def run(browser, server, root, assets_from):
     context, page = session(browser, server, errors, foreign)
     try:
         expect(page.locator('#state')).to_have_text('Local cache loaded')
+        list_view(page)
         page.locator('#docs').click()
         view = page.locator('.panel', has=page.locator('.docs-new')).first
         expect(view.locator('[data-tex-state]')).to_have_attribute('data-tex-state', 'found' if tex['engines'] else 'none')
@@ -212,6 +213,7 @@ def run(browser, server, root, assets_from):
         context.close()
         context, page = session(browser, server, errors, foreign)
         expect(page.locator('#state')).to_have_text('Local cache loaded')
+        list_view(page)
         tabs = page.locator('.dock-tab', has_text='✎')
         expect(tabs).to_have_count(3)
         expect(page.locator('.dock-tab', has_text='✎ Λύση σε LaTeX')).to_have_count(1)

@@ -6,7 +6,8 @@ implementation:
 
 - ``course_list`` (R57): grouping of the left course list (none, semester, year), what
   "year" means (year of study from the semesters, or the exam year recorded by the source),
-  a filter (all, favourites, courses with exams or files) and the private course favourites.
+  a filter (all, favourites, courses with exams or files), the private course favourites and
+  (T007 slice 4) whether the left panel shows the course map (default) or the list.
 - ``planner.crash_safe_drafts`` (R-18): unsaved planner forms are kept in the private
   store and offered again after a crash or restart.
 - ``experimental`` (D087, D081, D076, all PROPOSED): targeted render when a separate window
@@ -32,6 +33,7 @@ SCHEMA_VERSION = 1
 GROUPS = ('none', 'semester', 'year')
 YEAR_BASIS = ('study', 'exam')
 FILTERS = ('all', 'favorites', 'material')
+VIEWS = ('map', 'list')  # T007 slice 4 (D120): the left panel shows the course map or the list
 ATTACH_RENDER = ('full', 'targeted')
 ROUTES = ('maintainer', 'relay')
 LICENSES = ('CC-BY-SA-4.0', 'CC-BY-4.0', 'CC0-1.0')
@@ -46,7 +48,7 @@ RELAY_URL = re.compile(r'https://(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z
 
 DEFAULTS = {
     'schema_version': SCHEMA_VERSION,
-    'course_list': {'group': 'none', 'year_basis': 'study', 'filter': 'all', 'favorites': []},
+    'course_list': {'group': 'none', 'year_basis': 'study', 'filter': 'all', 'favorites': [], 'view': 'map'},
     'planner': {'crash_safe_drafts': True},
     'experimental': {'attach_render': 'full', 'static_cache': False, 'native_omnibox': False},
     'contribution': {'route': 'maintainer', 'relay_url': '', 'license': 'CC-BY-SA-4.0'},
@@ -58,7 +60,7 @@ DEFAULTS = {
 }
 # Keys added to v1 after a value could have been saved (iteration 10 -> 11): filled with
 # their defaults when read, so a saved iteration 10 value stays valid instead of unsupported.
-ADDED = {'forum': ('window', 'keep_signin')}
+ADDED = {'forum': ('window', 'keep_signin'), 'course_list': ('view',)}  # view: slice 4
 
 
 def require(condition):
@@ -93,8 +95,8 @@ def validate(value):
     fields(value, 'schema_version course_list planner experimental contribution forum')
     require(type(value['schema_version']) is int and value['schema_version'] == SCHEMA_VERSION)
     c = value['course_list']
-    fields(c, 'group year_basis filter favorites')
-    require(c['group'] in GROUPS and c['year_basis'] in YEAR_BASIS and c['filter'] in FILTERS)
+    fields(c, 'group year_basis filter favorites view')
+    require(c['group'] in GROUPS and c['year_basis'] in YEAR_BASIS and c['filter'] in FILTERS and c['view'] in VIEWS)
     favorites = c['favorites']
     require(type(favorites) is list and len(favorites) <= MAX_FAVORITES and len(set(favorites)) == len(favorites)
             and all(type(x) is str and ID.fullmatch(x) for x in favorites))

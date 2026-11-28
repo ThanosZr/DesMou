@@ -15,7 +15,7 @@ import time
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from tools.browser_e2e import require, running_server
+from tools.browser_e2e import require, running_server, list_view
 
 NOTE = 'Μισή λύση · unsaved draft'
 REFRESH_JS = '''([n, mode, basis]) => {
@@ -54,6 +54,7 @@ def session(browser, server, root, first):
     try:
         page.goto(server.origin + '/#' + server.secret + ':en')
         expect(page.locator('#state')).to_have_text('Local cache loaded')
+        list_view(page)
         page.wait_for_function('() => settingsLoaded === true')
         course = page.evaluate('() => data.courses.find(c => c.semesters.length) || data.courses[0]')
         dialog = page.locator('#settings-dialog')
@@ -108,7 +109,7 @@ def session(browser, server, root, first):
             return out
         # Second session: everything came back.
         value = page.evaluate('() => settingsValue')
-        require(value['course_list'] == {'group': 'year', 'year_basis': 'exam', 'filter': 'favorites', 'favorites': [course['id']]},
+        require(value['course_list'] == {'group': 'year', 'year_basis': 'exam', 'filter': 'favorites', 'favorites': [course['id']], 'view': 'list'},
                 'settings restored: %r' % value['course_list'])
         require(all(t.startswith('★ ') for t in page.locator('#courses button').all_inner_texts()), 'favourites only after restart')
         if not page.locator('.planner-root').count():

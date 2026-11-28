@@ -15,7 +15,7 @@ import time
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from tools.browser_e2e import running_server
+from tools.browser_e2e import running_server, list_view
 from tools.docking_e2e import wait_state
 from tools.synthetic_cache import offline_public_sources, seed
 
@@ -45,6 +45,7 @@ def main():
                 page.set_default_timeout(40000)
                 page.goto(server.origin + '/#' + server.secret + ':en')
                 expect(page.locator('#state')).to_have_text('Local cache loaded')
+                list_view(page)
                 return context, page
 
             with running_server(root) as server:

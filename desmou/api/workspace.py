@@ -5,6 +5,42 @@ from desmou.catalogue.model import stable_id
 from desmou.sync import SyncService
 
 
+# T007 slice 4 (D120, D121): the course map of the left panel (rows × semesters, like the Exam
+# Atlas and the Flow Map). Rows: Κ core, the ten flows, the groups Φ Μ Ρ, Α humanities,
+# Γ foreign languages, ? anything else.
+FLOW_LETTERS = ('Υ', 'Λ', 'Η', 'Δ', 'Τ', 'Σ', 'Ζ', 'Ε', 'Ο', 'Ι')
+MAP_ROWS = ('Κ',) + FLOW_LETTERS + ('Φ', 'Μ', 'Ρ', 'Α', 'Γ', '?')
+ATLAS_CATEGORIES = {'Κορμός': 'Κ', 'Ανθρωπιστικό': 'Α', 'Λοιπό': '?'}
+
+
+def course_map_facts(rows):
+    """The Exam Atlas facts of a course and its map row, with where the row came from.
+
+    The Flow Map category is authoritative where it exists (semesters 6–9); then a single
+    Exam Atlas flow letter (titles the reconciliation could not tie to a guide code), then a
+    single Exam Atlas category, then the guide category of the core courses (semesters 1–5).
+    Nothing is guessed from a title: a course with no such fact goes to the row ?.
+    """
+    flows = {r.category for r in rows if r.source.kind == 'flow' and getattr(r, 'category', None)}
+    atlas_cats = sorted({r.category for r in rows if r.source.kind == 'atlas' and getattr(r, 'category', None)})
+    atlas_flows = sorted({r.flow for r in rows if r.source.kind == 'atlas' and getattr(r, 'flow', None) in MAP_ROWS})
+    guide = {r.category for r in rows if r.source.kind == 'guide' and getattr(r, 'category', None)}
+    known = [f for f in MAP_ROWS if f in flows and f not in ('Γ', '?')]
+    if known:
+        row, source = known[0], 'flow'
+    elif len(atlas_flows) == 1:
+        row, source = atlas_flows[0], 'atlas'
+    elif len(atlas_cats) == 1 and atlas_cats[0] in ATLAS_CATEGORIES:
+        row, source = ATLAS_CATEGORIES[atlas_cats[0]], 'atlas'
+    elif guide & {'required', 'choice'}:
+        row, source = 'Κ', 'guide'
+    elif 'language' in guide:
+        row, source = 'Γ', 'guide'
+    else:
+        row, source = '?', None
+    return {'atlas_category': atlas_cats, 'atlas_flows': atlas_flows, 'map_row': row, 'map_source': source}
+
+
 def project(catalogue, exams, folders, artifacts):
     courses = []
     for cid, rows in sorted(catalogue.courses.items()):
@@ -22,7 +58,8 @@ def project(catalogue, exams, folders, artifacts):
                         'flows': sorted({fact(r, 'category') for r in rows if r.source.kind == 'flow' and fact(r, 'category')}),
                         'category': next((c for c in ('required', 'choice', 'language') if c in guide), None),
                         'taught': False if False in taught else True if taught else None,
-                        'codes': sorted({fact(r, 'code') for r in rows if fact(r, 'code')})})
+                        'codes': sorted({fact(r, 'code') for r in rows if fact(r, 'code')}),
+                        **course_map_facts(rows)})
     def material(row):
         return {**asdict(row), 'course_id': catalogue.resolve('mplas', row.course_key)}
     def artifact(row):

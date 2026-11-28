@@ -27,7 +27,7 @@ from urllib.parse import urlsplit
 import psutil
 
 from desmou.api.launcher import NativeApp, command, find_browser
-from tools.browser_e2e import running_server
+from tools.browser_e2e import running_server, list_view
 from tools.docking_e2e import distribution
 from tools.synthetic_cache import offline_public_sources, seed
 
@@ -219,6 +219,7 @@ def main():
                     PUMP.append(main)
                     main.set_default_timeout(20000)
                     expect(main.locator('#state')).to_have_text('Local cache loaded')
+                    list_view(main)
                     set_bounds(context, main, 0, 0, 1100, 860)
                     main_ids = set(xwindows())
                     assert len(main_ids) >= 1, 'main app window absent on X11'

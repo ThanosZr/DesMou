@@ -26,7 +26,7 @@ import time
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from tools.browser_e2e import require, running_server
+from tools.browser_e2e import require, running_server, list_view
 
 
 def pdf_fixture():
@@ -63,6 +63,7 @@ def headless(browser, server, root):
     try:
         page.goto(server.origin + '/#' + server.secret + ':en')
         expect(page.locator('#state')).to_have_text('Local cache loaded')
+        list_view(page)
         expect(page.locator('#inbox')).to_have_text('Inbox (2)')  # one listing after startup
         page.locator('#inbox').click()
         root_view = page.locator('.inbox-root')

@@ -13,7 +13,7 @@ import tempfile
 import time
 from urllib.parse import urlsplit
 
-from tools.browser_e2e import require, running_server
+from tools.browser_e2e import require, running_server, list_view
 
 FORUM = 'https://shmmy.ntua.gr/forum'  # the default Forum address (links only; nothing is fetched here)
 
@@ -42,6 +42,7 @@ def run(browser, server, root):
     try:
         page.goto(server.origin + '/#' + server.secret + ':en')
         expect(page.locator('#state')).to_have_text('Local cache loaded')
+        list_view(page)
         page.wait_for_function('() => settingsLoaded === true')
         ids = page.evaluate('''() => Object.fromEntries(['Γραμμική Άλγεβρα', 'Σήματα και Συστήματα', 'Demo'].map(t => [t, data.courses.find(c => c.title === t).id]))''')
         favorites = lambda: page.evaluate('() => settingsValue.course_list.favorites')
