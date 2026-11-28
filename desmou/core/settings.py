@@ -19,6 +19,9 @@ implementation:
   Forum address, an optional search address with ``{q}`` and course -> discussion links, all
   on the Forum's host. DesMou never reads, indexes or posts to the Forum; a click opens the
   link in the system browser, where the user's own Forum sign-in is.
+  ``window`` and ``keep_signin`` (R56, USER choice of iteration 11): links may instead open in
+  the DesMou Forum window, an isolated Chromium app window with its own profile whose downloads
+  go to the private Inbox; that profile is temporary unless the user keeps the sign-in.
 """
 import copy
 import re
@@ -32,6 +35,7 @@ FILTERS = ('all', 'favorites', 'material')
 ATTACH_RENDER = ('full', 'targeted')
 ROUTES = ('maintainer', 'relay')
 LICENSES = ('CC-BY-SA-4.0', 'CC-BY-4.0', 'CC0-1.0')
+FORUM_WINDOWS = ('browser', 'app')
 MAX_FAVORITES = 1000
 MAX_FORUM_LINKS = 500
 HOST = re.compile(r'(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}')
@@ -48,8 +52,13 @@ DEFAULTS = {
     'contribution': {'route': 'maintainer', 'relay_url': '', 'license': 'CC-BY-SA-4.0'},
     # The ΣΗΜΜΥ Forum (USER, 28/11/2026). Its robots.txt disallows automated fetching, so only
     # links: no search address is guessed (the user may add one), nothing is read or indexed.
-    'forum': {'url': 'https://shmmy.ntua.gr/forum/', 'search': '', 'courses': {}},
+    # R56: 'browser' = the system browser (the iteration 10 behaviour); 'app' = the DesMou Forum
+    # window. keep_signin false = a temporary Forum profile, removed when the window closes.
+    'forum': {'url': 'https://shmmy.ntua.gr/forum/', 'search': '', 'courses': {}, 'window': 'browser', 'keep_signin': False},
 }
+# Keys added to v1 after a value could have been saved (iteration 10 -> 11): filled with
+# their defaults when read, so a saved iteration 10 value stays valid instead of unsupported.
+ADDED = {'forum': ('window', 'keep_signin')}
 
 
 def require(condition):
@@ -63,6 +72,20 @@ def fields(value, names):
 
 def default_settings():
     return copy.deepcopy(DEFAULTS)
+
+
+def upgrade(value):
+    """A copy of a stored v1 value with the keys added since (ADDED) set to their defaults;
+    anything else is returned unchanged for validate() to judge."""
+    if type(value) is not dict or value.get('schema_version') != SCHEMA_VERSION:
+        return value
+    value = copy.deepcopy(value)
+    for section, names in ADDED.items():
+        part = value.get(section)
+        if type(part) is dict:
+            for name in names:
+                part.setdefault(name, copy.deepcopy(DEFAULTS[section][name]))
+    return value
 
 
 def validate(value):
@@ -87,7 +110,8 @@ def validate(value):
     require(url == '' or (RELAY_URL.fullmatch(url) is not None and _port_ok(url)))
     require(r['route'] != 'relay' or url != '')  # the relay route needs the deployed address
     f = value['forum']
-    fields(f, 'url search courses')
+    fields(f, 'url search courses window keep_signin')
+    require(f['window'] in FORUM_WINDOWS and type(f['keep_signin']) is bool)
     host = forum_host(f['url']) if f['url'] != '' else None
     require(f['url'] == '' or host is not None)
     require(f['search'] == '' or (host is not None and type(f['search']) is str and f['search'].count('{q}') == 1

@@ -37,7 +37,7 @@ class SettingsContract(unittest.TestCase):
         self.assertEqual(value['experimental'], {'attach_render': 'full', 'static_cache': False, 'native_omnibox': False})
         self.assertEqual(value['contribution'], {'route': 'maintainer', 'relay_url': '', 'license': 'CC-BY-SA-4.0'})
         self.assertTrue(value['planner']['crash_safe_drafts'])
-        self.assertEqual(value['forum'], {'url': 'https://shmmy.ntua.gr/forum/', 'search': '', 'courses': {}})  # USER 28/11/2026
+        self.assertEqual(value['forum'], {'url': 'https://shmmy.ntua.gr/forum/', 'search': '', 'courses': {}, 'window': 'browser', 'keep_signin': False})  # USER 28/11/2026; R56 iteration 11
 
     def test_every_alternative_is_accepted(self):
         for group in ('none', 'semester', 'year'):
@@ -260,7 +260,7 @@ class SettingsHTTP(unittest.TestCase):
                 link = json.dumps({'url': 'https://forum.example.org/viewtopic.php?t=1'})
                 self.assertEqual(req('/api/open-external', 'POST', link, write)[0], 400)  # no Forum configured
                 current = json.loads(req('/api/settings', headers=auth)[2])
-                forum = dict(current['value'], forum={'url': 'https://forum.example.org', 'search': '', 'courses': {}})
+                forum = dict(current['value'], forum={'url': 'https://forum.example.org', 'search': '', 'courses': {}, 'window': 'browser', 'keep_signin': False})
                 self.assertEqual(req('/api/settings', 'POST', json.dumps({'expected': current['revision'], 'value': forum}), write)[0], 200)
                 self.assertEqual(req('/api/open-external', 'POST', link, {**auth, 'Content-Type': 'application/json'})[0], 403)  # no Origin
                 for other in ('https://evil.example.org/x', 'http://forum.example.org/x', 'https://forum.example.org.evil.example/x',
@@ -268,7 +268,7 @@ class SettingsHTTP(unittest.TestCase):
                     self.assertEqual(req('/api/open-external', 'POST', json.dumps({'url': other}), write)[0], 400, other)
                 self.assertEqual(req('/api/open-external', 'POST', json.dumps({'url': 'https://forum.example.org/x', 'new': 1}), write)[0], 400)
                 status, _, raw = req('/api/open-external', 'POST', link, write)
-                self.assertEqual((status, json.loads(raw)), (200, {'opened': True}))
+                self.assertEqual((status, json.loads(raw)), (200, {'opened': True, 'where': 'browser'}))
                 for _ in range(50):
                     if opened:
                         break

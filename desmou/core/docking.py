@@ -19,7 +19,8 @@ AREAS = ('left', 'right', 'bottom')
 ID = re.compile(r'[A-Za-z0-9][A-Za-z0-9._:-]{0,127}')
 SHA = re.compile(r'[0-9a-f]{40}')
 SNAPSHOT = re.compile(r'[0-9a-f]{64}')
-KINDS = ('home', 'help', 'course', 'planner', 'document', 'navigator', 'forum')  # navigator/forum: iteration 10 (R53, R54)
+SHA256 = SNAPSHOT
+KINDS = ('home', 'help', 'course', 'planner', 'document', 'navigator', 'forum', 'inbox')  # navigator/forum: iteration 10 (R53, R54); inbox: 11 (R56)
 
 
 def require(condition):
@@ -45,6 +46,13 @@ def clean_text(value, limit, empty=False):
 
 
 def document_ref(value):
+    if type(value) is dict and 'file' in value:
+        # R56 (iteration 11): a private file (Inbox or attached), by SHA-256; `name` is shown
+        # only. Still never a filesystem path: the backend looks the content up by hash.
+        fields(value, 'file name')
+        name = value['name']
+        require(match(SHA256, value['file']) and clean_text(name, 255) and '/' not in name and '\\' not in name and not name.startswith('.'))
+        return
     fields(value, 'snapshot path blob')
     path = value['path']
     require(match(SNAPSHOT, value['snapshot']) and match(SHA, value['blob']))

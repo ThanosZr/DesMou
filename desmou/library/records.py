@@ -1,5 +1,6 @@
 """Bounded, private-only record contracts. No publication schema."""
 import json
+import re
 from desmou import portable as p
 from desmou.core.docking import validate as validate_docking
 from desmou.core.settings import validate as validate_settings
@@ -19,7 +20,19 @@ FIELDS = {
     'preferences': 'schema_version language theme reduced_motion ambient_motion recommendations_enabled use_ratings',
     'reminder': 'observation_id enabled offsets_minutes',
     'settings': 'schema_version course_list planner experimental contribution forum',  # desmou.core.settings
+    # R56 (iteration 11): a file of the Inbox copied into the private store for a course.
+    'attachment': 'course_id sha256 name size media year period problem source forum',
 }
+ATTACHMENT_MEDIA = ('pdf', 'image', 'document', 'archive', 'text', 'program', 'other')
+MAX_ATTACHMENT_SIZE = 64 * 1024 * 1024
+SHA256 = re.compile(r'[0-9a-f]{64}')
+SOURCE_HOST = re.compile(r'(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)*[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?::[0-9]{1,5})?')
+
+
+def file_name(value):
+    """A file name shown as text: no path separator, control character or leading dot."""
+    p.require(type(value) is str and 0 < len(value) <= 255 and '/' not in value and '\\' not in value
+              and not value.startswith('.') and all(ord(c) >= 32 and ord(c) != 127 and not 0xD800 <= ord(c) <= 0xDFFF for c in value))
 
 
 def ident(value):
@@ -125,6 +138,14 @@ def encode(kind, entity_id, value):
     elif kind == 'settings':
         p.require(entity_id == 'current')
         validate_settings(v)
+    elif kind == 'attachment':
+        ident(v['course_id']); p.require(p.match(SHA256, v['sha256'])); file_name(v['name'])
+        p.require(p.integer(v['size'], 1, MAX_ATTACHMENT_SIZE) and v['media'] in ATTACHMENT_MEDIA)
+        p.require(type(v['year']) is str and (v['year'] in ('', '?') or re.fullmatch('[0-9]{4}', v['year'])))
+        text(v['period'], 80, False); text(v['problem'], 120, False)
+        p.require(all(ord(c) >= 32 for c in v['period'] + v['problem']))
+        p.require(type(v['source']) is str and (v['source'] == '' or SOURCE_HOST.fullmatch(v['source'])) and len(v['source']) <= 260)
+        boolean(v['forum']); p.require(not v['forum'] or v['source'] != '')
     elif kind == 'reminder':
         ident(v['observation_id']); boolean(v['enabled'])
         a = v['offsets_minutes']

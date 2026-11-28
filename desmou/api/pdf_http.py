@@ -5,6 +5,7 @@ from hashlib import sha256
 from desmou.api.pdf_preview import cached_pdf, describe_failure, render
 from desmou.api.pdf_process import RenderCancelled, disconnected
 from desmou.api.pdf_requests import valid_id
+from desmou.core.docking import document_ref
 from desmou.library import default_root
 from desmou.sync import PublicCache
 
@@ -47,9 +48,15 @@ def serve_pdf(handler, payload):
                 return handler.deny(409)
         def cancelled():
             return (event is not None and event.is_set()) or server.stop.is_set() or (record is not None and not server.native_windows.active(record)) or disconnected(handler.connection)
-        cache = PublicCache(server.workspace_root if server.workspace_root is not None else default_root())
-        # Always revalidate pinned manifest and cached bytes, including on a raster hit.
-        data = cached_pdf(cache, payload['ref'])
+        ref = payload['ref']
+        if type(ref) is dict and 'file' in ref:
+            # R56: a private file (attached or in the Inbox), looked up by its SHA-256.
+            document_ref(ref)
+            data = server.inbox.pdf(ref['file'])
+        else:
+            cache = PublicCache(server.workspace_root if server.workspace_root is not None else default_root())
+            # Always revalidate pinned manifest and cached bytes, including on a raster hit.
+            data = cached_pdf(cache, ref)
         renderer = partial(render, compiled_cache=server.pdf_compiler)
         result = server.pdf_rasters.get_or_render(data, payload['page'], payload['zoom'], renderer, cancelled)
         if cancelled():

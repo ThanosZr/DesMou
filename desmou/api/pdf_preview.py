@@ -81,6 +81,8 @@ def diagnostics_enabled(value=None):
 def cached_pdf(cache, ref):
     from desmou.core.docking import document_ref
     document_ref(ref)
+    if 'file' in ref:
+        raise ValueError('a private file is not in the public cache')
     if not ref['path'].lower().endswith('.pdf'):
         raise ValueError('not a PDF')
     manifest = cache.snapshot(ref['snapshot'])

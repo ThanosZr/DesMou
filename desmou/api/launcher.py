@@ -126,6 +126,7 @@ def launch(tab=False, lang='en', smoke=False):
     s = Server(data_root)
     options = launch_options(data_root)  # D076/D081 opt-in; defaults on a missing or broken store
     s.static_cache = bool(options.get('static_cache'))
+    s.browser_exe = exe  # R56: the Forum window uses the same Chromium (None with --browser)
     switches = launch_switches(options)
     if profile_startup:
         s.startup_profile = StartupProfile()
@@ -191,6 +192,7 @@ def launch(tab=False, lang='en', smoke=False):
         s.shutdown()
         thread.join()
         s.native_windows.shutdown()
+        s.forum_window.shutdown()
         s.server_close()
         s.scheduler.close()
         phase('server_shutdown_ms')

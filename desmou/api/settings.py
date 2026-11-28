@@ -13,7 +13,7 @@ import re
 from pathlib import Path
 from threading import RLock
 
-from desmou.core.settings import CURRENT_ID, default_settings, validate
+from desmou.core.settings import CURRENT_ID, default_settings, upgrade, validate
 from desmou.library import Library, RevisionConflict, WorkspacePaths, default_root, directory
 from desmou.portable import UUID, match, walk
 
@@ -43,7 +43,7 @@ class SettingsAPI:
             status, value = 'default', default_settings()
             if current is not None and current.value is not None:
                 try:
-                    value, status = validate(current.value), 'saved'
+                    value, status = validate(upgrade(current.value)), 'saved'
                 except ValueError:
                     status = 'unsupported'  # a newer schema: keep it, show the defaults
             return {'value': value, 'revision': current.revision if current else None, 'status': status}
@@ -70,7 +70,7 @@ def launch_options(root):
         if not WorkspacePaths(Path(root if root is not None else default_root())).database.is_file():
             return defaults
         current = Library(root).get('settings', CURRENT_ID)
-        return validate(current.value)['experimental'] if current is not None and current.value is not None else defaults
+        return validate(upgrade(current.value))['experimental'] if current is not None and current.value is not None else defaults
     except Exception:  # never block a launch on a settings problem (sqlite3, OSError, ValueError)
         return defaults
 

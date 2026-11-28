@@ -62,6 +62,8 @@ expect('How do I open a separate window?', 'howto', (x) => x.guide === 'windows'
 expect('κλείσε όλα τα παράθυρα', 'close_windows', (x) => x.actions[0][1] === true);
 expect('άνοιξε τα σήματα σε νέο παράθυρο', 'detach', (x) => x.actions[0][1] === true && x.best.join() === 'Σήματα και Συστήματα');
 expect('άνοιξε τον planner', 'open_view', (x) => x.actions.length === 1);
+expect('άνοιξε τα εισερχόμενα', 'open_view', (x) => x.actions.length === 1 && x.text.includes('Εισερχόμενα')); // R56
+expect('open my downloads inbox', 'open_view', (x) => x.actions.length === 1);
 expect('άλλαξε τη γλώσσα στα αγγλικά', 'language', (x) => x.actions[0][0].includes('English'));
 expect('ομαδοποίησε τα μαθήματα ανά έτος σπουδών', 'group', (x) => x.actions[0][0].includes('έτος σπουδών'));
 expect('ομαδοποίηση ανά εξάμηνο', 'group', (x) => x.actions[0][0].includes('εξάμηνο'));

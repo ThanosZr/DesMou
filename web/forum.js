@@ -4,9 +4,11 @@
 // (forum section of desmou/core/settings.py), all on the Forum's own host. DesMou never reads,
 // indexes or posts to the Forum: a click asks the local backend to open the link in the
 // system browser (/api/open-external, only for that host), where the user's own Forum
-// sign-in is, and nothing of the Forum is loaded inside DesMou.
-const forumWords={en:{title:'Forum',local:'Links only: DesMou does not read, index or post to the Forum. Links open in your browser.',none:'No Forum address yet.',settings:'Set it in Settings',open:'Open the Forum',search:'Search the Forum',query:'Search words',courses:'Your courses',coursesHint:'Favourite courses and open course views. A discussion link of a course must be on {n}.',discuss:'Discussions',link:'Discussion link',save:'Save link',remove:'Remove link',opened:'Opened in your browser.',error:'The link could not be opened.',invalid:'The link must be an https address on {n}.',noCourses:'No favourite or open courses yet.',course:'Forum discussions'},
-el:{title:'Forum',local:'Μόνο σύνδεσμοι: το DesMou δεν διαβάζει, δεν ευρετηριάζει και δεν δημοσιεύει στο Forum. Οι σύνδεσμοι ανοίγουν στον browser σου.',none:'Δεν έχει οριστεί ακόμη διεύθυνση Forum.',settings:'Ορισμός στις Ρυθμίσεις',open:'Άνοιγμα του Forum',search:'Αναζήτηση στο Forum',query:'Λέξεις αναζήτησης',courses:'Τα μαθήματά σου',coursesHint:'Αγαπημένα μαθήματα και ανοιχτά views μαθημάτων. Ο σύνδεσμος συζήτησης ενός μαθήματος πρέπει να είναι στο {n}.',discuss:'Συζητήσεις',link:'Σύνδεσμος συζήτησης',save:'Αποθήκευση συνδέσμου',remove:'Αφαίρεση συνδέσμου',opened:'Άνοιξε στον browser σου.',error:'Ο σύνδεσμος δεν άνοιξε.',invalid:'Ο σύνδεσμος πρέπει να είναι διεύθυνση https στο {n}.',noCourses:'Δεν υπάρχουν ακόμη αγαπημένα ή ανοιχτά μαθήματα.',course:'Συζητήσεις στο Forum'}};
+// sign-in is, and nothing of the Forum is loaded inside DesMou. R56 (iteration 11): with the
+// setting forum.window = app the backend opens the link in the DesMou Forum window instead (an
+// isolated browser profile whose downloads go to the Inbox, web/inbox.js).
+const forumWords={en:{title:'Forum',local:'Links only: DesMou does not read, index or post to the Forum. Links open in your browser.',none:'No Forum address yet.',settings:'Set it in Settings',open:'Open the Forum',localWindow:'Links only: DesMou does not read, index or post to the Forum. Links open in the DesMou Forum window (its own browser profile); its downloads go to the Inbox.',openedWindow:'Opened in the Forum window. Its downloads go to the Inbox.',search:'Search the Forum',query:'Search words',courses:'Your courses',coursesHint:'Favourite courses and open course views. A discussion link of a course must be on {n}.',discuss:'Discussions',link:'Discussion link',save:'Save link',remove:'Remove link',opened:'Opened in your browser.',error:'The link could not be opened.',invalid:'The link must be an https address on {n}.',noCourses:'No favourite or open courses yet.',course:'Forum discussions'},
+el:{title:'Forum',local:'Μόνο σύνδεσμοι: το DesMou δεν διαβάζει, δεν ευρετηριάζει και δεν δημοσιεύει στο Forum. Οι σύνδεσμοι ανοίγουν στον browser σου.',none:'Δεν έχει οριστεί ακόμη διεύθυνση Forum.',settings:'Ορισμός στις Ρυθμίσεις',open:'Άνοιγμα του Forum',localWindow:'Μόνο σύνδεσμοι: το DesMou δεν διαβάζει, δεν ευρετηριάζει και δεν δημοσιεύει στο Forum. Οι σύνδεσμοι ανοίγουν στο παράθυρο Forum του DesMou (δικό του profile browser)· οι λήψεις του πηγαίνουν στα Εισερχόμενα.',openedWindow:'Άνοιξε στο παράθυρο Forum. Οι λήψεις του πηγαίνουν στα Εισερχόμενα.',search:'Αναζήτηση στο Forum',query:'Λέξεις αναζήτησης',courses:'Τα μαθήματά σου',coursesHint:'Αγαπημένα μαθήματα και ανοιχτά views μαθημάτων. Ο σύνδεσμος συζήτησης ενός μαθήματος πρέπει να είναι στο {n}.',discuss:'Συζητήσεις',link:'Σύνδεσμος συζήτησης',save:'Αποθήκευση συνδέσμου',remove:'Αφαίρεση συνδέσμου',opened:'Άνοιξε στον browser σου.',error:'Ο σύνδεσμος δεν άνοιξε.',invalid:'Ο σύνδεσμος πρέπει να είναι διεύθυνση https στο {n}.',noCourses:'Δεν υπάρχουν ακόμη αγαπημένα ή ανοιχτά μαθήματα.',course:'Συζητήσεις στο Forum'}};
 const fw=(k,n)=>{const s=(forumWords[typeof lang==='string'&&lang==='el'?'el':'en'][k])||k;return n===undefined?s:s.replace('{n}',String(n));};
 const forumPanels=new Set();
 let forumMessage='';
@@ -23,9 +25,11 @@ function forumHost(url){
 }
 function forumCourseLink(c){const f=settingsValue.forum;return f.courses[c.id]||(f.search?f.search.replace('{q}',encodeURIComponent(c.title)):null);}
 async function forumOpen(url){
-    try{await api('/api/open-external',{url});forumMessage='opened';}catch{forumMessage='error';}
+    try{const r=await api('/api/open-external',{url});forumMessage=r.where==='window'?'openedWindow':'opened';}catch{forumMessage='error';}
     forumDrawAll();
-    return forumMessage==='opened';
+    // R56: the Inbox is listed every 3 s while the Forum window is open.
+    if(forumMessage==='openedWindow'&&typeof inboxRefresh==='function')inboxRefresh();
+    return forumMessage!=='error';
 }
 // Course page control: opens the course's discussion link or search, else the Forum view.
 function forumCourseButton(c){const b=button(fw('course'),()=>{const link=settingsValue.forum.url&&forumCourseLink(c);if(link)forumOpen(link);else workspaceOpen('forum');});b.className='course-forum';return b;}
@@ -38,7 +42,7 @@ function forumCourses(){
 function forumDraw(panel){
     const f=settingsValue.forum,host=forumHost(f.url);
     const root=node('div');root.className='forum-root';
-    const head=node('div');head.className='planner-head';head.append(node('h2',fw('title')),node('p',fw('local')));root.append(head);
+    const head=node('div');head.className='planner-head';head.append(node('h2',fw('title')),node('p',fw(f.window==='app'?'localWindow':'local')));root.append(head);
     const status=node('p',forumMessage?fw(forumMessage,host||''):'');status.className='planner-status';status.setAttribute('role','status');root.append(status);
     if(!host){root.append(node('p',fw('none')),button(fw('settings'),()=>settingsOpen()));panel.replaceChildren(root);return;}
     const top=node('div');top.className='forum-actions';top.append(button(fw('open')+' · '+host,()=>forumOpen(f.url)));root.append(top);
@@ -47,6 +51,7 @@ function forumDraw(panel){
         const go=button(fw('search'),e=>{e.preventDefault();const words=q.value.trim();if(words)forumOpen(f.search.replace('{q}',encodeURIComponent(words)));});go.type='submit';
         form.onsubmit=e=>{e.preventDefault();go.click();};form.append(q,go);root.append(form);
     }
+    if(typeof inboxForumCard==='function')inboxForumCard(root);
     const card=plannerCard(root,fw('courses'));card.append(node('p',fw('coursesHint',host)));
     const courses=forumCourses();
     if(!courses.length)card.append(node('p',fw('noCourses')));

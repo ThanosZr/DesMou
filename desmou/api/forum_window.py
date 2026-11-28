@@ -1,0 +1,185 @@
+"""R56 Forum window: an isolated Chromium app window for the external Forum (iteration 11).
+
+The Forum window is a separate browser process with its own profile, started with a Forum
+address and nothing else. It never gets the DesMou session: it is another profile on another
+origin, the local API needs the session header and DesMou's exact Origin, and DesMou does not
+inject scripts, read pages, cookies or passwords, or automate a sign-in. The only thing DesMou
+writes into the profile is its download preferences, before the window starts: downloads go
+to the private Inbox (desmou.api.inbox) without a prompt, PDFs are saved instead of shown in
+the window, and no downloaded type is ever opened automatically.
+
+Profile: temporary by default (created for the window, removed when it closes or DesMou
+stops); with the opt-in setting ``forum.keep_signin`` it is kept in
+``<root>/private/forum-profile`` so the Forum sign-in survives a restart, and "Forget the
+Forum sign-in" deletes it. Unlike the DesMou window, the Forum window keeps Chromium's normal
+network behaviour (system proxy, Safe Browsing for downloads): it browses the real web.
+"""
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import threading
+
+from desmou.library import WorkspacePaths, default_root, directory
+
+MAX_PREFERENCES = 4 * 1024 * 1024
+WINDOW = '--window-size=1180,860'
+
+
+def command(exe, url, profile):
+    """Chromium command of a Forum window: no DesMou switch that weakens or bypasses
+    anything, and none of the DesMou window's offline switches (it browses the web)."""
+    return [exe, '--app=' + url, '--user-data-dir=' + str(profile), '--no-first-run', '--no-default-browser-check',
+            '--disable-sync', '--disable-extensions', WINDOW]
+
+
+def download_preferences(prefs, inbox):
+    """`prefs` (a Chromium Preferences object) with the Inbox download settings applied."""
+    folder = str(inbox)
+    download = prefs.get('download') if type(prefs.get('download')) is dict else {}
+    prefs['download'] = download
+    download.update({'default_directory': folder, 'prompt_for_download': False, 'directory_upgrade': True,
+                     'extensions_to_open': ''})
+    savefile = prefs.get('savefile') if type(prefs.get('savefile')) is dict else {}
+    savefile['default_directory'] = folder
+    prefs['savefile'] = savefile
+    plugins = prefs.get('plugins') if type(prefs.get('plugins')) is dict else {}
+    plugins['always_open_pdf_externally'] = True  # a PDF is saved to the Inbox, not shown here
+    prefs['plugins'] = plugins
+    return prefs
+
+
+def write_preferences(profile, inbox):
+    """Apply the Inbox download settings to `<profile>/Default/Preferences` (created if
+    missing; an unreadable or oversized file is replaced). Written atomically."""
+    default = Path(profile) / 'Default'
+    default.mkdir(mode=0o700, parents=True, exist_ok=True)
+    path = default / 'Preferences'
+    if path.is_symlink():
+        raise ValueError('unsafe Forum profile')
+    prefs = {}
+    try:
+        if path.is_file() and path.stat().st_size <= MAX_PREFERENCES:
+            loaded = json.loads(path.read_text(encoding='utf-8'))
+            prefs = loaded if type(loaded) is dict else {}
+    except (OSError, ValueError):
+        prefs = {}
+    download_preferences(prefs, inbox)
+    part = default / ('.Preferences.desmou.part')
+    part.unlink(missing_ok=True)
+    fd = os.open(part, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    with os.fdopen(fd, 'w', encoding='utf-8') as out:
+        json.dump(prefs, out, ensure_ascii=False)
+        out.flush()
+        os.fsync(out.fileno())
+    os.replace(part, path)
+    return path
+
+
+class ForumWindow:
+    """At most one Forum browser instance per DesMou session; later links are handed to it
+    (Chromium's single instance per profile opens them as further app windows)."""
+
+    def __init__(self, root=None):
+        self.paths = WorkspacePaths(Path(root if root is not None else default_root()).absolute())
+        self.lock = threading.Lock()
+        self.proc = None
+        self.kind = None          # 'temporary' | 'kept' while running
+        self._temporary = None    # TemporaryDirectory of a temporary profile
+        self.spawn = lambda args: subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    @property
+    def kept_profile(self):
+        return self.paths.private / 'forum-profile'
+
+    @property
+    def inbox(self):
+        return self.paths.private / 'inbox'
+
+    def _reap(self):
+        """Forget an exited instance and remove its temporary profile."""
+        if self.proc is not None and self.proc.poll() is not None:
+            self.proc = None
+            self.kind = None
+            if self._temporary is not None:
+                try:
+                    self._temporary.cleanup()
+                except OSError:
+                    pass
+                self._temporary = None
+
+    def running(self):
+        with self.lock:
+            self._reap()
+            return self.proc is not None
+
+    def status(self, available):
+        with self.lock:
+            self._reap()
+            return {'available': bool(available), 'running': self.proc is not None, 'profile': self.kind,
+                    'kept_signin_stored': self.kept_profile.is_dir() and not self.kept_profile.is_symlink()}
+
+    def open(self, exe, url, keep):
+        """Open `url` (already checked to be on the configured Forum host) in the Forum
+        window; start it if it is not running. Returns 'started' or 'handed'."""
+        with self.lock:
+            self._reap()
+            if self.proc is not None:
+                profile = self.kept_profile if self.kind == 'kept' else Path(self._temporary.name)
+                helper = self.spawn(command(exe, url, profile))
+                threading.Thread(target=helper.wait, daemon=True).start()  # exits once handed over
+                return 'handed'
+            directory(self.paths.root)
+            directory(self.paths.private)
+            directory(self.inbox)
+            if keep:
+                directory(self.kept_profile)
+                profile, temporary = self.kept_profile, None
+            else:
+                temporary = tempfile.TemporaryDirectory(prefix='desmou-forum-')
+                profile = Path(temporary.name)
+            try:
+                write_preferences(profile, self.inbox)
+                self.proc = self.spawn(command(exe, url, profile))
+            except BaseException:
+                if temporary is not None:
+                    temporary.cleanup()
+                raise
+            self.kind, self._temporary = ('kept' if keep else 'temporary'), temporary
+            threading.Thread(target=self._watch, args=(self.proc,), daemon=True).start()
+            return 'started'
+
+    def _watch(self, proc):
+        proc.wait()
+        with self.lock:
+            if self.proc is proc:
+                self._reap()
+
+    def forget(self):
+        """Delete the kept Forum profile (the stored sign-in). Refused while it is in use."""
+        with self.lock:
+            self._reap()
+            if self.proc is not None and self.kind == 'kept':
+                raise RuntimeError('the Forum window is open')
+            path = self.kept_profile
+            if path.is_symlink():
+                raise ValueError('unsafe Forum profile')
+            if path.is_dir():
+                shutil.rmtree(path)
+            return {'forgotten': True}
+
+    def shutdown(self):
+        """Close the Forum window when DesMou stops (its Inbox is watched only meanwhile)."""
+        with self.lock:
+            proc = self.proc
+        if proc is not None and proc.poll() is None:
+            proc.terminate()
+            try:
+                proc.wait(5)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait()
+        with self.lock:
+            self._reap()

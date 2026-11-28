@@ -9,6 +9,7 @@ import time
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import unquote
 
 from desmou import __version__
 from desmou.api.peer import same_user
@@ -22,6 +23,8 @@ from desmou.api.pdf_requests import PDFRequests
 from desmou.api.pdf_raster_cache import RasterCache
 from desmou.api.pdf_compile_cache import CompiledPDF
 from desmou.api.native_windows import NativeWindows
+from desmou.api.inbox import MAX_FILE as MAX_IMPORT, Inbox
+from desmou.api.forum_window import ForumWindow
 from desmou.library import RevisionConflict
 from desmou.portable import pairs, reject
 from desmou.sync import public_handlers, valid_path
@@ -38,12 +41,15 @@ ASSETS = {'/': ('index.html', 'text/html; charset=utf-8'), '/app.js': ('app.js',
           '/settings.js': ('settings.js', 'text/javascript; charset=utf-8'),
           '/forum.js': ('forum.js', 'text/javascript; charset=utf-8'),
           '/navigator.js': ('navigator.js', 'text/javascript; charset=utf-8'),
+          '/inbox.js': ('inbox.js', 'text/javascript; charset=utf-8'),
           '/sky.js': ('sky.js', 'text/javascript; charset=utf-8'), '/sky.css': ('sky.css', 'text/css; charset=utf-8'),
           '/pdf-viewer.js': ('pdf_viewer.js', 'text/javascript; charset=utf-8'),
           '/pdf-viewer.css': ('pdf_viewer.css', 'text/css; charset=utf-8'),
           # D064 auxiliary window shell: no credential, no application state.
           '/viewhost.html': ('viewhost.html', 'text/html; charset=utf-8'), '/viewhost.js': ('viewhost.js', 'text/javascript; charset=utf-8')}
 ROOT = Path(__file__).resolve().parents[2] / 'web'
+# R56 (iteration 11): small JSON requests of the Inbox, attachments and Forum window.
+INBOX_POSTS = ('/api/inbox/discard', '/api/inbox/attach', '/api/inbox/reveal', '/api/attachments/remove', '/api/forum-window/forget')
 
 
 class Server(ThreadingHTTPServer):
@@ -73,6 +79,13 @@ class Server(ThreadingHTTPServer):
         self.static_cache = False
         # Forum links (R54, links only) open in the system browser; tests replace this.
         self.opener = lambda url: webbrowser.open(url, new=2)
+        # R56: the Inbox / private files and the optional Forum window. The launcher sets
+        # browser_exe (the Chromium of the DesMou window); without one the Forum window is
+        # unavailable and links keep opening in the system browser.
+        self.inbox_slot = threading.BoundedSemaphore(1)
+        self.inbox = Inbox(workspace_root)
+        self.forum_window = ForumWindow(workspace_root)
+        self.browser_exe = None
         self.pdf_slot = threading.BoundedSemaphore(2)
         self.pdf_requests = PDFRequests()
         self.pdf_rasters = RasterCache()
@@ -100,11 +113,29 @@ class Server(ThreadingHTTPServer):
         """Open a Forum link in the system browser, only on the configured Forum host (R54,
         links only: nothing of the Forum is fetched by DesMou)."""
         host = forum_host(url)
-        configured = self.settings.read()['value']['forum']['url']
+        forum = self.settings.read()['value']['forum']
+        configured = forum['url']
         if host is None or not configured or host != forum_host(configured):
             raise ValueError('not a link of the configured Forum')
+        # R56: in the DesMou Forum window (isolated profile, downloads to the Inbox) if chosen
+        # and a Chromium browser is known; otherwise the system browser, as before.
+        if forum['window'] == 'app' and self.browser_exe:
+            return {'opened': True, 'where': 'window', 'window': self.forum_window.open(self.browser_exe, url, forum['keep_signin'])}
         threading.Thread(target=self.opener, args=(url,), daemon=True).start()
-        return {'opened': True}
+        return {'opened': True, 'where': 'browser'}
+
+    def configured_forum_host(self):
+        url = self.settings.read()['value']['forum']['url']
+        return forum_host(url) if url else None
+
+    def inbox_state(self):
+        listing = self.inbox.list()
+        host = self.configured_forum_host()
+        for entry in listing['entries']:
+            entry['forum'] = bool(host and entry['source'] == host)
+        listing['forum_host'] = host
+        listing['forum_window'] = self.forum_window.status(self.browser_exe)
+        return listing
 
     def issue_launch_ticket(self, ttl=30):
         """One-time ticket for the URL of a launched window. The launcher issues one; a test
@@ -271,6 +302,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.server.layout_slot.release()
         if self.path in ('/api/settings', '/api/planner-drafts'):
             return self.settings_request(None)
+        if self.path in ('/api/inbox', '/api/attachments'):
+            return self.inbox_request(None)
         if self.path == '/api/planner':
             if not self.server.planner_slot.acquire(blocking=False):
                 return self.deny(429)
@@ -318,9 +351,69 @@ class Handler(BaseHTTPRequestHandler):
         finally:
             slot.release()
 
+    def inbox_request(self, data):
+        """GET (data None) of the Inbox listing or the attachments, or one of INBOX_POSTS."""
+        s = self.server
+        if not s.inbox_slot.acquire(blocking=False):
+            return self.deny(429)
+        try:
+            if data is None:
+                return self.reply(200, s.inbox_state() if self.path == '/api/inbox' else s.inbox.attachments())
+            if self.path == '/api/inbox/discard' and set(data) == {'name', 'sha256'}:
+                return self.reply(200, s.inbox.discard(data['name'], data['sha256']))
+            if self.path == '/api/inbox/attach':
+                return self.reply(200, s.inbox.attach(data, s.configured_forum_host()))
+            if self.path == '/api/inbox/reveal' and not data:
+                return self.reply(200, s.inbox.reveal())
+            if self.path == '/api/attachments/remove':
+                return self.reply(200, s.inbox.detach(data))
+            if self.path == '/api/forum-window/forget' and not data:
+                return self.reply(200, s.forum_window.forget())
+            return self.deny(400)
+        except RevisionConflict:
+            return self.deny(409)
+        except RuntimeError:
+            return self.deny(409)  # the Forum window still uses the kept profile
+        except KeyError:
+            return self.deny(404)
+        except OverflowError:
+            return self.deny(413)
+        except (ValueError, TypeError):
+            return self.deny(400)
+        except (OSError, sqlite3.Error):
+            return self.deny(503)
+        finally:
+            s.inbox_slot.release()
+
+    def inbox_import(self):
+        """R56 drag-and-drop / file import: the raw bytes of one file, its name in the
+        X-DesMou-Name header (percent-encoded UTF-8), at most MAX_IMPORT bytes."""
+        s = self.server
+        length, name = self.one('Content-Length'), self.one('X-DesMou-Name')
+        if (self.headers.get_all('Transfer-Encoding') or not length or not length.isascii() or not length.isdecimal()
+                or len(length) > len(str(MAX_IMPORT)) or not 1 <= int(length) <= MAX_IMPORT
+                or self.one('Content-Type') != 'application/octet-stream' or not name or len(name) > 2048 or not name.isascii()):
+            return self.deny(400)
+        try:
+            name = unquote(name, errors='strict')
+        except UnicodeDecodeError:
+            return self.deny(400)
+        if not s.inbox_slot.acquire(blocking=False):
+            return self.deny(429)
+        try:
+            return self.reply(200, s.inbox.import_stream(name, self.rfile, int(length)))
+        except (ValueError, TypeError):
+            return self.deny(400)
+        except OSError:
+            return self.deny(503)
+        finally:
+            s.inbox_slot.release()
+
     def do_POST(self):
         if not self.allowed(api=True, post=True):
             return self.deny()
+        if self.path == '/api/inbox/import':
+            return self.inbox_import()
         length = self.one('Content-Length')
         private_request = self.path in ('/api/planner', '/api/layout', '/api/settings', '/api/planner-drafts')
         limit = 1048576 if private_request else 16384
@@ -331,7 +424,7 @@ class Handler(BaseHTTPRequestHandler):
             raw = self.rfile.read(int(length))
             if len(raw) != int(length):
                 raise ValueError()
-            data = json.loads(raw, object_pairs_hook=pairs, parse_float=reject, parse_constant=reject) if private_request or self.path in ('/api/pdf-preview', '/api/pdf-cancel') else json.loads(raw)
+            data = json.loads(raw, object_pairs_hook=pairs, parse_float=reject, parse_constant=reject) if private_request or self.path in ('/api/pdf-preview', '/api/pdf-cancel', *INBOX_POSTS) else json.loads(raw)
             if not isinstance(data, dict):
                 raise ValueError()
             s = self.server
@@ -372,6 +465,8 @@ class Handler(BaseHTTPRequestHandler):
                     s.layout_slot.release()
             if self.path in ('/api/settings', '/api/planner-drafts'):
                 return self.settings_request(data)
+            if self.path in INBOX_POSTS:
+                return self.inbox_request(data)
             if self.path == '/api/open-external':
                 if set(data) != {'url'} or type(data['url']) is not str:
                     raise ValueError()

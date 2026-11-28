@@ -212,7 +212,7 @@ function dockNormalize() {
   else if (dockFocus === null || !groups.some((g) => g.active === dockFocus)) dockFocus = groups.find((g) => g.active !== null).active;
 }
 function dockOpen(kind, ref = null, selection = null) {
-  let t = ["home", "planner", "help", "navigator", "forum"].includes(kind) ? dockTabs().find((v) => v.kind === kind) : null;
+  let t = ["home", "planner", "help", "navigator", "forum", "inbox"].includes(kind) ? dockTabs().find((v) => v.kind === kind) : null;
   if (t) {
     t.visible = true;
     dockGroupOf(t.id).active = t.id;
@@ -756,7 +756,7 @@ function dockTitle(t) {
   return t.kind === "course"
     ? data?.courses.find((c) => c.id === t.course)?.title || tr("unknown")
     : t.kind === "document"
-      ? dw("document") + " · " + t.ref.path.split("/").at(-1)
+      ? dw("document") + " · " + (t.ref.path || t.ref.name).split("/").at(-1)
       : tr(t.kind);
 }
 function dockPlaceName(g) {
@@ -774,6 +774,7 @@ function dockMountContent(panel, t) {
   else if (t.kind === "document") dockDocument(panel, t);
   else if (t.kind === "navigator") navigatorPanel(panel, t);
   else if (t.kind === "forum") forumPanel(panel, t);
+  else if (t.kind === "inbox") inboxPanel(panel, t);
   else coursePanel(panel, t);
 }
 function dockUnmount(id) {
