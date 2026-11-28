@@ -36,6 +36,41 @@ PDF_ROUTE = '/api/workflow/pdf'
 LIMIT = 65536
 DEFAULT_CONFIG = {'repo': '', 'client_id': '', 'window': 'browser', 'keep_signin': False}
 MAX_PULLS = 30
+# The owner's sandbox setup pages (DESMOU_SANDBOX_SETUP.md, D143): fixed addresses, pre-filled with
+# the configured repository; the page sends only the kind.
+SETUP_PAGES = ('new-org', 'new-repo', 'upload', 'rulesets', 'new-app', 'new-app-personal', 'apps', 'people',
+               'collaborators', 'repo')
+HOMEPAGE = 'https://github.com/ThanosZr/desmou'
+APP_NAME_MAX = 34  # GitHub App names
+
+
+def setup_page(web, what, repo):
+    """The address of a sandbox setup page, or None when it needs the repository and none is set.
+    The GitHub App goes under the organization that owns the repository (an owner-only App can be
+    installed only on its own account, D142); new-app-personal is for a personal account's sandbox.
+    Device Flow cannot be pre-filled (GitHub has no parameter for it): the guide says to tick it."""
+    from urllib.parse import quote, urlencode
+    owner, name = repo.split('/') if repo else ('', '')
+    if what == 'new-org':
+        return web + '/account/organizations/new?plan=free'
+    if what == 'new-repo':
+        query = {'name': name or 'desmou-solutions-sandbox', 'visibility': 'public'}
+        if owner:
+            query['owner'] = owner
+        return web + '/new?' + urlencode(query, quote_via=quote)
+    if what in ('new-app', 'new-app-personal'):
+        if not owner and what == 'new-app':
+            return None
+        label = 'DesMou Sandbox (%s)' % owner if owner else 'DesMou Sandbox'
+        query = {'name': label if len(label) <= APP_NAME_MAX else 'DesMou Sandbox', 'url': HOMEPAGE, 'public': 'false',
+                 'webhook_active': 'false', 'contents': 'write', 'pull_requests': 'write'}
+        base = '/organizations/%s/settings/apps/new' % quote(owner) if what == 'new-app' else '/settings/apps/new'
+        return web + base + '?' + urlencode(query, quote_via=quote)
+    if not repo:
+        return None
+    return web + {'upload': '/%s/upload/main' % repo, 'rulesets': '/%s/settings/rules' % repo,
+                  'collaborators': '/%s/settings/access' % repo, 'repo': '/' + repo,
+                  'apps': '/organizations/%s/settings/apps' % quote(owner), 'people': '/orgs/%s/people' % quote(owner)}[what]
 
 
 class Problem(Exception):
@@ -157,14 +192,10 @@ class WorkflowAPI:
             url = web + '/login/device'
         elif what == 'token':
             url = token_link(repo.split('/')[0] if repo else '')
-        elif what == 'new-repo':
-            url = web + '/new'
-        elif what == 'new-org':
-            url = web + '/account/organizations/new?plan=free'
-        elif what == 'new-app':
-            url = web + '/settings/apps/new'
-        elif what in ('repo', 'rulesets', 'collaborators') and repo:
-            url = '%s/%s%s' % (web, repo, {'repo': '', 'rulesets': '/settings/rules', 'collaborators': '/settings/access'}[what])
+        elif what in SETUP_PAGES:
+            url = setup_page(web, what, repo)
+            if url is None:
+                raise Problem(409, 'no sandbox repository set (GitHub workflow → Settings)')
         elif what == 'pull' and repo and type(request.get('number')) is int and 0 < request['number'] < 10 ** 9:
             url = '%s/%s/pull/%d' % (web, repo, request['number'])
         else:
@@ -492,8 +523,11 @@ class WorkflowAPI:
         if type(request) is not dict or set(request) - {'maintainer', 'coordinators', 'reviewers', 'solvers', 'reveal'}:
             raise ValueError('invalid request')
         repo = self.config()[0]['repo'] or 'OWNER/desmou-solutions-sandbox'
+        if not model.valid_login(request.get('maintainer')):
+            raise Problem(400, 'invalid maintainer')
         try:
-            files = sandbox.kit(repo, request.get('maintainer') or repo.split('/')[0], request.get('coordinators') or [],
+            # The maintainer is a person (a code owner): never the repository's owner by default, which may be an organization.
+            files = sandbox.kit(repo, request.get('maintainer') or '', request.get('coordinators') or [],
                                 request.get('reviewers') or [], request.get('solvers') or [])
         except ValueError as e:
             raise Problem(400, str(e))

@@ -60,6 +60,24 @@ def run(browser, server, fake, root):
         settings.get_by_label('Client ID του GitHub App (δημόσιο· όχι μυστικό)').fill('Iv23liFAKEFAKEFAKE00')
         settings.get_by_role('button', name='Αποθήκευση').click()
         expect(view.locator('[data-wf-message]')).to_have_text('Αποθηκεύτηκε.')
+        # The owner's setup guide (D143): ten steps; its buttons open fixed, pre-filled GitHub pages.
+        owner = view.locator('.wf-owner')
+        owner.locator('summary').click()
+        expect(owner.locator('.wf-guide > li')).to_have_count(10)
+        opened = server.opener.__self__
+        before = len(opened)
+        owner.locator('[data-wf-step="6"]').get_by_role('button', name='Νέο GitHub App (στο organization)').click()
+        owner.locator('[data-wf-step="4"]').get_by_role('button', name='Ανέβασμα αρχείων').click()
+        wait_js(page, '() => !wf.busy')
+        for _ in range(50):
+            if len(opened) >= before + 2:
+                break
+            page.wait_for_timeout(100)
+        require(opened[before].startswith(fake.base + '/organizations/Org/settings/apps/new?') and 'device' not in opened[before],
+                'App page %r' % opened[before:])
+        require(opened[before + 1] == fake.base + '/' + REPO + '/upload/main', 'upload page %r' % opened[before + 1:])
+        out['owner_guide'] = '10 steps; App page in the organization, upload page'
+        owner.locator('summary').click()
         sign_in(page, fake, 'Solver')
         page.screenshot(path=os.path.join(tempfile.gettempdir(), 'desmou-workflow-signed-in.png'), full_page=True)
         # The editor's Submit button opens the view with this document.

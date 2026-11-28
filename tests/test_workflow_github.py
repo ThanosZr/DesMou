@@ -222,12 +222,57 @@ class Workflow(unittest.TestCase):
         kit = a.kit({'maintainer': 'Owner', 'coordinators': ['Coord'], 'reviewers': ['RevA', 'RevB']})
         self.assertIn('.github/CODEOWNERS', kit['files'])
         self.assertTrue((Path(kit['folder']) / '.desmou' / 'roles.json').is_file())
+        with self.assertRaises(Problem) as c:  # the maintainer is a person, never the repository's owner by default (D143)
+            a.kit({'coordinators': ['Coord'], 'reviewers': ['RevA', 'RevB']})
+        self.assertEqual((c.exception.status, c.exception.reason), (400, 'invalid maintainer'))
         a.open({'what': 'pull', 'number': 3})
         a.open({'what': 'token'})
         self.assertEqual(opened[0], self.fake.base + '/Org/Sandbox/pull/3')
         self.assertIn('target_name=Org', opened[1])
         with self.assertRaises(ValueError):
             a.open({'what': 'https://evil.example/'})
+        # The owner's setup pages (D143): fixed kinds, pre-filled from the configured repository.
+        a.open({'what': 'new-app'})
+        self.assertTrue(opened[2].startswith(self.fake.base + '/organizations/Org/settings/apps/new?'))
+        a.open({'what': 'upload'})
+        self.assertEqual(opened[3], self.fake.base + '/Org/Sandbox/upload/main')
+
+    def test_setup_pages(self):
+        from urllib.parse import parse_qs, urlsplit
+        from desmou.api.workflow import SETUP_PAGES, setup_page
+        web, repo = 'https://github.com', 'desmou-sandbox/desmou-solutions-sandbox'
+        app = urlsplit(setup_page(web, 'new-app', repo))
+        self.assertEqual(app.path, '/organizations/desmou-sandbox/settings/apps/new')
+        q = parse_qs(app.query)
+        self.assertEqual({k: v[0] for k, v in q.items()}, {
+            'name': 'DesMou Sandbox (desmou-sandbox)', 'url': 'https://github.com/ThanosZr/desmou', 'public': 'false',
+            'webhook_active': 'false', 'contents': 'write', 'pull_requests': 'write'})
+        self.assertNotIn('secret', app.query)
+        personal = urlsplit(setup_page(web, 'new-app-personal', repo))
+        self.assertEqual(personal.path, '/settings/apps/new')
+        self.assertEqual(setup_page(web, 'new-app-personal', '').split('?')[0], web + '/settings/apps/new')
+        long = urlsplit(setup_page(web, 'new-app', 'a-very-long-organization-name/x'))
+        self.assertEqual(parse_qs(long.query)['name'], ['DesMou Sandbox'])  # GitHub App names: at most 34 characters
+        repo_new = urlsplit(setup_page(web, 'new-repo', repo))
+        self.assertEqual((repo_new.path, {k: v[0] for k, v in parse_qs(repo_new.query).items()}),
+                         ('/new', {'name': 'desmou-solutions-sandbox', 'owner': 'desmou-sandbox', 'visibility': 'public'}))
+        self.assertEqual(setup_page(web, 'new-repo', ''), web + '/new?name=desmou-solutions-sandbox&visibility=public')
+        self.assertEqual(setup_page(web, 'new-org', ''), web + '/account/organizations/new?plan=free')
+        self.assertEqual(setup_page(web, 'upload', repo), web + '/' + repo + '/upload/main')
+        self.assertEqual(setup_page(web, 'rulesets', repo), web + '/' + repo + '/settings/rules')
+        self.assertEqual(setup_page(web, 'collaborators', repo), web + '/' + repo + '/settings/access')
+        self.assertEqual(setup_page(web, 'people', repo), web + '/orgs/desmou-sandbox/people')
+        self.assertEqual(setup_page(web, 'apps', repo), web + '/organizations/desmou-sandbox/settings/apps')
+        for what in ('upload', 'rulesets', 'collaborators', 'people', 'apps', 'repo', 'new-app'):
+            self.assertIsNone(setup_page(web, what, ''), what)
+        self.assertEqual(set(SETUP_PAGES), {'new-org', 'new-repo', 'upload', 'rulesets', 'new-app', 'new-app-personal', 'apps',
+                                            'people', 'collaborators', 'repo'})
+        a = self.api('Solver')
+        a.open_link = lambda url: None
+        a.set_config({'value': {**a.config()[0], 'repo': ''}, 'expected': a.config()[1]})
+        with self.assertRaises(Problem) as c:
+            a.open({'what': 'upload'})
+        self.assertEqual(c.exception.status, 409)
         # The DesMou GitHub window when chosen and a Chromium is known; else the system browser.
         a.set_config({'value': {**a.config()[0], 'window': 'app', 'keep_signin': False}, 'expected': a.config()[1]})
         windows = []

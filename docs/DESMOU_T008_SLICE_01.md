@@ -55,4 +55,10 @@ Branch `lab-desmou-0.9.0-workflow` (USER D136, created from `fcd889d` = `lab-des
 - The GitHub window could not be opened in this environment (no display); its class is the tested Forum window with another profile.
 
 ## 6. Owner actions (the next chat explains them step by step, USER D136)
-See `DESMOU_SANDBOX_SETUP.md`.
+See `DESMOU_SANDBOX_SETUP.md`, and in the app Ροή GitHub → "Για τον ιδιοκτήτη: στήσιμο του sandbox, βήμα-βήμα" (D143: ten steps with buttons to the exact, pre-filled GitHub pages). On 28/11/2026 the owner created the organization `desmou-sandbox` and the public repository `desmou-solutions-sandbox` (steps 1–2); the rest and the real test come later (USER D141).
+
+## 7. Follow-up (D141–D143)
+- The "Νέο GitHub App" button of this slice opened the personal account's App page; an owner-only App can be installed only on its owner, so for an organization sandbox it must be registered in the organization (D142). Fixed: `new-app` opens `/organizations/<owner>/settings/apps/new` pre-filled (name, homepage, owner-only, webhook off, Contents and Pull requests write); Device Flow cannot be pre-filled and is ticked by the owner.
+- The roles form pre-filled the maintainer with the repository's owner (an organization, which cannot be a code owner); it now uses the signed-in login and the backend refuses a kit without a valid maintainer.
+- The owner card closed on every redraw; its open state is now kept.
+- Four test roles are four people (GitHub's terms, D142).

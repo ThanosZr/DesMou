@@ -30,9 +30,21 @@ const wfWords={en:{
     approve:'Approve this version',requestChanges:'Request changes',comment:'Comment',reviewText:'What to change, or a note',merge:'Publish (merge)',
     keyTitle:'Confirmation key',forum:'Forum post',makePost:'Prepare the Forum post',openFolder:'Show the folder',openForum:'Open the Forum',postHint:'Attach the PDF from the folder and paste the text; DesMou does not post to the Forum.',
     verify:'Check a key',verifyHint:'Paste a key line or a Forum post; DesMou checks it against GitHub.',check:'Check',valid:'Valid: {n}',invalid:'Not valid: {n}',
-    owner:'For the owner: the sandbox files',ownerHint:'Files to upload to the sandbox (Add file → Upload files) and two rulesets to import (Settings → Rules → Rulesets → New ruleset → Import a ruleset). Comma-separated GitHub usernames.',
+    owner:'For the owner: setting up the sandbox, step by step',ownerHint:'The same steps as docs/DESMOU_SANDBOX_SETUP.md. The buttons open the exact GitHub page; nothing secret goes into DesMou. Steps marked github.com are done on GitHub, the rest here in DesMou.',
+    s0t:'Before you start',s0:'You need 4 different people, each with their own GitHub account: you (maintainer and coordinator), a solver and two reviewers. GitHub\'s terms allow one free account per person, so no test accounts made by one person. You do steps 1–8 alone; the others are needed in steps 9–10.',
+    s1t:'Organization (github.com)',s1:'Organization name, e.g. desmou-sandbox · Contact email: yours · «My personal account» → Next → members: «Skip this step». Done when you see github.com/<name>.',
+    s2t:'Repository (github.com)',s2:'Owner: the organization · Repository name: desmou-solutions-sandbox · Public · Add README: On → Create repository. If the repository is already in Settings (step 3), the form opens filled in. It is public: synthetic or licensed content only.',
+    s3t:'The repository in DesMou',s3:'Above, in the box «Settings (the owner gives these)» → «Sandbox repository (owner/name)»: e.g. desmou-sandbox/desmou-solutions-sandbox → Save. The client ID comes in step 7.',
+    s4t:'The sandbox files (DesMou → github.com)',s4:'Fill in the usernames here and press «Create the files»: the sandbox-kit folder opens. Then «Upload files» → drag README.md, .desmou and .github together (not rulesets) → «Commit directly to the main branch» → Commit changes. If folders starting with a dot do not upload: Add file → Create new file, name .desmou/roles.json, paste the content (the same for the other two). Before step 5: after the rules not even you can write to main directly.',
+    s5t:'Rules (github.com)',s5:'New ruleset ▾ → Import a ruleset → sandbox-kit/rulesets/desmou-default-branch.json → check Enforcement: Active and an empty Bypass list → Create. Again with desmou-submission-branches.json; there the Bypass list has «Repository admin» → Create. To change something later (e.g. roles): ruleset → Disabled → change → Active.',
+    s6t:'GitHub App (github.com)',s6:'The button opens the organization\'s form filled in (name, homepage, webhook off, Contents and Pull requests: Read and write, Only on this account). You only tick «Enable Device Flow» (a link cannot fill it) and leave «Expire user authorization tokens» ticked → Create GitHub App. Copy the Client ID (Iv…). Do not press «Generate a new client secret» or «Generate a private key»; ignore a note about a private key. Then: Install App → Install → Only select repositories → the sandbox → Install.',
+    s7t:'Client ID and sign-in (DesMou)',s7:'Settings → «GitHub App client ID» → Save. Then in the «Sign-in» box: «Sign in with GitHub (device code)» → «Copy» → «Open github.com/login/device» → paste → Continue → Authorize. Done when it says «Signed in as @…».',
+    s8t:'First real pull request (DesMou)',s8:'Documents → «New document» with synthetic text → «Print / PDF» → Save as PDF. Then «⇪ Submit» → exam folder → «Choose PDF» → «Preview what will be sent» → «I understand…» → «Prepare (outbox)» → «My submissions» → «Send as a pull request». The merge must be blocked (3 approvals; the author never counts). Do not close it: give its link to the development session to check.',
+    s9t:'The other people (github.com)',s9:'People → Invite member (role Member); once they accept: Collaborators of the sandbox → Add people → role Write. The usernames must be those of roles.json (step 4). If someone uses a token and it shows pending: the organization\'s Settings → Personal access tokens → approve.',
+    s10t:'Full test',s10:'Solver: DesMou 0.9.0, the same repository and client ID, sign-in, «⇪ Submit». Reviewers need no DesMou: on the pull request (link or QR) → Files changed → Review changes → Approve. Coordinator: «To review» → «Approve this version» (the key goes in) → «Publish (merge)» → «Prepare the Forum post» (no Forum post in a test). Anyone: «Check a key».',
+    upload:'Upload files',appPersonal:'App for a personal account\'s sandbox',apps:'The organization\'s Apps',people:'People of the organization',openRepo:'The sandbox on GitHub',
     maintainer:'Maintainer (you)',coordinators:'Coordinators',reviewersIn:'Reviewers (at least 2)',solvers:'Solvers (empty: anyone with write access)',makeKit:'Create the files',kitDone:'Created in {n}',
-    newRepo:'New repository',newOrg:'New organization (free)',newApp:'New GitHub App',rulesets:'Rulesets of the sandbox',access:'Collaborators of the sandbox',
+    newRepo:'New repository',newOrg:'New organization (free)',newApp:'New GitHub App (in the organization)',rulesets:'Rulesets of the sandbox',access:'Collaborators of the sandbox',
     qr:'QR for a phone',qrHint:'Scan it with the phone: the pull request opens in GitHub Mobile or the browser, where you can review and approve.',
     failed:'Failed: {n}',busy:'Working…'},
 el:{
@@ -57,9 +69,21 @@ el:{
     approve:'Έγκριση αυτής της έκδοσης',requestChanges:'Ζητώ αλλαγές',comment:'Σχόλιο',reviewText:'Τι να αλλάξει, ή σημείωση',merge:'Δημοσίευση (merge)',
     keyTitle:'Κλειδί επιβεβαίωσης',forum:'Ανάρτηση στο Forum',makePost:'Ετοιμασία της ανάρτησης',openFolder:'Εμφάνιση του φακέλου',openForum:'Άνοιγμα του Forum',postHint:'Επισύναψε το PDF από τον φάκελο και επικόλλησε το κείμενο· το DesMou δεν δημοσιεύει στο Forum.',
     verify:'Έλεγχος κλειδιού',verifyHint:'Επικόλλησε τη γραμμή του κλειδιού ή την ανάρτηση· το DesMou την ελέγχει στο GitHub.',check:'Έλεγχος',valid:'Έγκυρο: {n}',invalid:'Μη έγκυρο: {n}',
-    owner:'Για τον ιδιοκτήτη: τα αρχεία του sandbox',ownerHint:'Αρχεία για ανέβασμα στο sandbox (Add file → Upload files) και δύο rulesets για εισαγωγή (Settings → Rules → Rulesets → New ruleset → Import a ruleset). Usernames του GitHub χωρισμένα με κόμμα.',
+    owner:'Για τον ιδιοκτήτη: στήσιμο του sandbox, βήμα-βήμα',ownerHint:'Τα ίδια βήματα με το docs/DESMOU_SANDBOX_SETUP.md. Τα κουμπιά ανοίγουν την ακριβή σελίδα του GitHub· τίποτα μυστικό δεν μπαίνει στο DesMou. Όσα γράφουν github.com γίνονται στο GitHub, τα υπόλοιπα εδώ στο DesMou.',
+    s0t:'Πριν ξεκινήσεις',s0:'Χρειάζονται 4 διαφορετικά άτομα, το καθένα με τον δικό του λογαριασμό GitHub: εσύ (maintainer και συντονιστής), ένας λύτης και δύο ελεγκτές. Οι όροι του GitHub επιτρέπουν έναν δωρεάν λογαριασμό ανά άτομο, άρα όχι λογαριασμοί δοκιμής από το ίδιο άτομο. Τα βήματα 1–8 τα κάνεις μόνος σου· τους άλλους τους χρειάζεσαι στα βήματα 9–10.',
+    s1t:'Organization (github.com)',s1:'Organization name π.χ. desmou-sandbox · Contact email: το δικό σου · «My personal account» → Next → στα μέλη «Skip this step». Έτοιμο όταν βλέπεις τη σελίδα github.com/<όνομα>.',
+    s2t:'Repository (github.com)',s2:'Owner: το organization · Repository name: desmou-solutions-sandbox · Public · Add README: On → Create repository. Αν το repository είναι ήδη στις Ρυθμίσεις (βήμα 3), η φόρμα ανοίγει συμπληρωμένη. Είναι δημόσιο: μόνο συνθετικό ή αδειοδοτημένο περιεχόμενο.',
+    s3t:'Το repository στο DesMou',s3:'Πιο πάνω, στο κουτί «Ρυθμίσεις (τις δίνει ο ιδιοκτήτης)» → «Sandbox repository (owner/όνομα)»: π.χ. desmou-sandbox/desmou-solutions-sandbox → «Αποθήκευση». Το Client ID μπαίνει στο βήμα 7.',
+    s4t:'Τα αρχεία του sandbox (DesMou → github.com)',s4:'Συμπλήρωσε εδώ τα usernames και πάτα «Δημιουργία αρχείων»: ανοίγει ο φάκελος sandbox-kit. Μετά «Ανέβασμα αρχείων» → σύρε μαζί README.md, .desmou και .github (όχι το rulesets) → «Commit directly to the main branch» → Commit changes. Αν οι φάκελοι με τελεία δεν ανεβαίνουν: Add file → Create new file, όνομα .desmou/roles.json, επικόλληση του περιεχομένου (το ίδιο για τα άλλα δύο). Πριν από το βήμα 5: μετά τους κανόνες ούτε εσύ δεν γράφεις απευθείας στο main.',
+    s5t:'Κανόνες (github.com)',s5:'New ruleset ▾ → Import a ruleset → sandbox-kit/rulesets/desmou-default-branch.json → έλεγξε Enforcement: Active και κενό Bypass list → Create. Ξανά με το desmou-submission-branches.json· εκεί το Bypass list έχει «Repository admin» → Create. Για αλλαγή αργότερα (π.χ. ρόλοι): ruleset → Disabled → αλλαγή → Active.',
+    s6t:'GitHub App (github.com)',s6:'Το κουμπί ανοίγει τη φόρμα του organization συμπληρωμένη (όνομα, homepage, webhook off, Contents και Pull requests: Read and write, Only on this account). Εσύ τσεκάρεις μόνο το «Enable Device Flow» (δεν συμπληρώνεται από link) και αφήνεις τσεκαρισμένο το «Expire user authorization tokens» → Create GitHub App. Αντέγραψε το Client ID (Iv…). Μην πατήσεις «Generate a new client secret» ή «Generate a private key»· αγνόησε μήνυμα για private key. Μετά: Install App → Install → Only select repositories → το sandbox → Install.',
+    s7t:'Client ID και σύνδεση (DesMou)',s7:'Ρυθμίσεις → «Client ID του GitHub App» → «Αποθήκευση». Μετά στο κουτί «Σύνδεση»: «Σύνδεση με GitHub (κωδικός συσκευής)» → «Αντιγραφή» → «Άνοιγμα github.com/login/device» → επικόλληση → Continue → Authorize. Έτοιμο όταν γράφει «Συνδεδεμένος ως @…».',
+    s8t:'Πρώτο πραγματικό pull request (DesMou)',s8:'Έγγραφα → «Νέο έγγραφο» με συνθετικό κείμενο → «Εκτύπωση / PDF» → Αποθήκευση ως PDF. Μετά «⇪ Υποβολή» → φάκελος θέματος → «Επιλογή PDF» → «Προεπισκόπηση όσων θα σταλούν» → «Κατάλαβα ότι…» → «Προετοιμασία (outbox)» → «Οι υποβολές μου» → «Αποστολή ως pull request». Το merge πρέπει να είναι μπλοκαρισμένο (3 εγκρίσεις· ο συντάκτης δεν μετρά). Μην το κλείσεις: δώσε το link στη συνεδρία ανάπτυξης για έλεγχο.',
+    s9t:'Τα άλλα άτομα (github.com)',s9:'People → Invite member (ρόλος Member)· όταν αποδεχτούν: «Συνεργάτες του sandbox» → Add people → ρόλος Write. Τα usernames πρέπει να είναι αυτά του roles.json (βήμα 4). Αν κάποιος χρησιμοποιήσει token και φαίνεται pending: Settings του organization → Personal access tokens → έγκριση.',
+    s10t:'Πλήρης δοκιμή',s10:'Λύτης: DesMou 0.9.0, ίδιο repository και Client ID, σύνδεση, «⇪ Υποβολή». Οι ελεγκτές δεν χρειάζονται DesMou: στο pull request (link ή QR) → Files changed → Review changes → Approve. Συντονιστής: «Για έλεγχο» → «Έγκριση αυτής της έκδοσης» (μπαίνει το κλειδί) → «Δημοσίευση (merge)» → «Ετοιμασία της ανάρτησης» (όχι ανάρτηση στο Forum σε δοκιμή). Οποιοσδήποτε: «Έλεγχος κλειδιού».',
+    upload:'Ανέβασμα αρχείων',appPersonal:'App για sandbox σε προσωπικό λογαριασμό',apps:'Τα Apps του organization',people:'Άτομα του organization',openRepo:'Το sandbox στο GitHub',
     maintainer:'Maintainer (εσύ)',coordinators:'Συντονιστές',reviewersIn:'Ελεγκτές (τουλάχιστον 2)',solvers:'Λύτες (κενό: όποιος έχει δικαίωμα εγγραφής)',makeKit:'Δημιουργία αρχείων',kitDone:'Δημιουργήθηκαν στο {n}',
-    newRepo:'Νέο repository',newOrg:'Νέο organization (δωρεάν)',newApp:'Νέο GitHub App',rulesets:'Rulesets του sandbox',access:'Συνεργάτες του sandbox',
+    newRepo:'Νέο repository',newOrg:'Νέο organization (δωρεάν)',newApp:'Νέο GitHub App (στο organization)',rulesets:'Rulesets του sandbox',access:'Συνεργάτες του sandbox',
     qr:'QR για κινητό',qrHint:'Σκάναρέ το με το κινητό: το pull request ανοίγει στο GitHub Mobile ή στον browser, όπου μπορείς να ελέγξεις και να εγκρίνεις.',
     failed:'Απέτυχε: {n}',busy:'Γίνεται…'}};
 const wfw=(k,n,m)=>{const s=(wfWords[typeof lang==='string'&&lang==='el'?'el':'en'][k])??wfWords.en[k]??k;return s.replace('{n}',n===undefined?'':String(n)).replace('{a}',n===undefined?'':String(n)).replace('{b}',m===undefined?'':String(m));};
@@ -72,7 +96,7 @@ const WF_EL=[
     [/^file name not allowed in the repository: (.*) \(letters, digits, spaces, _ - \. \( \) only\)$/,'Όνομα αρχείου που δεν επιτρέπεται στο repository: $1 (μόνο γράμματα, ψηφία, κενά, _ - . ( ))'],
     [/^two files differ only in case: (.*)$/,'Δύο αρχεία διαφέρουν μόνο στα κεφαλαία/πεζά: $1'],[/^(.*) is larger than 10 MiB$/,'Το $1 είναι μεγαλύτερο από 10 MiB'],
     [/^the main file of the document is missing$/,'Λείπει το κύριο αρχείο του εγγράφου'],[/^more than ([0-9]+) files$/,'Περισσότερα από $1 αρχεία'],[/^more than 25 MiB in all$/,'Πάνω από 25 MiB συνολικά'],
-    [/^sign in to GitHub first$/,'Συνδέσου πρώτα στο GitHub'],[/^no sandbox repository set .*$/,'Δεν έχει οριστεί sandbox repository (Ροή GitHub → Ρυθμίσεις)'],
+    [/^sign in to GitHub first$/,'Συνδέσου πρώτα στο GitHub'],[/^invalid maintainer$/,'Γράψε στο «Maintainer (εσύ)» το δικό σου username (όχι το organization)'],[/^no sandbox repository set .*$/,'Δεν έχει οριστεί sandbox repository (Ροή GitHub → Ρυθμίσεις)'],
     [/^no GitHub App client ID set .*$/,'Δεν έχει οριστεί client ID του GitHub App (Ροή GitHub → Ρυθμίσεις)'],
     [/^the files changed since the preview; look at the preview again$/,'Τα αρχεία άλλαξαν μετά την προεπισκόπηση· δες ξανά την προεπισκόπηση'],
     [/^the files changed since "Prepare"; look at the preview again$/,'Τα αρχεία άλλαξαν μετά την «Προετοιμασία»· δες ξανά την προεπισκόπηση'],
@@ -100,7 +124,7 @@ const WF_EL=[
 ];
 function wfTr(text){if(typeof text!=='string'||lang!=='el')return text;for(const [re,el] of WF_EL)if(re.test(text))return text.replace(re,el);return text;}
 const wfPanels=new Set();
-const wf={status:null,docs:null,doc:null,folder:'',license:'',preview:null,consent:false,outbox:null,pulls:null,detail:null,message:'',busy:false,post:null,verify:null,kit:null,login:null,timer:null,update:null,reviewText:'',verifyText:'',tokenText:'',settingsDraft:null,qr:null};
+const wf={status:null,docs:null,doc:null,folder:'',license:'',preview:null,consent:false,outbox:null,pulls:null,detail:null,message:'',busy:false,post:null,verify:null,kit:null,login:null,timer:null,update:null,reviewText:'',verifyText:'',tokenText:'',settingsDraft:null,qr:null,ownerOpen:false};
 // Typed text lives here, not only in the inputs: the view is drawn again on every change.
 // The local API with the reason of a refusal (the shared api() keeps only the status).
 async function wfApi(path,body){
@@ -284,13 +308,27 @@ function wfVerifyCard(root){
     const v=wf.verify;if(v){const r=node('p',(v.valid?wfw('valid',wfTr(v.reason)):wfw('invalid',wfTr(v.reason)))+(v.checks?.length?' · '+v.checks.map(wfTr).join(' · '):''));r.className=v.valid?'wf-valid':'wf-invalid';r.dataset.wfVerdict=v.valid?'valid':'invalid';card.append(r);}
 }
 function wfOwnerCard(root,s){
-    const card=node('details');card.className='planner-card wf-owner';card.append(node('summary',wfw('owner')),node('p',wfw('ownerHint')));root.append(card);
-    const k=wf.kitForm||(wf.kitForm={maintainer:s.config.repo?s.config.repo.split('/')[0]:'',coordinators:'',reviewers:'',solvers:''});
+    // The owner's setup guide, step by step (DESMOU_SANDBOX_SETUP.md, D143): each GitHub page by a fixed kind.
+    const card=node('details');card.className='planner-card wf-owner';card.open=!!wf.ownerOpen;card.ontoggle=()=>{wf.ownerOpen=card.open;};card.append(node('summary',wfw('owner')),node('p',wfw('ownerHint')));root.append(card);
+    // The maintainer is a person (your username), not the repository's owner, which may be an organization.
+    const k=wf.kitForm||(wf.kitForm={maintainer:'',coordinators:'',reviewers:'',solvers:''});if(!k.maintainer&&s.account?.login)k.maintainer=s.account.login;
     const list=x=>x.split(/[\s,;]+/).map(y=>y.replace(/^@/,'')).filter(Boolean);
-    card.append(wfField(wfw('maintainer'),wfInput(k.maintainer,39,x=>{k.maintainer=x.trim();})),wfField(wfw('coordinators'),wfInput(k.coordinators,400,x=>{k.coordinators=x;})),
+    const first=node('p');first.append(node('strong',wfw('s0t')+': '),wfw('s0'));card.append(first);
+    const ol=node('ol');ol.className='wf-guide';card.append(ol);
+    const go=(label,what)=>button(label,()=>wfOpen(what));
+    const step=(n,...parts)=>{const li=node('li');li.dataset.wfStep=String(n);li.append(node('strong',wfw('s'+n+'t')),node('p',wfw('s'+n)));
+        const acts=parts.filter(p=>p.tagName==='BUTTON');for(const p of parts.filter(p=>p.tagName!=='BUTTON'))li.append(p);
+        if(acts.length){const row=node('div');row.className='wf-actions';row.append(...acts);li.append(row);}ol.append(li);};
+    step(1,go(wfw('newOrg'),'new-org'));
+    step(2,go(wfw('newRepo'),'new-repo'));
+    step(3);
+    const fields=node('div');fields.append(wfField(wfw('maintainer'),wfInput(k.maintainer,39,x=>{k.maintainer=x.trim();})),wfField(wfw('coordinators'),wfInput(k.coordinators,400,x=>{k.coordinators=x;})),
         wfField(wfw('reviewersIn'),wfInput(k.reviewers,2000,x=>{k.reviewers=x;})),wfField(wfw('solvers'),wfInput(k.solvers,2000,x=>{k.solvers=x;})));
-    card.append(button(wfw('makeKit'),()=>wfRun(async()=>{const r=await wfApi('/api/workflow/kit',{maintainer:k.maintainer,coordinators:list(k.coordinators),reviewers:list(k.reviewers),solvers:list(k.solvers),reveal:true});wf.message=wfw('kitDone',r.folder);})));
-    const links=node('div');links.className='wf-actions';links.append(button(wfw('newOrg'),()=>wfOpen('new-org')),button(wfw('newRepo'),()=>wfOpen('new-repo')),button(wfw('newApp'),()=>wfOpen('new-app')));
-    if(s.config.repo)links.append(button(wfw('rulesets'),()=>wfOpen('rulesets')),button(wfw('access'),()=>wfOpen('collaborators')));
-    card.append(links);
+    step(4,fields,button(wfw('makeKit'),()=>wfRun(async()=>{const r=await wfApi('/api/workflow/kit',{maintainer:k.maintainer,coordinators:list(k.coordinators),reviewers:list(k.reviewers),solvers:list(k.solvers),reveal:true});wf.message=wfw('kitDone',r.folder);})),go(wfw('upload'),'upload'));
+    step(5,go(wfw('rulesets'),'rulesets'));
+    step(6,go(wfw('newApp'),'new-app'),go(wfw('apps'),'apps'),go(wfw('appPersonal'),'new-app-personal'));
+    step(7);
+    step(8);
+    step(9,go(wfw('people'),'people'),go(wfw('access'),'collaborators'));
+    step(10,go(wfw('openRepo'),'repo'));
 }
