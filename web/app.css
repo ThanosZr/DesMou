@@ -14,3 +14,4 @@
 #navigator-spot{position:fixed;inset:0;z-index:100000;pointer-events:none}.navigator-ring{position:fixed;border:3px solid #f0a500;border-radius:10px;box-shadow:0 0 0 9999px #17344d55;transition:all .15s}.navigator-bubble{position:fixed;width:min(330px,90vw);background:#fffdf5;color:#20364a;border:1px solid #e8cf8a;border-radius:10px;padding:10px 12px;box-shadow:0 10px 40px #17344d55;pointer-events:auto}.navigator-bubble p{margin:6px 0}
 .forum-actions,.forum-search,.forum-course{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.forum-search input,.forum-course input{flex:1;min-width:180px}.forum-course{padding:6px 0;border-top:1px solid #eef3f8}
 @media (prefers-reduced-motion:reduce){.navigator-ring{transition:none}}
+#discovery-ask{text-align:left;display:grid;gap:3px;width:100%;overflow-wrap:anywhere;padding:10px;margin-top:6px;background:#fffdf5;border-color:#e8cf8a}#discovery-ask span{font-size:.83rem;color:#536d81}
