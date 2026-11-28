@@ -189,3 +189,9 @@ Module/symbols: `web/markdown.js` `mdParse`/`mdRender`/`mdMath` (KaTeX output ca
 - Measured (local, Linux, Playwright Chromium headless, `tools.coursemap_e2e`, synthetic snapshot): cell click to the course list shown 47 ms end to end (Playwright round trip included). Real Flow Map + Exam Atlas texts (298 courses): map drawn without visible delay; not measured separately.
 - Invariants: counts equal the courses the other filters keep; download/preview always use the repository path and blob; the folders never replace or delete a file not written by DesMou or changed since.
 - Proposals (not applied): if a build with thousands of cached files is slow, hash unchanged copies by size+mtime first; measure `cmBrowse` with 2000 synthetic courses before any change (the R57 list renderer measured 4–9 ms at 2000 courses in `settings_e2e`).
+
+## T007 slice 5 — OPT-036 comments on PDF pages (28/11/2026)
+- Modules: `web/annotations.js` (one read per PDF per session, cached in `annStore`; a redraw rebuilds only the comments panel and the pins of the shown page; summaries re-read after a save), `desmou/api/annotations.py` (one Library record per PDF), `CourseFolders.plan` (one list of all comment records per build).
+- Measured: none separately (no performance claim). `tools.annotations_e2e` exercises a two-comment PDF with the real renderer.
+- Invariants: the page raster pipeline (request, cancel, decode, OPT-030 cleanup) is unchanged; pins never block the page image except while placing a point; a stale writer gets 409.
+- Proposal (not applied): if a PDF gets hundreds of comments, render the list virtually and index pins by page.

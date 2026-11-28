@@ -33,10 +33,11 @@ const flush=()=>new Promise(resolve=>setImmediate(resolve));
     requests.at(-1).resolve(response(2));await flush();assert.equal(pa.dataset.pdfReady,'2:125');assert.equal(pb.dataset.pdfReady,'1:100');
     assert.equal(changes,2);pa.cleanup();pb.cleanup();assert.equal(live.size,0);assert.equal(revoked.length,3);assert.equal(cancellations.length,1);await flush();assert.equal(releasedBodies,1,'cancellation response body released');
     // OPT-030: the <img> leaves the panel on unmount, so a retained image cannot keep the panel alive.
-    const image=p=>p.children.find(x=>x.className==='pdf-viewport').children.find(x=>x.tag==='img');
+    const deep=(e,pred)=>pred(e)?e:(e.children||[]).filter(c=>c instanceof Element).map(c=>deep(c,pred)).find(Boolean); // T007 slice 5: viewport in .pdf-body, image in .ann-stage
+    const image=p=>deep(deep(p,x=>x.className==='pdf-viewport'),x=>x.tag==='img');
     assert.equal(image(pa).removed,true);assert.equal(image(pb).removed,true);
     // D064: moving the view to another window mid-decode rejects decode(); it is retried.
-    const viewportImage=p=>p.children.find(x=>x.className==='pdf-viewport').children.find(x=>x.tag==='img');
+    const viewportImage=p=>deep(deep(p,x=>x.className==='pdf-viewport'),x=>x.tag==='img');
     const statusOf=p=>p.children.find(x=>x.className==='pdf-status').textContent;
     const c=view('c'),pc=new Element('div');context.pdfPanel(pc,c);
     const moved=viewportImage(pc);let calls=0;moved.ownerDocument='main';

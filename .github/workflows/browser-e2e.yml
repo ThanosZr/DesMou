@@ -55,6 +55,8 @@ jobs:
         run: python -m tools.doctools_e2e
       - name: T007 slice 4 course map, exam file organization, course folders and ChatGPT handoff (D120-D124), offline
         run: python -m tools.coursemap_e2e
+      - name: T007 slice 5 comments on PDF pages (D127), real local renderer, offline
+        run: python -m tools.annotations_e2e
       - name: Authenticated raster cache acceptance
         run: python -m tools.raster_cache_e2e
       - name: Synthetic multidocument raster stress

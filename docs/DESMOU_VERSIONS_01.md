@@ -93,3 +93,6 @@ Software remains 0.5.0. Base 20201f3. Candidate: OPT-030 memory attribution per 
 
 ## T007 slice 4 candidate · 28/11/2026 (lab-desmou-0.8.0-studio)
 Software remains 0.5.0. Base 7ed39bd. Candidate: course map in the left panel and large map (D121), private organization of the exam files with drag and drop and a `git mv` proposal (D122), course folders on the disk (D123), ChatGPT handoff (D124), course ↔ Forum mapping with an (empty) reviewed default table and pasted lines (D126). See DESMOU_T007_SLICE_04.md; exact HEAD in the handoff; CI pending (D079).
+
+## T007 slice 5 candidate · 28/11/2026 (lab-desmou-0.8.0-studio)
+Software remains 0.5.0. Base 6468647. Candidate: comments on PDF pages with points, overview and course folder copies (D127). See DESMOU_T007_SLICE_05.md; exact HEAD in the handoff; CI pending (D079).

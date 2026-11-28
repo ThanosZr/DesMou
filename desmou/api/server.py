@@ -27,6 +27,7 @@ from desmou.api.inbox import MAX_FILE as MAX_IMPORT, Inbox
 from desmou.api.forum_window import ForumWindow
 from desmou.api import documents as documents_http
 from desmou.api import organize as organize_http
+from desmou.api import annotations as annotations_http
 from desmou.api import search as search_http
 from desmou.api import file_view
 from desmou.documents import Documents
@@ -49,6 +50,7 @@ ASSETS = {'/': ('index.html', 'text/html; charset=utf-8'), '/app.js': ('app.js',
           '/forum.js': ('forum.js', 'text/javascript; charset=utf-8'),
           '/coursemap.js': ('coursemap.js', 'text/javascript; charset=utf-8'), '/coursemap.css': ('coursemap.css', 'text/css; charset=utf-8'),
           '/organize.js': ('organize.js', 'text/javascript; charset=utf-8'), '/organize.css': ('organize.css', 'text/css; charset=utf-8'),
+          '/annotations.js': ('annotations.js', 'text/javascript; charset=utf-8'),
           '/navigator.js': ('navigator.js', 'text/javascript; charset=utf-8'),
           '/inbox.js': ('inbox.js', 'text/javascript; charset=utf-8'),
           '/markdown.js': ('markdown.js', 'text/javascript; charset=utf-8'),
@@ -112,6 +114,10 @@ class Server(ThreadingHTTPServer):
             workspace_root, self.organize, self.documents, self.inbox, lambda: read_catalogue(workspace_root),
             lambda: SyncService(workspace_root).cache)
         self.folders.revealer = lambda folder: self.inbox.revealer(folder)
+        # T007 slice 5 (D127): private comments on PDF pages, also copied into the course folders.
+        self.annotations_slot = threading.BoundedSemaphore(1)
+        self.annotations = annotations_http.AnnotationsAPI(workspace_root)
+        self.folders.annotations = self.annotations
         # T007 slice 2 (D105/D106): the local search index, in memory, built on first use.
         self.search_slot = threading.BoundedSemaphore(1)
         self._search = None
@@ -466,6 +472,8 @@ class Handler(BaseHTTPRequestHandler):
         if documents_http.handle(self, 'POST'):
             return
         if organize_http.handle(self, 'POST'):
+            return
+        if annotations_http.handle(self, 'POST'):
             return
         if self.path == '/api/search':
             return search_http.handle(self)

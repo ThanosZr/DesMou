@@ -38,6 +38,7 @@ README = """Αυτός ο φάκελος φτιάχτηκε από το DesMou (
   Θέματα/<έτος>/<περίοδος>/   τα θέματα του αποθετηρίου που έχεις κατεβάσει, με τα δικά σου ονόματα και θέσεις
   Λύσεις/<λύση>/               οι λύσεις σου (αρχεία και το τελευταίο PDF)
   Τα αρχεία μου/               αρχεία που επισύναψες στο μάθημα
+  Σχόλια/                      τα σχόλιά σου στα PDF, ανά σελίδα
   Σημειώσεις.md                οι σημειώσεις του planner για το μάθημα
   Repo.md                      τι έχει το αποθετήριο για το μάθημα
 
@@ -46,7 +47,7 @@ README = """Αυτός ο φάκελος φτιάχτηκε από το DesMou (
 ό,τι προσθέσεις ή αλλάξεις εδώ δεν σβήνεται και δεν αντικαθίσταται.
 
 This folder was made by DesMou ("Course folders"): one folder per course with your exam files,
-solutions, attached files, planner notes and what the repository has. They are copies; DesMou only
+solutions, attached files, comments on PDFs, planner notes and what the repository has. They are copies; DesMou only
 updates or removes files it wrote and that are unchanged, never files you added or edited.
 """
 
@@ -166,6 +167,11 @@ def repo_markdown(course, files, folders):
     return '\n'.join(lines) + '\n'
 
 
+def comments_markdown(value, course_title, path):
+    from desmou.api.annotations import markdown
+    return markdown(value, course_title, path)
+
+
 def _sha(data):
     return hashlib.sha256(data).hexdigest()
 
@@ -177,6 +183,7 @@ class CourseFolders:
         self.organize, self.documents, self.inbox = organize, documents, inbox
         self.read_catalogue, self.public_cache = catalogue_reader, public_cache
         self.revealer = None  # set by the server (the Inbox's opener); tests record calls
+        self.annotations = None  # set by the server (desmou.api.annotations): comments on PDFs (D127)
         self.lock = RLock()
 
     @property
@@ -202,10 +209,19 @@ class CourseFolders:
         docs = [d for d in self.documents.list()['documents'] if not d['missing']]
         attachments = self.inbox.attachments()['attachments']
         notes = [r.value for r in self.organize.library.list('note') if r.value['course_id'] and r.value['text'].strip()]
+        # D127: comments on PDFs, under the course of the PDF now (an exam file moved by the
+        # person goes with it), else the course recorded with the comments.
+        comments = []
+        for key, value in (self.annotations.records() if self.annotations is not None else []):
+            ref = value['ref']
+            course = files[ref['path']].get('course_id') if 'path' in ref and ref['path'] in files else value['course_id']
+            if course and value['notes']:
+                comments.append((course, value, files[ref['path']]['name'] if 'path' in ref and ref['path'] in files else value['name'], ref.get('path')))
         # Every course with something of its own on this computer: a cached exam file, a
         # document, an attached file or a note (not every course of the catalogue).
         with_content = ({cid for cid, rows in by_course.items() if any(a['cached'] for a in rows)}
-                        | {d['course_id'] for d in docs} | {a['course_id'] for a in attachments} | {n['course_id'] for n in notes})
+                        | {d['course_id'] for d in docs} | {a['course_id'] for a in attachments} | {n['course_id'] for n in notes}
+                        | {c[0] for c in comments})
         targets = [cid for cid in courses if (cid in wanted if wanted is not None else cid in with_content)]
         for cid in targets:
             course, top = courses[cid], folders[cid]
@@ -234,6 +250,10 @@ class CourseFolders:
             for a in (a for a in attachments if a['course_id'] == cid):
                 stored = self.inbox.store / a['sha256']
                 out['%s/Τα αρχεία μου/%s' % (top, unique(safe_name(a['name'], 120, 'αρχείο'), used_files))] = (lambda p=stored: p.read_bytes())
+            used_comments = set()
+            for _, value, name, repo_path in (c for c in comments if c[0] == cid):
+                file = unique(safe_name(os.path.splitext(name)[0], 100, 'σχόλια') + '.md', used_comments)
+                out['%s/Σχόλια/%s' % (top, file)] = (lambda v=value, c=course, p=repo_path: comments_markdown(v, c['title'], p).encode('utf-8'))
             texts = [n['text'] for n in notes if n['course_id'] == cid]
             if texts:
                 out[top + '/Σημειώσεις.md'] = (lambda c=course, t=texts: ('# Σημειώσεις · %s\n\n' % c['title'] + '\n\n---\n\n'.join(t) + '\n').encode('utf-8'))

@@ -65,7 +65,7 @@ function check(page) {
 check('index.html');
 check('viewhost.html');
 // The order that index.html uses must still include every application script.
-assert.deepEqual(scriptsOf('index.html'), ['/planner.js', '/docking.js', '/pdf-viewer.js', '/file-viewer.js', '/windows.js', '/sky.js', '/discovery.js', '/settings.js', '/forum.js', '/coursemap.js', '/organize.js', '/navigator.js', '/inbox.js', '/markdown.js', '/docs.js', '/doctools.js', '/app.js']);
+assert.deepEqual(scriptsOf('index.html'), ['/planner.js', '/docking.js', '/pdf-viewer.js', '/file-viewer.js', '/windows.js', '/sky.js', '/discovery.js', '/settings.js', '/forum.js', '/coursemap.js', '/organize.js', '/annotations.js', '/navigator.js', '/inbox.js', '/markdown.js', '/docs.js', '/doctools.js', '/app.js']);
 assert.deepEqual(scriptsOf('viewhost.html'), ['/viewhost.js']);
 // The removed child-realm protocol must not come back in any served script.
 for (const file of fs.readdirSync(WEB).filter((f) => f.endsWith('.js')))

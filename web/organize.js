@@ -378,6 +378,8 @@ function orgFileRow(a, c) {
   const info = node('div');
   info.className = 'org-info';
   info.append(name, meta);
+  const comments = typeof annBadge === 'function' ? annBadge(a.path) : '';
+  if (comments) { const b = node('span', comments); b.className = 'org-comments'; info.append(b); } // D127
   if (a.org?.changed.length) {
     const badges = node('span');
     badges.className = 'org-badges';
@@ -559,6 +561,7 @@ function orgDraw(panel) {
     out.push(row);
   }
   if (items.length) out.push(button(ow('resetAll'), () => { if (confirm(ow('confirmAll'))) orgSave(() => []); }));
+  if (typeof annOverview === 'function') out.push(...annOverview()); // D127: comments on PDFs
   out.push(node('h3', ow('proposalH')), node('p', ow('proposalP')));
   const text = orgProposalText(items, data || {});
   const pre = node('pre', text);
