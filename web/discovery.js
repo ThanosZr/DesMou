@@ -90,6 +90,9 @@ function discoveryRender(){
         const route=Discovery.resolve(data,row);if(!route){discoveryRender();return;}
         $('discovery-dialog').close();if(route.kind==='help'){workspaceOpen('help');$('guide-'+route.section)?.focus();}else if(route.kind==='document'){dockOpen('document',route.ref);}else{dockOpen('course',route.ref,route);if(route.artifact)dockQueryAll('[data-artifact]').find(e=>e.dataset.artifact===route.artifact)?.focus();}
     });b.className='discovery-result';b.dataset.kind=row.kind;b.append(node('strong',row.title),node('span',[row.detail,row.source,matches[row.match]].filter(Boolean).join(' · ')));sections.get(row.kind).append(b);}
+    // R53: the same words as a question to the local Navigator (iteration 10).
+    const q=$('discovery-query').value.trim();
+    if(q&&typeof navAsk==='function'){const ask=button('',()=>{$('discovery-dialog').close();navAsk(q);});ask.id='discovery-ask';ask.className='discovery-result';ask.dataset.kind='navigator';ask.append(node('strong',(el?'🧭 Ρώτα τον Navigator: «':'🧭 Ask the Navigator: “')+q.slice(0,120)+(el?'»':'”')),node('span',el?'Τοπικά, χωρίς αποστολή δεδομένων· προτείνει ενέργειες με «Κάνε το».':'Local, nothing is sent; proposes actions with “Do it”.'));target.append(ask);}
 }
 function helpPanel(panel){
     const el=lang==='el';panel.append(node('h2',tr('help')));

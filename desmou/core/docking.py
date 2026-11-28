@@ -19,7 +19,7 @@ AREAS = ('left', 'right', 'bottom')
 ID = re.compile(r'[A-Za-z0-9][A-Za-z0-9._:-]{0,127}')
 SHA = re.compile(r'[0-9a-f]{40}')
 SNAPSHOT = re.compile(r'[0-9a-f]{64}')
-KINDS = ('home', 'help', 'course', 'planner', 'document')
+KINDS = ('home', 'help', 'course', 'planner', 'document', 'navigator', 'forum')  # navigator/forum: iteration 10 (R53, R54)
 
 
 def require(condition):

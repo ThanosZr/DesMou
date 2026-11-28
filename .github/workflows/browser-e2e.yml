@@ -47,6 +47,8 @@ jobs:
         run: python -m tools.browser_e2e
       - name: Private settings (R57 course list, R-18 crash-safe drafts, R58 route) across a restart
         run: python -m tools.settings_e2e
+      - name: Local Navigator (R53) and Forum links (R54), proposals only, offline
+        run: python -m tools.navigator_e2e
       - name: Authenticated raster cache acceptance
         run: python -m tools.raster_cache_e2e
       - name: Synthetic multidocument raster stress

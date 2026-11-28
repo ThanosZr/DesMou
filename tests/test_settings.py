@@ -50,6 +50,10 @@ class SettingsContract(unittest.TestCase):
             validate(changed(contribution__route='relay', contribution__relay_url=url))
         for name in ('CC-BY-SA-4.0', 'CC-BY-4.0', 'CC0-1.0'):
             validate(changed(contribution__license=name))
+        forum = changed(forum__url='https://forum.example.org', forum__search='https://forum.example.org/search.php?keywords={q}&sr=topics',
+                        forum__courses={'ntua-ece:course:3008': 'https://forum.example.org/viewtopic.php?t=12#p3'})
+        validate(forum)
+        validate(changed(forum__url='https://forum.example.org:8443/ece/'))
 
     def test_invalid_values_are_rejected(self):
         bad = [changed(course_list__group='alphabet'), changed(course_list__year_basis='calendar'),
@@ -63,6 +67,18 @@ class SettingsContract(unittest.TestCase):
                     'https://relay.example.org/#x', 'https://localhost', 'https://relay.example.org:0',
                     'https://relay.example.org:99999', 'javascript:alert(1)', 'https://' + 'a' * 300 + '.org'):
             bad.append(changed(contribution__relay_url=url))
+        f = 'https://forum.example.org'
+        for value in (dict(forum__url='http://forum.example.org'), dict(forum__url='https://user' + AT + 'forum.example.org'),
+                      dict(forum__url='https://forum.example.org:443'), dict(forum__url='https://forum.example.org/a b'),
+                      dict(forum__search='https://forum.example.org/s?q={q}'),  # search without the Forum address
+                      dict(forum__url=f, forum__search='https://forum.example.org/s?q=x'),  # no {q}
+                      dict(forum__url=f, forum__search='https://forum.example.org/s?q={q}&r={q}'),
+                      dict(forum__url=f, forum__search='https://other.example.org/s?q={q}'),  # another host
+                      dict(forum__url=f, forum__courses={'ntua-ece:course:1': 'https://other.example.org/t/1'}),
+                      dict(forum__url=f, forum__courses={'bad id': f + '/t/1'}),
+                      dict(forum__courses={'ntua-ece:course:1': f + '/t/1'}),  # links without the Forum address
+                      dict(forum__url=f, forum__courses={'c%d' % i: f + '/t/%d' % i for i in range(501)})):
+            bad.append(changed(**value))
         extra = default_settings(); extra['course_list']['sort'] = 'title'; bad.append(extra)
         missing = default_settings(); del missing['contribution']; bad.append(missing)
         newer = default_settings(); newer['schema_version'] = 2; bad.append(newer)
@@ -118,6 +134,20 @@ class SettingsService(unittest.TestCase):
         self.assertEqual(args[-1], NATIVE_OMNIBOX)
         self.assertEqual(command('chrome', 'http://127.0.0.1:1/', Path('p')), command('chrome', 'http://127.0.0.1:1/', Path('p'), ()))
         self.assertNotIn(NATIVE_OMNIBOX, command('chrome', 'http://127.0.0.1:1/', Path('p')))
+
+
+class NewViewKinds(unittest.TestCase):
+    def test_navigator_and_forum_views_are_valid_layout_views(self):
+        from desmou.core.docking import default_layout, validate as validate_layout
+        layout = default_layout()
+        for i, kind in enumerate(('navigator', 'forum')):
+            layout['views'].append({'id': kind + '-1', 'kind': kind, 'ref': None, 'visible': True, 'year': '', 'period': '', 'page': 1, 'zoom': 100})
+            layout['groups'][i]['tabs'].append(kind + '-1')
+            layout['groups'][i]['active'] = layout['groups'][i]['active'] or kind + '-1'
+        validate_layout(layout)
+        layout['views'][-1]['ref'] = 'ntua-ece:course:1'  # only course and document views carry a reference
+        with self.assertRaises(ValueError):
+            validate_layout(layout)
 
 
 class DraftStorage(unittest.TestCase):
@@ -223,6 +253,26 @@ class SettingsHTTP(unittest.TestCase):
                     self.assertEqual(req(path)[:2], (200, 'private, max-age=86400, immutable'), path)
                 self.assertEqual(req('/')[1], 'no-store')
                 self.assertEqual(req('/api/settings', headers=auth)[1], 'no-store')
+                # Forum links (R54, links only): opened only on the configured Forum host.
+                opened = []
+                server.opener = opened.append
+                link = json.dumps({'url': 'https://forum.example.org/viewtopic.php?t=1'})
+                self.assertEqual(req('/api/open-external', 'POST', link, write)[0], 400)  # no Forum configured
+                current = json.loads(req('/api/settings', headers=auth)[2])
+                forum = dict(current['value'], forum={'url': 'https://forum.example.org', 'search': '', 'courses': {}})
+                self.assertEqual(req('/api/settings', 'POST', json.dumps({'expected': current['revision'], 'value': forum}), write)[0], 200)
+                self.assertEqual(req('/api/open-external', 'POST', link, {**auth, 'Content-Type': 'application/json'})[0], 403)  # no Origin
+                for other in ('https://evil.example.org/x', 'http://forum.example.org/x', 'https://forum.example.org.evil.example/x',
+                              'https://user' + AT + 'forum.example.org/x', 'file:///etc/passwd', 'javascript:alert(1)'):
+                    self.assertEqual(req('/api/open-external', 'POST', json.dumps({'url': other}), write)[0], 400, other)
+                self.assertEqual(req('/api/open-external', 'POST', json.dumps({'url': 'https://forum.example.org/x', 'new': 1}), write)[0], 400)
+                status, _, raw = req('/api/open-external', 'POST', link, write)
+                self.assertEqual((status, json.loads(raw)), (200, {'opened': True}))
+                for _ in range(50):
+                    if opened:
+                        break
+                    threading.Event().wait(0.02)
+                self.assertEqual(opened, ['https://forum.example.org/viewtopic.php?t=1'])
             finally:
                 server.shutdown()
                 thread.join()

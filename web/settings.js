@@ -4,12 +4,12 @@
 // R-18 crash-safe planner drafts, the PROPOSED D087/D081/D076 switches (defaults: current
 // behaviour) and the R58 contribution route. Only the authenticated local API is called;
 // nothing here sends data anywhere else.
-const SETTINGS_DEFAULTS={"schema_version":1,"course_list":{"group":"none","year_basis":"study","filter":"all","favorites":[]},"planner":{"crash_safe_drafts":true},"experimental":{"attach_render":"full","static_cache":false,"native_omnibox":false},"contribution":{"route":"maintainer","relay_url":"","license":"CC-BY-SA-4.0"}}; // = desmou.core.settings.DEFAULTS (tests/test_settings.py)
+const SETTINGS_DEFAULTS={"schema_version":1,"course_list":{"group":"none","year_basis":"study","filter":"all","favorites":[]},"planner":{"crash_safe_drafts":true},"experimental":{"attach_render":"full","static_cache":false,"native_omnibox":false},"contribution":{"route":"maintainer","relay_url":"","license":"CC-BY-SA-4.0"},"forum":{"url":"","search":"","courses":{}}}; // = desmou.core.settings.DEFAULTS (tests/test_settings.py)
 const SETTINGS_LICENSES=['CC-BY-SA-4.0','CC-BY-4.0','CC0-1.0'];
 const SETTINGS_RELAY=/^https:\/\/(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}(?::[0-9]{1,5})?(?:\/[A-Za-z0-9._~-]+)*\/?$/;
-const settingsWords={en:{open:'Settings',title:'Workspace settings',local:'Private · stored only on this device',courses:'Course list (R57)',group:'Grouping',g_none:'None',g_semester:'By semester',g_year:'By year',basis:'“Year” means',b_study:'Year of study (semesters 1–2 → year 1)',b_exam:'Academic year / exam year (as recorded by the source)',filter:'Show',f_all:'All courses',f_favorites:'Favourites only',f_material:'Courses with exams or files',favHint:'Mark a favourite with ☆ on the course page.',planner:'Planner (R-18)',drafts:'Keep unsaved planner changes after a crash or restart (this device only)',experimental:'Experimental (PROPOSED, without the Windows/macOS CI before/after)',attach:'Separate window attach (D087)',a_full:'Full render (current)',a_targeted:'Render only the new window',cache:'Cacheable static files (D081, next start)',omnibox:'Native omnibox popup in Chromium (D076, next start)',contribution:'Contribution (R58)',route:'Route of a reviewed package',r_maintainer:'Approved maintainer (R37)',r_relay:'Relay without a GitHub account (D088)',relay:'Relay address (https, after deployment)',license:'License you offer for submissions',contribHint:'Nothing is sent from here; the submit action comes with T006-D/T009, with a preview and consent.',save:'Save',defaults:'Defaults',close:'Close',saved:'Saved locally',conflict:'Settings changed elsewhere; reloaded. Review and save again.',error:'Settings could not be saved.',invalid:'The relay route needs an https address.',unsupported:'Stored settings are from a newer version; defaults shown.',favorite:'Favourite course',group_unknown:'Unknown',year_n:'Year {n}',semester_n:'Semester {n}',exam_year:'Latest exams {n}',recovered:'{n} unsaved planner change(s) recovered after a restart.',discard:'Discard recovered'},el:{open:'Ρυθμίσεις',title:'Ρυθμίσεις χώρου εργασίας',local:'Ιδιωτικό · αποθήκευση μόνο στη συσκευή',courses:'Λίστα μαθημάτων (R57)',group:'Ομαδοποίηση',g_none:'Καμία',g_semester:'Ανά εξάμηνο',g_year:'Ανά έτος',basis:'Το «έτος» σημαίνει',b_study:'Έτος σπουδών (εξάμηνα 1–2 → 1ο έτος)',b_exam:'Ακαδημαϊκό έτος / έτος εξέτασης (όπως το καταγράφει η πηγή)',filter:'Εμφάνιση',f_all:'Όλα τα μαθήματα',f_favorites:'Μόνο αγαπημένα',f_material:'Μαθήματα με εξετάσεις ή αρχεία',favHint:'Ορίστε αγαπημένο με το ☆ στη σελίδα του μαθήματος.',planner:'Planner (R-18)',drafts:'Διατήρηση μη αποθηκευμένων αλλαγών του planner μετά από κατάρρευση ή επανεκκίνηση (μόνο σε αυτή τη συσκευή)',experimental:'Πειραματικά (PROPOSED, χωρίς το CI before/after σε Windows/macOS)',attach:'Σύνδεση ξεχωριστού παραθύρου (D087)',a_full:'Πλήρης απόδοση (τρέχουσα)',a_targeted:'Απόδοση μόνο του νέου παραθύρου',cache:'Cacheable στατικά αρχεία (D081, από την επόμενη εκκίνηση)',omnibox:'Native omnibox popup του Chromium (D076, από την επόμενη εκκίνηση)',contribution:'Συνεισφορά (R58)',route:'Διαδρομή ελεγμένου πακέτου',r_maintainer:'Εγκεκριμένος maintainer (R37)',r_relay:'Relay χωρίς λογαριασμό GitHub (D088)',relay:'Διεύθυνση relay (https, μετά το deploy)',license:'Άδεια που προσφέρετε για τις υποβολές',contribHint:'Τίποτα δεν αποστέλλεται από εδώ· η υποβολή έρχεται με το T006-D/T009, με προεπισκόπηση και συναίνεση.',save:'Αποθήκευση',defaults:'Προεπιλογές',close:'Κλείσιμο',saved:'Αποθηκεύτηκε τοπικά',conflict:'Οι ρυθμίσεις άλλαξαν αλλού· επαναφορτώθηκαν. Ελέγξτε και αποθηκεύστε ξανά.',error:'Οι ρυθμίσεις δεν αποθηκεύτηκαν.',invalid:'Η διαδρομή relay χρειάζεται διεύθυνση https.',unsupported:'Οι αποθηκευμένες ρυθμίσεις είναι νεότερης έκδοσης· εμφανίζονται οι προεπιλογές.',favorite:'Αγαπημένο μάθημα',group_unknown:'Άγνωστο',year_n:'{n}ο έτος',semester_n:'{n}ο εξάμηνο',exam_year:'Τελευταία εξέταση {n}',recovered:'Ανακτήθηκαν {n} μη αποθηκευμένες αλλαγές του planner μετά από επανεκκίνηση.',discard:'Απόρριψη ανακτημένων'}};
+const settingsWords={en:{open:'Settings',title:'Workspace settings',local:'Private · stored only on this device',courses:'Course list (R57)',group:'Grouping',g_none:'None',g_semester:'By semester',g_year:'By year',basis:'“Year” means',b_study:'Year of study (semesters 1–2 → year 1)',b_exam:'Academic year / exam year (as recorded by the source)',filter:'Show',f_all:'All courses',f_favorites:'Favourites only',f_material:'Courses with exams or files',favHint:'Mark a favourite with ☆ on the course page.',planner:'Planner (R-18)',drafts:'Keep unsaved planner changes after a crash or restart (this device only)',experimental:'Experimental (PROPOSED, without the Windows/macOS CI before/after)',attach:'Separate window attach (D087)',a_full:'Full render (current)',a_targeted:'Render only the new window',cache:'Cacheable static files (D081, next start)',omnibox:'Native omnibox popup in Chromium (D076, next start)',contribution:'Contribution (R58)',route:'Route of a reviewed package',r_maintainer:'Approved maintainer (R37)',r_relay:'Relay without a GitHub account (D088)',relay:'Relay address (https, after deployment)',license:'License you offer for submissions',contribHint:'Nothing is sent from here; the submit action comes with T006-D/T009, with a preview and consent.',forum:'Forum (links only)',forumUrl:'Forum address (https)',forumSearch:'Search address with {q} for the words (optional, same host)',forumHint:'DesMou does not read, index or post to the Forum; links open in your browser. Course discussion links are set in the Forum view.',forumInvalid:'The Forum address must be https without credentials; the search address must contain {q} once and be on the same host.',forumDropped:'Saved; {n} course link(s) on another host were removed.',save:'Save',defaults:'Defaults',close:'Close',saved:'Saved locally',conflict:'Settings changed elsewhere; reloaded. Review and save again.',error:'Settings could not be saved.',invalid:'The relay route needs an https address.',unsupported:'Stored settings are from a newer version; defaults shown.',favorite:'Favourite course',group_unknown:'Unknown',year_n:'Year {n}',semester_n:'Semester {n}',exam_year:'Latest exams {n}',recovered:'{n} unsaved planner change(s) recovered after a restart.',discard:'Discard recovered'},el:{open:'Ρυθμίσεις',title:'Ρυθμίσεις χώρου εργασίας',local:'Ιδιωτικό · αποθήκευση μόνο στη συσκευή',courses:'Λίστα μαθημάτων (R57)',group:'Ομαδοποίηση',g_none:'Καμία',g_semester:'Ανά εξάμηνο',g_year:'Ανά έτος',basis:'Το «έτος» σημαίνει',b_study:'Έτος σπουδών (εξάμηνα 1–2 → 1ο έτος)',b_exam:'Ακαδημαϊκό έτος / έτος εξέτασης (όπως το καταγράφει η πηγή)',filter:'Εμφάνιση',f_all:'Όλα τα μαθήματα',f_favorites:'Μόνο αγαπημένα',f_material:'Μαθήματα με εξετάσεις ή αρχεία',favHint:'Ορίστε αγαπημένο με το ☆ στη σελίδα του μαθήματος.',planner:'Planner (R-18)',drafts:'Διατήρηση μη αποθηκευμένων αλλαγών του planner μετά από κατάρρευση ή επανεκκίνηση (μόνο σε αυτή τη συσκευή)',experimental:'Πειραματικά (PROPOSED, χωρίς το CI before/after σε Windows/macOS)',attach:'Σύνδεση ξεχωριστού παραθύρου (D087)',a_full:'Πλήρης απόδοση (τρέχουσα)',a_targeted:'Απόδοση μόνο του νέου παραθύρου',cache:'Cacheable στατικά αρχεία (D081, από την επόμενη εκκίνηση)',omnibox:'Native omnibox popup του Chromium (D076, από την επόμενη εκκίνηση)',contribution:'Συνεισφορά (R58)',route:'Διαδρομή ελεγμένου πακέτου',r_maintainer:'Εγκεκριμένος maintainer (R37)',r_relay:'Relay χωρίς λογαριασμό GitHub (D088)',relay:'Διεύθυνση relay (https, μετά το deploy)',license:'Άδεια που προσφέρετε για τις υποβολές',contribHint:'Τίποτα δεν αποστέλλεται από εδώ· η υποβολή έρχεται με το T006-D/T009, με προεπισκόπηση και συναίνεση.',forum:'Forum (μόνο σύνδεσμοι)',forumUrl:'Διεύθυνση Forum (https)',forumSearch:'Διεύθυνση αναζήτησης με {q} για τις λέξεις (προαιρετικά, ίδιο host)',forumHint:'Το DesMou δεν διαβάζει, δεν ευρετηριάζει και δεν δημοσιεύει στο Forum· οι σύνδεσμοι ανοίγουν στον browser σου. Οι σύνδεσμοι συζήτησης ανά μάθημα ορίζονται στο view Forum.',forumInvalid:'Η διεύθυνση Forum πρέπει να είναι https χωρίς διαπιστευτήρια· η διεύθυνση αναζήτησης πρέπει να έχει μία φορά το {q} και να είναι στο ίδιο host.',forumDropped:'Αποθηκεύτηκε· αφαιρέθηκαν {n} σύνδεσμοι μαθημάτων άλλου host.',save:'Αποθήκευση',defaults:'Προεπιλογές',close:'Κλείσιμο',saved:'Αποθηκεύτηκε τοπικά',conflict:'Οι ρυθμίσεις άλλαξαν αλλού· επαναφορτώθηκαν. Ελέγξτε και αποθηκεύστε ξανά.',error:'Οι ρυθμίσεις δεν αποθηκεύτηκαν.',invalid:'Η διαδρομή relay χρειάζεται διεύθυνση https.',unsupported:'Οι αποθηκευμένες ρυθμίσεις είναι νεότερης έκδοσης· εμφανίζονται οι προεπιλογές.',favorite:'Αγαπημένο μάθημα',group_unknown:'Άγνωστο',year_n:'{n}ο έτος',semester_n:'{n}ο εξάμηνο',exam_year:'Τελευταία εξέταση {n}',recovered:'Ανακτήθηκαν {n} μη αποθηκευμένες αλλαγές του planner μετά από επανεκκίνηση.',discard:'Απόρριψη ανακτημένων'}};
 const sw=(k,n)=>{const s=(settingsWords[typeof lang==='string'&&lang==='el'?'el':'en'][k])||k;return n===undefined?s:s.replace('{n}',String(n));};
-let settingsValue=JSON.parse(JSON.stringify(SETTINGS_DEFAULTS)),settingsRevision=null,settingsStatus='default',settingsLoaded=false,settingsBusy=false,settingsMessage='';
+const settingsDroppedOf=new WeakMap();let settingsMessageN=0,settingsValue=JSON.parse(JSON.stringify(SETTINGS_DEFAULTS)),settingsRevision=null,settingsStatus='default',settingsLoaded=false,settingsBusy=false,settingsMessage='';
 
 // ---------------------------------------------------------------- R57 course list (pure)
 const settingsCourseIndexes=new WeakMap();
@@ -68,22 +68,32 @@ function settingsFavoriteButton(id){
 }
 function settingsFavoriteDraw(b,on){b.textContent=on?'★':'☆';b.setAttribute('aria-pressed',String(on));b.setAttribute('aria-label',sw('favorite'));b.title=sw('favorite');}
 async function settingsToggleFavorite(id,b){
-    if(settingsBusy||!settingsLoaded)return;
+    if(settingsBusy||!settingsLoaded)return false;
     const next=settingsCopy(),list=next.course_list.favorites,on=!list.includes(id);
-    if(on){if(list.length>=1000)return;list.push(id);}else list.splice(list.indexOf(id),1);
+    if(on){if(list.length>=1000)return false;list.push(id);}else list.splice(list.indexOf(id),1);
     if(b)settingsFavoriteDraw(b,on);
     const ok=await settingsSave(next);
     if(!ok&&b)settingsFavoriteDraw(b,settingsIsFavorite(id));
-    document.querySelectorAll?.('[data-favorite-course]').forEach(x=>{if(x!==b&&x.dataset.favoriteCourse===id)settingsFavoriteDraw(x,settingsIsFavorite(id));});
+    for(const doc of (typeof windowsDocs==='function'?windowsDocs():[document]))doc.querySelectorAll?.('[data-favorite-course]').forEach(x=>{if(x!==b&&x.dataset.favoriteCourse===id)settingsFavoriteDraw(x,settingsIsFavorite(id));});
+    return ok;
 }
 
 // ---------------------------------------------------------------- load / save
 function settingsCopy(){return JSON.parse(JSON.stringify(settingsValue));}
-function settingsValid(v){return !(v.contribution.route==='relay'&&!SETTINGS_RELAY.test(v.contribution.relay_url))&&(v.contribution.relay_url===''||SETTINGS_RELAY.test(v.contribution.relay_url));}
+function settingsValid(v){
+    if((v.contribution.route==='relay'&&!SETTINGS_RELAY.test(v.contribution.relay_url))||!(v.contribution.relay_url===''||SETTINGS_RELAY.test(v.contribution.relay_url)))return false;
+    const f=v.forum,host=f.url?forumHost(f.url):null;
+    if(f.url&&!host)return false;
+    if(f.search&&!(host&&f.search.split('{q}').length===2&&forumHost(f.search.replace('{q}','q'))===host))return false;
+    return Object.values(f.courses).every(x=>host&&forumHost(x)===host);
+}
+function settingsInvalidKey(v){return v.forum.url&&!settingsValidForum(v)?'forumInvalid':'invalid';}
+function settingsValidForum(v){const f=v.forum,host=forumHost(f.url);return !!host&&(!f.search||(f.search.split('{q}').length===2&&forumHost(f.search.replace('{q}','q'))===host));}
 function settingsApply(previous){
     if(typeof browse==='function'&&$('courses'))browse();
     if(previous&&previous.planner.crash_safe_drafts&&!settingsValue.planner.crash_safe_drafts)plannerDraftsClear();
     plannerDraftsSchedule();
+    if(typeof forumDrawAll==='function')forumDrawAll();
 }
 async function settingsLoad(){
     try{const r=await api('/api/settings');const previous=settingsValue;settingsValue=r.value;settingsRevision=r.revision;settingsStatus=r.status;settingsLoaded=true;settingsApply(previous);}
@@ -92,11 +102,11 @@ async function settingsLoad(){
 }
 async function settingsSave(next){
     if(settingsBusy)return false;
-    if(!settingsValid(next)){settingsMessage='invalid';settingsStatusDraw();return false;}
+    if(!settingsValid(next)){settingsMessage=settingsInvalidKey(next);settingsStatusDraw();return false;}
     settingsBusy=true;settingsMessage='';settingsStatusDraw();
     try{
         const r=await api('/api/settings',{expected:settingsRevision,value:next});
-        const previous=settingsValue;settingsValue=next;settingsRevision=r.revision;settingsStatus='saved';settingsMessage='saved';settingsApply(previous);return true;
+        const previous=settingsValue;settingsValue=next;settingsRevision=r.revision;settingsStatus='saved';settingsMessageN=settingsDroppedOf.get(next)||0;settingsMessage=settingsMessageN?'forumDropped':'saved';settingsApply(previous);return true;
     }catch(e){
         settingsMessage=e.status===409?'conflict':e.status===400?'invalid':'error';
         if(e.status===409){settingsBusy=false;await settingsLoad();settingsMessage='conflict';}
@@ -114,13 +124,15 @@ function settingsBoot(){
     const choice=(id)=>{const label=node('label'),s=node('select');s.id=id;label.htmlFor=id;label.id=id+'-label';return [label,s];};
     const check=(id)=>{const label=node('label'),c=node('input');c.type='checkbox';c.id=id;label.prepend(c);label.append(node('span'));label.id=id+'-label';return label;};
     const hint=id=>{const p=node('p');p.id=id;p.className='settings-hint';return p;};
+    const text=(id,type,placeholder)=>{const label=node('label'),i=node('input');i.id=id;i.type=type;i.maxLength=500;i.placeholder=placeholder;i.autocomplete='off';i.spellcheck=false;label.htmlFor=id;label.id=id+'-label';return [label,i];};
     const relay=node('input');relay.id='settings-relay';relay.type='url';relay.maxLength=300;relay.placeholder='https://desmou-submit.example.workers.dev';relay.autocomplete='off';relay.spellcheck=false;
     const relayLabel=node('label');relayLabel.htmlFor='settings-relay';relayLabel.id='settings-relay-label';
     form.append(heading,local,
         fieldset('settings-courses',...choice('settings-group'),...choice('settings-basis'),...choice('settings-filter'),hint('settings-fav-hint')),
         fieldset('settings-planner',check('settings-drafts')),
         fieldset('settings-experimental',...choice('settings-attach'),check('settings-cache'),check('settings-omnibox')),
-        fieldset('settings-contribution',...choice('settings-route'),relayLabel,relay,...choice('settings-license'),hint('settings-contrib-hint')));
+        fieldset('settings-contribution',...choice('settings-route'),relayLabel,relay,...choice('settings-license'),hint('settings-contrib-hint')),
+        fieldset('settings-forum',...text('settings-forum-url','url','https://forum.example.org'),...text('settings-forum-search','url','https://forum.example.org/search?q={q}'),hint('settings-forum-hint')));
     const status=node('p');status.id='settings-status';status.setAttribute('role','status');
     const actions=node('div');actions.className='settings-actions';
     const save=button('',e=>{e.preventDefault();settingsSave(settingsRead());});save.id='settings-save';
@@ -136,10 +148,10 @@ function settingsLabels(){
     if(!$('settings-dialog'))return;
     $('settings-open').textContent='⚙ '+sw('open');
     $('settings-title').textContent=sw('title');$('settings-local').textContent=sw('local');
-    for(const [id,key] of [['settings-courses','courses'],['settings-planner','planner'],['settings-experimental','experimental'],['settings-contribution','contribution']])$(id).querySelector('legend').textContent=sw(key);
+    for(const [id,key] of [['settings-courses','courses'],['settings-planner','planner'],['settings-experimental','experimental'],['settings-contribution','contribution'],['settings-forum','forum']])$(id).querySelector('legend').textContent=sw(key);
     for(const [id,key] of [['settings-group','group'],['settings-basis','basis'],['settings-filter','filter'],['settings-attach','attach'],['settings-route','route'],['settings-license','license']])$(id+'-label').textContent=sw(key);
     for(const [id,key] of [['settings-drafts','drafts'],['settings-cache','cache'],['settings-omnibox','omnibox']])$(id+'-label').querySelector('span').textContent=' '+sw(key);
-    $('settings-relay-label').textContent=sw('relay');$('settings-fav-hint').textContent=sw('favHint');$('settings-contrib-hint').textContent=sw('contribHint');
+    $('settings-relay-label').textContent=sw('relay');$('settings-forum-url-label').textContent=sw('forumUrl');$('settings-forum-search-label').textContent=sw('forumSearch');$('settings-forum-hint').textContent=sw('forumHint');$('settings-fav-hint').textContent=sw('favHint');$('settings-contrib-hint').textContent=sw('contribHint');
     $('settings-save').textContent=sw('save');$('settings-defaults').textContent=sw('defaults');$('settings-close').textContent=sw('close');
     settingsFill($('settings-dialog').open?settingsRead():settingsValue);
     settingsStatusDraw();
@@ -155,6 +167,7 @@ function settingsFill(v=settingsValue){
     settingsOptions('settings-route',[['maintainer',sw('r_maintainer')],['relay',sw('r_relay')]],v.contribution.route);
     $('settings-relay').value=v.contribution.relay_url;
     settingsOptions('settings-license',SETTINGS_LICENSES.map(x=>[x,x]),v.contribution.license);
+    $('settings-forum-url').value=v.forum.url;$('settings-forum-search').value=v.forum.search;
     settingsRelayState();
 }
 function settingsRelayState(){const on=$('settings-route')?.value==='relay';$('settings-relay').required=on;}
@@ -164,9 +177,14 @@ function settingsRead(){
     v.planner.crash_safe_drafts=$('settings-drafts').checked;
     v.experimental.attach_render=$('settings-attach').value;v.experimental.static_cache=$('settings-cache').checked;v.experimental.native_omnibox=$('settings-omnibox').checked;
     v.contribution.route=$('settings-route').value;v.contribution.relay_url=$('settings-relay').value.trim();v.contribution.license=$('settings-license').value;
+    v.forum.url=$('settings-forum-url').value.trim();v.forum.search=$('settings-forum-search').value.trim();
+    // Course links on another host than the (new) Forum address are dropped, and said so.
+    const host=forumHost(v.forum.url);let dropped=0;
+    for(const [id,link] of Object.entries(v.forum.courses))if(!host||forumHost(link)!==host){delete v.forum.courses[id];dropped++;}
+    settingsDroppedOf.set(v,dropped);
     return v;
 }
-function settingsStatusDraw(){const s=$('settings-status');if(s)s.textContent=settingsMessage?sw(settingsMessage):settingsStatus==='unsupported'?sw('unsupported'):'';}
+function settingsStatusDraw(){const s=$('settings-status');if(s)s.textContent=settingsMessage?sw(settingsMessage,settingsMessageN):settingsStatus==='unsupported'?sw('unsupported'):'';}
 function settingsOpen(){const d=$('settings-dialog');if(!d)return;settingsMessage='';settingsFill();settingsStatusDraw();if(!d.open)d.showModal();$('settings-group').focus();}
 
 // ---------------------------------------------------------------- R-18 crash-safe drafts

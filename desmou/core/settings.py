@@ -15,9 +15,14 @@ implementation:
 - ``contribution`` (R58): the route a reviewed package would take (an approved maintainer,
   R37, or the relay of D088 at a user-configured https address) and the license the
   contributor offers. Nothing is sent from these settings; the submit action is T006-D/T009.
+- ``forum`` (R11/R43/R54, USER choice of iteration 10: links per course, no reading): the
+  Forum address, an optional search address with ``{q}`` and course -> discussion links, all
+  on the Forum's host. DesMou never reads, indexes or posts to the Forum; a click opens the
+  link in the system browser, where the user's own Forum sign-in is.
 """
 import copy
 import re
+from urllib.parse import urlsplit
 
 CURRENT_ID = 'current'
 SCHEMA_VERSION = 1
@@ -28,6 +33,8 @@ ATTACH_RENDER = ('full', 'targeted')
 ROUTES = ('maintainer', 'relay')
 LICENSES = ('CC-BY-SA-4.0', 'CC-BY-4.0', 'CC0-1.0')
 MAX_FAVORITES = 1000
+MAX_FORUM_LINKS = 500
+HOST = re.compile(r'(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}')
 ID = re.compile(r'[A-Za-z0-9][A-Za-z0-9._:-]{0,127}')
 # An https origin with an optional path; no credentials, port only if explicit, no query or
 # fragment. Only stored: the relay is called by the Python backend at T006-D/T009, never here.
@@ -39,6 +46,7 @@ DEFAULTS = {
     'planner': {'crash_safe_drafts': True},
     'experimental': {'attach_render': 'full', 'static_cache': False, 'native_omnibox': False},
     'contribution': {'route': 'maintainer', 'relay_url': '', 'license': 'CC-BY-SA-4.0'},
+    'forum': {'url': '', 'search': '', 'courses': {}},
 }
 
 
@@ -57,7 +65,7 @@ def default_settings():
 
 def validate(value):
     """Return `value` if it is a complete, valid v1 settings object, else raise ValueError."""
-    fields(value, 'schema_version course_list planner experimental contribution')
+    fields(value, 'schema_version course_list planner experimental contribution forum')
     require(type(value['schema_version']) is int and value['schema_version'] == SCHEMA_VERSION)
     c = value['course_list']
     fields(c, 'group year_basis filter favorites')
@@ -76,7 +84,35 @@ def validate(value):
     url = r['relay_url']
     require(url == '' or (RELAY_URL.fullmatch(url) is not None and _port_ok(url)))
     require(r['route'] != 'relay' or url != '')  # the relay route needs the deployed address
+    f = value['forum']
+    fields(f, 'url search courses')
+    host = forum_host(f['url']) if f['url'] != '' else None
+    require(f['url'] == '' or host is not None)
+    require(f['search'] == '' or (host is not None and type(f['search']) is str and f['search'].count('{q}') == 1
+                                  and forum_host(f['search'].replace('{q}', 'q')) == host))
+    links = f['courses']
+    require(type(links) is dict and len(links) <= MAX_FORUM_LINKS and (not links or host is not None))
+    for course, link in links.items():
+        require(ID.fullmatch(course) is not None and forum_host(link) == host)
     return value
+
+
+def forum_host(url):
+    """Host of an https link without credentials, or None. Query and fragment are allowed
+    (Forum topics are often `viewtopic.php?t=…#p…`); whitespace and control characters not."""
+    if type(url) is not str or not 8 < len(url) <= 500 or any(c.isspace() or ord(c) < 32 or ord(c) == 127 for c in url):
+        return None
+    try:
+        parts = urlsplit(url)
+        port = parts.port
+    except ValueError:
+        return None
+    host = parts.hostname or ''
+    if parts.scheme != 'https' or '@' in parts.netloc or not HOST.fullmatch(host) or (port is not None and not 1 <= port <= 65535) or port == 443:
+        return None
+    if parts.netloc.lower() != host + ('' if port is None else ':%d' % port):
+        return None  # IDN, brackets or other host forms are refused rather than normalised
+    return parts.netloc.lower()
 
 
 def _port_ok(url):

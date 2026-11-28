@@ -10,7 +10,7 @@ const context=vm.createContext({open:nativeOpen,location:{hash:'#synthetic:el',p
   console,crypto:globalThis.crypto,performance,setTimeout,clearTimeout,
   screen:{availLeft:0,availTop:0,availWidth:1920,availHeight:1080},screenX:10,screenY:10,outerWidth:1200,outerHeight:900,innerWidth:1200,innerHeight:844});
 context.window=context;
-for(const file of ['docking.js','windows.js','settings.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../web',file),'utf8'),context);
+for(const file of ['docking.js','windows.js','settings.js','forum.js','navigator.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../web',file),'utf8'),context);
 vm.runInContext(source.slice(0,source.indexOf("document.addEventListener('keydown'")),context);
 const run=code=>vm.runInContext(code,context);
 let checks=0;const plain=v=>v===undefined?v:JSON.parse(JSON.stringify(v));const eq=(a,b,m)=>{assert.deepEqual(typeof a==="function"?a:plain(a),typeof b==="function"?b:plain(b),m);checks++;};

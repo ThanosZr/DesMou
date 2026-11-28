@@ -6,6 +6,7 @@ import secrets
 import sqlite3
 import threading
 import time
+import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -15,6 +16,7 @@ from desmou.api.workspace import read_catalogue
 from desmou.api.planner import PlannerAPI
 from desmou.api.layout import LayoutAPI
 from desmou.api.settings import DraftStore, SettingsAPI
+from desmou.core.settings import forum_host
 from desmou.api.pdf_http import cancel_pdf, serve_pdf
 from desmou.api.pdf_requests import PDFRequests
 from desmou.api.pdf_raster_cache import RasterCache
@@ -34,6 +36,8 @@ ASSETS = {'/': ('index.html', 'text/html; charset=utf-8'), '/app.js': ('app.js',
           '/windows.js': ('windows.js', 'text/javascript; charset=utf-8'),
           '/discovery.js': ('discovery.js', 'text/javascript; charset=utf-8'),
           '/settings.js': ('settings.js', 'text/javascript; charset=utf-8'),
+          '/forum.js': ('forum.js', 'text/javascript; charset=utf-8'),
+          '/navigator.js': ('navigator.js', 'text/javascript; charset=utf-8'),
           '/sky.js': ('sky.js', 'text/javascript; charset=utf-8'), '/sky.css': ('sky.css', 'text/css; charset=utf-8'),
           '/pdf-viewer.js': ('pdf_viewer.js', 'text/javascript; charset=utf-8'),
           '/pdf-viewer.css': ('pdf_viewer.css', 'text/css; charset=utf-8'),
@@ -67,6 +71,8 @@ class Server(ThreadingHTTPServer):
         self.drafts = DraftStore(workspace_root)
         # D081 (PROPOSED, opt-in setting read at launch): static sub-resources cacheable.
         self.static_cache = False
+        # Forum links (R54, links only) open in the system browser; tests replace this.
+        self.opener = lambda url: webbrowser.open(url, new=2)
         self.pdf_slot = threading.BoundedSemaphore(2)
         self.pdf_requests = PDFRequests()
         self.pdf_rasters = RasterCache()
@@ -89,6 +95,16 @@ class Server(ThreadingHTTPServer):
         super().__init__(('127.0.0.1', 0), Handler)
         self.host = f'127.0.0.1:{self.server_port}'
         self.origin = 'http://' + self.host
+
+    def open_external(self, url):
+        """Open a Forum link in the system browser, only on the configured Forum host (R54,
+        links only: nothing of the Forum is fetched by DesMou)."""
+        host = forum_host(url)
+        configured = self.settings.read()['value']['forum']['url']
+        if host is None or not configured or host != forum_host(configured):
+            raise ValueError('not a link of the configured Forum')
+        threading.Thread(target=self.opener, args=(url,), daemon=True).start()
+        return {'opened': True}
 
     def issue_launch_ticket(self, ttl=30):
         """One-time ticket for the URL of a launched window. The launcher issues one; a test
@@ -356,6 +372,17 @@ class Handler(BaseHTTPRequestHandler):
                     s.layout_slot.release()
             if self.path in ('/api/settings', '/api/planner-drafts'):
                 return self.settings_request(data)
+            if self.path == '/api/open-external':
+                if set(data) != {'url'} or type(data['url']) is not str:
+                    raise ValueError()
+                if not s.settings_slot.acquire(blocking=False):
+                    return self.deny(429)
+                try:
+                    return self.reply(200, s.open_external(data['url']))
+                except sqlite3.Error:
+                    return self.deny(503)
+                finally:
+                    s.settings_slot.release()
             if private_request:
                 if not s.planner_slot.acquire(blocking=False):
                     return self.deny(429)

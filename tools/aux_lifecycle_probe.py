@@ -12,6 +12,13 @@ Samples use the soak's settled snapshot (GC, critical pressure purge, per-role P
 --memory-infra, Chromium memory dumps) at the soak's sample points, and the report has the
 soak's `long_trend`, so the per-window slopes compare directly with a soak cell of the same
 window count. The test-only button is created over DevTools; nothing is added to the product.
+
+`--renders N` (iteration 10) also runs the workspace's full `render()` N times per cycle
+(the product cycle renders the main workspace about three times per window: detach, attach,
+return); with `--windows 0` no window is opened, so the cycle is the renders alone.
+`--hold-ms N` keeps each empty window open N ms with a bare section and an empty panel
+element in it (no DesMou docking code, no view, no head), the way a product window stays
+open during a cycle, before the probe closes it.
 """
 import argparse
 import json
@@ -32,12 +39,20 @@ BUTTON_JS = '''()=>{
     document.body.append(b);}'''
 
 
-def run(pw, server, refs, windows, views, cycles, memory_infra, arm='default'):
+HOLD_JS = '''(ms)=>{window.__probeHeld=0;
+    globalThis.desmouAuxReady=function(w){
+        try{const d=w.document,s=d.createElement("section"),p=d.createElement("div");s.className="dock-group dock-window";p.className="panel";s.append(p);d.getElementById("aux-root").replaceChildren(s);}catch{}
+        setTimeout(()=>{try{w.close()}catch{} window.__probeHeld++;},ms);};}'''
+
+
+def run(pw, server, refs, windows, views, cycles, memory_infra, arm='default', renders=0, hold_ms=0):
     s = Session(pw, server, 'headed', ARMS[arm], memory_infra)
     try:
         ids = open_views(s, refs, views, 'courses')
         s.poll(RENDERED_JS, None, 30, 'first view rendered')
         s.page.evaluate(BUTTON_JS)
+        if hold_ms:
+            s.page.evaluate(HOLD_JS, hold_ms)
         samples, cycle_ms = [settled_snapshot(s, ids, 'cycle 0')], []
         sample_at = sample_points(cycles)
         for n in range(1, cycles + 1):
@@ -45,7 +60,9 @@ def run(pw, server, refs, windows, views, cycles, memory_infra, arm='default'):
             for _ in range(windows):
                 s.page.bring_to_front()
                 s.page.locator('#probe-open').click()
-            deadline = time.monotonic() + 20
+            if renders:
+                s.page.evaluate('k=>{for(let i=0;i<k;i++)render()}', renders)
+            deadline = time.monotonic() + 20 + hold_ms / 1000
             while s.page.evaluate('()=>window.__probeOpened') < n * windows or len(s.context.pages) != 1:
                 if time.monotonic() > deadline:
                     raise Failure('cycle %d: empty windows not opened and closed (blocked %d)'
@@ -56,7 +73,8 @@ def run(pw, server, refs, windows, views, cycles, memory_infra, arm='default'):
                 samples.append(settled_snapshot(s, ids, 'cycle %d' % n))
         if s.errors or s.foreign:
             raise Failure('page errors %r / foreign requests %r' % (s.errors[:3], s.foreign[:3]))
-        return {'cell': '%dx%d' % (windows, views), 'arm': 'empty_windows', 'switch_arm': arm,
+        return {'cell': '%dx%d' % (windows, views), 'arm': 'empty_windows' if windows else 'renders_only', 'renders_per_cycle': renders, 'hold_ms': hold_ms,
+                'switch_arm': arm,
                 'arm_effective': arm_effective(arm, samples), 'cycles': cycles,
                 'browser_version': s.browser.version, 'windows_opened': s.page.evaluate('()=>window.__probeOpened'),
                 'blocked': s.page.evaluate('()=>window.__probeBlocked'), 'cycle_ms': distribution(cycle_ms),
@@ -67,19 +85,25 @@ def run(pw, server, refs, windows, views, cycles, memory_infra, arm='default'):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument('--windows', type=int, default=4, choices=(1, 2, 4))
+    parser.add_argument('--windows', type=int, default=4, choices=(0, 1, 2, 4))
     parser.add_argument('--views', type=int, default=8, choices=(1, 4, 8))
     parser.add_argument('--cycles', type=int, default=300)
     parser.add_argument('--memory-infra', action='store_true')
     parser.add_argument('--arm', choices=sorted(ARMS), default='default', help='test-only Chromium switches (tools.window_soak)')
+    parser.add_argument('--renders', type=int, default=0, help='full workspace render() calls per cycle (0-100)')
+    parser.add_argument('--hold-ms', type=int, default=0, help='keep each empty window open this long (0-5000 ms)')
     parser.add_argument('--out')
     args = parser.parse_args(argv)
     if not 1 <= args.cycles <= 1000:
         parser.error('cycles out of range')
+    if not 0 <= args.renders <= 100 or (args.windows == 0 and not args.renders):
+        parser.error('renders out of range (0-100; at least 1 without windows)')
+    if not 0 <= args.hold_ms <= 5000:
+        parser.error('hold-ms out of range')
     from playwright.sync_api import sync_playwright
     started = time.perf_counter()
     with offline_public_sources(), sync_playwright() as pw, fresh_server() as (server, refs):
-        cell = run(pw, server, refs, args.windows, args.views, args.cycles, args.memory_infra, args.arm)
+        cell = run(pw, server, refs, args.windows, args.views, args.cycles, args.memory_infra, args.arm, args.renders, args.hold_ms)
     cell['wall_s'] = round(time.perf_counter() - started, 1)
     effective = cell['arm_effective'] is not False  # an ignored arm is reported with its data, exit 1
     report = {'aux_lifecycle_probe': 'passed' if effective else 'failed: test-only arm had no effect on the process roles',

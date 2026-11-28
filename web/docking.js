@@ -212,7 +212,7 @@ function dockNormalize() {
   else if (dockFocus === null || !groups.some((g) => g.active === dockFocus)) dockFocus = groups.find((g) => g.active !== null).active;
 }
 function dockOpen(kind, ref = null, selection = null) {
-  let t = ["home", "planner", "help"].includes(kind) ? dockTabs().find((v) => v.kind === kind) : null;
+  let t = ["home", "planner", "help", "navigator", "forum"].includes(kind) ? dockTabs().find((v) => v.kind === kind) : null;
   if (t) {
     t.visible = true;
     dockGroupOf(t.id).active = t.id;
@@ -772,6 +772,8 @@ function dockMountContent(panel, t) {
   else if (t.kind === "help") helpPanel(panel);
   else if (t.kind === "planner") plannerPanel(panel, t);
   else if (t.kind === "document") dockDocument(panel, t);
+  else if (t.kind === "navigator") navigatorPanel(panel, t);
+  else if (t.kind === "forum") forumPanel(panel, t);
   else coursePanel(panel, t);
 }
 function dockUnmount(id) {

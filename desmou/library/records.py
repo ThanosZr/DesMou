@@ -18,7 +18,7 @@ FIELDS = {
     'layout': 'schema_version name views active_view',
     'preferences': 'schema_version language theme reduced_motion ambient_motion recommendations_enabled use_ratings',
     'reminder': 'observation_id enabled offsets_minutes',
-    'settings': 'schema_version course_list planner experimental contribution',  # desmou.core.settings
+    'settings': 'schema_version course_list planner experimental contribution forum',  # desmou.core.settings
 }
 
 

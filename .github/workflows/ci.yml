@@ -40,8 +40,11 @@ jobs:
           node --check web/viewhost.js
           node --check web/settings.js
           node --check web/planner.js
+          node --check web/forum.js
+          node --check web/navigator.js
           node tests/test_discovery_js.js
           node tests/test_settings_js.js
+          node tests/test_navigator_js.js
           node tests/test_pdf_js.js
           node tests/test_web_globals_js.js
       - name: Portable contract parity fixtures
