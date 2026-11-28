@@ -228,3 +228,12 @@ The informational step "Real desktop startup, 20 fresh starts" (production `run.
 - Non-embedded CJK renders blank (D077, a notice is planned for T007).
 - Intermittent Windows portable failure: not recurred; OPEN.
 - Planner/editor ownership beyond the single-realm move, and the backend scoped-capability review for the flagged NativeApp path: unchanged, OPEN.
+
+## Corrections (iteration 08, 28/11/2026)
+
+From the independent read-only review of this iteration (D083):
+- Finding 3 and 3b: "inside the instrumented heaps" means bounded by the reported heap sizes (review R-05); a remainder ≤ 0 does not prove that nothing grew outside them.
+- The role `renderer` held 2 processes in these runs (review R-06), so "page renderer" is the role's sum; iteration 08 checks it with the `no_spare` arm.
+- Finding 3b: the PDF view cost is about 6.9 KB per move (13.8 KB per round trip), not 3.5 KB (review R-09); the course-only remainder was +0.1 MB (review N-04).
+- Finding 1: whether a timer or a window count starts the on-device model service stays a hypothesis until the idle probe runs (review R-10).
+- §4, Type 1: the PFB's charstrings used several pairs per `rlineto` (a Type 2 form); pdfium accepted them. Iteration 08 emits one pair per `rlineto` and tests it (review R-03).

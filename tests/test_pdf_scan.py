@@ -35,6 +35,41 @@ class Encoders(unittest.TestCase):
             for a in table:  # prefix-free per colour
                 self.assertFalse(any(b != a and b.startswith(a) for b in table), a)
 
+    def test_type1_charstrings_follow_the_type1_operand_counts(self):
+        """Iteration 08 review R-03: decrypt every Type 1 charstring (r 4330, lenIV 4) and
+        parse it with the Type 1 rules; rlineto/rmoveto take exactly one pair, hsbw two."""
+        def decrypt(data, r=4330):
+            out = bytearray()
+            for c in data:
+                out.append(c ^ (r >> 8))
+                r = ((c + r) * 52845 + 22719) & 0xFFFF
+            return bytes(out[4:])
+
+        def parse(code):
+            stack, ops, i = [], [], 0
+            while i < len(code):
+                v = code[i]
+                if v >= 32:
+                    if v <= 246: stack.append(v - 139); i += 1
+                    elif v <= 250: stack.append((v - 247) * 256 + code[i + 1] + 108); i += 2
+                    elif v <= 254: stack.append(-(v - 251) * 256 - code[i + 1] - 108); i += 2
+                    else: stack.append(struct.unpack('>i', code[i + 1:i + 5])[0]); i += 5
+                    continue
+                self.assertNotEqual(v, 28, 'Type 2 shortint in a Type 1 charstring')
+                name = (12, code[i + 1]) if v == 12 else v
+                i += 2 if v == 12 else 1
+                ops.append((name, list(stack))); stack = []
+            return ops
+
+        arity = {13: 2, 21: 2, 5: 2, 9: 0, 14: 0}  # hsbw, rmoveto, rlineto, closepath, endchar
+        for name, (text, width) in fx.T1_GLYPHS.items():
+            ops = parse(decrypt(fx._t1_charstring(*fx._t1_ops(text, width))))
+            self.assertEqual(ops[0], (13, [0, width]), name)
+            self.assertEqual(ops[-1][0], 14, name)
+            for op, args in ops:
+                self.assertEqual(len(args), arity[op], (name, op, args))
+        self.assertEqual(fx._t1_num(5000), b'\xff' + struct.pack('>i', 5000))
+
     def test_full_width_band_reaches_the_right_edge(self):
         image = fx.a4_300()
         self.assertEqual(image.row(3390), [(0, 2480)])

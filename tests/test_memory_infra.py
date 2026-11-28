@@ -147,6 +147,33 @@ class Trend(unittest.TestCase):
         self.assertEqual(renderer['series']['smaps.anon'], [180, 280, 380])
         self.assertNotIn('allocator.v8', {k for k, v in renderer['per_100_cycles'].items() if v})
 
+    def test_failed_dump_is_left_out_and_listed(self):
+        """Iteration 08 review R-12: one failed dump no longer discards the whole trend."""
+        from tools.memory_infra import failed_dumps
+        points = [(n, sample(n, {'renderer': 100 + n}, renderer_heaps=50 + n // 10, renderer_footprint=80 + n))
+                  for n in (100, 200, 300, 400)]
+        points[1][1]['memory_infra'] = {'error': 'trace_timeout'}
+        trend = memory_trend(points)
+        self.assertEqual(trend['renderer']['processes'], [1, 1, 1])
+        self.assertEqual(trend['renderer']['per_100_cycles']['allocator.blink_gc'], 10.0)
+        self.assertEqual(failed_dumps(points), [200])
+        self.assertEqual(failed_dumps([(n, {'label': 'x'}) for n in (1, 2)]), [])  # no --memory-infra
+        self.assertIsNone(memory_trend(points[:1]))
+
+    def test_arm_effect_is_checked(self):
+        """Iteration 08 review R-11: an arm whose switch is ignored is reported, not read as
+        "no difference"."""
+        try:
+            from tools.window_soak import arm_effective
+        except ImportError as error:  # the soak module needs the browser-job dependencies
+            self.skipTest(str(error))
+        with_top = [{'by_role': {'renderer': 1, 'renderer:top_chrome': 1}}]
+        without = [{'by_role': {'renderer': 1}}]
+        self.assertFalse(arm_effective('no_webui_omnibox', with_top))
+        self.assertTrue(arm_effective('no_webui_omnibox', without))
+        self.assertFalse(arm_effective('no_spare', [{'by_role': {'renderer': 2}}]))
+        self.assertIsNone(arm_effective('default', with_top))
+
 
 if __name__ == '__main__':
     unittest.main()

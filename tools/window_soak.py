@@ -49,7 +49,7 @@ from urllib.parse import urlsplit
 from desmou.api.launcher import command, find_browser
 from tools.browser_e2e import running_server
 from tools.docking_e2e import distribution
-from tools.memory_infra import memory_trend, slope_per_100
+from tools.memory_infra import failed_dumps, memory_trend, slope_per_100
 from tools.process_tree import NON_BROWSER, browser_subtotal, delta, sample, subtotal
 from tools.synthetic_cache import offline_public_sources, seed
 
@@ -70,6 +70,20 @@ ARMS = {
     # top-chrome renderer (renderer:top_chrome); this arm uses the native popup instead.
     'no_webui_omnibox': ('--disable-features=WebUIOmniboxPopup,WebUIOmniboxAimPopup,WebUIOmniboxFullPopup',),
 }
+
+
+# What each test-only arm must change in the process roles of every sample; an arm whose
+# switch a newer Chromium ignores would otherwise look like "no difference" (review R-11).
+ARM_EXPECT = {
+    'no_spare': lambda roles: roles.get('renderer', 0) <= 1,
+    'no_webui_omnibox': lambda roles: 'renderer:top_chrome' not in roles,
+}
+
+
+def arm_effective(arm, samples):
+    """True/False when the arm has an observable effect to check, else None."""
+    check = ARM_EXPECT.get(arm)
+    return None if check is None else all(check(x.get('by_role') or {}) for x in samples)
 
 
 class Failure(AssertionError):
@@ -532,6 +546,7 @@ def long_trend(samples, start=100):
                         for r in sorted(every)},
         'roles_entering': sorted(every - roles),
         'memory_infra': memory_trend(points),
+        'memory_infra_failed_samples': failed_dumps(points),
     }
 
 
@@ -678,6 +693,11 @@ def main(argv=None):
                 print(json.dumps({'cell_failed': record['cell'], 'arm': args.arm, 'layout': args.layout, 'failure': record['failure']}), flush=True)
                 continue
             cell['wall_s'] = round(time.perf_counter() - t, 1)
+            cell['arm_effective'] = arm_effective(args.arm, cell['samples'])
+            if cell['arm_effective'] is False:
+                # Kept with its data (the report is still written); the run exits 1 at the end.
+                report['failed_cells'].append({'cell': cell['cell'], 'wall_s': cell['wall_s'],
+                                               'failure': 'test-only arm %s had no effect on the process roles (switch ignored?)' % args.arm})
             report['cells'].append(cell)
             print(json.dumps({'cell_done': cell['cell'], 'arm': args.arm, 'layout': args.layout, 'views': args.views,
                               'browser_version': cell['browser_version'], 'wall_s': cell['wall_s'], 'warmup': cell['warmup_cycle0_to_1'],

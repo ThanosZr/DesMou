@@ -58,6 +58,26 @@ jobs:
       - name: Exam-scan classes, production portable worker and in-process WASM
         if: runner.os != 'Linux'
         run: python -m tools.pdf_complex_e2e --fixture scan --wasm pdfium-candidate.wasm
+      - name: Portable raster stress with process-tree memory (100 requests, 2 workers)
+        if: runner.os != 'Linux'
+        run: python -m tools.pdf_stress
+      - name: Authenticated raster cache acceptance
+        if: runner.os != 'Linux'
+        run: python -m tools.raster_cache_e2e
+      - name: Placement v4 and aux windows (headless; OS identity not claimed)
+        if: runner.os != 'Linux'
+        run: python -m tools.windows_e2e
+      # Informational steps run after every gating step (iteration 08, review R-01), each with
+      # its own limit, so that even both at their limits fit the 12-minute job (Windows at
+      # 20201f3: gating steps about 2.5 min, the 500-request burst 79 s).
+      # Informational: a longer burst on Windows in diagnostic mode, so that the intermittent
+      # portable worker failure (1 of 100 once at 8349427) is recorded with its redacted
+      # category (stage, exception class, trap/OS code, return code). Never gating.
+      - name: Windows portable stress, 500 requests, diagnostic categories (informational)
+        if: runner.os == 'Windows'
+        continue-on-error: true
+        timeout-minutes: 3
+        run: python -m tools.pdf_stress --requests 500
       # A3/A4: the real desktop start of the production --app window (run.py --smoke-browser)
       # on the runner's desktop session with the installed Chrome, 20 fresh browser profiles.
       # Informational until its first results are read: a failure prints the redacted
@@ -65,21 +85,5 @@ jobs:
       - name: Real desktop startup, 20 fresh starts (Windows/macOS, informational)
         if: runner.os != 'Linux'
         continue-on-error: true
-        timeout-minutes: 8
+        timeout-minutes: 6
         run: python -m tools.startup_benchmark --batches 1 --samples 20
-      - name: Portable raster stress with process-tree memory (100 requests, 2 workers)
-        if: runner.os != 'Linux'
-        run: python -m tools.pdf_stress
-      # Informational: a longer burst on Windows in diagnostic mode, so that the intermittent
-      # portable worker failure (1 of 100 once at 8349427) is recorded with its redacted
-      # category (stage, exception class, trap/OS code, return code). Never gating.
-      - name: Windows portable stress, 500 requests, diagnostic categories (informational)
-        if: runner.os == 'Windows'
-        continue-on-error: true
-        run: python -m tools.pdf_stress --requests 500
-      - name: Authenticated raster cache acceptance
-        if: runner.os != 'Linux'
-        run: python -m tools.raster_cache_e2e
-      - name: Placement v4 and aux windows (headless; OS identity not claimed)
-        if: runner.os != 'Linux'
-        run: python -m tools.windows_e2e

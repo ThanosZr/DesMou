@@ -60,6 +60,57 @@ class NativeWindowHTTP(unittest.TestCase):
             self.assertEqual(req('/api/window-self',token=child)[0],403)
             self.assertEqual(req('/api/windows')[1]['windows'],[])
 
+    def test_child_scope_every_route(self):
+        """Iteration 08 review R-16: every route of the server with a course and a document
+        window token. Only the window routes, the catalogue and the window's own document are
+        reachable; everything else is 403 whatever the body."""
+        with tempfile.TemporaryDirectory() as temp, running_server(Path(temp).resolve()) as server:
+            tickets = []
+            server.native_windows.launch = lambda ticket, geometry: (tickets.append(ticket), Host())[1]
+            def req(path, data=None, token=None):
+                c = http.client.HTTPConnection('127.0.0.1', server.server_port, timeout=5)
+                headers = {'Origin': server.origin, 'X-DesMou-Session': token or server.secret, 'Content-Type': 'application/json'}
+                try:
+                    c.request('GET' if data is None else 'POST', path, None if data is None else json.dumps(data), headers)
+                    response = c.getresponse(); response.read(); return response.status
+                finally: c.close()
+            geometry = {'x': 0, 'y': 0, 'width': 900, 'height': 700}
+            own = {'snapshot': 'a' * 64, 'path': 'synthetic/own.pdf', 'blob': 'b' * 40}
+            views = [{'id': 'view-1', 'kind': 'course', 'ref': 'synthetic', 'visible': True, 'page': 1, 'zoom': 100, 'year': '', 'period': ''},
+                     {'id': 'view-2', 'kind': 'document', 'ref': own, 'visible': True, 'page': 1, 'zoom': 100, 'year': '', 'period': ''}]
+            tokens = []
+            for view in views:
+                self.assertEqual(req('/api/windows/create', {'view': view, 'geometry': geometry, 'lang': 'en'}), 200)
+                claim = server.native_windows.claim(tickets[-1]); tokens.append(claim['session'])
+            denied_get = ['/api/windows', '/api/status', '/api/layout', '/api/planner', '/api/jobs/' + '0' * 32]
+            denied_post = {'/api/windows/create': {'view': views[0], 'geometry': geometry, 'lang': 'en'},
+                           '/api/windows/focus': {'id': 'view-1'}, '/api/windows/consume': {'id': 'view-1'},
+                           '/api/windows/return': {'id': 'view-1'}, '/api/windows/close': {'id': 'view-1'},
+                           '/api/layout': {'id': 'current-layout', 'expected': None, 'value': None},
+                           '/api/planner': {}, '/api/ready': {}, '/api/bootstrap-ready': {},
+                           '/api/bootstrap-failed': {'stage': 'layout'}, '/api/shutdown': {},
+                           '/api/jobs': {'revision': 1, 'steps': 1}, '/api/public-sync': {'revision': 1},
+                           '/api/public-download': {'snapshot': 'a' * 64, 'path': 'x.pdf'},
+                           '/api/jobs/' + '0' * 32 + '/cancel': {}, '/api/session-claim': {}, '/api/window-claim': {}}
+            for token in tokens:
+                for path in denied_get:
+                    self.assertEqual(req(path, token=token), 403, path)
+                for path, body in denied_post.items():
+                    self.assertEqual(req(path, body, token), 403, path)
+            self.assertFalse(server.stop.is_set() or server.ready.is_set())
+            course, document = tokens
+            self.assertEqual(req('/api/catalogue', token=course), 200)
+            self.assertEqual(req('/api/window-self', token=document), 200)
+            # PDF scope: a course window renders nothing; a document window only its own ref.
+            other = {**own, 'path': 'synthetic/other.pdf'}
+            self.assertEqual(req('/api/pdf-preview', {'ref': own, 'page': 1, 'zoom': 100}, course), 403)
+            self.assertEqual(req('/api/pdf-preview', {'ref': other, 'page': 1, 'zoom': 100}, document), 403)
+            self.assertNotEqual(req('/api/pdf-preview', {'ref': own, 'page': 1, 'zoom': 100}, document), 403)  # not cached here: 404
+            # window-open is a course window's request to the main window (main decides), not a render.
+            self.assertEqual(req('/api/window-open', other, course), 200)
+            self.assertEqual(req('/api/window-open', other, document), 400)
+            self.assertEqual(server.native_windows.consume_open('view-1'), other)
+
     def test_bad_view_and_expired_claim(self):
         from desmou.api.native_windows import NativeWindows
         clock=[0];tickets=[]

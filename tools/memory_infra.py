@@ -280,9 +280,10 @@ def memory_trend(points):
     """Per role (all processes of the role summed): slope per 100 cycles of each tracked
     allocator, the private heaps and shared regions, Chromium's private footprint, PSS,
     anonymous PSS, both remainders and each Linux mapping class, plus their series; None
-    without --memory-infra."""
-    dumps = [(n, (x.get('memory_infra') or {}).get('by_role')) for n, x in points]
-    if any(d is None for _, d in dumps):
+    without --memory-infra. A sample whose dump failed is left out (the caller lists it, see
+    `failed_dumps`) instead of discarding the whole trend (iteration 08 review R-12)."""
+    dumps = [(n, d) for n, d in ((n, (x.get('memory_infra') or {}).get('by_role')) for n, x in points) if d is not None]
+    if len(dumps) < 2:
         return None
     out = {}
     for r in sorted(set().union(*(set(d) for _, d in dumps))):
@@ -308,3 +309,8 @@ def memory_trend(points):
                                      if k.split('.')[0] != 'allocator' or k.count('.') == 1 or abs(v or 0) >= 64},
                   'series': {k: v for k, v in rows.items() if v is not None and k.count('.') <= 1}}
     return out
+
+
+def failed_dumps(points):
+    """Cycles of the samples that asked for a memory dump and did not get one."""
+    return [n for n, x in points if 'memory_infra' in x and not (x['memory_infra'] or {}).get('by_role')]

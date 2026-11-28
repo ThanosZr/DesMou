@@ -406,15 +406,25 @@ def _t1_crypt(data, r):
 def _t1_charstring(*ops):
     codes = {'hsbw': b'\x0d', 'rmoveto': b'\x15', 'rlineto': b'\x05', 'closepath': b'\x09', 'endchar': b'\x0e',
              'callothersubr': b'\x0c\x10', 'pop': b'\x0c\x11', 'setcurrentpoint': b'\x0c\x21', 'return': b'\x0b'}
-    plain = b''.join(_cs_num(op) if isinstance(op, int) else codes[op] for op in ops)
+    plain = b''.join(_t1_num(op) if isinstance(op, int) else codes[op] for op in ops)
     return _t1_crypt(b'\0\0\0\0' + plain, 4330)  # lenIV 4
 
 
+def _t1_num(v):
+    """Type 1 charstring number: as in Type 2 up to ±1131, else 255 and a 32-bit integer
+    (Type 2's 28 shortint does not exist in Type 1; review N-02)."""
+    return _cs_num(v) if -1131 <= v <= 1131 else b'\xff' + struct.pack('>i', v)
+
+
+# Type 1 charstrings take exactly one `dx dy` pair per rlineto (several pairs is Type 2 only;
+# iteration 08 review R-03). Type 1 closepath does not move the current point, so the ring's
+# inner contour starts from the outer contour's last point.
 T1_GLYPHS = {
     '.notdef': ('', 900),
-    'square': ('100 0 rmoveto 700 0 0 700 -700 0 rlineto closepath', 900),
-    'ring': ('50 0 rmoveto 800 0 0 750 -800 0 rlineto closepath 200 -550 rmoveto 0 350 400 0 0 -350 rlineto closepath', 900),
-    'triangle': ('100 0 rmoveto 700 0 -350 700 rlineto closepath', 900),
+    'square': ('100 0 rmoveto 700 0 rlineto 0 700 rlineto -700 0 rlineto closepath', 900),
+    'ring': ('50 0 rmoveto 800 0 rlineto 0 750 rlineto -800 0 rlineto closepath '
+             '200 -550 rmoveto 0 350 rlineto 400 0 rlineto 0 -350 rlineto closepath', 900),
+    'triangle': ('100 0 rmoveto 700 0 rlineto -350 700 rlineto closepath', 900),
 }
 
 

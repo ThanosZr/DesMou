@@ -41,6 +41,8 @@ Iteration 06 (27/11/2026): again no physical results were received (Git, project
 
 Iteration 07 (27/11/2026, base 20201f3): no physical results were received (Git, the project documents and the repository issues checked again), so M0–M16 stay OPEN. Automated evidence at 20201f3 (not a substitute): Windows CI soak 8/8 cells with 0 blocked windows, 0 load timeouts, 0 readiness rescues and 0 PDF failures. When you run the script, record for M4/M16 the exact text ("Window unavailable; view retained in dock" or "Window did not load; view returned to its default position") and, for long sessions on a real machine, the DesMou memory in Task Manager / Activity Monitor before and after (iteration 07 attributes the long-session growth by process: the DesMou page renderer about 50–60 KB per window opened and closed, and in one local run Chromium's own WebUI omnibox-popup renderer; see `DESMOU_T006_WORK_ITERATION_07.md`).
 
+Iteration 08 (28/11/2026, base cdd76e4): no physical results were received (Git, the project documents, the repository issues and the project's earlier chats checked), so M0–M16 stay OPEN. Change that affects the run: DesMou now starts through a one-time launch ticket (D080), so the browser command line carries `#boot:` and a ticket instead of the session. Nothing changes in the cases above. If you test on a machine with a second standard account, you can also run `python tools/launch_ticket_probe.py` from that second account while DesMou runs, and record its output. It prints only kinds, lengths and status codes. Expected: `boot`, 403 as a session, and on Windows/macOS either `command_line_denied` or 403/a stopped DesMou as a claim.
+
 ```
 Date / tester:
 Commit (git rev-parse HEAD):
