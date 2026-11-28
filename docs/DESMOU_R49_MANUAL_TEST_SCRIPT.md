@@ -43,6 +43,8 @@ Iteration 07 (27/11/2026, base 20201f3): no physical results were received (Git,
 
 Iteration 08 (28/11/2026, base cdd76e4): no physical results were received (Git, the project documents, the repository issues and the project's earlier chats checked), so M0–M16 stay OPEN. Change that affects the run: DesMou now starts through a one-time launch ticket (D080), so the browser command line carries `#boot:` and a ticket instead of the session. Nothing changes in the cases above. If you test on a machine with a second standard account, you can also run `python tools/launch_ticket_probe.py` from that second account while DesMou runs, and record its output. It prints only kinds, lengths and status codes. Expected: `boot`, 403 as a session, and on Windows/macOS either `command_line_denied` or 403/a stopped DesMou as a claim.
 
+Iteration 09 (28/11/2026, base 4cb4f7e): no physical results were received (Git, the project documents, the repository issues (0, open or closed) and the project's earlier chats checked), so M0–M16 stay OPEN. Nothing in the cases above changed: iteration 09 changes no window, docking or startup behaviour of a normal launch (`DESMOU_SMOKE_DATA_ROOT` is read only by `run.py --smoke-browser`, D085).
+
 ```
 Date / tester:
 Commit (git rev-parse HEAD):

@@ -1,0 +1,3067 @@
+{
+ "host": "Linux x86_64, 2 vCPU, Chrome for Testing 153.0.8010.12 headed under Xvfb (root, --no-sandbox wrapper)",
+ "protocol": "tools.window_soak --cells 4x4 (runs without @) or 4x8 (@4x8) --cycles 300 --views courses --memory-infra; 4 separate windows per cycle with 1 (4x4) or 2 (4x8) course views each; closed-state samples after GC and a critical pressure purge at cycles 100/200/300; variants are local worktrees of 4cb4f7e with one change in web/windows.js auxAttach(), never committed; first batch base run first and last (drift check)",
+ "runs": {
+  "v0_base-1": {
+   "arm_effective": null,
+   "aux_open_to_ready_ms": {
+    "max_ms": 268,
+    "p50_ms": 153.0,
+    "p95_ms": 206,
+    "samples": 1200
+   },
+   "browser_version": "153.0.8010.12",
+   "by_role_pss_kib_per_100": {
+    "browser": 20141.5,
+    "gpu": -2388.5,
+    "renderer": 13204.0,
+    "renderer:extension": 1036.5,
+    "renderer:top_chrome": -1137.5,
+    "utility:network": 1025.5,
+    "utility:storage": 579.5,
+    "utility:tracing": 1774.0,
+    "zygote": 18.0
+   },
+   "cell": "4x4",
+   "cycles": 300,
+   "detach_all_ms": {
+    "max_ms": 1560.27,
+    "p50_ms": 1004.78,
+    "p95_ms": 1143.37,
+    "samples": 300
+   },
+   "dom_nodes_per_100": 0.0,
+   "heap_bytes_per_100": 60136.0,
+   "js_listeners_per_100": 0.0,
+   "label": "product 4x4, current (base 4cb4f7e)",
+   "memory_infra": {
+    "browser": {
+     "per_100": {
+      "allocator.blink_gc": 0.0,
+      "allocator.blink_objects": 0.0,
+      "allocator.cc": 0.0,
+      "allocator.malloc": 20382.0,
+      "allocator.partition_alloc": 0.0,
+      "allocator.v8": 0.0,
+      "anon_pss_kib": 17336.0,
+      "heaps_kib": 20382.0,
+      "private_footprint_kib": 21136.0,
+      "pss_kib": 17694.0,
+      "unattributed_anon_pss_kib": -3046.0,
+      "unattributed_footprint_kib": 754.0
+     },
+     "processes": [
+      1,
+      1,
+      1
+     ],
+     "series": {
+      "allocator.blink_gc": [
+       0,
+       0,
+       0
+      ],
+      "allocator.blink_objects": [
+       0,
+       0,
+       0
+      ],
+      "allocator.malloc": [
+       67483,
+       77221,
+       108247
+      ],
+      "heaps_kib": [
+       67483,
+       77221,
+       108247
+      ],
+      "pss_kib": [
+       188614,
+       203340,
+       224002
+      ]
+     }
+    },
+    "gpu": {
+     "per_100": {
+      "allocator.blink_gc": 0.0,
+      "allocator.blink_objects": 0.0,
+      "allocator.cc": -128.0,
+      "allocator.malloc": -1318.5,
+      "allocator.partition_alloc": 0.0,
+      "allocator.v8": 0.0,
+      "anon_pss_kib": 1452.0,
+      "heaps_kib": -1318.5,
+      "private_footprint_kib": 266.0,
+      "pss_kib": -228.0,
+      "unattributed_anon_pss_kib": 2770.5,
+      "unattributed_footprint_kib": 1584.5
+     },
+     "processes": [
+      1,
+      1,
+      1
+     ],
+     "series": {
+      "allocator.blink_gc": [
+       0,
+       0,
+       0
+      ],
+      "allocator.blink_objects": [
+       0,
+       0,
+       0
+      ],
+      "allocator.malloc": [
+       41608,
+       39556,
+       38971
+      ],
+      "heaps_kib": [
+       41608,
+       39556,
+       38971
+      ],
+      "pss_kib": [
+       81204,
+       81161,
+       80748
+      ]
+     }
+    },
+    "renderer": {
+     "per_100": {
+      "allocator.blink_gc": 11553.0,
+      "allocator.blink_objects": 2737.0,
+      "allocator.cc": -2560.0,
+      "allocator.malloc": 4954.0,
+      "allocator.partition_alloc": 456.0,
+      "allocator.v8": 52.0,
+      "anon_pss_kib": 13660.0,
+      "heaps_kib": 17015.0,
+      "private_footprint_kib": 12672.0,
+      "pss_kib": 13181.5,
+      "unattributed_anon_pss_kib": -3355.0,
+      "unattributed_footprint_kib": -4343.0
+     },
+     "processes": [
+      2,
+      2,
+      2
+     ],
+     "series": {
+      "allocator.blink_gc": [
+       19688,
+       31369,
+       42794
+      ],
+      "allocator.blink_objects": [
+       4343,
+       7102,
+       9817
+      ],
+      "allocator.malloc": [
+       41877,
+       43667,
+       51785
+      ],
+      "heaps_kib": [
+       72720,
+       87008,
+       106750
+      ],
+      "pss_kib": [
+       119282,
+       135123,
+       145645
+      ]
+     }
+    },
+    "renderer:top_chrome": {
+     "per_100": {
+      "allocator.blink_gc": 5920.0,
+      "allocator.blink_objects": 256.0,
+      "allocator.cc": 0.0,
+      "allocator.malloc": 8942.5,
+      "allocator.partition_alloc": -1568.0,
+      "allocator.v8": 0.0,
+      "anon_pss_kib": 11854.0,
+      "heaps_kib": 13294.5,
+      "private_footprint_kib": 4416.0,
+      "pss_kib": 11878.0,
+      "unattributed_anon_pss_kib": -1440.5,
+      "unattributed_footprint_kib": -8878.5
+     },
+     "processes": [
+      1,
+      1,
+      1
+     ],
+     "series": {
+      "allocator.blink_gc": [
+       3500,
+       3592,
+       15340
+      ],
+      "allocator.blink_objects": [
+       2369,
+       2404,
+       2881
+      ],
+      "allocator.malloc": [
+       28592,
+       31682,
+       46477
+      ],
+      "heaps_kib": [
+       48253,
+       52087,
+       74842
+      ],
+      "pss_kib": [
+       58930,
+       64146,
+       82686
+      ]
+     }
+    }
+   },
+   "memory_infra_failed_samples": [],
+   "orphans": {
+    "hosts": 0,
+    "os_windows": 0,
+    "pages": 0,
+    "pdf_workers": 0
+   },
+   "pdf_failures": {},
+   "processes": [
+    12,
+    12,
+    12
+   ],
+   "return_all_ms": {
+    "max_ms": 328.22,
+    "p50_ms": 148.64,
+    "p95_ms": 221.54,
+    "samples": 300
+   },
+   "total_pss_kib": [
+    694365,
+    696212,
+    762871
+   ],
+   "total_pss_kib_per_100": 34253.0,
+   "variant": "v0_base",
+   "view_kinds": "courses",
+   "wall_s": 396.5
+  },
+  "v0_base-2": {
+   "arm_effective": null,
+   "aux_open_to_ready_ms": {
+    "max_ms": 298,
+    "p50_ms": 163.5,
+    "p95_ms": 216,
+    "samples": 1200
+   },
+   "browser_version": "153.0.8010.12",
+   "by_role_pss_kib_per_100": {
+    "browser": 20165.5,
+    "gpu": 474.5,
+    "renderer": 14398.0,
+    "renderer:extension": 946.0,
+    "renderer:top_chrome": 5328.0,
+    "utility:network": 5926.0,
+    "utility:storage": 519.0,
+    "utility:tracing": 1690.5,
+    "zygote": -3.0
+   },
+   "cell": "4x4",
+   "cycles": 300,
+   "detach_all_ms": {
+    "max_ms": 1495.33,
+    "p50_ms": 1054.72,
+    "p95_ms": 1196.83,
+    "samples": 300
+   },
+   "dom_nodes_per_100": 0.0,
+   "heap_bytes_per_100": 60832.0,
+   "js_listeners_per_100": 0.0,
+   "label": "product 4x4, current (base 4cb4f7e) (repeat 2)",
+   "memory_infra": {
+    "browser": {
+     "per_100": {
+      "allocator.blink_gc": 0.0,
+      "allocator.blink_objects": 0.0,
+      "allocator.cc": 0.0,
+      "allocator.malloc": 19251.0,
+      "allocator.partition_alloc": 0.0,
+      "allocator.v8": 0.0,
+      "anon_pss_kib": 16524.0,
+      "heaps_kib": 19251.0,
+      "private_footprint_kib": 19060.0,
+      "pss_kib": 17009.5,
+      "unattributed_anon_pss_kib": -2727.0,
+      "unattributed_footprint_kib": -191.0
+     },
+     "processes": [
+      1,
+      1,
+      1
+     ],
+     "series": {
+      "allocator.blink_gc": [
+       0,
+       0,
+       0
+      ],
+      "allocator.blink_objects": [
+       0,
+       0,
+       0
+      ],
+      "allocator.malloc": [
+       70776,
+       73414,
+       109278
+      ],
+      "heaps_kib": [
+       70776,
+       73414,
+       109278
+      ],
+      "pss_kib": [
+       187959,
+       201831,
+       221978
+      ]
+     }
+    },
+    "gpu": {
+     "per_100": {
+      "allocator.blink_gc": 0.0,
+      "allocator.blink_objects": 0.0,
+      "allocator.cc": -256.0,
+      "allocator.malloc": 587.0,
+      "allocator.partition_alloc": 0.0,
+      "allocator.v8": 0.0,
+      "anon_pss_kib": -670.0,
+      "heaps_kib": 587.0,
+      "private_footprint_kib": 832.0,
+      "pss_kib": -788.0,
+      "unattributed_anon_pss_kib": -1257.0,
+      "unattributed_footprint_kib": 245.0
+     },
+     "processes": [
+      1,
+      1,
+      1
+     ],
+     "series": {
+      "allocator.blink_gc": [
+       0,
+       0,
+       0
+      ],
+      "allocator.blink_objects": [
+       0,
+       0,
+       0
+      ],
+      "allocator.malloc": [
+       38809,
+       35962,
+       39983
+      ],
+      "heaps_kib": [
+       38809,
+       35962,
+       39983
+      ],
+      "pss_kib": [
+       80997,
+       79304,
+       79421
+      ]
+     }
+    },
+    "renderer": {
+     "per_100": {
+      "allocator.blink_gc": 11453.0,
+      "allocator.blink_objects": 2735.5,
+      "allocator.cc": -128.0,
+      "allocator.malloc": 6201.0,
+      "allocator.partition_alloc": 298.0,
+      "allocator.v8": 88.0,
+      "anon_pss_kib": 13474.0,
+      "heaps_kib": 18040.0,
+      "private_footprint_kib": 7332.0,
+      "pss_kib": 13414.0,
+      "unattributed_anon_pss_kib": -4566.0,
+      "unattributed_footprint_kib": -10708.0
+     },
+     "processes": [
+      2,
+      2,
+      2
+     ],
+     "series": {
+      "allocator.blink_gc": [
+       19516,
+       31389,
+       42422
+      ],
+      "allocator.blink_objects": [
+       4319,
+       7069,
+       9790
+      ],
+      "allocator.malloc": [
+       39012,
+       45552,
+       51414
+      ],
+      "heaps_kib": [
+       69788,
+       88901,
+       105868
+      ],
+      "pss_kib": [
+       119800,
+       131604,
+       146628
+      ]
+     }
+    },
+    "renderer:top_chrome": {
+     "per_100": {
+      "allocator.blink_gc": -1302.0,
+      "allocator.blink_objects": 199.0,
+      "allocator.cc": 0.0,
+      "allocator.malloc": 3485.0,
+      "allocator.partition_alloc": -2618.0,
+      "allocator.v8": 1036.0,
+      "anon_pss_kib": 4482.0,
+      "heaps_kib": 601.0,
+      "private_footprint_kib": 1358.0,
+      "pss_kib": 4526.0,
+      "unattributed_anon_pss_kib": 3881.0,
+      "unattributed_footprint_kib": 757.0
+     },
+     "processes": [
+      1,
+      1,
+      1
+     ],
+     "series": {
+      "allocator.blink_gc": [
+       7580,
+       3500,
+       4976
+      ],
+      "allocator.blink_objects": [
+       2692,
+       2413,
+       3090
+      ],
+      "allocator.malloc": [
+       31480,
+       32492,
+       38450
+      ],
+      "heaps_kib": [
+       54938,
+       52113,
+       56140
+      ],
+      "pss_kib": [
+       64267,
+       64194,
+       73319
+      ]
+     }
+    }
+   },
+   "memory_infra_failed_samples": [],
+   "orphans": {
+    "hosts": 0,
+    "os_windows": 0,
+    "pages": 0,
+    "pdf_workers": 0
+   },
+   "pdf_failures": {},
+   "processes": [
+    12,
+    12,
+    12
+   ],
+   "return_all_ms": {
+    "max_ms": 294.19,
+    "p50_ms": 159.41,
+    "p95_ms": 223.73,
+    "samples": 300
+   },
+   "total_pss_kib": [
+    662079,
+    694179,
+    760968
+   ],
+   "total_pss_kib_per_100": 49444.5,
+   "variant": "v0_base",
+   "view_kinds": "courses",
+   "wall_s": 414.4
+  },
+  "v0_base@4x8-1": {
+   "arm_effective": null,
+   "aux_open_to_ready_ms": {
+    "max_ms": 347,
+    "p50_ms": 160.0,
+    "p95_ms": 213,
+    "samples": 1200
+   },
+   "browser_version": "153.0.8010.12",
+   "by_role_pss_kib_per_100": {
+    "browser": 23169.5,
+    "gpu": 17.0,
+    "renderer": 19502.0,
+    "renderer:extension": 819.5,
+    "renderer:top_chrome": 1161.5,
+    "utility:network": 2049.5,
+    "utility:storage": 511.5,
+    "utility:tracing": 690.0,
+    "zygote": -7.0
+   },
+   "cell": "4x8",
+   "cycles": 300,
+   "detach_all_ms": {
+    "max_ms": 1518.01,
+    "p50_ms": 1141.66,
+    "p95_ms": 1305.14,
+    "samples": 300
+   },
+   "dom_nodes_per_100": 1.0,
+   "heap_bytes_per_100": 63616.0,
+   "js_listeners_per_100": 0.0,
+   "label": "product 4x4, current (base 4cb4f7e) \u2014 4x8 cell",
+   "memory_infra": {
+    "browser": {
+     "per_100": {
+      "allocator.blink_gc": 0.0,
+      "allocator.blink_objects": 0.0,
+      "allocator.cc": 0.0,
+      "allocator.malloc": 22878.5,
+      "allocator.partition_alloc": 0.0,
+      "allocator.v8": 0.0,
+      "anon_pss_kib": 18206.0,
+      "heaps_kib": 22878.5,
+      "private_footprint_kib": 23974.0,
+      "pss_kib": 18594.0,
+      "unattributed_anon_pss_kib": -4672.5,
+      "unattributed_footprint_kib": 1095.5
+     },
+     "processes": [
+      1,
+      1,
+      1
+     ],
+     "series": {
+      "allocator.blink_gc": [
+       0,
+       0,
+       0
+      ],
+      "allocator.blink_objects": [
+       0,
+       0,
+       0
+      ],
+      "allocator.malloc": [
+       69469,
+       79528,
+       115226
+      ],
+      "heaps_kib": [
+       69469,
+       79528,
+       115226
+      ],
+      "pss_kib": [
+       192711,
+       210340,
+       229899
+      ]
+     }
+    },
+    "gpu": {
+     "per_100": {
+      "allocator.blink_gc": 0.0,
+      "allocator.blink_objects": 0.0,
+      "allocator.cc": -768.0,
+      "allocator.malloc": 530.5,
+      "allocator.partition_alloc": 0.0,
+      "allocator.v8": 0.0,
+      "anon_pss_kib": 1844.0,
+      "heaps_kib": 530.5,
+      "private_footprint_kib": 640.0,
+      "pss_kib": 807.5,
+      "unattributed_anon_pss_kib": 1313.5,
+      "unattributed_footprint_kib": 109.5
+     },
+     "processes": [
+      1,
+      1,
+      1
+     ],
+     "series": {
+      "allocator.blink_gc": [
+       0,
+       0,
+       0
+      ],
+      "allocator.blink_objects": [
+       0,
+       0,
+       0
+      ],
+      "allocator.malloc": [
+       38546,
+       38955,
+       39607
+      ],
+      "heaps_kib": [
+       38546,
+       38955,
+       39607
+      ],
+      "pss_kib": [
+       80950,
+       79212,
+       82565
+      ]
+     }
+    },
+    "renderer": {
+     "per_100": {
+      "allocator.blink_gc": 13375.0,
+      "allocator.blink_objects": 3242.0,
+      "allocator.cc": -768.0,
+      "allocator.malloc": 1915.0,
+      "allocator.partition_alloc": 896.0,
+      "allocator.v8": 88.0,
+      "anon_pss_kib": 19226.0,
+      "heaps_kib": 16274.0,
+      "private_footprint_kib": 21176.0,
+      "pss_kib": 19728.0,
+      "unattributed_anon_pss_kib": 2952.0,
+      "unattributed_footprint_kib": 4902.0
+     },
+     "processes": [
+      2,
+      2,
+      2
+     ],
+     "series": {
+      "allocator.blink_gc": [
+       23364,
+       37749,
+       50114
+      ],
+      "allocator.blink_objects": [
+       4936,
+       8160,
+       11420
+      ],
+      "allocator.malloc": [
+       42614,
+       47132,
+       46444
+      ],
+      "heaps_kib": [
+       77504,
+       97347,
+       110052
+      ],
+      "pss_kib": [
+       122737,
+       140329,
+       162193
+      ]
+     }
+    },
+    "renderer:top_chrome": {
+     "per_100": {
+      "allocator.blink_gc": 9980.0,
+      "allocator.blink_objects": 73.0,
+      "allocator.cc": 0.0,
+      "allocator.malloc": 12348.5,
+      "allocator.partition_alloc": -3856.0,
+      "allocator.v8": -795.0,
+      "anon_pss_kib": 13328.0,
+      "heaps_kib": 17677.5,
+      "private_footprint_kib": 5678.0,
+      "pss_kib": 13365.5,
+      "unattributed_anon_pss_kib": -4349.5,
+      "unattributed_footprint_kib": -11999.5
+     },
+     "processes": [
+      1,
+      1,
+      1
+     ],
+     "series": {
+      "allocator.blink_gc": [
+       6888,
+       15996,
+       26848
+      ],
+      "allocator.blink_objects": [
+       3926,
+       3102,
+       4072
+      ],
+      "allocator.malloc": [
+       34953,
+       44852,
+       59650
+      ],
+      "heaps_kib": [
+       63702,
+       80345,
+       99057
+      ],
+      "pss_kib": [
+       70714,
+       80270,
+       97445
+      ]
+     }
+    }
+   },
+   "memory_infra_failed_samples": [],
+   "orphans": {
+    "hosts": 0,
+    "os_windows": 0,
+    "pages": 0,
+    "pdf_workers": 0
+   },
+   "pdf_failures": {},
+   "processes": [
+    12,
+    12,
+    12
+   ],
+   "return_all_ms": {
+    "max_ms": 343.17,
+    "p50_ms": 176.22,
+    "p95_ms": 269.41,
+    "samples": 300
+   },
+   "total_pss_kib": [
+    702086,
+    745244,
+    797913
+   ],
+   "total_pss_kib_per_100": 47913.5,
+   "variant": "v0_base",
+   "view_kinds": "courses",
+   "wall_s": 445.2
+  },
+  "v0_base@4x8-2": {
+   "arm_effective": null,
+   "aux_open_to_ready_ms": {
+    "max_ms": 330,
+    "p50_ms": 161.0,
+    "p95_ms": 214,
+    "samples": 1200
+   },
+   "browser_version": "153.0.8010.12",
+   "by_role_pss_kib_per_100": {
+    "browser": 22498.5,
+    "gpu": -794.0,
+    "renderer": 16461.0,
+    "renderer:extension": 692.5,
+    "renderer:top_chrome": 3161.0,
+    "utility:network": 3157.5,
+    "utility:storage": 371.0,
+    "utility:tracing": 103.5,
+    "zygote": -2.0
+   },
+   "cell": "4x8",
+   "cycles": 300,
+   "detach_all_ms": {
+    "max_ms": 1438.15,
+    "p50_ms": 1158.79,
+    "p95_ms": 1306.24,
+    "samples": 300
+   },
+   "dom_nodes_per_100": 0.0,
+   "heap_bytes_per_100": 61666.0,
+   "js_listeners_per_100": 0.0,
+   "label": "product 4x4, current (base 4cb4f7e) (repeat 2) \u2014 4x8 cell",
+   "memory_infra": {
+    "browser": {
+     "per_100": {
+      "allocator.blink_gc": 0.0,
+      "allocator.blink_objects": 0.0,
+      "allocator.cc": 0.0,
+      "allocator.malloc": 21608.0,
+      "allocator.partition_alloc": 0.0,
+      "allocator.v8": 0.0,
+      "anon_pss_kib": 18984.0,
+      "heaps_kib": 21608.0,
+      "private_footprint_kib": 23502.0,
+      "pss_kib": 19286.5,
+      "unattributed_anon_pss_kib": -2624.0,
+      "unattributed_footprint_kib": 1894.0
+     },
+     "processes": [
+      1,
+      1,
+      1
+     ],
+     "series": {
+      "allocator.blink_gc": [
+       0,
+       0,
+       0
+      ],
+      "allocator.blink_objects": [
+       0,
+       0,
+       0
+      ],
+      "allocator.malloc": [
+       70235,
+       81684,
+       113451
+      ],
+      "heaps_kib": [
+       70235,
+       81684,
+       113451
+      ],
+      "pss_kib": [
+       191898,
+       205373,
+       230471
+      ]
+     }
+    },
+    "gpu": {
+     "per_100": {
+      "allocator.blink_gc": 0.0,
+      "allocator.blink_objects": 0.0,
+      "allocator.cc": -256.0,
+      "allocator.malloc": -571.0,
+      "allocator.partition_alloc": 0.0,
+      "allocator.v8": 0.0,
+      "anon_pss_kib": 518.0,
+      "heaps_kib": -571.0,
+      "private_footprint_kib": 518.0,
+      "pss_kib": -975.5,
+      "unattributed_anon_pss_kib": 1089.0,
+      "unattributed_footprint_kib": 1089.0
+     },
+     "processes": [
+      1,
+      1,
+      1
+     ],
+     "series": {
+      "allocator.blink_gc": [
+       0,
+       0,
+       0
+      ],
+      "allocator.blink_objects": [
+       0,
+       0,
+       0
+      ],
+      "allocator.malloc": [
+       38852,
+       38904,
+       37710
+      ],
+      "heaps_kib": [
+       38852,
+       38904,
+       37710
+      ],
+      "pss_kib": [
+       83651,
+       83242,
+       81700
+      ]
+     }
+    },
+    "renderer": {
+     "per_100": {
+      "allocator.blink_gc": 13299.0,
+      "allocator.blink_objects": 3248.5,
+      "allocator.cc": -2560.0,
+      "allocator.malloc": 7012.5,
+      "allocator.partition_alloc": 294.0,
+      "allocator.v8": 70.0,
+      "anon_pss_kib": 17774.0,
+      "heaps_kib": 20675.5,
+      "private_footprint_kib": 18870.0,
+      "pss_kib": 17042.5,
+      "unattributed_anon_pss_kib": -2901.5,
+      "unattributed_footprint_kib": -1805.5
+     },
+     "processes": [
+      2,
+      2,
+      2
+     ],
+     "series": {
+      "allocator.blink_gc": [
+       22600,
+       36165,
+       49198
+      ],
+      "allocator.blink_objects": [
+       4917,
+       8163,
+       11414
+      ],
+      "allocator.malloc": [
+       40434,
+       47309,
+       54459
+      ],
+      "heaps_kib": [
+       74580,
+       95576,
+       115931
+      ],
+      "pss_kib": [
+       121704,
+       137845,
+       155789
+      ]
+     }
+    },
+    "renderer:top_chrome": {
+     "per_100": {
+      "allocator.blink_gc": 6836.0,
+      "allocator.blink_objects": 260.0,
+      "allocator.cc": 0.0,
+      "allocator.malloc": 10777.0,
+      "allocator.partition_alloc": -3814.0,
+      "allocator.v8": -16.0,
+      "anon_pss_kib": 11182.0,
+      "heaps_kib": 13783.0,
+      "private_footprint_kib": 4866.0,
+      "pss_kib": 11192.5,
+      "unattributed_anon_pss_kib": -2601.0,
+      "unattributed_footprint_kib": -8917.0
+     },
+     "processes": [
+      1,
+      1,
+      1
+     ],
+     "series": {
+      "allocator.blink_gc": [
+       3488,
+       3540,
+       17160
+      ],
+      "allocator.blink_objects": [
+       2490,
+       2503,
+       3010
+      ],
+      "allocator.malloc": [
+       27824,
+       35609,
+       49378
+      ],
+      "heaps_kib": [
+       49521,
+       56362,
+       77087
+      ],
+      "pss_kib": [
+       61545,
+       66942,
+       83930
+      ]
+     }
+    }
+   },
+   "memory_infra_failed_samples": [],
+   "orphans": {
+    "hosts": 0,
+    "os_windows": 0,
+    "pages": 0,
+    "pdf_workers": 0
+   },
+   "pdf_failures": {},
+   "processes": [
+    12,
+    12,
+    12
+   ],
+   "return_all_ms": {
+    "max_ms": 320.16,
+    "p50_ms": 173.21,
+    "p95_ms": 269.85,
+    "samples": 300
+   },
+   "total_pss_kib": [
+    686786,
+    772890,
+    778084
+   ],
+   "total_pss_kib_per_100": 45649.0,
+   "variant": "v0_base",
+   "view_kinds": "courses",
+   "wall_s": 449.8
+  },
+  "v1_no_listeners-1": {
+   "arm_effective": null,
+   "aux_open_to_ready_ms": {
+    "max_ms": 458,
+    "p50_ms": 163.0,
+    "p95_ms": 231,
+    "samples": 1200
+   },
+   "browser_version": "153.0.8010.12",
+   "by_role_pss_kib_per_100": {
+    "browser": 20787.5,
+    "gpu": 2457.0,
+    "renderer": 15804.5,
+    "renderer:extension": 319.0,
+    "renderer:top_chrome": -7831.0,
+    "utility:network": 2967.5,
+    "utility:storage": 518.5,
+    "utility:tracing": 1649.0,
+    "zygote": -4.0
+   },
+   "cell": "4x4",
+   "cycles": 300,
+   "detach_all_ms": {
+    "max_ms": 1944.3,
+    "p50_ms": 1055.24,
+    "p95_ms": 1328.74,
+    "samples": 300
+   },
+   "dom_nodes_per_100": 0.0,
+   "heap_bytes_per_100": 74806.0,
+   "js_listeners_per_100": 0.0,
+   "label": "auxAttach without the six non-essential listeners (keydown, focus, resize, blur, pointermove, pointerdown; pagehide kept)",
+   "memory_infra": {
+    "browser": {
+     "per_100": {
+      "allocator.blink_gc": 0.0,
+      "allocator.blink_objects": 0.0,
+      "allocator.cc": 0.0,
+      "allocator.malloc": 20480.5,
+      "allocator.partition_alloc": 0.0,
+      "allocator.v8": 0.0,
+      "anon_pss_kib": 17828.0,
+      "heaps_kib": 20480.5,
+      "private_footprint_kib": 21052.0,
+      "pss_kib": 18121.5,
+      "unattributed_anon_pss_kib": -2652.5,
+      "unattributed_footprint_kib": 571.5
+     },
+     "processes": [
+      1,
+      1,
+      1
+     ],
+     "series": {
+      "allocator.blink_gc": [
+       0,
+       0,
+       0
+      ],
+      "allocator.blink_objects": [
+       0,
+       0,
+       0
+      ],
+      "allocator.malloc": [
+       68371,
+       74577,
+       109332
+      ],
+      "heaps_kib": [
+       68371,
+       74577,
+       109332
+      ],
+      "pss_kib": [
+       189419,
+       201952,
+       225662
+      ]
+     }
+    },
+    "gpu": {
+     "per_100": {
+      "allocator.blink_gc": 0.0,
+      "allocator.blink_objects": 0.0,
+      "allocator.cc": -384.0,
+      "allocator.malloc": 1970.0,
+      "allocator.partition_alloc": 0.0,
+      "allocator.v8": 0.0,
+      "anon_pss_kib": -626.0,
+      "heaps_kib": 1970.0,
+      "private_footprint_kib": 830.0,
+      "pss_kib": -138.5,
+      "unattributed_anon_pss_kib": -2596.0,
+      "unattributed_footprint_kib": -1140.0
+     },
+     "processes": [
+      1,
+      1,
+      1
+     ],
+     "series": {
+      "allocator.blink_gc": [
+       0,
+       0,
+       0
+      ],
+      "allocator.blink_objects": [
+       0,
+       0,
+       0
+      ],
+      "allocator.malloc": [
+       36068,
+       39440,
+       40008
+      ],
+      "heaps_kib": [
+       36068,
+       39440,
+       40008
+      ],
+      "pss_kib": [
+       79722,
+       81480,
+       79445
+      ]
+     }
+    },
+    "renderer": {
+     "per_100": {
+      "allocator.blink_gc": 11603.0,
+      "allocator.blink_objects": 2738.5,
+      "allocator.cc": 1664.0,
+      "allocator.malloc": 5056.0,
+      "allocator.partition_alloc": 306.0,
+      "allocator.v8": 69.0,
+      "anon_pss_kib": 14022.0,
+      "heaps_kib": 17034.0,
+      "private_footprint_kib": 14570.0,
+      "pss_kib": 15060.5,
+      "unattributed_anon_pss_kib": -3012.0,
+      "unattributed_footprint_kib": -2464.0
+     },
+     "processes": [
+      2,
+      2,
+      2
+     ],
+     "series": {
+      "allocator.blink_gc": [
+       19008,
+       31069,
+       42214
+      ],
+      "allocator.blink_objects": [
+       4278,
+       7032,
+       9755
+      ],
+      "allocator.malloc": [
+       39857,
+       46409,
+       49969
+      ],
+      "heaps_kib": [
+       70151,
+       88978,
+       104219
+      ],
+      "pss_kib": [
+       117174,
+       131192,
+       147295
+      ]
+     }
+    },
+    "renderer:top_chrome": {
+     "per_100": {
+      "allocator.blink_gc": 104.0,
+      "allocator.blink_objects": 49.0,
+      "allocator.cc": 0.0,
+      "allocator.malloc": 3331.0,
+      "allocator.partition_alloc": -1622.0,
+      "allocator.v8": 8.0,
+      "anon_pss_kib": 6132.0,
+      "heaps_kib": 1821.0,
+      "private_footprint_kib": -14102.0,
+      "pss_kib": 6149.5,
+      "unattributed_anon_pss_kib": 4311.0,
+      "unattributed_footprint_kib": -15923.0
+     },
+     "processes": [
+      1,
+      1,
+      1
+     ],
+     "series": {
+      "allocator.blink_gc": [
+       3628,
+       3616,
+       3836
+      ],
+      "allocator.blink_objects": [
+       2448,
+       2495,
+       2546
+      ],
+      "allocator.malloc": [
+       29800,
+       29569,
+       36462
+      ],
+      "heaps_kib": [
+       49305,
+       48678,
+       52947
+      ],
+      "pss_kib": [
+       59269,
+       62369,
+       71568
+      ]
+     }
+    }
+   },
+   "memory_infra_failed_samples": [],
+   "orphans": {
+    "hosts": 0,
+    "os_windows": 0,
+    "pages": 0,
+    "pdf_workers": 0
+   },
+   "pdf_failures": {},
+   "processes": [
+    12,
+    12,
+    12
+   ],
+   "return_all_ms": {
+    "max_ms": 349.06,
+    "p50_ms": 166.63,
+    "p95_ms": 243.89,
+    "samples": 300
+   },
+   "total_pss_kib": [
+    688316,
+    704423,
+    761652
+   ],
+   "total_pss_kib_per_100": 36668.0,
+   "variant": "v1_no_listeners",
+   "view_kinds": "courses",
+   "wall_s": 422.7
+  },
+  "v2_no_geometry_write-1": {
+   "arm_effective": null,
+   "aux_open_to_ready_ms": {
+    "max_ms": 348,
+    "p50_ms": 179.0,
+    "p95_ms": 245,
+    "samples": 1200
+   },
+   "browser_version": "153.0.8010.12",
+   "by_role_pss_kib_per_100": {
+    "browser": 18631.0,
+    "gpu": 3.0,
+    "renderer": 16513.5,
+    "renderer:extension": 1384.5,
+    "renderer:top_chrome": -8533.5,
+    "utility:network": 3729.5,
+    "utility:storage": 388.5,
+    "utility:tracing": 2265.5,
+    "zygote": -9.5
+   },
+   "cell": "4x4",
+   "cycles": 300,
+   "detach_all_ms": {
+    "max_ms": 1482.26,
+    "p50_ms": 1148.96,
+    "p95_ms": 1350.68,
+    "samples": 300
+   },
+   "dom_nodes_per_100": 0.0,
+   "heap_bytes_per_100": 62078.0,
+   "js_listeners_per_100": 0.0,
+   "label": "auxAttach without the attach-time geometry write (auxSaveGeometry -> dockChanged -> layout write)",
+   "memory_infra": {
+    "browser": {
+     "per_100": {
+      "allocator.blink_gc": 0.0,
+      "allocator.blink_objects": 0.0,
+      "allocator.cc": 0.0,
+      "allocator.malloc": 18449.0,
+      "allocator.partition_alloc": 0.0,
+      "allocator.v8": 0.0,
+      "anon_pss_kib": 16928.0,
+      "heaps_kib": 18449.0,
+      "private_footprint_kib": 20134.0,
+      "pss_kib": 17234.0,
+      "unattributed_anon_pss_kib": -1521.0,
+      "unattributed_footprint_kib": 1685.0
+     },
+     "processes": [
+      1,
+      1,
+      1
+     ],
+     "series": {
+      "allocator.blink_gc": [
+       0,
+       0,
+       0
+      ],
+      "allocator.blink_objects": [
+       0,
+       0,
+       0
+      ],
+      "allocator.malloc": [
+       71279,
+       73847,
+       108177
+      ],
+      "heaps_kib": [
+       71279,
+       73847,
+       108177
+      ],
+      "pss_kib": [
+       189478,
+       202078,
+       223946
+      ]
+     }
+    },
+    "gpu": {
+     "per_100": {
+      "allocator.blink_gc": 0.0,
+      "allocator.blink_objects": 0.0,
+      "allocator.cc": 512.0,
+      "allocator.malloc": -765.0,
+      "allocator.partition_alloc": 0.0,
+      "allocator.v8": 0.0,
+      "anon_pss_kib": 676.0,
+      "heaps_kib": -765.0,
+      "private_footprint_kib": 676.0,
+      "pss_kib": 1442.0,
+      "unattributed_anon_pss_kib": 1441.0,
+      "unattributed_footprint_kib": 1441.0
+     },
+     "processes": [
+      1,
+      1,
+      1
+     ],
+     "series": {
+      "allocator.blink_gc": [
+       0,
+       0,
+       0
+      ],
+      "allocator.blink_objects": [
+       0,
+       0,
+       0
+      ],
+      "allocator.malloc": [
+       38915,
+       39617,
+       37385
+      ],
+      "heaps_kib": [
+       38915,
+       39617,
+       37385
+      ],
+      "pss_kib": [
+       79519,
+       81201,
+       82403
+      ]
+     }
+    },
+    "renderer": {
+     "per_100": {
+      "allocator.blink_gc": 11609.0,
+      "allocator.blink_objects": 2735.0,
+      "allocator.cc": 2176.0,
+      "allocator.malloc": 3835.0,
+      "allocator.partition_alloc": 658.0,
+      "allocator.v8": 66.0,
+      "anon_pss_kib": 14248.0,
+      "heaps_kib": 16168.0,
+      "private_footprint_kib": 15170.0,
+      "pss_kib": 15596.5,
+      "unattributed_anon_pss_kib": -1920.0,
+      "unattributed_footprint_kib": -998.0
+     },
+     "processes": [
+      2,
+      2,
+      2
+     ],
+     "series": {
+      "allocator.blink_gc": [
+       19428,
+       31001,
+       42646
+      ],
+      "allocator.blink_objects": [
+       4375,
+       7096,
+       9845
+      ],
+      "allocator.malloc": [
+       40954,
+       42783,
+       48624
+      ],
+      "heaps_kib": [
+       71562,
+       85268,
+       103898
+      ],
+      "pss_kib": [
+       117796,
+       130999,
+       148989
+      ]
+     }
+    },
+    "renderer:top_chrome": {
+     "per_100": {
+      "allocator.blink_gc": 36.0,
+      "allocator.blink_objects": 18.0,
+      "allocator.cc": 0.0,
+      "allocator.malloc": 2481.0,
+      "allocator.partition_alloc": -1342.0,
+      "allocator.v8": -80.0,
+      "anon_pss_kib": 4446.0,
+      "heaps_kib": 1095.0,
+      "private_footprint_kib": 6362.0,
+      "pss_kib": 4489.5,
+      "unattributed_anon_pss_kib": 3351.0,
+      "unattributed_footprint_kib": 5267.0
+     },
+     "processes": [
+      1,
+      1,
+      1
+     ],
+     "series": {
+      "allocator.blink_gc": [
+       3428,
+       3492,
+       3500
+      ],
+      "allocator.blink_objects": [
+       2342,
+       2377,
+       2378
+      ],
+      "allocator.malloc": [
+       29479,
+       30322,
+       34441
+      ],
+      "heaps_kib": [
+       48472,
+       49707,
+       50662
+      ],
+      "pss_kib": [
+       59923,
+       61878,
+       68902
+      ]
+     }
+    }
+   },
+   "memory_infra_failed_samples": [],
+   "orphans": {
+    "hosts": 0,
+    "os_windows": 0,
+    "pages": 0,
+    "pdf_workers": 0
+   },
+   "pdf_failures": {},
+   "processes": [
+    12,
+    12,
+    12
+   ],
+   "return_all_ms": {
+    "max_ms": 328.24,
+    "p50_ms": 179.14,
+    "p95_ms": 260.55,
+    "samples": 300
+   },
+   "total_pss_kib": [
+    687686,
+    705003,
+    756431
+   ],
+   "total_pss_kib_per_100": 34372.5,
+   "variant": "v2_no_geometry_write",
+   "view_kinds": "courses",
+   "wall_s": 449.7
+  },
+  "v3_targeted_render-1": {
+   "arm_effective": null,
+   "aux_open_to_ready_ms": {
+    "max_ms": 318,
+    "p50_ms": 163.0,
+    "p95_ms": 221,
+    "samples": 1200
+   },
+   "browser_version": "153.0.8010.12",
+   "by_role_pss_kib_per_100": {
+    "browser": 20033.0,
+    "gpu": 1382.0,
+    "renderer": 13991.5,
+    "renderer:extension": 771.5,
+    "renderer:top_chrome": 2611.5,
+    "utility:network": 1333.5,
+    "utility:storage": 521.5,
+    "utility:tracing": 348.5,
+    "zygote": 0.0
+   },
+   "cell": "4x4",
+   "cycles": 300,
+   "detach_all_ms": {
+    "max_ms": 1405.17,
+    "p50_ms": 1038.45,
+    "p95_ms": 1234.14,
+    "samples": 300
+   },
+   "dom_nodes_per_100": 0.0,
+   "heap_bytes_per_100": 76856.0,
+   "js_listeners_per_100": 0.0,
+   "label": "auxAttach renders only the new window group (dockRenderGroup + titles + window menu) instead of a full render()",
+   "memory_infra": {
+    "browser": {
+     "per_100": {
+      "allocator.blink_gc": 0.0,
+      "allocator.blink_objects": 0.0,
+      "allocator.cc": 0.0,
+      "allocator.malloc": 19143.5,
+      "allocator.partition_alloc": 0.0,
+      "allocator.v8": 0.0,
+      "anon_pss_kib": 16752.0,
+      "heaps_kib": 19143.5,
+      "private_footprint_kib": 19500.0,
+      "pss_kib": 16995.5,
+      "unattributed_anon_pss_kib": -2391.5,
+      "unattributed_footprint_kib": 356.5
+     },
+     "processes": [
+      1,
+      1,
+      1
+     ],
+     "series": {
+      "allocator.blink_gc": [
+       0,
+       0,
+       0
+      ],
+      "allocator.blink_objects": [
+       0,
+       0,
+       0
+      ],
+      "allocator.malloc": [
+       67999,
+       74374,
+       106286
+      ],
+      "heaps_kib": [
+       67999,
+       74374,
+       106286
+      ],
+      "pss_kib": [
+       188965,
+       201875,
+       222956
+      ]
+     }
+    },
+    "gpu": {
+     "per_100": {
+      "allocator.blink_gc": 0.0,
+      "allocator.blink_objects": 0.0,
+      "allocator.cc": -256.0,
+      "allocator.malloc": 1838.5,
+      "allocator.partition_alloc": 0.0,
+      "allocator.v8": 0.0,
+      "anon_pss_kib": 662.0,
+      "heaps_kib": 1838.5,
+      "private_footprint_kib": 662.0,
+      "pss_kib": 357.0,
+      "unattributed_anon_pss_kib": -1176.5,
+      "unattributed_footprint_kib": -1176.5
+     },
+     "processes": [
+      1,
+      1,
+      1
+     ],
+     "series": {
+      "allocator.blink_gc": [
+       0,
+       0,
+       0
+      ],
+      "allocator.blink_objects": [
+       0,
+       0,
+       0
+      ],
+      "allocator.malloc": [
+       35966,
+       38886,
+       39643
+      ],
+      "heaps_kib": [
+       35966,
+       38886,
+       39643
+      ],
+      "pss_kib": [
+       79979,
+       80175,
+       80693
+      ]
+     }
+    },
+    "renderer": {
+     "per_100": {
+      "allocator.blink_gc": 9859.0,
+      "allocator.blink_objects": 2308.0,
+      "allocator.cc": -768.0,
+      "allocator.malloc": 8034.5,
+      "allocator.partition_alloc": 608.0,
+      "allocator.v8": 68.0,
+      "anon_pss_kib": 12352.0,
+      "heaps_kib": 18569.5,
+      "private_footprint_kib": 17662.0,
+      "pss_kib": 12036.5,
+      "unattributed_anon_pss_kib": -6217.5,
+      "unattributed_footprint_kib": -907.5
+     },
+     "processes": [
+      2,
+      2,
+      2
+     ],
+     "series": {
+      "allocator.blink_gc": [
+       17612,
+       27773,
+       37330
+      ],
+      "allocator.blink_objects": [
+       3913,
+       6262,
+       8529
+      ],
+      "allocator.malloc": [
+       36553,
+       44129,
+       52622
+      ],
+      "heaps_kib": [
+       65264,
+       83270,
+       102403
+      ],
+      "pss_kib": [
+       116229,
+       130668,
+       140302
+      ]
+     }
+    },
+    "renderer:top_chrome": {
+     "per_100": {
+      "allocator.blink_gc": 230.0,
+      "allocator.blink_objects": 49.5,
+      "allocator.cc": 0.0,
+      "allocator.malloc": 4831.5,
+      "allocator.partition_alloc": -2988.0,
+      "allocator.v8": 1166.5,
+      "anon_pss_kib": 4744.0,
+      "heaps_kib": 3240.0,
+      "private_footprint_kib": 12994.0,
+      "pss_kib": 4826.5,
+      "unattributed_anon_pss_kib": 1504.0,
+      "unattributed_footprint_kib": 9754.0
+     },
+     "processes": [
+      1,
+      1,
+      1
+     ],
+     "series": {
+      "allocator.blink_gc": [
+       3372,
+       3468,
+       3832
+      ],
+      "allocator.blink_objects": [
+       2366,
+       2400,
+       2465
+      ],
+      "allocator.malloc": [
+       27089,
+       32047,
+       36752
+      ],
+      "heaps_kib": [
+       47322,
+       51620,
+       53802
+      ],
+      "pss_kib": [
+       58975,
+       62077,
+       68628
+      ]
+     }
+    }
+   },
+   "memory_infra_failed_samples": [],
+   "orphans": {
+    "hosts": 0,
+    "os_windows": 0,
+    "pages": 0,
+    "pdf_workers": 0
+   },
+   "pdf_failures": {},
+   "processes": [
+    12,
+    12,
+    12
+   ],
+   "return_all_ms": {
+    "max_ms": 293.69,
+    "p50_ms": 162.6,
+    "p95_ms": 231.82,
+    "samples": 300
+   },
+   "total_pss_kib": [
+    658285,
+    725331,
+    740271
+   ],
+   "total_pss_kib_per_100": 40993.0,
+   "variant": "v3_targeted_render",
+   "view_kinds": "courses",
+   "wall_s": 411.3
+  },
+  "v3_targeted_render-2": {
+   "arm_effective": null,
+   "aux_open_to_ready_ms": {
+    "max_ms": 272,
+    "p50_ms": 157.0,
+    "p95_ms": 206,
+    "samples": 1200
+   },
+   "browser_version": "153.0.8010.12",
+   "by_role_pss_kib_per_100": {
+    "browser": 19790.5,
+    "gpu": 575.0,
+    "renderer": 13568.0,
+    "renderer:extension": -249.0,
+    "renderer:top_chrome": 6702.0,
+    "utility:network": 2719.0,
+    "utility:storage": 546.0,
+    "utility:tracing": 1686.5,
+    "zygote": 0.0
+   },
+   "cell": "4x4",
+   "cycles": 300,
+   "detach_all_ms": {
+    "max_ms": 1230.39,
+    "p50_ms": 989.99,
+    "p95_ms": 1104.49,
+    "samples": 300
+   },
+   "dom_nodes_per_100": 0.0,
+   "heap_bytes_per_100": 73444.0,
+   "js_listeners_per_100": 0.0,
+   "label": "auxAttach renders only the new window group (dockRenderGroup + titles + window menu) instead of a full render() (repeat 2)",
+   "memory_infra": {
+    "browser": {
+     "per_100": {
+      "allocator.blink_gc": 0.0,
+      "allocator.blink_objects": 0.0,
+      "allocator.cc": 0.0,
+      "allocator.malloc": 19331.5,
+      "allocator.partition_alloc": 0.0,
+      "allocator.v8": 0.0,
+      "anon_pss_kib": 17534.0,
+      "heaps_kib": 19331.5,
+      "private_footprint_kib": 20238.0,
+      "pss_kib": 17842.0,
+      "unattributed_anon_pss_kib": -1797.5,
+      "unattributed_footprint_kib": 906.5
+     },
+     "processes": [
+      1,
+      1,
+      1
+     ],
+     "series": {
+      "allocator.blink_gc": [
+       0,
+       0,
+       0
+      ],
+      "allocator.blink_objects": [
+       0,
+       0,
+       0
+      ],
+      "allocator.malloc": [
+       68906,
+       75800,
+       107569
+      ],
+      "heaps_kib": [
+       68906,
+       75800,
+       107569
+      ],
+      "pss_kib": [
+       186984,
+       200959,
+       222668
+      ]
+     }
+    },
+    "gpu": {
+     "per_100": {
+      "allocator.blink_gc": 0.0,
+      "allocator.blink_objects": 0.0,
+      "allocator.cc": 128.0,
+      "allocator.malloc": 541.5,
+      "allocator.partition_alloc": 0.0,
+      "allocator.v8": 0.0,
+      "anon_pss_kib": -924.0,
+      "heaps_kib": 541.5,
+      "private_footprint_kib": 478.0,
+      "pss_kib": -729.0,
+      "unattributed_anon_pss_kib": -1465.5,
+      "unattributed_footprint_kib": -63.5
+     },
+     "processes": [
+      1,
+      1,
+      1
+     ],
+     "series": {
+      "allocator.blink_gc": [
+       0,
+       0,
+       0
+      ],
+      "allocator.blink_objects": [
+       0,
+       0,
+       0
+      ],
+      "allocator.malloc": [
+       38772,
+       39327,
+       39855
+      ],
+      "heaps_kib": [
+       38772,
+       39327,
+       39855
+      ],
+      "pss_kib": [
+       79297,
+       80240,
+       77839
+      ]
+     }
+    },
+    "renderer": {
+     "per_100": {
+      "allocator.blink_gc": 9699.0,
+      "allocator.blink_objects": 2326.5,
+      "allocator.cc": 256.0,
+      "allocator.malloc": 6184.5,
+      "allocator.partition_alloc": 438.0,
+      "allocator.v8": 88.0,
+      "anon_pss_kib": 11628.0,
+      "heaps_kib": 16409.5,
+      "private_footprint_kib": 11224.0,
+      "pss_kib": 11918.5,
+      "unattributed_anon_pss_kib": -4781.5,
+      "unattributed_footprint_kib": -5185.5
+     },
+     "processes": [
+      2,
+      2,
+      2
+     ],
+     "series": {
+      "allocator.blink_gc": [
+       17876,
+       27909,
+       37274
+      ],
+      "allocator.blink_objects": [
+       3898,
+       6265,
+       8551
+      ],
+      "allocator.malloc": [
+       39915,
+       43043,
+       52284
+      ],
+      "heaps_kib": [
+       68865,
+       83022,
+       101684
+      ],
+      "pss_kib": [
+       115599,
+       128371,
+       139436
+      ]
+     }
+    },
+    "renderer:top_chrome": {
+     "per_100": {
+      "allocator.blink_gc": 110.0,
+      "allocator.blink_objects": 31.5,
+      "allocator.cc": 0.0,
+      "allocator.malloc": 2004.0,
+      "allocator.partition_alloc": -1330.0,
+      "allocator.v8": 44.0,
+      "anon_pss_kib": 5820.0,
+      "heaps_kib": 828.0,
+      "private_footprint_kib": -2532.0,
+      "pss_kib": 5842.5,
+      "unattributed_anon_pss_kib": 4992.0,
+      "unattributed_footprint_kib": -3360.0
+     },
+     "processes": [
+      1,
+      1,
+      1
+     ],
+     "series": {
+      "allocator.blink_gc": [
+       3472,
+       3640,
+       3692
+      ],
+      "allocator.blink_objects": [
+       2438,
+       2471,
+       2501
+      ],
+      "allocator.malloc": [
+       26714,
+       33408,
+       30722
+      ],
+      "heaps_kib": [
+       45903,
+       51345,
+       47559
+      ],
+      "pss_kib": [
+       58725,
+       61887,
+       70410
+      ]
+     }
+    }
+   },
+   "memory_infra_failed_samples": [],
+   "orphans": {
+    "hosts": 0,
+    "os_windows": 0,
+    "pages": 0,
+    "pdf_workers": 0
+   },
+   "pdf_failures": {},
+   "processes": [
+    12,
+    12,
+    12
+   ],
+   "return_all_ms": {
+    "max_ms": 256.87,
+    "p50_ms": 153.97,
+    "p95_ms": 213.92,
+    "samples": 300
+   },
+   "total_pss_kib": [
+    658717,
+    747605,
+    749393
+   ],
+   "total_pss_kib_per_100": 45338.0,
+   "variant": "v3_targeted_render",
+   "view_kinds": "courses",
+   "wall_s": 391.1
+  },
+  "v3_targeted_render@4x8-1": {
+   "arm_effective": null,
+   "aux_open_to_ready_ms": {
+    "max_ms": 278,
+    "p50_ms": 159.0,
+    "p95_ms": 211,
+    "samples": 1200
+   },
+   "browser_version": "153.0.8010.12",
+   "by_role_pss_kib_per_100": {
+    "browser": 19335.0,
+    "gpu": 519.0,
+    "renderer": 17222.5,
+    "renderer:extension": 702.5,
+    "renderer:top_chrome": -9144.5,
+    "utility:network": 3739.0,
+    "utility:storage": 514.5,
+    "utility:tracing": 2306.5,
+    "zygote": 0.0
+   },
+   "cell": "4x8",
+   "cycles": 300,
+   "detach_all_ms": {
+    "max_ms": 1347.74,
+    "p50_ms": 1122.86,
+    "p95_ms": 1276.44,
+    "samples": 300
+   },
+   "dom_nodes_per_100": 0.0,
+   "heap_bytes_per_100": 50146.0,
+   "js_listeners_per_100": 0.0,
+   "label": "auxAttach renders only the new window group (dockRenderGroup + titles + window menu) instead of a full render() \u2014 4x8 cell",
+   "memory_infra": {
+    "browser": {
+     "per_100": {
+      "allocator.blink_gc": 0.0,
+      "allocator.blink_objects": 0.0,
+      "allocator.cc": 0.0,
+      "allocator.malloc": 20265.0,
+      "allocator.partition_alloc": 0.0,
+      "allocator.v8": 0.0,
+      "anon_pss_kib": 17690.0,
+      "heaps_kib": 20265.0,
+      "private_footprint_kib": 21106.0,
+      "pss_kib": 17995.0,
+      "unattributed_anon_pss_kib": -2575.0,
+      "unattributed_footprint_kib": 841.0
+     },
+     "processes": [
+      1,
+      1,
+      1
+     ],
+     "series": {
+      "allocator.blink_gc": [
+       0,
+       0,
+       0
+      ],
+      "allocator.blink_objects": [
+       0,
+       0,
+       0
+      ],
+      "allocator.malloc": [
+       70374,
+       78951,
+       110904
+      ],
+      "heaps_kib": [
+       70374,
+       78951,
+       110904
+      ],
+      "pss_kib": [
+       189868,
+       205856,
+       225858
+      ]
+     }
+    },
+    "gpu": {
+     "per_100": {
+      "allocator.blink_gc": 0.0,
+      "allocator.blink_objects": 0.0,
+      "allocator.cc": 0.0,
+      "allocator.malloc": 722.5,
+      "allocator.partition_alloc": 0.0,
+      "allocator.v8": 0.0,
+      "anon_pss_kib": 310.0,
+      "heaps_kib": 722.5,
+      "private_footprint_kib": 600.0,
+      "pss_kib": 143.0,
+      "unattributed_anon_pss_kib": -412.5,
+      "unattributed_footprint_kib": -122.5
+     },
+     "processes": [
+      1,
+      1,
+      1
+     ],
+     "series": {
+      "allocator.blink_gc": [
+       0,
+       0,
+       0
+      ],
+      "allocator.blink_objects": [
+       0,
+       0,
+       0
+      ],
+      "allocator.malloc": [
+       38632,
+       39121,
+       40077
+      ],
+      "heaps_kib": [
+       38632,
+       39121,
+       40077
+      ],
+      "pss_kib": [
+       79696,
+       82444,
+       79982
+      ]
+     }
+    },
+    "renderer": {
+     "per_100": {
+      "allocator.blink_gc": 12021.0,
+      "allocator.blink_objects": 2840.5,
+      "allocator.cc": -640.0,
+      "allocator.malloc": 7585.0,
+      "allocator.partition_alloc": 574.0,
+      "allocator.v8": 38.0,
+      "anon_pss_kib": 16976.0,
+      "heaps_kib": 20218.0,
+      "private_footprint_kib": 21384.0,
+      "pss_kib": 16968.5,
+      "unattributed_anon_pss_kib": -3242.0,
+      "unattributed_footprint_kib": 1166.0
+     },
+     "processes": [
+      2,
+      2,
+      2
+     ],
+     "series": {
+      "allocator.blink_gc": [
+       20968,
+       33837,
+       45010
+      ],
+      "allocator.blink_objects": [
+       4471,
+       7322,
+       10152
+      ],
+      "allocator.malloc": [
+       41608,
+       47672,
+       56778
+      ],
+      "heaps_kib": [
+       74133,
+       93482,
+       114569
+      ],
+      "pss_kib": [
+       120675,
+       134883,
+       154612
+      ]
+     }
+    },
+    "renderer:top_chrome": {
+     "per_100": {
+      "allocator.blink_gc": 54.0,
+      "allocator.blink_objects": 14.5,
+      "allocator.cc": 0.0,
+      "allocator.malloc": 3332.5,
+      "allocator.partition_alloc": -2292.0,
+      "allocator.v8": -128.0,
+      "anon_pss_kib": 4334.0,
+      "heaps_kib": 966.5,
+      "private_footprint_kib": -1186.0,
+      "pss_kib": 4351.5,
+      "unattributed_anon_pss_kib": 3367.5,
+      "unattributed_footprint_kib": -2152.5
+     },
+     "processes": [
+      1,
+      1,
+      1
+     ],
+     "series": {
+      "allocator.blink_gc": [
+       3280,
+       3296,
+       3388
+      ],
+      "allocator.blink_objects": [
+       2257,
+       2260,
+       2286
+      ],
+      "allocator.malloc": [
+       29132,
+       31247,
+       35797
+      ],
+      "heaps_kib": [
+       49777,
+       52996,
+       51710
+      ],
+      "pss_kib": [
+       61733,
+       66617,
+       70436
+      ]
+     }
+    }
+   },
+   "memory_infra_failed_samples": [],
+   "orphans": {
+    "hosts": 0,
+    "os_windows": 0,
+    "pages": 0,
+    "pdf_workers": 0
+   },
+   "pdf_failures": {},
+   "processes": [
+    12,
+    12,
+    12
+   ],
+   "return_all_ms": {
+    "max_ms": 328.42,
+    "p50_ms": 177.28,
+    "p95_ms": 265.15,
+    "samples": 300
+   },
+   "total_pss_kib": [
+    700982,
+    705486,
+    771371
+   ],
+   "total_pss_kib_per_100": 35194.5,
+   "variant": "v3_targeted_render",
+   "view_kinds": "courses",
+   "wall_s": 439.1
+  },
+  "v3_targeted_render@4x8-2": {
+   "arm_effective": null,
+   "aux_open_to_ready_ms": {
+    "max_ms": 261,
+    "p50_ms": 156.0,
+    "p95_ms": 207,
+    "samples": 1200
+   },
+   "browser_version": "153.0.8010.12",
+   "by_role_pss_kib_per_100": {
+    "browser": 22259.0,
+    "gpu": 104.5,
+    "renderer": 16650.0,
+    "renderer:extension": 1331.5,
+    "renderer:top_chrome": 3780.5,
+    "utility:network": 2205.5,
+    "utility:storage": 505.0,
+    "utility:tracing": 1658.5,
+    "zygote": 0.0
+   },
+   "cell": "4x8",
+   "cycles": 300,
+   "detach_all_ms": {
+    "max_ms": 1388.6,
+    "p50_ms": 1102.5,
+    "p95_ms": 1229.2,
+    "samples": 300
+   },
+   "dom_nodes_per_100": 0.0,
+   "heap_bytes_per_100": 63392.0,
+   "js_listeners_per_100": 0.0,
+   "label": "auxAttach renders only the new window group (dockRenderGroup + titles + window menu) instead of a full render() (repeat 2) \u2014 4x8 cell",
+   "memory_infra": {
+    "browser": {
+     "per_100": {
+      "allocator.blink_gc": 0.0,
+      "allocator.blink_objects": 0.0,
+      "allocator.cc": 0.0,
+      "allocator.malloc": 21063.0,
+      "allocator.partition_alloc": 0.0,
+      "allocator.v8": 0.0,
+      "anon_pss_kib": 15120.0,
+      "heaps_kib": 21063.0,
+      "private_footprint_kib": 22568.0,
+      "pss_kib": 15411.5,
+      "unattributed_anon_pss_kib": -5943.0,
+      "unattributed_footprint_kib": 1505.0
+     },
+     "processes": [
+      1,
+      1,
+      1
+     ],
+     "series": {
+      "allocator.blink_gc": [
+       0,
+       0,
+       0
+      ],
+      "allocator.blink_objects": [
+       0,
+       0,
+       0
+      ],
+      "allocator.malloc": [
+       71535,
+       80135,
+       113661
+      ],
+      "heaps_kib": [
+       71535,
+       80135,
+       113661
+      ],
+      "pss_kib": [
+       190877,
+       205611,
+       221700
+      ]
+     }
+    },
+    "gpu": {
+     "per_100": {
+      "allocator.blink_gc": 0.0,
+      "allocator.blink_objects": 0.0,
+      "allocator.cc": -256.0,
+      "allocator.malloc": -90.0,
+      "allocator.partition_alloc": 0.0,
+      "allocator.v8": 0.0,
+      "anon_pss_kib": -838.0,
+      "heaps_kib": -90.0,
+      "private_footprint_kib": 130.0,
+      "pss_kib": -665.0,
+      "unattributed_anon_pss_kib": -748.0,
+      "unattributed_footprint_kib": 220.0
+     },
+     "processes": [
+      1,
+      1,
+      1
+     ],
+     "series": {
+      "allocator.blink_gc": [
+       0,
+       0,
+       0
+      ],
+      "allocator.blink_objects": [
+       0,
+       0,
+       0
+      ],
+      "allocator.malloc": [
+       38911,
+       39314,
+       38731
+      ],
+      "heaps_kib": [
+       38911,
+       39314,
+       38731
+      ],
+      "pss_kib": [
+       81892,
+       82204,
+       80562
+      ]
+     }
+    },
+    "renderer": {
+     "per_100": {
+      "allocator.blink_gc": 12063.0,
+      "allocator.blink_objects": 2831.5,
+      "allocator.cc": 640.0,
+      "allocator.malloc": 5351.0,
+      "allocator.partition_alloc": 306.0,
+      "allocator.v8": 76.0,
+      "anon_pss_kib": 16280.0,
+      "heaps_kib": 17796.0,
+      "private_footprint_kib": 17796.0,
+      "pss_kib": 17068.5,
+      "unattributed_anon_pss_kib": -1516.0,
+      "unattributed_footprint_kib": 0.0
+     },
+     "processes": [
+      2,
+      2,
+      2
+     ],
+     "series": {
+      "allocator.blink_gc": [
+       21096,
+       33833,
+       45222
+      ],
+      "allocator.blink_objects": [
+       4498,
+       7378,
+       10161
+      ],
+      "allocator.malloc": [
+       39582,
+       46465,
+       50284
+      ],
+      "heaps_kib": [
+       72282,
+       92522,
+       107874
+      ],
+      "pss_kib": [
+       120521,
+       136633,
+       154658
+      ]
+     }
+    },
+    "renderer:top_chrome": {
+     "per_100": {
+      "allocator.blink_gc": 92.0,
+      "allocator.blink_objects": 19.0,
+      "allocator.cc": 0.0,
+      "allocator.malloc": 1419.5,
+      "allocator.partition_alloc": -3428.0,
+      "allocator.v8": 20.0,
+      "anon_pss_kib": 3260.0,
+      "heaps_kib": -1896.5,
+      "private_footprint_kib": -8464.0,
+      "pss_kib": 3305.0,
+      "unattributed_anon_pss_kib": 5156.5,
+      "unattributed_footprint_kib": -6567.5
+     },
+     "processes": [
+      1,
+      1,
+      1
+     ],
+     "series": {
+      "allocator.blink_gc": [
+       3420,
+       3532,
+       3604
+      ],
+      "allocator.blink_objects": [
+       2401,
+       2425,
+       2439
+      ],
+      "allocator.malloc": [
+       27903,
+       33281,
+       30742
+      ],
+      "heaps_kib": [
+       48804,
+       54374,
+       45011
+      ],
+      "pss_kib": [
+       61942,
+       66789,
+       68552
+      ]
+     }
+    }
+   },
+   "memory_infra_failed_samples": [],
+   "orphans": {
+    "hosts": 0,
+    "os_windows": 0,
+    "pages": 0,
+    "pdf_workers": 0
+   },
+   "pdf_failures": {},
+   "processes": [
+    12,
+    12,
+    12
+   ],
+   "return_all_ms": {
+    "max_ms": 317.34,
+    "p50_ms": 176.22,
+    "p95_ms": 267.05,
+    "samples": 300
+   },
+   "total_pss_kib": [
+    687763,
+    724369,
+    784752
+   ],
+   "total_pss_kib_per_100": 48494.5,
+   "variant": "v3_targeted_render",
+   "view_kinds": "courses",
+   "wall_s": 431.3
+  },
+  "v4_all-1": {
+   "arm_effective": null,
+   "aux_open_to_ready_ms": {
+    "max_ms": 287,
+    "p50_ms": 171.0,
+    "p95_ms": 233,
+    "samples": 1200
+   },
+   "browser_version": "153.0.8010.12",
+   "by_role_pss_kib_per_100": {
+    "browser": 17281.5,
+    "gpu": -1335.5,
+    "renderer": 13580.0,
+    "renderer:extension": 1174.5,
+    "renderer:top_chrome": -3559.5,
+    "utility:network": 1386.0,
+    "utility:storage": 378.5,
+    "utility:tracing": 1726.0,
+    "zygote": -0.5
+   },
+   "cell": "4x4",
+   "cycles": 300,
+   "detach_all_ms": {
+    "max_ms": 1389.94,
+    "p50_ms": 1076.86,
+    "p95_ms": 1240.42,
+    "samples": 300
+   },
+   "dom_nodes_per_100": 0.0,
+   "heap_bytes_per_100": 67730.0,
+   "js_listeners_per_100": 0.0,
+   "label": "v1 + v2 + v3 together",
+   "memory_infra": {
+    "browser": {
+     "per_100": {
+      "allocator.blink_gc": 0.0,
+      "allocator.blink_objects": 0.0,
+      "allocator.cc": 0.0,
+      "allocator.malloc": 16989.5,
+      "allocator.partition_alloc": 0.0,
+      "allocator.v8": 0.0,
+      "anon_pss_kib": 17272.0,
+      "heaps_kib": 16989.5,
+      "private_footprint_kib": 19068.0,
+      "pss_kib": 17665.5,
+      "unattributed_anon_pss_kib": 282.5,
+      "unattributed_footprint_kib": 2078.5
+     },
+     "processes": [
+      1,
+      1,
+      1
+     ],
+     "series": {
+      "allocator.blink_gc": [
+       0,
+       0,
+       0
+      ],
+      "allocator.blink_objects": [
+       0,
+       0,
+       0
+      ],
+      "allocator.malloc": [
+       71459,
+       74017,
+       105438
+      ],
+      "heaps_kib": [
+       71459,
+       74017,
+       105438
+      ],
+      "pss_kib": [
+       187901,
+       191480,
+       223232
+      ]
+     }
+    },
+    "gpu": {
+     "per_100": {
+      "allocator.blink_gc": 0.0,
+      "allocator.blink_objects": 0.0,
+      "allocator.cc": 0.0,
+      "allocator.malloc": -1098.0,
+      "allocator.partition_alloc": 0.0,
+      "allocator.v8": 0.0,
+      "anon_pss_kib": 254.0,
+      "heaps_kib": -1098.0,
+      "private_footprint_kib": 254.0,
+      "pss_kib": -217.5,
+      "unattributed_anon_pss_kib": 1352.0,
+      "unattributed_footprint_kib": 1352.0
+     },
+     "processes": [
+      1,
+      1,
+      1
+     ],
+     "series": {
+      "allocator.blink_gc": [
+       0,
+       0,
+       0
+      ],
+      "allocator.blink_objects": [
+       0,
+       0,
+       0
+      ],
+      "allocator.malloc": [
+       38999,
+       39147,
+       36803
+      ],
+      "heaps_kib": [
+       38999,
+       39147,
+       36803
+      ],
+      "pss_kib": [
+       80241,
+       77588,
+       79806
+      ]
+     }
+    },
+    "renderer": {
+     "per_100": {
+      "allocator.blink_gc": 10021.0,
+      "allocator.blink_objects": 2326.0,
+      "allocator.cc": -640.0,
+      "allocator.malloc": 3833.0,
+      "allocator.partition_alloc": 652.0,
+      "allocator.v8": 42.0,
+      "anon_pss_kib": 13024.0,
+      "heaps_kib": 14548.0,
+      "private_footprint_kib": 13962.0,
+      "pss_kib": 12698.0,
+      "unattributed_anon_pss_kib": -1524.0,
+      "unattributed_footprint_kib": -586.0
+     },
+     "processes": [
+      2,
+      2,
+      2
+     ],
+     "series": {
+      "allocator.blink_gc": [
+       17588,
+       27844,
+       37630
+      ],
+      "allocator.blink_objects": [
+       3914,
+       6223,
+       8566
+      ],
+      "allocator.malloc": [
+       42052,
+       41924,
+       49718
+      ],
+      "heaps_kib": [
+       70694,
+       81586,
+       99790
+      ],
+      "pss_kib": [
+       116531,
+       128312,
+       141927
+      ]
+     }
+    },
+    "renderer:top_chrome": {
+     "per_100": {
+      "allocator.blink_gc": 42.0,
+      "allocator.blink_objects": 12.5,
+      "allocator.cc": 0.0,
+      "allocator.malloc": 3158.0,
+      "allocator.partition_alloc": -1498.0,
+      "allocator.v8": -12.0,
+      "anon_pss_kib": 4886.0,
+      "heaps_kib": 1690.0,
+      "private_footprint_kib": -2056.0,
+      "pss_kib": 4944.5,
+      "unattributed_anon_pss_kib": 3196.0,
+      "unattributed_footprint_kib": -3746.0
+     },
+     "processes": [
+      1,
+      1,
+      1
+     ],
+     "series": {
+      "allocator.blink_gc": [
+       3420,
+       3468,
+       3504
+      ],
+      "allocator.blink_objects": [
+       2368,
+       2401,
+       2393
+      ],
+      "allocator.malloc": [
+       29105,
+       24965,
+       35421
+      ],
+      "heaps_kib": [
+       47846,
+       45326,
+       51226
+      ],
+      "pss_kib": [
+       60090,
+       62133,
+       69979
+      ]
+     }
+    }
+   },
+   "memory_infra_failed_samples": [],
+   "orphans": {
+    "hosts": 0,
+    "os_windows": 0,
+    "pages": 0,
+    "pdf_workers": 0
+   },
+   "pdf_failures": {},
+   "processes": [
+    12,
+    12,
+    12
+   ],
+   "return_all_ms": {
+    "max_ms": 290.05,
+    "p50_ms": 172.68,
+    "p95_ms": 238.01,
+    "samples": 300
+   },
+   "total_pss_kib": [
+    678809,
+    706619,
+    740071
+   ],
+   "total_pss_kib_per_100": 30631.0,
+   "variant": "v4_all",
+   "view_kinds": "courses",
+   "wall_s": 424.8
+  },
+  "v4_all@4x8-1": {
+   "arm_effective": null,
+   "aux_open_to_ready_ms": {
+    "max_ms": 379,
+    "p50_ms": 160.0,
+    "p95_ms": 214,
+    "samples": 1200
+   },
+   "browser_version": "153.0.8010.12",
+   "by_role_pss_kib_per_100": {
+    "browser": 21495.0,
+    "gpu": 1185.5,
+    "renderer": 15303.0,
+    "renderer:extension": 212.0,
+    "renderer:top_chrome": 7648.0,
+    "utility:network": 423.5,
+    "utility:storage": 514.5,
+    "utility:tracing": 1950.0,
+    "zygote": -2.0
+   },
+   "cell": "4x8",
+   "cycles": 300,
+   "detach_all_ms": {
+    "max_ms": 1409.41,
+    "p50_ms": 1111.31,
+    "p95_ms": 1280.72,
+    "samples": 300
+   },
+   "dom_nodes_per_100": 0.0,
+   "heap_bytes_per_100": 56236.0,
+   "js_listeners_per_100": 0.0,
+   "label": "v1 + v2 + v3 together \u2014 4x8 cell",
+   "memory_infra": {
+    "browser": {
+     "per_100": {
+      "allocator.blink_gc": 0.0,
+      "allocator.blink_objects": 0.0,
+      "allocator.cc": 0.0,
+      "allocator.malloc": 20409.0,
+      "allocator.partition_alloc": 0.0,
+      "allocator.v8": 0.0,
+      "anon_pss_kib": 15476.0,
+      "heaps_kib": 20409.0,
+      "private_footprint_kib": 21220.0,
+      "pss_kib": 15882.5,
+      "unattributed_anon_pss_kib": -4933.0,
+      "unattributed_footprint_kib": 811.0
+     },
+     "processes": [
+      1,
+      1,
+      1
+     ],
+     "series": {
+      "allocator.blink_gc": [
+       0,
+       0,
+       0
+      ],
+      "allocator.blink_objects": [
+       0,
+       0,
+       0
+      ],
+      "allocator.malloc": [
+       69684,
+       81450,
+       110502
+      ],
+      "heaps_kib": [
+       69684,
+       81450,
+       110502
+      ],
+      "pss_kib": [
+       190267,
+       206829,
+       222032
+      ]
+     }
+    },
+    "gpu": {
+     "per_100": {
+      "allocator.blink_gc": 0.0,
+      "allocator.blink_objects": 0.0,
+      "allocator.cc": 512.0,
+      "allocator.malloc": 1721.0,
+      "allocator.partition_alloc": 0.0,
+      "allocator.v8": 0.0,
+      "anon_pss_kib": 430.0,
+      "heaps_kib": 1721.0,
+      "private_footprint_kib": 430.0,
+      "pss_kib": -88.0,
+      "unattributed_anon_pss_kib": -1291.0,
+      "unattributed_footprint_kib": -1291.0
+     },
+     "processes": [
+      1,
+      1,
+      1
+     ],
+     "series": {
+      "allocator.blink_gc": [
+       0,
+       0,
+       0
+      ],
+      "allocator.blink_objects": [
+       0,
+       0,
+       0
+      ],
+      "allocator.malloc": [
+       36574,
+       39041,
+       40016
+      ],
+      "heaps_kib": [
+       36574,
+       39041,
+       40016
+      ],
+      "pss_kib": [
+       82246,
+       82200,
+       82070
+      ]
+     }
+    },
+    "renderer": {
+     "per_100": {
+      "allocator.blink_gc": 11939.0,
+      "allocator.blink_objects": 2836.5,
+      "allocator.cc": -1280.0,
+      "allocator.malloc": 4971.5,
+      "allocator.partition_alloc": 398.0,
+      "allocator.v8": 64.0,
+      "anon_pss_kib": 15100.0,
+      "heaps_kib": 17372.5,
+      "private_footprint_kib": 15664.0,
+      "pss_kib": 14594.5,
+      "unattributed_anon_pss_kib": -2272.5,
+      "unattributed_footprint_kib": -1708.5
+     },
+     "processes": [
+      2,
+      2,
+      2
+     ],
+     "series": {
+      "allocator.blink_gc": [
+       21156,
+       33473,
+       45034
+      ],
+      "allocator.blink_objects": [
+       4524,
+       7354,
+       10197
+      ],
+      "allocator.malloc": [
+       41575,
+       43298,
+       51518
+      ],
+      "heaps_kib": [
+       74243,
+       89091,
+       108988
+      ],
+      "pss_kib": [
+       120843,
+       134669,
+       150032
+      ]
+     }
+    },
+    "renderer:top_chrome": {
+     "per_100": {
+      "allocator.blink_gc": 128.0,
+      "allocator.blink_objects": 18.0,
+      "allocator.cc": 0.0,
+      "allocator.malloc": 6898.5,
+      "allocator.partition_alloc": 268.0,
+      "allocator.v8": 52.0,
+      "anon_pss_kib": 4030.0,
+      "heaps_kib": 7346.5,
+      "private_footprint_kib": 4490.0,
+      "pss_kib": 4082.5,
+      "unattributed_anon_pss_kib": -3316.5,
+      "unattributed_footprint_kib": -2856.5
+     },
+     "processes": [
+      1,
+      1,
+      1
+     ],
+     "series": {
+      "allocator.blink_gc": [
+       3376,
+       3356,
+       3632
+      ],
+      "allocator.blink_objects": [
+       2352,
+       2349,
+       2388
+      ],
+      "allocator.malloc": [
+       22021,
+       31821,
+       35818
+      ],
+      "heaps_kib": [
+       37326,
+       53074,
+       52019
+      ],
+      "pss_kib": [
+       60587,
+       66097,
+       68752
+      ]
+     }
+    }
+   },
+   "memory_infra_failed_samples": [],
+   "orphans": {
+    "hosts": 0,
+    "os_windows": 0,
+    "pages": 0,
+    "pdf_workers": 0
+   },
+   "pdf_failures": {},
+   "processes": [
+    12,
+    12,
+    12
+   ],
+   "return_all_ms": {
+    "max_ms": 313.57,
+    "p50_ms": 174.21,
+    "p95_ms": 267.02,
+    "samples": 300
+   },
+   "total_pss_kib": [
+    664860,
+    708847,
+    762319
+   ],
+   "total_pss_kib_per_100": 48729.5,
+   "variant": "v4_all",
+   "view_kinds": "courses",
+   "wall_s": 436.6
+  }
+ },
+ "what": "OPT-030 iteration 09 local auxAttach() ablation, compact summary (synthetic data; numbers only; KiB, slopes per 100 cycles from cycle 100)"
+}
