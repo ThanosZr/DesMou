@@ -4,9 +4,9 @@ import re
 import subprocess
 from pathlib import Path, PurePosixPath
 
-ROOTS = {'desmou', 'web', 'tests', 'tools', 'docs', 'fixtures', '.github'}
+ROOTS = {'desmou', 'web', 'tests', 'tools', 'docs', 'fixtures', '.github', 'relay'}  # relay: R58 Worker source (D089)
 TOP = {'run.py', 'pyproject.toml', 'requirements.txt', 'readme.md', 'README.md', '.gitignore'}
-DENY = {'private', 'workspace', 'outbox', 'cache', 'backups', 'browser-profile', '__pycache__', '.venv', 'screenshots'}
+DENY = {'private', 'workspace', 'outbox', 'cache', 'backups', 'browser-profile', '__pycache__', '.venv', 'screenshots', 'node_modules', '.wrangler'}
 SUFFIX = {'.py', '.md', '.html', '.css', '.js', '.json', '.toml', '.txt', '.yml', '.yaml'}
 RULES = {
     'credential': re.compile(r'\b(?:gh[pousr]_|github_pat_|sk-[a-zA-Z0-9_-]{8,})[a-zA-Z0-9_\-]{16,}|AKIA[A-Z0-9]{16}|-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----'),

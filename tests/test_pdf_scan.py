@@ -127,6 +127,223 @@ class Structure(unittest.TestCase):
         self.assertEqual(top[:len(ros)], ros)
 
 
+# ---------------------------------------------------------------- decoder side (review R-04)
+# The encoder self-checks above compare the encoders with their own expectations; the pixel
+# checks below go through pdfium, which also places the image. These decoders are written
+# here, apart from the encoders and their tables, so a coding error is caught even where a
+# renderer would tolerate it: ITU-T T.88 Annex E (MQ decoder, software conventions) with its
+# own Table E.1, and the generic region of 6.2.5 with the template 0 pixels of Figure 3.
+
+QE_E1 = [0x5601, 0x3401, 0x1801, 0x0AC1, 0x0521, 0x0221, 0x5601, 0x5401, 0x4801, 0x3801, 0x3001, 0x2401, 0x1C01,
+         0x1601, 0x5601, 0x5401, 0x5101, 0x4801, 0x3801, 0x3401, 0x3001, 0x2801, 0x2401, 0x2201, 0x1C01, 0x1801,
+         0x1601, 0x1401, 0x1201, 0x1101, 0x0AC1, 0x09C1, 0x08A1, 0x0521, 0x0441, 0x02A1, 0x0221, 0x0141, 0x0111,
+         0x0085, 0x0049, 0x0025, 0x0015, 0x0009, 0x0005, 0x0001, 0x5601]
+NMPS_E1 = [1, 2, 3, 4, 5, 38, 7, 8, 9, 10, 11, 12, 13, 29, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28,
+           29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 45, 46]
+NLPS_E1 = [1, 6, 9, 12, 29, 33, 6, 14, 14, 14, 17, 18, 20, 21, 14, 14, 15, 16, 17, 18, 19, 19, 20, 21, 22, 23, 24,
+           25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 46]
+SWITCH_E1 = {0, 6, 14}
+
+
+class MQDecoder:
+    """T.88 E.3: INITDEC, DECODE (MPS/LPS exchange), RENORMD and BYTEIN with 0xFF handling."""
+
+    def __init__(self, data, contexts):
+        self.data, self.bp = data, 0
+        self.index, self.mps = bytearray(contexts), bytearray(contexts)
+        self.c, self.ct = self._byte(0) << 16, 0
+        self._bytein()
+        self.c <<= 7
+        self.ct -= 7
+        self.a = 0x8000
+
+    def _byte(self, i):
+        return self.data[i] if i < len(self.data) else 0xFF
+
+    def _bytein(self):
+        if self._byte(self.bp) == 0xFF:
+            if self._byte(self.bp + 1) > 0x8F:
+                self.c += 0xFF00
+                self.ct = 8
+            else:
+                self.bp += 1
+                self.c += self._byte(self.bp) << 9
+                self.ct = 7
+        else:
+            self.bp += 1
+            self.c += self._byte(self.bp) << 8
+            self.ct = 8
+
+    def decode(self, cx):
+        i = self.index[cx]
+        qe = QE_E1[i]
+        self.a -= qe
+        if (self.c >> 16) < qe:  # LPS_EXCHANGE
+            if self.a < qe:
+                d, self.index[cx] = self.mps[cx], NMPS_E1[i]
+            else:
+                d = 1 - self.mps[cx]
+                if i in SWITCH_E1:
+                    self.mps[cx] = d
+                self.index[cx] = NLPS_E1[i]
+            self.a = qe
+        else:
+            self.c -= qe << 16
+            if self.a & 0x8000:
+                return self.mps[cx]
+            if self.a < qe:  # MPS_EXCHANGE
+                d = 1 - self.mps[cx]
+                if i in SWITCH_E1:
+                    self.mps[cx] = d
+                self.index[cx] = NLPS_E1[i]
+            else:
+                d, self.index[cx] = self.mps[cx], NMPS_E1[i]
+        while True:  # RENORMD
+            if self.ct == 0:
+                self._bytein()
+            self.a <<= 1
+            self.c = (self.c << 1) & 0xFFFFFFFF
+            self.ct -= 1
+            if self.a & 0x8000:
+                return d
+
+
+def jbig2_segments(data):
+    """(number, type, data) of every segment of an embedded JBIG2 stream (T.88 7.2), parsed
+    here from the headers, not from the fixture's builder."""
+    out, off = [], 0
+    while off < len(data):
+        number, flags, refs = struct.unpack('>IBB', data[off:off + 6])
+        if refs >> 5:
+            raise ValueError('referred-to segments not expected')
+        off += 6 + (4 if flags & 0x40 else 1)
+        length = struct.unpack('>I', data[off:off + 4])[0]
+        out.append((number, flags & 0x3F, data[off + 4:off + 4 + length]))
+        off += 4 + length
+    return out
+
+
+def generic_region_template0(data):
+    """Decode an immediate generic region segment (MMR 0, template 0, TPGDON 0) to rows."""
+    width, height = struct.unpack('>II', data[:8])
+    flags = data[17]
+    if flags != 0:
+        raise ValueError('only MMR 0, template 0, TPGDON 0 here')
+    at = struct.unpack('>8b', data[18:26])
+    coder = MQDecoder(data[26:], 1 << 16)
+    rows = [bytearray(width) for _ in range(height)]
+
+    def px(x, y):
+        return rows[y][x] if 0 <= x < width and 0 <= y else 0
+    # Figure 3, template 0: row y-2 (x-1..x+1, A3, A4), row y-1 (x-2..x+2, A1, A2), row y (x-4..x-1).
+    template = [(-1, 0), (-2, 0), (-3, 0), (-4, 0), (at[0], at[1]), (2, -1), (1, -1), (0, -1), (-1, -1), (-2, -1),
+                (at[2], at[3]), (at[4], at[5]), (1, -2), (0, -2), (-1, -2), (at[6], at[7])]
+    for y in range(height):
+        for x in range(width):
+            cx = 0
+            for dx, dy in template:
+                cx = (cx << 1) | px(x + dx, y + dy)
+            rows[y][x] = coder.decode(cx)
+    return width, height, rows, coder.bp
+
+
+def source_rows(image, black=1, white=0):
+    out = []
+    for y in range(image.height):
+        row = bytearray([white]) * image.width
+        for a, b in image.row(y):
+            row[a:b] = bytes([black]) * (b - a)
+        out.append(row)
+    return out
+
+
+class DecoderSide(unittest.TestCase):
+    def test_mq_decoder_reads_the_t88_test_sequence(self):
+        # T.88 Annex H.2: the 30 coded bytes decode to the 32 input bytes in one context.
+        coded = bytes.fromhex('84C73BFCE1A1430402200000410DBB86F4317FFF88FF37471ADB6ADFFFAC')
+        decoder = MQDecoder(coded, 1)
+        bits = [decoder.decode(0) for _ in range(256)]
+        self.assertEqual(bytes(int(''.join(map(str, bits[i:i + 8])), 2) for i in range(0, 256, 8)),
+                         bytes.fromhex('00020051000000C00352872AAAAAAAAA82C02000FCD79EF6BF7FED904F46A3BF'))
+
+    def test_jbig2_arithmetic_page_decodes_to_the_source_bitmap(self):
+        segments = jbig2_segments(fx.jbig2_arith_page())
+        self.assertEqual([(n, t) for n, t, _ in segments], [(0, 48), (1, 39)])
+        page = struct.unpack('>IIIIBH', segments[0][2])
+        width, height, rows, used = generic_region_template0(segments[1][2])
+        image = fx.small_480()
+        self.assertEqual((page[0], page[1], width, height), (image.width, image.height, image.width, image.height))
+        expected = source_rows(image)
+        wrong = sum(1 for got, want in zip(rows, expected) for g, w in zip(got, want) if g != w)
+        self.assertEqual(wrong, 0)
+        self.assertEqual(segments[1][2][-2:], b'\xff\xac')  # the coded data ends at the marker
+        self.assertLessEqual(used, len(segments[1][2]) - 26)
+
+
+def libtiff_g4(width, height, data):
+    """Decode a T.6 stream with libtiff (through Pillow): a one-strip TIFF, WhiteIsZero."""
+    import io
+    from PIL import Image
+    tags = [(256, 4, width), (257, 4, height), (258, 3, 1), (259, 3, 4), (262, 3, 0), (266, 3, 1),
+            (273, 4, None), (277, 3, 1), (278, 4, height), (279, 4, len(data))]
+    offset = 8 + 2 + 12 * len(tags) + 4
+    ifd = struct.pack('<H', len(tags))
+    for tag, kind, value in tags:
+        value = offset if value is None else value
+        ifd += struct.pack('<HHIHH', tag, kind, 1, value, 0) if kind == 3 else struct.pack('<HHII', tag, kind, 1, value)
+    image = Image.open(io.BytesIO(b'II*\x00' + struct.pack('<I', 8) + ifd + struct.pack('<I', 0) + data))
+    image.load()
+    return image.convert('L').tobytes()
+
+
+def _libtiff():
+    try:
+        from PIL import features
+        return bool(features.check('libtiff'))
+    except ImportError:
+        return False
+
+
+@unittest.skipUnless(_libtiff(), 'libtiff through Pillow (browser CI jobs)')
+class DecoderSideLibtiff(unittest.TestCase):
+    """The two T.6 bitmaps through an independent decoder (libtiff), every pixel."""
+
+    def assert_same(self, image, gray):
+        expected = b''.join(source_rows(image, black=0, white=255))
+        if gray != expected:
+            wrong = sum(1 for g, e in zip(gray, expected) if (g < 128) != (e < 128))
+            self.fail('%d of %d pixels differ' % (wrong, image.width * image.height))
+
+    def test_ccitt_page_through_libtiff(self):
+        image = fx.a4_300()
+        self.assert_same(image, libtiff_g4(image.width, image.height, fx.ccitt_page()))
+
+    def test_every_run_length_code_through_libtiff(self):
+        # The fixture pages use only some make-up codes (e.g. black 64, 128, 896, 1088). A
+        # ladder image codes every terminating, make-up and extended make-up length of both
+        # colours in horizontal mode (each coded row follows a blank row, so b1 is past the
+        # line end), and libtiff must read it back pixel for pixel.
+        width = 2624  # room for the 2560 extended code plus a terminating code
+        lengths = list(range(1, 64)) + [64 * k + r for k in range(1, 28) for r in (0, 5)]
+        lengths += [1792 + 64 * j + r for j in range(13) for r in (0, 3)]
+        shapes, y = [], 1
+        for n in lengths:
+            shapes.append(('rect', 5, y, 5 + n, y + 1))          # black run n after a white run 5
+            shapes.append(('rect', n, y + 2, min(width, n + 3), y + 3))  # white run n, then black
+            y += 4
+        shapes.append(('rect', 0, y, 7, y + 1))                   # white run 0 (black from x 0)
+        image = fx.Bilevel(width, y + 2, tuple(shapes))
+        self.assert_same(image, libtiff_g4(image.width, image.height, fx._pack(fx.g4_encode(image))))
+
+    def test_jbig2_mmr_payload_through_libtiff(self):
+        number, kind, region = jbig2_segments(fx.jbig2_mmr_page())[1]
+        width, height = struct.unpack('>II', region[:8])
+        self.assertEqual((kind, region[17]), (39, 1))  # immediate lossless generic region, MMR
+        image = fx.a4_150()
+        self.assertEqual((width, height), (image.width, image.height))
+        self.assert_same(image, libtiff_g4(width, height, region[18:]))
+
+
 @unittest.skipUnless(sys.platform.startswith('linux') and importlib.util.find_spec('pypdfium2') and importlib.util.find_spec('PIL'),
                      'Linux native renderer test (pypdfium2, Pillow)')
 class ScanNativeFidelity(unittest.TestCase):

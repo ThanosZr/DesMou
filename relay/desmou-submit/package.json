@@ -1,0 +1,17 @@
+{
+  "name": "desmou-submit",
+  "private": true,
+  "type": "module",
+  "description": "DesMou submission relay: opens review pull requests in a sandbox repository for users without a GitHub account",
+  "scripts": {
+    "test": "node --test",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "wrangler": "^4.169.0"
+  }
+}

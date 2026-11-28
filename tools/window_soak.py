@@ -264,12 +264,12 @@ class Session:
         """Chromium memory dump per process role (tools.memory_infra), with Linux mapping
         classes; the browser tree is the descendants of this harness, as in sample()."""
         import psutil
-        from tools.memory_infra import attribute, memory_dump
+        from tools.memory_infra import attribute, memory_dump, unmatched
         dump = memory_dump(self.browser, self.page.wait_for_timeout)
         if 'error' in dump:
             return {'error': dump['error']}
         pids = {p.pid: p for p in psutil.Process(os.getpid()).children(recursive=True)}
-        return {'success': dump['success'],
+        return {'success': dump['success'], 'unmatched_processes': unmatched(dump, pids),
                 'by_role': attribute(dump, pids, smaps=sys.platform.startswith('linux'))}
 
     def close(self):
@@ -466,14 +466,27 @@ def start_session(pw, server, mode, extra_args=(), memory_infra=False):
         return Session(pw, server, mode, extra_args, memory_infra), str(first)
 
 
+def write_report(path, report, running=None):
+    """Write the report atomically (a partial file never replaces a complete one). While a cell
+    runs, its samples so far go into `running_cell`, so an interrupted or killed run keeps its
+    evidence up to the last sample (iteration 08 review R-07)."""
+    data = report if running is None else dict(report, running_cell=running)
+    part = path.with_name(path.name + '.part')
+    part.write_text(json.dumps(data), encoding='utf-8')
+    os.replace(part, path)
+
+
 def run_cell(pw, server, refs, mode, windows, views, cycles, extra_args=(), cascade=False, kinds='mixed',
-             memory_infra=False):
+             memory_infra=False, on_sample=None):
+    """`on_sample(samples)` runs after every closed-state sample (incremental report)."""
     s, failed_start = start_session(pw, server, mode, extra_args, memory_infra)
     try:
         ids = open_views(s, refs, views, kinds)
         s.poll(RENDERED_JS, None, 30, 'first view rendered')
         base_windows = None if os_windows() is None else len(os_windows())
         samples, detach, back, methods = [settled_snapshot(s, ids, 'cycle 0')], [], [], {m: 0 for m in RETURNS}
+        if on_sample:
+            on_sample(samples)
         stats = {'main_hidden_at_click': 0, 'main_unfocused_at_click': 0, 'aux_ready_ms': []}
         sample_at = sample_points(cycles)
         for n in range(1, cycles + 1):
@@ -486,6 +499,8 @@ def run_cell(pw, server, refs, mode, windows, views, cycles, extra_args=(), casc
             methods[method] += 1
             if n in sample_at:
                 samples.append(settled_snapshot(s, ids, 'cycle %d' % n))
+                if on_sample:
+                    on_sample(samples)
         if s.errors or s.foreign:
             raise Failure('page errors %r / foreign requests %r' % (s.errors[:3], s.foreign[:3]))
         closed = [x for x in samples if 'windows open' not in x['label']]
@@ -680,15 +695,23 @@ def main(argv=None):
         # the previous session must not leak views into the next one.
         for windows, views in cells:
             t = time.perf_counter()
+            progress = {'cell': '%dx%d' % (windows, views), 'samples': []}
+
+            def checkpoint(samples, progress=progress, t=t):
+                progress['samples'], progress['wall_s'] = samples, round(time.perf_counter() - t, 1)
+                if args.out:
+                    write_report(args.out, report, progress)
             try:
                 with fresh_server() as (server, refs):
                     cell = run_cell(pw, server, refs, args.mode, windows, views, args.cycles, ARMS[args.arm],
-                                    args.layout == 'cascade', args.views, args.memory_infra)
+                                    args.layout == 'cascade', args.views, args.memory_infra, checkpoint)
             except Failure as failure:
+                if args.out:  # keep the failed cell's samples up to the failure next to the report
+                    write_report(args.out, report, dict(progress, failure=str(failure)[:4000]))
                 if not args.keep_going:
                     raise
                 record = {'cell': '%dx%d' % (windows, views), 'failure': str(failure)[:4000],
-                          'wall_s': round(time.perf_counter() - t, 1)}
+                          'wall_s': round(time.perf_counter() - t, 1), 'samples_before_failure': progress['samples']}
                 report['failed_cells'].append(record)
                 print(json.dumps({'cell_failed': record['cell'], 'arm': args.arm, 'layout': args.layout, 'failure': record['failure']}), flush=True)
                 continue
@@ -699,6 +722,8 @@ def main(argv=None):
                 report['failed_cells'].append({'cell': cell['cell'], 'wall_s': cell['wall_s'],
                                                'failure': 'test-only arm %s had no effect on the process roles (switch ignored?)' % args.arm})
             report['cells'].append(cell)
+            if args.out:
+                write_report(args.out, report)
             print(json.dumps({'cell_done': cell['cell'], 'arm': args.arm, 'layout': args.layout, 'views': args.views,
                               'browser_version': cell['browser_version'], 'wall_s': cell['wall_s'], 'warmup': cell['warmup_cycle0_to_1'],
                               'steady_growth': cell['growth_cycle1_to_last'], 'detach_ms': cell['detach_all_ms'],
@@ -726,8 +751,9 @@ def main(argv=None):
     if args.out:
         # The full report (all samples) goes to the file; CI log lines are length-limited,
         # so print a compact summary without the per-sample records.
-        args.out.write_text(text, encoding='utf-8')
-        compact = dict(report, cells=[{k: v for k, v in c.items() if k != 'samples'} for c in report['cells']])
+        write_report(args.out, report)
+        compact = dict(report, cells=[{k: v for k, v in c.items() if k != 'samples'} for c in report['cells']],
+                       failed_cells=[{k: v for k, v in c.items() if k != 'samples_before_failure'} for c in report['failed_cells']])
         text = json.dumps(compact)
     print(text)
     if report['failed_cells']:

@@ -28,3 +28,8 @@ browser-profile/
 # Explicitly installed, digest-pinned renderer and accompanying notices.
 *.wasm
 desmou/api/pdfium-notices/
+
+# Contribution relay (relay/desmou-submit, R58): dependencies, local Workers state, local secrets.
+node_modules/
+.wrangler/
+.dev.vars*

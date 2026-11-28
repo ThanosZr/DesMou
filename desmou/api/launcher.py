@@ -75,6 +75,23 @@ class NativeApp:
         except OSError: pass
 
 
+def smoke_data_root(env, smoke):
+    """Data root of a `--smoke-browser` check, or None for the account's default.
+
+    Only the smoke check reads DESMOU_SMOKE_DATA_ROOT: a startup measurement
+    (tools.startup_benchmark) gives every sample a fresh, empty data root through it on every
+    platform, so the measurement never reads or writes a person's private data root and the
+    browser discovery keeps the real environment (a per-user Chrome under LOCALAPPDATA).
+    The value must be an existing absolute directory; a normal launch ignores it."""
+    value = env.get('DESMOU_SMOKE_DATA_ROOT') if smoke else None
+    if not value:
+        return None
+    path = Path(value)
+    if not path.is_absolute() or not path.is_dir():
+        raise ValueError('DESMOU_SMOKE_DATA_ROOT must name an existing absolute directory')
+    return path
+
+
 def launch(tab=False, lang='en', smoke=False):
     profile_startup = smoke and os.environ.get('DESMOU_STARTUP_PROFILE') == '1'
     phases = {}
@@ -92,7 +109,12 @@ def launch(tab=False, lang='en', smoke=False):
         print('No Chromium browser found. Install one or explicitly opt into --browser.', file=sys.stderr)
         return 2
     phase('browser_discovery_ms')
-    s = Server()
+    try:
+        data_root = smoke_data_root(os.environ, smoke)
+    except ValueError as error:
+        print('DesMou smoke check: %s.' % error, file=sys.stderr)
+        return 2
+    s = Server(data_root)
     if profile_startup:
         s.startup_profile = StartupProfile()
     phase('server_initialization_ms')

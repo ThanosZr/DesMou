@@ -43,6 +43,9 @@ jobs:
           node tests/test_web_globals_js.js
       - name: Portable contract parity fixtures
         run: node tests/test_portable_js.js
+      - name: Contribution relay unit tests (R58; no network, no Cloudflare account, no npm install)
+        working-directory: relay/desmou-submit
+        run: node --test
       - name: Unit and real loopback tests
         run: python -m unittest discover -s tests -v
       - name: Offline entrypoint smoke
@@ -54,3 +57,9 @@ jobs:
       - name: Chromium application-window readiness smoke
         if: runner.os == 'Linux'
         run: xvfb-run -a python run.py --smoke-browser
+      # D080 (review R-19): the claim from a second local account needs root to switch to uid
+      # 65534, so the unit run above skips it on the runner. Run that test once as root; last
+      # step, so no root-owned file can affect the steps above.
+      - name: Launch ticket refused for another local account (as root, Linux)
+        if: runner.os == 'Linux'
+        run: sudo -E env "PATH=$PATH" python -m unittest tests.test_launch_ticket -v

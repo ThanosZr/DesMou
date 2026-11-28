@@ -49,16 +49,48 @@ class DumpParsing(unittest.TestCase):
 
     def test_attribute_heaps_shared_and_remainders_per_role(self):
         dump = {'success': True, 'processes': mi.parse_dumps(EVENTS)}
+        # No pid is in the harness tree here: each one is kept apart as unmatched (review R-13).
         roles = mi.attribute(dump, {}, smaps=False)
-        renderer = roles['renderer']
+        self.assertEqual(sorted(roles), ['unmatched:renderer', 'unmatched:unknown'])
+        renderer = roles['unmatched:renderer']
         self.assertEqual(renderer['processes'], 1)
         self.assertEqual(renderer['heaps_kib'], 300 + 100 + 40 + 60)
         self.assertEqual(renderer['shared_kib'], 80)
         self.assertEqual(renderer['unattributed_footprint_kib'], 900 - 500)
         self.assertIsNone(renderer['pss'])
         self.assertIsNone(renderer['unattributed_anon_pss_kib'])
-        self.assertEqual(roles['unknown']['heaps_kib'], 5)
-        self.assertIsNone(roles['unknown']['unattributed_footprint_kib'])
+        self.assertEqual(roles['unmatched:unknown']['heaps_kib'], 5)
+        self.assertIsNone(roles['unmatched:unknown']['unattributed_footprint_kib'])
+        self.assertEqual(mi.unmatched(dump, {}), 2)
+
+    def test_unmatched_pids_never_read_proc(self):
+        # A dumped pid outside the browser tree may name another process (pid namespace or
+        # reuse): its smaps must not be read, even with smaps on.
+        dump = {'success': True, 'processes': mi.parse_dumps(EVENTS)}
+        original = mi.smaps_classes
+        mi.smaps_classes = lambda pid: self.fail('smaps read for unmatched pid %d' % pid)
+        try:
+            roles = mi.attribute(dump, {}, smaps=True)
+        finally:
+            mi.smaps_classes = original
+        self.assertIsNone(roles['unmatched:renderer']['pss'])
+
+    @unittest.skipUnless(importlib.util.find_spec('psutil'), 'role from switches needs psutil (browser CI jobs)')
+    def test_matched_pid_gets_switch_role_and_smaps(self):
+        class Proc:
+            def name(self): return 'chrome'
+            def cmdline(self): return ['chrome', '--type=renderer', '--top-chrome-webui']
+        dump = {'success': True, 'processes': mi.parse_dumps(EVENTS)}
+        original, read = mi.smaps_classes, []
+        mi.smaps_classes = lambda pid: read.append(pid) or {'anon': 700, 'lib': 50}
+        try:
+            roles = mi.attribute(dump, {7: Proc()}, smaps=True)
+        finally:
+            mi.smaps_classes = original
+        self.assertEqual(read, [7])
+        self.assertEqual(roles['renderer:top_chrome']['pss'], 750)
+        self.assertEqual(roles['renderer:top_chrome']['unattributed_anon_pss_kib'], 700 - 500)
+        self.assertEqual(mi.unmatched(dump, {7: Proc()}), 1)
 
 
 SMAPS = '''55d0c0000000-55d0c8000000 r-xp 00000000 08:01 1234 /opt/browser/chrome
@@ -134,6 +166,28 @@ class Trend(unittest.TestCase):
         self.assertEqual(trend['by_role_kib']['utility:on_device_model'], [0, 0, 50])
         self.assertEqual(trend['by_role_kib_per_100_cycles'], {'browser': 0.0, 'renderer': 10.0})
         self.assertIsNone(trend['memory_infra'])
+
+    @unittest.skipUnless(importlib.util.find_spec('psutil'), 'window soak needs psutil (browser CI jobs)')
+    def test_report_is_written_incrementally_and_atomically(self):
+        """Iteration 08 review R-07: an interrupted soak keeps its samples up to the last one."""
+        import json
+        import tempfile
+        from pathlib import Path
+        from tools.window_soak import write_report
+        report = {'window_soak': 'running', 'cells': [], 'failed_cells': []}
+        with tempfile.TemporaryDirectory() as temp:
+            out = Path(temp) / 'soak.json'
+            write_report(out, report, {'cell': '4x8', 'samples': [sample(0, {'renderer': 1})]})
+            partial = json.loads(out.read_text(encoding='utf-8'))
+            self.assertEqual(partial['window_soak'], 'running')
+            self.assertEqual(partial['running_cell']['cell'], '4x8')
+            self.assertEqual(len(partial['running_cell']['samples']), 1)
+            report['cells'].append({'cell': '4x8'})
+            write_report(out, report)
+            done = json.loads(out.read_text(encoding='utf-8'))
+            self.assertNotIn('running_cell', done)
+            self.assertEqual(done['cells'], [{'cell': '4x8'}])
+            self.assertEqual(sorted(p.name for p in Path(temp).iterdir()), ['soak.json'])  # no partial file left
 
     def test_memory_trend_slopes(self):
         points = [(n, sample(n, {'renderer': 100 + n}, renderer_heaps=50 + n // 10, renderer_footprint=80 + n))

@@ -1,10 +1,11 @@
 """Developer-only measured process-to-authenticated-app readiness (Linux/Xvfb, Windows, macOS).
 
 Each sample is one `run.py --smoke-browser` start of the production --app window with a
-fresh browser profile (the launcher always creates one) and, where the platform lets the
-harness choose it, a fresh empty data root: XDG_DATA_HOME on Linux, LOCALAPPDATA on
-Windows. On macOS the data root is the account's default location (Application Support),
-created by the first sample and reused by the others; the browser profile is still fresh.
+fresh browser profile (the launcher always creates one) and a fresh empty data root on
+every platform, passed as DESMOU_SMOKE_DATA_ROOT (read only by the smoke check). The
+environment is otherwise left as it is: overriding LOCALAPPDATA hid a per-user Chrome on
+Windows, and on macOS the samples used, and wrote into, the account's private data root
+(iteration 08 review R-14).
 """
 import argparse
 import json
@@ -27,10 +28,7 @@ def measure_start(sample_root, batch, iteration, extra_env=None):
     redacted phase profile (DESMOU_STARTUP_PROFILE=1) after shutdown.
     """
     os.makedirs(sample_root, exist_ok=True)
-    root = {'win32': 'LOCALAPPDATA', 'darwin': None}.get(sys.platform, 'XDG_DATA_HOME')
-    env = dict(os.environ, DESMOU_STARTUP_PROFILE='1', **(extra_env or {}))
-    if root:
-        env[root] = sample_root
+    env = dict(os.environ, DESMOU_STARTUP_PROFILE='1', DESMOU_SMOKE_DATA_ROOT=os.path.abspath(sample_root), **(extra_env or {}))
     start = time.perf_counter()
     proc = subprocess.Popen([sys.executable, '-u', 'run.py', '--smoke-browser'], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env, text=True)
     lines = queue.Queue()
@@ -71,7 +69,7 @@ def profile_batch(batch, count=20):
             print(json.dumps({'startup_sample':sample}), flush=True)
     values = [s['ready_ms'] for s in samples]
     lifetime = [s['lifetime_ms'] for s in samples]
-    print(json.dumps({'batch':batch,'app_process_to_ready':distribution(values),'app_process_lifetime':distribution(lifetime),'raw_samples':samples,'phase_distributions':{key:distribution([s['launch_phases_ms'][key] for s in samples]) for key in samples[0]['launch_phases_ms']},'fresh_browser_profiles':True,'fresh_data_roots':sys.platform!='darwin','platform':platform.platform(),'python':platform.python_version()}))
+    print(json.dumps({'batch':batch,'app_process_to_ready':distribution(values),'app_process_lifetime':distribution(lifetime),'raw_samples':samples,'phase_distributions':{key:distribution([s['launch_phases_ms'][key] for s in samples]) for key in samples[0]['launch_phases_ms']},'fresh_browser_profiles':True,'fresh_data_roots':True,'platform':platform.platform(),'python':platform.python_version()}))
 
 
 def main(argv=None):

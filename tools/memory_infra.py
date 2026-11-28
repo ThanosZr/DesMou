@@ -212,8 +212,13 @@ def _add(target, values):
         target[k] = target.get(k, 0) + v
 
 
+UNMATCHED = 'unmatched:'
+
+
 def _role(proc, entry):
-    """Role from the process switches (tools.process_tree), else the trace's process name."""
+    """Role from the process switches (tools.process_tree). A dumped pid that is not in the
+    harness's browser tree (or vanished) is kept apart as `unmatched:<trace process name>`,
+    so it can never merge silently into a matched role (iteration 08 review R-13)."""
     if proc is not None:
         import psutil  # only the browser CI jobs install it; this module stays importable without
         from tools.process_tree import role
@@ -221,26 +226,33 @@ def _role(proc, entry):
             return role(proc)
         except psutil.Error:
             pass
-    return entry.get('name') or 'unknown'
+    return UNMATCHED + (entry.get('name') or 'unknown')
+
+
+def unmatched(dump, browser_pids):
+    """Number of dumped processes that are not in the harness's browser tree."""
+    return sum(1 for pid in ((dump or {}).get('processes') or {}) if pid not in browser_pids)
 
 
 def attribute(dump, browser_pids, smaps=True):
     """Per-role sums: allocators, totals, smaps classes, heaps, shared regions and remainders.
 
     `browser_pids` maps pid -> psutil.Process of the browser tree (role from the switches,
-    as in tools.process_tree); a dumped pid outside the tree falls back to the trace's
-    process name. Values are KiB.
+    as in tools.process_tree). A dumped pid outside the tree gets the role
+    `unmatched:<trace process name>` and no smaps: its /proc entry may be another process
+    (pid namespace, reuse), so it is never read. Values are KiB.
     """
     roles = {}
     processes = (dump or {}).get('processes') or {}
     for pid, entry in processes.items():
-        r = _role(browser_pids.get(pid), entry)
+        proc = browser_pids.get(pid)
+        r = _role(proc, entry)
         slot = roles.setdefault(r, {'processes': 0, 'allocators': {}, 'totals': {}, 'smaps': {}, 'pss': 0,
                                     'pss_known': True})
         slot['processes'] += 1
         _add(slot['allocators'], entry['allocators'])
         _add(slot['totals'], entry['totals'])
-        classes = smaps_classes(pid) if smaps else None
+        classes = smaps_classes(pid) if smaps and proc is not None and not r.startswith(UNMATCHED) else None
         if classes is None:
             slot['pss_known'] = False
         else:
