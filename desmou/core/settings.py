@@ -46,7 +46,9 @@ DEFAULTS = {
     'planner': {'crash_safe_drafts': True},
     'experimental': {'attach_render': 'full', 'static_cache': False, 'native_omnibox': False},
     'contribution': {'route': 'maintainer', 'relay_url': '', 'license': 'CC-BY-SA-4.0'},
-    'forum': {'url': '', 'search': '', 'courses': {}},
+    # The ΣΗΜΜΥ Forum (USER, 28/11/2026). Its robots.txt disallows automated fetching, so only
+    # links: no search address is guessed (the user may add one), nothing is read or indexed.
+    'forum': {'url': 'https://shmmy.ntua.gr/forum/', 'search': '', 'courses': {}},
 }
 
 

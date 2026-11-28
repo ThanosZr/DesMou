@@ -37,6 +37,7 @@ class SettingsContract(unittest.TestCase):
         self.assertEqual(value['experimental'], {'attach_render': 'full', 'static_cache': False, 'native_omnibox': False})
         self.assertEqual(value['contribution'], {'route': 'maintainer', 'relay_url': '', 'license': 'CC-BY-SA-4.0'})
         self.assertTrue(value['planner']['crash_safe_drafts'])
+        self.assertEqual(value['forum'], {'url': 'https://shmmy.ntua.gr/forum/', 'search': '', 'courses': {}})  # USER 28/11/2026
 
     def test_every_alternative_is_accepted(self):
         for group in ('none', 'semester', 'year'):

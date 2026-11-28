@@ -5,8 +5,9 @@ const assert = require('node:assert/strict'), fs = require('node:fs'), vm = requ
 const source = fs.readFileSync(path.join(__dirname, '../web/settings.js'), 'utf8');
 const rendered = [];
 const context = vm.createContext({ console, setInterval: () => 1, clearInterval() {}, lang: 'en', childNonce: null, connected: true, data: null,
-  JSON, Math, Number, Set, Map, WeakMap, Object, Array, String, structuredClone });
+  JSON, Math, Number, Set, Map, WeakMap, Object, Array, String, URL, structuredClone });
 vm.runInContext(source, context);
+vm.runInContext(fs.readFileSync(path.join(__dirname, '../web/forum.js'), 'utf8'), context); // forumHost for the Forum checks
 const run = (code) => vm.runInContext(code, context);
 let checks = 0;
 const eq = (a, b, m) => { assert.deepEqual(JSON.parse(JSON.stringify(a)), b, m); checks++; };
@@ -53,6 +54,17 @@ run("lang='en'");
 for (const [url, route, ok] of [['', 'maintainer', true], ['', 'relay', false], ['https://desmou-submit.example.workers.dev', 'relay', true],
   ['http://relay.example.org', 'relay', false], ['https://relay.example.org/?q=1', 'maintainer', false], ['https://user' + String.fromCharCode(64) + 'relay.example.org', 'relay', false]])
   eq(run(`settingsValid({...SETTINGS_DEFAULTS, contribution:{route:${JSON.stringify(route)}, relay_url:${JSON.stringify(url)}, license:'CC0-1.0'}})`), ok, url);
+
+// Forum (links only): default ΣΗΜΜΥ address; search with {q} once on the same host; course links on that host.
+for (const [forum, ok] of [[{ url: 'https://shmmy.ntua.gr/forum/', search: '', courses: {} }, true],
+  [{ url: 'https://shmmy.ntua.gr/forum/', search: 'https://shmmy.ntua.gr/forum/search.php?keywords={q}', courses: { c1: 'https://shmmy.ntua.gr/forum/viewtopic.php?t=1#p2' } }, true],
+  [{ url: '', search: '', courses: {} }, true], [{ url: 'http://shmmy.ntua.gr/forum/', search: '', courses: {} }, false],
+  [{ url: 'https://shmmy.ntua.gr/forum/', search: 'https://shmmy.ntua.gr/forum/search.php?keywords=x', courses: {} }, false],
+  [{ url: 'https://shmmy.ntua.gr/forum/', search: 'https://other.example.org/s?q={q}', courses: {} }, false],
+  [{ url: 'https://shmmy.ntua.gr/forum/', search: '', courses: { c1: 'https://other.example.org/t/1' } }, false],
+  [{ url: 'https://shmmy.ntua.gr:443/forum/', search: '', courses: {} }, false],
+  [{ url: '', search: '', courses: { c1: 'https://shmmy.ntua.gr/forum/t/1' } }, false]])
+  eq(run(`settingsValid({...SETTINGS_DEFAULTS, forum:${JSON.stringify(forum)}})`), ok, JSON.stringify(forum));
 
 // R-18: only unsaved forms of planner views are kept (not the choice/filter state).
 context.dockTabs = () => [{ kind: 'planner', planner: { forms: new Map([['note:new', { text: 'x' }], ['task:new', { title: '' }], ['choices', { course: 'c' }]]),

@@ -15,7 +15,7 @@ from urllib.parse import urlsplit
 
 from tools.browser_e2e import require, running_server
 
-FORUM = 'https://forum.example.org'
+FORUM = 'https://shmmy.ntua.gr/forum'  # the default Forum address (links only; nothing is fetched here)
 
 
 def ask(page, text):
@@ -106,30 +106,37 @@ def run(browser, server, root):
         page.locator('#navigator').click()
         answer = ask(page, 'zzzz qqqq')
         expect(answer).to_have_attribute('data-intent', 'fallback')
-        # Forum: not configured -> the Navigator says where; then links only on the configured host.
+        # Forum: the default ΣΗΜΜΥ address; a course without a link gets the Forum itself.
         answer = ask(page, 'forum discussions for signals')
-        expect(answer).to_contain_text('Settings → Forum')
+        expect(answer).to_contain_text('No discussion link for this course yet')
+        answer.get_by_role('button', name='Open the Forum', exact=True).click()
+        deadline = time.monotonic() + 5
+        while not opened:
+            require(time.monotonic() < deadline, 'forum home not opened')
+            page.wait_for_timeout(50)
+        require(opened == [FORUM + '/'], 'forum home: %r' % opened)
+        # A search address (test value on the same host) and course links, only on that host.
         page.locator('#settings-open').click()
-        page.locator('#settings-forum-url').fill(FORUM)
-        page.locator('#settings-forum-search').fill(FORUM + '/search.php?keywords={q}')
+        expect(page.locator('#settings-forum-url')).to_have_value(FORUM + '/')
+        page.locator('#settings-forum-search').fill(FORUM + '/search-test?q={q}')
         page.locator('#settings-save').click()
         expect(page.locator('#settings-status')).to_have_text('Saved locally')
         page.locator('#settings-close').click()
         answer = ask(page, 'forum discussions for signals')
         answer.locator('.navigator-item button').first.click()
         deadline = time.monotonic() + 5
-        while not opened:
+        while len(opened) < 2:
             require(time.monotonic() < deadline, 'forum link not opened')
             page.wait_for_timeout(50)
-        require(opened[-1].startswith(FORUM + '/search.php?keywords=') and '%CE%A3' in opened[-1], 'search link with the course title: %r' % opened[-1])
+        require(opened[-1].startswith(FORUM + '/search-test?q=') and '%CE%A3' in opened[-1], 'search link with the course title: %r' % opened[-1])
         page.locator('#forum').click()
         row = page.locator('.forum-course', has_text='Γραμμική Άλγεβρα')
         row.locator('input').fill('https://other.example.org/t/1')
         row.get_by_role('button', name='Save link').click()
-        expect(page.locator('.forum-root .planner-status')).to_contain_text('must be an https address on forum.example.org')
+        expect(page.locator('.forum-root .planner-status')).to_contain_text('must be an https address on shmmy.ntua.gr')
         row.locator('input').fill(FORUM + '/viewtopic.php?t=42')
         row.get_by_role('button', name='Save link').click()
-        page.wait_for_function('id => settingsValue.forum.courses[id] === "https://forum.example.org/viewtopic.php?t=42"', arg=ids['Γραμμική Άλγεβρα'])
+        page.wait_for_function('id => settingsValue.forum.courses[id] === "https://shmmy.ntua.gr/forum/viewtopic.php?t=42"', arg=ids['Γραμμική Άλγεβρα'])
         page.locator('.forum-course', has_text='Γραμμική Άλγεβρα').get_by_role('button', name='Discussions').click()
         page.wait_for_function('() => document.querySelector(".forum-root .planner-status")?.textContent === "Opened in your browser."')
         require(opened[-1] == FORUM + '/viewtopic.php?t=42', 'course link opened: %r' % opened[-1])
@@ -139,7 +146,7 @@ def run(browser, server, root):
         page.locator('#courses button', has_text='Γραμμική Άλγεβρα').first.click()
         page.locator('.panel .course-forum').first.click()
         deadline = time.monotonic() + 5
-        while len(opened) < 3:
+        while len(opened) < 4:
             require(time.monotonic() < deadline, 'course page forum button')
             page.wait_for_timeout(50)
         require(opened[-1] == FORUM + '/viewtopic.php?t=42', 'course page opens its discussion link')

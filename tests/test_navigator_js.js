@@ -24,6 +24,7 @@ const context = vm.createContext({ console, setInterval: () => 1, clearInterval(
 for (const f of ['settings.js', 'forum.js', 'navigator.js']) vm.runInContext(read(f), context);
 const run = (code) => vm.runInContext(code, context);
 let checks = 0;
+const eq0 = (a, b) => { assert.equal(a, b); checks++; };
 const ask = (q) => { context.__q = q; return JSON.parse(run('(()=>{const r=navigatorAnswer(__q);return JSON.stringify({intent:r.intent, courses:r.q.courses.map(x=>x.course.title), best:navBest(r.q).map(c=>c.title), year:r.q.year, text:r.answer.text, items:(r.answer.items||[]).map(i=>i.label), actions:(r.answer.actions||[]).map(a=>[a.label,a.change]), itemActions:(r.answer.items||[]).flatMap(i=>(i.actions||[]).map(a=>[a.label,a.change])), guide:r.answer.guide?.id, pending:!!r.answer.pending})})()')); };
 const expect = (q, intent, check = () => true) => { const r = ask(q); assert.equal(r.intent, intent, q + ' -> ' + JSON.stringify(r)); assert.ok(check(r), q + ' -> ' + JSON.stringify(r)); checks++; return r; };
 
@@ -64,6 +65,9 @@ expect('άνοιξε τον planner', 'open_view', (x) => x.actions.length === 1
 expect('άλλαξε τη γλώσσα στα αγγλικά', 'language', (x) => x.actions[0][0].includes('English'));
 expect('ομαδοποίησε τα μαθήματα ανά έτος σπουδών', 'group', (x) => x.actions[0][0].includes('έτος σπουδών'));
 expect('ομαδοποίηση ανά εξάμηνο', 'group', (x) => x.actions[0][0].includes('εξάμηνο'));
+eq0(run('settingsValue.forum.url'), 'https://shmmy.ntua.gr/forum/');
+expect('συζητήσεις για σήματα στο forum', 'forum', (x) => x.itemActions.length === 2 && x.itemActions.every((a) => a[1] === false)); // the Forum itself and the Forum view
+run("settingsValue.forum={url:'',search:'',courses:{}}");
 expect('συζητήσεις για σήματα στο forum', 'forum', (x) => x.text.includes('Ρυθμίσεις'));
 run("settingsValue.forum={url:'https://forum.example.org',search:'https://forum.example.org/search?q={q}',courses:{}}");
 expect('συζητήσεις για σήματα στο forum', 'forum', (x) => x.itemActions.length === 1);
