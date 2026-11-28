@@ -4,6 +4,7 @@ import re
 from desmou import portable as p
 from desmou.core.docking import validate as validate_docking
 from desmou.core.settings import validate as validate_settings
+from desmou.core.organize import validate as validate_organize
 
 FIELDS = {
     'course': 'title selected identity_status sources',
@@ -28,6 +29,9 @@ FIELDS = {
     # file of the public snapshot {path, blob}. Records saved before slice 2 read as None.
     # T007 slice 3 (D115): `cover`, the cover page: None or the fields of COVER_FIELDS.
     'document': 'title format template main course_id year period problem statement cover',
+    # T007 slice 4 (D122): the private organization of the exam repository's files
+    # (rename, other course/year/period), applied over the public snapshot; desmou.core.organize.
+    'organize': 'schema_version items',
 }
 DOCUMENT_FORMATS = ('markdown', 'latex')
 DOCUMENT_TEMPLATES = ('solution', 'thesis', 'blank')
@@ -151,6 +155,9 @@ def encode(kind, entity_id, value):
     elif kind == 'settings':
         p.require(entity_id == 'current')
         validate_settings(v)
+    elif kind == 'organize':
+        p.require(entity_id == 'current')
+        validate_organize(v)
     elif kind == 'attachment':
         ident(v['course_id']); p.require(p.match(SHA256, v['sha256'])); file_name(v['name'])
         p.require(p.integer(v['size'], 1, MAX_ATTACHMENT_SIZE) and v['media'] in ATTACHMENT_MEDIA)

@@ -233,7 +233,7 @@ def main():
                     year = main.locator('#left select[aria-label="Year"]')
                     year.select_option(index=1)
                     selected_year = year.input_value()
-                    main.locator('#left p').filter(has_text='alpha.pdf').get_by_role('button', name='Preview PDF').click()
+                    main.locator('#left .org-file').filter(has_text='alpha.pdf').get_by_role('button', name='Preview PDF').click()
                     expect(main.locator('#left .panel')).to_have_attribute('data-pdf-ready', '1:100')
                     doc = main.locator('#left .panel').get_attribute('data-panel-view')
                     main.evaluate('id=>{const p=dockMounts.get(id).panel;p.__desmouNode="same";window.__src=p.querySelector("img").src}', doc)
@@ -342,7 +342,7 @@ def main():
                     paused = PausedRaster()
                     with patch('desmou.api.pdf_process.subprocess.Popen', side_effect=paused):
                         main.locator(f'#left [data-view="{course}"]').click()
-                        main.locator('#left p').filter(has_text='beta.pdf').get_by_role('button', name='Preview PDF').click()
+                        main.locator('#left .org-file').filter(has_text='beta.pdf').get_by_role('button', name='Preview PDF').click()
                         assert paused.spawned.wait(15), 'raster child not started'
                         beta = main.locator('#left .panel').get_attribute('data-panel-view')
                         with context.expect_page() as info:

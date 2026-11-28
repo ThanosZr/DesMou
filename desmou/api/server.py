@@ -26,6 +26,7 @@ from desmou.api.native_windows import NativeWindows
 from desmou.api.inbox import MAX_FILE as MAX_IMPORT, Inbox
 from desmou.api.forum_window import ForumWindow
 from desmou.api import documents as documents_http
+from desmou.api import organize as organize_http
 from desmou.api import search as search_http
 from desmou.api import file_view
 from desmou.documents import Documents
@@ -33,7 +34,7 @@ from desmou.documents.assets import Assets
 from desmou.documents.latex import LatexRunner
 from desmou.library import RevisionConflict
 from desmou.portable import pairs, reject
-from desmou.sync import public_handlers, valid_path
+from desmou.sync import SyncService, public_handlers, valid_path
 from desmou.workers.scheduler import Busy, Scheduler, demo
 
 ASSETS = {'/': ('index.html', 'text/html; charset=utf-8'), '/app.js': ('app.js', 'text/javascript; charset=utf-8'),
@@ -47,6 +48,7 @@ ASSETS = {'/': ('index.html', 'text/html; charset=utf-8'), '/app.js': ('app.js',
           '/settings.js': ('settings.js', 'text/javascript; charset=utf-8'),
           '/forum.js': ('forum.js', 'text/javascript; charset=utf-8'),
           '/coursemap.js': ('coursemap.js', 'text/javascript; charset=utf-8'), '/coursemap.css': ('coursemap.css', 'text/css; charset=utf-8'),
+          '/organize.js': ('organize.js', 'text/javascript; charset=utf-8'), '/organize.css': ('organize.css', 'text/css; charset=utf-8'),
           '/navigator.js': ('navigator.js', 'text/javascript; charset=utf-8'),
           '/inbox.js': ('inbox.js', 'text/javascript; charset=utf-8'),
           '/markdown.js': ('markdown.js', 'text/javascript; charset=utf-8'),
@@ -102,6 +104,14 @@ class Server(ThreadingHTTPServer):
         self.doc_assets = Assets(workspace_root)
         self.documents = Documents(workspace_root, self.doc_assets)
         self.latex = LatexRunner()
+        # T007 slice 4 (D122–D124): the private organization of the exam files and the course
+        # folders on the disk (copies, opened in the file manager on request).
+        self.organize_slot = threading.BoundedSemaphore(1)
+        self.organize = organize_http.OrganizeAPI(workspace_root)
+        self.folders = organize_http.CourseFolders(
+            workspace_root, self.organize, self.documents, self.inbox, lambda: read_catalogue(workspace_root),
+            lambda: SyncService(workspace_root).cache)
+        self.folders.revealer = lambda folder: self.inbox.revealer(folder)
         # T007 slice 2 (D105/D106): the local search index, in memory, built on first use.
         self.search_slot = threading.BoundedSemaphore(1)
         self._search = None
@@ -339,6 +349,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.inbox_request(None)
         if documents_http.handle(self, 'GET'):
             return
+        if organize_http.handle(self, 'GET'):
+            return
         if self.path == '/api/planner':
             if not self.server.planner_slot.acquire(blocking=False):
                 return self.deny(429)
@@ -452,6 +464,8 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == '/api/documents/import':
             return documents_http.import_asset(self)
         if documents_http.handle(self, 'POST'):
+            return
+        if organize_http.handle(self, 'POST'):
             return
         if self.path == '/api/search':
             return search_http.handle(self)

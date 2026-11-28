@@ -74,7 +74,7 @@ def main():
                 course = page.locator('#left .panel').get_attribute('data-panel-view')
                 page.locator('#left select[aria-label="Year"]').select_option(index=1)
                 year = page.locator('#left select[aria-label="Year"]').input_value()
-                page.locator('#left p').filter(has_text='alpha.pdf').get_by_role('button', name='Preview PDF').click()
+                page.locator('#left .org-file').filter(has_text='alpha.pdf').get_by_role('button', name='Preview PDF').click()
                 expect(page.locator('#left .panel')).to_have_attribute('data-pdf-ready', '1:100', timeout=40000)
                 doc = page.locator('#left .panel').get_attribute('data-panel-view')
                 page.evaluate('id=>{dockMounts.get(id).panel.__desmouNode="same"}', doc)

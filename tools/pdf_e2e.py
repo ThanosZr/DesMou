@@ -165,7 +165,7 @@ def run_pdf(browser, server, refs, expected=None):
         discovery_route_ms = round((time.monotonic()-start)*1000,2)
         page.locator('#left [data-dock-action="move"]').click()
         assert ready('right', 1, 100) == [320, 240]
-        page.locator('#left p').filter(has_text='beta.pdf').get_by_role('button', name='Preview PDF').click()
+        page.locator('#left .org-file').filter(has_text='beta.pdf').get_by_role('button', name='Preview PDF').click()
         assert ready('left', 1, 100) == [320, 240]
         page.locator('#right [data-pdf="next"]').click(); assert ready('right', 2, 100) == [320, 240]
         page.locator('#right [data-pdf="in"]').click(); assert ready('right', 2, 125) == [400, 300]

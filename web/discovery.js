@@ -15,7 +15,7 @@ const Discovery=(()=>{
         const courseTerms=c=>`${c.title} ${(c.titles||[]).join(' ')} ${c.id}`;
         for(const c of snapshot.courses)add('course',c.id,c.title,c.unresolved?'?':c.semesters.join(' / '),courseTerms(c),'catalogue',c.id);
         for(const e of snapshot.exams){const c=courses.get(e.course_id);if(!c)continue;const detail=[e.year,e.raw_period,e.date].filter(Boolean).join(' · ');add('exam',e.observation_id,c.title+' · '+detail,detail,`${courseTerms(c)} ${detail} ${e.period}`,e.source?.kind||'atlas',c.id);}
-        for(const a of snapshot.artifacts||[]){const c=courses.get(a.course_id);if(!c||typeof a.path!=='string')continue;const title=a.path.split('/').at(-1),detail=[c.title,a.year,a.raw_period].filter(Boolean).join(' · ');add('artifact',a.artifact_id,title,detail,`${courseTerms(c)} ${title} ${a.year??''} ${a.raw_period??''} ${a.period??''}`,a.source?.kind||'mplas',c.id);}
+        for(const a of snapshot.artifacts||[]){const c=courses.get(a.course_id);if(!c||typeof a.path!=='string')continue;const title=a.org?.name||a.path.split('/').at(-1),/* slice 4: the person's name for the file (D122) */detail=[c.title,a.year,a.raw_period].filter(Boolean).join(' · ');add('artifact',a.artifact_id,title,detail,`${courseTerms(c)} ${title} ${a.year??''} ${a.raw_period??''} ${a.period??''}`,a.source?.kind||'mplas',c.id);}
         indexes.set(snapshot,{revision:snapshot.snapshot,rows});return rows;
     }
     function search(snapshot,query,language='en',filter='all'){

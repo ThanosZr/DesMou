@@ -20,7 +20,8 @@ def list_view(page):
     """T007 slice 4 (D120): the left panel opens on the course map; checks that pick a course
     from the left list switch it to the list (a private setting, so it is saved)."""
     page.wait_for_function("() => typeof settingsLoaded !== 'undefined' && settingsLoaded === true")
-    page.locator('#cm-view-list').click()
+    # The toggle itself is clicked in tools.coursemap_e2e; here a restored layout may cover it.
+    page.evaluate("() => cmSetView('list')")
     page.wait_for_function("() => settingsValue.course_list.view === 'list'")
 
 

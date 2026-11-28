@@ -1,0 +1,203 @@
+"""Developer-only Chromium acceptance of T007 slice 4 (D120–D124), headless, fully offline, on a
+synthetic seeded snapshot (synthetic Flow Map and Exam Atlas texts in the real formats and the
+synthetic PDFs of tools.pdf_e2e; no upstream bytes, no network).
+
+Checks: the left panel opens on the course map (rows × semesters with counts), a cell lists its
+courses, Ctrl+click adds, the arrow keys move in the grid, filters like the Exam Atlas, the list
+as the secondary view (a private setting, kept after a reload), the large map view; an exam file
+renamed with the form and moved by drag and drop onto a course (Undo), onto a year/period of the
+course page, the Organize view with the git mv proposal; the course folder opened through the
+backend (recorded, no file manager); ChatGPT: the folder of the file, the instructions copied and
+the pasted answer as a Markdown solution with the exam file as its statement. No page errors, no
+foreign requests.
+"""
+import json
+import tempfile
+import time
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from tools.browser_e2e import require, running_server
+
+FLOW = ('const RAW = `\n#Λ|Λογισμικό Η/Υ\n3.4.3901.8|Συνθετικοί Μεταγλωττιστές\n3.4.3904.8|Συνθετική Ανάλυση Κώδικα\n3.4.3905.6|Συνθετικές Βάσεις\n'
+        '#Υ|Υπολογιστικά Συστήματα\n3.4.3906.8|Συνθετικοί Επεξεργαστές\n#Κ|Κορμός 6ου–7ου εξαμήνου\n3.7.3902.7|Συνθετικός Κορμός\n`;')
+HEAD = ('period_id,source_year,date,time,course,source_title,semester,category,flow,note,source_id,'
+        'source_page,source_cell_id,source_date,source_time,date_status\n')
+ATLAS = HEAD + 'winter,2027,18/01/2027,08:30,Συνθετικοί Μεταγλωττιστές,Συνθετικοί Μεταγλωττιστές,8,Ροή,Λ,,s1,1,c1,,,official\n'
+ANSWER = '```markdown\n## Θέμα 1\nΝα βρεθεί το $\\int_0^1 x\\,dx$.\n```'
+
+
+def seed(root):
+    from desmou.sync import SOURCES, PublicCache, git_hash
+    from tools.pdf_e2e import seed_pdf
+
+    class Ctx:
+        def checkpoint(self, progress=None):
+            pass
+
+        def commit(self, action):
+            action()
+    cache = PublicCache(root)
+    manifest = {k: {'commit': 'a' * 40, 'tree': 'b' * 40, 'etag': None, 'entries': []} for k in SOURCES}
+    for kind, value in (('flow', FLOW), ('atlas', ATLAS)):
+        data = value.encode()
+        sha = git_hash(data)
+        cache.put(sha, data, Ctx())
+        manifest[kind]['entries'] = [{'path': SOURCES[kind][1], 'type': 'blob', 'mode': '100644', 'sha': sha, 'size': len(data)}]
+    cache.publish(cache.head()[0], manifest, Ctx())
+    return seed_pdf(root)  # alpha, beta cached; missing not cached
+
+
+def run(browser, server, root, refs):
+    from playwright.sync_api import expect
+    context = browser.new_context(viewport={'width': 1440, 'height': 900}, service_workers='block', permissions=['clipboard-read', 'clipboard-write'])
+    page = context.new_page()
+    page.set_default_timeout(15000)
+    errors, foreign = [], []
+    origin = urlsplit(server.origin)
+    page.on('request', lambda r: foreign.append(r.url[:40]) if (urlsplit(r.url).scheme, urlsplit(r.url).netloc) != (origin.scheme, origin.netloc) else None)
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    opened, links = [], []
+    server.inbox.revealer = opened.append
+    server.opener = links.append
+    out = {}
+    try:
+        page.goto(server.origin + '/#' + server.secret + ':el')
+        expect(page.locator('#state')).to_have_text('Φορτώθηκε η τοπική cache')
+        page.wait_for_function('() => settingsLoaded === true && orgLoaded === true')
+        # The map is the default view; nothing chosen: a hint and the total, no long list.
+        expect(page.locator('#cm-view-map')).to_have_attribute('aria-pressed', 'true')
+        expect(page.locator('.cm-grid')).to_be_visible()
+        require(page.locator('#courses button').count() == 0, 'no list while nothing is chosen')
+        cell = page.locator('.cm-cell[data-cm-key="Λ|8"]')
+        expect(cell).to_have_text('2')
+        start = time.perf_counter()
+        cell.click()
+        expect(page.locator('#courses button[data-cm-course]')).to_have_count(2)
+        out['cell_to_list_ms'] = round((time.perf_counter() - start) * 1000, 1)
+        expect(page.locator('#courses .course-group')).to_have_text(['8ο εξάμηνο'])
+        expect(cell).to_have_attribute('aria-pressed', 'true')
+        page.locator('.cm-cell[data-cm-key="Υ|8"]').click(modifiers=['Control'])
+        expect(page.locator('#courses button[data-cm-course]')).to_have_count(3)
+        page.locator('.cm-cell[data-cm-key="Λ|6"]').click()
+        expect(page.locator('#courses button[data-cm-course]')).to_have_count(1)
+        page.locator('.cm-cell[data-cm-key="Λ|6"]').click()  # the same cell again clears
+        require(page.locator('#courses button').count() == 0, 'cleared')
+        # Keyboard: one tab stop; the arrow keys move between cells.
+        page.locator('.cm-cell[data-cm-key="Λ|8"]').focus()
+        page.keyboard.press('ArrowUp')
+        require(page.evaluate('document.activeElement.dataset.cmKey') == 'Υ|8', 'ArrowUp moves to the row above')
+        page.keyboard.press('Enter')
+        expect(page.locator('#courses button[data-cm-course]')).to_have_count(1)
+        require(page.evaluate('document.activeElement.dataset.cmKey') == 'Υ|8', 'focus stays on the cell after a redraw')
+        page.locator('#cm-clear').click()
+        # Exam Atlas filters and search (greeklish).
+        page.locator('#cm-filters .cm-pill', has_text='4ο').click()
+        expect(page.locator('#courses button[data-cm-course]')).to_have_count(page.evaluate(
+            '() => data.courses.reduce((n, c) => n + c.semesters.filter(s => s === 7 || s === 8).length, 0)'))  # 4th year: under each semester
+        page.locator('#cm-clear').click()
+        page.locator('#query').fill('metaglot')
+        expect(page.locator('#courses button[data-cm-course]')).to_have_count(1)
+        page.locator('#query').fill('')
+        # The list is the secondary view, a private setting kept after a reload.
+        page.locator('#cm-view-list').click()
+        page.wait_for_function("() => settingsValue.course_list.view === 'list'")
+        expect(page.locator('#cm-map')).to_be_hidden()
+        require(page.locator('#courses button').count() == page.evaluate('data.courses.length'), 'the list shows every course')
+        page.goto(server.origin + '/#' + server.secret + ':el')  # a new page load (the fragment is removed after the first)
+        page.wait_for_function('() => settingsLoaded === true && orgLoaded === true && !!data?.snapshot')
+        expect(page.locator('#cm-view-list')).to_have_attribute('aria-pressed', 'true')
+        page.locator('#cm-view-map').click()
+        page.wait_for_function("() => settingsValue.course_list.view === 'map'")
+        # The large map: course names in the cells; a chip opens the course.
+        page.locator('#cm-large').click()
+        big = page.locator('.cm-panel')
+        expect(big.locator('.cm-big-cell[data-cm-row="Λ"][data-cm-sem="8"] .cm-chip')).to_have_count(2)
+        big.locator('.cm-chip', has_text='Συνθετικός Κορμός').click()
+        expect(page.locator('.panel h2', has_text='Συνθετικός Κορμός').first).to_be_visible()
+        # The synthetic PDF course: rename with the form.
+        page.locator('#query').fill('synthetic pdf')
+        page.locator('#courses button[data-cm-course]').first.click()
+        files = page.locator('.org-files').last
+        expect(files.locator('.org-file')).to_have_count(3)
+        files.locator('.org-file', has_text='alpha.pdf').locator('[data-org-edit]').click()
+        form = files.locator('.org-form')
+        form.locator('[data-org-field="name"]').fill('Θέμα Φεβρουάριος.pdf')
+        form.get_by_role('button', name='Αποθήκευση').click()
+        expect(page.locator('.org-files').last.locator('.org-name', has_text='Θέμα Φεβρουάριος.pdf')).to_be_visible()
+        item = page.evaluate('() => orgValue.items[0]')
+        require(item['name'] == 'Θέμα Φεβρουάριος.pdf' and item['path'] == refs[0]['path'], 'rename saved: %r' % item)
+        # Drag and drop: beta onto another course in the left panel, then Undo.
+        page.locator('#query').fill('συνθετικός κορμός')
+        target = page.locator('#courses button[data-cm-course]').first
+        page.locator('.org-files').last.locator('.org-file', has_text='beta.pdf').drag_to(target)
+        expect(page.locator('#org-toast')).to_contain_text('Μετακινήθηκε: Συνθετικός Κορμός')
+        require(page.evaluate('() => orgValue.items.length') == 2, 'move saved')
+        expect(page.locator('.org-away')).to_contain_text('beta.pdf → Συνθετικός Κορμός')
+        page.locator('#org-toast').get_by_role('button', name='Αναίρεση').click()
+        page.wait_for_function('() => orgValue.items.length === 1')
+        # Drag onto a year/period of the course page: a new year needs the form; an existing
+        # group is a drop target (here the matrix row of 2026 → the year stays, the period too).
+        page.locator('.org-files').last.locator('.org-file', has_text='beta.pdf').drag_to(page.locator('th[data-org-year="2026"]').last)
+        page.wait_for_timeout(300)
+        require(page.evaluate('() => orgValue.items.length') == 1, 'dropping on its own year changes nothing')
+        # The Organize view: the change and the git mv proposal.
+        page.locator('#organize').click()
+        expect(page.locator('#org-proposal')).to_contain_text("git mv '%s' '1o_Εξάμηνο/DesMou_Synthetic_PDF/2026/KΑΝ/Θέμα Φεβρουάριος.pdf'" % refs[0]['path'])
+        page.locator('#org-copy').click()
+        require('git mv' in page.evaluate('navigator.clipboard.readText()'), 'proposal copied')
+        page.locator('#org-open-all').click()
+        expect(page.locator('#org-message')).to_contain_text('Άνοιξε:')
+        base = Path(root) / 'Μαθήματα'
+        require(opened == [base], 'the base folder opened: %r' % opened)
+        copies = sorted(str(p.relative_to(base)) for p in base.rglob('*.pdf'))
+        require(copies == ['1ο εξάμηνο/DesMou Synthetic PDF/Θέματα/2026/ΚΑΝ/beta.pdf', '1ο εξάμηνο/DesMou Synthetic PDF/Θέματα/2026/ΚΑΝ/Θέμα Φεβρουάριος.pdf'],
+                'course folder copies: %r' % copies)
+        # ChatGPT: the folder of the file, the instructions, the pasted answer as a solution.
+        page.locator('.dock-tab', has_text='DesMou Synthetic PDF').first.click()
+        row = page.locator('.org-files').last.locator('.org-file', has_text='beta.pdf')
+        row.locator('[data-org-gpt]').click()
+        gpt = page.locator('.org-gpt')
+        gpt.get_by_role('button', name='📁 Άνοιγμα φακέλου με το αρχείο').click()
+        expect(gpt.locator('.org-msg')).to_contain_text('Άνοιξε:')
+        require(opened[-1] == base / '1ο εξάμηνο/DesMou Synthetic PDF/Θέματα/2026/ΚΑΝ', 'the folder of the file opened: %r' % opened[-1])
+        gpt.get_by_role('button', name='↗ Άνοιγμα ChatGPT').click()
+        gpt.get_by_role('button', name='📋 Αντιγραφή οδηγιών').click()
+        expect(gpt.locator('.org-msg')).to_have_text('Αντιγράφηκε')
+        require('Μετάτρεψε το συνημμένο αρχείο' in page.evaluate('navigator.clipboard.readText()'), 'instructions copied')
+        gpt.locator('textarea').fill(ANSWER)
+        gpt.get_by_role('button', name='Δημιουργία λύσης Markdown').click()
+        expect(page.locator('.dock-tab', has_text='✎ beta')).to_have_count(1)
+        doc = page.evaluate("() => docsList.documents.find(d => d.title === 'beta')")
+        require(doc and doc['statement'] == {'path': refs[1]['path'], 'blob': refs[1]['blob']}, 'the exam file is the statement: %r' % doc)
+        text = (Path(root) / 'private/documents' / doc['id'] / 'main.md').read_text(encoding='utf-8')
+        require(text.startswith('> Από ChatGPT (μετατροπή), μη ελεγμένο') and '## Θέμα 1' in text and '```' not in text, 'pasted text: %r' % text[:120])
+        deadline = time.monotonic() + 5
+        while not links and time.monotonic() < deadline:
+            time.sleep(0.05)
+        require(links == ['https://chatgpt.com/'], 'ChatGPT opened only through the fixed guide: %r' % links)
+        require(not errors, 'page errors %r' % errors[:3])
+        require(not foreign, 'non-local requests %r' % foreign[:3])
+        out.update(folder_opens=len(opened), organize_items=page.evaluate('() => orgValue.items.length'))
+        return out
+    finally:
+        context.close()
+
+
+def main():
+    from playwright.sync_api import sync_playwright
+    from tools.synthetic_cache import offline_public_sources
+    with tempfile.TemporaryDirectory(prefix='desmou-coursemap-e2e-') as root, sync_playwright() as playwright, offline_public_sources():
+        refs = seed(root)
+        browser = playwright.chromium.launch(headless=True)
+        try:
+            with running_server(root) as server:
+                result = run(browser, server, root, refs)
+        finally:
+            browser.close()
+    print(json.dumps({'coursemap_e2e': 'passed', 'source': 'synthetic seeded snapshot', 'network': 'controlled offline', **result}, ensure_ascii=False))
+    return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

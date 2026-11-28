@@ -1,0 +1,35 @@
+/* T007 slice 4 (D122–D124): exam files grouped and organized, course folders, ChatGPT. */
+.org-group{margin:6px 0 10px;padding:4px 6px 6px;border:1px solid transparent;border-radius:8px}
+.org-group-head{font-size:.95rem;margin:4px 0;color:#2c4558}
+body.org-dragging .org-group,body.org-dragging [data-org-year],body.org-dragging [data-cm-course]{outline:1px dashed #9db8cc;outline-offset:-1px}
+.org-file{display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap;padding:6px 6px;border-top:1px solid #eef3f8;border-radius:6px;background:#fff}
+.org-file:focus{outline:2px solid #2888c7;outline-offset:2px}
+.org-draggable{cursor:grab}
+.org-draggable:active{cursor:grabbing}
+.org-grip{color:#9db0c0;font-size:1rem;line-height:1.6;user-select:none}
+.org-info{display:grid;gap:2px;flex:1 1 220px;min-width:0}
+.org-name{font-weight:600;overflow-wrap:anywhere}
+.org-path{font-size:.78rem;color:#6d7f8e;overflow-wrap:anywhere}
+.org-badges{display:flex;gap:6px;flex-wrap:wrap;font-size:.78rem;color:#815215}
+.org-badges span{background:#fff7e0;border:1px solid #e8cf8a;border-radius:4px;padding:0 5px}
+.org-actions{display:flex;gap:5px;flex-wrap:wrap;align-items:center}
+.org-actions button{padding:.25rem .5rem;font-size:.85rem}
+.org-form,.org-gpt{flex-basis:100%;display:grid;gap:6px;padding:8px 10px;margin-top:4px;background:#f4f9fd;border:1px solid var(--line);border-radius:8px}
+.org-form label{display:grid;gap:2px;font-size:.84rem}
+.org-form p{margin:0;font-size:.8rem;color:#536d81;overflow-wrap:anywhere}
+.org-form-actions{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.org-gpt-title{font-size:.95rem}
+.org-gpt-step{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:.88rem}
+.org-gpt-step>span{flex-basis:100%;font-weight:600;color:#2c4558}
+.org-gpt textarea{width:100%;font:inherit;font-size:.85rem;padding:.4rem .5rem;border:1px solid var(--line);border-radius:5px;resize:vertical}
+.org-msg{min-height:1.1em;margin:0;font-size:.85rem;color:#1d6a3a;overflow-wrap:anywhere}
+.org-note{margin:0;font-size:.8rem;color:#536d81}
+.org-away{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:.85rem;color:#536d81;margin:3px 0}
+.org-change{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 0;border-top:1px solid #eef3f8}
+.org-change small{color:#6d7f8e;overflow-wrap:anywhere}
+.org-proposal{max-height:40dvh;overflow:auto;background:#17344d;color:#e8f1f8;padding:10px;border-radius:8px;font-size:.78rem;white-space:pre-wrap;overflow-wrap:anywhere}
+.org-folder{white-space:nowrap}
+#org-toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:100001;display:flex;gap:10px;align-items:center;background:#17344d;color:#fff;padding:8px 12px;border-radius:8px;box-shadow:0 8px 30px #17344d66;font-size:.9rem;max-width:90vw}
+#org-toast[hidden]{display:none}
+#org-toast button{background:#fff;color:#17344d;padding:.2rem .6rem}
+[data-org-year].cm-drop-over,.org-group.cm-drop-over{background:#fff7e0!important}

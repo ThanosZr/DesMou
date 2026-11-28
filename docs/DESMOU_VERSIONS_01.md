@@ -90,3 +90,6 @@ Software remains 0.5.0. Base 8c1b781. Candidate: Windows separate-window failure
 
 ## T006-A iteration 07 candidate · 27/11/2026
 Software remains 0.5.0. Base 20201f3. Candidate: OPT-030 memory attribution per process role (D075), proposed WebUI omnibox switch (D076, not applied), exam-scan fidelity classes (D077), Windows/macOS real startup step; CI manual only (USER D079) after the private Actions allowance was exhausted (D078). See DESMOU_T006_WORK_ITERATION_07.md; exact HEAD and the manual CI in the handoff.
+
+## T007 slice 4 candidate · 28/11/2026 (lab-desmou-0.8.0-studio)
+Software remains 0.5.0. Base 7ed39bd. Candidate: course map in the left panel and large map (D121), private organization of the exam files with drag and drop and a `git mv` proposal (D122), course folders on the disk (D123), ChatGPT handoff (D124). See DESMOU_T007_SLICE_04.md; exact HEAD in the handoff; CI pending (D079).

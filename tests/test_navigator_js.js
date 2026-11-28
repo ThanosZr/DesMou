@@ -77,6 +77,7 @@ expect('άνοιξε τον planner', 'open_view', (x) => x.actions.length === 1
 expect('άνοιξε τα εισερχόμενα', 'open_view', (x) => x.actions.length === 1 && x.text.includes('Εισερχόμενα')); // R56
 expect('άνοιξε τον χάρτη μαθημάτων', 'open_view', (x) => x.text === 'Άνοιγμα: τον χάρτη μαθημάτων'); // T007 slice 4
 assert.equal(ask('άνοιξε τον χάρτη μαθημάτων').actions.length, 1); checks++;
+expect('άνοιξε τους φακέλους μαθημάτων', 'open_view', (x) => x.text === 'Άνοιγμα: την Οργάνωση');
 expect('open my downloads inbox', 'open_view', (x) => x.actions.length === 1);
 expect('άλλαξε τη γλώσσα στα αγγλικά', 'language', (x) => x.actions[0][0].includes('English'));
 expect('ομαδοποίησε τα μαθήματα ανά έτος σπουδών', 'group', (x) => x.actions[0][0].includes('έτος σπουδών'));

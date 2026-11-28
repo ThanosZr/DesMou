@@ -218,7 +218,7 @@ function dockNormalize() {
   else if (dockFocus === null || !groups.some((g) => g.active === dockFocus)) dockFocus = groups.find((g) => g.active !== null).active;
 }
 function dockOpen(kind, ref = null, selection = null) {
-  let t = ["home", "planner", "help", "navigator", "forum", "inbox", "docs", "coursemap"].includes(kind)
+  let t = ["home", "planner", "help", "navigator", "forum", "inbox", "docs", "coursemap", "organize"].includes(kind)
     ? dockTabs().find((v) => v.kind === kind)
     : kind === "editor"
       ? dockTabs().find((v) => v.kind === kind && v.ref === ref)
@@ -901,6 +901,7 @@ function dockMountContent(panel, t) {
   else if (t.kind === "docs") docsPanel(panel, t);
   else if (t.kind === "editor") docsEditorPanel(panel, t);
   else if (t.kind === "coursemap") coursemapPanel(panel, t);
+  else if (t.kind === "organize") organizePanel(panel, t);
   else coursePanel(panel, t);
 }
 function dockUnmount(id) {

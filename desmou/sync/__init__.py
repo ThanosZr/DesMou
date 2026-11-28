@@ -242,6 +242,11 @@ class PublicCache:
             raise IntegrityError('cached blob corrupt')
         return data
 
+    def shas(self):
+        """The Git blob SHAs the cache holds (not verified: get() verifies when it reads)."""
+        with self.db() as db:
+            return {row[0] for row in db.execute('SELECT sha FROM blobs')}
+
     def put(self, sha, data, ctx):
         if len(data) > MAX_BYTES or git_hash(data) != valid_sha(sha):
             raise IntegrityError('blob checksum mismatch')
