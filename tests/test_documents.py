@@ -12,6 +12,7 @@ import io
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import stat
 import sys
@@ -50,6 +51,28 @@ def create(docs, **changes):
     return docs.create(request)
 
 
+COVER = {'style': 'plain', 'brand': 'ΟΜΑΔΑ ΕΠΙΛΥΣΗΣ ΘΕΜΑΤΩΝ ΣΗΜΜΥ', 'title': 'Κυκλώματα & Συστήματα', 'subtitle': 'Φεβρουάριος 2024',
+         'author': 'Α. Φοιτητής', 'reviewer_a': '', 'reviewer_b': 'Β. Ελεγκτής', 'date': 'Νοέμβριος 2026',
+         'tagline': 'Λύσεις γραμμένες από φοιτητές για φοιτητές', 'accent': '#7446a7'}
+NODE = shutil.which('node')
+WEB = Path(__file__).resolve().parents[1] / 'web'
+
+
+def cover_tex(text, cover, lang='el'):
+    """The .tex text with the cover block of web/doctools.js put in (run by Node)."""
+    script = textwrap.dedent('''
+        const fs = require('fs'), vm = require('vm'), path = require('path');
+        const [web, input] = process.argv.slice(1);
+        const ctx = vm.createContext({console, lang: JSON.parse(input).lang, JSON, Math, Number, Set, Map, Object, Array, String, RegExp, Promise, Date, setInterval: () => 1, clearInterval() {}});
+        for (const f of ['markdown.js', 'doctools.js']) vm.runInContext(fs.readFileSync(path.join(web, f), 'utf8'), ctx);
+        ctx.__i = JSON.parse(input);
+        process.stdout.write(vm.runInContext('JSON.stringify(dtCoverApply(__i.text, __i.cover, {solver: dtw("solver"), reviewerA: dtw("reviewerA"), reviewerB: dtw("reviewerB"), nobody: dtw("nobody")}))', ctx));
+    ''')
+    import subprocess
+    out = subprocess.run([NODE, '-e', script, str(WEB), json.dumps({'text': text, 'cover': cover, 'lang': lang})], capture_output=True, text=True, timeout=30, check=True)
+    return json.loads(out.stdout)['text']
+
+
 def wait(runner):
     for _ in range(600):
         if runner.status()['running'] is None:
@@ -61,7 +84,7 @@ def wait(runner):
 class Records(unittest.TestCase):
     def value(self, **changes):
         return {'title': 'Λύση', 'format': 'latex', 'template': 'solution', 'main': 'main.tex', 'course_id': COURSE,
-                'year': '2024', 'period': 'feb', 'problem': 'Θέμα 2', 'statement': None, **changes}
+                'year': '2024', 'period': 'feb', 'problem': 'Θέμα 2', 'statement': None, 'cover': None, **changes}
 
     def test_document_record(self):
         encode('document', 'doc-' + 'a' * 32, self.value())
@@ -71,6 +94,19 @@ class Records(unittest.TestCase):
                 encode('document', 'doc-' + 'a' * 32, self.value(**bad))
         with self.assertRaises(ValueError):
             encode('document', 'note:1', self.value())
+
+    def test_cover_field(self):
+        """T007 slice 3 (D115): the cover page is None or exactly the cover fields."""
+        good = dict(COVER, style='team')
+        encode('document', 'doc-' + 'a' * 32, self.value(cover=good))
+        for bad in [{'style': 'fancy'}, {'accent': 'red'}, {'accent': '#7446A7'}, {'title': 'x' * 201}, {'author': 'a\nb'},
+                    {'tagline': 1}, {'extra': ''}]:
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                encode('document', 'doc-' + 'a' * 32, self.value(cover={**good, **bad}))
+        broken = dict(good)
+        del broken['date']
+        with self.assertRaises(ValueError):
+            encode('document', 'doc-' + 'a' * 32, self.value(cover=broken))
 
     def test_layout_accepts_editor_views_and_document_pdf_refs(self):
         view = lambda vid, kind, ref, page=1, zoom=100: {'id': vid, 'kind': kind, 'ref': ref, 'visible': True, 'year': '', 'period': '', 'page': page, 'zoom': zoom, 'anchor': 'left'}
@@ -182,6 +218,42 @@ class Store(unittest.TestCase):
         md = create(self.docs)
         with self.assertRaises(ValueError):
             self.docs.import_asset(md['id'], 'x.png', io.BytesIO(png), len(png))
+
+    def test_cover_is_set_replaced_and_removed_with_the_revision(self):
+        doc = create(self.docs)
+        self.assertIsNone(doc['cover'])
+        with self.assertRaises(RevisionConflict):
+            self.docs.set_cover({'id': doc['id'], 'expected': None, 'cover': COVER})
+        spaced = dict(COVER, title='  Κυκλώματα \t &   Συστήματα ')
+        saved = self.docs.set_cover({'id': doc['id'], 'expected': doc['revision'], 'cover': spaced})
+        self.assertEqual(saved['cover'], dict(COVER, title='Κυκλώματα & Συστήματα'), 'texts are single lines')
+        self.assertEqual(self.docs.list()['documents'][0]['cover'], saved['cover'])
+        self.assertEqual(self.docs.files(doc['id'])['cover'], saved['cover'], 'the editor reads it with the files')
+        team = self.docs.set_cover({'id': doc['id'], 'expected': saved['revision'], 'cover': dict(COVER, style='team')})
+        self.assertEqual(team['cover']['style'], 'team')
+        renamed = self.docs.update({'id': doc['id'], 'expected': team['revision'], 'title': 'Νέος', 'problem': ''})
+        self.assertEqual(renamed['cover']['style'], 'team', 'other changes keep the cover')
+        for bad in [{'cover': dict(COVER, style='x')}, {'cover': dict(COVER, accent='#fff')}, {'cover': {'title': 'x'}}, {'cover': dict(COVER, title='x' * 201)}]:
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                self.docs.set_cover({'id': doc['id'], 'expected': renamed['revision'], **bad})
+        removed = self.docs.set_cover({'id': doc['id'], 'expected': renamed['revision'], 'cover': None})
+        self.assertIsNone(removed['cover'])
+        with self.assertRaises(KeyError):
+            self.docs.set_cover({'id': 'doc-' + 'f' * 32, 'expected': None, 'cover': None})
+
+    def test_record_saved_before_slice_3_reads_without_a_cover(self):
+        import desmou.library as library_module
+        from desmou.library import Library
+        doc_id = 'doc-' + 'c' * 32
+        (self.docs.folder / doc_id).mkdir(parents=True)
+        (self.docs.folder / doc_id / 'main.md').write_text('# x\n', encoding='utf-8')
+        slice2 = {'title': 'Παλιό', 'format': 'markdown', 'template': 'solution', 'main': 'main.md', 'course_id': None, 'year': '', 'period': '', 'problem': '', 'statement': None}
+        with mock.patch.object(library_module, 'encode', lambda kind, eid, value: json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(',', ':'))):
+            row = Library(self.temp.name).save('document', doc_id, slice2)
+        self.assertIsNone(self.docs.list()['documents'][0]['cover'])
+        saved = self.docs.set_cover({'id': doc_id, 'expected': row.revision, 'cover': COVER})
+        self.assertEqual(Library(self.temp.name).get('document', doc_id).value['cover']['title'], COVER['title'])
+        self.assertEqual(saved['statement'], None)
 
     def test_update_and_delete_need_the_current_revision(self):
         doc = create(self.docs)
@@ -435,6 +507,31 @@ class RealTeX(unittest.TestCase):
             self.assertIn('not found', result['errors'][0]['message'])
 
 
+    @unittest.skipUnless(NODE, 'Node.js is needed for the cover block of web/doctools.js')
+    def test_cover_block_compiles(self):
+        """The titlepage of the cover tool (both styles, text with TeX specials) in the
+        solution template, with XeLaTeX and, where installed, pdfLaTeX (babel/LGR)."""
+        tex = find_tex()
+        engines = [e for e in ('xelatex', 'pdflatex') if e in tex['engines']]
+        nasty = dict(COVER, title='Σήματα & Συστήματα_1: 50% {x} #2 $5 ~ ^', author='Ά. Ελληνικά-Λατινικά (A. Latin)')
+        for lang, style in (('el', 'plain'), ('el', 'team'), ('en', 'team')):
+            doc = create(self.docs, format='latex', lang=lang)
+            current = self.docs.read({'id': doc['id'], 'path': 'main.tex'})
+            text = cover_tex(current['content'], dict(nasty, style=style), lang)
+            self.assertIn('% desmou:cover begin', text)
+            self.docs.write({'id': doc['id'], 'path': 'main.tex', 'content': text, 'base': current['sha256']})
+            folder, main = self.docs.compile_target(doc['id'])
+            for engine in engines:
+                with self.subTest(lang=lang, style=style, engine=engine):
+                    self.runner.start(doc['id'], folder, main, engine, True)
+                    wait(self.runner)
+                    result = self.runner.status(doc['id'])['result']
+                    self.assertTrue(result['ok'], result['errors'])
+                    self.assertTrue(self.docs.pdf({'doc': doc['id'], 'pdf': result['pdf'], 'name': 'x.pdf'}).startswith(b'%PDF-'))
+                    pages = re.findall(r'Output written on \S+ \((\d+) pages?', result['log'])
+                    self.assertTrue(pages and int(pages[-1]) == 2, ('cover page + solution page', pages))
+
+
 class HTTP(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -510,6 +607,21 @@ class HTTP(unittest.TestCase):
         self.assertEqual(self.req('/api/documents/import', 'POST', b'MZ', {**headers, 'X-DesMou-Name': 'x.png'})[0], 400)
         self.assertEqual(self.post('/api/documents/delete', {'id': doc['id'], 'expected': None})[0], 409)
         self.assertEqual(self.post('/api/documents/delete', {'id': doc['id'], 'expected': doc['revision']})[0], 200)
+
+    def test_cover_route(self):
+        status, doc = self.post('/api/documents/create', {'title': 'Λύση', 'format': 'markdown', 'template': 'solution', 'course_id': COURSE, 'course_title': 'Κυκλώματα',
+                                                          'year': '2024', 'period': 'feb', 'exam_label': 'Φεβρουάριος 2024', 'problem': '', 'lang': 'el'})
+        self.assertEqual(status, 200)
+        status, saved = self.post('/api/documents/cover', {'id': doc['id'], 'expected': doc['revision'], 'cover': COVER})
+        self.assertEqual((status, saved['cover']), (200, COVER))
+        self.assertEqual(self.post('/api/documents/cover', {'id': doc['id'], 'expected': doc['revision'], 'cover': None})[0], 409, 'stale revision')
+        self.assertEqual(self.post('/api/documents/cover', {'id': doc['id'], 'expected': saved['revision'], 'cover': dict(COVER, accent='url(x)')})[0], 400)
+        self.assertEqual(self.post('/api/documents/cover', {'id': doc['id'], 'expected': saved['revision']})[0], 400)
+        self.assertEqual(self.post('/api/documents/cover', {'id': 'doc-' + 'f' * 32, 'expected': None, 'cover': None})[0], 404)
+        no_origin = {k: v for k, v in self.write.items() if k != 'Origin'}
+        body = json.dumps({'id': doc['id'], 'expected': saved['revision'], 'cover': None}).encode()
+        self.assertEqual(self.req('/api/documents/cover', 'POST', body, no_origin)[0], 403)
+        self.assertEqual(self.post('/api/documents/cover', {'id': doc['id'], 'expected': saved['revision'], 'cover': None})[1]['cover'], None)
 
     def test_katex_assets_and_document_pdf_preview(self):
         assets = self.server.doc_assets

@@ -20,7 +20,9 @@ POSTS = ('/api/documents/create', '/api/documents/files', '/api/documents/read',
          '/api/documents/update', '/api/documents/delete', '/api/documents/compile', '/api/documents/compile-status',
          '/api/documents/compile-cancel', '/api/tex/detect', '/api/assets/install', '/api/open-guide',
          # T007 slice 2 (D107): the statement of a document, Inbox files into documents.
-         '/api/documents/statement', '/api/documents/import-inbox', '/api/documents/from-inbox')
+         '/api/documents/statement', '/api/documents/import-inbox', '/api/documents/from-inbox',
+         # T007 slice 3 (D115): the cover page of a document.
+         '/api/documents/cover')
 FROM_INBOX = {'name', 'sha256', 'title', 'course_id', 'course_title', 'year', 'period', 'exam_label', 'problem', 'lang'}
 # Install guides opened in the system browser by key; the client never sends an address.
 GUIDES = {'miktex': 'https://miktex.org/download', 'texlive': 'https://tug.org/texlive/',
@@ -75,6 +77,8 @@ def handle(handler, method):
                 s.inbox.release(released)
         elif path == '/api/documents/statement' and set(data) == {'id', 'expected', 'source'}:
             result = statement(s, data)
+        elif path == '/api/documents/cover':
+            result = docs.set_cover(data)
         elif path == '/api/documents/import-inbox' and set(data) == {'id', 'name', 'sha256'}:
             name, raw = s.inbox.read(data['name'], data['sha256'], MAX_ASSET)
             result = docs.import_bytes(data['id'], name, raw)

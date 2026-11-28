@@ -26,10 +26,16 @@ FIELDS = {
     # in <root>/private/documents/<id>/, this record holds what it is for. T007 slice 2
     # (D107): `statement`, the PDF it solves: None, a private stored file {sha256, name} or a
     # file of the public snapshot {path, blob}. Records saved before slice 2 read as None.
-    'document': 'title format template main course_id year period problem statement',
+    # T007 slice 3 (D115): `cover`, the cover page: None or the fields of COVER_FIELDS.
+    'document': 'title format template main course_id year period problem statement cover',
 }
 DOCUMENT_FORMATS = ('markdown', 'latex')
 DOCUMENT_TEMPLATES = ('solution', 'thesis', 'blank')
+# The cover page of a document (T007 slice 3, D115): single-line texts the person typed, a
+# style (plain: title, subtitle, author, date; team: the solutions team layout of Markdown
+# Studio with solver and two reviewers) and an accent colour. Private like the record.
+COVER_FIELDS = ('style', 'brand', 'title', 'subtitle', 'author', 'reviewer_a', 'reviewer_b', 'date', 'tagline', 'accent')
+COVER_STYLES = ('plain', 'team')
 ATTACHMENT_MEDIA = ('pdf', 'image', 'document', 'archive', 'text', 'program', 'other')
 MAX_ATTACHMENT_SIZE = 64 * 1024 * 1024
 SHA256 = re.compile(r'[0-9a-f]{64}')
@@ -171,6 +177,13 @@ def encode(kind, entity_id, value):
                           and '\\' not in st['path'] and all(part not in ('', '.', '..') for part in st['path'].split('/'))
                           and all(ord(c) >= 32 and ord(c) != 127 for c in st['path']))
                 p.require(type(st['blob']) is str and re.fullmatch('[0-9a-f]{40}|[0-9a-f]{64}', st['blob']) is not None)
+        cover = v['cover']
+        if cover is not None:
+            p.object_fields(cover, COVER_FIELDS)
+            p.require(cover['style'] in COVER_STYLES and type(cover['accent']) is str and re.fullmatch('#[0-9a-f]{6}', cover['accent']) is not None)
+            for key in COVER_FIELDS[1:-1]:
+                text(cover[key], 200, False)
+                p.require(all(ord(c) >= 32 and ord(c) != 127 and not 0xD800 <= ord(c) <= 0xDFFF for c in cover[key]))
     elif kind == 'reminder':
         ident(v['observation_id']); boolean(v['enabled'])
         a = v['offsets_minutes']

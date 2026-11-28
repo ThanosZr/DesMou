@@ -461,7 +461,9 @@ function navPlannerShow(kind,id){
 }
 
 // ---------------------------------------------------------------- guides (step by step)
-function navGuideFor(q){let best=null,score=0;for(const g of NAV_GUIDES){const s=g.cues.filter(c=>navHas(q,[c])).length;if(s>score){best=g;score=s;}}return best;}
+// A longer matched cue is a more specific one (T007 slice 3: "πώς βάζω εξίσωση" is the equation
+// guide, not the statement guide's generic "βαζ"); ties keep the earlier guide.
+function navGuideFor(q){let best=null,score=0;for(const g of NAV_GUIDES){const s=g.cues.filter(c=>navHas(q,[c])).reduce((n,c)=>n+c.length,0);if(s>score){best=g;score=s;}}return best;}
 const NAV_STEP=(en,el,target,prepare)=>({en,el,target,prepare});
 navigatorGuide({id:'upload',cues:['ανεβ','υποβολ','υποβαλ','upload','submit','στειλ','send','συνεισφ','contribut'],title:{en:'Submitting a solution',el:'Υποβολή λύσης'},steps:[
     NAV_STEP('Sending a solution from DesMou is not active yet (it comes with T006-D/T008, with a preview of exactly what is sent and your consent).','Η αποστολή λύσης από το DesMou δεν είναι ακόμη ενεργή (έρχεται στο T006-D/T008, με προεπισκόπηση του τι ακριβώς αποστέλλεται και τη συναίνεσή σου).'),

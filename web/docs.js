@@ -355,6 +355,9 @@ function docsEditorBuild(panel,st){
         bar.append(ui.toggle,ui.print);
     }
     for(const c of docsStatementControls(st))bar.append(c);
+    // T007 slice 3 (D114): equation and table builders, cover page (web/doctools.js).
+    if(typeof dtToolButtons==='function')for(const b of dtToolButtons(st))bar.append(b);
+    const tool=typeof dtPanel==='function'?dtPanel(st):null;
     ui.conflict=el('div','','docs-conflict');ui.conflict.setAttribute('role','alert');
     ui.message=el('div','','docs-message');
     const body=el('div','','docs-body'+(latex?' docs-latex':st.preview?' docs-split':''));
@@ -371,7 +374,7 @@ function docsEditorBuild(panel,st){
     if(latex){ui.results=el('div','','docs-results');ui.results.setAttribute('aria-label',dsw('compile'));body.append(ui.results);}
     else if(st.preview){ui.preview=el('div','','md-preview docs-print');ui.preview.setAttribute('aria-label',dsw('preview'));ui.preview.tabIndex=0;body.append(ui.preview);}
     const foot=el('p',dsw('shortcuts',latex?dsw('compile').toLowerCase():dsw('refresh')),'docs-foot');
-    panel.replaceChildren(head,bar,ui.conflict,ui.message,body,foot);
+    panel.replaceChildren(head,bar,...(tool?[tool]:[]),ui.conflict,ui.message,body,foot);
     st.ui=ui;
     requestAnimationFrame(()=>{if(ta.isConnected){ta.scrollTop=st.scroll;try{ta.setSelectionRange(st.sel[0],st.sel[1]);}catch{}if(hadFocus)ta.focus({preventScroll:true});}});
     docsEditorUpdate(st);
@@ -532,15 +535,23 @@ function docsGoto(st,file,line){
 function docsPreview(st,now=false){
     clearTimeout(st.previewTimer);
     const run=async()=>{const box=st.ui?.preview;if(!box||!box.isConnected)return;
-        const t0=performance.now();box.replaceChildren(mdRender(st.content,box.ownerDocument));
+        const t0=performance.now(),cover=typeof dtCoverShown==='function'?dtCoverShown(st):null;
+        box.replaceChildren(...(cover?[dtCoverSheet(box.ownerDocument,cover)]:[]),mdRender(st.content,box.ownerDocument));
         const r=await mdMath(box);st.math={...r,ms:Math.round(performance.now()-t0)};box.dataset.math=String(r.math);box.dataset.katex=String(r.katex);
         st.mathMissing=!!(r.math&&!r.katex);docsEditorUpdate(st);};
     if(now)run();else st.previewTimer=setTimeout(run,200);
 }
+// "Print / PDF" prints a copy of the preview (cover sheet first, T007 slice 3) in a container
+// of its own at the top of the page, with everything else hidden: printed in place, the
+// preview was clipped by the dock group (position:relative, overflow:hidden) to one page
+// (found in slice 3 with a real print to PDF).
 function docsPrint(st){
     const box=st.ui?.preview;if(!box)return;const doc=box.ownerDocument,win=doc.defaultView;
-    doc.body.classList.add('docs-printing');box.classList.add('docs-print-target');
-    const done=()=>{doc.body.classList.remove('docs-printing');box.classList.remove('docs-print-target');win.removeEventListener('afterprint',done);};
+    doc.getElementById('docs-print-root')?.remove();
+    const root=doc.createElement('div');root.id='docs-print-root';root.className='md-preview';
+    root.append(...[...box.childNodes].map(n=>n.cloneNode(true)));
+    doc.body.append(root);doc.body.classList.add('docs-printing');
+    const done=()=>{doc.body.classList.remove('docs-printing');root.remove();win.removeEventListener('afterprint',done);};
     win.addEventListener('afterprint',done);win.print();
 }
 

@@ -51,6 +51,8 @@ jobs:
         run: python -m tools.navigator_e2e
       - name: T007 slice 2 local search, greeklish, Inbox to documents (D105-D107), offline
         run: python -m tools.search_e2e
+      - name: T007 slice 3 editor tools, cover page and print (D114-D117); pinned KaTeX install, page offline
+        run: python -m tools.doctools_e2e
       - name: Authenticated raster cache acceptance
         run: python -m tools.raster_cache_e2e
       - name: Synthetic multidocument raster stress

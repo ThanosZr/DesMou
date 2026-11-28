@@ -53,10 +53,65 @@ button.danger{border-color:#b9473a;color:#8d2a1f;background:#fff2f0}
 .md-preview .md-img{display:inline-block;padding:2px 6px;border:1px dashed #9cc3e0;border-radius:4px;font-size:.85em;color:#536d81}
 .md-preview .md-display{margin:.6em 0;overflow-x:auto;overflow-y:hidden;text-align:center}
 .md-preview .md-math:not(.md-done),.md-preview .md-raw{font-family:ui-monospace,Consolas,Menlo,monospace;font-size:.88em;color:#5a4a7a;white-space:pre-wrap}
+#docs-print-root{display:none}
 @media print{
-  body.docs-printing *{visibility:hidden}
-  body.docs-printing .docs-print-target,body.docs-printing .docs-print-target *{visibility:visible}
-  body.docs-printing .docs-print-target{position:absolute;left:0;top:0;width:100%;border:0;overflow:visible;padding:0}
+  html:has(body.docs-printing),body.docs-printing{height:auto!important;overflow:visible!important;background:white}
+  body.docs-printing>*:not(#docs-print-root){display:none!important}
+  body.docs-printing #docs-print-root{display:block;min-height:0;max-height:none;overflow:visible;border:0;padding:0}
 }
 .docs-find{margin:.2em 0 .6em}.docs-find label{display:grid;gap:3px;font-size:.9em;color:#536d81}.docs-find input{font:inherit;padding:.35rem .55rem;border:1px solid var(--line,#cfdbe6);border-radius:5px;max-width:28em}
 .docs-hits{list-style:none;margin:.3em 0;padding:0;display:grid;gap:6px}.docs-hits li{display:flex;flex-wrap:wrap;gap:4px;align-items:baseline}.docs-hit{font-weight:600}.docs-suggest{margin:.2em 0}
+
+/* T007 slice 3 (D114, D115): equation and table builders, cover page (web/doctools.js). */
+.dt-panel{display:grid;gap:8px;padding:8px 10px;background:#f7fafc;border:1px solid var(--line);border-radius:8px;max-height:52vh;overflow:auto}
+.dt-head{display:flex;align-items:center;gap:8px}
+.dt-head h3{margin:0;font-size:1rem;flex:1}
+.dt-x{padding:.1rem .5rem}
+.dt-panel button.primary{background:#1f5f93;border-color:#1f5f93;color:white}
+.dt-search{display:grid;gap:3px;font-size:.85rem}
+.dt-search input{max-width:32em}
+.dt-chips{display:flex;flex-wrap:wrap;gap:4px}
+.dt-chips button{font-size:.82rem;padding:.15rem .55rem;border-radius:999px}
+.dt-more{font-style:italic}
+.dt-symbols summary,.dt-paste summary{cursor:pointer;font-size:.88rem;color:#2d5f86}
+.dt-symrow{display:flex;flex-wrap:wrap;gap:3px;align-items:center;margin:4px 0}
+.dt-symrow>span{font-size:.78rem;color:#536d81;min-width:10em}
+.dt-sym{min-width:2.2em;padding:.1rem .35rem;font-size:.9rem}
+.dt-grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.dt-stack{display:grid;gap:3px;align-content:start;font-size:.85rem}
+.dt-code{width:100%;min-height:5.5em;resize:vertical;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:#fcfdfe;
+  font:13px/1.45 ui-monospace,"Cascadia Mono",Consolas,Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.dt-preview{min-height:4em;max-height:16em;padding:6px 10px}
+.dt-preview .md-raw{display:block}
+.dt-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.dt-inline{display:inline-flex;gap:5px;align-items:center;font-size:.85rem}
+.dt-status{margin:0;font-size:.84rem;color:#2d5f86}
+.dt-status:empty{display:none}
+.dt-foot{margin:0;font-size:.78rem;color:#6b8193}
+.dt-num{width:5em}
+.dt-table-scroll{overflow:auto;max-height:16em;border:1px solid var(--line);border-radius:6px;background:white}
+.dt-cells{border-collapse:collapse}
+.dt-cells td{padding:2px;border:1px solid #e3ebf2}
+.dt-cells input{width:9em;border:0;border-radius:3px;padding:3px 5px;font-size:.86rem;background:transparent}
+.dt-head-row input{font-weight:700;background:#eef4f9}
+.dt-align{width:100%;padding:.15rem .3rem;font-size:.78rem}
+.dt-paste textarea{width:100%;font:12.5px/1.4 ui-monospace,Consolas,Menlo,monospace}
+.dt-cover-form input[type=color]{width:3.6em;height:2.2em;padding:2px}
+@container (max-width:760px){.dt-grid2{grid-template-columns:minmax(0,1fr)}}
+
+/* The cover sheet: first page of the Markdown preview and of its print. */
+.dt-cover{display:flex;flex-direction:column;align-items:center;text-align:center;gap:.55em;aspect-ratio:210/297;max-width:520px;margin:0 auto 18px;padding:12% 9% 8%;
+  background:white;border:1px solid var(--line);box-shadow:0 1px 5px rgba(20,40,60,.14);color:#1b2c3b;overflow:hidden;overflow-wrap:anywhere}
+.dt-cover-title{font-size:1.75em;font-weight:700;line-height:1.2;color:var(--dt-accent,#1f4e79)}
+.dt-cover-rule{width:50%;height:2px;background:var(--dt-accent,#1f4e79);margin:.2em 0 .6em}
+.dt-cover-sub{font-size:1.15em}
+.dt-cover-foot{margin-top:auto;display:grid;gap:.35em;font-size:1.1em}
+.dt-cover-team .dt-cover-brand{margin-top:6%;font-size:1.05em;font-weight:700;letter-spacing:.04em;color:var(--dt-accent,#7446a7)}
+.dt-cover-team .dt-cover-title{color:#222436;margin-top:8%}
+.dt-cover-people{display:grid;grid-template-columns:auto auto;gap:.35em 1em;margin:14% 0 0;justify-content:center;text-align:left}
+.dt-cover-people dt{font-weight:700;text-align:right}
+.dt-cover-people dd{margin:0}
+.dt-cover-tag{margin-top:auto;font-style:italic}
+@media print{
+  .dt-cover{aspect-ratio:auto;max-width:none;height:250mm;margin:0;padding:28mm 16mm 18mm;border:0;box-shadow:none;break-after:page;page-break-after:always;font-size:12pt}
+}

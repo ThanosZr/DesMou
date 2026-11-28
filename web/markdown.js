@@ -158,6 +158,20 @@ function mdKatexLoad(){
   return mdKatexPromise;
 }
 function mdEnsureCss(doc){if(!doc.querySelector('link[data-katex]')){const l=doc.createElement('link');l.rel='stylesheet';l.href='/vendor/katex/katex.min.css';l.dataset.katex='1';doc.head.append(l);}}
+// The KaTeX options of every formula DesMou renders: no \href/\url/\includegraphics or other
+// trusted commands, bounded macro expansion and sizes, errors shown in place.
+const mdKatexOptions=(display)=>({displayMode:display,throwOnError:false,strict:'ignore',trust:false,maxSize:50,maxExpand:1000,output:'htmlAndMathml'});
+// One formula into `box` (T007 slice 3: the equation and table builders); not cached, since
+// a builder renders every keystroke. Resolves to {katex, failed}; without KaTeX the TeX is
+// shown as text.
+async function mdMathOne(box,tex,display=true){
+  const doc=box.ownerDocument,out=doc.createElement(display?'div':'span');
+  let k;try{k=await mdKatexLoad();}catch{out.className='md-raw';out.textContent=tex;box.replaceChildren(out);return {katex:false,failed:false};}
+  if(doc!==document)mdEnsureCss(doc);
+  try{k.render(tex,out,mdKatexOptions(display));}catch{out.className='md-raw';out.textContent=tex;}
+  box.replaceChildren(out);
+  return {katex:true,failed:!!out.querySelector('.katex-error')||out.className==='md-raw'};
+}
 // Renders every math placeholder below `root`; resolves to {math, failed} counts.
 async function mdMath(root){
   const items=[...root.querySelectorAll('.md-math')];
@@ -170,7 +184,7 @@ async function mdMath(root){
     const display=e.classList.contains('md-display'),key=(display?'D':'I')+e.dataset.tex;
     let done=mdMathCache.get(key);
     if(!done){done=e.ownerDocument.createElement(display?'div':'span');
-      try{k.render(e.dataset.tex,done,{displayMode:display,throwOnError:false,strict:'ignore',trust:false,maxSize:50,maxExpand:1000,output:'htmlAndMathml'});}
+      try{k.render(e.dataset.tex,done,mdKatexOptions(display));}
       catch{done.textContent=e.dataset.tex;done.className='md-raw';}
       mdMathCache.set(key,done);if(mdMathCache.size>MD_LIMIT.cache)mdMathCache.delete(mdMathCache.keys().next().value);}
     else{mdMathCache.delete(key);mdMathCache.set(key,done);}

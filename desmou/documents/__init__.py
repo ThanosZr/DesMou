@@ -24,7 +24,7 @@ from uuid import uuid4
 from desmou.documents import templates
 from desmou.documents.assets import Assets
 from desmou.library import Library, RevisionConflict, WorkspacePaths, default_root, directory
-from desmou.library.records import DOCUMENT_FORMATS, DOCUMENT_TEMPLATES, encode
+from desmou.library.records import COVER_FIELDS, DOCUMENT_FORMATS, DOCUMENT_TEMPLATES, encode
 
 MAX_DOCUMENTS = 500
 MAX_TEXT = 1024 * 1024          # bytes of one editable file
@@ -109,9 +109,11 @@ class Documents:
 
     @staticmethod
     def _value(row):
-        """The record value with the fields added after it was saved (slice 2: statement)."""
+        """The record value with the fields added after it was saved (slice 2: statement;
+        slice 3: cover)."""
         value = dict(row.value)
         value.setdefault('statement', None)
+        value.setdefault('cover', None)
         return value
 
     def _summary(self, row):
@@ -280,7 +282,8 @@ class Documents:
             raise ValueError('a title is needed')
         main = 'main.md' if fmt == 'markdown' else 'main.tex'
         value = {'title': title, 'format': fmt, 'template': kind, 'main': main, 'course_id': request['course_id'],
-                 'year': request['year'], 'period': _one_line(request['period'], 80), 'problem': problem[:120], 'statement': None}
+                 'year': request['year'], 'period': _one_line(request['period'], 80), 'problem': problem[:120], 'statement': None,
+                 'cover': None}
         doc_id = 'doc-' + uuid4().hex
         encode('document', doc_id, value)  # validate before anything is written
         if kind == 'thesis':
@@ -311,7 +314,7 @@ class Documents:
             raise ValueError('a title is needed')
         value = {'title': title, 'format': 'markdown', 'template': 'blank', 'main': 'main.md', 'course_id': request['course_id'],
                  'year': request['year'], 'period': _one_line(request['period'], 80), 'problem': _one_line(request['problem'], 120),
-                 'statement': None}
+                 'statement': None, 'cover': None}
         doc_id = 'doc-' + uuid4().hex
         encode('document', doc_id, value)
         return self._create(doc_id, value, {'main.md': data})
@@ -366,6 +369,22 @@ class Documents:
             saved = self.library.save('document', request['id'], value, request['expected'])
             previous = old.get('sha256') if old and old.get('sha256') != (request['statement'] or {}).get('sha256') else None
             return self._summary(saved), previous
+
+    def set_cover(self, request):
+        """Set (or remove, None) the cover page of a document; `expected` revision required.
+        The texts are single lines (spaces collapsed), at most 200 characters each."""
+        if type(request) is not dict or set(request) != {'id', 'expected', 'cover'}:
+            raise ValueError('invalid cover request')
+        cover = request['cover']
+        if cover is not None:
+            if type(cover) is not dict or set(cover) != set(COVER_FIELDS):
+                raise ValueError('invalid cover')
+            cover = {k: (cover[k] if k in ('style', 'accent') else _one_line(cover[k], 200)) for k in COVER_FIELDS}
+        with self.lock:
+            row = self._record(request['id'])
+            value = dict(self._value(row), cover=cover)
+            saved = self.library.save('document', request['id'], value, request['expected'])
+            return self._summary(saved)
 
     def delete(self, request):
         if type(request) is not dict or set(request) != {'id', 'expected'}:
