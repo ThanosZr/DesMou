@@ -101,4 +101,28 @@ for (const n of [200, 2000]) {
   times.sort((a, b) => a - b);
   console.log(JSON.stringify({ settings_groups: n, samples: times.length, p50_ms: +times[Math.floor(times.length / 2)].toFixed(3), p95_ms: +times[Math.ceil(times.length * 0.95) - 1].toFixed(3) }));
 }
+
+// T007 slice 4 (D126): course -> Forum mapping: your link > reviewed default > search; pasted lines.
+{
+  const F = 'https://forum.example.org';
+  context.mapCourses = [
+    { id: 'c1', title: 'Σήματα και Συστήματα', titles: ['Σήματα και Συστήματα'], codes: ['3.3.3110.3'] },
+    { id: 'c2', title: 'Μεταγλωττιστές', titles: ['Μεταγλωττιστές'], codes: ['3.4.3186.8'] },
+    { id: 'c3', title: 'Σήματα ΙΙ', titles: ['Σήματα ΙΙ'], codes: [] },
+  ];
+  run(`settingsValue.forum.url = ${JSON.stringify(F)}; settingsValue.forum.search = ''; settingsValue.forum.courses = {c1: '${F}/t/1'}; FORUM_DEFAULTS.c2 = '${F}/t/2'; FORUM_DEFAULTS.c3 = 'https://other.example.org/t/3';`);
+  eq(run('mapCourses.map(c => forumCourseLinkOf(c))'), [{ link: F + '/t/1', kind: 'yours' }, { link: F + '/t/2', kind: 'default' }, { link: null, kind: null }], 'yours, the reviewed default, a default on another host ignored');
+  run(`settingsValue.forum.search = '${F}/search?q={q}'`);
+  eq(run('forumCourseLinkOf(mapCourses[2])'), { link: F + '/search?q=%CE%A3%CE%AE%CE%BC%CE%B1%CF%84%CE%B1%20%CE%99%CE%99', kind: 'search' }, 'search as the last fallback');
+  const text = ['# comment', `Σήματα και Συστήματα | ${F}/t/10`, `3.4.3186.8 | Μεταγλωττιστές | ${F}/t/20`, `${F}/t/30 Σήματα ΙΙ`, `σηματα ιι;${F}/t/31`,
+    `Άγνωστο μάθημα | ${F}/t/40`, `Σήματα | ${F}/t/41`, `Μεταγλωττιστές | https://other.example.org/x`, 'no link here', '3186\t' + F + '/t/21'].join('\n');
+  const p = run(`forumParseMapping(${JSON.stringify(text)}, mapCourses, 'forum.example.org')`);
+  eq(p.matched.map((m) => [m.id, m.link]), [['c1', F + '/t/10'], ['c2', F + '/t/20'], ['c3', F + '/t/30'], ['c3', F + '/t/31'], ['c2', F + '/t/21']], 'by title, code, link first, accents/case, 4-digit id');
+  eq(p.unmatched, [`Άγνωστο μάθημα | ${F}/t/40`, `Σήματα | ${F}/t/41`], 'unknown or ambiguous (two courses) stay unmatched');
+  eq(p.invalid, [`Μεταγλωττιστές | https://other.example.org/x`, 'no link here'], 'another host or no link');
+  const out = run('forumMappingText(mapCourses)');
+  assert.ok(out.includes(`3.3.3110.3 | Σήματα και Συστήματα | ${F}/t/1`) && out.includes(`3.4.3186.8 | Μεταγλωττιστές | ${F}/t/2`) && !out.includes('other.example.org')); checks++;
+  eq(run(`forumParseMapping(${JSON.stringify(out)}, mapCourses, 'forum.example.org').matched.map(m => m.id)`), ['c1', 'c2'], 'the copied mapping reads back');
+  run(`settingsValue.forum.courses = {}; settingsValue.forum.search = ''; delete FORUM_DEFAULTS.c2; delete FORUM_DEFAULTS.c3;`);
+}
 console.log(`settings JS contract: ${checks} checks passed`);

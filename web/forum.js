@@ -7,8 +7,8 @@
 // sign-in is, and nothing of the Forum is loaded inside DesMou. R56 (iteration 11): with the
 // setting forum.window = app the backend opens the link in the DesMou Forum window instead (an
 // isolated browser profile whose downloads go to the Inbox, web/inbox.js).
-const forumWords={en:{title:'Forum',local:'Links only: DesMou does not read, index or post to the Forum. Links open in your browser.',none:'No Forum address yet.',settings:'Set it in Settings',open:'Open the Forum',localWindow:'Links only: DesMou does not read, index or post to the Forum. Links open in the DesMou Forum window (its own browser profile); its downloads go to the Inbox.',openedWindow:'Opened in the Forum window. Its downloads go to the Inbox.',search:'Search the Forum',query:'Search words',courses:'Your courses',coursesHint:'Favourite courses and open course views. A discussion link of a course must be on {n}.',discuss:'Discussions',link:'Discussion link',save:'Save link',remove:'Remove link',opened:'Opened in your browser.',error:'The link could not be opened.',invalid:'The link must be an https address on {n}.',noCourses:'No favourite or open courses yet.',course:'Forum discussions'},
-el:{title:'Forum',local:'Μόνο σύνδεσμοι: το DesMou δεν διαβάζει, δεν ευρετηριάζει και δεν δημοσιεύει στο Forum. Οι σύνδεσμοι ανοίγουν στον browser σου.',none:'Δεν έχει οριστεί ακόμη διεύθυνση Forum.',settings:'Ορισμός στις Ρυθμίσεις',open:'Άνοιγμα του Forum',localWindow:'Μόνο σύνδεσμοι: το DesMou δεν διαβάζει, δεν ευρετηριάζει και δεν δημοσιεύει στο Forum. Οι σύνδεσμοι ανοίγουν στο παράθυρο Forum του DesMou (δικό του profile browser)· οι λήψεις του πηγαίνουν στα Εισερχόμενα.',openedWindow:'Άνοιξε στο παράθυρο Forum. Οι λήψεις του πηγαίνουν στα Εισερχόμενα.',search:'Αναζήτηση στο Forum',query:'Λέξεις αναζήτησης',courses:'Τα μαθήματά σου',coursesHint:'Αγαπημένα μαθήματα και ανοιχτά views μαθημάτων. Ο σύνδεσμος συζήτησης ενός μαθήματος πρέπει να είναι στο {n}.',discuss:'Συζητήσεις',link:'Σύνδεσμος συζήτησης',save:'Αποθήκευση συνδέσμου',remove:'Αφαίρεση συνδέσμου',opened:'Άνοιξε στον browser σου.',error:'Ο σύνδεσμος δεν άνοιξε.',invalid:'Ο σύνδεσμος πρέπει να είναι διεύθυνση https στο {n}.',noCourses:'Δεν υπάρχουν ακόμη αγαπημένα ή ανοιχτά μαθήματα.',course:'Συζητήσεις στο Forum'}};
+const forumWords={en:{title:'Forum',local:'Links only: DesMou does not read, index or post to the Forum. Links open in your browser.',none:'No Forum address yet.',settings:'Set it in Settings',open:'Open the Forum',localWindow:'Links only: DesMou does not read, index or post to the Forum. Links open in the DesMou Forum window (its own browser profile); its downloads go to the Inbox.',openedWindow:'Opened in the Forum window. Its downloads go to the Inbox.',search:'Search the Forum',query:'Search words',courses:'Your courses',coursesHint:'Favourite courses and open course views. A discussion link of a course must be on {n}.',discuss:'Discussions',link:'Discussion link',save:'Save link',remove:'Remove link',opened:'Opened in your browser.',error:'The link could not be opened.',invalid:'The link must be an https address on {n}.',noCourses:'No favourite or open courses yet.',kindDefault:'(reviewed default)',kindSearch:'(Forum search)',toDefault:'Back to the default',mapTitle:'Course ↔ Forum mapping',mapHint:'Paste lines “course | link” (a title or code, then a link on {n}), for example from a table your fellow students share. DesMou never reads the Forum. You see the matches before anything is saved; your links win over the reviewed defaults.',mapPlaceholder:'Σήματα και Συστήματα | https://{n}/…',mapPreview:'Show the matches',mapCopy:'📋 Copy the mapping',mapCounts:'{m} matched · {u} without a course · {i} not a link on the Forum',mapApply:'Save {n} links',mapApplied:'Saved.',mapCopied:'Copied.',mapCopyFailed:'Copy failed.',course:'Forum discussions'},
+el:{title:'Forum',local:'Μόνο σύνδεσμοι: το DesMou δεν διαβάζει, δεν ευρετηριάζει και δεν δημοσιεύει στο Forum. Οι σύνδεσμοι ανοίγουν στον browser σου.',none:'Δεν έχει οριστεί ακόμη διεύθυνση Forum.',settings:'Ορισμός στις Ρυθμίσεις',open:'Άνοιγμα του Forum',localWindow:'Μόνο σύνδεσμοι: το DesMou δεν διαβάζει, δεν ευρετηριάζει και δεν δημοσιεύει στο Forum. Οι σύνδεσμοι ανοίγουν στο παράθυρο Forum του DesMou (δικό του profile browser)· οι λήψεις του πηγαίνουν στα Εισερχόμενα.',openedWindow:'Άνοιξε στο παράθυρο Forum. Οι λήψεις του πηγαίνουν στα Εισερχόμενα.',search:'Αναζήτηση στο Forum',query:'Λέξεις αναζήτησης',courses:'Τα μαθήματά σου',coursesHint:'Αγαπημένα μαθήματα και ανοιχτά views μαθημάτων. Ο σύνδεσμος συζήτησης ενός μαθήματος πρέπει να είναι στο {n}.',discuss:'Συζητήσεις',link:'Σύνδεσμος συζήτησης',save:'Αποθήκευση συνδέσμου',remove:'Αφαίρεση συνδέσμου',opened:'Άνοιξε στον browser σου.',error:'Ο σύνδεσμος δεν άνοιξε.',invalid:'Ο σύνδεσμος πρέπει να είναι διεύθυνση https στο {n}.',noCourses:'Δεν υπάρχουν ακόμη αγαπημένα ή ανοιχτά μαθήματα.',kindDefault:'(ελεγμένη προεπιλογή)',kindSearch:'(αναζήτηση στο Forum)',toDefault:'Επιστροφή στην προεπιλογή',mapTitle:'Αντιστοίχιση μαθημάτων ↔ Forum',mapHint:'Επικόλλησε γραμμές «μάθημα | σύνδεσμος» (τίτλος ή κωδικός, μετά σύνδεσμος στο {n}), π.χ. από έναν πίνακα που μοιράζονται οι συμφοιτητές σου. Το DesMou δεν διαβάζει ποτέ το Forum. Βλέπεις τις αντιστοιχίσεις πριν αποθηκευτεί οτιδήποτε· οι δικοί σου σύνδεσμοι υπερισχύουν των ελεγμένων προεπιλογών.',mapPlaceholder:'Σήματα και Συστήματα | https://{n}/…',mapPreview:'Εμφάνιση αντιστοιχίσεων',mapCopy:'📋 Αντιγραφή αντιστοίχισης',mapCounts:'{m} αντιστοιχίστηκαν · {u} χωρίς μάθημα · {i} δεν είναι σύνδεσμος του Forum',mapApply:'Αποθήκευση {n} συνδέσμων',mapApplied:'Αποθηκεύτηκε.',mapCopied:'Αντιγράφηκε.',mapCopyFailed:'Η αντιγραφή απέτυχε.',course:'Συζητήσεις στο Forum'}};
 const fw=(k,n)=>{const s=(forumWords[typeof lang==='string'&&lang==='el'?'el':'en'][k])||k;return n===undefined?s:s.replace('{n}',String(n));};
 const forumPanels=new Set();
 let forumMessage='';
@@ -23,7 +23,42 @@ function forumHost(url){
     if(u.port&&!(+u.port>=1&&+u.port<=65535))return null;
     return u.host;
 }
-function forumCourseLink(c){const f=settingsValue.forum;return f.courses[c.id]||(f.search?f.search.replace('{q}',encodeURIComponent(c.title)):null);}
+// T007 slice 4 (USER D111(c), D126): the course -> Forum mapping has a reviewed default table
+// and the person's own links (settings forum.courses), which win. The table is filled only from
+// addresses that people give and someone reviews (never by reading the Forum: R54/D092); empty
+// until such a review. A default counts only on the configured Forum host.
+const FORUM_DEFAULTS={}; // {course id: discussion link}; reviewed (date, reviewer) in DESMOU_DECISIONS_02.md D126
+function forumDefaultLink(id){const f=settingsValue.forum,link=FORUM_DEFAULTS[id];return link&&f.url&&forumHost(link)===forumHost(f.url)?link:null;}
+// {link, kind: 'yours'|'default'|'search'|null}
+function forumCourseLinkOf(c){const f=settingsValue.forum;if(f.courses[c.id])return {link:f.courses[c.id],kind:'yours'};const d=forumDefaultLink(c.id);if(d)return {link:d,kind:'default'};return f.search?{link:f.search.replace('{q}',encodeURIComponent(c.title)),kind:'search'}:{link:null,kind:null};}
+function forumCourseLink(c){return forumCourseLinkOf(c).link;}
+// Pasted lines "<course title or code> | <link>" (also tab or ";" separated, or the link first)
+// -> {matched:[{id,title,link,line}], unmatched:[line], invalid:[line]}. A course matches by a
+// code, by its normalized title, or as the only course whose title words all start with the
+// typed words (greeklish too). Links must be https on `host`.
+function forumParseMapping(text,courses,host){
+    const out={matched:[],unmatched:[],invalid:[]},norm=s=>String(s).normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/ς/g,'σ').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+    for(const raw of String(text||'').split(/\r?\n/).slice(0,2000)){
+        const line=raw.trim();if(!line||line.startsWith('#'))continue;
+        const parts=line.split(/\s*[|\t;]\s*/).filter(Boolean);
+        let at=parts.findIndex(p=>/^https:\/\//i.test(p));
+        if(at>=0&&/\s/.test(parts[at])){const [l,...rest]=parts[at].split(/\s+/);parts.splice(at,1,l,rest.join(' '));}
+        if(at<0){const m=line.match(/https:\/\/\S+/i);if(m){parts.splice(0,parts.length,line.replace(m[0],'').trim(),m[0]);at=1;}}
+        const link=at>=0?parts[at]:null,name=parts.filter((_,i)=>i!==at).join(' ').trim();
+        if(!link||!name||forumHost(link)!==host){out.invalid.push(line);continue;}
+        const names=parts.filter((_,i)=>i!==at).map(p=>p.trim()),keys=names.map(norm);
+        let found=courses.filter(c=>(c.codes||[]).some(code=>names.some(n=>code===n||code.split('.')[2]===n)));
+        if(!found.length)found=courses.filter(c=>(c.titles||[c.title]).some(t=>keys.includes(norm(t))));
+        if(!found.length&&typeof cmQueryMatch==='function'){const tokens=cmTokens(name);found=courses.filter(c=>cmQueryMatch(c,tokens));}
+        if(found.length===1)out.matched.push({id:found[0].id,title:found[0].title,link,line});else out.unmatched.push(line);
+    }
+    return out;
+}
+function forumMappingText(courses){
+    const f=settingsValue.forum,lines=['# DesMou: course | Forum link ('+(forumHost(f.url)||'')+')'];
+    for(const c of courses){const l=f.courses[c.id]||forumDefaultLink(c.id);if(l)lines.push((c.codes?.[0]?c.codes[0]+' | ':'')+c.title+' | '+l);}
+    return lines.join('\n')+'\n';
+}
 async function forumOpen(url){
     try{const r=await api('/api/open-external',{url});forumMessage=r.where==='window'?'openedWindow':'opened';}catch{forumMessage='error';}
     forumDrawAll();
@@ -36,7 +71,7 @@ function forumCourseButton(c){const b=button(fw('course'),()=>{const link=settin
 function forumPanel(panel,t){forumPanels.add(panel);forumDraw(panel);}
 function forumDrawAll(){for(const p of [...forumPanels]){if(!p.isConnected&&!dockMounts.has(p.dataset.panelView)){forumPanels.delete(p);continue;}forumDraw(p);}}
 function forumCourses(){
-    const ids=[...settingsValue.course_list.favorites,...dockTabs().filter(t=>t.kind==='course').map(t=>t.course)];
+    const ids=[...settingsValue.course_list.favorites,...dockTabs().filter(t=>t.kind==='course').map(t=>t.course),...Object.keys(settingsValue.forum.courses)];
     return [...new Set(ids)].map(id=>(data?.courses||[]).find(c=>c.id===id)).filter(Boolean);
 }
 function forumDraw(panel){
@@ -57,14 +92,39 @@ function forumDraw(panel){
     if(!courses.length)card.append(node('p',fw('noCourses')));
     for(const c of courses){
         const row=node('div');row.className='forum-course';row.dataset.forumCourse=c.id;
-        const link=forumCourseLink(c);
+        const {link,kind}=forumCourseLinkOf(c);
         row.append(node('strong',c.title));
+        if(kind==='default'||kind==='search'){const k=node('small',fw(kind==='default'?'kindDefault':'kindSearch'));k.className='forum-kind';row.append(k);}
         const open=button(fw('discuss'),()=>forumOpen(link));open.disabled=!link;row.append(open);
         const input=node('input');input.type='url';input.maxLength=500;input.value=f.courses[c.id]||'';input.placeholder='https://'+host+'/…';input.setAttribute('aria-label',fw('link')+' · '+c.title);
         const save=button(fw('save'),()=>{const v=input.value.trim();if(forumHost(v)!==host){forumMessage='invalid';forumDrawAll();return;}forumMessage='';settingsSet(s=>{s.forum.courses[c.id]=v;});});
         row.append(input,save);
-        if(f.courses[c.id])row.append(button(fw('remove'),()=>settingsSet(s=>{delete s.forum.courses[c.id];})));
+        if(f.courses[c.id])row.append(button(fw(forumDefaultLink(c.id)?'toDefault':'remove'),()=>settingsSet(s=>{delete s.forum.courses[c.id];})));
         card.append(row);
     }
+    forumMappingCard(root,host);
     panel.replaceChildren(root);
+}
+// T007 slice 4 (D126): many course links at once, pasted as lines (from a table people share),
+// shown before anything is saved; and the current mapping copied as the same lines.
+let forumPaste='',forumPreview=null;
+function forumMappingCard(root,host){
+    const card=plannerCard(root,fw('mapTitle'));card.append(node('p',fw('mapHint',host)));
+    const area=node('textarea');area.rows=5;area.value=forumPaste;area.placeholder=fw('mapPlaceholder',host);area.setAttribute('aria-label',fw('mapTitle'));area.className='forum-map-input';
+    area.oninput=()=>{forumPaste=area.value;forumPreview=null;};
+    const preview=button(fw('mapPreview'),()=>{forumPaste=area.value;forumPreview=forumParseMapping(forumPaste,data?.courses||[],host);forumDrawAll();});
+    const copy=button(fw('mapCopy'),async()=>{try{await navigator.clipboard.writeText(forumMappingText(data?.courses||[]));forumMessage='mapCopied';}catch{forumMessage='mapCopyFailed';}forumDrawAll();});
+    const actions=node('div');actions.className='forum-actions';actions.append(preview,copy);card.append(area,actions);
+    if(!forumPreview)return;
+    const p=forumPreview,room=500-Object.keys(settingsValue.forum.courses).length;
+    card.append(node('p',fw('mapCounts').replace('{m}',p.matched.length).replace('{u}',p.unmatched.length).replace('{i}',p.invalid.length)));
+    const list=node('ul');list.className='forum-map-list';
+    for(const m of p.matched.slice(0,50)){const li=node('li',m.title+' → '+m.link);list.append(li);}
+    for(const line of p.unmatched.slice(0,20)){const li=node('li','? '+line);li.className='forum-map-miss';list.append(li);}
+    for(const line of p.invalid.slice(0,20)){const li=node('li','✕ '+line);li.className='forum-map-miss';list.append(li);}
+    card.append(list);
+    const apply=button(fw('mapApply').replace('{n}',p.matched.length),async()=>{
+        const ok=await settingsSet(s=>{for(const m of p.matched){if(!(m.id in s.forum.courses)&&Object.keys(s.forum.courses).length>=500)break;s.forum.courses[m.id]=m.link;}});
+        if(ok){forumPaste='';forumPreview=null;forumMessage='mapApplied';}forumDrawAll();});
+    apply.disabled=!p.matched.length||room<=0;apply.className='forum-map-apply';card.append(apply);
 }

@@ -1,6 +1,6 @@
-# DesMou T007 · slice 4: course map, organization of the exam files, course folders, ChatGPT (28/11/2026)
+# DesMou T007 · slice 4: course map, organization of the exam files, course folders, ChatGPT, Forum mapping (28/11/2026)
 
-Branch `lab-desmou-0.8.0-studio` (USER D118), package 0.5.0, base `7ed39bd` (tree `7a98f2b`; verified live with `git ls-remote` at 14:15 together with `main` at `0f77d8c`; `lab-desmou-0.7.0-workspace` and `lab-desmou-0.6.0-shell` were still at the old `d387ccf` / `9a802f4`, the two force pushes of the slice 3 handoff not yet done). USER choices D120; design D121–D124; findings D125 (`DESMOU_DECISIONS_02.md`). Working mode D093: build, check that it works, deliver; detailed checks and CI later, per piece and per branch. CI PENDING (D079, allowance resets 1/12). Delivered as a Git bundle that the owner pushes (USER D120, D119 (5)).
+Branch `lab-desmou-0.8.0-studio` (USER D118), package 0.5.0, base `7ed39bd` (tree `7a98f2b`; verified live with `git ls-remote` at 14:15 together with `main` at `0f77d8c`; `lab-desmou-0.7.0-workspace` and `lab-desmou-0.6.0-shell` were still at the old `d387ccf` / `9a802f4`, the two force pushes of the slice 3 handoff not yet done). USER choices D120; design D121–D124, D126; findings D125 (`DESMOU_DECISIONS_02.md`). Working mode D093: build, check that it works, deliver; detailed checks and CI later, per piece and per branch. CI PENDING (D079, allowance resets 1/12). Delivered as a Git bundle that the owner pushes (USER D120, D119 (5)).
 
 The Exam Atlas (R008) and the Flow Map (R007) are functional references only: no code from them. Their public data were read from read-only clones for a local visual check (298 courses), never committed.
 
@@ -37,6 +37,8 @@ They are copies made on request; the originals stay in DesMou. DesMou writes, up
 3. Paste the answer and "Create the Markdown solution": a new private Markdown document of the course (outer ```markdown fences removed), its first line `> From ChatGPT (conversion|solution), not checked · date`, the exam file as its statement (📌), opened in the editor.
 DesMou sends nothing to ChatGPT; the person drags the file and pastes the text, under ChatGPT's terms.
 
+**Course ↔ Forum mapping (USER D111(c), D126).** The link of a course is the person's own link, else a reviewed default (only on the configured Forum host), else the Forum search address, else none; the Forum view says which ("(reviewed default)", "(Forum search)") and offers "Back to the default". The reviewed table is empty at this commit, because DesMou may not read the Forum (R54/D092) and nobody has given and reviewed the board addresses yet. Meanwhile many links can be pasted at once as lines "course | link" (title or code; from a table students share): the Forum view shows what matched, what matched no course and what is not a Forum link, and saves only on "Save n links"; "📋 Copy the mapping" gives the lines back. Nothing is fetched.
+
 ## 2. Scopes and security
 
 | Asset / boundary | Threat | Control |
@@ -49,12 +51,14 @@ DesMou sends nothing to ChatGPT; the person drags the file and pastes the text, 
 | ChatGPT | Data sent without consent; unmarked AI text | DesMou sends nothing; https://chatgpt.com/ opens only from a fixed key in the system browser; the pasted text becomes a private document marked "From ChatGPT, not checked". |
 | Pasted text | Cost, injection | ≤ 1 MiB UTF-8 as a Markdown document; the Markdown preview of slice 1 (no raw HTML). |
 | Drag and drop | A drop changing another course by mistake | Only rows of exam files are draggable; targets are course buttons/names and year/period cells; Undo. |
+| Forum mapping | Reading the Forum, links to other sites | Nothing fetched; pasted links accepted only as https on the configured Forum host; preview before saving; settings limits (≤ 500 links); defaults count only on that host. |
 
 ## 3. Checks run (local, Linux, Python 3.13, Node 22, Playwright Chromium headless, TeX Live 2023/Debian)
 
 - `python -m unittest discover -s tests`: see the handoff for the final count. New: `tests/test_coursemap.py` (rows from the Flow Map, the Exam Atlas, the guide; nothing guessed), `tests/test_organize.py` (record validation, revisions, safe names, overlay, unique folders; a real build from the seeded snapshot: copies equal to the cached blob, rename and move to another course and year, the old copy removed, the person's file and an edited copy kept, one-course builds; documents, notes; the folder of a file; links refused and nothing written through them; HTTP routes incl. 409/400/403/404, the pasted solution and its statement, 413 above 1 MiB, ChatGPT opened through the recorder), `tests/test_settings.py` (view setting, upgrade of an older value).
 - JS: `tests/test_coursemap_js.js` (rows = Python, filters, grid, selection, greeklish, labels; no HTML strings), `tests/test_organize_js.js` (overlay, items, names = Python's rule, the git mv proposal with quoting, subfolders, new folders and files gone, instructions, fences), `test_navigator_js` (the two new view cues), `test_web_globals_js` (two new scripts), the others unchanged; `node --check` of every script.
-- `tools.coursemap_e2e` (new, headless, synthetic, offline): every step listed in its docstring passed; cell → list 47 ms.
+- `tools.coursemap_e2e` (new, headless, synthetic, offline): every step listed in its docstring passed (incl. the Forum mapping: 1 matched · 1 without a course · 1 not a Forum link, saved only on the click, copied back); cell → list 43–53 ms.
+- `test_settings_js` (+7): link precedence (yours > reviewed default > search; a default on another host ignored), pasted lines by title/code/4-digit id/link first/accents, unknown and ambiguous lines, other hosts, the copied mapping read back.
 - The browser checks that open courses from the left list now switch it to the list first (`list_view` in `tools/browser_e2e.py`) and find exam files as `.org-file` rows.
 - Visual check with the real Flow Map and Exam Atlas texts (local only): 298 courses, rows as expected.
 - Not run (D093): Windows/macOS (Explorer/Finder opening, Windows names in practice), drag and drop in separate windows, CI.
@@ -67,4 +71,4 @@ DesMou sends nothing to ChatGPT; the person drags the file and pastes the text, 
 - Comments on PDFs do not exist yet; `Σημειώσεις.md` holds the planner notes of the course. PDF annotations are a next piece.
 - The course folders are copies made on request (a button), not kept in sync continuously; edits made there do not come back into DesMou.
 - Dragging a file from DesMou's window straight into a browser tab is not offered; the folder is the route (any browser, any program).
-- The reviewed default Forum table (D111(c)) is not in this slice: DesMou may not read the Forum (R54/D092), so the table needs the board addresses from a person (see the handoff).
+- The reviewed default Forum table is empty: DesMou may not read the Forum (R54/D092), so its entries need the board addresses from a person and a review (D126); pasted lines work now.

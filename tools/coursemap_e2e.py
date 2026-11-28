@@ -8,8 +8,8 @@ as the secondary view (a private setting, kept after a reload), the large map vi
 renamed with the form and moved by drag and drop onto a course (Undo), onto a year/period of the
 course page, the Organize view with the git mv proposal; the course folder opened through the
 backend (recorded, no file manager); ChatGPT: the folder of the file, the instructions copied and
-the pasted answer as a Markdown solution with the exam file as its statement. No page errors, no
-foreign requests.
+the pasted answer as a Markdown solution with the exam file as its statement; course -> Forum links
+pasted as lines and saved only after the preview (D126). No page errors, no foreign requests.
 """
 import json
 import tempfile
@@ -172,6 +172,19 @@ def run(browser, server, root, refs):
         require(doc and doc['statement'] == {'path': refs[1]['path'], 'blob': refs[1]['blob']}, 'the exam file is the statement: %r' % doc)
         text = (Path(root) / 'private/documents' / doc['id'] / 'main.md').read_text(encoding='utf-8')
         require(text.startswith('> Από ChatGPT (μετατροπή), μη ελεγμένο') and '## Θέμα 1' in text and '```' not in text, 'pasted text: %r' % text[:120])
+        # D126: course -> Forum links pasted as lines, shown before saving (nothing fetched).
+        page.locator('#forum').click()
+        card = page.locator('.forum-root')
+        card.locator('.forum-map-input').fill('Συνθετικοί Μεταγλωττιστές | https://shmmy.ntua.gr/forum/viewforum.php?f=901\n'
+                                              'Άγνωστο | https://shmmy.ntua.gr/forum/viewforum.php?f=902\nΣυνθετικός Κορμός | https://example.org/x')
+        card.get_by_role('button', name='Εμφάνιση αντιστοιχίσεων').click()
+        expect(card).to_contain_text('1 αντιστοιχίστηκαν · 1 χωρίς μάθημα · 1 δεν είναι σύνδεσμος του Forum')
+        require(page.evaluate('() => Object.keys(settingsValue.forum.courses).length') == 0, 'nothing saved before the click')
+        card.get_by_role('button', name='Αποθήκευση 1 συνδέσμων').click()
+        page.wait_for_function('() => Object.values(settingsValue.forum.courses).includes("https://shmmy.ntua.gr/forum/viewforum.php?f=901")')
+        expect(card.locator('.forum-course', has_text='Συνθετικοί Μεταγλωττιστές')).to_be_visible()
+        card.get_by_role('button', name='📋 Αντιγραφή αντιστοίχισης').click()
+        require('Συνθετικοί Μεταγλωττιστές | https://shmmy.ntua.gr/forum/viewforum.php?f=901' in page.evaluate('navigator.clipboard.readText()'), 'mapping copied')
         deadline = time.monotonic() + 5
         while not links and time.monotonic() < deadline:
             time.sleep(0.05)
