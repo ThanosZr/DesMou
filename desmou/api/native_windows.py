@@ -43,7 +43,7 @@ class NativeWindows:
             if self.launch is None: raise OSError('desktop host unavailable')
             if view['id'] in self.records or len(self.records) >= 4: raise OverflowError('window limit')
             record = {'view': view, 'geometry': geometry, 'lang': payload['lang'], 'state': 'opening',
-                      'ticket': secrets.token_hex(16), 'token': None, 'drag': secrets.token_hex(16),
+                      'ticket': secrets.token_hex(16), 'claimed': None, 'token': None, 'drag': secrets.token_hex(16),
                       'focus': 0, 'open': None, 'return_requested': False, 'deadline': self.clock()+20, 'host': None}
             self.records[view['id']] = record
             try:
@@ -64,6 +64,11 @@ class NativeWindows:
                 self._refresh(record)
                 if record['state'] == 'opening' and record['ticket'] and hmac.compare_digest(ticket, record['ticket']):
                     return True
+                if record['claimed'] and hmac.compare_digest(ticket, record['claimed']):
+                    # D080: the ticket was on the host's command line; a second claim means
+                    # another process holds it, so the window loses its capability.
+                    record['state'] = 'closed'; record['token'] = None
+                    return False
             return False
 
     def claim(self, ticket):
@@ -71,6 +76,7 @@ class NativeWindows:
             for record in self.records.values():
                 self._refresh(record)
                 if record['state'] == 'opening' and record['ticket'] and hmac.compare_digest(ticket, record['ticket']):
+                    record['claimed'] = ticket
                     record['ticket'] = None; record['token'] = secrets.token_hex(32); record['state'] = 'active'
                     return {**self.public(record), 'session': record['token'], 'lang': record['lang']}
             raise KeyError('invalid window claim')

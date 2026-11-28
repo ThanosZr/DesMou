@@ -34,7 +34,7 @@ class NativeWindowHTTP(unittest.TestCase):
             self.assertEqual(req('/api/windows/create',{'view':view,'geometry':geometry,'lang':'el'})[0],400)
             status,claim=req('/api/window-claim',{},tickets[0]);self.assertEqual(status,200)
             child=claim['session']; self.assertNotEqual(child,server.secret)
-            self.assertEqual(req('/api/window-claim',{},tickets[0])[0],403)
+            self.assertEqual(req('/api/window-claim',{},'0'*32)[0],403)  # unknown ticket (replay: test below)
             self.assertEqual(req('/api/layout',token=child)[0],403)
             self.assertEqual(req('/api/shutdown',{},child)[0],403)
             self.assertEqual(req('/api/windows/close',{'id':'view-1'},child)[0],403)
@@ -71,6 +71,23 @@ class NativeWindowHTTP(unittest.TestCase):
         windows.create({'view':{**view,'kind':'course','ref':'demo'},'geometry':geometry,'lang':'en'})
         clock[0]=21;self.assertFalse(windows.can_claim(tickets[0]));self.assertEqual(windows.list()['windows'][0]['state'],'closed')
         windows.shutdown();self.assertFalse(windows.records)
+
+    def test_claim_replay_revokes_the_window(self):
+        """D080: the ticket is on the host's command line; a second claim of it means another
+        process holds it, so the window's capability is revoked (fail closed)."""
+        from desmou.api.native_windows import NativeWindows
+        tickets=[];hosts=[]
+        def launch(ticket, geometry): tickets.append(ticket);host=Host();hosts.append(host);return host
+        windows=NativeWindows(launch)
+        view={'id':'view-1','kind':'course','ref':'demo','visible':True,'page':1,'zoom':100,'year':'','period':''}
+        windows.create({'view':view,'geometry':{'x':0,'y':0,'width':900,'height':700},'lang':'en'})
+        child=windows.claim(tickets[0]);self.assertIsNotNone(windows.auth(child['session']))
+        with self.assertRaises(KeyError): windows.claim(tickets[0])
+        self.assertIsNotNone(windows.auth(child['session']))  # claim() alone does not revoke; the server asks can_claim first
+        self.assertFalse(windows.can_claim(tickets[0]))
+        self.assertIsNone(windows.auth(child['session']))
+        self.assertEqual(windows.list()['windows'][0]['state'],'closed')
+        self.assertEqual(windows.close('view-1')['state'],'closed');self.assertTrue(hosts[0].closed)
 
     def test_repeated_return_lifecycle_and_window_limit(self):
         from desmou.api.native_windows import NativeWindows

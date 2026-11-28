@@ -5,10 +5,12 @@ import re
 import secrets
 import sqlite3
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from desmou import __version__
+from desmou.api.peer import same_user
 from desmou.api.workspace import read_catalogue
 from desmou.api.planner import PlannerAPI
 from desmou.api.layout import LayoutAPI
@@ -66,12 +68,47 @@ class Server(ThreadingHTTPServer):
         self.shed_connections = 0  # connections closed unanswered because every slot was busy
         self.pdf_failures, self._pdf_failures_lock = {}, threading.Lock()  # redacted key -> count (bounded)
         self.secret = secrets.token_urlsafe(32)
+        # D080: the session secret never goes on a command line (on Linux every account can
+        # read /proc/<pid>/cmdline). A launched window gets a one-time ticket instead and
+        # exchanges it at /api/session-claim; on Linux only a socket of this account may.
+        self._launch_lock = threading.Lock()
+        self._launch_ticket = None  # (ticket, deadline) of the one outstanding ticket
+        self._launch_used = []      # consumed tickets, to recognise a replay
+        self.launch_replayed = False
         self.ready, self.stop = threading.Event(), threading.Event()
         self.scheduler = Scheduler({'demo': demo, **public_handlers(workspace_root)})
         self.assets = {p: ((ROOT / name).read_bytes(), mime) for p, (name, mime) in ASSETS.items()}
         super().__init__(('127.0.0.1', 0), Handler)
         self.host = f'127.0.0.1:{self.server_port}'
         self.origin = 'http://' + self.host
+
+    def issue_launch_ticket(self, ttl=30):
+        """One-time ticket for the URL of a launched window. The launcher issues one; a test
+        harness that starts several browsers on one server issues one per start, and an unused
+        earlier ticket simply becomes invalid. The launcher waits at most 20 s for readiness,
+        so 30 s covers a slow first start."""
+        ticket = secrets.token_hex(32)
+        with self._launch_lock:
+            self._launch_ticket = (ticket, time.monotonic() + ttl)
+        return ticket
+
+    def claim_launch(self, ticket):
+        """Exchange the outstanding ticket for the session secret, once. A second use of a
+        consumed ticket means that another process holds it, so the service stops (fail
+        closed): either the other process claimed first and now loses the session, or it
+        replays after the window did. Returns the secret or None."""
+        with self._launch_lock:
+            current = self._launch_ticket
+            if current is not None and hmac.compare_digest(ticket, current[0]):
+                self._launch_ticket = None
+                self._launch_used.append(ticket)
+                del self._launch_used[:-16]
+                return self.secret if time.monotonic() <= current[1] else None
+            if not any(hmac.compare_digest(ticket, used) for used in self._launch_used):
+                return None
+            self.launch_replayed = True
+        self.stop.set()
+        return None
 
     def note_pdf_failure(self, diagnostic):
         """Count a failed render by its redacted category, e.g. 'worker_exit rc=1 guest/Trap
@@ -156,10 +193,26 @@ class Handler(BaseHTTPRequestHandler):
             if not token: return False
             if hmac.compare_digest(token.encode('utf-8'), s.secret.encode('utf-8')): return True
             if not re.fullmatch('[0-9a-f]{32,64}', token): return False
-            if post and self.path == '/api/window-claim': return s.native_windows.can_claim(token)
+            if post and self.path == '/api/session-claim': return self.local_peer()
+            if post and self.path == '/api/window-claim': return self.local_peer() and s.native_windows.can_claim(token)
             self.window_context = s.native_windows.auth(token)
             return self.window_context is not None and (self.path in (('/api/window-state','/api/window-return','/api/window-open','/api/pdf-preview','/api/pdf-cancel') if post else ('/api/catalogue','/api/window-self')))
         return True
+
+    def local_peer(self):
+        """D080: on Linux a launch claim is accepted only from a socket of this account."""
+        try:
+            server_end = self.connection.getsockname()[:2]
+        except OSError:
+            return False
+        return same_user(self.client_address[:2], server_end)
+
+    def mark_ready(self):
+        s = self.server
+        if s.startup_profile is not None:
+            s.startup_profile.mark('ready')
+        s.ready.set()
+        return {'ready': True, 'profile_startup': s.startup_profile is not None, 'native_windows': s.native_windows.launch is not None}
 
     def do_GET(self):
         if not self.allowed():
@@ -237,6 +290,11 @@ class Handler(BaseHTTPRequestHandler):
             s = self.server
             windows = s.native_windows
             record = getattr(self, 'window_context', None)
+            if self.path == '/api/session-claim' and not data:
+                # The claim is the window's first request, so it also stands for /api/ready
+                # (one round trip at startup, as before D080).
+                secret = s.claim_launch(self.one('X-DesMou-Session'))
+                return self.reply(200, {'session': secret, **self.mark_ready()}) if secret else self.deny()
             if self.path == '/api/window-claim' and not data:
                 return self.reply(200, windows.claim(self.one('X-DesMou-Session')))
             if self.path == '/api/window-state' and record is not None:
@@ -277,10 +335,7 @@ class Handler(BaseHTTPRequestHandler):
                 finally:
                     s.planner_slot.release()
             if self.path == '/api/ready' and not data:
-                if s.startup_profile is not None:
-                    s.startup_profile.mark('ready')
-                s.ready.set()
-                return self.reply(200, {'ready': True, 'profile_startup': s.startup_profile is not None, 'native_windows': windows.launch is not None})
+                return self.reply(200, self.mark_ready())
             if self.path == '/api/bootstrap-ready' and not data and s.startup_profile is not None and s.ready.is_set():
                 s.startup_profile.mark('usable')
                 s.startup_profile.usable.set()

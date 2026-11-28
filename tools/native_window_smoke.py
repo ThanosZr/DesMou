@@ -97,7 +97,7 @@ def main():
         with running_server(root) as server:
             server.native_windows.launch=lambda ticket,geometry:NativeApp(exe,server.origin,ticket,geometry)
             server.startup_profile=StartupProfile();server.startup_profile.mark('spawn')
-            proc=subprocess.Popen(command(exe,server.origin+'/#'+server.secret+':en',profile),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+            proc=subprocess.Popen(command(exe,server.origin+'/#boot:'+server.issue_launch_ticket()+':en',profile),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
             try:
                 assert server.ready.wait(20),'main app did not authenticate'
                 assert server.startup_profile.usable.wait(20),'main app bootstrap did not settle'

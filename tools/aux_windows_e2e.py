@@ -193,7 +193,7 @@ def main():
             from desmou.api.pdf_raster_cache import RasterCache
             server.pdf_rasters = RasterCache(max_entries=0, max_bytes=0)  # every render is a real child
             # Test-only DevTools endpoint; the production command has no debugging port.
-            args = command(exe, server.origin + '/#' + server.secret + ':en', profile) + ['--remote-debugging-port=0']
+            args = command(exe, server.origin + '/#boot:' + server.issue_launch_ticket() + ':en', profile) + ['--remote-debugging-port=0']
             assert not any(a.startswith(('--window-position', '--window-size')) for a in args)
             proc = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             native = None

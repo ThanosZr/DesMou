@@ -131,7 +131,7 @@ class Session:
             raise
 
     def _start(self, pw, server, mode, extra_args):
-        url = server.origin + '/#' + server.secret + ':en'
+        url = server.origin + '/#boot:' + server.issue_launch_ticket() + ':en'  # D080: launcher path
         if mode == 'headed':
             exe = find_browser()
             if not exe:

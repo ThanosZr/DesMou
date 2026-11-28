@@ -13,6 +13,9 @@ from pathlib import Path
 from .server import Server
 from .startup_profile import StartupProfile
 
+REPLAYED = ('DesMou stopped: its one-time launch ticket was used twice, so another local process '
+            'may have read the browser command line. Start DesMou again.')
+
 
 def find_browser(env=None, platform=None):
     env = os.environ if env is None else env
@@ -99,7 +102,8 @@ def launch(tab=False, lang='en', smoke=False):
     proc = None
     profile = tempfile.TemporaryDirectory(prefix='desmou-profile-')
     phase('profile_creation_ms')
-    url = s.origin + '/#' + s.secret + ':' + lang
+    # D080: only a one-time ticket goes into the browser's command line, never the session.
+    url = s.origin + '/#boot:' + s.issue_launch_ticket() + ':' + lang
     # D064: separate windows are same-realm auxiliary documents of this app window. The
     # earlier separate-Chromium host stays available only behind an explicit flag.
     if not tab and not smoke and os.environ.get('DESMOU_NATIVE_WINDOWS') == '1':
@@ -117,14 +121,16 @@ def launch(tab=False, lang='en', smoke=False):
         phase('browser_spawn_ms')
         deadline = time.monotonic()+20
         while not s.ready.wait(0.05):
-            if time.monotonic() >= deadline or (proc is not None and proc.poll() is not None):
-                failure = 'browser_exit' if proc is not None and proc.poll() is not None else 'authenticated_ready_timeout'
+            if s.stop.is_set() or time.monotonic() >= deadline or (proc is not None and proc.poll() is not None):
+                failure = ('launch_ticket_replay' if s.launch_replayed else 'browser_exit' if proc is not None and proc.poll() is not None
+                           else 'authenticated_ready_timeout')
                 raise RuntimeError('application readiness failed; try --browser explicitly')
         phase('authenticated_ready_wait_ms')
         if profile_startup:
             while not s.startup_profile.usable.wait(.05):
-                if s.startup_profile.failure or time.monotonic() >= deadline or (proc is not None and proc.poll() is not None):
-                    failure = 'bootstrap_failure' if s.startup_profile.failure else 'browser_exit' if proc is not None and proc.poll() is not None else 'bootstrap_timeout'
+                if s.stop.is_set() or s.startup_profile.failure or time.monotonic() >= deadline or (proc is not None and proc.poll() is not None):
+                    failure = ('launch_ticket_replay' if s.launch_replayed else 'bootstrap_failure' if s.startup_profile.failure
+                               else 'browser_exit' if proc is not None and proc.poll() is not None else 'bootstrap_timeout')
                     raise RuntimeError('workspace bootstrap readiness failed')
             phases.update(s.startup_profile.snapshot())
             last = time.perf_counter()
@@ -134,12 +140,16 @@ def launch(tab=False, lang='en', smoke=False):
         while not s.stop.wait(0.1):
             if proc is not None and proc.poll() is not None:
                 break
+        if s.launch_replayed:
+            failure = 'launch_ticket_replay'
+            print(REPLAYED, file=sys.stderr)
+            return 2
         return 0
     except KeyboardInterrupt:
         return 0
     except (OSError, RuntimeError, ValueError):
         failure = failure or 'launcher_error'
-        print('DesMou launch failed; check browser availability or use --browser.', file=sys.stderr)
+        print(REPLAYED if failure == 'launch_ticket_replay' else 'DesMou launch failed; check browser availability or use --browser.', file=sys.stderr)
         return 2
     finally:
         phase('ready_to_shutdown_ms')
