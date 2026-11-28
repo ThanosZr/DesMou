@@ -335,6 +335,7 @@ function auxAttach(host) {
   section.dataset.group = host.g;
   root.replaceChildren(section);
   host.section = section;
+  if (typeof foldObserve === "function") foldObserve(doc); // ▾/▸ section folding in separate windows too (D112)
   doc.documentElement.lang = lang;
   w.addEventListener("keydown", auxKey, true);
   w.addEventListener("focus", () => auxFocused(w));

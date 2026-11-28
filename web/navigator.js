@@ -14,7 +14,7 @@ const NAV_WORDS={en:{title:'Navigator',local:'Local · offline · nothing leaves
     st_nodoc:'Open a solution first (or tell me which one), then ask again.',st_nopdf:'There is no PDF in the Inbox.',
     compile_do:'Compile “{n}”',compile_none:'Open a LaTeX solution first.',searching:'Searching this workspace…',
     search_none:'Nothing in this workspace matches “{n}”.',did_you_mean:'Did you mean “{n}”?',words:'Words: ',any_word:' (any of them)',line:'line {n}',
-    s_public:'public',s_private:'yours, on this device',
+    s_public:'public',s_private:'yours, on this device',clear:'Clear history',remove:'Remove this question and its answer',fold:'Hide the answer',unfold:'Show the answer',
     cl_title:'{n}: {y} courses',cl_none:'No course matches {n}.',cl_flow_sems:'Flow {n} has courses in semesters {y}.',cl_noflows:'The local cache has no flow data yet: press “Refresh public sources”.',
     cl_filter:'Show semester {n} in the course list',sem:'semester {n}',sems:'semesters {n}',flow:'flow {n}',flow_named:'flow {n} ({y})',c_required:'required',c_choice:'elective',c_language:'language',not_taught:'not taught this year',with_material:'with files',
     fl_title:'The flows of the study guide:',fl_ask:'flow {n}',fl_count:'{n} courses',winter:'winter semesters',spring:'spring semesters',
@@ -27,7 +27,7 @@ el:{title:'Navigator',local:'Τοπικό · offline · τίποτα δεν φε
     st_nodoc:'Άνοιξε πρώτα μια λύση (ή πες μου ποια) και ρώτα ξανά.',st_nopdf:'Δεν υπάρχει PDF στα Εισερχόμενα.',
     compile_do:'Μεταγλώττιση «{n}»',compile_none:'Άνοιξε πρώτα μια λύση LaTeX.',searching:'Αναζήτηση σε αυτόν τον χώρο εργασίας…',
     search_none:'Τίποτα σε αυτόν τον χώρο εργασίας δεν ταιριάζει με «{n}».',did_you_mean:'Μήπως εννοείς «{n}»;',words:'Λέξεις: ',any_word:' (κάποια από αυτές)',line:'γραμμή {n}',
-    s_public:'δημόσιο',s_private:'δικό σου, σε αυτή τη συσκευή',
+    s_public:'δημόσιο',s_private:'δικό σου, σε αυτή τη συσκευή',clear:'Καθαρισμός ιστορικού',remove:'Αφαίρεση της ερώτησης και της απάντησης',fold:'Απόκρυψη απάντησης',unfold:'Εμφάνιση απάντησης',
     cl_title:'{n}: {y} μαθήματα',cl_none:'Κανένα μάθημα για {n}.',cl_flow_sems:'Η ροή {n} έχει μαθήματα στα εξάμηνα {y}.',cl_noflows:'Η τοπική cache δεν έχει ακόμη στοιχεία ροών: πάτα «Ανανέωση δημόσιων πηγών».',
     cl_filter:'Εμφάνιση του {n}ου εξαμήνου στη λίστα μαθημάτων',sem:'{n}ο εξάμηνο',sems:'εξάμηνα {n}',flow:'ροή {n}',flow_named:'ροή {n} ({y})',c_required:'υποχρεωτικό',c_choice:'επιλογής',c_language:'γλώσσα',not_taught:'δεν διδάσκεται φέτος',with_material:'με αρχεία',
     fl_title:'Οι ροές του οδηγού σπουδών:',fl_ask:'ροή {n}',fl_count:'{n} μαθήματα',winter:'χειμερινά εξάμηνα',spring:'εαρινά εξάμηνα',
@@ -549,10 +549,16 @@ function navigatorDraw(s,focusAnswer=false){
     const panel=s.panel;if(!panel?.isConnected)return;
     const root=node('div');root.className='navigator-root';
     const head=node('div');head.className='planner-head';head.append(node('h2',nw('title')),node('p',nw('local')));root.append(head);
+    // USER D111 (D112): old questions can be hidden (▾/▸), removed one by one (✕) or all at once.
+    if(s.log.length){const clear=button(nw('clear'),()=>{s.log=[];navigatorDraw(s);});clear.className='navigator-clear';clear.dataset.navClear='1';head.append(clear);}
     const log=node('div');log.className='navigator-log';log.setAttribute('role','log');log.setAttribute('aria-live','polite');
     for(const e of s.log){
-        const you=node('p');you.className='navigator-q';you.append(node('strong',nw('you')+': '),document.createTextNode(e.q));log.append(you);
-        log.append(navAnswerNode(s,e));
+        const you=node('p');you.className='navigator-q';you.append(node('strong',nw('you')+': '),document.createTextNode(e.q));
+        const tools=node('span');tools.className='navigator-tools';
+        const fold=button(e.folded?'▸':'▾',()=>{e.folded=!e.folded;navigatorDraw(s);});fold.setAttribute('aria-label',nw(e.folded?'unfold':'fold'));fold.setAttribute('aria-expanded',String(!e.folded));fold.dataset.navFold='1';
+        const del=button('✕',()=>{const k=s.log.indexOf(e);if(k>=0)s.log.splice(k,1);navigatorDraw(s);});del.setAttribute('aria-label',nw('remove'));del.dataset.navRemove='1';
+        tools.append(fold,del);you.append(tools);log.append(you);
+        if(!e.folded)log.append(navAnswerNode(s,e));
     }
     if(!s.log.length){const intro=node('p',nw('cap'));intro.className='navigator-a';log.append(intro,navChipsNode(s,navChips()));}
     const form=node('form');form.className='navigator-form';

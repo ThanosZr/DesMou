@@ -47,6 +47,9 @@ const dockWords = {
     window: "Separate window",
     screen: "Second screen",
     tabWith: "As tab with",
+    closeOthers: "Close the other tabs here",
+    closeRight: "Close the tabs to the right",
+    closeAll: "Close all tabs here",
     side: "Side by side",
     setDefault: "Make this its default position",
     resetPositions: "↺ All to default positions",
@@ -107,6 +110,9 @@ const dockWords = {
     window: "Σε ξεχωριστό παράθυρο",
     screen: "Σε δεύτερη οθόνη",
     tabWith: "Ως καρτέλα μαζί με",
+    closeOthers: "Κλείσιμο των άλλων καρτελών εδώ",
+    closeRight: "Κλείσιμο των καρτελών δεξιά",
+    closeAll: "Κλείσιμο όλων των καρτελών εδώ",
     side: "Δίπλα δίπλα",
     setDefault: "Ορισμός ως προεπιλεγμένης θέσης",
     resetPositions: "↺ Όλα στη θέση τους",
@@ -729,7 +735,115 @@ function dockToolbar() {
   status.id = "dock-status";
   status.setAttribute("role", "status");
   document.querySelector(".toolbar").append(menu, status);
+  menusAutoClose(document);
+  foldObserve(document);
   dockBoot();
+}
+// USER D111 (D112): every section heading of a view (h2/h3/h4) gets ▾/▸ that hides what follows it,
+// up to the next heading (or section box) of the same or a higher level. Remembered per view
+// kind and heading text for this session; re-applied when a view redraws itself.
+const foldState = new Map();
+const FOLD_SKIP = ".dock-head,.planner-head,.docs-head,.docs-ed-head,.navigator-a,.md-preview,.fv-text,dialog,.dock-menu";
+function foldKey(h) {
+  const panel = h.closest(".panel");
+  const t = panel?.dataset.panelView ? dockTabs().find((v) => v.id === panel.dataset.panelView) : null;
+  return (t?.kind || "") + "\n" + h.dataset.foldText;
+}
+function foldLevel(e) {
+  return e && /^H[1-6]$/.test(e.tagName) ? +e.tagName[1] : 0;
+}
+function foldApply(h) {
+  const closed = foldState.get(foldKey(h)) === true,
+    level = foldLevel(h);
+  for (let n = h.nextElementSibling; n; n = n.nextElementSibling) {
+    const own = foldLevel(n) || foldLevel(n.firstElementChild);
+    if (own && own <= level) break;
+    n.classList.toggle("fold-hidden", closed);
+  }
+  h.querySelector(":scope > .fold-toggle")?.setAttribute("aria-expanded", String(!closed)); // ▾/▸ drawn by CSS
+}
+let foldSeq = 0;
+function foldEnhance(root) {
+  const heads = root.matches?.("h2,h3,h4") ? [root] : [...(root.querySelectorAll?.("h2,h3,h4") || [])];
+  for (const h of heads) {
+    if (!h.closest(".panel") || h.querySelector(":scope > .fold-toggle") || h.closest(FOLD_SKIP) || !h.nextElementSibling) continue;
+    if (h.parentElement?.classList.contains("panel") && h === h.parentElement.firstElementChild) continue; // the view's title
+    h.dataset.foldText = h.textContent.trim().slice(0, 120);
+    // The heading keeps its own text as its accessible name and textContent: the toggle has
+    // no text (CSS draws the arrow) and the heading is labelled by a span with its words.
+    const words = h.ownerDocument.createElement("span");
+    words.id = "fold-" + ++foldSeq;
+    words.append(...h.childNodes);
+    h.append(words);
+    h.setAttribute("aria-labelledby", words.id);
+    const b = h.ownerDocument.createElement("button");
+    b.type = "button";
+    b.className = "fold-toggle";
+    b.setAttribute("aria-label", (lang === "el" ? "Απόκρυψη / εμφάνιση: " : "Hide / show: ") + h.dataset.foldText);
+    b.onclick = (e) => {
+      e.stopPropagation();
+      const k = foldKey(h);
+      foldState.set(k, foldState.get(k) !== true);
+      foldApply(h);
+    };
+    h.prepend(b);
+    foldApply(h);
+  }
+}
+function foldObserve(doc) {
+  if (doc.foldObserved || !doc.body) return;
+  doc.foldObserved = true;
+  const seen = new Set();
+  const flush = () => {
+    const roots = [...seen];
+    seen.clear();
+    for (const r of roots) if (r.isConnected) foldEnhance(r);
+    // A heading drawn before its section's content: re-apply the remembered state.
+    for (const h of doc.querySelectorAll(".panel .fold-toggle")) if (foldState.get(foldKey(h.parentElement)) === true) foldApply(h.parentElement);
+  };
+  new (doc.defaultView || window).MutationObserver((records) => {
+    let queued = seen.size > 0;
+    for (const r of records) for (const n of r.addedNodes) if (n.nodeType === 1 && !n.classList?.contains("fold-toggle")) seen.add(n);
+    if (!queued && seen.size) queueMicrotask(flush);
+  }).observe(doc.body, { childList: true, subtree: true });
+  foldEnhance(doc.body);
+}
+// USER D111: the toolbar menus (<details>: View, Windows) close on Escape or a click
+// elsewhere, and opening one closes the other. Escape goes to an open menu first.
+function menusAutoClose(doc) {
+  if (doc.menusAutoClose) return;
+  doc.menusAutoClose = true;
+  const open = () => [...doc.querySelectorAll(".toolbar details[open]")];
+  doc.addEventListener(
+    "pointerdown",
+    (e) => {
+      for (const d of open()) if (!d.contains(e.target)) d.open = false;
+    },
+    true,
+  );
+  doc.addEventListener(
+    "keydown",
+    (e) => {
+      if (e.key !== "Escape" || doc.querySelector("dialog[open]")) return; // a dialog takes Escape first
+      const list = open();
+      if (!list.length) return;
+      e.preventDefault();
+      e.stopPropagation();
+      for (const d of list) {
+        d.open = false;
+        d.querySelector("summary")?.focus({ preventScroll: true });
+      }
+    },
+    true,
+  );
+  doc.addEventListener(
+    "toggle",
+    (e) => {
+      const d = e.target;
+      if (d?.tagName === "DETAILS" && d.open && d.closest(".toolbar")) for (const o of open()) if (o !== d) o.open = false;
+    },
+    true,
+  );
 }
 function dockToolbarUpdate() {
   if (!$("view-menu")) return;
@@ -872,6 +986,11 @@ function dockHead(g, t) {
     b.className = "dock-tab";
     b.setAttribute("aria-pressed", String(v === t));
     dockDragSource(b, v.id, g.id);
+    // USER D113: right click (or the context-menu key) on a tab opens its menu with the close options.
+    b.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+      dockMenuOpen(g.id, v.id, b, { tab: true });
+    });
     tabs.append(b);
   }
   const actions = node("div");
@@ -1107,7 +1226,7 @@ function dockMenuClose(refocus = false) {
       .find((b) => b.dataset.actionView === s.view)
       ?.focus();
 }
-function dockMenuOpen(gid, id, anchor) {
+function dockMenuOpen(gid, id, anchor, how = {}) {
   dockMenuClose();
   const g = dockGroup(gid),
     t = dockTabs().find((v) => v.id === id);
@@ -1146,6 +1265,23 @@ function dockMenuOpen(gid, id, anchor) {
   if (DOCK_AREAS.includes(g.id) && t.anchor !== g.id) item("anchor", dw("setDefault"));
   item("max", "⛶ " + tr("max"), {}, g.place === "window" && windowsState(g) !== "open");
   item("close", "✕ " + tr("close"));
+  // Closing several tabs of this group (D113): the others, those to the right, all.
+  const others = dockVisible(g).filter((v) => v.id !== id),
+    right = dockVisible(g).slice(dockVisible(g).findIndex((v) => v.id === id) + 1);
+  const closeMany = (key, list) => {
+    const b = button(dw(key), () => {
+      dockMenuClose();
+      for (const v of [...list]) if (dockTabs().includes(v)) dockClose(dockGroupOf(v.id) || g, v);
+    });
+    b.setAttribute("role", "menuitem");
+    b.dataset.place = key;
+    b.disabled = !list.length;
+    menu.append(b);
+  };
+  closeMany("closeOthers", others);
+  closeMany("closeRight", right);
+  closeMany("closeAll", dockVisible(g));
+  if (how.tab) menu.dataset.menuTab = "1";
   doc.body.append(menu);
   const r = anchor.getBoundingClientRect(),
     w = menu.offsetWidth,

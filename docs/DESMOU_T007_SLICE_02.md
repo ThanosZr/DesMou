@@ -21,6 +21,8 @@ Branch `lab-desmou-0.7.0-workspace` (D098), package 0.5.0, base `23e2598` (= T00
 
 **Math preview install where it is needed.** A Markdown editor with math and no KaTeX now says so and offers "Install the math preview now" in place (with size and hosts); the install is still the explicit, digest-checked one of D102 and the preview re-renders when it finishes.
 
+**After the first delivery (USER D111, D112).** The View and Windows menus close on Escape or a click elsewhere, and opening one closes the other. Every section of a view (course page: availability, exams, folders, files, your files, your solutions; Documents cards; planner sections; settings-like cards) has a ▾/▸ arrow that hides it, remembered for the session and also in separate windows. The Navigator can hide an old answer, remove a question, or clear its whole history. Right click on a tab opens its menu, with Close, Close the other tabs here, Close the tabs to the right and Close all tabs here (D113).
+
 ## 2. Scopes and security
 
 | Asset / boundary | Threat | Control |
