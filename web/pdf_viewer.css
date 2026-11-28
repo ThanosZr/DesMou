@@ -8,7 +8,7 @@
 .ann-notes{flex:0 1 300px;min-width:240px;display:grid;gap:6px;padding:8px 10px;background:#f7fafc;border:1px solid #d5e1ec;border-radius:8px;font-size:.88rem}
 .ann-head{display:flex;gap:6px;align-items:center;justify-content:space-between}.ann-head button{padding:.15rem .45rem;font-size:.78rem}
 .ann-list{margin:0;padding:0;list-style:none;display:grid;gap:5px;max-height:50dvh;overflow:auto}
-.ann-item{background:#fff;border:1px solid #e3ebf2;border-radius:6px;padding:5px 7px}.ann-item:focus{outline:2px solid #2888c7}
+.ann-item{background:#fff;border:1px solid #e3ebf2;border-radius:6px;padding:5px 7px}.ann-item:focus{outline:2px solid #2888c7}.ann-item.ann-found{background:#fff8e1;border-color:#e0b84a}/* slice 6: opened from a search result */
 .ann-meta{display:flex;gap:5px;align-items:center;flex-wrap:wrap}.ann-meta button{padding:.05rem .4rem;font-size:.76rem}.ann-meta .ann-page{font-weight:600}
 .ann-pin-label{font-size:.78rem;color:#815215}
 .ann-text{margin:3px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}

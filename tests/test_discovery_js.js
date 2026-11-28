@@ -35,4 +35,15 @@ assert.equal(search(mixed,'synthetic','en','all').length,60);
 assert.ok(search(mixed,'synthetic','en','all').some(r=>r.id==='file'));
 const start=performance.now();search(large,'synthetic 2026','en','exam');const cold_ms=performance.now()-start;
 const samples=[];for(let i=0;i<25;i++){const start=performance.now(),rows=search(large,'synthetic 2026','en','exam');assert.equal(rows.length,60);samples.push(performance.now()-start);}samples.sort((a,b)=>a-b);
+// T007 slice 6 (D131): the person's organization changes the files of the same snapshot object in
+// place; the index follows `organized` and still finds a renamed file by its repository name.
+{
+    const live={...snapshot,artifacts:artifacts.map(a=>({...a}))};
+    assert.equal(search(live,'mine renamed','en','artifact').length,0);
+    live.artifacts[0]={...live.artifacts[0],org:{name:'Mine renamed.pdf',changed:['name']}};
+    assert.equal(search(live,'mine renamed','en','artifact').length,0,'cached until the organization stamp changes');
+    live.organized=1;
+    assert.deepEqual(search(live,'mine renamed','en','artifact').map(r=>[r.id,r.title]),[['artifact-one','Mine renamed.pdf']]);
+    assert.ok(search(live,'power_electronics','en','artifact').some(r=>r.id==='artifact-one'),'the repository name still finds it');
+}
 console.log(JSON.stringify({discovery_contract:'passed',synthetic_courses:200,synthetic_exams:5000,cold_ms,samples:samples.length,p50_ms:samples[12],p95_ms:samples[23],max_ms:samples.at(-1)}));

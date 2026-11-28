@@ -81,7 +81,9 @@ const NAV_TOPICS=[
 const NAV_FUNCTION_WORDS=['βαλ','προσθ','αφαιρ','βγαλ','αγαπημ','favo','favou','add','remove','show','open','close','ανοιξ','κλεισ','δειξ','θελ','want','θεμα','εξετα','exam','past','παλι','αρχει','file','pdf','λυσ','solution','σημειωσ','note','forum','φορουμ','συζητ','discuss','παραθυρ','window','οθον','screen','νεο','new','ξεχωρ','separate','μαθημ','course','planner','ρυθμισ','setting','πως','how','where','ψαξ','βρ','find','search','παρακαλ','please','ολα','all','μονο','only','λιστ','list','γλωσσ','language','ομαδοπ','group',
     'εγγραφ','document','προχειρ','draft','εκφωνησ','statement','εισερχομ','inbox','κατεβασ','download','ληψ','μεταγλωττ','compile','αναζητ','latex','markdown','figure','εικον','image','τελευται','latest','recent','last','μεσα','inside','γραψ','write','κειμεν','text','δικ','mine','my','ωσ','σαν',
     'ροη','ροεσ','flow','εξαμην','semester','ετοσ','ετουσ','year','υποχρεωτικ','επιλογ','required','elective','compulsory','κορμ','core','χειμεριν','εαριν','winter','spring',
-    'διδασκ','taught','επομεν','upcoming','next','ποτε','when','δινω','προγραμμ','schedule','κατευθυνσ','roh','roi'];
+    'διδασκ','taught','επομεν','upcoming','next','ποτε','when','δινω','προγραμμ','schedule','κατευθυνσ','roh','roi',
+    // T007 slice 6 (D131): comments on PDFs and the person's organization of the exam files.
+    'σχολι','comment','μετονομ','renam','μετακιν','moved','οργανωσ','organiz'];
 // Greeklish: the same stop and request words written in Latin letters ("sta", "agapimena").
 const NAV_STOP_LATIN=new Set([...NAV_STOP].filter(navIsGreek).map(navLatin));
 const NAV_FUNCTION_LATIN=NAV_FUNCTION_WORDS.filter(navIsGreek).map(f=>navLatin(navCue(f))).filter(s=>s.length>=3);
@@ -402,7 +404,8 @@ async function navStatement(q){
 // Search: the words of the request that are not request words, in this workspace's index.
 async function navSearch(q){
     const words=[...q.content,...(q.year?[String(q.year)]:[])],text=words.length?words.join(' '):q.raw;
-    const mine=navHas(q,NAV_CUE.my),kinds=mine&&navHas(q,NAV_CUE.docs)?['document']:mine&&navHas(q,NAV_CUE.notes)?['note','task','plan']:navHas(q,NAV_CUE.inbox)?['inbox']:null;
+    const comments=navHas(q,NAV_CUE.comments),mine=navHas(q,NAV_CUE.my)||comments;
+    const kinds=comments?['comment']:mine&&navHas(q,NAV_CUE.docs)?['document']:mine&&navHas(q,NAV_CUE.notes)?['note','task','plan']:navHas(q,NAV_CUE.inbox)?['inbox']:null;
     let r;try{r=await api('/api/search',{q:text,scopes:mine?['private']:['public','private'],...(kinds?{kinds}:{}),limit:12});}
     catch(e){return {text:nw(e.status===429?'busy':'failed'),items:[]};}
     const fix=Object.fromEntries((r.suggestions||[]).map(x=>[x.from,x.to]));
@@ -415,12 +418,71 @@ function navSearchItem(r){
     const item={label:r.title,detail:[kind,r.detail,r.line?nw('line',r.line):'',scope].filter(Boolean).join(' · '),snippet:r.snippet||'',marks:r.marks||[],actions:[]};
         if(r.kind==='course')item.actions.push(navAction(nw('course_open'),()=>workspaceOpen('course',ref.id)));
     else if(r.kind==='exam')item.actions.push(navAction(nw('exam_open',ref.year),()=>dockOpen('course',ref.course_id,{year:String(ref.year),period:ref.period||''})));
-    else if(r.kind==='artifact'){if(ref.snapshot)item.actions.push(...navViewers({snapshot:ref.snapshot,path:ref.path,blob:ref.blob}));if(ref.course_id&&navCourseOf(ref.course_id))item.actions.push(navAction(nw('course_open'),()=>workspaceOpen('course',ref.course_id)));}
+    else if(r.kind==='artifact'){
+        // Slice 6 (D131): the person's name and place of the file; what they changed is said.
+        const own=navOrgNote(ref.org);if(own)item.detail=[kind,r.detail,own,scope].filter(Boolean).join(' · ');
+        if(ref.snapshot)item.actions.push(...navViewers({snapshot:ref.snapshot,path:ref.path,blob:ref.blob}));
+        if(ref.course_id&&navCourseOf(ref.course_id))item.actions.push(navAction(nw('file_show'),()=>navShowFile(ref)));}
+    else if(r.kind==='comment'){item.detail=[kind,nw('c_page',ref.page),r.detail,scope].filter(Boolean).join(' · ');item.actions.push(navAction(nw('c_open',ref.page),()=>navOpenComment(ref)));}
     else if(r.kind==='document')item.actions.push(navAction(nw('open'),()=>docsOpenAt(ref.id,ref.path,r.line||0)));
     else if(r.kind==='attachment'){item.actions.push(...navViewers({file:ref.sha256,name:ref.name}));if(navCourseOf(ref.course_id))item.actions.push(navAction(nw('course_open'),()=>workspaceOpen('course',ref.course_id)));}
     else if(r.kind==='inbox'){if(ref.sha256)item.actions.push(...navViewers({file:ref.sha256,name:ref.name}));item.actions.push(navAction(nw('view_open',nw('v_inbox')),()=>workspaceOpen('inbox')));}
     else item.actions.push(navAction(nw('planner_open'),()=>navPlannerShow(r.kind,ref.id)));
     return item;
+}
+// T007 slice 6 (USER D129, design D131): the exam files as the person named and placed them
+// (organization record, D122) in the search results and the lists, with what they changed;
+// comments on PDF pages (D127) are searched and opened at their page; "what did I rename or
+// move" lists the changed files. Every change is still proposed only (Organize view).
+Object.assign(NAV_WORDS.en,{k_comment:'comment on a PDF',c_page:'page {n}',c_open:'Open at page {n}',file_show:'Show in the course',
+    org_renamed:'your name (repository: {n})',org_moved:'moved by you from “{n}”',org_placed:'your year/period (repository: {n})',org_stale:'the file changed in the repository since',
+    org_title:'Exam files you renamed or moved{n}:',org_none:'You have not renamed or moved any exam file{n}. Use ✎ on a file of a course page, or drag the file onto another course.',
+    org_view:'Open Organize (changes and the git mv proposal)',cm_title:'Your comments on PDFs{n}:',cm_none:'No comments on PDFs yet{n}. Open a PDF and write one beside its page.',
+    cm_count:'{n} comments · pages {y}'});
+Object.assign(NAV_WORDS.el,{k_comment:'σχόλιο σε PDF',c_page:'σελίδα {n}',c_open:'Άνοιγμα στη σελίδα {n}',file_show:'Εμφάνιση στο μάθημα',
+    org_renamed:'δικό σου όνομα (στο αποθετήριο: {n})',org_moved:'το μετακίνησες από «{n}»',org_placed:'δικό σου έτος/περίοδος (στο αποθετήριο: {n})',org_stale:'το αρχείο άλλαξε στο αποθετήριο από τότε',
+    org_title:'Αρχεία θεμάτων που μετονόμασες ή μετακίνησες{n}:',org_none:'Δεν έχεις μετονομάσει ή μετακινήσει αρχείο θεμάτων{n}. Πάτα ✎ σε ένα αρχείο της σελίδας μαθήματος ή σύρε το αρχείο σε άλλο μάθημα.',
+    org_view:'Άνοιγμα Οργάνωσης (αλλαγές και πρόταση git mv)',cm_title:'Τα σχόλιά σου σε PDF{n}:',cm_none:'Δεν υπάρχουν ακόμη σχόλια σε PDF{n}. Άνοιξε ένα PDF και γράψε δίπλα στη σελίδα.',
+    cm_count:'{n} σχόλια · σελίδες {y}'});
+NAV_CUE.comments=['σχολι','comment'];
+NAV_CUE.organized=['μετονομασ','μετονομαζ','μετονομασα','μετακινησ','μετακινηθ','μετακινα','renamed','rename','moved','οργανωσ μου','my organization','αλλαγεσ μου','my changes','what did i move'];
+// What the person changed of a file (server ref.org or client a.org): from where, which name.
+function navOrgNote(org){
+    if(!org||!(org.changed||[]).length&&!org.stale)return '';
+    const out=[],ch=org.changed||[],from=org.from||{};
+    if(ch.includes('course_id'))out.push(nw('org_moved',navCourseOf(from.course_id)?.title||from.course_id||'?'));
+    else if(ch.includes('year')||ch.includes('period'))out.push(nw('org_placed',[from.year,from.period??from.raw_period].filter(Boolean).join(' · ')||'—'));
+    if(ch.includes('name'))out.push(nw('org_renamed',from.name));
+    if(org.stale)out.push(nw('org_stale'));
+    return out.join(' · ');
+}
+// The course page of a file, at the file's year and period, with its row focused.
+function navShowFile(f){
+    dockOpen('course',f.course_id,{year:f.year!=null?String(f.year):'',period:f.period||''});
+    if(f.id&&typeof dockQueryAll==='function')dockQueryAll('[data-artifact]').find(e=>e.dataset.artifact===f.id)?.focus();
+}
+function navOpenComment(ref){
+    if(typeof annOpenAt==='function'){annOpenAt({key:ref.key,ref:ref.pdf},ref.page,ref.note);return;}
+    workspaceOpen('document',ref.pdf);
+}
+navigatorRegister({id:'organized',score:q=>navHas(q,NAV_CUE.organized)&&!navHas(q,NAV_CUE.how)&&!navHas(q,NAV_CUE.comments)?0.86:0,answer:q=>{
+    const best=navBest(q),ids=new Set(best.map(c=>c.id)),forc=best.length===1?nw('docs_for',best[0].title):'';
+    const files=(data?.artifacts||[]).filter(a=>a.org&&(a.org.changed.length||a.org.stale)&&(!ids.size||ids.has(a.course_id)||ids.has(a.org.from?.course_id)));
+    const view=navAction(nw('org_view'),()=>workspaceOpen('organize'));
+    if(!files.length)return {text:nw('org_none',forc),items:[],actions:[view],why:navWhy(q)};
+    return {text:nw('org_title',forc),items:files.slice(0,30).map(a=>{const item=navDocItem(a),c=navCourseOf(a.course_id);
+        item.detail=[c?.title||'',item.detail].filter(Boolean).join(' · ');
+        if(c)item.actions.push(navAction(nw('file_show'),()=>navShowFile({course_id:a.course_id,year:a.year,period:a.period,id:a.artifact_id})));return item;}),actions:[view],why:navWhy(q)};}});
+navigatorRegister({id:'comments_mine',score:q=>navHas(q,NAV_CUE.comments)&&!navHas(q,NAV_CUE.find)&&!navHas(q,NAV_CUE.how)?0.84:0,answer:q=>({text:nw('searching'),items:[],pending:navComments(q),why:navWhy(q)})});
+async function navComments(q){
+    let r;try{r=await api('/api/annotations/list',{});}catch(e){return {text:nw(e.status===429?'busy':'failed'),items:[]};}
+    const best=navBest(q),ids=new Set(best.map(c=>c.id)),forc=best.length===1?nw('docs_for',best[0].title):'';
+    const courseOf=s=>(s.ref.path?(data?.artifacts||[]).find(a=>a.blob===s.ref.blob)?.course_id:null)||s.course_id;
+    const nameOf=s=>{const a=s.ref.path?(data?.artifacts||[]).find(x=>x.blob===s.ref.blob):null;return a&&typeof orgName==='function'?orgName(a):s.name;};
+    const list=(r.annotations||[]).filter(s=>!ids.size||ids.has(courseOf(s))).slice(0,20);
+    if(!list.length)return {text:nw('cm_none',forc),items:[]};
+    return {text:nw('cm_title',forc),items:list.map(s=>({label:nameOf(s),detail:[navCourseOf(courseOf(s))?.title||'',nw('cm_count',s.count,s.pages.join(', '))].filter(Boolean).join(' · '),
+        actions:[navAction(nw('c_open',s.pages[0]),()=>typeof annOpenAt==='function'?annOpenAt(s,s.pages[0],null):workspaceOpen('document',s.ref))]}))};
 }
 navigatorRegister({id:'open_view',score:q=>navView(q)&&!q.courses.length?(navHas(q,NAV_CUE.open)?0.78:0.5):0,answer:q=>{const kind=navView(q);return {text:nw('view_open',nw('v_'+kind)),items:[],actions:[navAction(nw('view_open',nw('v_'+kind)),()=>navOpenView(kind))]};}});
 navigatorRegister({id:'hello',score:q=>navHas(q,NAV_CUE.hello)&&!q.courses.length?0.6:0,answer:()=>({text:nw('cap'),items:[],chips:navChips()})});
@@ -429,7 +491,9 @@ navigatorRegister({id:'course',score:q=>q.courses.length?0.7:0,answer:q=>{
     const cands=q.courses.filter(x=>x.score>=q.courses[0].score-0.3).slice(0,5).map(x=>x.course),best=navBest(q);
     const open=navHas(q,NAV_CUE.open)&&best.length===1?[navAction(nw('course_open')+': '+best[0].title,()=>workspaceOpen('course',best[0].id))]:[];
     return {text:nw('course_suggest'),actions:open,items:cands.map(c=>navCourseItem(c,[...(settingsIsFavorite(c.id)?[]:[navAction(nw('fav_add',c.title),()=>settingsToggleFavorite(c.id),true)]),navAction(nw('exams',c.title),()=>navAsk(c.title+' '+(lang==='el'?'θέματα':'exams')))])),why:navWhy(q)};}});
-function navDocItem(a){const ref={snapshot:data.snapshot,path:a.path,blob:a.blob};return {label:a.path.split('/').at(-1),detail:[a.year,a.raw_period].filter(Boolean).join(' · '),actions:ref.snapshot?navViewers(ref):[]};}
+// A file of the snapshot as the person named and placed it (slice 6, D122/D131).
+function navDocItem(a){const ref={snapshot:data.snapshot,path:a.path,blob:a.blob};
+    return {label:typeof orgName==='function'?orgName(a):a.path.split('/').at(-1),detail:[a.year,a.raw_period,navOrgNote(a.org)].filter(Boolean).join(' · '),actions:ref.snapshot?navViewers(ref):[]};}
 // A viewer for every file type (D109): Preview, and the same in a new window.
 function navViewers(ref){return [navAction(nw('preview'),()=>viewerOpen(ref)),navAction(typeof fvw==='function'?fvw('window'):'⧉',()=>viewerOpen(ref,true))];}
 function navDetach(kind,id){

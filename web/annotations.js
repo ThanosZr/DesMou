@@ -122,7 +122,24 @@ function annMount(panel, t, ctx) {
   annViews.add(view);
   annLoad(key).then(() => annDraw(view)).catch(() => { view.message = aw('loadFailed'); annDraw(view); });
   annDraw(view);
+  // Opened from a search result (slice 6, D131): go to the comment's page once the panel exists.
+  const go = annGoto.get(key);
+  if (go) { annGoto.delete(key); setTimeout(() => annGo(view, go.page, go.note), 0); }
   return view;
+}
+// T007 slice 6 (D131): open a PDF with comments at a page (a search result, the Navigator).
+const annGoto = new Map(); // key -> {page, note} for a view not mounted yet
+function annGo(view, page, note) {
+  view.all = false;
+  view.focusNote = view.found = note || null; // marked until another comment is opened
+  if (page && page !== view.t.page) view.ctx.goto(page);
+  annDraw(view);
+}
+function annOpenAt(s, page, note) {
+  annGoto.set(s.key, { page, note });
+  annOpen(s);
+  const live = [...annViews].find((v) => v.key === s.key && v.element.isConnected);
+  if (live && annGoto.has(s.key)) { annGoto.delete(s.key); annGo(live, page, note); }
 }
 function annDrawKey(key) {
   for (const v of [...annViews]) {
@@ -201,6 +218,7 @@ function annDraw(view) {
   const focusInput = view.element.contains(view.element.ownerDocument.activeElement) && view.element.ownerDocument.activeElement?.dataset?.annInput;
   view.element.replaceChildren(...out);
   if (focusInput) area.focus();
+  if (view.focusNote) { const li = view.element.querySelector(`[data-ann-note="${view.focusNote}"]`); if (li) { view.focusNote = null; li.scrollIntoView({ block: 'nearest' }); li.focus(); } }
 }
 function annDrawStatus(view) { const s = view.element.querySelector('.ann-status'); if (s) s.textContent = view.message; }
 function annItem(view, n, pin) {
@@ -208,6 +226,7 @@ function annItem(view, n, pin) {
   li.className = 'ann-item';
   li.dataset.annNote = n.id;
   li.tabIndex = -1;
+  if (view.found === n.id) li.classList.add('ann-found');
   const meta = node('div');
   meta.className = 'ann-meta';
   const go = button(aw('page', { p: n.page }), () => { if (n.page !== view.t.page) view.ctx.goto(n.page); });

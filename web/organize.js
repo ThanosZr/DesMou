@@ -167,6 +167,7 @@ function orgApplyData() {
   if (!data) return;
   if (!data.artifactsRaw) data.artifactsRaw = data.artifacts || [];
   data.artifacts = orgApplyAll(data.artifactsRaw, orgValue.items, orgCourseOf);
+  data.organized = (data.organized || 0) + 1; // slice 6 (D131): Ctrl+K's index is rebuilt with the new names
   if (typeof settingsCourseIndexes !== 'undefined') settingsCourseIndexes.delete(data);
 }
 async function orgLoad() {

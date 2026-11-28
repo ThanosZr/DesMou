@@ -195,3 +195,10 @@ Module/symbols: `web/markdown.js` `mdParse`/`mdRender`/`mdMath` (KaTeX output ca
 - Measured: none separately (no performance claim). `tools.annotations_e2e` exercises a two-comment PDF with the real renderer.
 - Invariants: the page raster pipeline (request, cancel, decode, OPT-030 cleanup) is unchanged; pins never block the page image except while placing a point; a stale writer gets 409.
 - Proposal (not applied): if a PDF gets hundreds of comments, render the list virtually and index pins by page.
+
+## T007 slice 6 — OPT-037 the person's organization in the search index (28/11/2026)
+- Module/symbols: `desmou.search.index.LocalIndex._refresh_catalogue` (the projection kept with its snapshot as `_catalogue`; the organization record read once per search; per-file signature = snapshot id + the file's organization item, so only changed items are rebuilt), `organized()`, `_artifact_item`, `_refresh_comments` (one item per comment; signature = record revision + snapshot + the PDF's shown name and course); `web/discovery.js` index stamp `snapshot|organized`.
+- Measured (local, Linux, Python 3.13, SQLite with FTS5; `python -m unittest tests.test_search_organized.Performance`, three runs): 2000 public files of which 500 organized, 200 courses: first refresh 135–164 ms (2200 catalogue items); one organization change 10.0–10.6 ms with 1 item re-indexed and the catalogue read once in all; the query after it 4.1–4.4 ms. Before this slice an organization change did not reach the index at all; rebuilding the whole catalogue part instead would cost about the first-refresh time (135–164 ms) per change.
+- Invariants: the index is never written to disk; an organization change never re-reads the catalogue; the person's names stay in the in-memory index and the session's window; the repository name of a renamed file stays searchable; an invalid record counts as none.
+- Proposals (not applied): every search lists all comment records (like the planner records); measure it with 1000 comments on 100 PDFs and, if it exceeds a few milliseconds, skip the source when the Library's head revisions of kind `annotation` are unchanged.
+

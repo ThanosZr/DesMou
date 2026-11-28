@@ -9,14 +9,14 @@ const Discovery=(()=>{
     const indexes=new WeakMap();
     function index(snapshot){
         if(!snapshot?.snapshot)return [];
-        const previous=indexes.get(snapshot);if(previous?.revision===snapshot.snapshot)return previous.rows;
+        const stamp=snapshot.snapshot+'|'+(snapshot.organized??0);/* slice 6 (D131): the person's organization changes the files in place */const previous=indexes.get(snapshot);if(previous?.stamp===stamp)return previous.rows;
         const rows=[],courses=new Map(snapshot.courses.map(c=>[c.id,c]));
         const add=(kind,id,title,detail,terms,source,course)=>{if(typeof id!=='string'||!id)return;rows.push({kind,id,title,detail,source,course,revision:snapshot.snapshot,name:normalize(title),hay:normalize(terms)});};
         const courseTerms=c=>`${c.title} ${(c.titles||[]).join(' ')} ${c.id}`;
         for(const c of snapshot.courses)add('course',c.id,c.title,c.unresolved?'?':c.semesters.join(' / '),courseTerms(c),'catalogue',c.id);
         for(const e of snapshot.exams){const c=courses.get(e.course_id);if(!c)continue;const detail=[e.year,e.raw_period,e.date].filter(Boolean).join(' · ');add('exam',e.observation_id,c.title+' · '+detail,detail,`${courseTerms(c)} ${detail} ${e.period}`,e.source?.kind||'atlas',c.id);}
-        for(const a of snapshot.artifacts||[]){const c=courses.get(a.course_id);if(!c||typeof a.path!=='string')continue;const title=a.org?.name||a.path.split('/').at(-1),/* slice 4: the person's name for the file (D122) */detail=[c.title,a.year,a.raw_period].filter(Boolean).join(' · ');add('artifact',a.artifact_id,title,detail,`${courseTerms(c)} ${title} ${a.year??''} ${a.raw_period??''} ${a.period??''}`,a.source?.kind||'mplas',c.id);}
-        indexes.set(snapshot,{revision:snapshot.snapshot,rows});return rows;
+        for(const a of snapshot.artifacts||[]){const c=courses.get(a.course_id);if(!c||typeof a.path!=='string')continue;const title=a.org?.name||a.path.split('/').at(-1),/* slice 4: the person's name for the file (D122) */detail=[c.title,a.year,a.raw_period].filter(Boolean).join(' · ');add('artifact',a.artifact_id,title,detail,`${courseTerms(c)} ${title} ${a.org?.name?a.path.split('/').at(-1):''} ${a.year??''} ${a.raw_period??''} ${a.period??''}`,a.source?.kind||'mplas',c.id);}
+        indexes.set(snapshot,{revision:snapshot.snapshot,stamp,rows});return rows;
     }
     function search(snapshot,query,language='en',filter='all'){
         const q=normalize(String(query??'').slice(0,200)),tokens=q.split(/\s+/).filter(Boolean).slice(0,12);const hits=[];

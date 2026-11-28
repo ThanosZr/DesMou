@@ -18,6 +18,12 @@ the closest indexed word is suggested (difflib, bounded candidate set).
 Nothing leaves the device: results go only to the session's own window, and the private
 part of the index exists only in memory while DesMou runs. If this Python's SQLite lacks
 FTS5, the same contract is served by a bounded linear scan.
+
+T007 slice 6 (USER D129, design D131): the exam files are indexed under the person's own
+names and places (the private organization record of D122: name, course, year, period),
+with the repository's file name still searchable; a result says what the person changed.
+The person's comments on PDF pages (D127) are a private kind of their own, one item per
+comment, with its page.
 """
 from difflib import SequenceMatcher
 import json
@@ -28,6 +34,8 @@ import sqlite3
 import threading
 import time
 
+from desmou.core import annotations as annotation_record
+from desmou.core import organize as organize_record
 from desmou.search import STOP, is_greek, latin, latin_variants, normalize, stem
 
 MAX_QUERY = 500
@@ -38,8 +46,42 @@ MAX_DOC_TEXT = 4 * 1024 * 1024        # bytes of one document's text files
 MAX_VOCABULARY = 200000
 SNIPPET = 160
 SCOPES = ('public', 'private')
-KINDS = ('course', 'exam', 'artifact', 'document', 'attachment', 'inbox', 'note', 'task', 'plan')
+KINDS = ('course', 'exam', 'artifact', 'document', 'attachment', 'inbox', 'note', 'task', 'plan', 'comment')
 WORD = re.compile(r'[^\W_]+')
+# The exam repository's period folders and the snapshot's normalized periods (D122; the same
+# table as ORG_PERIOD in web/organize.js). 'KΑΝ' with a Latin K occurs in the repository.
+ORG_PERIODS = {'ΚΑΝ': 'regular-unspecified', 'ΕΠΑΝ': 'resit'}
+
+
+def _raw_period(value):
+    return 'ΚΑΝ' if value == 'KΑΝ' else value
+
+
+def organized(artifact, item, known_course):
+    """The snapshot artifact as the person placed it: {'name', 'course_id', 'year',
+    'raw_period', 'period', 'changed', 'stale'}. `item` is the person's organization item for
+    its path (or None); a course id not in the catalogue (`known_course`) is not applied, as
+    in the interface (orgApplyOne). Nothing of the item is trusted beyond its validated fields."""
+    base = artifact['path'].split('/')[-1]
+    own = {'name': base, 'course_id': artifact.get('course_id'), 'year': artifact.get('year'),
+           'raw_period': artifact.get('raw_period'), 'period': artifact.get('period'), 'changed': [], 'stale': False,
+           'blob': artifact['blob']}
+    if item is None:
+        return own
+    own['stale'] = item['blob'] != artifact['blob']
+    if item['name'] is not None and item['name'] != base:
+        own['name'] = item['name']
+        own['changed'].append('name')
+    if item['course_id'] is not None and item['course_id'] != artifact.get('course_id') and known_course(item['course_id']):
+        own['course_id'] = item['course_id']
+        own['changed'].append('course_id')
+    if item['year'] is not None and item['year'] != artifact.get('year'):
+        own['year'] = item['year']
+        own['changed'].append('year')
+    if item['period'] is not None and item['period'] != _raw_period(artifact.get('raw_period')):
+        own['raw_period'], own['period'] = item['period'], ORG_PERIODS[item['period']]
+        own['changed'].append('period')
+    return own
 
 
 def fts5_available():
@@ -115,12 +157,18 @@ class Query:
 class LocalIndex:
     """The search index of one data root. `documents` and `inbox` are the server's objects;
     `catalogue_head()` returns the id of the current public snapshot (or None) cheaply and
-    `catalogue_read()` its projection (desmou.api.workspace.read_catalogue)."""
+    `catalogue_read()` its projection (desmou.api.workspace.read_catalogue). `organize()`,
+    if given, returns the person's organization record {'value', 'revision'}
+    (desmou.api.organize.OrganizeAPI.read); without it the files keep the repository's names."""
 
-    def __init__(self, documents, inbox, catalogue_head, catalogue_read, library=None):
+    def __init__(self, documents, inbox, catalogue_head, catalogue_read, library=None, organize=None):
         self.documents, self.inbox = documents, inbox
         self.catalogue_head, self.catalogue_read = catalogue_head, catalogue_read
         self._library = library
+        self.organize = organize
+        self._catalogue = None   # the projection of self.snapshot, kept to re-apply the organization
+        self._organization = (None, {})  # (signature, {path: item}) applied to the catalogue items
+        self.placed = {}         # artifact path -> organized() of the current snapshot (for the comments)
         self.lock = threading.RLock()
         self.fts = fts5_available()
         self.db = sqlite3.connect(':memory:', check_same_thread=False)
@@ -214,23 +262,38 @@ class LocalIndex:
             out['attachments'] = self._refresh_attachments()
             out['inbox'] = self._refresh_inbox()
             out['planner'] = self._refresh_planner()
+            out['comments'] = self._refresh_comments()
         return out
+
+    def _read_organization(self):
+        """(signature, {path: item}) of the person's organization record; an unreadable or
+        invalid record counts as no organization (the repository's names are shown)."""
+        if self.organize is None:
+            return None, {}
+        try:
+            current = self.organize()
+            value = organize_record.validate(current['value'])
+        except (OSError, sqlite3.Error, ValueError, KeyError, TypeError):
+            return 'unreadable', {}
+        return current['revision'], {i['path']: i for i in value['items']}
 
     def _refresh_catalogue(self):
         try:
             sid = self.catalogue_head()
         except (OSError, sqlite3.Error, ValueError):
             sid = None
-        if sid == self.snapshot:
+        organization = self._read_organization()
+        if sid == self.snapshot and organization[0] == self._organization[0]:
             return 0
-        data = None
-        if sid is not None:
+        data = self._catalogue if sid == self.snapshot else None
+        if sid is not None and data is None:
             try:
                 data = self.catalogue_read()
                 sid = data['snapshot']
             except (OSError, sqlite3.Error, ValueError, KeyError, StopIteration):
                 data, sid = None, None
-        wanted = {}
+        items = organization[1]
+        wanted, placed = {}, {}
         if data:
             titles = {c['id']: c['title'] for c in data['courses']}
             for c in data['courses']:
@@ -247,15 +310,31 @@ class LocalIndex:
                     'public', 'exam', course, label, {'course_id': e['course_id'], 'year': e.get('year'), 'period': e.get('period') or '',
                                                       'id': e['observation_id']}))
             for a in data['artifacts']:
-                parts = a['path'].split('/')
-                course = titles.get(a.get('course_id'), '')
-                detail = ' · '.join(str(x) for x in (course, a.get('raw_period') or a.get('period'), a.get('year'), '/'.join(parts[:-1])) if x)
-                wanted['artifact:' + a['artifact_id']] = (sid, lambda a=a, parts=parts, detail=detail: (
-                    'public', 'artifact', parts[-1], detail, {'course_id': a.get('course_id'), 'path': a['path'], 'blob': a['blob'],
-                                                              'snapshot': None}))
+                item = items.get(a['path'])
+                own = placed[a['path']] = organized(a, item, titles.__contains__)
+                # An item changes only its own file's entry: its signature is the item itself.
+                sig = sid if item is None else '%s:%s' % (sid, json.dumps(item, sort_keys=True, ensure_ascii=False))
+                wanted['artifact:' + a['artifact_id']] = (sig, lambda a=a, own=own, titles=titles: self._artifact_item(a, own, titles))
         changed = self._sync('catalogue', wanted)
-        self.snapshot = sid
+        self.snapshot, self._catalogue, self._organization, self.placed = sid, data, organization, placed
         return changed
+
+    @staticmethod
+    def _artifact_item(a, own, titles):
+        """A file of the snapshot under the person's name and place. Its repository name stays
+        searchable (body) when the person renamed it; the repository folder is shown only for
+        a file still in its repository place."""
+        parts = a['path'].split('/')
+        moved = bool({'course_id', 'year', 'period'} & set(own['changed']))
+        where = '' if moved else '/'.join(parts[:-1])
+        detail = ' · '.join(str(x) for x in (titles.get(own['course_id'], ''), own['raw_period'] or own['period'], own['year'], where) if x)
+        ref = {'course_id': own['course_id'], 'path': a['path'], 'blob': a['blob'], 'snapshot': None, 'id': a['artifact_id'],
+               'year': own['year'], 'period': own['period']}
+        if own['changed'] or own['stale']:
+            ref['org'] = {'changed': own['changed'], 'stale': own['stale'],
+                          'from': {'name': parts[-1], 'course_id': a.get('course_id'), 'year': a.get('year'),
+                                   'period': _raw_period(a.get('raw_period')) or a.get('period')}}
+        return ('public', 'artifact', own['name'], detail, ref, parts[-1] if 'name' in own['changed'] else '')
 
     def _refresh_documents(self):
         docs = self.documents
@@ -338,6 +417,34 @@ class LocalIndex:
                     text if len(text) > len(title) else ''))
         return self._sync('planner', wanted)
 
+    def _refresh_comments(self):
+        """One private item per comment on a PDF page (D127): the PDF's name as the person sees
+        it (an exam file under its organized name, D122), the course, the text; the reference
+        opens the PDF at the comment's page."""
+        try:
+            rows = self.library.list('annotation')
+        except sqlite3.Error:
+            rows = []
+        titles = {c['id']: c['title'] for c in (self._catalogue or {}).get('courses', [])}
+        wanted = {}
+        for row in rows:
+            try:
+                value = annotation_record.validate(row.entity_id, row.value)
+            except ValueError:
+                continue
+            pdf = value['ref']
+            own = self.placed.get(pdf.get('path')) if 'path' in pdf else None
+            if own is not None and own['blob'] != pdf.get('blob'):
+                own = None  # the repository file changed since: the comments keep their own name
+            name = own['name'] if own else value['name']
+            course = own['course_id'] if own else value['course_id']
+            sig = '%s:%s:%s:%s' % (row.revision, self.snapshot, name, course)
+            for n in value['notes']:
+                wanted['comment:%s:%s' % (row.entity_id, n['id'])] = (sig, lambda n=n, key=row.entity_id, pdf=pdf, name=name, course=course: (
+                    'private', 'comment', name, titles.get(course, ''),
+                    {'key': key, 'note': n['id'], 'page': n['page'], 'pdf': pdf, 'name': name, 'course_id': course}, n['text']))
+        return self._sync('comments', wanted)
+
     # ------------------------------------------------------------ searching
     def search(self, raw, scopes=SCOPES, kinds=None, limit=20):
         started = time.perf_counter()
@@ -393,10 +500,12 @@ class LocalIndex:
     def _result(self, q, row, mode, loose):
         rid, key, source, scope, kind, sig, title, detail, ref, raw, norm, size, rank = row
         out = {'kind': kind, 'scope': scope, 'title': title, 'detail': detail, 'ref': json.loads(ref), 'score': round(-rank, 3)}
+        hits = set()
         if kind == 'artifact':
             out['ref']['snapshot'] = self.snapshot
-        hits = set()
-        if raw:
+            # The body of a renamed file is its repository name: no line or snippet of it.
+            hits = {h for w in normalize(raw).split() for h in q.word_hits(w, loose)}
+        elif raw:
             line, snippet, marks, hits = self._snippet(q, raw, loose)
             if snippet:
                 out.update(line=line, snippet=snippet, marks=marks)

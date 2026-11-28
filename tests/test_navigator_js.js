@@ -201,6 +201,64 @@ assert.deepEqual(calls, [], 'no request ran an action by itself'); checks++;
   expect('ομαδοποίηση ανά εξάμηνο', 'group'); // unchanged
   expect('Βάλε τη γραμμική άλγεβρα στα αγαπημένα', 'favorite_add'); // unchanged
   expect('θέμα 2', 'fallback'); // a bare number is not a semester
+  // T007 slice 6 (D131): the person's names and places of exam files, comments on PDFs.
+  const LIN = courses[0].id, SIGNALS = courses[1].id, KEY = 'pdf:' + 'e'.repeat(40);
+  context.orgName = (a) => a.org?.name || a.path.split('/').at(-1); // organize.js (not loaded here)
+  const opened = [];
+  context.annOpenAt = (s, page, note) => opened.push([s.key, s.ref.path, page, note]);
+  run(`data.artifacts=data.artifacts.concat([{course_id:'${LIN}',year:2025,period:'resit',raw_period:'ΕΠΑΝ',path:'signals/2024/ΚΑΝ/scan.pdf',blob:'${'e'.repeat(40)}',artifact_id:'a2',
+    org:{changed:['name','course_id','year','period'],stale:false,name:'Σήματα Φεβ.pdf',from:{course_id:'${SIGNALS}',year:2024,raw_period:'ΚΑΝ',name:'scan.pdf'}}}])`);
+  const search = routes['/api/search'];
+  routes['/api/search'] = (b) => b.kinds?.includes('comment')
+    ? { query: [b.q], mode: 'and', suggestions: [], corrected: null, results: [{ kind: 'comment', scope: 'private', title: 'Σήματα Φεβ.pdf', detail: 'Γραμμική Άλγεβρα',
+      ref: { key: KEY, note: '0'.repeat(15) + '1', page: 2, pdf: { snapshot: 'a'.repeat(64), path: 'signals/2024/ΚΑΝ/scan.pdf', blob: 'e'.repeat(40) }, name: 'Σήματα Φεβ.pdf', course_id: LIN },
+      snippet: 'Εδώ η συνέλιξη θέλει προσοχή', marks: [[4, 12]], line: 1, why: ['συνελιξη'] }] }
+    : b.q.includes('φεβ') ? { query: [b.q], mode: 'and', suggestions: [], corrected: null, results: [{ kind: 'artifact', scope: 'public', title: 'Σήματα Φεβ.pdf', detail: 'Γραμμική Άλγεβρα · ΕΠΑΝ · 2025',
+      ref: { course_id: LIN, path: 'signals/2024/ΚΑΝ/scan.pdf', blob: 'e'.repeat(40), snapshot: 'a'.repeat(64), id: 'a2', year: 2025, period: 'resit',
+        org: { changed: ['name', 'course_id'], stale: true, from: { name: 'scan.pdf', course_id: SIGNALS, year: 2024, period: 'ΚΑΝ' } } }, why: ['φεβ'] }] } : search(b);
+  routes['/api/annotations/list'] = () => ({ annotations: [{ key: KEY, name: 'scan.pdf', course_id: SIGNALS, ref: { snapshot: 'b'.repeat(64), path: 'signals/2024/ΚΑΝ/scan.pdf', blob: 'e'.repeat(40) },
+    count: 2, pages: [2, 3], updated: 9 }] });
+  expect('ψάξε σήματα φεβ', 'search', (x) => x.pending);
+  p = await pending('ψάξε σήματα φεβ');
+  assert.equal(p.items[0].label, 'Σήματα Φεβ.pdf'); checks++;
+  assert.ok(p.items[0].detail.includes('το μετακίνησες από «Σήματα και Συστήματα»') && p.items[0].detail.includes('δικό σου όνομα (στο αποθετήριο: scan.pdf)')
+    && p.items[0].detail.includes('το αρχείο άλλαξε στο αποθετήριο από τότε'), p.items[0].detail); checks++;
+  assert.deepEqual(p.items[0].actions.map((a) => a[0]), ['Προεπισκόπηση', '⧉ Νέο παράθυρο', 'Εμφάνιση στο μάθημα']); checks++;
+  context.__q = 'ψάξε σήματα φεβ';
+  let live = await run('navigatorAnswer(__q).answer.pending');
+  const n = calls.length;
+  live.items[0].actions[2].run();
+  assert.deepEqual(JSON.parse(JSON.stringify(calls.slice(n))), [['dockOpen', 'course', LIN, { year: '2025', period: 'resit' }]], 'the course at the file\'s place'); checks++;
+  expect('ψάξε συνέλιξη στα σχόλιά μου', 'search', (x) => x.pending);
+  p = await pending('ψάξε συνέλιξη στα σχόλιά μου');
+  assert.deepEqual(JSON.parse(JSON.stringify(apiCalls.at(-1))), ['/api/search', { q: 'συνελιξη', scopes: ['private'], kinds: ['comment'], limit: 12 }]); checks++;
+  assert.ok(p.items[0].detail.startsWith('σχόλιο σε PDF · σελίδα 2 · Γραμμική Άλγεβρα') && p.items[0].snippet.includes('συνέλιξη'), p.items[0].detail); checks++;
+  assert.deepEqual(p.items[0].actions, [['Άνοιγμα στη σελίδα 2', false]]); checks++;
+  context.__q = 'ψάξε συνέλιξη στα σχόλιά μου';
+  live = await run('navigatorAnswer(__q).answer.pending');
+  live.items[0].actions[0].run();
+  assert.deepEqual(opened.at(-1), [KEY, 'signals/2024/ΚΑΝ/scan.pdf', 2, '0'.repeat(15) + '1']); checks++;
+  expect('τα σχόλιά μου', 'comments_mine', (x) => x.pending);
+  p = await pending('τα σχόλιά μου');
+  assert.deepEqual([p.items[0].label, p.items[0].detail, p.items[0].actions], ['Σήματα Φεβ.pdf', 'Γραμμική Άλγεβρα · 2 σχόλια · σελίδες 2, 3', [['Άνοιγμα στη σελίδα 2', false]]]); checks++;
+  p = await pending('σχόλια ηλεκτρονική');
+  assert.equal(p.items.length, 0); checks++;
+  expect('τι μετονόμασα;', 'organized', (x) => x.items.join() === 'Σήματα Φεβ.pdf' && x.actions[0][0].startsWith('Άνοιγμα Οργάνωσης') && x.actions[0][1] === false);
+  expect('ποια αρχεία μετακίνησα στη γραμμική άλγεβρα', 'organized', (x) => x.items.join() === 'Σήματα Φεβ.pdf');
+  expect('ποια αρχεία μετακίνησα από τα σήματα και συστήματα', 'organized', (x) => x.items.join() === 'Σήματα Φεβ.pdf'); // also by where it came from
+  expect('ti metonomasa', 'organized', (x) => x.items.length === 1); // greeklish
+  expect('μετονομασίες στη μηχανική μάθηση', 'organized', (x) => x.items.length === 0 && x.text.startsWith('Δεν έχεις μετονομάσει'));
+  expect('άνοιξε την οργάνωση', 'open_view'); // unchanged
+  expect('αρχεία γραμμικής άλγεβρας', 'files', (x) => x.items.join() === 'Σήματα Φεβ.pdf');
+  r = ask('αρχεία γραμμικής άλγεβρας');
+  run("lang='en'");
+  expect('what did I rename?', 'organized', (x) => x.items.join() === 'Σήματα Φεβ.pdf');
+  expect('my comments', 'comments_mine', (x) => x.pending);
+  run("lang='el'");
+  context.__q = 'αρχεία γραμμικής άλγεβρας';
+  const det = run('navigatorAnswer(__q).answer.items[0].detail');
+  assert.equal(det, '2025 · ΕΠΑΝ · το μετακίνησες από «Σήματα και Συστήματα» · δικό σου όνομα (στο αποθετήριο: scan.pdf)'); checks++;
+  routes['/api/search'] = search;
   // Size: answering at 2000 synthetic courses.
   context.data = { ...data, courses: Array.from({ length: 2000 }, (_, i) => C(1000 + i, (i % 2 ? 'Μάθημα ' : 'Course ') + i + ' Ανάλυση Συστημάτων', [1 + (i % 10)])).concat(courses) };
   run('data=globalThis.data');

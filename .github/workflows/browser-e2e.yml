@@ -64,6 +64,8 @@ jobs:
         run: python -m tools.coursemap_e2e
       - name: T007 slice 5 comments on PDF pages (D127), real local renderer, offline
         run: python -m tools.annotations_e2e
+      - name: T007 slice 6 search with the person's names and places of exam files and their PDF comments (D131), offline
+        run: python -m tools.search_organized_e2e
       - name: Authenticated raster cache acceptance
         run: python -m tools.raster_cache_e2e
       - name: Synthetic multidocument raster stress

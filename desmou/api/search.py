@@ -26,7 +26,9 @@ def catalogue_head(root):
 
 def make_index(server):
     root = server.workspace_root
-    return LocalIndex(server.documents, server.inbox, lambda: catalogue_head(root), lambda: read_catalogue(root))
+    # T007 slice 6 (D131): the exam files under the person's names and places (D122).
+    return LocalIndex(server.documents, server.inbox, lambda: catalogue_head(root), lambda: read_catalogue(root),
+                      organize=server.organize.read)
 
 
 def handle(handler):

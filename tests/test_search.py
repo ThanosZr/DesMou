@@ -156,7 +156,9 @@ class Index(unittest.TestCase):
         self.assertEqual([(x['kind'], x['scope']) for x in r['results']][:1], [('course', 'public')])
         self.assertIn(('artifact', 'θέματα.pdf'), self.titles('σήματα 2024'))
         art = next(x for x in self.index.search('θέματα pdf')['results'] if x['kind'] == 'artifact')
-        self.assertEqual(art['ref'], {'course_id': COURSE, 'path': 'Σήματα/2024/Φεβ/θέματα.pdf', 'blob': 'b' * 40, 'snapshot': 'a' * 64})
+        # Slice 6 (D131) added the artifact id, year and period (where the person placed it) to the reference.
+        self.assertEqual(art['ref'], {'course_id': COURSE, 'path': 'Σήματα/2024/Φεβ/θέματα.pdf', 'blob': 'b' * 40, 'snapshot': 'a' * 64,
+                                      'id': 'a1', 'year': 2024, 'period': 'feb'})
         self.assertEqual(self.titles('signals')[:1], [('course', 'Σήματα και Συστήματα')])  # an alias
         self.assertEqual(self.titles('σήματα', scopes=['private']), [])
         self.catalogue.update(snapshot='c' * 64, courses=[], exams=[], artifacts=[])
