@@ -23,8 +23,10 @@ FIELDS = {
     # R56 (iteration 11): a file of the Inbox copied into the private store for a course.
     'attachment': 'course_id sha256 name size media year period problem source forum',
     # T007 slice 1 (USER D099): a private study document (Markdown or LaTeX); its files are
-    # in <root>/private/documents/<id>/, this record holds what it is for.
-    'document': 'title format template main course_id year period problem',
+    # in <root>/private/documents/<id>/, this record holds what it is for. T007 slice 2
+    # (D107): `statement`, the PDF it solves: None, a private stored file {sha256, name} or a
+    # file of the public snapshot {path, blob}. Records saved before slice 2 read as None.
+    'document': 'title format template main course_id year period problem statement',
 }
 DOCUMENT_FORMATS = ('markdown', 'latex')
 DOCUMENT_TEMPLATES = ('solution', 'thesis', 'blank')
@@ -159,6 +161,16 @@ def encode(kind, entity_id, value):
         p.require(type(v['year']) is str and (v['year'] in ('', '?') or re.fullmatch('[0-9]{4}', v['year'])))
         text(v['period'], 80, False); text(v['problem'], 120, False)
         p.require(all(ord(c) >= 32 for c in v['title'] + v['period'] + v['problem']))
+        st = v['statement']
+        if st is not None:
+            p.require(type(st) is dict and set(st) in ({'sha256', 'name'}, {'path', 'blob'}))
+            if 'sha256' in st:
+                p.require(p.match(SHA256, st['sha256'])); file_name(st['name'])
+            else:
+                p.require(type(st['path']) is str and 0 < len(st['path']) <= 1024 and not st['path'].startswith('/')
+                          and '\\' not in st['path'] and all(part not in ('', '.', '..') for part in st['path'].split('/'))
+                          and all(ord(c) >= 32 and ord(c) != 127 for c in st['path']))
+                p.require(type(st['blob']) is str and re.fullmatch('[0-9a-f]{40}|[0-9a-f]{64}', st['blob']) is not None)
     elif kind == 'reminder':
         ident(v['observation_id']); boolean(v['enabled'])
         a = v['offsets_minutes']

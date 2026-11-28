@@ -41,6 +41,20 @@ def flow_map(text, source):
     return result
 
 
+def flow_categories(text):
+    """{letter: name} of the Flow Map categories (`#Λ|Λογισμικό Η/Υ`): the ten flows (ροές)
+    and the other groups of the study guide (T007 slice 2, D108). Names are shown as text."""
+    raw = re.findall(r'\bconst RAW = `([^`]+)`;', text)
+    if len(raw) != 1:
+        raise ValueError('unsupported Flow Map format')
+    out = {}
+    for row in raw[0].splitlines():
+        fields = row.strip().split('|')
+        if row.startswith('#') and len(fields) == 2 and 1 <= len(fields[0]) <= 5 and 0 < len(fields[1]) <= 120:
+            out[fields[0][1:]] = ' '.join(fields[1].split())
+    return out
+
+
 def official_guide(text, source):
     """Reviewed transcription of guide table rows, not a speculative PDF extractor."""
     result = []

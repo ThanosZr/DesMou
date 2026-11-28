@@ -19,7 +19,10 @@ const inboxWords={en:{title:'Inbox',intro:'Files you download in the DesMou Foru
     m_pdf:'PDF',m_image:'image',m_document:'document',m_archive:'archive',m_text:'text',m_program:'program',m_other:'file',
     from:'from {n}',fromForum:'from the Forum',skipped:'{n} other file(s) not listed (name not valid text, or over the limit).',
     yourFiles:'Your files',noFiles:'No files yet. Attach files from the Inbox.',openInbox:'Open the Inbox',remove:'Remove',removeConfirm:'Remove the private copy?',removed:'Removed.',privateSource:'Private file (Inbox or attached)',
-    forumCard:'Inbox',forumCardText:'Downloads of the Forum window go to the Inbox; you can also drop files there.',forumCardBrowser:'Choose the DesMou Forum window in Settings to have downloads go to the Inbox, or drop files into the Inbox.'},
+    forumCard:'Inbox',forumCardText:'Downloads of the Forum window go to the Inbox; you can also drop files there.',forumCardBrowser:'Choose the DesMou Forum window in Settings to have downloads go to the Inbox, or drop files into the Inbox.',
+    asStatement:'Statement of a solution…',toFigures:'Into a LaTeX solution…',mdNew:'New Markdown solution…',document:'Document',setStatement:'Use as statement',addFigure:'Add to figures/',create:'Create',
+    noDocs:'No documents yet: create one in Documents.',noLatex:'No LaTeX solution yet: create one in Documents.',statementOk:'Statement of “{n}” set; it opens beside the editor.',figureOk:'Added {n}.',mdOk:'New solution: {n}',
+    mdTooLarge:'Too large to edit (at most 1 MiB).',statementOf:'Statement of: {n}',optional:'(optional)'},
 el:{title:'Εισερχόμενα (Inbox)',intro:'Αρχεία που κατεβάζεις στο παράθυρο Forum του DesMou ή που αφήνεις εδώ. Το DesMou δεν ανοίγει και δεν εκτελεί ποτέ μόνο του ένα αρχείο: προβολή PDF, επισύναψη σε μάθημα ή απόρριψη.',
     drop:'Άφησε αρχεία εδώ ή διάλεξε αρχεία…',dropHint:'Μπορείς να αφήσεις αρχεία και οπουδήποτε στο DesMou.',choose:'Επιλογή αρχείων',folder:'Φάκελος',reveal:'Εμφάνιση φακέλου',refresh:'Ανανέωση',empty:'Τα Εισερχόμενα είναι άδεια.',
     modeBrowser:'Οι σύνδεσμοι του Forum ανοίγουν στον browser σου. Όσα κατεβάζεις εκεί μπορείς να τα αφήσεις εδώ.',useWindow:'Χρήση του παραθύρου Forum του DesMou',
@@ -33,7 +36,10 @@ el:{title:'Εισερχόμενα (Inbox)',intro:'Αρχεία που κατεβ
     m_pdf:'PDF',m_image:'εικόνα',m_document:'έγγραφο',m_archive:'συμπιεσμένο',m_text:'κείμενο',m_program:'πρόγραμμα',m_other:'αρχείο',
     from:'από {n}',fromForum:'από το Forum',skipped:'{n} ακόμη αρχείο(α) δεν εμφανίζονται (όνομα μη έγκυρο κείμενο ή πάνω από το όριο).',
     yourFiles:'Τα αρχεία σου',noFiles:'Δεν υπάρχουν ακόμη αρχεία. Επισύναψε αρχεία από τα Εισερχόμενα.',openInbox:'Άνοιγμα των Εισερχομένων',remove:'Αφαίρεση',removeConfirm:'Αφαίρεση του ιδιωτικού αντιγράφου;',removed:'Αφαιρέθηκε.',privateSource:'Ιδιωτικό αρχείο (Εισερχόμενα ή επισυναμμένο)',
-    forumCard:'Εισερχόμενα',forumCardText:'Οι λήψεις του παραθύρου Forum πηγαίνουν στα Εισερχόμενα· μπορείς επίσης να αφήσεις αρχεία εκεί.',forumCardBrowser:'Διάλεξε το παράθυρο Forum του DesMou στις Ρυθμίσεις για να πηγαίνουν οι λήψεις στα Εισερχόμενα, ή άφησε αρχεία στα Εισερχόμενα.'}};
+    forumCard:'Εισερχόμενα',forumCardText:'Οι λήψεις του παραθύρου Forum πηγαίνουν στα Εισερχόμενα· μπορείς επίσης να αφήσεις αρχεία εκεί.',forumCardBrowser:'Διάλεξε το παράθυρο Forum του DesMou στις Ρυθμίσεις για να πηγαίνουν οι λήψεις στα Εισερχόμενα, ή άφησε αρχεία στα Εισερχόμενα.',
+    asStatement:'Εκφώνηση λύσης…',toFigures:'Σε λύση LaTeX…',mdNew:'Νέα λύση Markdown…',document:'Έγγραφο',setStatement:'Ορισμός ως εκφώνηση',addFigure:'Προσθήκη στο figures/',create:'Δημιουργία',
+    noDocs:'Δεν υπάρχουν ακόμη έγγραφα: φτιάξε ένα στα Έγγραφα.',noLatex:'Δεν υπάρχει ακόμη λύση LaTeX: φτιάξε μία στα Έγγραφα.',statementOk:'Ορίστηκε η εκφώνηση της «{n}»· ανοίγει δίπλα στον editor.',figureOk:'Προστέθηκε το {n}.',mdOk:'Νέα λύση: {n}',
+    mdTooLarge:'Πολύ μεγάλο για επεξεργασία (έως 1 MiB).',statementOf:'Εκφώνηση της: {n}',optional:'(προαιρετικά)'}};
 const iw=(k,n)=>{const s=(inboxWords[typeof lang==='string'&&lang==='el'?'el':'en'][k])||k;return n===undefined?s:s.replace('{n}',String(n));};
 const inboxPanels=new Set(),inboxCourseBoxes=new Set();
 let inboxState=null,inboxFiles=null,inboxMessage='',inboxMessageN='',inboxLoading=null,inboxTimer=0,inboxConfirm=null,inboxForm=null;
@@ -156,16 +162,72 @@ function inboxEntry(e){
     const usable=e.state==='ready'&&!!e.sha256,key=inboxKey(e);
     const to=e.sha256?inboxAttachedTo(e.sha256):[];
     if(to.length)row.append(Object.assign(node('p',iw('attached',to.join(', '))),{className:'inbox-attached'}));
+    const of=e.sha256&&typeof docsList!=='undefined'?(docsList?.documents||[]).filter(d=>d.statement?.sha256===e.sha256).map(d=>d.title):[];
+    if(of.length)row.append(Object.assign(node('p',iw('statementOf',of.join(', '))),{className:'inbox-attached'}));
     const actions=node('div');actions.className='inbox-actions';
-    if(usable&&e.media==='pdf'&&e.warning!=='mismatch')actions.append(button(iw('preview'),()=>inboxPreview(e.sha256,e.name)));
-    if(usable)actions.append(button(iw('attach'),()=>{inboxForm={key,course:'',year:'',period:'',problem:''};inboxConfirm=null;inboxDrawAll();}));
+    // T007 slice 2 (D109): every file has a viewer (a program only its facts), also in a new window.
+    if(usable&&e.warning!=='mismatch'&&e.media!=='program')actions.append(...viewerButtons({file:e.sha256,name:e.name},iw('preview')));
+    if(usable)actions.append(button(iw('attach'),()=>{inboxForm={key,mode:'attach',course:'',year:'',period:'',problem:''};inboxConfirm=null;inboxDrawAll();}));
+    // T007 slice 2 (D107): a PDF as the statement of a solution, an image into a LaTeX
+    // solution's figures/, a Markdown/text file as a new solution. Each needs a choice and a click.
+    const docForm=mode=>()=>{inboxForm={key,mode,doc:'',course:''};inboxConfirm=null;if(typeof docsList!=='undefined'&&!docsList&&typeof docsRefresh==='function')docsRefresh().then(inboxDrawAll);inboxDrawAll();};
+    if(usable&&e.media==='pdf'&&e.warning!=='mismatch'){const b=button(iw('asStatement'),docForm('statement'));b.dataset.inboxAction='statement';actions.append(b);}
+    if(usable&&inboxFigureOk(e)){const b=button(iw('toFigures'),docForm('figure'));b.dataset.inboxAction='figure';actions.append(b);}
+    if(usable&&inboxTextOk(e)){const b=button(iw('mdNew'),docForm('markdown'));b.dataset.inboxAction='markdown';actions.append(b);}
     if(e.sha256){
         if(inboxConfirm===key){actions.append(node('span',iw('confirm')+' '),button(iw('discard'),()=>{inboxConfirm=null;inboxCall('/api/inbox/discard',{name:e.name,sha256:e.sha256},'discarded');}),button(iw('keep'),()=>{inboxConfirm=null;inboxDrawAll();}));}
         else actions.append(button(iw('discard'),()=>{inboxConfirm=key;inboxForm=null;inboxDrawAll();}));
     }
     row.append(actions);
-    if(usable&&inboxForm?.key===key)row.append(inboxAttachForm(e));
+    if(usable&&inboxForm?.key===key)row.append(inboxForm.mode==='attach'?inboxAttachForm(e):inboxDocForm(e));
     return row;
+}
+const INBOX_ASSET=16*1024*1024,INBOX_TEXT=1024*1024; // = desmou.documents.MAX_ASSET, MAX_TEXT
+function inboxFigureOk(e){return (e.media==='image'||e.media==='pdf')&&e.warning!=='mismatch'&&/\.(png|jpe?g|pdf)$/i.test(e.name)&&e.size<=INBOX_ASSET;}
+function inboxTextOk(e){return e.media==='text'&&/\.(md|markdown|txt)$/i.test(e.name)&&e.size<=INBOX_TEXT;}
+function inboxDocForm(e){
+    const f=inboxForm,form=node('form');form.className='inbox-attach';form.dataset.inboxForm=f.mode;
+    const field=(label,control)=>{const l=node('label');l.append(node('span',label),control);return l;};
+    const cancel=button(iw('cancel'),ev=>{ev.preventDefault();inboxForm=null;inboxDrawAll();});cancel.type='button';
+    let go;
+    if(f.mode==='markdown'){
+        const courses=inboxCourses();
+        const course=select([['',iw('any')],...courses.map(c=>[c.id,c.title])],f.course,v=>{f.course=v;});
+        go=button(iw('create'),async ev=>{ev.preventDefault();inboxForm=null;await inboxNewMarkdown(e,f.course||null);});
+        form.append(field(iw('course')+' '+iw('optional'),course));
+    }else{
+        const all=(typeof docsList!=='undefined'&&docsList?.documents||[]).filter(d=>f.mode!=='figure'||d.format==='latex').slice().sort((a,b)=>(b.updated||0)-(a.updated||0));
+        if(!all.length){form.append(node('p',typeof docsList!=='undefined'&&!docsList?iw('busy'):iw(f.mode==='figure'?'noLatex':'noDocs')),cancel);return form;}
+        const current=typeof navCurrentEditor==='function'?navCurrentEditor(f.mode==='figure'?'latex':null):null;
+        if(!f.doc)f.doc=all.some(d=>d.id===current?.id)?current.id:all[0].id;
+        const label=d=>[d.title,(data?.courses||[]).find(c=>c.id===d.course_id)?.title].filter(Boolean).join(' · ');
+        const doc=select(all.map(d=>[d.id,label(d)]),f.doc,v=>{f.doc=v;});
+        go=button(iw(f.mode==='figure'?'addFigure':'setStatement'),async ev=>{ev.preventDefault();inboxForm=null;
+            if(f.mode==='figure')await inboxToFigures(e,f.doc);else await inboxUseAsStatement(e,f.doc);});
+        form.append(field(iw('document'),doc));
+    }
+    go.type='submit';form.onsubmit=ev=>{ev.preventDefault();go.click();};form.append(go,cancel);
+    return form;
+}
+async function inboxUseAsStatement(e,docId){
+    if(typeof docsSetStatement!=='function')return false;
+    const r=await docsSetStatement(docId,{inbox:{name:e.name,sha256:e.sha256}});
+    if(!r){inboxSay('error');inboxDrawAll();return false;}
+    inboxSay('statementOk',r.title);docsOpenEditor(docId);docsOpenStatementOf(r);
+    await inboxRefresh();return true;
+}
+async function inboxToFigures(e,docId){
+    try{const r=await api('/api/documents/import-inbox',{id:docId,name:e.name,sha256:e.sha256});inboxSay('figureOk',r.path);
+        const st=typeof docsEditors!=='undefined'?docsEditors.get(docId):null;
+        if(st?.meta){st.image=r.path;st.message='';try{st.files=(await api('/api/documents/files',{id:docId})).files;}catch{}docsEditorUpdate(st);}
+        inboxDrawAll();return true;}
+    catch(err){inboxSay(err.status===429?'busy':'error');inboxDrawAll();return false;}
+}
+async function inboxNewMarkdown(e,course=null){
+    const title=course?(data?.courses||[]).find(c=>c.id===course)?.title||'':'';
+    try{const d=await api('/api/documents/from-inbox',{name:e.name,sha256:e.sha256,title:'',course_id:course,course_title:title,year:'',period:'',exam_label:'',problem:'',lang:lang==='el'?'el':'en'});
+        inboxSay('mdOk',d.title);if(typeof docsRefresh==='function')await docsRefresh();docsOpenEditor(d.id);inboxDrawAll();return true;}
+    catch(err){inboxSay(err.status===429?'busy':err.status===413?'mdTooLarge':'error');inboxDrawAll();return false;}
 }
 function inboxAttachForm(e){
     const f=inboxForm,form=node('form');form.className='inbox-attach';
@@ -201,7 +263,7 @@ function inboxCourseDraw(box){
     for(const a of rows.sort((x,y)=>(y.year||'').localeCompare(x.year||'')||x.name.localeCompare(y.name))){
         const p=node('p');p.className='course-file';p.dataset.attachment=a.id;
         p.append(node('strong',a.name),node('span',' · '+[a.year,a.period,a.problem].filter(Boolean).join(' · ')+(a.year||a.period||a.problem?' · ':'')+inboxSize(a.size)+' '));
-        if(a.media==='pdf'&&stored.has(a.sha256))p.append(button(iw('preview'),()=>inboxPreview(a.sha256,a.name)));
+        if(stored.has(a.sha256))p.append(...viewerButtons({file:a.sha256,name:a.name},iw('preview')));
         const key='file:'+a.id;
         if(inboxConfirm===key)p.append(node('span',iw('removeConfirm')+' '),button(iw('remove'),()=>{inboxConfirm=null;inboxCall('/api/attachments/remove',{id:a.id,expected:a.revision},'removed');}),button(iw('keep'),()=>{inboxConfirm=null;inboxDrawAll();}));
         else p.append(button(iw('remove'),()=>{inboxConfirm=key;inboxDrawAll();}));

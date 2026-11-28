@@ -771,7 +771,9 @@ function dockPlaceName(g) {
   return g.place === "float" ? dw("inApp") : dw("window");
 }
 function dockDocument(panel, t) {
-  pdfPanel(panel, t);
+  // T007 slice 2 (D109): PDFs in the sandboxed PDF viewer, every other file in the file viewer.
+  if (typeof fvIsPdf !== "function" || fvIsPdf(t.ref)) pdfPanel(panel, t);
+  else filePanel(panel, t);
 }
 // ---------------------------------------------------------------- mounting
 function dockMountContent(panel, t) {

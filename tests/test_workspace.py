@@ -64,13 +64,13 @@ class WorkspaceProjection(unittest.TestCase):
     def test_empty_snapshot(self):
         with tempfile.TemporaryDirectory() as root:
             with patch('desmou.api.workspace.SyncService', return_value=NS(cache=NS(head=lambda: (None,None)))):
-                self.assertEqual(read_catalogue(root), {'snapshot':None,'courses':[],'exams':[],'folders':[],'artifacts':[]})
+                self.assertEqual(read_catalogue(root), {'snapshot':None,'courses':[],'exams':[],'folders':[],'artifacts':[],'flows':{}})
 
 
     def test_actual_empty_cache_does_not_construct_transport(self):
         with tempfile.TemporaryDirectory() as root:
             with patch('desmou.sync.PublicTransport', side_effect=AssertionError('offline read initialized transport')):
-                self.assertEqual(read_catalogue(root), {'snapshot':None,'courses':[],'exams':[],'folders':[],'artifacts':[]})
+                self.assertEqual(read_catalogue(root), {'snapshot':None,'courses':[],'exams':[],'folders':[],'artifacts':[],'flows':{}})
 
     def test_transport_created_once_on_demand(self):
         from desmou.sync import SyncService

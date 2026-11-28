@@ -26,6 +26,8 @@ from desmou.api.native_windows import NativeWindows
 from desmou.api.inbox import MAX_FILE as MAX_IMPORT, Inbox
 from desmou.api.forum_window import ForumWindow
 from desmou.api import documents as documents_http
+from desmou.api import search as search_http
+from desmou.api import file_view
 from desmou.documents import Documents
 from desmou.documents.assets import Assets
 from desmou.documents.latex import LatexRunner
@@ -51,6 +53,7 @@ ASSETS = {'/': ('index.html', 'text/html; charset=utf-8'), '/app.js': ('app.js',
           '/sky.js': ('sky.js', 'text/javascript; charset=utf-8'), '/sky.css': ('sky.css', 'text/css; charset=utf-8'),
           '/pdf-viewer.js': ('pdf_viewer.js', 'text/javascript; charset=utf-8'),
           '/pdf-viewer.css': ('pdf_viewer.css', 'text/css; charset=utf-8'),
+          '/file-viewer.js': ('file_viewer.js', 'text/javascript; charset=utf-8'),
           # D064 auxiliary window shell: no credential, no application state.
           '/viewhost.html': ('viewhost.html', 'text/html; charset=utf-8'), '/viewhost.js': ('viewhost.js', 'text/javascript; charset=utf-8')}
 ROOT = Path(__file__).resolve().parents[2] / 'web'
@@ -97,6 +100,11 @@ class Server(ThreadingHTTPServer):
         self.doc_assets = Assets(workspace_root)
         self.documents = Documents(workspace_root, self.doc_assets)
         self.latex = LatexRunner()
+        # T007 slice 2 (D105/D106): the local search index, in memory, built on first use.
+        self.search_slot = threading.BoundedSemaphore(1)
+        self._search = None
+        # T007 slice 2 (D109): viewers for every file type (images, text, archives, info).
+        self.file_slot = threading.BoundedSemaphore(2)
         self.pdf_slot = threading.BoundedSemaphore(2)
         self.pdf_requests = PDFRequests()
         self.pdf_rasters = RasterCache()
@@ -119,6 +127,12 @@ class Server(ThreadingHTTPServer):
         super().__init__(('127.0.0.1', 0), Handler)
         self.host = f'127.0.0.1:{self.server_port}'
         self.origin = 'http://' + self.host
+
+    @property
+    def search(self):
+        if self._search is None:
+            self._search = search_http.make_index(self)
+        return self._search
 
     def open_external(self, url):
         """Open a Forum link in the system browser, only on the configured Forum host (R54,
@@ -266,7 +280,7 @@ class Handler(BaseHTTPRequestHandler):
             if post and self.path == '/api/session-claim': return self.local_peer()
             if post and self.path == '/api/window-claim': return self.local_peer() and s.native_windows.can_claim(token)
             self.window_context = s.native_windows.auth(token)
-            return self.window_context is not None and (self.path in (('/api/window-state','/api/window-return','/api/window-open','/api/pdf-preview','/api/pdf-cancel') if post else ('/api/catalogue','/api/window-self')))
+            return self.window_context is not None and (self.path in (('/api/window-state','/api/window-return','/api/window-open','/api/pdf-preview','/api/pdf-cancel','/api/file-info','/api/file-bytes') if post else ('/api/catalogue','/api/window-self')))
         return True
 
     def local_peer(self):
@@ -437,6 +451,10 @@ class Handler(BaseHTTPRequestHandler):
             return documents_http.import_asset(self)
         if documents_http.handle(self, 'POST'):
             return
+        if self.path == '/api/search':
+            return search_http.handle(self)
+        if self.path in file_view.PATHS:
+            return file_view.handle(self)
         length = self.one('Content-Length')
         private_request = self.path in ('/api/planner', '/api/layout', '/api/settings', '/api/planner-drafts')
         limit = 1048576 if private_request else 16384

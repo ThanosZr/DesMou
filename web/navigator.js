@@ -6,17 +6,62 @@
 // proposal ("Κάνε το"), nothing leaves the device and nothing is generated: every answer is
 // built from data already in this workspace and says why it matched. New features register
 // their own intents and guides (navigatorRegister / navigatorGuide).
-const NAV_WORDS={en:{title:'Navigator',local:'Local · offline · nothing leaves this device',placeholder:'Ask anything: “add linear algebra to my favourites”, “past exams of signals 2024”, “how do I upload a solution?”',send:'Ask',you:'You',why:'Why: ',doIt:'Do it',show:'Show me',open:'Open',preview:'Preview',which:'Which one do you mean?',none:'I did not find this. Closest results:',nothing:'Nothing matched. Try one of these:',done:'Done.',failed:'That did not work; nothing was changed.',next:'Next',back:'Back',close:'Close',step:'Step {n}',missing:'This element is not on screen right now.',cap:'I can open courses and exams, find files and your own notes, manage favourites, windows and settings, and show you step by step where to click.',fav_add:'Add “{n}” to favourites',fav_remove:'Remove “{n}” from favourites',fav_already:'“{n}” is already a favourite.',fav_not:'“{n}” is not a favourite.',fav_list:'Your favourite courses:',fav_empty:'No favourite courses yet. Ask e.g. “add linear algebra to favourites”, or press ☆ on a course page.',fav_only:'Show only favourites in the course list',course_open:'Open course',course_suggest:'Courses that match:',exams:'Exams of “{n}”',exams_none:'No exam dates of “{n}” in the local cache{y}.',exam_open:'Open with year {n}',files:'Files of “{n}”',files_none:'No files of “{n}” in the local cache{y}.',notes:'In your private planner:',notes_none:'Nothing in your private planner matches.',planner_open:'Open in planner',view_open:'Open {n}',windows_back:'Return every separate window and view to its default position',detach:'Open “{n}” in a separate window',close_view:'Close “{n}”',lang_set:'Switch the language to {n}',group_set:'Group the course list: {n}',forum_course:'Forum discussions of “{n}”',forum_open:'Open the Forum',forum_none:'No Forum address yet: set it in Settings → Forum.',forum_nolink:'No discussion link for this course yet: add it in the Forum view (or a search address in Settings → Forum).',search:'Search results:',year:' for {n}',g_none:'no grouping',g_semester:'by semester',g_year_study:'by year of study',g_year_exam:'by newest exam year',v_planner:'the planner',v_help:'Help',v_home:'Home',v_settings:'Settings',v_forum:'the Forum view',v_inbox:'the Inbox',v_navigator:'the Navigator',v_docs:'Documents',doc_new:'New solution draft (Markdown) for “{n}”',doc_new_tex:'New LaTeX solution for “{n}”'},
-el:{title:'Navigator',local:'Τοπικό · offline · τίποτα δεν φεύγει από τη συσκευή',placeholder:'Ρώτα ό,τι θες: «βάλε τη γραμμική άλγεβρα στα αγαπημένα», «παλιά θέματα σήματα 2024», «πώς ανεβάζω μια λύση;»',send:'Ρώτα',you:'Εσύ',why:'Γιατί: ',doIt:'Κάνε το',show:'Δείξε μου',open:'Άνοιγμα',preview:'Προεπισκόπηση',which:'Ποιο εννοείς;',none:'Δεν το βρήκα ακριβώς. Πλησιέστερα αποτελέσματα:',nothing:'Δεν βρέθηκε κάτι. Δοκίμασε κάποιο από αυτά:',done:'Έγινε.',failed:'Δεν έγινε· δεν άλλαξε τίποτα.',next:'Επόμενο',back:'Πίσω',close:'Κλείσιμο',step:'Βήμα {n}',missing:'Αυτό το στοιχείο δεν φαίνεται τώρα στην οθόνη.',cap:'Μπορώ να ανοίγω μαθήματα και εξετάσεις, να βρίσκω αρχεία και τις σημειώσεις σου, να διαχειρίζομαι αγαπημένα, παράθυρα και ρυθμίσεις και να σου δείχνω βήμα-βήμα πού να πατήσεις.',fav_add:'Προσθήκη «{n}» στα αγαπημένα',fav_remove:'Αφαίρεση «{n}» από τα αγαπημένα',fav_already:'Το «{n}» είναι ήδη στα αγαπημένα.',fav_not:'Το «{n}» δεν είναι στα αγαπημένα.',fav_list:'Τα αγαπημένα σου μαθήματα:',fav_empty:'Δεν έχεις ακόμη αγαπημένα μαθήματα. Πες π.χ. «βάλε τη γραμμική άλγεβρα στα αγαπημένα» ή πάτα ☆ στη σελίδα ενός μαθήματος.',fav_only:'Εμφάνιση μόνο των αγαπημένων στη λίστα μαθημάτων',course_open:'Άνοιγμα μαθήματος',course_suggest:'Μαθήματα που ταιριάζουν:',exams:'Εξετάσεις «{n}»',exams_none:'Δεν υπάρχουν ημερομηνίες εξετάσεων του «{n}» στην τοπική cache{y}.',exam_open:'Άνοιγμα με έτος {n}',files:'Αρχεία «{n}»',files_none:'Δεν υπάρχουν αρχεία του «{n}» στην τοπική cache{y}.',notes:'Στον ιδιωτικό σου planner:',notes_none:'Τίποτα στον ιδιωτικό σου planner δεν ταιριάζει.',planner_open:'Άνοιγμα στον planner',view_open:'Άνοιγμα: {n}',windows_back:'Επιστροφή όλων των ξεχωριστών παραθύρων και views στη θέση τους',detach:'Άνοιγμα «{n}» σε ξεχωριστό παράθυρο',close_view:'Κλείσιμο «{n}»',lang_set:'Αλλαγή γλώσσας σε {n}',group_set:'Ομαδοποίηση λίστας μαθημάτων: {n}',forum_course:'Συζητήσεις στο Forum για «{n}»',forum_open:'Άνοιγμα του Forum',forum_none:'Δεν έχει οριστεί διεύθυνση Forum: Ρυθμίσεις → Forum.',forum_nolink:'Δεν υπάρχει ακόμη σύνδεσμος συζήτησης για αυτό το μάθημα: πρόσθεσέ τον στο view Forum (ή διεύθυνση αναζήτησης στις Ρυθμίσεις → Forum).',search:'Αποτελέσματα αναζήτησης:',year:' για το {n}',g_none:'χωρίς ομαδοποίηση',g_semester:'ανά εξάμηνο',g_year_study:'ανά έτος σπουδών',g_year_exam:'ανά πιο πρόσφατο έτος εξέτασης',v_planner:'planner',v_help:'Βοήθεια',v_home:'Αρχική',v_settings:'Ρυθμίσεις',v_forum:'Forum',v_inbox:'τα Εισερχόμενα',v_navigator:'Navigator',v_docs:'τα Έγγραφα',doc_new:'Νέο πρόχειρο λύσης (Markdown) για «{n}»',doc_new_tex:'Νέα λύση LaTeX για «{n}»'}};
+const NAV_WORDS={en:{title:'Navigator',local:'Local · offline · nothing leaves this device',placeholder:'Ask anything: “add linear algebra to my favourites”, “past exams of signals 2024”, “how do I upload a solution?”',send:'Ask',you:'You',why:'Why: ',doIt:'Do it',show:'Show me',open:'Open',preview:'Preview',which:'Which one do you mean?',none:'I did not find this. Closest results:',nothing:'Nothing matched. Try one of these:',done:'Done.',failed:'That did not work; nothing was changed.',next:'Next',back:'Back',close:'Close',step:'Step {n}',missing:'This element is not on screen right now.',cap:'I can open courses and exams, search your documents, files, Inbox and notes (also written in greeklish), set the statement of a solution, manage favourites, windows and settings, and show you step by step where to click.',fav_add:'Add “{n}” to favourites',fav_remove:'Remove “{n}” from favourites',fav_already:'“{n}” is already a favourite.',fav_not:'“{n}” is not a favourite.',fav_list:'Your favourite courses:',fav_empty:'No favourite courses yet. Ask e.g. “add linear algebra to favourites”, or press ☆ on a course page.',fav_only:'Show only favourites in the course list',course_open:'Open course',course_suggest:'Courses that match:',exams:'Exams of “{n}”',exams_none:'No exam dates of “{n}” in the local cache{y}.',exam_open:'Open with year {n}',files:'Files of “{n}”',files_none:'No files of “{n}” in the local cache{y}.',notes:'In your private planner:',notes_none:'Nothing in your private planner matches.',planner_open:'Open in planner',view_open:'Open {n}',windows_back:'Return every separate window and view to its default position',detach:'Open “{n}” in a separate window',close_view:'Close “{n}”',lang_set:'Switch the language to {n}',group_set:'Group the course list: {n}',forum_course:'Forum discussions of “{n}”',forum_open:'Open the Forum',forum_none:'No Forum address yet: set it in Settings → Forum.',forum_nolink:'No discussion link for this course yet: add it in the Forum view (or a search address in Settings → Forum).',search:'Search results:',year:' for {n}',g_none:'no grouping',g_semester:'by semester',g_year_study:'by year of study',g_year_exam:'by newest exam year',v_planner:'the planner',v_help:'Help',v_home:'Home',v_settings:'Settings',v_forum:'the Forum view',v_inbox:'the Inbox',v_navigator:'the Navigator',v_docs:'Documents',doc_new:'New solution draft (Markdown) for “{n}”',doc_new_tex:'New LaTeX solution for “{n}”',
+    docs_mine:'Your documents',docs_for:' for “{n}”',docs_none:'No documents yet{n}.',st_open_short:'Statement',
+    inbox_list:'Latest files in the Inbox:',inbox_empty:'The Inbox is empty. Files you download in the DesMou Forum window, or drop on DesMou, come here.',busy:'Busy, try again.',
+    attach_to:'Attach to “{n}”',as_statement:'Use as the statement of “{n}”',to_figures:'Add to the figures of “{n}”',md_from:'New Markdown solution from this file',
+    st_pick:'Which PDF is the statement of “{n}”?',st_set:'Use “{y}” as the statement of “{n}”',st_open:'Open the statement of “{n}”',st_none:'“{n}” has no statement yet: choose one with “Statement…” in the editor, or from the Inbox.',
+    st_nodoc:'Open a solution first (or tell me which one), then ask again.',st_nopdf:'There is no PDF in the Inbox.',
+    compile_do:'Compile “{n}”',compile_none:'Open a LaTeX solution first.',searching:'Searching this workspace…',
+    search_none:'Nothing in this workspace matches “{n}”.',did_you_mean:'Did you mean “{n}”?',words:'Words: ',any_word:' (any of them)',line:'line {n}',
+    s_public:'public',s_private:'yours, on this device',
+    cl_title:'{n}: {y} courses',cl_none:'No course matches {n}.',cl_flow_sems:'Flow {n} has courses in semesters {y}.',cl_noflows:'The local cache has no flow data yet: press “Refresh public sources”.',
+    cl_filter:'Show semester {n} in the course list',sem:'semester {n}',sems:'semesters {n}',flow:'flow {n}',flow_named:'flow {n} ({y})',c_required:'required',c_choice:'elective',c_language:'language',not_taught:'not taught this year',with_material:'with files',
+    fl_title:'The flows of the study guide:',fl_ask:'flow {n}',fl_count:'{n} courses',winter:'winter semesters',spring:'spring semesters',
+    ux_title:'Upcoming exams{n}:',ux_none:'No upcoming exam dates{n} in the local cache.',ux_mine:' of your favourite courses',ux_open:'Open course',k_course:'course',k_exam:'exam',k_artifact:'file',k_document:'document',k_attachment:'attached file',k_inbox:'Inbox',k_note:'note',k_task:'task',k_plan:'plan'},
+el:{title:'Navigator',local:'Τοπικό · offline · τίποτα δεν φεύγει από τη συσκευή',placeholder:'Ρώτα ό,τι θες: «βάλε τη γραμμική άλγεβρα στα αγαπημένα», «παλιά θέματα σήματα 2024», «πώς ανεβάζω μια λύση;»',send:'Ρώτα',you:'Εσύ',why:'Γιατί: ',doIt:'Κάνε το',show:'Δείξε μου',open:'Άνοιγμα',preview:'Προεπισκόπηση',which:'Ποιο εννοείς;',none:'Δεν το βρήκα ακριβώς. Πλησιέστερα αποτελέσματα:',nothing:'Δεν βρέθηκε κάτι. Δοκίμασε κάποιο από αυτά:',done:'Έγινε.',failed:'Δεν έγινε· δεν άλλαξε τίποτα.',next:'Επόμενο',back:'Πίσω',close:'Κλείσιμο',step:'Βήμα {n}',missing:'Αυτό το στοιχείο δεν φαίνεται τώρα στην οθόνη.',cap:'Μπορώ να ανοίγω μαθήματα και εξετάσεις, να ψάχνω στα έγγραφα, στα αρχεία, στα Εισερχόμενα και στις σημειώσεις σου (και σε greeklish), να ορίζω την εκφώνηση μιας λύσης, να διαχειρίζομαι αγαπημένα, παράθυρα και ρυθμίσεις και να σου δείχνω βήμα-βήμα πού να πατήσεις.',fav_add:'Προσθήκη «{n}» στα αγαπημένα',fav_remove:'Αφαίρεση «{n}» από τα αγαπημένα',fav_already:'Το «{n}» είναι ήδη στα αγαπημένα.',fav_not:'Το «{n}» δεν είναι στα αγαπημένα.',fav_list:'Τα αγαπημένα σου μαθήματα:',fav_empty:'Δεν έχεις ακόμη αγαπημένα μαθήματα. Πες π.χ. «βάλε τη γραμμική άλγεβρα στα αγαπημένα» ή πάτα ☆ στη σελίδα ενός μαθήματος.',fav_only:'Εμφάνιση μόνο των αγαπημένων στη λίστα μαθημάτων',course_open:'Άνοιγμα μαθήματος',course_suggest:'Μαθήματα που ταιριάζουν:',exams:'Εξετάσεις «{n}»',exams_none:'Δεν υπάρχουν ημερομηνίες εξετάσεων του «{n}» στην τοπική cache{y}.',exam_open:'Άνοιγμα με έτος {n}',files:'Αρχεία «{n}»',files_none:'Δεν υπάρχουν αρχεία του «{n}» στην τοπική cache{y}.',notes:'Στον ιδιωτικό σου planner:',notes_none:'Τίποτα στον ιδιωτικό σου planner δεν ταιριάζει.',planner_open:'Άνοιγμα στον planner',view_open:'Άνοιγμα: {n}',windows_back:'Επιστροφή όλων των ξεχωριστών παραθύρων και views στη θέση τους',detach:'Άνοιγμα «{n}» σε ξεχωριστό παράθυρο',close_view:'Κλείσιμο «{n}»',lang_set:'Αλλαγή γλώσσας σε {n}',group_set:'Ομαδοποίηση λίστας μαθημάτων: {n}',forum_course:'Συζητήσεις στο Forum για «{n}»',forum_open:'Άνοιγμα του Forum',forum_none:'Δεν έχει οριστεί διεύθυνση Forum: Ρυθμίσεις → Forum.',forum_nolink:'Δεν υπάρχει ακόμη σύνδεσμος συζήτησης για αυτό το μάθημα: πρόσθεσέ τον στο view Forum (ή διεύθυνση αναζήτησης στις Ρυθμίσεις → Forum).',search:'Αποτελέσματα αναζήτησης:',year:' για το {n}',g_none:'χωρίς ομαδοποίηση',g_semester:'ανά εξάμηνο',g_year_study:'ανά έτος σπουδών',g_year_exam:'ανά πιο πρόσφατο έτος εξέτασης',v_planner:'planner',v_help:'Βοήθεια',v_home:'Αρχική',v_settings:'Ρυθμίσεις',v_forum:'Forum',v_inbox:'τα Εισερχόμενα',v_navigator:'Navigator',v_docs:'τα Έγγραφα',doc_new:'Νέο πρόχειρο λύσης (Markdown) για «{n}»',doc_new_tex:'Νέα λύση LaTeX για «{n}»',
+    docs_mine:'Τα έγγραφά σου',docs_for:' για «{n}»',docs_none:'Δεν έχεις ακόμη έγγραφα{n}.',st_open_short:'Εκφώνηση',
+    inbox_list:'Τα πιο πρόσφατα αρχεία στα Εισερχόμενα:',inbox_empty:'Τα Εισερχόμενα είναι άδεια. Εδώ έρχονται όσα κατεβάζεις στο παράθυρο Forum του DesMou ή αφήνεις πάνω στο DesMou.',busy:'Απασχολημένο, δοκίμασε ξανά.',
+    attach_to:'Επισύναψη στο «{n}»',as_statement:'Ως εκφώνηση της «{n}»',to_figures:'Στις εικόνες (figures) της «{n}»',md_from:'Νέα λύση Markdown από αυτό το αρχείο',
+    st_pick:'Ποιο PDF είναι η εκφώνηση της «{n}»;',st_set:'Ορισμός του «{y}» ως εκφώνησης της «{n}»',st_open:'Άνοιγμα της εκφώνησης της «{n}»',st_none:'Η «{n}» δεν έχει ακόμη εκφώνηση: διάλεξε μία από το «Εκφώνηση…» στον editor ή από τα Εισερχόμενα.',
+    st_nodoc:'Άνοιξε πρώτα μια λύση (ή πες μου ποια) και ρώτα ξανά.',st_nopdf:'Δεν υπάρχει PDF στα Εισερχόμενα.',
+    compile_do:'Μεταγλώττιση «{n}»',compile_none:'Άνοιξε πρώτα μια λύση LaTeX.',searching:'Αναζήτηση σε αυτόν τον χώρο εργασίας…',
+    search_none:'Τίποτα σε αυτόν τον χώρο εργασίας δεν ταιριάζει με «{n}».',did_you_mean:'Μήπως εννοείς «{n}»;',words:'Λέξεις: ',any_word:' (κάποια από αυτές)',line:'γραμμή {n}',
+    s_public:'δημόσιο',s_private:'δικό σου, σε αυτή τη συσκευή',
+    cl_title:'{n}: {y} μαθήματα',cl_none:'Κανένα μάθημα για {n}.',cl_flow_sems:'Η ροή {n} έχει μαθήματα στα εξάμηνα {y}.',cl_noflows:'Η τοπική cache δεν έχει ακόμη στοιχεία ροών: πάτα «Ανανέωση δημόσιων πηγών».',
+    cl_filter:'Εμφάνιση του {n}ου εξαμήνου στη λίστα μαθημάτων',sem:'{n}ο εξάμηνο',sems:'εξάμηνα {n}',flow:'ροή {n}',flow_named:'ροή {n} ({y})',c_required:'υποχρεωτικό',c_choice:'επιλογής',c_language:'γλώσσα',not_taught:'δεν διδάσκεται φέτος',with_material:'με αρχεία',
+    fl_title:'Οι ροές του οδηγού σπουδών:',fl_ask:'ροή {n}',fl_count:'{n} μαθήματα',winter:'χειμερινά εξάμηνα',spring:'εαρινά εξάμηνα',
+    ux_title:'Επόμενες εξετάσεις{n}:',ux_none:'Δεν υπάρχουν επόμενες ημερομηνίες εξετάσεων{n} στην τοπική cache.',ux_mine:' των αγαπημένων σου μαθημάτων',ux_open:'Άνοιγμα μαθήματος',k_course:'μάθημα',k_exam:'εξέταση',k_artifact:'αρχείο',k_document:'έγγραφο',k_attachment:'επισυναμμένο αρχείο',k_inbox:'Εισερχόμενα',k_note:'σημείωση',k_task:'εργασία',k_plan:'πλάνο'}};
 const nw=(k,n,y)=>{const s=(NAV_WORDS[typeof lang==='string'&&lang==='el'?'el':'en'][k])||k;return s.replace('{n}',n===undefined?'':String(n)).replace('{y}',y===undefined?'':String(y));};
 
 // ---------------------------------------------------------------- text
-const NAV_STOP=new Set('και η ο το τα της την τον των του στο στη στην στον στα στις στους σε για με απο από μου σου μας ενα ενας μια μιας ειναι θα να τι που πως πού πώς ποιο ποια ποιος οτι αν οχι ναι the a an of to in on for and or my me i is are do does with from at by it this that please what which how where can you'.split(' ').map(navNorm));
+const NAV_STOP=new Set('και η ο οι το τα τη της την τον των του τους τις στο στη στην στον στα στις στους σε για με απο από μου σου μας ενα ενας μια μιας ειναι θα να τι που πως πού πώς ποιο ποια ποιος οτι αν οχι ναι the a an of to in on for and or my me i is are do does with from at by it this that please what which how where can you'.split(' ').map(navNorm));
 function navNorm(s){return String(s??'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/ς/g,'σ').replace(/[^\p{L}\p{N}]+/gu,' ').trim();}
 function navTokens(s){return navNorm(s).split(' ').filter(Boolean);}
-// A query token matches a cue stem when it starts with it ("αγαπημ" ~ αγαπημένα/αγαπημένο).
+// T007 slice 2 (D106): the Latin "skeleton" of a word, the same for Greek script and greeklish
+// (γραμμική / grammiki / grammikh -> gramiki). Same rules as desmou/search/__init__.py, checked
+// against one shared table (fixtures/search_normalization.json).
+const NAV_GREEK={'α':'a','β':'v','γ':'g','δ':'d','ε':'e','ζ':'z','η':'i','θ':'8','ι':'i','κ':'k','λ':'l','μ':'m','ν':'n','ξ':'x','ο':'o','π':'p','ρ':'r','σ':'s','τ':'t','υ':'y','φ':'f','χ':'x','ψ':'ps','ω':'o'};
+const NAV_PAIRS=[['ks','x'],['ou','U'],['oy','U'],['au','av'],['ay','av'],['af','av'],['eu','ev'],['ey','ev'],['ef','ev'],['ai','e'],['ei','i'],['oi','i'],['mp','b'],['nt','d'],['gk','g'],['gg','g'],['ng','g']];
+const navIsGreek=w=>/[Ͱ-Ͽἀ-῿]/.test(w);
+function navCanon(s,h){
+    if(h==='first')s=s.replaceAll('h','i');
+    s=s.replaceAll('th','8').replaceAll('ch','x');
+    for(const [a,b] of NAV_PAIRS)s=s.replaceAll(a,b);
+    s=s.replaceAll('h',h==='x'?'x':'i').replace(/[yuwb]/g,c=>({y:'i',u:'i',w:'o',b:'v'})[c]);
+    if(/\p{L}/u.test(s))s=s.replaceAll('3','x');
+    return s.replaceAll('U','u').replace(/(.)\1+/gu,'$1');
+}
+function navLatin(w){return navCanon(navIsGreek(w)?[...w].map(c=>NAV_GREEK[c]??c).join(''):w,'x');}
+function navLatinVariants(w){return navIsGreek(w)?[navLatin(w)]:[...new Set(['x','i','first'].map(h=>navCanon(w,h)))];}
+const navSkel=new Map();
+function navSkelOf(w){let s=navSkel.get(w);if(s===undefined){if(navSkel.size>4000)navSkel.clear();s=navLatin(w);navSkel.set(w,s);}return s;}
+// A query token matches a cue stem when it starts with it ("αγαπημ" ~ αγαπημένα/αγαπημένο);
+// a greeklish token (Latin letters) matches a Greek cue by skeleton ("agapimena" ~ αγαπημ).
 const navCue=c=>c.replace(/ς/g,'σ');
-const navHas=(q,cues)=>cues.some(c=>(c=navCue(c)).includes(' ')?(' '+q.norm+' ').includes(' '+c):q.tokens.some(t=>t.startsWith(c)));
+const navHas=(q,cues)=>cues.some(c=>(c=navCue(c)).includes(' ')?(' '+q.norm+' ').includes(' '+c):q.tokens.some(t=>t.startsWith(c))||navGreeklish(q,c));
+// Cues of four or more skeleton letters match as prefixes, shorter ones ("νεο") whole words only.
+function navGreeklish(q,c){if(!q.latin?.length||!navIsGreek(c))return false;const s=navSkelOf(c);return s.length>=4?q.latin.some(vs=>vs.some(v=>v.startsWith(s))):s.length===3&&q.latin.some(vs=>vs.includes(s));}
 const navStem=t=>t.length>5?t.slice(0,Math.max(5,t.length-3)):t;
 // Bounded topic lexicon: words of a request (EN, or Greek topics that are not in a course
 // title) -> words of course titles. Extend with care; every entry is a plain mapping.
@@ -33,15 +78,29 @@ const NAV_TOPICS=[
 ];
 // Words of the request itself that are never part of a course name.
 // Latin entries shorter than 4 letters match whole words only ("new" must not drop "newton").
-const NAV_FUNCTION_WORDS=['βαλ','προσθ','αφαιρ','βγαλ','αγαπημ','favo','favou','add','remove','show','open','close','ανοιξ','κλεισ','δειξ','θελ','want','θεμα','εξετα','exam','past','παλι','αρχει','file','pdf','λυσ','solution','σημειωσ','note','forum','φορουμ','συζητ','discuss','παραθυρ','window','οθον','screen','νεο','new','ξεχωρ','separate','μαθημ','course','planner','ρυθμισ','setting','πως','how','where','ψαξ','βρ','find','search','παρακαλ','please','ολα','all','μονο','only','λιστ','list','γλωσσ','language','ομαδοπ','group'];
+const NAV_FUNCTION_WORDS=['βαλ','προσθ','αφαιρ','βγαλ','αγαπημ','favo','favou','add','remove','show','open','close','ανοιξ','κλεισ','δειξ','θελ','want','θεμα','εξετα','exam','past','παλι','αρχει','file','pdf','λυσ','solution','σημειωσ','note','forum','φορουμ','συζητ','discuss','παραθυρ','window','οθον','screen','νεο','new','ξεχωρ','separate','μαθημ','course','planner','ρυθμισ','setting','πως','how','where','ψαξ','βρ','find','search','παρακαλ','please','ολα','all','μονο','only','λιστ','list','γλωσσ','language','ομαδοπ','group',
+    'εγγραφ','document','προχειρ','draft','εκφωνησ','statement','εισερχομ','inbox','κατεβασ','download','ληψ','μεταγλωττ','compile','αναζητ','latex','markdown','figure','εικον','image','τελευται','latest','recent','last','μεσα','inside','γραψ','write','κειμεν','text','δικ','mine','my','ωσ','σαν',
+    'ροη','ροεσ','flow','εξαμην','semester','ετοσ','ετουσ','year','υποχρεωτικ','επιλογ','required','elective','compulsory','κορμ','core','χειμεριν','εαριν','winter','spring',
+    'διδασκ','taught','επομεν','upcoming','next','ποτε','when','δινω','προγραμμ','schedule','κατευθυνσ','roh','roi'];
+// Greeklish: the same stop and request words written in Latin letters ("sta", "agapimena").
+const NAV_STOP_LATIN=new Set([...NAV_STOP].filter(navIsGreek).map(navLatin));
+const NAV_FUNCTION_LATIN=NAV_FUNCTION_WORDS.filter(navIsGreek).map(f=>navLatin(navCue(f))).filter(s=>s.length>=3);
+const navLetters=t=>!navIsGreek(t)&&/\p{L}/u.test(t);
+function navStopWord(t){return NAV_STOP.has(t)||navLetters(t)&&NAV_STOP_LATIN.has(navLatin(t));}
+function navFunctionWord(t){
+    if(NAV_FUNCTION_WORDS.some(f=>/^[a-z]{1,3}$/.test(f)?t===f:t.startsWith(navCue(f))))return true;
+    if(!navLetters(t))return false;const vs=navLatinVariants(t);return NAV_FUNCTION_LATIN.some(s=>vs.some(v=>v.startsWith(s)));
+}
 
 // The parsed request every intent reads: tokens, a 4-digit year, course candidates.
 function navParse(raw){
     const norm=navNorm(raw),tokens=norm.split(' ').filter(Boolean);
     const q={raw:String(raw??'').slice(0,500),norm,tokens};
+    // Skeletons of the Latin-letter words, for greeklish (navHas, navCourses).
+    q.latin=tokens.filter(t=>navLetters(t)&&t.length>=3&&!NAV_STOP.has(t)).map(navLatinVariants);
     const y=norm.match(/(?:^| )((?:19|20)[0-9]{2})(?= |$)/);q.year=y?Number(y[1]):null;
     // Course words of the request: tokens that are neither stop words nor request words, plus topic expansions.
-    const content=tokens.filter(t=>!NAV_STOP.has(t)&&!NAV_FUNCTION_WORDS.some(f=>/^[a-z]{1,3}$/.test(f)?t===f:t.startsWith(navCue(f)))&&!/^[0-9]+$/.test(t));
+    const content=tokens.filter(t=>!navStopWord(t)&&!navFunctionWord(t)&&!/^[0-9]+$/.test(t));
     const expanded=[...content];const topics=[];
     for(const [from,to] of NAV_TOPICS)if(navHas(q,[from])){expanded.push(...navCue(to).split(' '));topics.push(from);}
     q.content=content;q.topics=topics;
@@ -54,7 +113,8 @@ const navTitleCache=new WeakMap();
 function navCourseIndex(){
     const courses=(typeof data!=='undefined'&&data?.courses)||[];
     let index=navTitleCache.get(courses);if(index)return index;
-    index=courses.map(c=>{const names=[c.title,...(c.titles||[])];const words=[...new Set(names.flatMap(n=>navTokens(n)).filter(t=>!NAV_STOP.has(t)&&t.length>1))];return {c,words,stems:words.map(navStem),title:navNorm(c.title)};});
+    index=courses.map(c=>{const names=[c.title,...(c.titles||[])];const words=[...new Set(names.flatMap(n=>navTokens(n)).filter(t=>!NAV_STOP.has(t)&&t.length>1))];const title=navNorm(c.title);
+        return {c,words,stems:words.map(navStem),skels:words.map(w=>navStem(navLatin(w))),title,titleSkel:title.split(' ').map(navLatin).join(' ')};});
     navTitleCache.set(courses,index);return index;
 }
 // Score = share of the course's title words found in the request (prefix stems, so Greek
@@ -62,11 +122,15 @@ function navCourseIndex(){
 function navCourses(words,norm){
     if(!words.length)return [];
     const stems=[...new Set(words.map(navStem))];
+    // Greeklish words compare by skeleton ("kuklwmata" ~ Κυκλώματα).
+    const skels=[...new Set(words.filter(w=>navLetters(w)&&w.length>=3).flatMap(navLatinVariants).map(navStem))];
+    const near=(list,s)=>list.some(w=>w.startsWith(s)||s.startsWith(w)&&w.length>=4);
+    const normSkel=skels.length?' '+norm.split(' ').map(navLatin).join(' ')+' ':'';
     const out=[];
     for(const e of navCourseIndex()){
-        let hit=0;for(const s of e.stems)if(stems.some(w=>w.startsWith(s)||s.startsWith(w)&&w.length>=4))hit++;
+        let hit=0;e.stems.forEach((s,k)=>{if(near(stems,s)||skels.length&&near(skels,e.skels[k]))hit++;});
         if(!hit)continue;
-        const phrase=e.title.length>3&&(' '+norm+' ').includes(' '+e.title+' ');
+        const phrase=e.title.length>3&&((' '+norm+' ').includes(' '+e.title+' ')||!!normSkel&&normSkel.includes(' '+e.titleSkel+' '));
         const score=hit/e.stems.length+(phrase?1:0)+Math.min(hit,4)*0.05;
         if(hit/e.stems.length>=0.5||phrase||hit>=2)out.push({course:e.c,score,hit});
     }
@@ -170,6 +234,194 @@ navigatorRegister({id:'doc_new',score:q=>q.courses.length&&navHas(q,NAV_CUE.crea
         return [navAction(nw(key,c.title),()=>docsCreate(tex?'latex':'markdown','solution',{title:'',course:c.id,exam:ex?ex.year+'\n'+ex.period:'',problem:''}),true)];};
     if(cands.length>1)return navWhich(cands,make);const c=cands[0];
     return {text:nw(key,c.title),items:[navCourseItem(c)],actions:make(c),why:navWhy(q)};}});
+// T007 slice 2 (USER D105): your documents, the Inbox, a document's statement, compile, and
+// search across this workspace (POST /api/search, desmou/search: local index, nothing leaves
+// the device). Every change is still only proposed and runs on "Do it".
+NAV_CUE.docs=['λυσ','solution','προχειρ','draft','εγγραφ','document','latex','markdown','διπλωματικ','thesis'];
+NAV_CUE.my=['μου','my','δικ','mine'];
+NAV_CUE.inbox=['εισερχομ','inbox','ληψ','download','κατεβασ','κατεβηκ'];
+NAV_CUE.recent=['τελευται','προσφατ','latest','recent','last','τι κατεβασ','what did i download','κατεβηκ'];
+NAV_CUE.statement=['εκφωνησ','statement'];
+NAV_CUE.use=['βαλ','κανε','χρησιμοπ','ορισ','use','set','make'];
+NAV_CUE.compile=['μεταγλωττ','compile','build pdf','βγαλε pdf','φτιαξε pdf','κανε pdf'];
+NAV_CUE.find=['ψαξ','ψαχν','βρες','αναζητ','search','find','look for','where is','που ειναι','που εχω'];
+NAV_CUE.notes=['σημειωσ','note'];
+// T007 slice 2 (USER D108): courses by semester, year of study, flow (ροή), category and
+// season, read from the catalogue projection (flows, category, taught; desmou/api/workspace.py).
+const NAV_ORDINALS={'πρωτο':1,'πρωτου':1,'δευτερο':2,'δευτερου':2,'τριτο':3,'τριτου':3,'τεταρτο':4,'τεταρτου':4,'πεμπτο':5,'πεμπτου':5,'εκτο':6,'εκτου':6,'εβδομο':7,'εβδομου':7,
+    'ογδοο':8,'ογδοου':8,'ενατο':9,'ενατου':9,'εννατο':9,'εννατου':9,'δεκατο':10,'δεκατου':10,first:1,second:2,third:3,fourth:4,fifth:5,sixth:6,seventh:7,eighth:8,ninth:9,tenth:10};
+// Flow letters typed in Latin letters ("flow L") and the reviewed name words of each flow.
+const NAV_FLOW_LATIN={u:'Υ',y:'Υ',l:'Λ',h:'Η',d:'Δ',t:'Τ',s:'Σ',z:'Ζ',e:'Ε',o:'Ο',i:'Ι',f:'Φ',m:'Μ',r:'Ρ',a:'Α',k:'Κ'};
+const NAV_FLOW_NAMES={'Υ':'Υπολογιστικά Συστήματα','Λ':'Λογισμικό Η/Υ','Η':'Ηλεκτρονική – Κυκλώματα – Υλικά','Δ':'Επικοινωνίες και Δίκτυα Υπολογιστών','Τ':'Κύματα και Τηλεπικοινωνίες',
+    'Σ':'Σήματα, Έλεγχος και Ρομποτική','Ζ':'Ηλεκτρομηχανική Μετατροπή Ενέργειας, Υψηλές Τάσεις και Εγκαταστάσεις','Ε':'Συστήματα Ηλεκτρικής Ενέργειας','Ο':'Διοίκηση και Απόφαση','Ι':'Βιοϊατρική Μηχανική',
+    'Φ':'Φυσική','Μ':'Μαθηματικά','Ρ':'Μη εντασσόμενα στις ροές','Α':'Ανθρωπιστικά','Κ':'Κορμός 6ου–7ου εξαμήνου'};
+const NAV_FLOWS='ΥΛΗΔΤΣΖΕΟΙ';
+// Distinctive words: they name a flow without the word "ροή" only in a course-list request.
+const NAV_FLOW_WORDS=[['λογισμικ','Λ'],['software','Λ'],['υπολογιστικ','Υ'],['hardware','Υ'],['computer systems','Υ'],['ηλεκτρονικ','Η'],['κυκλωματ','Η'],['υλικ','Η'],['electronics','Η'],
+    ['δικτυ','Δ'],['επικοινων','Δ'],['networks','Δ'],['τηλεπικοινων','Τ'],['κυματ','Τ'],['telecom','Τ'],['ελεγχ','Σ'],['ρομποτ','Σ'],['control','Σ'],['robotic','Σ'],['σηματ','Σ'],
+    ['ηλεκτρομηχαν','Ζ'],['υψηλ','Ζ'],['high voltage','Ζ'],['ενεργει','Ε'],['power','Ε'],['energy','Ε'],['διοικησ','Ο'],['αποφασ','Ο'],['management','Ο'],['βιοιατρ','Ι'],['biomedical','Ι'],
+    ['φυσικ','Φ'],['physics','Φ'],['μαθηματικ','Μ'],['math','Μ'],['ανθρωπιστ','Α'],['humanities','Α'],['κορμ','Κ'],['core','Κ']];
+NAV_CUE.flow=['ροη','ροεσ','flow','κατευθυνσ','roh','roi'];NAV_CUE.list=['μαθηματα','μαθηματων','courses','ποια','ποιο','which','λιστα','list','δειξ','show','εχει','has'];
+function navFlowName(id){return (typeof data!=='undefined'&&data?.flows?.[id])||NAV_FLOW_NAMES[id]||id;}
+function navFacets(q){
+    const f={semesters:null,flow:null,category:null,taught:null,material:false,label:[]},t=q.tokens;
+    const semCue=navHas(q,['εξαμην','semester']),yearCue=navHas(q,['ετοσ','ετουσ','year']),flowCue=navHas(q,NAV_CUE.flow);
+    const sems=new Set();
+    t.forEach((w,k)=>{
+        let m=w.match(/^(10|[1-9])(ο|ου|η|ησ|o|ou|th|st|nd|rd)?$/),n=m?+m[1]:NAV_ORDINALS[w];
+        if(!n)return;
+        const near=[t[k-1],t[k+1]].filter(Boolean).map(x=>navNorm(x));
+        const isYear=near.some(x=>x.startsWith('ετ')||x==='year');
+        if(isYear&&n<=5){sems.add(2*n-1);sems.add(2*n);return;}
+        if(m&&!m[2]&&!near.some(x=>x.startsWith('εξαμην')||x.startsWith('semester')))return; // a bare number is not a semester
+        if(!m&&!(semCue||yearCue||flowCue))return; // "πρώτο" alone is not a semester
+        sems.add(n);
+    });
+    if(!sems.size&&navHas(q,['χειμεριν','winter','fall']))[1,3,5,7,9].forEach(n=>sems.add(n)),f.label.push(nw('winter'));
+    if(!sems.size&&navHas(q,['εαριν','spring']))[2,4,6,8,10].forEach(n=>sems.add(n)),f.label.push(nw('spring'));
+    if(sems.size){f.semesters=[...sems].sort((a,b)=>a-b);if(!f.label.length)f.label.push(f.semesters.length===1?nw('sem',f.semesters[0]):nw('sems',f.semesters.join(', ')));}
+    // The flow: a letter next to "ροή/flow", or a flow's words.
+    t.forEach((w,k)=>{if(f.flow)return;const near=[t[k-1],t[k+1]];if(!near.some(x=>x&&(x.startsWith('ροη')||x.startsWith('ροε')||x==='flow'||/^ro[ih]s?$/.test(x))))return;
+        const up=w.length===1?(navIsGreek(w)?w.toUpperCase():NAV_FLOW_LATIN[w]):null;if(up&&NAV_FLOW_NAMES[up])f.flow=up;});
+    if(!f.flow&&(flowCue||navHas(q,NAV_CUE.list)||sems.size)){const hit=NAV_FLOW_WORDS.find(([w,id])=>(flowCue||!['σηματ','υλικ','power','core'].includes(w))&&navHas(q,[w]));if(hit)f.flow=hit[1];}
+    if(f.flow)f.label.push(nw('flow_named',f.flow,navFlowName(f.flow)));
+    if(navHas(q,['υποχρεωτικ','required','compulsory']))f.category='required';else if(navHas(q,['επιλογ','elective','optional']))f.category='choice';
+    if(f.category)f.label.push(nw('c_'+f.category));
+    if(navHas(q,['δεν διδασκ','not taught','δε διδασκ']))f.taught=false;
+    if(navHas(q,['με υλικ','με λυσ','με αρχει','λυμεν','with files','with solutions','with material']))f.material=true;
+    f.any=!!(f.semesters||f.flow||f.category||f.taught===false||f.material);
+    return f;
+}
+function navCourseFacts(c){
+    const sem=(c.semesters||[]).length?((c.semesters.length===1?nw('sem',c.semesters[0]):nw('sems',c.semesters.join(', ')))):'';
+    const flows=(c.flows||[]).map(x=>nw('flow',x)).join(', ');
+    return [sem,flows,c.category?nw('c_'+c.category):'',c.taught===false?nw('not_taught'):''].filter(Boolean).join(' · ');
+}
+function navCoursesBy(f){
+    const material=f.material?new Set([...(data?.artifacts||[]),...(data?.folders||[])].map(a=>a.course_id)):null;
+    return (data?.courses||[]).filter(c=>!c.unresolved||material)
+        .filter(c=>!f.semesters||(c.semesters||[]).some(s=>f.semesters.includes(s)))
+        .filter(c=>!f.flow||(c.flows||[]).includes(f.flow))
+        .filter(c=>!f.category||(f.category==='required'?c.category==='required'||(c.flows||[]).includes('Κ'):c.category===f.category||(c.flows||[]).some(x=>NAV_FLOWS.includes(x))))
+        .filter(c=>f.taught!==false||c.taught===false)
+        .filter(c=>!material||material.has(c.id))
+        .sort((a,b)=>(a.semesters?.[0]??99)-(b.semesters?.[0]??99)||a.title.localeCompare(b.title,'el'));
+}
+navigatorRegister({id:'courses_list',score:q=>{const f=navFacets(q);return f.any&&!navHas(q,NAV_CUE.how)&&!navHas(q,NAV_CUE.group)?(navHas(q,NAV_CUE.list)||f.flow||!q.courses.length?0.85:0.75):0;},answer:q=>{
+    const f=navFacets(q),label=f.label.join(' · ');
+    if(f.flow&&!(data?.courses||[]).some(c=>(c.flows||[]).length))return {text:nw('cl_noflows'),items:[]};
+    const rows=navCoursesBy(f);
+    if(!rows.length){
+        const inFlow=f.flow?[...new Set(navCoursesBy({...f,semesters:null}).flatMap(c=>c.semesters||[]))].sort((a,b)=>a-b):[];
+        return {text:nw('cl_none',label)+(inFlow.length?' '+nw('cl_flow_sems',f.flow,inFlow.join(', ')):''),items:[],chips:inFlow.slice(0,4).map(s=>({label:nw('flow',f.flow)+' · '+nw('sem',s),ask:(lang==='el'?'ροή ':'flow ')+f.flow+' '+s+(lang==='el'?'ο εξάμηνο':'th semester')}))};
+    }
+    const one=f.semesters?.length===1?f.semesters[0]:null;
+    const filter=one&&typeof $==='function'&&$('semester')?[navAction(nw('cl_filter',one),()=>{$('semester').value=String(one);if(typeof browse==='function')browse();})]:[];
+    return {text:nw('cl_title',label,rows.length),items:rows.slice(0,40).map(c=>({label:c.title,detail:navCourseFacts(c),actions:[navAction(nw('course_open'),()=>workspaceOpen('course',c.id)),...(settingsIsFavorite(c.id)?[]:[navAction(nw('fav_add',c.title),()=>settingsToggleFavorite(c.id),true)])]})),actions:filter,why:nw('why')+label};}});
+navigatorRegister({id:'flows_list',score:q=>navHas(q,['ροεσ','flows','κατευθυνσεισ','ροων'])&&!navFacets(q).flow?0.84:0,answer:()=>{
+    const ids=Object.keys((typeof data!=='undefined'&&data?.flows&&Object.keys(data.flows).length?data.flows:NAV_FLOW_NAMES));
+    return {text:nw('fl_title'),items:ids.map(id=>{const n=(data?.courses||[]).filter(c=>(c.flows||[]).includes(id)).length;return {label:id+' · '+navFlowName(id),detail:n?nw('fl_count',n):'',actions:[navAction(nw('fl_ask',id),()=>navAsk((lang==='el'?'ροή ':'flow ')+id))]};})};}});
+navigatorRegister({id:'upcoming_exams',score:q=>navHas(q,['επομεν','upcoming','next exam','προσεχ','ποτε','when','δινω','προγραμμα εξετασ','exam schedule'])&&(navHas(q,NAV_CUE.exams)||navHas(q,['δινω','ποτε','when']))?0.86:0,answer:q=>{
+    const today=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
+    const f=navFacets(q),named=navBest(q),mine=navHas(q,NAV_CUE.my)&&!named.length,fav=new Set(settingsValue?.course_list?.favorites||[]);
+    const allowed=named.length?new Set(named.map(c=>c.id)):f.any?new Set(navCoursesBy(f).map(c=>c.id)):mine?fav:null;
+    const rows=(data?.exams||[]).filter(e=>e.date&&e.date>=today&&(!allowed||allowed.has(e.course_id))).sort((a,b)=>a.date.localeCompare(b.date)||String(a.time||'').localeCompare(String(b.time||''))).slice(0,20);
+    const suffix=named.length===1?nw('docs_for',named[0].title):mine?nw('ux_mine'):f.any?' · '+f.label.join(' · '):'';
+    if(!rows.length)return {text:nw('ux_none',suffix),items:named.map(c=>navCourseItem(c))};
+    return {text:nw('ux_title',suffix),items:rows.map(e=>{const c=navCourseOf(e.course_id);return {label:[e.date,e.time].filter(Boolean).join(' '),detail:[c?.title||'',e.raw_period||e.period,e.date_status&&e.date_status!=='confirmed'?e.date_status:''].filter(Boolean).join(' · '),
+        actions:c?[navAction(nw('ux_open'),()=>dockOpen('course',c.id,{year:String(e.year),period:e.period||''}))]:[]};})};}});
+navigatorRegister({id:'statement',score:q=>navHas(q,NAV_CUE.statement)?0.89:0,answer:q=>({text:nw('searching'),items:[],pending:navStatement(q),why:navWhy(q)})});
+navigatorRegister({id:'compile',score:q=>navHas(q,NAV_CUE.compile)?0.87:0,answer:()=>{
+    const st=navCurrentEditor('latex');
+    if(!st)return {text:nw('compile_none'),items:[],actions:[navAction(nw('view_open',nw('v_docs')),()=>workspaceOpen('docs'))]};
+    return {text:nw('compile_do',st.meta.title),items:[],actions:[navAction(nw('compile_do',st.meta.title),async()=>{await docsCompile(st,false);return true;},true)]};}});
+navigatorRegister({id:'docs_mine',score:q=>navHas(q,NAV_CUE.docs)&&navHas(q,NAV_CUE.my)&&!navHas(q,NAV_CUE.create)&&!navHas(q,NAV_CUE.find)?0.86:0,answer:q=>({text:nw('docs_mine'),items:[],pending:navDocsMine(q),why:navWhy(q)})});
+navigatorRegister({id:'inbox_list',score:q=>navHas(q,NAV_CUE.inbox)&&(!navHas(q,NAV_CUE.open)||navHas(q,NAV_CUE.recent))&&!navHas(q,NAV_CUE.find)?0.8:0,answer:q=>({text:nw('inbox_list'),items:[],pending:navInboxList(q),why:navWhy(q)})});
+navigatorRegister({id:'search',score:q=>navHas(q,NAV_CUE.find)&&(q.content.length||q.year)&&!(navHas(q,NAV_CUE.notes)&&navHas(q,NAV_CUE.mine))?(navUnexplained(q).length?0.92:0.76):0,answer:q=>({text:nw('searching'),items:[],pending:navSearch(q),why:navWhy(q)})});
+// Content words of a request that no matched course title explains ("fourier" in "find fourier in my solutions").
+function navUnexplained(q){const titles=navBest(q).flatMap(c=>navCourseIndex().find(e=>e.c===c)?.stems||[]);return q.content.filter(w=>!titles.some(s=>navStem(w).startsWith(s)||s.startsWith(navStem(w))));}
+function navCurrentEditor(format){
+    if(typeof docsEditors==='undefined')return null;
+    const tabs=dockTabs().filter(v=>v.kind==='editor'&&docsEditors.get(v.ref)?.meta&&(!format||docsEditors.get(v.ref).meta.format===format));
+    const t=tabs.find(v=>v.id===dockFocus)||groups.map(g=>tabs.find(v=>v.id===g.active)).find(Boolean)||tabs.at(-1);
+    return t?docsEditors.get(t.ref):null;
+}
+async function navDocs(){return (await api('/api/documents')).documents||[];}
+function navDocRow(d){
+    const course=navCourseOf(d.course_id)?.title||'';
+    return {label:d.title,detail:[d.format==='latex'?'LaTeX':'Markdown',course,[d.period,d.year].filter(Boolean).join(' '),d.problem].filter(Boolean).join(' · '),
+        actions:[navAction(nw('open'),()=>docsOpenEditor(d.id)),...(d.statement?[navAction(nw('st_open_short'),()=>docsOpenStatementOf(d))]:[])]};
+}
+async function navDocsMine(q){
+    let list;try{list=await navDocs();}catch{return {text:nw('failed'),items:[]};}
+    const cands=navBest(q),ids=new Set(cands.map(c=>c.id)),forc=cands.length===1?nw('docs_for',cands[0].title):'';
+    const docs=list.filter(d=>!ids.size||ids.has(d.course_id)).sort((a,b)=>(b.updated||0)-(a.updated||0)).slice(0,12);
+    const view=navAction(nw('view_open',nw('v_docs')),()=>workspaceOpen('docs'));
+    if(!docs.length)return {text:nw('docs_none',forc),items:[],actions:[...(cands.length===1?[navAction(nw('doc_new',cands[0].title),()=>docsCreate('markdown','solution',{title:'',course:cands[0].id,exam:'',problem:''}),true)]:[]),view]};
+    const open=navHas(q,NAV_CUE.open)&&docs.length===1?[navAction(nw('open')+': '+docs[0].title,()=>docsOpenEditor(docs[0].id))]:[];
+    return {text:nw('docs_mine')+forc+':',items:docs.map(navDocRow),actions:[...open,view]};
+}
+async function navInbox(){return api('/api/inbox');}
+function navInboxRow(e,course,meta){
+    const pdf=e.media==='pdf'&&e.warning!=='mismatch',acts=[];
+    if(e.warning!=='mismatch'&&e.media!=='program')acts.push(...navViewers({file:e.sha256,name:e.name}));
+    if(course)acts.push(navAction(nw('attach_to',course.title),async()=>!!(await inboxCall('/api/inbox/attach',{name:e.name,sha256:e.sha256,course_id:course.id,year:'',period:'',problem:''},'attachedOk')),true));
+    if(meta&&pdf)acts.push(navAction(nw('as_statement',meta.title),()=>inboxUseAsStatement(e,meta.id),true));
+    if(meta?.format==='latex'&&inboxFigureOk(e))acts.push(navAction(nw('to_figures',meta.title),()=>inboxToFigures(e,meta.id),true));
+    if(inboxTextOk(e))acts.push(navAction(nw('md_from'),()=>inboxNewMarkdown(e),true));
+    return {label:e.name,detail:[inboxSize(e.size),e.media?iw('m_'+e.media):''].filter(Boolean).join(' · '),actions:acts};
+}
+function navInboxNamed(q,entries){
+    const words=q.content.filter(w=>!navBest(q).length||navUnexplained(q).includes(w)).map(navStem);
+    if(!words.length)return entries;
+    const named=entries.filter(e=>{const t=navTokens(e.name);return words.every(w=>t.some(x=>x.startsWith(w)||navLatin(x).startsWith(navLatin(w))));});
+    return named.length?named:entries;
+}
+async function navInboxList(q){
+    let s;try{s=await navInbox();}catch(e){return {text:nw(e.status===429?'busy':'failed'),items:[]};}
+    const entries=navInboxNamed(q,(s.entries||[]).filter(e=>e.state==='ready'&&e.sha256));
+    const view=navAction(nw('view_open',nw('v_inbox')),()=>workspaceOpen('inbox'));
+    if(!entries.length)return {text:nw('inbox_empty'),items:[],actions:[view]};
+    const best=navBest(q),course=best.length===1?best[0]:null,st=navCurrentEditor();
+    return {text:nw('inbox_list'),items:entries.slice(0,8).map(e=>navInboxRow(e,course,st?.meta?{...st.meta,id:st.id}:null)),actions:[view]};
+}
+async function navStatement(q){
+    let docs;try{docs=await navDocs();}catch{return {text:nw('failed'),items:[]};}
+    const cur=navCurrentEditor();let doc=cur?docs.find(d=>d.id===cur.id):null;
+    if(!doc&&q.courses.length){const ids=new Set(navBest(q).map(c=>c.id)),cands=docs.filter(d=>ids.has(d.course_id));
+        if(cands.length===1)doc=cands[0];else if(cands.length>1)return {text:nw('which'),items:cands.map(navDocRow)};}
+    if(!doc)return {text:nw('st_nodoc'),items:[],actions:[navAction(nw('view_open',nw('v_docs')),()=>workspaceOpen('docs'))]};
+    if(navHas(q,NAV_CUE.open)&&!navHas(q,NAV_CUE.use)&&!navHas(q,NAV_CUE.inbox))
+        return doc.statement?{text:nw('st_open',doc.title),items:[],actions:[navAction(nw('st_open',doc.title),()=>docsOpenStatementOf(doc))]}:{text:nw('st_none',doc.title),items:[navDocRow(doc)]};
+    let s;try{s=await navInbox();}catch(e){return {text:nw(e.status===429?'busy':'failed'),items:[]};}
+    const list=navInboxNamed(q,(s.entries||[]).filter(e=>e.state==='ready'&&e.sha256&&e.media==='pdf'&&e.warning!=='mismatch')).slice(0,6);
+    if(!list.length)return {text:nw('st_nopdf'),items:[],actions:[navAction(nw('view_open',nw('v_inbox')),()=>workspaceOpen('inbox'))]};
+    return {text:nw('st_pick',doc.title),items:list.map(e=>({label:e.name,detail:inboxSize(e.size),actions:[navAction(nw('preview'),()=>inboxPreview(e.sha256,e.name)),navAction(nw('st_set',doc.title,e.name),()=>inboxUseAsStatement(e,doc.id),true)]})),
+        actions:[navAction(nw('st_set',doc.title,list[0].name),()=>inboxUseAsStatement(list[0],doc.id),true)]};
+}
+// Search: the words of the request that are not request words, in this workspace's index.
+async function navSearch(q){
+    const words=[...q.content,...(q.year?[String(q.year)]:[])],text=words.length?words.join(' '):q.raw;
+    const mine=navHas(q,NAV_CUE.my),kinds=mine&&navHas(q,NAV_CUE.docs)?['document']:mine&&navHas(q,NAV_CUE.notes)?['note','task','plan']:navHas(q,NAV_CUE.inbox)?['inbox']:null;
+    let r;try{r=await api('/api/search',{q:text,scopes:mine?['private']:['public','private'],...(kinds?{kinds}:{}),limit:12});}
+    catch(e){return {text:nw(e.status===429?'busy':'failed'),items:[]};}
+    const fix=Object.fromEntries((r.suggestions||[]).map(x=>[x.from,x.to]));
+    const chips=r.suggestions?.length?[{label:nw('did_you_mean',r.corrected),ask:q.raw.split(/(\s+)/).map(w=>fix[navNorm(w)]||w).join('')}]:[];
+    if(!r.results.length)return {text:nw('search_none',text),items:[],chips:chips.length?chips:navChips()};
+    return {text:nw('search'),items:r.results.map(navSearchItem),chips,why:nw('words')+r.query.join(' · ')+(r.mode==='or'?nw('any_word'):'')};
+}
+function navSearchItem(r){
+    const ref=r.ref,kind=nw('k_'+r.kind),scope=nw(r.scope==='private'?'s_private':'s_public');
+    const item={label:r.title,detail:[kind,r.detail,r.line?nw('line',r.line):'',scope].filter(Boolean).join(' · '),snippet:r.snippet||'',marks:r.marks||[],actions:[]};
+        if(r.kind==='course')item.actions.push(navAction(nw('course_open'),()=>workspaceOpen('course',ref.id)));
+    else if(r.kind==='exam')item.actions.push(navAction(nw('exam_open',ref.year),()=>dockOpen('course',ref.course_id,{year:String(ref.year),period:ref.period||''})));
+    else if(r.kind==='artifact'){if(ref.snapshot)item.actions.push(...navViewers({snapshot:ref.snapshot,path:ref.path,blob:ref.blob}));if(ref.course_id&&navCourseOf(ref.course_id))item.actions.push(navAction(nw('course_open'),()=>workspaceOpen('course',ref.course_id)));}
+    else if(r.kind==='document')item.actions.push(navAction(nw('open'),()=>docsOpenAt(ref.id,ref.path,r.line||0)));
+    else if(r.kind==='attachment'){item.actions.push(...navViewers({file:ref.sha256,name:ref.name}));if(navCourseOf(ref.course_id))item.actions.push(navAction(nw('course_open'),()=>workspaceOpen('course',ref.course_id)));}
+    else if(r.kind==='inbox'){if(ref.sha256)item.actions.push(...navViewers({file:ref.sha256,name:ref.name}));item.actions.push(navAction(nw('view_open',nw('v_inbox')),()=>workspaceOpen('inbox')));}
+    else item.actions.push(navAction(nw('planner_open'),()=>navPlannerShow(r.kind,ref.id)));
+    return item;
+}
 navigatorRegister({id:'open_view',score:q=>navView(q)&&!q.courses.length?(navHas(q,NAV_CUE.open)?0.78:0.5):0,answer:q=>{const kind=navView(q);return {text:nw('view_open',nw('v_'+kind)),items:[],actions:[navAction(nw('view_open',nw('v_'+kind)),()=>navOpenView(kind))]};}});
 navigatorRegister({id:'hello',score:q=>navHas(q,NAV_CUE.hello)&&!q.courses.length?0.6:0,answer:()=>({text:nw('cap'),items:[],chips:navChips()})});
 // A course or topic alone: suggest it with its next steps (open, exams, favourite, forum).
@@ -177,7 +429,9 @@ navigatorRegister({id:'course',score:q=>q.courses.length?0.7:0,answer:q=>{
     const cands=q.courses.filter(x=>x.score>=q.courses[0].score-0.3).slice(0,5).map(x=>x.course),best=navBest(q);
     const open=navHas(q,NAV_CUE.open)&&best.length===1?[navAction(nw('course_open')+': '+best[0].title,()=>workspaceOpen('course',best[0].id))]:[];
     return {text:nw('course_suggest'),actions:open,items:cands.map(c=>navCourseItem(c,[...(settingsIsFavorite(c.id)?[]:[navAction(nw('fav_add',c.title),()=>settingsToggleFavorite(c.id),true)]),navAction(nw('exams',c.title),()=>navAsk(c.title+' '+(lang==='el'?'θέματα':'exams')))])),why:navWhy(q)};}});
-function navDocItem(a){const ref={snapshot:data.snapshot,path:a.path,blob:a.blob};return {label:a.path.split('/').at(-1),detail:[a.year,a.raw_period].filter(Boolean).join(' · '),actions:a.path.toLowerCase().endsWith('.pdf')&&ref.snapshot?[navAction(nw('preview'),()=>workspaceOpen('document',ref))]:[]};}
+function navDocItem(a){const ref={snapshot:data.snapshot,path:a.path,blob:a.blob};return {label:a.path.split('/').at(-1),detail:[a.year,a.raw_period].filter(Boolean).join(' · '),actions:ref.snapshot?navViewers(ref):[]};}
+// A viewer for every file type (D109): Preview, and the same in a new window.
+function navViewers(ref){return [navAction(nw('preview'),()=>viewerOpen(ref)),navAction(typeof fvw==='function'?fvw('window'):'⧉',()=>viewerOpen(ref,true))];}
 function navDetach(kind,id){
     if(kind==='course')dockOpen('course',id);else if(kind==='settings'){settingsOpen();return;}else workspaceOpen(kind);
     const t=kind==='course'?dockTabs().find(v=>v.kind==='course'&&v.course===id):dockTabs().find(v=>v.kind===kind);
@@ -209,7 +463,7 @@ function navPlannerShow(kind,id){
 // ---------------------------------------------------------------- guides (step by step)
 function navGuideFor(q){let best=null,score=0;for(const g of NAV_GUIDES){const s=g.cues.filter(c=>navHas(q,[c])).length;if(s>score){best=g;score=s;}}return best;}
 const NAV_STEP=(en,el,target,prepare)=>({en,el,target,prepare});
-navigatorGuide({id:'upload',cues:['ανεβ','υποβολ','υποβαλ','upload','submit','στειλ','send','συνεισφ','contribut','λυση','λυσει','solution'],title:{en:'Submitting a solution',el:'Υποβολή λύσης'},steps:[
+navigatorGuide({id:'upload',cues:['ανεβ','υποβολ','υποβαλ','upload','submit','στειλ','send','συνεισφ','contribut'],title:{en:'Submitting a solution',el:'Υποβολή λύσης'},steps:[
     NAV_STEP('Sending a solution from DesMou is not active yet (it comes with T006-D/T008, with a preview of exactly what is sent and your consent).','Η αποστολή λύσης από το DesMou δεν είναι ακόμη ενεργή (έρχεται στο T006-D/T008, με προεπισκόπηση του τι ακριβώς αποστέλλεται και τη συναίνεσή σου).'),
     NAV_STEP('Meanwhile keep your solution in the private planner: Planner → Notes. It stays on this device.','Μέχρι τότε κράτα τη λύση σου στον ιδιωτικό planner: Planner → Σημειώσεις. Μένει μόνο σε αυτή τη συσκευή.','#planner'),
     NAV_STEP('Choose the route your solution will take later: Settings → Contribution (an approved maintainer, or the relay without a GitHub account).','Διάλεξε από τώρα τη διαδρομή που θα πάρει: Ρυθμίσεις → Συνεισφορά (εγκεκριμένος maintainer ή relay χωρίς λογαριασμό GitHub).','#settings-open'),
@@ -244,17 +498,28 @@ navigatorGuide({id:'language',cues:['γλωσσ','language','αγγλικ','engl
     NAV_STEP('The language selector is at the top right; the whole app switches at once.','Η επιλογή γλώσσας είναι πάνω δεξιά· όλη η εφαρμογή αλλάζει αμέσως.','#lang')]});
 navigatorGuide({id:'search',cues:['αναζητ','search','βρισκ','find','ψαχν'],title:{en:'Searching',el:'Αναζήτηση'},steps:[
     NAV_STEP('Ctrl+K searches courses, exams, files and guides; the last row asks me instead.','Το Ctrl+K ψάχνει μαθήματα, εξετάσεις, αρχεία και οδηγούς· η τελευταία γραμμή ρωτάει εμένα.','#discovery-launch'),
+    NAV_STEP('Ask me “find convolution in my solutions”: I search the text of your documents, your files, the Inbox and your notes on this device, in Greek, without accents or in greeklish (“synelixi”), and open a document at the matching line.','Ρώτα με «ψάξε συνέλιξη στις λύσεις μου»: ψάχνω στο κείμενο των εγγράφων σου, στα αρχεία σου, στα Εισερχόμενα και στις σημειώσεις σου σε αυτή τη συσκευή, με ή χωρίς τόνους ή σε greeklish («synelixi»), και ανοίγω το έγγραφο στη γραμμή που ταιριάζει.','#navigator-input'),
+    NAV_STEP('Documents → “Search your documents” does the same for your documents only.','Τα Έγγραφα → «Αναζήτηση στα έγγραφά σου» κάνει το ίδιο μόνο για τα έγγραφά σου.','#docs'),
     NAV_STEP('The search box on the left filters the course list.','Το πεδίο αναζήτησης αριστερά φιλτράρει τη λίστα μαθημάτων.','#query')]});
+navigatorGuide({id:'statement',cues:['εκφωνησ','statement','ορισ','οριζ','βαζ','pdf'],title:{en:'The statement of a solution',el:'Η εκφώνηση μιας λύσης'},steps:[
+    NAV_STEP('In the editor, “Statement…” lists the PDFs of the course (local cache and your files); choosing one opens it beside the editor and keeps it as the statement.','Στον editor, το «Εκφώνηση…» δείχνει τα PDF του μαθήματος (τοπική cache και τα αρχεία σου)· όποιο διαλέξεις ανοίγει δίπλα στον editor και μένει ως εκφώνηση.','[data-docs-statement]'),
+    NAV_STEP('A PDF in the Inbox: “Statement of a solution…”, choose the solution, “Use as statement”. DesMou keeps a private copy, so the statement stays even after you discard the Inbox file.','Ένα PDF στα Εισερχόμενα: «Εκφώνηση λύσης…», διάλεξε τη λύση, «Ορισμός ως εκφώνηση». Το DesMou κρατά ιδιωτικό αντίγραφο, οπότε η εκφώνηση μένει ακόμη κι αν απορρίψεις το αρχείο από τα Εισερχόμενα.','#inbox'),
+    NAV_STEP('Or ask me “use the latest pdf as the statement” while the solution is open.','Ή πες μου «βάλε το τελευταίο pdf ως εκφώνηση» ενώ η λύση είναι ανοιχτή.','#navigator-input')]});
 
 // ---------------------------------------------------------------- answering
-function navChips(){return lang==='el'?['Βάλε τη γραμμική άλγεβρα στα αγαπημένα','Δείξε τα αγαπημένα μου','Παλιά θέματα σήματα και συστήματα','Πώς ανεβάζω μια λύση;','Κλείσε όλα τα παράθυρα','Ψάξε στις σημειώσεις μου']:['Add linear algebra to my favourites','Show my favourites','Past exams of signals and systems','How do I upload a solution?','Close all windows','Search my notes'];}
+function navChips(){return lang==='el'?['Βάλε τη γραμμική άλγεβρα στα αγαπημένα','Δείξε τα αγαπημένα μου','Παλιά θέματα σήματα και συστήματα','Οι λύσεις μου','Τι κατέβασα;','Πώς ανεβάζω μια λύση;','Κλείσε όλα τα παράθυρα','Ψάξε στις σημειώσεις μου']:['Add linear algebra to my favourites','Show my favourites','Past exams of signals and systems','My solutions','What did I download?','How do I upload a solution?','Close all windows','Search my notes'];}
 // The best intent for a request; ties keep registry order. Returns {intent, q, answer}.
 function navigatorAnswer(raw){
     const q=navParse(raw);
     let best=null,score=0;for(const i of NAV_INTENTS){const s=i.score(q);if(s>score){best=i;score=s;}}
     if(!best){
         const hits=typeof Discovery!=='undefined'?Discovery.search(data,q.raw,lang,'all').slice(0,6):[];
-        return {intent:'fallback',q,answer:hits.length?{text:nw('none'),items:hits.map(h=>({label:h.title,detail:h.detail||'',actions:[navAction(nw('open'),()=>discoveryRoute(h))]}))}:{text:nw('nothing'),items:[],chips:navChips()}};
+        const lexical=hits.length?{text:nw('none'),items:hits.map(h=>({label:h.title,detail:h.detail||'',actions:[navAction(nw('open'),()=>discoveryRoute(h))]}))}:{text:nw('nothing'),items:[],chips:navChips()};
+        // T007 slice 2: words that no intent understood are searched in the local index
+        // (documents, files, notes, public catalogue); the lexical answer stays the fallback.
+        if(!q.content.length&&!q.year)return {intent:'fallback',q,answer:lexical};
+        const pending=navSearch(q).then(a=>a.items?.length?a:{...lexical,chips:a.chips?.length&&a.chips[0].ask?a.chips:lexical.chips},()=>lexical);
+        return {intent:'fallback',q,answer:{text:nw('searching'),items:[],pending}};
     }
     return {intent:best.id,q,answer:best.answer(q)};
 }
@@ -277,7 +542,7 @@ function navAskIn(s,text){
     const r=navigatorAnswer(raw);
     const entry={q:raw,intent:r.intent,answer:r.answer,status:''};
     s.log.push(entry);if(s.log.length>40)s.log.splice(0,s.log.length-40);
-    if(r.answer.pending)r.answer.pending.then(a=>{entry.answer={...a,why:r.answer.why};navigatorDraw(s);});
+    if(r.answer.pending)r.answer.pending.then(a=>{entry.answer={...a,why:a.why||r.answer.why};navigatorDraw(s);},()=>{entry.answer={text:nw('failed'),items:[]};navigatorDraw(s);});
     s.draft='';navigatorDraw(s,true);
 }
 function navigatorDraw(s,focusAnswer=false){
@@ -302,18 +567,26 @@ function navigatorDraw(s,focusAnswer=false){
     const first=focusAnswer&&log.lastElementChild?.querySelector('button.navigator-primary');
     (first||input).focus({preventScroll:true});
 }
-function navChipsNode(s,chips){const box=node('div');box.className='navigator-chips';for(const c of chips)box.append(button(c,()=>navAskIn(s,c)));return box;}
+function navChipsNode(s,chips){const box=node('div');box.className='navigator-chips';for(const c of chips){const label=typeof c==='string'?c:c.label,ask=typeof c==='string'?c:c.ask;box.append(button(label,()=>navAskIn(s,ask)));}return box;}
 function navAnswerNode(s,e){
     const a=e.answer,box=node('div');box.className='navigator-a';box.dataset.intent=e.intent;
     box.append(node('p',a.text||''));
     if(a.guide){const ol=node('ol');for(const st of a.guide.steps)ol.append(node('li',navText(st)));box.append(ol);}
     if(a.items?.length){const list=node('div');list.className='navigator-items';
-        for(const it of a.items){const row=node('div');row.className='navigator-item';const label=node('span',it.label);row.append(label);if(it.detail)row.append(node('small',it.detail));for(const x of it.actions||[])row.append(navButton(s,e,x));list.append(row);}
+        for(const it of a.items){const row=node('div');row.className='navigator-item';const label=node('span',it.label);row.append(label);if(it.detail)row.append(node('small',it.detail));if(it.snippet)row.append(navSnippet(it.snippet,it.marks));for(const x of it.actions||[])row.append(navButton(s,e,x));list.append(row);}
         box.append(list);}
     if(a.actions?.length){const acts=node('div');acts.className='navigator-actions';a.actions.forEach((x,i)=>acts.append(navButton(s,e,x,i===0)));box.append(acts);}
     if(a.chips)box.append(navChipsNode(s,a.chips));
     if(a.why){const why=node('small',a.why);why.className='navigator-why';box.append(why);}
     if(e.status){const st=node('p',e.status);st.className='navigator-status';st.setAttribute('role','status');box.append(st);}
+    return box;
+}
+// The matched line of a document, the matched words in <mark> (text nodes only).
+function navSnippet(text,marks){
+    const box=node('span');box.className='navigator-snippet';let at=0;
+    for(const [a,b] of (marks||[]).filter(m=>Array.isArray(m)&&m[0]>=0&&m[1]<=text.length&&m[0]<m[1]).sort((x,y)=>x[0]-y[0])){
+        if(a<at)continue;if(a>at)box.append(document.createTextNode(text.slice(at,a)));box.append(node('mark',text.slice(a,b)));at=b;}
+    if(at<text.length)box.append(document.createTextNode(text.slice(at)));
     return box;
 }
 function navButton(s,e,x,primary=false){

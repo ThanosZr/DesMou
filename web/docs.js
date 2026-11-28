@@ -25,13 +25,15 @@ const docsWords={en:{title:'Documents',intro:'Your private solution drafts and L
     loading:'Loading…',error:'The request failed.',busy:'Busy, try again.',
     saved:'Saved',saving:'Saving…',unsaved:'Not saved yet',saveFailed:'Could not save; retrying…',tooLarge:'Too large to save (at most 1 MiB).',
     conflict:'This file changed elsewhere (another window or program).',reloadDisk:'Load the saved version',keepMine:'Keep my version',
-    preview:'Preview',previewHide:'Hide preview',previewShow:'Show preview',print:'Print / PDF',mathRaw:'Math shown as TeX: install the offline files in Documents.',
+    preview:'Preview',previewHide:'Hide preview',previewShow:'Show preview',print:'Print / PDF',mathRaw:'Math is shown as TeX until the math preview is installed (once; offline afterwards).',mathInstall:'Install the math preview now',mathNote:'about {n} from {h}; nothing about you is sent',
     statement:'Statement…',statementNone:'No PDF of this course in the local cache or your files.',file:'File',
     compile:'Compile',clean:'Clean compile',stop:'Stop',engine:'Engine',pdf:'Show PDF',addImage:'Add image…',imageAdded:'Added {n}. Insert it with the button or write \\includegraphics{…}.',insert:'Insert at cursor',imageFailed:'Only .png, .jpg or .pdf up to 16 MiB.',
     running:'Compiling: {n}',ok:'✓ Done in {n} s ({s})',failed:'✗ The compile stopped ({n} s)',errors:'Errors',warnings:'Warnings',log:'Full log',noTex:'Install LaTeX to compile (see Documents → LaTeX on this computer).',
     stale:'Edited since the last compile.',where:'{f}, line {l}',shortcuts:'Ctrl+S save · Ctrl+Enter {n}',refresh:'refresh preview',docMissing:'This document no longer exists.',
     courseDocs:'Your solutions',courseNone:'No solution drafts for this course yet.',courseMd:'New solution (Markdown)',courseTex:'New solution (LaTeX)',pdfName:'PDF',pdfSource:'Compiled PDF of your private document (last successful compile)',
-    exitUnsaved:'A document could not be saved. Exit anyway?',thesisDefault:'Diploma thesis'},
+    exitUnsaved:'A document could not be saved. Exit anyway?',thesisDefault:'Diploma thesis',
+    statementOf:'📌 Statement: {n}',statementClear:'— no statement',statementGone:'The statement file is not available any more.',statementFact:'statement: {n}',
+    search:'Search your documents',searchPh:'e.g. fourier, συνέλιξη, kuklwmata',searchNone:'Nothing found in your documents.',didYouMean:'Did you mean “{n}”?',lineN:'line {n}'},
 el:{title:'Έγγραφα',intro:'Τα ιδιωτικά σου πρόχειρα λύσεων και έργα LaTeX. Μένουν σε αυτόν τον υπολογιστή· τίποτα δεν στέλνεται πουθενά.',
     newTitle:'Νέο έγγραφο',titleLabel:'Τίτλος',titlePh:'π.χ. Κυκλώματα Ι — Φεβρουάριος 2024, Θέμα 2',course:'Μάθημα (προαιρετικά)',none:'—',exam:'Εξέταση (προαιρετικά)',problem:'Θέμα (προαιρετικά)',problemPh:'π.χ. Θέμα 2',
     newMd:'Νέα λύση · Markdown',newTex:'Νέα λύση · LaTeX',newThesis:'Νέα διπλωματική · πρότυπο ΣΗΜΜΥ',thesisMissing:'Το πρότυπο διπλωματικής δεν έχει εγκατασταθεί ακόμη (δες Offline αρχεία).',
@@ -50,13 +52,15 @@ el:{title:'Έγγραφα',intro:'Τα ιδιωτικά σου πρόχειρα 
     loading:'Φόρτωση…',error:'Το αίτημα απέτυχε.',busy:'Απασχολημένο, δοκίμασε ξανά.',
     saved:'Αποθηκεύτηκε',saving:'Αποθήκευση…',unsaved:'Δεν έχει αποθηκευτεί ακόμη',saveFailed:'Η αποθήκευση απέτυχε· νέα προσπάθεια…',tooLarge:'Πολύ μεγάλο για αποθήκευση (έως 1 MiB).',
     conflict:'Το αρχείο άλλαξε αλλού (άλλο παράθυρο ή πρόγραμμα).',reloadDisk:'Φόρτωσε την αποθηκευμένη',keepMine:'Κράτα τη δική μου',
-    preview:'Προεπισκόπηση',previewHide:'Απόκρυψη προεπισκόπησης',previewShow:'Εμφάνιση προεπισκόπησης',print:'Εκτύπωση / PDF',mathRaw:'Τα μαθηματικά φαίνονται ως TeX: εγκατάστησε τα offline αρχεία στα Έγγραφα.',
+    preview:'Προεπισκόπηση',previewHide:'Απόκρυψη προεπισκόπησης',previewShow:'Εμφάνιση προεπισκόπησης',print:'Εκτύπωση / PDF',mathRaw:'Τα μαθηματικά φαίνονται ως TeX μέχρι να εγκατασταθεί η προεπισκόπηση μαθηματικών (μία φορά· μετά δουλεύει offline).',mathInstall:'Εγκατάσταση προεπισκόπησης μαθηματικών τώρα',mathNote:'περίπου {n} από {h}· δεν στέλνεται τίποτα για σένα',
     statement:'Εκφώνηση…',statementNone:'Δεν υπάρχει PDF αυτού του μαθήματος στην τοπική cache ή στα αρχεία σου.',file:'Αρχείο',
     compile:'Μεταγλώττιση',clean:'Καθαρή μεταγλώττιση',stop:'Διακοπή',engine:'Μηχανή',pdf:'Προβολή PDF',addImage:'Προσθήκη εικόνας…',imageAdded:'Προστέθηκε το {n}. Βάλ’ το με το κουμπί ή γράψε \\includegraphics{…}.',insert:'Εισαγωγή στη θέση του κέρσορα',imageFailed:'Μόνο .png, .jpg ή .pdf έως 16 MiB.',
     running:'Μεταγλώττιση: {n}',ok:'✓ Έτοιμο σε {n} s ({s})',failed:'✗ Η μεταγλώττιση σταμάτησε ({n} s)',errors:'Σφάλματα',warnings:'Προειδοποιήσεις',log:'Πλήρες log',noTex:'Εγκατάστησε LaTeX για μεταγλώττιση (Έγγραφα → LaTeX στον υπολογιστή σου).',
     stale:'Έχει αλλάξει από την τελευταία μεταγλώττιση.',where:'{f}, γραμμή {l}',shortcuts:'Ctrl+S αποθήκευση · Ctrl+Enter {n}',refresh:'ανανέωση προεπισκόπησης',docMissing:'Αυτό το έγγραφο δεν υπάρχει πια.',
     courseDocs:'Οι λύσεις σου',courseNone:'Δεν υπάρχουν ακόμη πρόχειρα λύσεων για αυτό το μάθημα.',courseMd:'Νέα λύση (Markdown)',courseTex:'Νέα λύση (LaTeX)',pdfName:'PDF',pdfSource:'PDF του ιδιωτικού σου εγγράφου (τελευταία επιτυχής μεταγλώττιση)',
-    exitUnsaved:'Κάποιο έγγραφο δεν αποθηκεύτηκε. Έξοδος παρ’ όλα αυτά;',thesisDefault:'Διπλωματική εργασία'}};
+    exitUnsaved:'Κάποιο έγγραφο δεν αποθηκεύτηκε. Έξοδος παρ’ όλα αυτά;',thesisDefault:'Διπλωματική εργασία',
+    statementOf:'📌 Εκφώνηση: {n}',statementClear:'— χωρίς εκφώνηση',statementGone:'Το αρχείο της εκφώνησης δεν είναι πια διαθέσιμο.',statementFact:'εκφώνηση: {n}',
+    search:'Αναζήτηση στα έγγραφά σου',searchPh:'π.χ. fourier, συνέλιξη, kuklwmata',searchNone:'Δεν βρέθηκε τίποτα στα έγγραφά σου.',didYouMean:'Μήπως εννοείς «{n}»;',lineN:'γραμμή {n}'}};
 const dsw=(k,n)=>{const s=(docsWords[typeof lang==='string'&&lang==='el'?'el':'en'][k])??k;return n===undefined?s:s.replace('{n}',String(n));};
 const DOCS_SAVE={debounce:700,maxWait:4000,retry:3000};
 const DOCS_LINUX=[['Debian / Ubuntu','sudo apt install texlive-xetex texlive-lang-greek texlive-latex-extra texlive-fonts-extra texlive-science texlive-pictures latexmk'],
@@ -64,6 +68,8 @@ const DOCS_LINUX=[['Debian / Ubuntu','sudo apt install texlive-xetex texlive-lan
 const docsPanels=new Set(),docsCourseBoxes=new Set(),docsEditors=new Map();
 let docsList=null,docsTex=null,docsLoading=null,docsMessage='',docsConfirm=null,docsInstallTimer=0;
 const docsForm={title:'',course:'',exam:'',problem:''};
+// T007 slice 2: search in the person's documents (POST /api/search, private scope).
+const docsFind={q:'',result:null,timer:0,seq:0};
 
 function docsSay(key,n){docsMessage=n===undefined?dsw(key):dsw(key,n);}
 function docsLive(set){for(const p of [...set])if(!p.isConnected&&!(p.dataset.panelView&&dockMounts.has(p.dataset.panelView)))set.delete(p);return set.size>0;}
@@ -147,7 +153,7 @@ function docsDraw(panel){
     for(const d of docs){
         const li=el('li');li.dataset.doc=d.id;
         const name=el('span',d.title,'docs-name');
-        const facts=[dsw('f_'+d.format)+' · '+dsw('t_'+d.template),docsCourseTitle(d.course_id),[d.period,d.year].filter(Boolean).join(' '),d.problem,d.updated?dsw('updated',docsWhen(d.updated)):'',d.pdf?dsw('hasPdf'):''].filter(Boolean).join(' · ');
+        const facts=[dsw('f_'+d.format)+' · '+dsw('t_'+d.template),docsCourseTitle(d.course_id),[d.period,d.year].filter(Boolean).join(' '),d.problem,d.statement?dsw('statementFact',docsStatementName(d)):'',d.updated?dsw('updated',docsWhen(d.updated)):'',d.pdf?dsw('hasPdf'):''].filter(Boolean).join(' · ');
         const open=button(dsw('open'),()=>docsOpenEditor(d.id));open.dataset.docsOpen=d.id;
         const confirming=docsConfirm===d.id;
         const del=button(confirming?dsw('delConfirm'):dsw('del'),async()=>{
@@ -159,13 +165,68 @@ function docsDraw(panel){
             catch(e){docsSay(e.status===409?'conflict':'error');}
             docsRefresh();});
         del.className=confirming?'danger':'';del.dataset.docsDelete=d.id;
-        const row=el('div','','docs-row');row.append(open,del);
+        const row=el('div','','docs-row');row.append(open);
+        if(d.statement&&docsStatementRef(d)){const sb=button(dsw('statement').replace('…',''),()=>docsOpenStatementOf(d));sb.dataset.docsStatementOpen=d.id;row.append(sb);}
+        row.append(del);
         if(confirming){const keep=button(dsw('keep'),()=>{docsConfirm=null;docsDraw(panel);});row.append(keep);}
         li.append(name,el('span',facts,'docs-facts'),row);ul.append(li);
     }
-    list.append(ul);fresh.append(list);
+    list.append(ul);
+    if(docs.length)list.insertBefore(docsFindBox(panel),ul);
+    fresh.append(list);
     fresh.append(docsTexCard(panel),docsAssetsCard(panel));
+    const focused=panel.ownerDocument.activeElement?.dataset?.docsFind==='1'?panel.ownerDocument.activeElement:null,caret=focused?[focused.selectionStart,focused.selectionEnd]:null;
     panel.replaceChildren(fresh);
+    if(caret){const input=panel.querySelector('[data-docs-find="1"]');if(input){input.focus({preventScroll:true});try{input.setSelectionRange(caret[0],caret[1]);}catch{}}}
+}
+// The search box of the Documents view and its results (each opens the document at the line).
+function docsFindBox(panel){
+    const box=node('div');box.className='docs-find';
+    const input=node('input');input.type='search';input.maxLength=200;input.placeholder=dsw('searchPh');input.value=docsFind.q;input.dataset.docsFind='1';input.setAttribute('aria-label',dsw('search'));
+    const out=node('div');out.className='docs-find-results';out.setAttribute('aria-live','polite');
+    input.oninput=()=>{docsFind.q=input.value;clearTimeout(docsFind.timer);docsFind.timer=setTimeout(()=>docsFindRun(),250);};
+    input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();clearTimeout(docsFind.timer);docsFindRun();}else if(e.key==='Escape'){input.value=docsFind.q='';docsFind.result=null;docsFindDraw(out);}};
+    const label=node('label',dsw('search'));label.append(input);box.append(label,out);docsFindDraw(out);
+    return box;
+}
+async function docsFindRun(){
+    const q=docsFind.q.trim(),seq=++docsFind.seq;
+    if(!q){docsFind.result=null;}else{try{const r=await api('/api/search',{q,scopes:['private'],kinds:['document'],limit:20});if(seq!==docsFind.seq)return;docsFind.result=r;}catch(e){if(seq!==docsFind.seq)return;docsFind.result={error:e.status===429?'busy':'error'};}}
+    for(const p of docsPanels){const out=p.querySelector?.('.docs-find-results');if(out)docsFindDraw(out);}
+}
+function docsFindDraw(out){
+    const r=docsFind.result;out.replaceChildren();if(!r)return;
+    if(r.error){out.append(node('p',dsw(r.error)));return;}
+    if(!r.results.length)out.append(node('p',dsw('searchNone')));
+    if(r.corrected){const b=button(dsw('didYouMean',r.corrected),()=>{docsFind.q=r.corrected;const input=out.parentElement?.querySelector('input');if(input)input.value=r.corrected;docsFindRun();});b.className='docs-suggest';out.append(b);}
+    const ul=node('ul');ul.className='docs-hits';
+    for(const h of r.results){
+        const li=node('li');li.dataset.docsHit=h.ref.id;li.dataset.line=String(h.line||'');
+        const b=button(h.title,()=>docsOpenAt(h.ref.id,h.ref.path,h.line||0));b.className='docs-hit';
+        li.append(b,node('small',' '+[h.ref.path,h.line?dsw('lineN',h.line):''].filter(Boolean).join(' · ')));
+        if(h.snippet)li.append(docsSnippet(h.snippet,h.marks));
+        ul.append(li);
+    }
+    out.append(ul);
+}
+function docsSnippet(text,marks){
+    const box=node('div');box.className='docs-hit-snippet';let at=0;
+    for(const [a,b] of (marks||[]).filter(m=>Array.isArray(m)&&m[0]>=0&&m[1]<=text.length&&m[0]<m[1]).sort((x,y)=>x[0]-y[0])){
+        if(a<at)continue;if(a>at)box.append(document.createTextNode(text.slice(at,a)));box.append(node('mark',text.slice(a,b)));at=b;}
+    if(at<text.length)box.append(document.createTextNode(text.slice(at)));
+    return box;
+}
+// Opens a document's editor and, once it is loaded, the file `path` at `line` (1-based).
+function docsOpenAt(id,path,line){
+    docsOpenEditor(id);
+    const st=docsState(id);let tries=0;
+    const go=()=>{
+        if(st.missing)return;
+        if(!st.meta||st.loading||!st.ui?.ta?.isConnected){if(++tries<100)setTimeout(go,50);return;}
+        if(line>0)docsGoto(st,path||st.path,line);
+        else if(path&&path!==st.path&&st.files.some(f=>f.path===path&&f.kind==='text'))docsFlush(st).then(()=>docsLoad(st,path));
+    };
+    go();
 }
 function docsTexCard(panel){
     const card=node('div');card.className='docs-card docs-tex';card.append(node('h3',dsw('tex')));
@@ -293,7 +354,7 @@ function docsEditorBuild(panel,st){
         ui.print=button(dsw('print'),()=>docsPrint(st));
         bar.append(ui.toggle,ui.print);
     }
-    ui.statement=docsStatementSelect(st);if(ui.statement)bar.append(ui.statement);
+    for(const c of docsStatementControls(st))bar.append(c);
     ui.conflict=el('div','','docs-conflict');ui.conflict.setAttribute('role','alert');
     ui.message=el('div','','docs-message');
     const body=el('div','','docs-body'+(latex?' docs-latex':st.preview?' docs-split':''));
@@ -316,19 +377,48 @@ function docsEditorBuild(panel,st){
     docsEditorUpdate(st);
     if(!latex&&st.preview)docsPreview(st,true);
 }
-function docsStatementSelect(st){
-    const cid=st.meta.course_id;if(!cid)return null;
+// The statement of a document (T007 slice 2, D107): the PDF it solves, kept with the
+// document. "📌 Statement: …" opens it beside the editor; choosing a PDF in "Statement…"
+// opens it and keeps it as the statement; "— no statement" clears it.
+function docsStatementRef(meta){
+    const s=meta?.statement;if(!s)return null;
+    if(s.sha256)return {file:s.sha256,name:s.name};
+    const a=(data?.artifacts||[]).find(x=>x.path===s.path);
+    return data?.snapshot&&a?{snapshot:data.snapshot,path:a.path,blob:a.blob}:null;
+}
+function docsStatementName(meta){const s=meta?.statement;return s?(s.name||String(s.path).split('/').at(-1)):'';}
+function docsOpenStatementOf(d){
+    const meta=typeof d==='string'?docsMeta(d):d,ref=docsStatementRef(meta);if(!ref)return false;
+    if(dockTabs().some(t=>t.kind==='editor'&&t.ref===meta.id))docsBeside({id:meta.id},'document',ref);else workspaceOpen('document',ref);
+    return true;
+}
+async function docsSetStatement(id,source){
+    let meta=docsMeta(id);if(!meta){await docsRefresh();meta=docsMeta(id);}if(!meta)return null;
+    try{const r=await api('/api/documents/statement',{id,expected:meta.revision,source});
+        const st=docsEditors.get(id);if(st?.meta){Object.assign(st.meta,{revision:r.revision,statement:r.statement});if(st.panel?.isConnected)docsEditorBuild(st.panel,st);}
+        await docsRefresh();return r;}
+    catch(e){docsNote(id,e.status===409?'conflict':e.status===429?'busy':'error');if(e.status===409)await docsRefresh();return null;}
+}
+function docsNote(id,key){const st=docsEditors.get(id);if(st){st.message=dsw(key);docsEditorUpdate(st);}else{docsSay(key);docsDrawAll();}}
+function docsStatementControls(st){
+    const m=st.meta,cid=m.course_id,out=[];
+    if(m.statement){const ref=docsStatementRef(m),b=button(dsw('statementOf',docsStatementName(m)),()=>{if(!docsOpenStatementOf(m)){st.message=dsw('statementGone');docsEditorUpdate(st);}});
+        b.dataset.docsStatementOpen=st.id;b.disabled=!ref;if(!ref)b.title=dsw('statementGone');out.push(b);}
     const items=[];
-    for(const a of (data?.artifacts||[]))if(a.course_id===cid&&a.path.toLowerCase().endsWith('.pdf'))items.push({score:(String(a.year)===st.meta.year?2:0)+(a.period===st.meta.period?1:0),label:a.path.split('/').slice(-2).join('/'),ref:{snapshot:data.snapshot,path:a.path,blob:a.blob}});
-    for(const f of (typeof inboxFiles!=='undefined'&&inboxFiles?.attachments)||[])if(f.course_id===cid&&f.media==='pdf')items.push({score:3,label:'★ '+f.name,ref:{file:f.sha256,name:f.name}});
+    if(cid){
+        for(const a of (data?.artifacts||[]))if(a.course_id===cid&&a.path.toLowerCase().endsWith('.pdf'))items.push({score:(String(a.year)===m.year?2:0)+(a.period===m.period?1:0),label:a.path.split('/').slice(-2).join('/'),ref:{snapshot:data.snapshot,path:a.path,blob:a.blob},source:{public:{path:a.path,blob:a.blob}}});
+        for(const f of (typeof inboxFiles!=='undefined'&&inboxFiles?.attachments)||[])if(f.course_id===cid&&f.media==='pdf')items.push({score:3,label:'★ '+f.name,ref:{file:f.sha256,name:f.name},source:{file:{sha256:f.sha256,name:f.name}}});
+    }
+    if(!items.length&&!m.statement)return cid?[docsStatementEmpty()]:out;
     items.sort((a,b)=>b.score-a.score||a.label.localeCompare(b.label));
     const s=node('select');s.setAttribute('aria-label',dsw('statement'));s.dataset.docsStatement='1';
     const first=node('option',items.length?dsw('statement'):dsw('statementNone'));first.value='';s.append(first);
     items.slice(0,200).forEach((it,k)=>{const o=node('option',it.label);o.value=String(k);s.append(o);});
-    s.disabled=!items.length;
-    s.onchange=()=>{const it=items[+s.value];s.value='';if(it)docsBeside(st,'document',it.ref);};
-    return s;
+    if(m.statement){const o=node('option',dsw('statementClear'));o.value='clear';s.append(o);}
+    s.onchange=()=>{const v=s.value;s.value='';if(v==='clear'){docsSetStatement(st.id,null);return;}const it=items[+v];if(!it)return;docsBeside(st,'document',it.ref);docsSetStatement(st.id,it.source);};
+    out.push(s);return out;
 }
+function docsStatementEmpty(){const s=node('select');s.setAttribute('aria-label',dsw('statement'));s.dataset.docsStatement='1';const o=node('option',dsw('statementNone'));o.value='';s.append(o);s.disabled=true;return s;}
 // Opens a view in the dock group next to the editor (or brings an open one forward).
 function docsBeside(st,kind,ref){
     const editor=dockTabs().find(t=>t.kind==='editor'&&t.ref===st.id);
@@ -351,6 +441,15 @@ function docsEditorUpdate(st){
     if(st.conflict){ui.conflict.append(node('span',dsw('conflict')+' '),button(dsw('reloadDisk'),()=>docsResolve(st,false)),button(dsw('keepMine'),()=>docsResolve(st,true)));}
     ui.message.replaceChildren();
     if(st.message)ui.message.append(node('span',st.message));
+    // KaTeX is installed only on an explicit click (D102); the click can happen right here.
+    if(st.mathMissing&&st.meta?.format==='markdown'&&st.preview){
+        const job=docsTex?.assets?.job,a=docsTex?.assets;
+        if(job?.state==='running')ui.message.append(node('span',dsw('installing',job.step||'…')));
+        else{const b=button(dsw('mathInstall'),docsInstall);b.dataset.docsMathInstall='1';b.disabled=!connected;
+            ui.message.append(node('span',(st.message?' ':'')+dsw('mathRaw')+' '),b);
+            if(a)ui.message.append(node('small',' '+dsw('mathNote').replace('{n}',docsSize(a.download_bytes)).replace('{h}',a.hosts.join(', '))));
+            if(job?.state==='failed')ui.message.append(node('span',' '+dsw('installFailed',job.error||'?')));}
+    }
     if(st.image){ui.message.append(node('span',dsw('imageAdded',st.image)+' '),button(dsw('insert'),()=>docsInsert(st,'\\includegraphics[width=0.7\\textwidth]{'+st.image+'}')));}
     if(st.meta?.format==='latex'){
         const tex=docsTex?.tex,none=tex&&!tex.engines.length;
@@ -435,7 +534,7 @@ function docsPreview(st,now=false){
     const run=async()=>{const box=st.ui?.preview;if(!box||!box.isConnected)return;
         const t0=performance.now();box.replaceChildren(mdRender(st.content,box.ownerDocument));
         const r=await mdMath(box);st.math={...r,ms:Math.round(performance.now()-t0)};box.dataset.math=String(r.math);box.dataset.katex=String(r.katex);
-        st.message=r.math&&!r.katex?dsw('mathRaw'):'';docsEditorUpdate(st);};
+        st.mathMissing=!!(r.math&&!r.katex);docsEditorUpdate(st);};
     if(now)run();else st.previewTimer=setTimeout(run,200);
 }
 function docsPrint(st){

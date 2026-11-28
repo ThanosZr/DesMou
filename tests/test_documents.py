@@ -61,7 +61,7 @@ def wait(runner):
 class Records(unittest.TestCase):
     def value(self, **changes):
         return {'title': 'Λύση', 'format': 'latex', 'template': 'solution', 'main': 'main.tex', 'course_id': COURSE,
-                'year': '2024', 'period': 'feb', 'problem': 'Θέμα 2', **changes}
+                'year': '2024', 'period': 'feb', 'problem': 'Θέμα 2', 'statement': None, **changes}
 
     def test_document_record(self):
         encode('document', 'doc-' + 'a' * 32, self.value())

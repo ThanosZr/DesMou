@@ -42,6 +42,15 @@ def session(browser, server, errors, foreign):
     return context, page
 
 
+def thesis_fonts():
+    """Whether this TeX has the fonts of the thesis template (texlive-fonts-extra on Debian)."""
+    import subprocess
+    kpsewhich = shutil.which('kpsewhich')
+    if not kpsewhich:
+        return False
+    return all(subprocess.run([kpsewhich, name], capture_output=True).returncode == 0 for name in ('beramono.sty', 'libertinus.sty'))
+
+
 def editor_text(page):
     return page.locator('.docs-source').first.input_value()
 
@@ -78,7 +87,8 @@ def run(browser, server, root, assets_from):
         expect(ed.locator('.docs-ed-head h2')).to_contain_text(course_title)
         expect(ed.locator('.md-preview h1')).to_contain_text(course_title)
         expect(ed.locator('.md-preview')).to_have_attribute('data-katex', 'false')
-        expect(ed.locator('.docs-message')).to_contain_text('Math shown as TeX')
+        expect(ed.locator('.docs-message')).to_contain_text('Math is shown as TeX')
+        expect(ed.locator('[data-docs-math-install]')).to_be_visible()  # the install offered in the editor itself
         docs = server.documents.list()['documents']
         require(len(docs) == 1 and docs[0]['format'] == 'markdown' and docs[0]['course_id'], 'one Markdown document for the course')
         doc_id = docs[0]['id']
@@ -184,10 +194,15 @@ def run(browser, server, root, assets_from):
             expect(ed.locator('.docs-errors')).to_contain_text('The compile was stopped')
             t0 = time.perf_counter()
             ed.get_by_role('button', name='Clean compile').click()
-            expect(ed.locator('.docs-results [data-compile-state]')).to_have_attribute('data-compile-state', 'ok', timeout=300000)
-            out['thesis_compile_s'] = round(time.perf_counter() - t0, 1)
-            out['thesis_steps'] = ed.locator('.docs-results .docs-ok').inner_text()
-            expect(page.locator('.panel[data-pdf-ready]', has_text='Compiled PDF').first).to_be_visible()
+            if thesis_fonts():
+                expect(ed.locator('.docs-results [data-compile-state]')).to_have_attribute('data-compile-state', 'ok', timeout=300000)
+                out['thesis_compile_s'] = round(time.perf_counter() - t0, 1)
+                out['thesis_steps'] = ed.locator('.docs-results .docs-ok').inner_text()
+                expect(page.locator('.panel[data-pdf-ready]', has_text='Compiled PDF').first).to_be_visible()
+            else:  # documented limit: without the extra fonts the compile stops with the hint
+                expect(ed.locator('.docs-results [data-compile-state]')).to_have_attribute('data-compile-state', 'failed', timeout=300000)
+                expect(ed.locator('.docs-errors .docs-hint').first).to_contain_text('missing')
+                out['thesis_compile'] = 'not run: the thesis fonts (texlive-fonts-extra) are not installed; the missing-font hint was shown'
         ed.locator('[data-docs-file]').select_option('body_matter/intro.tex')
         expect(ed.locator('.docs-source')).to_have_attribute('data-docs-source', 'body_matter/intro.tex')
         require('\\chapter' in ed.locator('.docs-source').input_value(), 'chapter file loaded')

@@ -293,6 +293,33 @@ class Inbox:
                 del self._hashes[key]
             return {'folder': str(self.folder), 'entries': entries, 'skipped': skipped}
 
+    def peek(self):
+        """Name, size and the already known SHA-256 and type of each listed Inbox file,
+        without hashing anything new (for the search index)."""
+        with self.lock:
+            if self.folder.is_symlink() or not self.folder.is_dir():
+                return []  # nothing created by a search
+            rows, _ = self._candidates()
+            out = []
+            for name, info in rows:
+                known = self._hashes.get((name, info.st_size, info.st_mtime_ns, info.st_ino))
+                out.append({'name': name, 'size': info.st_size, 'sha256': known[0] if known else None,
+                            'media': known[1] if known else None})
+            return out
+
+    def read(self, name, sha, limit):
+        """Bytes of the listed Inbox file `name` with content `sha`, at most `limit` bytes
+        (OverflowError above it)."""
+        with self.lock:
+            path = self.find(name, sha)
+            with open(path, 'rb') as stream:
+                data = stream.read(limit + 1)
+        if len(data) > limit:
+            raise OverflowError('file too large')
+        if hashlib.sha256(data).hexdigest() != sha:
+            raise KeyError('the Inbox file changed')
+        return path.name, data
+
     def find(self, name, sha):
         """Path of the listed Inbox file `name` whose content has SHA-256 `sha`, or KeyError."""
         if type(name) is not str or not listable(name) or type(sha) is not str or not SHA.fullmatch(sha):
@@ -412,6 +439,26 @@ class Inbox:
             raise
         return self.store / sha
 
+    def private_bytes(self, sha, limit=MAX_FILE):
+        """Bytes of the private or Inbox file with SHA-256 `sha` (any type, for the file
+        viewers, T007 slice 2); OverflowError above `limit`."""
+        if type(sha) is not str or not SHA.fullmatch(sha):
+            raise ValueError('invalid private file reference')
+        with self.lock:
+            path = self._stored(sha) or self.by_sha(sha)
+            if path is None and self.folder.is_dir():
+                self.list()
+                path = self.by_sha(sha)
+            if path is None:
+                raise KeyError('private file not found')
+            with open(path, 'rb') as stream:
+                data = stream.read(limit + 1)
+        if len(data) > limit:
+            raise OverflowError('file too large to show')
+        if hashlib.sha256(data).hexdigest() != sha:
+            raise ValueError('private file changed')
+        return data
+
     def pdf(self, sha):
         """Bytes of the private or Inbox PDF with SHA-256 `sha` for the sandboxed renderer."""
         if type(sha) is not str or not SHA.fullmatch(sha):
@@ -477,11 +524,42 @@ class Inbox:
                 raise KeyError('no such attachment')
             sha = current.value['sha256']
             self.library.save('attachment', request['id'], None, request['expected'])
-            if not any(r.value['sha256'] == sha for r in self.library.list('attachment')):
+            self.release(sha)
+            return {'removed': request['id']}
+
+    def in_use(self, sha):
+        """Whether an attachment or the statement of a document (T007 slice 2) refers to the
+        stored file `sha`."""
+        if any(r.value['sha256'] == sha for r in self.library.list('attachment')):
+            return True
+        return any((r.value.get('statement') or {}).get('sha256') == sha for r in self.library.list('document'))
+
+    def keep_statement(self, name, sha):
+        """Copy a listed Inbox PDF into the private store (for a document's statement);
+        returns its SHA-256 and listed name."""
+        with self.lock:
+            path = self.find(name, sha)
+            info = path.lstat()
+            if info.st_size > MAX_FILE:
+                raise ValueError('file too large')
+            with open(path, 'rb') as stream:
+                media, _ = sniff(stream.read(4096), path.name)
+            if media != 'pdf':
+                raise ValueError('a statement is a PDF')
+            self.keep(path, sha)
+            return {'sha256': sha, 'name': path.name}
+
+    def stored(self, sha):
+        """Whether the private store holds `sha` (a valid SHA-256)."""
+        return type(sha) is str and SHA.fullmatch(sha) is not None and self._stored(sha) is not None
+
+    def release(self, sha):
+        """Delete the stored file `sha` when nothing refers to it any more."""
+        with self.lock:
+            if sha and SHA.fullmatch(sha) and not self.in_use(sha):
                 stored = self._stored(sha)
                 if stored:
                     stored.unlink()
-            return {'removed': request['id']}
 
 
 def _reveal(folder):

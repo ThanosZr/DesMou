@@ -28,7 +28,7 @@ const WINDOW_MEMBERS = [
   'IntersectionObserver', 'PerformanceObserver', 'BroadcastChannel', 'MessageChannel',
 ];
 // The server serves fixed asset names; map the URL path to the repository file.
-const FILES = { '/pdf-viewer.js': 'pdf_viewer.js' };
+const FILES = { '/pdf-viewer.js': 'pdf_viewer.js', '/file-viewer.js': 'file_viewer.js' };
 const scriptsOf = (html) => [...fs.readFileSync(path.join(WEB, html), 'utf8').matchAll(/<script[^>]*\bsrc="([^"]+)"/g)].map((m) => m[1]);
 let checks = 0;
 
@@ -65,7 +65,7 @@ function check(page) {
 check('index.html');
 check('viewhost.html');
 // The order that index.html uses must still include every application script.
-assert.deepEqual(scriptsOf('index.html'), ['/planner.js', '/docking.js', '/pdf-viewer.js', '/windows.js', '/sky.js', '/discovery.js', '/settings.js', '/forum.js', '/navigator.js', '/inbox.js', '/markdown.js', '/docs.js', '/app.js']);
+assert.deepEqual(scriptsOf('index.html'), ['/planner.js', '/docking.js', '/pdf-viewer.js', '/file-viewer.js', '/windows.js', '/sky.js', '/discovery.js', '/settings.js', '/forum.js', '/navigator.js', '/inbox.js', '/markdown.js', '/docs.js', '/app.js']);
 assert.deepEqual(scriptsOf('viewhost.html'), ['/viewhost.js']);
 // The removed child-realm protocol must not come back in any served script.
 for (const file of fs.readdirSync(WEB).filter((f) => f.endsWith('.js')))

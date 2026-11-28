@@ -107,6 +107,13 @@ class Documents:
             raise KeyError('no such document')
         return row
 
+    @staticmethod
+    def _value(row):
+        """The record value with the fields added after it was saved (slice 2: statement)."""
+        value = dict(row.value)
+        value.setdefault('statement', None)
+        return value
+
     def _summary(self, row):
         folder = self.folder / row.entity_id
         main = folder / row.value['main']
@@ -118,7 +125,7 @@ class Documents:
             pdf = _sha((folder / '.desmou' / 'last.pdf').read_bytes()[:MAX_PDF + 1])
         except OSError:
             pdf = None
-        return {'id': row.entity_id, 'revision': row.revision, 'created_at': row.created_at, **row.value,
+        return {'id': row.entity_id, 'revision': row.revision, 'created_at': row.created_at, **self._value(row),
                 'updated': updated, 'pdf': pdf, 'missing': not folder.is_dir()}
 
     # ------------------------------------------------------------------ listing
@@ -223,14 +230,21 @@ class Documents:
         """Add an image or PDF to the project's figures/ folder (LaTeX documents)."""
         if type(length) is not int or not 0 < length <= MAX_ASSET:
             raise ValueError('invalid size')
+        data = stream.read(length)
+        if len(data) != length:
+            raise ValueError('short body')
+        return self.import_bytes(doc_id, name, data)
+
+    def import_bytes(self, doc_id, name, data):
+        """import_asset for bytes already read (an image of the Inbox, T007 slice 2)."""
+        length = len(data)
+        if not 0 < length <= MAX_ASSET:
+            raise ValueError('invalid size')
         clean = unicodedata.normalize('NFC', name if type(name) is str else '').replace('\\', '/').rsplit('/', 1)[-1].strip(' .')
         clean = ''.join(c if c.isalnum() or c in '-_.' else '_' for c in clean)[:100]
         suffix = os.path.splitext(clean)[1].lower()
         if not clean or not _valid_part(clean) or suffix not in IMPORT:
             raise ValueError('only .png, .jpg or .pdf')
-        data = stream.read(length)
-        if len(data) != length:
-            raise ValueError('short body')
         sniffed = next((ext for magic, ext in IMAGE_MAGIC if data.startswith(magic)), None)
         if sniffed is None or (sniffed == '.jpg') != (suffix in ('.jpg', '.jpeg')) or (sniffed != '.jpg' and sniffed != suffix):
             raise ValueError('the content is not the named type')
@@ -266,7 +280,7 @@ class Documents:
             raise ValueError('a title is needed')
         main = 'main.md' if fmt == 'markdown' else 'main.tex'
         value = {'title': title, 'format': fmt, 'template': kind, 'main': main, 'course_id': request['course_id'],
-                 'year': request['year'], 'period': _one_line(request['period'], 80), 'problem': problem[:120]}
+                 'year': request['year'], 'period': _one_line(request['period'], 80), 'problem': problem[:120], 'statement': None}
         doc_id = 'doc-' + uuid4().hex
         encode('document', doc_id, value)  # validate before anything is written
         if kind == 'thesis':
@@ -275,6 +289,34 @@ class Documents:
             files = {main: templates.markdown(kind, lang, title, course, exam, problem).encode('utf-8')}
         else:
             files = {main: templates.latex(kind, lang, title, course, exam, problem).encode('utf-8')}
+        return self._create(doc_id, value, files)
+
+    def create_from_text(self, request, name, data):
+        """A new Markdown document whose main file is `data`, the bytes of a text file of the
+        Inbox named `name` (T007 slice 2): UTF-8, at most MAX_TEXT bytes. The request is that
+        of create() without format/template (always a Markdown solution)."""
+        keys = {'title', 'course_id', 'course_title', 'year', 'period', 'exam_label', 'problem', 'lang'}
+        if type(request) is not dict or set(request) != keys:
+            raise ValueError('invalid request')
+        if os.path.splitext(name)[1].lower() not in ('.md', '.markdown', '.txt'):
+            raise ValueError('only .md, .markdown or .txt')
+        if len(data) > MAX_TEXT:
+            raise OverflowError('file too large to edit')
+        try:
+            data.decode('utf-8')
+        except UnicodeDecodeError:
+            raise ValueError('not UTF-8 text')
+        title = _one_line(request['title'], 200) or _one_line(os.path.splitext(name)[0][:200], 200)
+        if not title:
+            raise ValueError('a title is needed')
+        value = {'title': title, 'format': 'markdown', 'template': 'blank', 'main': 'main.md', 'course_id': request['course_id'],
+                 'year': request['year'], 'period': _one_line(request['period'], 80), 'problem': _one_line(request['problem'], 120),
+                 'statement': None}
+        doc_id = 'doc-' + uuid4().hex
+        encode('document', doc_id, value)
+        return self._create(doc_id, value, {'main.md': data})
+
+    def _create(self, doc_id, value, files):
         with self.lock:
             if len(self.library.list('document')) >= MAX_DOCUMENTS:
                 raise OverflowError('too many documents')
@@ -304,24 +346,39 @@ class Documents:
             raise ValueError('invalid update request')
         with self.lock:
             row = self._record(request['id'])
-            value = dict(row.value, title=_one_line(request['title'], 200), problem=_one_line(request['problem'], 120))
+            value = dict(self._value(row), title=_one_line(request['title'], 200), problem=_one_line(request['problem'], 120))
             if not value['title']:
                 raise ValueError('a title is needed')
             saved = self.library.save('document', request['id'], value, request['expected'])
             return self._summary(saved)
 
+    def set_statement(self, request):
+        """Set (or clear, None) the PDF a document solves; `expected` revision required.
+        statement: {sha256, name} of a private stored file or {path, blob} of a file of the
+        public snapshot (checked by the caller to exist). Returns the summary and the
+        previous private file, so that the caller can release it."""
+        if type(request) is not dict or set(request) != {'id', 'expected', 'statement'}:
+            raise ValueError('invalid statement request')
+        with self.lock:
+            row = self._record(request['id'])
+            old = self._value(row)['statement']
+            value = dict(self._value(row), statement=request['statement'])
+            saved = self.library.save('document', request['id'], value, request['expected'])
+            previous = old.get('sha256') if old and old.get('sha256') != (request['statement'] or {}).get('sha256') else None
+            return self._summary(saved), previous
+
     def delete(self, request):
         if type(request) is not dict or set(request) != {'id', 'expected'}:
             raise ValueError('invalid delete request')
         with self.lock:
-            self._record(request['id'])
+            statement = self._value(self._record(request['id']))['statement']
             folder = self.folder / request['id']
             self.library.save('document', request['id'], None, request['expected'])
             if folder.is_dir() and not folder.is_symlink():
                 trash = self.folder / ('.deleted-' + uuid4().hex)
                 os.replace(folder, trash)
                 shutil.rmtree(trash, ignore_errors=True)
-            return {'removed': request['id']}
+            return {'removed': request['id'], 'released': (statement or {}).get('sha256')}
 
     # ---------------------------------------------------------------- outputs
     def compile_target(self, doc_id):

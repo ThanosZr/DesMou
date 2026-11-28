@@ -45,6 +45,7 @@ jobs:
           node --check web/inbox.js
           node --check web/markdown.js
           node --check web/docs.js
+          node --check web/file_viewer.js
           node tests/test_discovery_js.js
           node tests/test_settings_js.js
           node tests/test_navigator_js.js

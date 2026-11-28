@@ -19,9 +19,21 @@ const calls = [];
 const context = vm.createContext({ console, setInterval: () => 1, clearInterval() {}, lang: 'el', childNonce: null, connected: true, data,
   dockTabs: () => tabs, groups: [{ id: 'left', active: 'view-2' }], dockFocus: 'view-1', dockMounts: new Map(),
   workspaceOpen: (...a) => calls.push(['open', ...a]), dockOpen: (...a) => calls.push(['dockOpen', ...a]), dockResetPositions: () => calls.push(['reset']),
-  settingsOpen: () => calls.push(['settings']), api: async () => ({ records: { note: [{ entity_id: 'n1', value: { text: 'Fourier σειρές: άσκηση 3 λυμένη' } }] } }),
+  settingsOpen: () => calls.push(['settings']), api: async (p, b) => { apiCalls.push([p, b]); return (routes[p] || routes['/api/planner'])(b); },
   JSON, Math, Number, Set, Map, WeakMap, Object, Array, String, RegExp, Promise, URL, encodeURIComponent, structuredClone });
-for (const f of ['settings.js', 'forum.js', 'navigator.js']) vm.runInContext(read(f), context);
+// T007 slice 2: the local API the new intents read (documents, Inbox, search); never an action.
+const apiCalls = [], DOC = 'doc-' + 'a'.repeat(32), PDFSHA = 'c'.repeat(64);
+const routes = {
+  '/api/planner': () => ({ records: { note: [{ entity_id: 'n1', value: { text: 'Fourier σειρές: άσκηση 3 λυμένη' } }] } }),
+  '/api/documents': () => ({ documents: [{ id: DOC, revision: 'r1', title: 'Σήματα — Θέμα 2', format: 'markdown', course_id: courses[1].id, year: '2024', period: 'feb', problem: 'Θέμα 2', statement: null, updated: 2 },
+    { id: 'doc-' + 'b'.repeat(32), revision: 'r2', title: 'Γραμμική — Θέμα 1', format: 'latex', course_id: courses[0].id, year: '', period: '', problem: '', statement: { sha256: PDFSHA, name: 'Θέματα.pdf' }, updated: 1 }] }),
+  '/api/inbox': () => ({ entries: [{ name: 'Θέματα Φεβ 2024.pdf', size: 2048, sha256: PDFSHA, media: 'pdf', warning: null, state: 'ready' },
+    { name: 'σχήμα.png', size: 512, sha256: 'd'.repeat(64), media: 'image', warning: null, state: 'ready' }, { name: 'σημειώσεις.md', size: 30, sha256: 'e'.repeat(64), media: 'text', warning: null, state: 'ready' }] }),
+  '/api/search': (b) => b.q === 'furier' ? { query: ['furier'], mode: 'and', results: [], suggestions: [{ from: 'furier', to: 'fourier', score: 0.92 }], corrected: 'fourier' }
+    : { query: b.q.split(' '), mode: 'and', results: [{ kind: 'document', scope: 'private', title: 'Σήματα — Θέμα 2', detail: 'main.md', ref: { id: DOC, path: 'main.md' }, line: 7, snippet: 'Ο μετασχηματισμός Fourier.', marks: [[18, 25]], why: ['fourier'] },
+      { kind: 'course', scope: 'public', title: courses[1].title, detail: '3', ref: { id: courses[1].id }, why: ['fourier'] }], suggestions: [], corrected: null },
+};
+for (const f of ['settings.js', 'forum.js', 'navigator.js', 'inbox.js', 'docs.js', 'file_viewer.js']) vm.runInContext(read(f), context);
 const run = (code) => vm.runInContext(code, context);
 let checks = 0;
 const eq0 = (a, b) => { assert.equal(a, b); checks++; };
@@ -95,6 +107,97 @@ assert.deepEqual(calls, [], 'no request ran an action by itself'); checks++;
   expect('άνοιξε τα έγγραφα', 'open_view', (x) => x.text === 'Άνοιγμα: τα Έγγραφα');
   assert.notEqual(ask('παλιά θέματα σήματα 2024').intent, 'doc_new', 'finding past exams is not a new draft'); checks++;
   assert.equal(calls.length, drafted, 'answering created nothing'); checks++;
+  // T007 slice 2 (D106): the normalization shared with desmou/search (one table for both).
+  const table = JSON.parse(fs.readFileSync(path.join(__dirname, '../fixtures/search_normalization.json'), 'utf8'));
+  for (const row of table.rows) {
+    context.__t = row.text;
+    assert.equal(run('navNorm(__t)'), row.norm, row.text);
+    for (const w of row.words) {
+      context.__w = w.word;
+      assert.deepEqual(JSON.parse(run('JSON.stringify([navLatin(__w),navLatinVariants(__w),navStem(__w)])')), [w.latin, w.variants, w.stem], row.text + ' / ' + w.word);
+    }
+    checks++;
+  }
+  // Greeklish: the same intents and courses as in Greek script.
+  expect('vale ti grammiki algevra sta agapimena', 'favorite_add', (x) => x.best.join() === 'Γραμμική Άλγεβρα');
+  expect('palia themata simata kai systimata 2024', 'exams', (x) => x.best.join() === 'Σήματα και Συστήματα' && x.year === 2024);
+  expect('neo proxeiro lysis gia grammiki algebra', 'doc_new', (x) => x.best.join() === 'Γραμμική Άλγεβρα');
+  expect('mhxanikh mathish', 'course', (x) => x.courses[0] === 'Μηχανική Μάθηση');
+  expect('pithanotites kai statistiki', 'course', (x) => x.courses[0] === 'Θεωρία Πιθανοτήτων και Στατιστική');
+  expect('Add linear algebra to my favourites', 'favorite_add', (x) => x.best.join() === 'Γραμμική Άλγεβρα'); // English unchanged
+  // Your documents, the Inbox, a statement, compile, search: proposals only.
+  const pending = async (q) => { context.__q = q; const a = await run('navigatorAnswer(__q).answer.pending'); return JSON.parse(JSON.stringify({ ...a, items: (a.items || []).map((i) => ({ label: i.label, detail: i.detail, snippet: i.snippet, actions: (i.actions || []).map((x) => [x.label, x.change]) })), actions: (a.actions || []).map((x) => [x.label, x.change]) })); };
+  const before = calls.length;
+  expect('οι λύσεις μου', 'docs_mine', (x) => x.pending);
+  let p = await pending('οι λύσεις μου');
+  assert.deepEqual(p.items.map((i) => i.label), ['Σήματα — Θέμα 2', 'Γραμμική — Θέμα 1']); checks++;
+  assert.deepEqual(p.items[1].actions, [['Άνοιγμα', false], ['Εκφώνηση', false]]); checks++;
+  p = await pending('τα έγγραφά μου για τα σήματα');
+  assert.deepEqual(p.items.map((i) => i.label), ['Σήματα — Θέμα 2']); checks++;
+  expect('τι κατέβασα;', 'inbox_list', (x) => x.pending);
+  p = await pending('τι κατέβασα;');
+  assert.deepEqual(p.items.map((i) => i.label), ['Θέματα Φεβ 2024.pdf', 'σχήμα.png', 'σημειώσεις.md']); checks++;
+  assert.deepEqual(p.items[0].actions, [['Προεπισκόπηση', false], ['⧉ Νέο παράθυρο', false]]); checks++; // a viewer, also in a new window
+  assert.deepEqual(p.items[2].actions, [['Προεπισκόπηση', false], ['⧉ Νέο παράθυρο', false], ['Νέα λύση Markdown από αυτό το αρχείο', true]]); checks++;
+  p = await pending('τι κατέβασα για τα σήματα');
+  assert.ok(p.items[0].actions.some((a) => a[0] === 'Επισύναψη στο «Σήματα και Συστήματα»' && a[1] === true)); checks++;
+  expect('άνοιξε τα εισερχόμενα', 'open_view'); // unchanged
+  expect('βάλε το τελευταίο pdf ως εκφώνηση', 'statement', (x) => x.pending);
+  p = await pending('βάλε το τελευταίο pdf ως εκφώνηση');
+  assert.equal(p.text, 'Άνοιξε πρώτα μια λύση (ή πες μου ποια) και ρώτα ξανά.'); checks++;
+  p = await pending('εκφώνηση για τη λύση της γραμμικής άλγεβρας από τα εισερχόμενα');
+  assert.equal(p.text, 'Ποιο PDF είναι η εκφώνηση της «Γραμμική — Θέμα 1»;'); checks++;
+  assert.deepEqual(p.actions, [['Ορισμός του «Θέματα Φεβ 2024.pdf» ως εκφώνησης της «Γραμμική — Θέμα 1»', true]]); checks++;
+  p = await pending('άνοιξε την εκφώνηση της γραμμικής άλγεβρας');
+  assert.deepEqual(p.actions, [['Άνοιγμα της εκφώνησης της «Γραμμική — Θέμα 1»', false]]); checks++;
+  expect('μεταγλώττισε', 'compile', (x) => x.text === 'Άνοιξε πρώτα μια λύση LaTeX.');
+  run("docsEditors.set('doc-" + 'b'.repeat(32) + "',{id:'doc-" + 'b'.repeat(32) + "',meta:{title:'Γραμμική — Θέμα 1',format:'latex'}})");
+  tabs.push({ id: 'view-9', kind: 'editor', ref: 'doc-' + 'b'.repeat(32) });
+  expect('μεταγλώττισε', 'compile', (x) => x.actions[0][0] === 'Μεταγλώττιση «Γραμμική — Θέμα 1»' && x.actions[0][1] === true);
+  p = await pending('βάλε το τελευταίο pdf ως εκφώνηση');
+  assert.equal(p.text, 'Ποιο PDF είναι η εκφώνηση της «Γραμμική — Θέμα 1»;'); checks++; // the editor on screen
+  tabs.pop();
+  expect('ψάξε fourier στις λύσεις μου', 'search', (x) => x.pending);
+  p = await pending('ψάξε fourier στις λύσεις μου');
+  assert.deepEqual(JSON.parse(JSON.stringify(apiCalls.at(-1))), ['/api/search', { q: 'fourier', scopes: ['private'], kinds: ['document'], limit: 12 }]); checks++;
+  assert.deepEqual([p.items[0].snippet, p.items[0].actions], ['Ο μετασχηματισμός Fourier.', [['Άνοιγμα', false]]]); checks++;
+  assert.ok(p.items[0].detail.includes('γραμμή 7') && p.items[0].detail.includes('δικό σου')); checks++;
+  p = await pending('βρες furier');
+  assert.deepEqual(p.chips, [{ label: 'Μήπως εννοείς «fourier»;', ask: 'βρες fourier' }]); checks++;
+  expect('ψάξε στις σημειώσεις μου για fourier', 'mine'); // the planner search stays
+  expect('πώς ορίζω την εκφώνηση μιας λύσης;', 'howto', (x) => x.guide === 'statement');
+  expect('πώς ψάχνω μέσα στις λύσεις μου;', 'howto', (x) => x.guide === 'search');
+  p = await pending('ζζζζ');
+  assert.ok(p.text.length > 0); checks++;
+  assert.equal(calls.length, before, 'answering and searching ran nothing'); checks++;
+  // T007 slice 2 (D108): courses by semester, year, flow (ροή), category; flows; upcoming exams.
+  const F = (id, title, sem, flows, extra = {}) => ({ ...C(id, title, [sem]), flows, category: null, taught: true, ...extra });
+  context.__more = [F(40, 'Μεταγλωττιστές', 8, ['Λ']), F(41, 'Υπολογισιμότητα και Πολυπλοκότητα', 8, ['Λ'], { taught: false }), F(42, 'Βάσεις Δεδομένων', 6, ['Λ']),
+    F(43, 'Τεχνητή Νοημοσύνη', 6, ['Λ']), F(44, 'Κρυπτογραφία', 9, ['Λ']), F(45, 'Ρομποτική', 8, ['Σ']), F(46, 'Ηλεκτρολογικό Σχέδιο', 7, ['Κ'], { category: 'required' })];
+  run(`data=Object.assign({},data,{courses:data.courses.map(c=>c.title==='Γραμμική Άλγεβρα'||c.title.startsWith('Μαθηματική Ανάλυση')?{...c,category:'required',flows:[]}:{...c,flows:[]}).concat(__more),
+    flows:{'Λ':'Λογισμικό Η/Υ','Σ':'Σήματα, Έλεγχος και Ρομποτική','Κ':'Κορμός 6ου–7ου εξαμήνου'},exams:data.exams.concat([{course_id:'${courses[1].id}',year:2099,period:'feb',raw_period:'Φεβρουάριος',date:'2099-02-10',time:'09:00',observation_id:'o9'}])})`);
+  const titles = (x) => x.items.join('|');
+  expect('ροή Λ 8ο', 'courses_list', (x) => titles(x) === 'Μεταγλωττιστές|Υπολογισιμότητα και Πολυπλοκότητα' && x.text.startsWith('8ο εξάμηνο · ροή Λ (Λογισμικό Η/Υ): 2'));
+  expect('ροη λ 8ου εξαμηνου', 'courses_list', (x) => titles(x) === 'Μεταγλωττιστές|Υπολογισιμότητα και Πολυπλοκότητα');
+  expect('roh L 8o', 'courses_list', (x) => titles(x) === 'Μεταγλωττιστές|Υπολογισιμότητα και Πολυπλοκότητα');
+  expect('μαθήματα λογισμικού 6ου εξαμήνου', 'courses_list', (x) => titles(x) === 'Βάσεις Δεδομένων|Τεχνητή Νοημοσύνη');
+  expect('όγδοο εξάμηνο ροή σ', 'courses_list', (x) => titles(x) === 'Ρομποτική');
+  expect('ροή Λ 5ο', 'courses_list', (x) => x.items.length === 0 && x.text.includes('Η ροή Λ έχει μαθήματα στα εξάμηνα 6, 8, 9'));
+  expect('υποχρεωτικά μαθήματα 1ου εξαμήνου', 'courses_list', (x) => titles(x) === 'Γραμμική Άλγεβρα|Μαθηματική Ανάλυση (Συναρτήσεις μιας Μεταβλητής)');
+  expect('μαθήματα 4ου έτους', 'courses_list', (x) => x.items.includes('Μηχανική Μάθηση') && x.items.includes('Μεταγλωττιστές') && !x.items.includes('Βάσεις Δεδομένων'));
+  expect('ποια μαθήματα της ροής Λ δεν διδάσκονται', 'courses_list', (x) => titles(x) === 'Υπολογισιμότητα και Πολυπλοκότητα');
+  expect('κορμός 7ου εξαμήνου', 'courses_list', (x) => titles(x).includes('Ηλεκτρολογικό Σχέδιο'));
+  run("lang='en'");
+  expect('flow L 9th semester', 'courses_list', (x) => titles(x) === 'Κρυπτογραφία');
+  expect('software courses of the 6th semester', 'courses_list', (x) => titles(x) === 'Βάσεις Δεδομένων|Τεχνητή Νοημοσύνη');
+  run("lang='el'");
+  expect('ποιες ροές υπάρχουν;', 'flows_list', (x) => x.items.length === 3 && x.items[0].startsWith('Λ · Λογισμικό'));
+  expect('πότε δίνω σήματα;', 'upcoming_exams', (x) => x.items.join() === '2099-02-10 09:00');
+  expect('επόμενες εξετάσεις', 'upcoming_exams', (x) => x.items[0] === '2099-02-10 09:00');
+  expect('θέματα 8ου εξαμήνου', 'courses_list', (x) => x.items.includes('Μεταγλωττιστές'));
+  expect('ομαδοποίηση ανά εξάμηνο', 'group'); // unchanged
+  expect('Βάλε τη γραμμική άλγεβρα στα αγαπημένα', 'favorite_add'); // unchanged
+  expect('θέμα 2', 'fallback'); // a bare number is not a semester
   // Size: answering at 2000 synthetic courses.
   context.data = { ...data, courses: Array.from({ length: 2000 }, (_, i) => C(1000 + i, (i % 2 ? 'Μάθημα ' : 'Course ') + i + ' Ανάλυση Συστημάτων', [1 + (i % 10)])).concat(courses) };
   run('data=globalThis.data');

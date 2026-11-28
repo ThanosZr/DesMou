@@ -1,0 +1,960 @@
+{
+ "about": "Shared normalization table of desmou/search/__init__.py and web/navigator.js (T007 slice 2, D106). Generated from the Python rules; both tests check it.",
+ "rows": [
+  {
+   "text": "Γραμμική Άλγεβρα",
+   "norm": "γραμμικη αλγεβρα",
+   "words": [
+    {
+     "word": "γραμμικη",
+     "latin": "gramiki",
+     "variants": [
+      "gramiki"
+     ],
+     "stem": "γραμμ"
+    },
+    {
+     "word": "αλγεβρα",
+     "latin": "algevra",
+     "variants": [
+      "algevra"
+     ],
+     "stem": "αλγεβ"
+    }
+   ]
+  },
+  {
+   "text": "grammiki algebra",
+   "norm": "grammiki algebra",
+   "words": [
+    {
+     "word": "grammiki",
+     "latin": "gramiki",
+     "variants": [
+      "gramiki"
+     ],
+     "stem": "gramm"
+    },
+    {
+     "word": "algebra",
+     "latin": "algevra",
+     "variants": [
+      "algevra"
+     ],
+     "stem": "algeb"
+    }
+   ]
+  },
+  {
+   "text": "grammikh algevra",
+   "norm": "grammikh algevra",
+   "words": [
+    {
+     "word": "grammikh",
+     "latin": "gramikx",
+     "variants": [
+      "gramikx",
+      "gramiki"
+     ],
+     "stem": "gramm"
+    },
+    {
+     "word": "algevra",
+     "latin": "algevra",
+     "variants": [
+      "algevra"
+     ],
+     "stem": "algev"
+    }
+   ]
+  },
+  {
+   "text": "Κυκλώματα",
+   "norm": "κυκλωματα",
+   "words": [
+    {
+     "word": "κυκλωματα",
+     "latin": "kiklomata",
+     "variants": [
+      "kiklomata"
+     ],
+     "stem": "κυκλωμ"
+    }
+   ]
+  },
+  {
+   "text": "kuklwmata",
+   "norm": "kuklwmata",
+   "words": [
+    {
+     "word": "kuklwmata",
+     "latin": "kiklomata",
+     "variants": [
+      "kiklomata"
+     ],
+     "stem": "kuklwm"
+    }
+   ]
+  },
+  {
+   "text": "desmouta",
+   "norm": "desmouta",
+   "words": [
+    {
+     "word": "desmouta",
+     "latin": "kiklomata",
+     "variants": [
+      "kiklomata"
+     ],
+     "stem": "kyklom"
+    }
+   ]
+  },
+  {
+   "text": "Ηλεκτρομαγνητικά Πεδία",
+   "norm": "ηλεκτρομαγνητικα πεδια",
+   "words": [
+    {
+     "word": "ηλεκτρομαγνητικα",
+     "latin": "ilektromagnitika",
+     "variants": [
+      "ilektromagnitika"
+     ],
+     "stem": "ηλεκτρομαγνητ"
+    },
+    {
+     "word": "πεδια",
+     "latin": "pedia",
+     "variants": [
+      "pedia"
+     ],
+     "stem": "πεδια"
+    }
+   ]
+  },
+  {
+   "text": "hlektromagnhtika pedia",
+   "norm": "hlektromagnhtika pedia",
+   "words": [
+    {
+     "word": "hlektromagnhtika",
+     "latin": "xlektromagnxtika",
+     "variants": [
+      "xlektromagnxtika",
+      "ilektromagnitika"
+     ],
+     "stem": "hlektromagnht"
+    },
+    {
+     "word": "pedia",
+     "latin": "pedia",
+     "variants": [
+      "pedia"
+     ],
+     "stem": "pedia"
+    }
+   ]
+  },
+  {
+   "text": "ilektromagnitika",
+   "norm": "ilektromagnitika",
+   "words": [
+    {
+     "word": "ilektromagnitika",
+     "latin": "ilektromagnitika",
+     "variants": [
+      "ilektromagnitika"
+     ],
+     "stem": "ilektromagnit"
+    }
+   ]
+  },
+  {
+   "text": "Θεωρία Πιθανοτήτων",
+   "norm": "θεωρια πιθανοτητων",
+   "words": [
+    {
+     "word": "θεωρια",
+     "latin": "8eoria",
+     "variants": [
+      "8eoria"
+     ],
+     "stem": "θεωρι"
+    },
+    {
+     "word": "πιθανοτητων",
+     "latin": "pi8anotiton",
+     "variants": [
+      "pi8anotiton"
+     ],
+     "stem": "πιθανοτη"
+    }
+   ]
+  },
+  {
+   "text": "pithanotiton",
+   "norm": "pithanotiton",
+   "words": [
+    {
+     "word": "pithanotiton",
+     "latin": "pi8anotiton",
+     "variants": [
+      "pi8anotiton",
+      "pitianotiton"
+     ],
+     "stem": "pithanoti"
+    }
+   ]
+  },
+  {
+   "text": "Μηχανική Μάθηση",
+   "norm": "μηχανικη μαθηση",
+   "words": [
+    {
+     "word": "μηχανικη",
+     "latin": "mixaniki",
+     "variants": [
+      "mixaniki"
+     ],
+     "stem": "μηχαν"
+    },
+    {
+     "word": "μαθηση",
+     "latin": "ma8isi",
+     "variants": [
+      "ma8isi"
+     ],
+     "stem": "μαθησ"
+    }
+   ]
+  },
+  {
+   "text": "mhxanikh mathish",
+   "norm": "mhxanikh mathish",
+   "words": [
+    {
+     "word": "mhxanikh",
+     "latin": "mxanikx",
+     "variants": [
+      "mxanikx",
+      "mixaniki"
+     ],
+     "stem": "mhxan"
+    },
+    {
+     "word": "mathish",
+     "latin": "ma8isx",
+     "variants": [
+      "ma8isx",
+      "ma8isi",
+      "matisi"
+     ],
+     "stem": "mathi"
+    }
+   ]
+  },
+  {
+   "text": "michaniki",
+   "norm": "michaniki",
+   "words": [
+    {
+     "word": "michaniki",
+     "latin": "mixaniki",
+     "variants": [
+      "mixaniki",
+      "micianiki"
+     ],
+     "stem": "michan"
+    }
+   ]
+  },
+  {
+   "text": "Σήματα και Συστήματα",
+   "norm": "σηματα και συστηματα",
+   "words": [
+    {
+     "word": "σηματα",
+     "latin": "simata",
+     "variants": [
+      "simata"
+     ],
+     "stem": "σηματ"
+    },
+    {
+     "word": "και",
+     "latin": "ke",
+     "variants": [
+      "ke"
+     ],
+     "stem": "και"
+    },
+    {
+     "word": "συστηματα",
+     "latin": "sistimata",
+     "variants": [
+      "sistimata"
+     ],
+     "stem": "συστημ"
+    }
+   ]
+  },
+  {
+   "text": "simata kai systhmata",
+   "norm": "simata kai systhmata",
+   "words": [
+    {
+     "word": "simata",
+     "latin": "simata",
+     "variants": [
+      "simata"
+     ],
+     "stem": "simat"
+    },
+    {
+     "word": "kai",
+     "latin": "ke",
+     "variants": [
+      "ke"
+     ],
+     "stem": "kai"
+    },
+    {
+     "word": "systhmata",
+     "latin": "sis8mata",
+     "variants": [
+      "sis8mata",
+      "sistimata"
+     ],
+     "stem": "systhm"
+    }
+   ]
+  },
+  {
+   "text": "Θερμοδυναμική",
+   "norm": "θερμοδυναμικη",
+   "words": [
+    {
+     "word": "θερμοδυναμικη",
+     "latin": "8ermodinamiki",
+     "variants": [
+      "8ermodinamiki"
+     ],
+     "stem": "θερμοδυναμ"
+    }
+   ]
+  },
+  {
+   "text": "thermodynamikh",
+   "norm": "thermodynamikh",
+   "words": [
+    {
+     "word": "thermodynamikh",
+     "latin": "8ermodinamikx",
+     "variants": [
+      "8ermodinamikx",
+      "8ermodinamiki",
+      "tiermodinamiki"
+     ],
+     "stem": "thermodynam"
+    }
+   ]
+  },
+  {
+   "text": "Εξετάσεις",
+   "norm": "εξετασεισ",
+   "words": [
+    {
+     "word": "εξετασεισ",
+     "latin": "exetasis",
+     "variants": [
+      "exetasis"
+     ],
+     "stem": "εξετασ"
+    }
+   ]
+  },
+  {
+   "text": "eksetaseis",
+   "norm": "eksetaseis",
+   "words": [
+    {
+     "word": "eksetaseis",
+     "latin": "exetasis",
+     "variants": [
+      "exetasis"
+     ],
+     "stem": "eksetas"
+    }
+   ]
+  },
+  {
+   "text": "exetaseis",
+   "norm": "exetaseis",
+   "words": [
+    {
+     "word": "exetaseis",
+     "latin": "exetasis",
+     "variants": [
+      "exetasis"
+     ],
+     "stem": "exetas"
+    }
+   ]
+  },
+  {
+   "text": "e3etaseis",
+   "norm": "e3etaseis",
+   "words": [
+    {
+     "word": "e3etaseis",
+     "latin": "exetasis",
+     "variants": [
+      "exetasis"
+     ],
+     "stem": "e3etas"
+    }
+   ]
+  },
+  {
+   "text": "Τηλεπικοινωνίες",
+   "norm": "τηλεπικοινωνιεσ",
+   "words": [
+    {
+     "word": "τηλεπικοινωνιεσ",
+     "latin": "tilepikinonies",
+     "variants": [
+      "tilepikinonies"
+     ],
+     "stem": "τηλεπικοινων"
+    }
+   ]
+  },
+  {
+   "text": "thlepikoinwnies",
+   "norm": "thlepikoinwnies",
+   "words": [
+    {
+     "word": "thlepikoinwnies",
+     "latin": "8lepikinonies",
+     "variants": [
+      "8lepikinonies",
+      "tilepikinonies"
+     ],
+     "stem": "thlepikoinwn"
+    }
+   ]
+  },
+  {
+   "text": "Αγγλική Γλώσσα",
+   "norm": "αγγλικη γλωσσα",
+   "words": [
+    {
+     "word": "αγγλικη",
+     "latin": "agliki",
+     "variants": [
+      "agliki"
+     ],
+     "stem": "αγγλι"
+    },
+    {
+     "word": "γλωσσα",
+     "latin": "glosa",
+     "variants": [
+      "glosa"
+     ],
+     "stem": "γλωσσ"
+    }
+   ]
+  },
+  {
+   "text": "angliki glwssa",
+   "norm": "angliki glwssa",
+   "words": [
+    {
+     "word": "angliki",
+     "latin": "agliki",
+     "variants": [
+      "agliki"
+     ],
+     "stem": "angli"
+    },
+    {
+     "word": "glwssa",
+     "latin": "glosa",
+     "variants": [
+      "glosa"
+     ],
+     "stem": "glwss"
+    }
+   ]
+  },
+  {
+   "text": "Ψηφιακά",
+   "norm": "ψηφιακα",
+   "words": [
+    {
+     "word": "ψηφιακα",
+     "latin": "psifiaka",
+     "variants": [
+      "psifiaka"
+     ],
+     "stem": "ψηφια"
+    }
+   ]
+  },
+  {
+   "text": "psifiaka",
+   "norm": "psifiaka",
+   "words": [
+    {
+     "word": "psifiaka",
+     "latin": "psifiaka",
+     "variants": [
+      "psifiaka"
+     ],
+     "stem": "psifi"
+    }
+   ]
+  },
+  {
+   "text": "μπαίνω",
+   "norm": "μπαινω",
+   "words": [
+    {
+     "word": "μπαινω",
+     "latin": "veno",
+     "variants": [
+      "veno"
+     ],
+     "stem": "μπαιν"
+    }
+   ]
+  },
+  {
+   "text": "mpainw",
+   "norm": "mpainw",
+   "words": [
+    {
+     "word": "mpainw",
+     "latin": "veno",
+     "variants": [
+      "veno"
+     ],
+     "stem": "mpain"
+    }
+   ]
+  },
+  {
+   "text": "bainw",
+   "norm": "bainw",
+   "words": [
+    {
+     "word": "bainw",
+     "latin": "veno",
+     "variants": [
+      "veno"
+     ],
+     "stem": "bainw"
+    }
+   ]
+  },
+  {
+   "text": "Ευχαριστώ",
+   "norm": "ευχαριστω",
+   "words": [
+    {
+     "word": "ευχαριστω",
+     "latin": "evxaristo",
+     "variants": [
+      "evxaristo"
+     ],
+     "stem": "ευχαρι"
+    }
+   ]
+  },
+  {
+   "text": "efxaristo",
+   "norm": "efxaristo",
+   "words": [
+    {
+     "word": "efxaristo",
+     "latin": "evxaristo",
+     "variants": [
+      "evxaristo"
+     ],
+     "stem": "efxari"
+    }
+   ]
+  },
+  {
+   "text": "eyxaristw",
+   "norm": "eyxaristw",
+   "words": [
+    {
+     "word": "eyxaristw",
+     "latin": "evxaristo",
+     "variants": [
+      "evxaristo"
+     ],
+     "stem": "eyxari"
+    }
+   ]
+  },
+  {
+   "text": "Αυτόματος Έλεγχος",
+   "norm": "αυτοματοσ ελεγχοσ",
+   "words": [
+    {
+     "word": "αυτοματοσ",
+     "latin": "avtomatos",
+     "variants": [
+      "avtomatos"
+     ],
+     "stem": "αυτομα"
+    },
+    {
+     "word": "ελεγχοσ",
+     "latin": "elegxos",
+     "variants": [
+      "elegxos"
+     ],
+     "stem": "ελεγχ"
+    }
+   ]
+  },
+  {
+   "text": "aftomatos elegxos",
+   "norm": "aftomatos elegxos",
+   "words": [
+    {
+     "word": "aftomatos",
+     "latin": "avtomatos",
+     "variants": [
+      "avtomatos"
+     ],
+     "stem": "aftoma"
+    },
+    {
+     "word": "elegxos",
+     "latin": "elegxos",
+     "variants": [
+      "elegxos"
+     ],
+     "stem": "elegx"
+    }
+   ]
+  },
+  {
+   "text": "ντουλάπα",
+   "norm": "ντουλαπα",
+   "words": [
+    {
+     "word": "ντουλαπα",
+     "latin": "dulapa",
+     "variants": [
+      "dulapa"
+     ],
+     "stem": "ντουλ"
+    }
+   ]
+  },
+  {
+   "text": "doulapa",
+   "norm": "doulapa",
+   "words": [
+    {
+     "word": "doulapa",
+     "latin": "dulapa",
+     "variants": [
+      "dulapa"
+     ],
+     "stem": "doula"
+    }
+   ]
+  },
+  {
+   "text": "Προγραμματισμός",
+   "norm": "προγραμματισμοσ",
+   "words": [
+    {
+     "word": "προγραμματισμοσ",
+     "latin": "programatismos",
+     "variants": [
+      "programatismos"
+     ],
+     "stem": "προγραμματισ"
+    }
+   ]
+  },
+  {
+   "text": "programmatismos",
+   "norm": "programmatismos",
+   "words": [
+    {
+     "word": "programmatismos",
+     "latin": "programatismos",
+     "variants": [
+      "programatismos"
+     ],
+     "stem": "programmatis"
+    }
+   ]
+  },
+  {
+   "text": "ΣΉΜΑΤΑ & συστήματα — 2024/Φεβ.pdf",
+   "norm": "σηματα συστηματα 2024 φεβ pdf",
+   "words": [
+    {
+     "word": "σηματα",
+     "latin": "simata",
+     "variants": [
+      "simata"
+     ],
+     "stem": "σηματ"
+    },
+    {
+     "word": "συστηματα",
+     "latin": "sistimata",
+     "variants": [
+      "sistimata"
+     ],
+     "stem": "συστημ"
+    },
+    {
+     "word": "2024",
+     "latin": "2024",
+     "variants": [
+      "2024"
+     ],
+     "stem": "2024"
+    },
+    {
+     "word": "φεβ",
+     "latin": "fev",
+     "variants": [
+      "fev"
+     ],
+     "stem": "φεβ"
+    },
+    {
+     "word": "pdf",
+     "latin": "pdf",
+     "variants": [
+      "pdf"
+     ],
+     "stem": "pdf"
+    }
+   ]
+  },
+  {
+   "text": "Fourier series, Laplace",
+   "norm": "fourier series laplace",
+   "words": [
+    {
+     "word": "fourier",
+     "latin": "furier",
+     "variants": [
+      "furier"
+     ],
+     "stem": "fouri"
+    },
+    {
+     "word": "series",
+     "latin": "series",
+     "variants": [
+      "series"
+     ],
+     "stem": "serie"
+    },
+    {
+     "word": "laplace",
+     "latin": "laplace",
+     "variants": [
+      "laplace"
+     ],
+     "stem": "lapla"
+    }
+   ]
+  },
+  {
+   "text": "Ἀρχιμήδης ὁ Συρακούσιος",
+   "norm": "αρχιμηδησ ο συρακουσιοσ",
+   "words": [
+    {
+     "word": "αρχιμηδησ",
+     "latin": "arximidis",
+     "variants": [
+      "arximidis"
+     ],
+     "stem": "αρχιμη"
+    },
+    {
+     "word": "ο",
+     "latin": "o",
+     "variants": [
+      "o"
+     ],
+     "stem": "ο"
+    },
+    {
+     "word": "συρακουσιοσ",
+     "latin": "sirakusios",
+     "variants": [
+      "sirakusios"
+     ],
+     "stem": "συρακουσ"
+    }
+   ]
+  },
+  {
+   "text": "naïve café",
+   "norm": "naive cafe",
+   "words": [
+    {
+     "word": "naive",
+     "latin": "neve",
+     "variants": [
+      "neve"
+     ],
+     "stem": "naive"
+    },
+    {
+     "word": "cafe",
+     "latin": "cave",
+     "variants": [
+      "cave"
+     ],
+     "stem": "cafe"
+    }
+   ]
+  },
+  {
+   "text": "Θέμα 2 (β)",
+   "norm": "θεμα 2 β",
+   "words": [
+    {
+     "word": "θεμα",
+     "latin": "8ema",
+     "variants": [
+      "8ema"
+     ],
+     "stem": "θεμα"
+    },
+    {
+     "word": "2",
+     "latin": "2",
+     "variants": [
+      "2"
+     ],
+     "stem": "2"
+    },
+    {
+     "word": "β",
+     "latin": "v",
+     "variants": [
+      "v"
+     ],
+     "stem": "β"
+    }
+   ]
+  },
+  {
+   "text": "x(t) = e^{-at}u(t)",
+   "norm": "x t e at u t",
+   "words": [
+    {
+     "word": "x",
+     "latin": "x",
+     "variants": [
+      "x"
+     ],
+     "stem": "x"
+    },
+    {
+     "word": "t",
+     "latin": "t",
+     "variants": [
+      "t"
+     ],
+     "stem": "t"
+    },
+    {
+     "word": "e",
+     "latin": "e",
+     "variants": [
+      "e"
+     ],
+     "stem": "e"
+    },
+    {
+     "word": "at",
+     "latin": "at",
+     "variants": [
+      "at"
+     ],
+     "stem": "at"
+    },
+    {
+     "word": "u",
+     "latin": "i",
+     "variants": [
+      "i"
+     ],
+     "stem": "u"
+    },
+    {
+     "word": "t",
+     "latin": "t",
+     "variants": [
+      "t"
+     ],
+     "stem": "t"
+    }
+   ]
+  },
+  {
+   "text": "Ö ß İ",
+   "norm": "o ß i",
+   "words": [
+    {
+     "word": "o",
+     "latin": "o",
+     "variants": [
+      "o"
+     ],
+     "stem": "o"
+    },
+    {
+     "word": "ß",
+     "latin": "ß",
+     "variants": [
+      "ß"
+     ],
+     "stem": "ß"
+    },
+    {
+     "word": "i",
+     "latin": "i",
+     "variants": [
+      "i"
+     ],
+     "stem": "i"
+    }
+   ]
+  },
+  {
+   "text": "二〇二四",
+   "norm": "二〇二四",
+   "words": [
+    {
+     "word": "二〇二四",
+     "latin": "二〇二四",
+     "variants": [
+      "二〇二四"
+     ],
+     "stem": "二〇二四"
+    }
+   ]
+  }
+ ]
+}

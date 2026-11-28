@@ -8,16 +8,20 @@ import json
 import sqlite3
 from urllib.parse import unquote
 
-from desmou.documents import MAX_ASSET
+from desmou.documents import MAX_ASSET, MAX_TEXT
 from desmou.documents.latex import Busy as CompileBusy
 from desmou.library import RevisionConflict
 from desmou.portable import pairs, reject
+from desmou.sync import valid_path
 
 WRITE_LIMIT = 4 * 1024 * 1024  # a 1 MiB UTF-8 file as JSON (escapes, surrogate pairs)
 GETS = ('/api/documents', '/api/tex')
 POSTS = ('/api/documents/create', '/api/documents/files', '/api/documents/read', '/api/documents/write',
          '/api/documents/update', '/api/documents/delete', '/api/documents/compile', '/api/documents/compile-status',
-         '/api/documents/compile-cancel', '/api/tex/detect', '/api/assets/install', '/api/open-guide')
+         '/api/documents/compile-cancel', '/api/tex/detect', '/api/assets/install', '/api/open-guide',
+         # T007 slice 2 (D107): the statement of a document, Inbox files into documents.
+         '/api/documents/statement', '/api/documents/import-inbox', '/api/documents/from-inbox')
+FROM_INBOX = {'name', 'sha256', 'title', 'course_id', 'course_title', 'year', 'period', 'exam_label', 'problem', 'lang'}
 # Install guides opened in the system browser by key; the client never sends an address.
 GUIDES = {'miktex': 'https://miktex.org/download', 'texlive': 'https://tug.org/texlive/',
           'texlive-windows': 'https://tug.org/texlive/windows.html', 'mactex': 'https://tug.org/mactex/'}
@@ -66,6 +70,17 @@ def handle(handler, method):
             result = docs.update(data)
         elif path == '/api/documents/delete':
             result = docs.delete(data)
+            released = result.pop('released', None)
+            if released:
+                s.inbox.release(released)
+        elif path == '/api/documents/statement' and set(data) == {'id', 'expected', 'source'}:
+            result = statement(s, data)
+        elif path == '/api/documents/import-inbox' and set(data) == {'id', 'name', 'sha256'}:
+            name, raw = s.inbox.read(data['name'], data['sha256'], MAX_ASSET)
+            result = docs.import_bytes(data['id'], name, raw)
+        elif path == '/api/documents/from-inbox' and set(data) == FROM_INBOX:
+            name, raw = s.inbox.read(data['name'], data['sha256'], MAX_TEXT)
+            result = docs.create_from_text({k: data[k] for k in FROM_INBOX - {'name', 'sha256'}}, name, raw)
         elif path == '/api/documents/compile' and set(data) == {'id', 'engine', 'clean'} and type(data['clean']) is bool:
             folder, main = docs.compile_target(data['id'])
             result = s.latex.start(data['id'], folder, main, data['engine'], data['clean'])
@@ -99,6 +114,45 @@ def handle(handler, method):
     finally:
         s.documents_slot.release()
     return True
+
+
+def _pair(value, keys):
+    if type(value) is not dict or set(value) != set(keys) or any(type(value[k]) is not str for k in keys):
+        raise ValueError('invalid source')
+    return value
+
+
+def statement(s, data):
+    """Set the statement of a document from one source: None (clear), {'inbox': {name,
+    sha256}} (a PDF of the Inbox, copied into the private store), {'file': {sha256, name}} (a
+    private stored file, e.g. an attachment) or {'public': {path, blob}} (a file of the public
+    snapshot). The previous private file is released when nothing else refers to it."""
+    src = data['source']
+    if src is None:
+        value = None
+    elif type(src) is dict and set(src) == {'inbox'}:
+        f = _pair(src['inbox'], ('name', 'sha256'))
+        value = s.inbox.keep_statement(f['name'], f['sha256'])
+    elif type(src) is dict and set(src) == {'file'}:
+        f = _pair(src['file'], ('sha256', 'name'))
+        if not s.inbox.stored(f['sha256']):
+            raise KeyError('no such private file')
+        value = {'sha256': f['sha256'], 'name': f['name']}
+    elif type(src) is dict and set(src) == {'public'}:
+        f = _pair(src['public'], ('path', 'blob'))
+        valid_path(f['path'])
+        value = {'path': f['path'], 'blob': f['blob']}
+    else:
+        raise ValueError('invalid source')
+    try:
+        summary, previous = s.documents.set_statement({'id': data['id'], 'expected': data['expected'], 'statement': value})
+    except BaseException:
+        if value and value.get('sha256'):
+            s.inbox.release(value['sha256'])  # a copy made for this request only
+        raise
+    if previous:
+        s.inbox.release(previous)
+    return summary
 
 
 def import_asset(handler):
