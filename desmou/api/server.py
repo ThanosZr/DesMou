@@ -24,10 +24,11 @@ from desmou.api.pdf_raster_cache import RasterCache
 from desmou.api.pdf_compile_cache import CompiledPDF
 from desmou.api.native_windows import NativeWindows
 from desmou.api.inbox import MAX_FILE as MAX_IMPORT, Inbox
-from desmou.api.forum_window import ForumWindow
+from desmou.api.forum_window import ForumWindow, GitHubWindow
 from desmou.api import documents as documents_http
 from desmou.api import organize as organize_http
 from desmou.api import annotations as annotations_http
+from desmou.api import workflow as workflow_http
 from desmou.api import search as search_http
 from desmou.api import file_view
 from desmou.documents import Documents
@@ -51,6 +52,7 @@ ASSETS = {'/': ('index.html', 'text/html; charset=utf-8'), '/app.js': ('app.js',
           '/coursemap.js': ('coursemap.js', 'text/javascript; charset=utf-8'), '/coursemap.css': ('coursemap.css', 'text/css; charset=utf-8'),
           '/organize.js': ('organize.js', 'text/javascript; charset=utf-8'), '/organize.css': ('organize.css', 'text/css; charset=utf-8'),
           '/annotations.js': ('annotations.js', 'text/javascript; charset=utf-8'),
+          '/workflow.js': ('workflow.js', 'text/javascript; charset=utf-8'), '/workflow.css': ('workflow.css', 'text/css; charset=utf-8'),
           '/navigator.js': ('navigator.js', 'text/javascript; charset=utf-8'),
           '/inbox.js': ('inbox.js', 'text/javascript; charset=utf-8'),
           '/markdown.js': ('markdown.js', 'text/javascript; charset=utf-8'),
@@ -118,6 +120,14 @@ class Server(ThreadingHTTPServer):
         self.annotations_slot = threading.BoundedSemaphore(1)
         self.annotations = annotations_http.AnnotationsAPI(workspace_root)
         self.folders.annotations = self.annotations
+        # T008/T009 (USER D135): the mplas GitHub workflow (sign-in, submissions, reviews, key,
+        # Forum post); GitHub is called from the backend only, after the person's action.
+        self.workflow_slot = threading.BoundedSemaphore(4)
+        self.workflow = workflow_http.WorkflowAPI(workspace_root, self.documents, self.settings)
+        self.workflow.open_link = lambda url: threading.Thread(target=self.opener, args=(url,), daemon=True).start()
+        self.workflow.revealer = lambda folder: self.inbox.revealer(folder)
+        self.github_window = GitHubWindow(workspace_root)
+        self.workflow.open_window = lambda url, keep: self.github_window.open(self.browser_exe, url, keep) if self.browser_exe else None
         # T007 slice 2 (D105/D106): the local search index, in memory, built on first use.
         self.search_slot = threading.BoundedSemaphore(1)
         self._search = None
@@ -474,6 +484,8 @@ class Handler(BaseHTTPRequestHandler):
         if organize_http.handle(self, 'POST'):
             return
         if annotations_http.handle(self, 'POST'):
+            return
+        if workflow_http.handle(self, 'POST'):
             return
         if self.path == '/api/search':
             return search_http.handle(self)

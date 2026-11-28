@@ -355,6 +355,7 @@ function docsEditorBuild(panel,st){
         bar.append(ui.toggle,ui.print);
     }
     for(const c of docsStatementControls(st))bar.append(c);
+    if(typeof wfSubmitButton==='function')bar.append(wfSubmitButton(st)); // T008/T009 (D135): submit as a pull request
     // T007 slice 3 (D114): equation and table builders, cover page (web/doctools.js).
     if(typeof dtToolButtons==='function')for(const b of dtToolButtons(st))bar.append(b);
     const tool=typeof dtPanel==='function'?dtPanel(st):null;

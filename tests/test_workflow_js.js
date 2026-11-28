@@ -1,0 +1,46 @@
+'use strict';
+// Contract test of web/workflow.js without a browser (T008/T009, USER D135): the default exam
+// folder, the warning texts, the review summary and the words. Not browser or end-to-end acceptance.
+const assert = require('node:assert/strict'), fs = require('node:fs'), vm = require('node:vm'), path = require('node:path');
+const web = (f) => fs.readFileSync(path.join(__dirname, '../web', f), 'utf8');
+const context = vm.createContext({ console, lang: 'el', JSON, Math, Number, Set, Map, Object, Array, String, RegExp, Date, data: { courses: [] },
+  orgCourseKey: (id) => ({ key: id === 'c1' ? '3ο_Εξάμηνο/Σήματα_και_Συστήματα' : '9ο_Εξάμηνο/Άλλο', created: id !== 'c1' }) });
+vm.runInContext(web('workflow.js'), context);
+const run = (code) => vm.runInContext(code, context);
+let checks = 0;
+const eq = (a, b, m) => { assert.deepEqual(JSON.parse(JSON.stringify(a)), b, m); checks++; };
+
+// The exam folder: the statement's folder wins, else course key/year/period, else nothing.
+eq(run(`wfDefaultFolder({statement: {path: '1o_Εξάμηνο/Γραμμική_Άλγεβρα/2025/KΑΝ/thema.pdf', blob: 'a'}, course_id: 'c1', year: '2024', period: 'ΕΠΑΝ'})`), '1o_Εξάμηνο/Γραμμική_Άλγεβρα/2025/KΑΝ', 'statement folder');
+eq(run(`wfDefaultFolder({statement: null, course_id: 'c1', year: '2024', period: 'ΕΠΑΝ'})`), '3ο_Εξάμηνο/Σήματα_και_Συστήματα/2024/ΕΠΑΝ', 'course/year/period');
+eq(run(`wfDefaultFolder({statement: {sha256: 'x', name: 'a.pdf'}, course_id: 'c1', year: '?', period: 'ΚΑΝ'})`), '', 'unknown year: the person types it');
+eq(run(`wfDefaultFolder(undefined)`), '', 'no document');
+// Warnings with and without a file name; unknown words fall back to the key.
+eq(run(`wfWarning('ai_unchecked:main.md')`), 'Μη ελεγμένο κείμενο AI στο main.md: έλεγξέ το ή αφαίρεσε τη σημείωση.', 'warning with file');
+eq(run(`wfWarning('cover_names')`), 'Το εξώφυλλο έχει ονόματα: γίνονται δημόσια.', 'warning without file');
+for (const w of ['pdf_stale', 'ai_unchecked', 'email', 'local_path', 'cover_names', 'pdf_author', 'statement_private', 'no_statement', 'skipped'])
+  for (const l of ['el', 'en']) { context.lang = l; assert.ok(run(`wfWarning(${JSON.stringify(w + ':x')})`).length > 8, w); checks++; }
+context.lang = 'el';
+// Every Greek word has an English one and the reverse.
+eq(Object.keys(run('wfWords.el')).filter((k) => !(k in run('wfWords.en'))), [], 'el ⊆ en');
+eq(Object.keys(run('wfWords.en')).filter((k) => !(k in run('wfWords.el')) && run('wfWords.en')[k] !== ''), [], 'en ⊆ el');
+// The summary of an evaluation (desmou.workflow.model.evaluate).
+const e = { state: 'IN_REVIEW', reviewers: ['RevA'], required_reviews: 2, coordinator: null, stale: [{ login: 'RevB' }], blocking: [], objections: [{ login: 'X' }] };
+eq(run(`wfSummary(${JSON.stringify(e)})`), 'Ελεγκτές 1/2 (@RevA) · Συντονιστής: λείπει · ενέκρινε παλιότερη έκδοση: @RevB · ενστάσεις (όχι ελεγκτές): @X', 'summary');
+context.lang = 'en';
+eq(run(`wfSummary(${JSON.stringify({ ...e, reviewers: ['A', 'B'], coordinator: 'C', stale: [], objections: [] })})`), 'Reviewers 2/2 (@A, @B) · Coordinator: @C ✓', 'summary en');
+// Every refusal text of the backend has a Greek rendering (R12).
+context.lang = 'el';
+const py = ['desmou/workflow/package.py', 'desmou/api/workflow.py', 'desmou/workflow/key.py'].map((f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8')).join('\n');
+const samples = ['no PDF: compile the LaTeX document or choose the PDF you printed (Print / PDF)', 'choose the exam folder of the repository (e.g. 3ο_Εξάμηνο/Σήματα_και_Συστήματα/2025/ΚΑΝ)',
+  'file name not allowed in the repository: a<b>.md (letters, digits, spaces, _ - . ( ) only)', 'sign in to GitHub first', 'no write access to the repository (accept the invitation first)',
+  'the files changed since "Prepare"; look at the preview again', 'no key', '1 independent reviewer approval(s) of this revision missing', 'published (merged)',
+  'coordinator approval of abc1234 by Coord', 'the key does not match the approved revision on GitHub (changed after the key, or another pull request)'];
+for (const x of samples) { const el = run(`wfTr(${JSON.stringify(x)})`); assert.notEqual(el, x, x); assert.ok(/[α-ω]/i.test(el), x); checks++; }
+for (const m of py.matchAll(/(?:Problem\(\d{3}, |problems\.append\(|report\['reason'\] = |ValueError\()'([^'%]{6,})'/g)) {
+  const text = m[1]; if (/^invalid |^unsafe |^unexpected |^another |^no such|^short|^no browser/.test(text)) continue;  // internal, never shown
+  assert.notEqual(run(`wfTr(${JSON.stringify(text)})`), text, 'no Greek rendering: ' + text); checks++;
+}
+context.lang = 'en';
+eq(run(`wfTr('sign in to GitHub first')`), 'sign in to GitHub first', 'English stays');
+console.log(`workflow: ${checks} checks passed`);

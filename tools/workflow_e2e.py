@@ -1,0 +1,189 @@
+"""Developer-only Chromium acceptance of the GitHub workflow view (T008/T009, USER D135), headless,
+against a FAKE GitHub (tools.fake_github, MOCK on a loopback address) — not github.com, not
+evidence of a real integration. Checks, all through the page: the sandbox settings; sign-in with a
+device code (the code shown, approved on the fake); a Markdown solution document's "Submit" button
+opening the view; choosing its PDF; the preview of every file that becomes public; consent;
+"Prepare" and "Send" (a pull request on the fake with the PDF and the source); signing in as the
+two reviewers and the coordinator in turn and approving the same revision; the state and the
+confirmation key; the publication (merge); the Forum post text with the key; the key check
+(valid, and invalid after a change of one character). No page errors, and the page makes no
+request to anywhere but DesMou (GitHub is called only by the backend).
+"""
+import json
+import os
+import tempfile
+from urllib.parse import urlsplit
+
+from tools.browser_e2e import require, running_server
+from tools.e2e_wait import wait_js
+from tools.fake_github import FakeGitHub
+
+REPO = 'Org/Sandbox'
+PDF = b'%PDF-1.7\n% synthetic solution for the workflow check\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n'
+FOLDER = '3ο_Εξάμηνο/Σήματα_και_Συστήματα/2025/ΚΑΝ'
+
+
+def sign_in(page, fake, login):
+    from playwright.sync_api import expect
+    view = page.locator('[data-wf-root]')
+    out = view.locator('[data-wf-account]')
+    if out.get_by_role('button', name='Αποσύνδεση').count():
+        out.get_by_role('button', name='Αποσύνδεση').click()
+    out.locator('[data-wf-signin]').click()
+    code = out.locator('[data-wf-code]')
+    expect(code).to_have_text(__import__('re').compile(r'^[0-9A-F]{4}-[0-9A-F]{4}$'))
+    fake.approve_device(code.text_content(), login)
+    expect(out).to_contain_text('Συνδεδεμένος ως @' + login, timeout=20000)
+
+
+def run(browser, server, fake, root):
+    from playwright.sync_api import expect
+    context = browser.new_context(viewport={'width': 1400, 'height': 1000}, service_workers='block')
+    page = context.new_page()
+    page.set_default_timeout(15000)
+    errors, foreign = [], []
+    origin = urlsplit(server.origin)
+    page.on('request', lambda r: foreign.append(r.url) if (urlsplit(r.url).scheme, urlsplit(r.url).netloc) != (origin.scheme, origin.netloc) else None)
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    out = {}
+    try:
+        page.goto(server.origin + '/#' + server.secret + ':el')
+        wait_js(page, '() => settingsLoaded === true && !!data?.snapshot')
+        doc = page.evaluate("""() => api('/api/documents/create', {title: 'Σήματα 2025 ΚΑΝ θέμα 1', format: 'markdown', template: 'solution',
+            course_id: null, course_title: 'Σήματα και Συστήματα', year: '2025', period: 'ΚΑΝ', exam_label: '', problem: '', lang: 'el'})""")
+        # Settings of the view (the owner's values).
+        page.locator('#github').click()
+        view = page.locator('[data-wf-root]')
+        expect(view.locator('h2')).to_have_text('Ροή GitHub (mplas)')
+        settings = view.locator('.wf-settings')
+        settings.get_by_label('Sandbox repository (owner/όνομα)').fill(REPO)
+        settings.get_by_label('Client ID του GitHub App (δημόσιο· όχι μυστικό)').fill('Iv23liFAKEFAKEFAKE00')
+        settings.get_by_role('button', name='Αποθήκευση').click()
+        expect(view.locator('[data-wf-message]')).to_have_text('Αποθηκεύτηκε.')
+        sign_in(page, fake, 'Solver')
+        page.screenshot(path=os.path.join(tempfile.gettempdir(), 'desmou-workflow-signed-in.png'), full_page=True)
+        # The editor's Submit button opens the view with this document.
+        page.evaluate("id => dockOpen('editor', id)", doc['id'])
+        page.locator('[data-wf-submit]').first.click()
+        view = page.locator('[data-wf-root]')
+        card = view.locator('[data-wf-submit-card]')
+        expect(card.locator('select').first).to_have_value(doc['id'])
+        card.locator('[data-wf-folder]').fill(FOLDER)
+        card.locator('[data-wf-preview]').click()
+        expect(card.locator('.wf-problems')).to_contain_text('Δεν υπάρχει PDF')
+        card.locator('[data-wf-pdf-input]').set_input_files(files=[{'name': 'lysi.pdf', 'mimeType': 'application/pdf', 'buffer': PDF}])
+        rows = card.locator('[data-wf-files] tr')
+        expect(rows).to_have_count(3)
+        expect(rows.first.locator('td').first).to_have_text(FOLDER + '/lysi.pdf')
+        expect(card.locator('[data-wf-warnings]')).to_contain_text('Δεν έχει οριστεί εκφώνηση')
+        prepare = card.locator('[data-wf-prepare]')
+        expect(prepare).to_be_disabled()
+        card.locator('[data-wf-consent]').check()
+        expect(prepare).to_be_enabled()
+        page.screenshot(path=os.path.join(tempfile.gettempdir(), 'desmou-workflow-preview.png'), full_page=True)
+        prepare.click()
+        item = view.locator('[data-wf-outbox] .wf-row').first
+        expect(item).to_contain_text('έτοιμο, δεν στάλθηκε')
+        item.locator('[data-wf-send]').click()
+        expect(item).to_contain_text('pull request #1')
+        repo = fake.repos['org/sandbox']
+        head = repo.refs['submissions/' + json.loads(page.evaluate("() => JSON.stringify(wf.outbox[0].branch)")).split('/', 1)[1]]
+        files = sorted(repo.trees[repo.commits[head]['tree']])
+        require(FOLDER + '/lysi.pdf' in files and FOLDER + '/lysi/main.md' in files and FOLDER + '/lysi/desmou.json' in files, 'files on the fake: %r' % files)
+        detail = view.locator('[data-wf-detail="1"]')
+        expect(detail).to_contain_text('υποβλήθηκε')
+        out['pull_request'] = 1
+        # Two reviewers and the coordinator approve the same revision, each signed in on this DesMou.
+        for login in ('RevA', 'RevB', 'Coord'):
+            sign_in(page, fake, login)
+            view.locator('[data-wf-review]').get_by_role('button', name='Ανανέωση').first.click()
+            view.locator('[data-wf-pull="1"]').get_by_role('button', name='Άνοιγμα').click()
+            detail = view.locator('[data-wf-detail="1"]')
+            expect(detail).to_contain_text('Οι ρόλοι σου: ' + ('συντονιστής' if login == 'Coord' else 'ελεγκτής'))
+            detail.locator('[data-wf-approve]').click()
+            expect(detail).to_contain_text('@' + login + ' · APPROVED')
+        expect(detail).to_contain_text('έτοιμο για δημοσίευση')
+        key = detail.locator('[data-wf-key]')
+        expect(key.locator('code')).to_contain_text('DesMou MVK1-')
+        line = key.locator('code').text_content()
+        page.screenshot(path=os.path.join(tempfile.gettempdir(), 'desmou-workflow-ready.png'), full_page=True)
+        # The PR's QR code for a phone: drawn on a canvas; decoded back where OpenCV is installed.
+        detail.get_by_role('button', name='QR για κινητό').click()
+        canvas = detail.locator('[data-wf-qr] canvas')
+        expect(canvas).to_be_visible()
+        png = canvas.screenshot()
+        want = fake.base + '/' + REPO + '/pull/1'
+        expect(detail.locator('[data-wf-qr] figcaption')).to_contain_text(want)
+        try:
+            import cv2, numpy
+            decoded = cv2.QRCodeDetector().detectAndDecode(cv2.imdecode(numpy.frombuffer(png, numpy.uint8), cv2.IMREAD_GRAYSCALE))[0]
+            require(decoded == want, 'QR decoded as %r' % decoded)
+            out['qr'] = 'decoded with OpenCV'
+        except ImportError:
+            out['qr'] = 'drawn (OpenCV not installed: not decoded)'
+        detail.locator('[data-wf-merge]').click()
+        expect(detail).to_contain_text('δημοσιεύτηκε')
+        require(repo.pulls[0]['merged'], 'merged on the fake')
+        detail.locator('[data-wf-make-post]').click()
+        post = detail.locator('[data-wf-post] pre')
+        expect(post).to_contain_text(line)
+        expect(post).to_contain_text('Ελεγκτές / Reviewers: @RevA, @RevB')
+        text = post.text_content()
+        # Anyone checks the key (signed out).
+        view.locator('[data-wf-account]').get_by_role('button', name='Αποσύνδεση').click()
+        expect(view.locator('[data-wf-signin]')).to_be_enabled()  # signed out, nothing running
+        verify = view.locator('[data-wf-verify]')
+        verify.locator('textarea').fill(text)
+        require(page.evaluate('() => wf.verifyText.length') == len(text), 'the pasted post is kept')
+        verify.locator('[data-wf-check]').click()
+        expect(verify.locator('[data-wf-verdict]')).to_have_attribute('data-wf-verdict', 'valid')
+        expect(verify.locator('[data-wf-verdict]')).to_contain_text('δημοσιεύτηκε (merge)')
+        k = line.split()[1]
+        changed = k[:-1] + ('0' if k[-1] != '0' else '1')
+        verify.locator('textarea').fill(text.replace(k, changed))
+        verify.locator('[data-wf-check]').click()
+        expect(verify.locator('[data-wf-verdict]')).to_have_attribute('data-wf-verdict', 'invalid')
+        page.screenshot(path=os.path.join(tempfile.gettempdir(), 'desmou-workflow-published.png'), full_page=True)
+        out['key'] = k
+        require(not errors, 'page errors %r' % errors[:3])
+        require(not foreign, 'non-local requests from the page %r' % foreign[:3])
+        out['github_calls_by_backend'] = len(fake.calls)
+        return out
+    finally:
+        context.close()
+
+
+def main():
+    from playwright.sync_api import sync_playwright
+    from tools.synthetic_cache import offline_public_sources, seed
+    from desmou.workflow.auth import Credentials, MemoryStore
+    fake = FakeGitHub().start()
+    os.environ['DESMOU_GITHUB_TEST_BASE'] = fake.base
+    repo = fake.add_repo(REPO, 'Owner')
+    for login in ('Solver', 'RevA', 'RevB', 'Coord'):
+        repo.permissions[login.lower()] = 'write'
+    repo.code_owners = {'coord'}
+    from desmou.workflow import sandbox
+    fake.put_file(REPO, '.desmou/roles.json', json.dumps(sandbox.roles_file(['Coord'], ['RevA', 'RevB'], maintainers=['Owner'])).encode(), 'Owner')
+    try:
+        with tempfile.TemporaryDirectory(prefix='desmou-workflow-e2e-') as root, sync_playwright() as playwright, offline_public_sources():
+            seed(root)
+            browser = playwright.chromium.launch(headless=True)
+            try:
+                with running_server(root) as server:
+                    opened = []
+                    server.opener = opened.append  # no real browser is opened
+                    server.workflow.credentials = Credentials(MemoryStore())  # never the system keyring in a check
+                    server.workflow.poll_interval = 0.05
+                    result = run(browser, server, fake, root)
+            finally:
+                browser.close()
+    finally:
+        os.environ.pop('DESMOU_GITHUB_TEST_BASE', None)
+        fake.stop()
+    print(json.dumps({'workflow_e2e': 'passed', 'github': 'FAKE (tools.fake_github, mock)', **result}, ensure_ascii=False))
+    return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

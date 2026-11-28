@@ -81,6 +81,8 @@ def write_preferences(profile, inbox):
 class ForumWindow:
     """At most one Forum browser instance per DesMou session; later links are handed to it
     (Chromium's single instance per profile opens them as further app windows)."""
+    PROFILE = 'forum-profile'
+    PREFIX = 'desmou-forum-'
 
     def __init__(self, root=None):
         self.paths = WorkspacePaths(Path(root if root is not None else default_root()).absolute())
@@ -92,7 +94,7 @@ class ForumWindow:
 
     @property
     def kept_profile(self):
-        return self.paths.private / 'forum-profile'
+        return self.paths.private / self.PROFILE
 
     @property
     def inbox(self):
@@ -138,7 +140,7 @@ class ForumWindow:
                 directory(self.kept_profile)
                 profile, temporary = self.kept_profile, None
             else:
-                temporary = tempfile.TemporaryDirectory(prefix='desmou-forum-')
+                temporary = tempfile.TemporaryDirectory(prefix=self.PREFIX)
                 profile = Path(temporary.name)
             try:
                 write_preferences(profile, self.inbox)
@@ -183,3 +185,14 @@ class ForumWindow:
                 proc.wait()
         with self.lock:
             self._reap()
+
+
+class GitHubWindow(ForumWindow):
+    """The GitHub window (USER D135, 17:43: "να ανοίγει … μέσα από την εφαρμογή … για να κάνει εκεί
+    τις εγκρίσεις"): the same isolated app window as the Forum window, for github.com pages (a
+    pull request, the device-code page, the token page). GitHub's own sign-in and review pages run
+    there; DesMou never sees the password, cookies or the page, and github.com is not framed. Its
+    profile is temporary unless the person keeps the GitHub sign-in (``private/github-profile``);
+    downloads go to the Inbox like the Forum window's."""
+    PROFILE = 'github-profile'
+    PREFIX = 'desmou-github-'

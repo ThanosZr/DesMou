@@ -26,6 +26,8 @@
 ## Ρόλοι (πρόταση εφαρμογής αρχικού οδηγού)
 Reader: ανώνυμη ανάγνωση/τοπικά notes. Contributor: προτάσεις, αιτήματα, διορθώσεις. Solver: αναλαμβάνει και υποβάλλει. Reviewer: ανεξάρτητος έλεγχος. Coordinator: αναθέτει, επιβεβαιώνει διαδικασία και δημοσιεύει. Maintainer: λειτουργία/τεχνική διαχείριση, όχι αυτόματα reviewer. Δικαιώματα online επιβάλλονται στον έμπιστο μηχανισμό (GitHub permissions/branch protection/CI ή backend), όχι μόνο στο GUI.
 
+T008/T009 slice 1 (D138, USER D136): the roles are listed per repository in `.desmou/roles.json`; GitHub enforces approvals by write users at the head, a code owner (coordinator) and no self-approval (D137); DesMou checks the reviewer role in its state and key. IMPLEMENTED CANDIDATE, mock evidence only.
+
 ## Κατάσταση λύσης
 `LOCAL_DRAFT → PROPOSED → ASSIGNED/IN_PROGRESS → SUBMITTED → IN_REVIEW → CHANGES_REQUESTED ή READY_FOR_PUBLICATION → PUBLISHED → SUPERSEDED/WITHDRAWN`.
 - Το αίτημα επίλυσης έχει δικό του state (OPEN/ASSIGNED/RESOLVED/CLOSED), ανεξάρτητο της λύσης. Η ανάθεση είναι προαιρετική για αυθόρμητη πρόταση.
@@ -145,3 +147,6 @@ T007 slice 5–7 status: comments on PDF pages (D127) and on images, e.g. scanne
 
 ## R60 — Files to ChatGPT and back as Markdown (USER 28/11/2026, T007 slice 4; IMPLEMENTED CANDIDATE)
 USER: PDFs and other files can be dragged into ChatGPT with instructions for converting them to Markdown or whatever is needed. Implemented without any transfer by DesMou: the folder with the file's copy is opened for the person to drag it, ready instructions are copied (convert or solve, DesMou's Markdown and math conventions), and the pasted answer becomes a private Markdown solution marked "From ChatGPT, not checked" with the exam file as its statement. Any automated upload, API key or account connection needs a separate decision (R55 rules: no private context sent automatically). See D124.
+
+## R07–R09, R13, R15 — T008/T009 slice 1 status (28/11/2026, D138–D140; MOCK evidence)
+R07: two independent reviewers of the same revision, the author never counts, a new push makes approvals stale (GitHub rule + `desmou.workflow.model`). R08: the coordinator's approval (code owner) and publication (merge pinned to the head), the confirmation key and the Forum post prepared for the person (D139). R09: read without git, submission without git or GitHub CLI through the API, pull requests only. R13: preview of every file and the warnings before consent; tokens in the OS credential store, never in the page or a file. R15: the sandbox files and the owner guide `DESMOU_SANDBOX_SETUP.md`. All IMPLEMENTED CANDIDATE against a fake GitHub; the T009/T010 gates need the real sandbox.

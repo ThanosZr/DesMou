@@ -1,0 +1,587 @@
+"""HTTP routes of the mplas GitHub workflow (T008/T009, USER D135).
+
+Every route needs the session header and DesMou's exact Origin like every private API. GitHub is
+called only from here (the page keeps ``connect-src 'self'``), only after the person's explicit
+action, and only towards GitHub's hosts (desmou.workflow.github). The token never reaches the page.
+
+A submission is two explicit steps: the preview lists every file that would become public and
+the warnings, and "Prepare" stores the fingerprint of exactly those files in the outbox; "Send"
+builds the package again and sends only if it is still the same (else 409: preview again). The
+review side reads the pull requests, their reviews and the roles file from GitHub and shows what
+counts (``model.evaluate``); a review from DesMou is pinned to the head commit the person saw.
+"""
+import hashlib
+import json
+import os
+import secrets
+import sqlite3
+import threading
+import time
+from pathlib import Path
+
+from desmou.documents import Documents
+from desmou.library import Library, RevisionConflict, default_root
+from desmou.portable import pairs, reject
+from desmou.workflow import forum, github, key as keys, model, package, qr, sandbox
+from desmou.workflow.auth import Credentials, DeviceLogin, token_link, valid_client_id, valid_token
+from desmou.workflow.github import Client, GitHubError
+from desmou.workflow.store import OUTBOX_ID, validate_config
+
+POSTS = ('/api/github/status', '/api/github/config', '/api/github/login/start', '/api/github/login/state', '/api/github/login/cancel',
+         '/api/github/token', '/api/github/logout', '/api/github/open',
+         '/api/workflow/preview', '/api/workflow/prepare', '/api/workflow/outbox', '/api/workflow/send', '/api/workflow/discard',
+         '/api/workflow/pulls', '/api/workflow/pull', '/api/workflow/review', '/api/workflow/merge', '/api/workflow/key',
+         '/api/workflow/verify', '/api/workflow/forum', '/api/workflow/kit', '/api/workflow/qr')
+PDF_ROUTE = '/api/workflow/pdf'
+LIMIT = 65536
+DEFAULT_CONFIG = {'repo': '', 'client_id': '', 'window': 'browser', 'keep_signin': False}
+MAX_PULLS = 30
+
+
+class Problem(Exception):
+    """A refusal with a reason the page shows (our own text or GitHub's short message)."""
+
+    def __init__(self, status, reason, details=None):
+        super().__init__(reason)
+        self.status, self.reason, self.details = status, reason, details
+
+
+class WorkflowAPI:
+    def __init__(self, root=None, documents=None, settings=None, credentials=None):
+        self.root = Path(root) if root is not None else default_root()
+        self.documents = documents if documents is not None else Documents(self.root)
+        self.settings = settings
+        self.credentials = credentials if credentials is not None else Credentials()
+        self.lock = threading.RLock()
+        self.login = None
+        self._library = None
+        self.open_link = None      # set by the server: opens an address in the system browser
+        self.open_window = None    # set by the server: (url, keep) -> opens the GitHub window, or None
+        self.revealer = None       # set by the server: opens a folder in the file manager
+        self.http = None           # tests may inject a transport
+        self.poll_interval = None  # tests against the fake GitHub only
+
+    @property
+    def library(self):
+        if self._library is None:
+            self._library = Library(self.root)
+        return self._library
+
+    # ------------------------------------------------------------ configuration
+    def config(self):
+        row = self.library.get('github', 'current')
+        if row is None or row.value is None:
+            return dict(DEFAULT_CONFIG), row.revision if row else None
+        return dict(row.value), row.revision
+
+    def set_config(self, request):
+        if type(request) is not dict or set(request) != {'value', 'expected'}:
+            raise ValueError('invalid request')
+        value = validate_config('current', request['value'])
+        with self.lock:
+            row = self.library.save('github', 'current', value, request['expected'])
+        return {'value': row.value, 'revision': row.revision}
+
+    def _repo(self):
+        repo = self.config()[0]['repo']
+        if not repo:
+            raise Problem(409, 'no sandbox repository set (GitHub workflow → Settings)')
+        return repo
+
+    def client(self, required=True):
+        try:
+            token = self.credentials.token(self.http)
+        except GitHubError:
+            token = None
+        if token is None and required:
+            raise Problem(401, 'sign in to GitHub first')
+        return Client(token, self.http)
+
+    def status(self):
+        value, revision = self.config()
+        with self.lock:
+            login = self.login.state() if self.login else None
+        return {'config': value, 'revision': revision, 'account': self.credentials.public(), 'login': login,
+                'window': self.open_window is not None}
+
+    # ------------------------------------------------------------ sign-in
+    def login_start(self):
+        client_id = self.config()[0]['client_id']
+        if not valid_client_id(client_id):
+            raise Problem(409, "no GitHub App client ID set (the owner's App, GitHub workflow → Settings)")
+        with self.lock:
+            if self.login:
+                self.login.cancel()
+            self.login = DeviceLogin(client_id, lambda token: self._store(token, 'app', client_id), http=self.http,
+                                     poll_interval=self.poll_interval)
+            return self.login.state()
+
+    def _store(self, token, method, client_id=None):
+        login = Client(token['access'], self.http).user()['login']
+        if not model.valid_login(login):
+            raise GitHubError(0, 'unexpected account')
+        self.credentials.set({'method': method, 'client_id': client_id, 'login': login, **token})
+
+    def login_state(self):
+        with self.lock:
+            return self.login.state() if self.login else None
+
+    def login_cancel(self):
+        with self.lock:
+            if self.login:
+                self.login.cancel()
+                self.login = None
+        return {'cancelled': True}
+
+    def set_token(self, token):
+        if not valid_token(token):
+            raise Problem(400, 'this is not a GitHub token (it starts with github_pat_)')
+        try:
+            self._store({'access': token, 'refresh': None, 'expires_at': None, 'refresh_expires_at': None}, 'token')
+        except GitHubError as e:
+            raise Problem(400, 'GitHub refused the token (%s)' % e.reason)
+        return self.credentials.public()
+
+    def logout(self):
+        self.login_cancel()
+        self.credentials.clear()
+        return self.credentials.public()
+
+    def open(self, request):
+        """Open a fixed kind of GitHub page; the page never sends an address."""
+        what = request.get('what')
+        _, web = github.bases()
+        config = self.config()[0]
+        repo = config['repo']
+        if what == 'device':
+            url = web + '/login/device'
+        elif what == 'token':
+            url = token_link(repo.split('/')[0] if repo else '')
+        elif what == 'new-repo':
+            url = web + '/new'
+        elif what == 'new-org':
+            url = web + '/account/organizations/new?plan=free'
+        elif what == 'new-app':
+            url = web + '/settings/apps/new'
+        elif what in ('repo', 'rulesets', 'collaborators') and repo:
+            url = '%s/%s%s' % (web, repo, {'repo': '', 'rulesets': '/settings/rules', 'collaborators': '/settings/access'}[what])
+        elif what == 'pull' and repo and type(request.get('number')) is int and 0 < request['number'] < 10 ** 9:
+            url = '%s/%s/pull/%d' % (web, repo, request['number'])
+        else:
+            raise ValueError('invalid page')
+        if config['window'] == 'app' and self.open_window is not None:
+            started = self.open_window(url, config['keep_signin'])
+            if started is not None:  # None: no Chromium known (e.g. --browser): the system browser instead
+                return {'opened': True, 'where': 'window', 'url': url, 'window': started}
+        if self.open_link is None:
+            raise Problem(503, 'no browser opener')
+        self.open_link(url)
+        return {'opened': True, 'where': 'browser', 'url': url}
+
+    # ------------------------------------------------------------ submissions
+    def _license(self):
+        try:
+            return self.settings.read()['value']['contribution']['license'] if self.settings else 'CC-BY-SA-4.0'
+        except (KeyError, TypeError, ValueError):
+            return 'CC-BY-SA-4.0'
+
+    def _parts(self, doc_id):
+        """(record value, [{path, data}], pdf bytes|None, pdf kind, stale)."""
+        docs = self.documents
+        with docs.lock:
+            row = docs._record(doc_id)
+            folder = docs._dir(doc_id)
+            value = docs._value(row)
+            entries, _ = docs.entries(folder)
+            stem = value['main'].rsplit('.', 1)[0]
+            files, newest = [], 0.0
+            for e in entries:
+                if e['path'] == stem + '.pdf' or e['kind'] == 'other':
+                    continue
+                path = folder.joinpath(*e['path'].split('/'))
+                if path.is_symlink():
+                    continue
+                files.append({'path': e['path'], 'data': path.read_bytes()})
+                newest = max(newest, path.stat().st_mtime)
+            chosen = folder / '.desmou' / 'submission.pdf'
+            compiled = folder / '.desmou' / 'last.pdf'
+            pdf, kind, stale = None, None, False
+            if chosen.is_file() and not chosen.is_symlink():
+                pdf, kind = chosen.read_bytes(), 'chosen'
+                stale = chosen.stat().st_mtime < newest
+            elif value['format'] == 'latex' and compiled.is_file() and not compiled.is_symlink():
+                pdf, kind = compiled.read_bytes(), 'compiled'
+                stale = compiled.stat().st_mtime < newest
+        return value, files, pdf, kind, stale
+
+    def _build(self, doc_id, folder, license_id):
+        value, files, pdf, kind, stale = self._parts(doc_id)
+        statement = value.get('statement')
+        public = None if statement is None else 'path' in statement
+        built = package.build(value, files, pdf, folder, license_id, client='DesMou', pdf_stale=stale, statement_public=public)
+        return built, kind
+
+    def upload_pdf(self, doc_id, data):
+        """The PDF of a Markdown solution (printed with Print / PDF and chosen by the person)."""
+        if not data.startswith(b'%PDF-') or len(data) > package.MAX_FILE:
+            raise Problem(400, 'choose a PDF file of at most 10 MiB')
+        docs = self.documents
+        with docs.lock:
+            docs._record(doc_id)
+            keep = docs._dir(doc_id) / '.desmou'
+            if keep.is_symlink():
+                raise ValueError('unsafe folder')
+            keep.mkdir(mode=0o700, exist_ok=True)
+            part = keep / ('.submission.%s.part' % secrets.token_hex(6))
+            fd = os.open(part, os.O_CREAT | os.O_EXCL | os.O_WRONLY | getattr(os, 'O_BINARY', 0), 0o600)
+            with os.fdopen(fd, 'wb') as out:
+                out.write(data)
+                out.flush()
+                os.fsync(out.fileno())
+            os.replace(part, keep / 'submission.pdf')
+        return {'sha256': hashlib.sha256(data).hexdigest(), 'size': len(data)}
+
+    def preview(self, request):
+        if type(request) is not dict or set(request) != {'doc', 'folder', 'license'}:
+            raise ValueError('invalid request')
+        license_id = request['license'] or self._license()
+        repo = self.config()[0]['repo']
+        try:
+            built, kind = self._build(request['doc'], request['folder'], license_id)
+        except package.Refused as e:
+            return {'ok': False, 'problems': e.problems, 'repo': repo, 'license': license_id}
+        return {'ok': True, 'repo': repo, 'license': license_id, 'pdf': kind, **package.preview(built)}
+
+    def _outbox(self, sub_id):
+        if type(sub_id) is not str or not OUTBOX_ID.fullmatch(sub_id):
+            raise ValueError('invalid submission')
+        row = self.library.get('outbox', sub_id)
+        if row is None or row.value is None:
+            raise KeyError('no such submission')
+        return row
+
+    def prepare(self, request):
+        """Store the consented package's fingerprint; `id` (optional) updates a submission."""
+        if type(request) is not dict or not {'doc', 'folder', 'license', 'fingerprint'} <= set(request) <= {'doc', 'folder', 'license', 'fingerprint', 'id'}:
+            raise ValueError('invalid request')
+        repo = self._repo()
+        try:
+            built, _ = self._build(request['doc'], request['folder'], request['license'])
+        except package.Refused as e:
+            raise Problem(400, 'the package cannot be sent', e.problems)
+        fp = package.fingerprint(built)
+        if fp != request['fingerprint']:
+            raise Problem(409, 'the files changed since the preview; look at the preview again')
+        files = [{'path': f['path'], 'size': f['size'], 'sha256': f['sha256']} for f in built['files']]
+        with self.lock:
+            if request.get('id'):
+                row = self._outbox(request['id'])
+                old = row.value
+                if old['doc_id'] != request['doc'] or old['repo'] != repo:
+                    raise ValueError('another document or repository')
+                now = {f['path'] for f in files}
+                # Paths of the version on GitHub that the new one no longer has (removed on send).
+                gone = sorted(({f['path'] for f in old['files']} | set(old['previous'])) - now) if old['pull'] else []
+                value = {**old, 'state': 'prepared', 'folder': built['folder'], 'base': built['base'], 'license': request['license'], 'title': built['title'],
+                         'fingerprint': fp, 'files': files, 'previous': gone}
+                sub_id, expected = request['id'], row.revision
+            else:
+                sub_id, expected = 'sub-' + secrets.token_hex(6), None
+                value = {'doc_id': request['doc'], 'repo': repo, 'folder': built['folder'], 'base': built['base'],
+                         'branch': 'submissions/' + sub_id[4:], 'license': request['license'], 'title': built['title'], 'fingerprint': fp,
+                         'files': files, 'created': int(time.time()), 'state': 'prepared', 'pull': None, 'sent_at': None, 'previous': []}
+            saved = self.library.save('outbox', sub_id, value, expected)
+        return {'id': sub_id, 'revision': saved.revision, 'value': saved.value}
+
+    def outbox(self):
+        titles = {d['id']: d['title'] for d in self.documents.list()['documents']}
+        return {'items': [{'id': r.entity_id, 'revision': r.revision, **r.value, 'doc_title': titles.get(r.value['doc_id'])}
+                          for r in self.library.list('outbox')]}
+
+    def send(self, request):
+        if type(request) is not dict or set(request) != {'id', 'fingerprint'}:
+            raise ValueError('invalid request')
+        row = self._outbox(request['id'])
+        v = row.value
+        if v['repo'] != self._repo():
+            raise Problem(409, 'the sandbox repository changed since this was prepared; prepare it again')
+        try:
+            built, _ = self._build(v['doc_id'], v['folder'], v['license'])
+        except package.Refused as e:
+            raise Problem(400, 'the package cannot be sent', e.problems)
+        if package.fingerprint(built) != v['fingerprint'] or request['fingerprint'] != v['fingerprint']:
+            raise Problem(409, 'the files changed since "Prepare"; look at the preview again')
+        client = self.client()
+        message = '%s\n\n%s/%s · %s · DesMou' % (built['title'], built['folder'], built['base'], v['license'])
+        try:
+            result = github.submit(client, v['repo'], built, v['branch'], message, previous=v['previous'])
+        except GitHubError as e:
+            raise Problem(502 if e.status == 0 else 409 if e.status in (409, 422) else 403 if e.status in (401, 403, 404) else 502, e.reason)
+        pull = result['pull']
+        value = {**v, 'state': 'sent', 'pull': {'number': pull['number'], 'url': pull['url'], 'commit': result['commit']},
+                 'sent_at': int(time.time()), 'previous': []}
+        with self.lock:
+            saved = self.library.save('outbox', request['id'], value, row.revision)
+        return {'id': request['id'], 'revision': saved.revision, 'pull': pull, 'created': result['created'], 'unchanged': result['unchanged']}
+
+    def discard(self, request):
+        row = self._outbox(request.get('id'))
+        with self.lock:
+            self.library.save('outbox', row.entity_id, None, row.revision)
+        return {'discarded': row.entity_id}
+
+    # ------------------------------------------------------------ review side
+    def _gh(self, call, *args):
+        try:
+            return call(*args)
+        except GitHubError as e:
+            raise Problem(502 if e.status == 0 else 404 if e.status == 404 else 403 if e.status in (401, 403) else 409 if e.status in (409, 422) else 502, e.reason)
+
+    def _detail(self, client, repo, number):
+        pr = self._gh(client.pull, repo, number)
+        reviews = self._gh(client.reviews, repo, number)
+        files = self._gh(client.files, repo, number)
+        try:
+            roles = client.roles(repo, pr['base_sha'])
+        except ValueError as e:
+            raise Problem(409, str(e))
+        except GitHubError as e:
+            raise Problem(502, e.reason)
+        result = model.evaluate(pr, reviews, roles)
+        me = self.credentials.public().get('login')
+        mine = model.roles_of(roles, me) if me else []
+        out = {'pull': pr, 'reviews': reviews, 'files': files, 'roles': roles, 'evaluation': result, 'me': me, 'my_roles': mine,
+               'key': None}
+        if result['ready'] or (pr['merged'] and result['coordinator'] and not result['missing']['reviewers'] and not result['blocking']):
+            k = keys.compute(repo, number, pr['head'], keys.content_hash(files), result['coordinator'])
+            out['key'] = {'key': k, 'line': keys.line(k, repo, number, pr['head'])}
+        return out
+
+    def pulls(self):
+        repo = self._repo()
+        client = self.client(required=False)
+        items = self._gh(client.pulls, repo, 'open')[:MAX_PULLS]
+        out = []
+        roles = None
+        for pr in items:
+            if not pr['head_ref'].startswith(sandbox.BRANCH_PREFIX):
+                continue
+            if roles is None:
+                try:
+                    roles = client.roles(repo, pr['base_sha'])
+                except (ValueError, GitHubError) as e:
+                    raise Problem(409, str(e))
+            out.append({'pull': pr, 'evaluation': model.evaluate(pr, self._gh(client.reviews, repo, pr['number']), roles)})
+        return {'repo': repo, 'items': out, 'me': self.credentials.public().get('login')}
+
+    def pull(self, request):
+        number = request.get('number')
+        if type(number) is not int or not 0 < number < 10 ** 9:
+            raise ValueError('invalid number')
+        return self._detail(self.client(required=False), self._repo(), number)
+
+    def review(self, request):
+        if type(request) is not dict or set(request) != {'number', 'event', 'body', 'head'}:
+            raise ValueError('invalid request')
+        number, event, body, head = request['number'], request['event'], request['body'], request['head']
+        if type(body) is not str or len(body) > 20000 or event not in ('APPROVE', 'REQUEST_CHANGES', 'COMMENT'):
+            raise ValueError('invalid review')
+        if event != 'APPROVE' and not body.strip():
+            raise Problem(400, 'write what should change')
+        repo, client = self._repo(), self.client()
+        detail = self._detail(client, repo, number)
+        pr, me = detail['pull'], detail['me']
+        if pr['head'] != head:
+            raise Problem(409, 'the submission changed while you were reading it; look at the new version')
+        if pr['state'] != 'open':
+            raise Problem(409, 'the pull request is not open')
+        if me and me.lower() == pr['author'].lower() and event != 'COMMENT':
+            raise Problem(403, 'the solver cannot review their own submission')
+        if event == 'APPROVE' and 'coordinators' in detail['my_roles']:
+            # The coordinator's approval carries the key when it completes the approvals (USER D135).
+            mock = detail['reviews'] + [{'id': 0, 'user': me, 'state': 'APPROVED', 'commit_id': head}]
+            would = model.evaluate(pr, mock, detail['roles'])
+            if would['ready'] and would['coordinator'] and would['coordinator'].lower() == me.lower():
+                k = keys.compute(repo, number, head, keys.content_hash(detail['files']), me)
+                body = (body.rstrip() + '\n\n' if body.strip() else '') + 'Κλειδί επιβεβαίωσης / confirmation key:\n' + keys.line(k, repo, number, head)
+        self._gh(client.review, repo, number, event, body, head)
+        return self._detail(client, repo, number)
+
+    def merge(self, request):
+        if type(request) is not dict or set(request) != {'number', 'head'}:
+            raise ValueError('invalid request')
+        repo, client = self._repo(), self.client()
+        detail = self._detail(client, repo, request['number'])
+        if 'coordinators' not in detail['my_roles']:
+            raise Problem(403, 'only a coordinator publishes')
+        if not detail['evaluation']['ready']:
+            raise Problem(409, 'not ready for publication yet')
+        if detail['pull']['head'] != request['head']:
+            raise Problem(409, 'the submission changed; look at it again')
+        self._gh(client.merge, repo, request['number'], request['head'])
+        return self._detail(client, repo, request['number'])
+
+    def key(self, request):
+        detail = self.pull(request)
+        if not detail['key']:
+            e = detail['evaluation']
+            raise Problem(409, 'not approved yet', {'missing': e['missing'], 'blocking': e['blocking'], 'stale': e['stale']})
+        return detail
+
+    def verify(self, request):
+        text = request.get('text')
+        if type(text) is not str or len(text) > 2000:
+            raise ValueError('invalid text')
+        try:
+            return keys.verify(text, self.client(required=False))
+        except GitHubError as e:
+            raise Problem(502, e.reason)
+        except ValueError as e:
+            raise Problem(409, str(e))
+
+    def forum_post(self, request):
+        """The Forum post folder: post.txt, post-bbcode.txt and the approved PDF (downloaded
+        from GitHub and checked against its blob id). Opened in the file manager."""
+        repo, number = self._repo(), request.get('number')
+        client = self.client(required=False)
+        detail = self.key({'number': number})
+        pr, files = detail['pull'], detail['files']
+        pdfs = [f for f in files if f['blob'] and f['path'].endswith('.pdf') and '/' in f['path'] and f['path'].rsplit('/', 1)[1].startswith('lysi')]
+        if len(pdfs) != 1:
+            raise Problem(409, 'the submission must have exactly one lysi*.pdf')
+        pdf = pdfs[0]
+        manifest = [f for f in files if f['path'].endswith('/desmou.json')]
+        meta = {}
+        if manifest:
+            try:
+                meta = json.loads(self._gh(client.blob_bytes, repo, manifest[0]['blob'], 65536).decode('utf-8'))
+            except (ValueError, UnicodeDecodeError):
+                meta = {}
+        data = self._gh(client.blob_bytes, repo, pdf['blob'])
+        e = detail['evaluation']
+        source = pdf['path'][:-4]
+        info = {'key': detail['key']['key'], 'repo': repo, 'number': number, 'head': pr['head'], 'merge_commit': pr['merge_commit'],
+                'url': pr['url'] or '', 'author': pr['author'], 'reviewers': e['reviewers'], 'coordinator': e['coordinator'],
+                'title': meta.get('title') or pr['title'], 'course': (pdf['path'].split('/')[1].replace('_', ' ') if pdf['path'].count('/') >= 2 else ''),
+                'year': meta.get('year') or '', 'period': meta.get('period') or '', 'problem': meta.get('problem'),
+                'license': meta.get('license') or '?', 'pdf_path': pdf['path'], 'source_path': source}
+        post = forum.post(info)
+        folder = self.root / 'private' / 'forum-posts' / ('%s-%s-%d' % (repo.split('/')[0], repo.split('/')[1], number))
+        folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+        for name, content in (('post.txt', post['text'].encode('utf-8')), ('post-bbcode.txt', post['bbcode'].encode('utf-8')),
+                              (pdf['path'].rsplit('/', 1)[1], data)):
+            target = folder / name
+            if target.is_symlink():
+                raise ValueError('unsafe folder')
+            target.write_bytes(content)
+        if request.get('reveal') and self.revealer:
+            self.revealer(folder)
+        return {**post, 'folder': str(folder), 'pdf_name': pdf['path'].rsplit('/', 1)[1]}
+
+    def qr(self, request):
+        """The QR code of a pull request's page, to open it on a phone (GitHub Mobile or the
+        browser): the address is built here from the configured repository, never sent by the page."""
+        number = request.get('number')
+        if type(number) is not int or not 0 < number < 10 ** 9:
+            raise ValueError('invalid number')
+        url = '%s/%s/pull/%d' % (github.bases()[1], self._repo(), number)
+        return {'url': url, 'rows': qr.rows(url)}
+
+    def kit(self, request):
+        """The sandbox files for the owner, written to `<data root>/sandbox-kit/` and opened."""
+        if type(request) is not dict or set(request) - {'maintainer', 'coordinators', 'reviewers', 'solvers', 'reveal'}:
+            raise ValueError('invalid request')
+        repo = self.config()[0]['repo'] or 'OWNER/desmou-solutions-sandbox'
+        try:
+            files = sandbox.kit(repo, request.get('maintainer') or repo.split('/')[0], request.get('coordinators') or [],
+                                request.get('reviewers') or [], request.get('solvers') or [])
+        except ValueError as e:
+            raise Problem(400, str(e))
+        folder = self.root / 'sandbox-kit'
+        for rel, text in files.items():
+            target = folder.joinpath(*rel.split('/'))
+            target.parent.mkdir(parents=True, exist_ok=True)
+            if target.is_symlink():
+                raise ValueError('unsafe folder')
+            target.write_text(text, encoding='utf-8')
+        if request.get('reveal') and self.revealer:
+            self.revealer(folder)
+        return {'folder': str(folder), 'files': sorted(files)}
+
+
+def _body(handler):
+    length = handler.one('Content-Length')
+    if (handler.headers.get_all('Transfer-Encoding') or not length or not length.isascii() or not length.isdecimal()
+            or len(length) > len(str(LIMIT)) or int(length) > LIMIT or handler.one('Content-Type') != 'application/json'):
+        raise ValueError('invalid body')
+    raw = handler.rfile.read(int(length))
+    if len(raw) != int(length):
+        raise ValueError('short body')
+    data = json.loads(raw, object_pairs_hook=pairs, parse_float=reject, parse_constant=reject)
+    if type(data) is not dict:
+        raise ValueError('invalid body')
+    return data
+
+
+def _upload(handler, api):
+    length, doc = handler.one('Content-Length'), handler.one('X-DesMou-Doc')
+    if (handler.headers.get_all('Transfer-Encoding') or not length or not length.isascii() or not length.isdecimal()
+            or len(length) > 9 or int(length) > package.MAX_FILE or handler.one('Content-Type') != 'application/pdf' or not doc):
+        raise ValueError('invalid upload')
+    data = handler.rfile.read(int(length))
+    if len(data) != int(length):
+        raise ValueError('short body')
+    return api.upload_pdf(doc, data)
+
+
+def handle(handler, method):
+    """Serve one workflow route; True if the path was one of them."""
+    s, path = handler.server, handler.path
+    if method != 'POST' or (path not in POSTS and path != PDF_ROUTE):
+        return False
+    if not s.workflow_slot.acquire(timeout=2):
+        handler.deny(429)
+        return True
+    api = s.workflow
+    try:
+        if path == PDF_ROUTE:
+            return handler.reply(200, _upload(handler, api)) or True
+        data = _body(handler)
+        routes = {
+            '/api/github/status': lambda: api.status(),
+            '/api/github/config': lambda: api.set_config(data),
+            '/api/github/login/start': lambda: api.login_start(),
+            '/api/github/login/state': lambda: api.login_state(),
+            '/api/github/login/cancel': lambda: api.login_cancel(),
+            '/api/github/token': lambda: api.set_token(data.get('token')),
+            '/api/github/logout': lambda: api.logout(),
+            '/api/github/open': lambda: api.open(data),
+            '/api/workflow/preview': lambda: api.preview(data),
+            '/api/workflow/prepare': lambda: api.prepare(data),
+            '/api/workflow/outbox': lambda: api.outbox(),
+            '/api/workflow/send': lambda: api.send(data),
+            '/api/workflow/discard': lambda: api.discard(data),
+            '/api/workflow/pulls': lambda: api.pulls(),
+            '/api/workflow/pull': lambda: api.pull(data),
+            '/api/workflow/review': lambda: api.review(data),
+            '/api/workflow/merge': lambda: api.merge(data),
+            '/api/workflow/key': lambda: api.key(data),
+            '/api/workflow/verify': lambda: api.verify(data),
+            '/api/workflow/forum': lambda: api.forum_post(data),
+            '/api/workflow/kit': lambda: api.kit(data),
+            '/api/workflow/qr': lambda: api.qr(data),
+        }
+        return handler.reply(200, routes[path]()) or True
+    except Problem as e:
+        handler.reply(e.status, {'error': e.reason, 'details': e.details})
+    except RevisionConflict:
+        handler.deny(409)
+    except KeyError:
+        handler.deny(404)
+    except (ValueError, TypeError, RecursionError):
+        handler.deny(400)
+    except (OSError, sqlite3.Error):
+        handler.deny(503)
+    finally:
+        s.workflow_slot.release()
+    return True

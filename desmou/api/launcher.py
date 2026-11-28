@@ -193,6 +193,7 @@ def launch(tab=False, lang='en', smoke=False):
         thread.join()
         s.native_windows.shutdown()
         s.forum_window.shutdown()
+        s.github_window.shutdown()
         s.server_close()
         s.scheduler.close()
         phase('server_shutdown_ms')

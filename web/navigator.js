@@ -172,7 +172,7 @@ const NAV_CUE={
     group:['ομαδοπ','group','ανα ετ','ανα εξαμ','κατα ετ','κατα εξαμ','by year','by semester'],search:['ψαξ','βρ','find','search','αναζητ'],
     hello:['γεια','καλημερ','hello','hi ','τι μπορεισ','what can','βοηθεια','help'],
 };
-const NAV_VIEWS=[['planner',['planner','προγραμματισμ','πλανο','ημερολογ','calendar']],['help',['βοηθει','help']],['home',['αρχικ','home']],['settings',['ρυθμισ','setting','επιλογ']],['inbox',['inbox','εισερχομεν','ληψει','downloads']],['forum',['forum','φορουμ']],['navigator',['navigator','bot']],['docs',['εγγραφ','προχειρ','latex','markdown','διπλωματικ','documents','drafts','thesis']],['coursemap',['χαρτ','map']],['organize',['οργανωσ','organize','φακελ','folder']]]; // coursemap, organize: T007 slice 4
+const NAV_VIEWS=[['planner',['planner','προγραμματισμ','πλανο','ημερολογ','calendar']],['help',['βοηθει','help']],['home',['αρχικ','home']],['settings',['ρυθμισ','setting','επιλογ']],['inbox',['inbox','εισερχομεν','ληψει','downloads']],['forum',['forum','φορουμ']],['navigator',['navigator','bot']],['docs',['εγγραφ','προχειρ','latex','markdown','διπλωματικ','documents','drafts','thesis']],['coursemap',['χαρτ','map']],['organize',['οργανωσ','organize','φακελ','folder']],['github',['github','γκιτχαμπ','pull request','ροη git','ελεγκτ','συντονιστ','κλειδι επιβεβαιωσ','confirmation key']]]; // coursemap, organize: T007 slice 4; github: T008/T009 (D135)
 function navView(q){for(const [kind,cues] of NAV_VIEWS)if(navHas(q,cues))return kind;return null;}
 function navOpenView(kind){if(kind==='settings'){settingsOpen();return;}workspaceOpen(kind);}
 
