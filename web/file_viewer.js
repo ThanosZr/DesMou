@@ -6,6 +6,7 @@
 // (decoded on the backend; Markdown rendered by markdown.js; LaTeX and other text as text),
 // a ZIP-based archive or Office file (the list of its entries: nothing is extracted), or
 // anything else (size, type, SHA-256). Nothing is opened with another program or run.
+// T007 slice 7 (D133): an image has the comments panel of the PDF views (annotations.js).
 const fvWords={en:{fit:'Fit',actual:'100%',zoomIn:'Zoom in',zoomOut:'Zoom out',rotate:'Rotate',wrap:'Wrap lines',rendered:'Rendered',source:'Source',window:'⧉ New window',windowTitle:'Open in a separate window',
     loading:'Reading the file…',missing:'The file is not in the local cache.',download:'Download the pinned file',failed:'This file cannot be shown.',tooLarge:'Too large to show here (at most 64 MiB; images 32 MiB).',
     image:'Image',text:'Text',archive:'Archive',office:'Office document ({n})',other:'File',size:'Size',type:'Type',sha:'SHA-256',encoding:'Encoding',truncated:'Only the first 1 MiB is shown.',
@@ -55,21 +56,30 @@ function filePanel(panel,t){
         return dl;
     }
     function drawImage(){
-        const img=node('img');img.alt=dockTitle(t);img.draggable=false;img.className='fv-image';
-        const box=node('div');box.className='pdf-viewport fv-viewport';box.append(img);
-        const apply=()=>{img.style.width=fit?'':Math.round(img.naturalWidth*t.zoom/100)+'px';img.style.maxWidth=fit?'100%':'none';img.style.transform=rotate?'rotate('+rotate+'deg)':'';
-            panel.dataset.fileZoom=fit?'fit':String(t.zoom);};
+        const img=node('img');img.alt=dockTitle(t);img.draggable=false;img.className='fv-image';img.hidden=true;/* shown once decoded (no pins on an empty stage) */
+        // T007 slice 7 (D133): the image sits in a stage with the comment pins; the stage turns,
+        // so the pins stay on their place of the image (their labels are turned back upright).
+        const stage=node('div');stage.className='ann-stage fv-stage';stage.append(img);
+        const box=node('div');box.className='pdf-viewport fv-viewport';box.append(stage);
+        const notes=typeof annMount==='function'?annMount(panel,t,{stage,image:img,goto:()=>{},media:'image',rotation:()=>rotate}):null;
+        const apply=()=>{img.style.width=fit?'':Math.round(img.naturalWidth*t.zoom/100)+'px';img.style.maxWidth=fit?'100%':'none';stage.style.transform=rotate?'rotate('+rotate+'deg)':'';
+            // A quarter turn swaps the visible width and height around the centre: room for the
+            // turned image, else its top and left were cut off by the view (slice 2 defect, D133).
+            const w=img.offsetWidth,h=img.offsetHeight,side=rotate%180?[Math.max(0,(w-h)/2),Math.max(0,(h-w)/2)]:[0,0];
+            stage.style.margin=side[0]||side[1]?Math.round(side[0])+'px '+Math.round(side[1])+'px':'';
+            stage.dataset.rotate=String(rotate);panel.dataset.fileZoom=fit?'fit':String(t.zoom);panel.dataset.fileRotate=String(rotate);};
         const set=(f,z)=>{fit=f;if(z!==undefined){t.zoom=Math.max(10,Math.min(1000,z));dockChanged();}apply();};
         const ctl=(label,run,key)=>{const b=button(label,run);b.dataset.fv=key;return b;};
         controls.replaceChildren(ctl(fvw('fit'),()=>set(true),'fit'),ctl(fvw('actual'),()=>set(false,100),'actual'),ctl(fvw('zoomOut'),()=>set(false,(fit?100:t.zoom)-25),'out'),
             ctl(fvw('zoomIn'),()=>set(false,(fit?100:t.zoom)+25),'in'),ctl('⟳ '+fvw('rotate'),()=>{rotate=(rotate+90)%360;apply();},'rotate'),...fvWindowButton());
-        body.replaceChildren(box,facts());
+        const row=node('div');row.className='pdf-body';row.append(box);if(notes)row.append(notes.element);
+        body.replaceChildren(row,facts());
         fvPost('/api/file-bytes',t.ref,controller.signal).then(async r=>{
             if(!r.ok)throw Object.assign(Error('bytes'),{status:r.status});
             const blob=await r.blob();if(disposed)return;
             if(!/^image\/(png|jpeg|gif|webp)$/.test(r.headers.get('Content-Type')||''))throw Error('type');
             objectURL=URL.createObjectURL(blob);img.src=objectURL;await img.decode().catch(()=>{});if(disposed)return;
-            apply();status.textContent=fvw('image')+' · '+img.naturalWidth+' × '+img.naturalHeight;panel.dataset.fileReady='image';
+            img.hidden=false;apply();status.textContent=fvw('image')+' · '+img.naturalWidth+' × '+img.naturalHeight;panel.dataset.fileReady='image';notes?.draw();
         }).catch(e=>{if(!disposed){status.textContent=fvw(e.status===413?'tooLarge':'failed');panel.dataset.fileError=String(e.status||'decode');}});
     }
     function drawText(){

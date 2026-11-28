@@ -23,7 +23,7 @@ T007 slice 6 (USER D129, design D131): the exam files are indexed under the pers
 names and places (the private organization record of D122: name, course, year, period),
 with the repository's file name still searchable; a result says what the person changed.
 The person's comments on PDF pages (D127) are a private kind of their own, one item per
-comment, with its page.
+comment, with its page; T007 slice 7 (D133): comments on images too (`media` 'image').
 """
 from difflib import SequenceMatcher
 import json
@@ -418,9 +418,9 @@ class LocalIndex:
         return self._sync('planner', wanted)
 
     def _refresh_comments(self):
-        """One private item per comment on a PDF page (D127): the PDF's name as the person sees
-        it (an exam file under its organized name, D122), the course, the text; the reference
-        opens the PDF at the comment's page."""
+        """One private item per comment on a PDF page (D127) or an image (D133): the file's name
+        as the person sees it (an exam file under its organized name, D122), the course, the
+        text; the reference opens the file at the comment's page (`media` says which viewer)."""
         try:
             rows = self.library.list('annotation')
         except sqlite3.Error:
@@ -438,11 +438,12 @@ class LocalIndex:
                 own = None  # the repository file changed since: the comments keep their own name
             name = own['name'] if own else value['name']
             course = own['course_id'] if own else value['course_id']
+            media = annotation_record.media_of(row.entity_id)
             sig = '%s:%s:%s:%s' % (row.revision, self.snapshot, name, course)
             for n in value['notes']:
-                wanted['comment:%s:%s' % (row.entity_id, n['id'])] = (sig, lambda n=n, key=row.entity_id, pdf=pdf, name=name, course=course: (
+                wanted['comment:%s:%s' % (row.entity_id, n['id'])] = (sig, lambda n=n, key=row.entity_id, pdf=pdf, name=name, course=course, media=media: (
                     'private', 'comment', name, titles.get(course, ''),
-                    {'key': key, 'note': n['id'], 'page': n['page'], 'pdf': pdf, 'name': name, 'course_id': course}, n['text']))
+                    {'key': key, 'note': n['id'], 'page': n['page'], 'pdf': pdf, 'media': media, 'name': name, 'course_id': course}, n['text']))
         return self._sync('comments', wanted)
 
     # ------------------------------------------------------------ searching

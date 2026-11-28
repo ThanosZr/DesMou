@@ -243,6 +243,26 @@ assert.deepEqual(calls, [], 'no request ran an action by itself'); checks++;
   assert.deepEqual([p.items[0].label, p.items[0].detail, p.items[0].actions], ['Σήματα Φεβ.pdf', 'Γραμμική Άλγεβρα · 2 σχόλια · σελίδες 2, 3', [['Άνοιγμα στη σελίδα 2', false]]]); checks++;
   p = await pending('σχόλια ηλεκτρονική');
   assert.equal(p.items.length, 0); checks++;
+  // T007 slice 7 (D133): a comment on a scanned exam image: no page, "Άνοιγμα".
+  const IMG = 'img:' + 'f'.repeat(40), gif = { snapshot: 'a'.repeat(64), path: 'signals/2004/ΚΑΝ/scan.gif', blob: 'f'.repeat(40) };
+  const commentSearch = routes['/api/search'], comments = routes['/api/annotations/list'];
+  routes['/api/search'] = (b) => b.kinds?.includes('comment') && b.q.includes('markov')
+    ? { query: [b.q], mode: 'and', suggestions: [], corrected: null, results: [{ kind: 'comment', scope: 'private', title: 'scan.gif', detail: 'Σήματα και Συστήματα',
+      ref: { key: IMG, note: '0'.repeat(15) + '7', page: 1, pdf: gif, media: 'image', name: 'scan.gif', course_id: SIGNALS }, snippet: 'αλυσίδα Markov', marks: [], line: 1, why: ['markov'] }] }
+    : commentSearch(b);
+  p = await pending('ψάξε markov στα σχόλιά μου');
+  assert.ok(p.items[0].detail.startsWith('σχόλιο σε εικόνα · Σήματα και Συστήματα') && !p.items[0].detail.includes('σελίδα'), p.items[0].detail); checks++;
+  assert.deepEqual(p.items[0].actions, [['Άνοιγμα', false]]); checks++;
+  context.__q = 'ψάξε markov στα σχόλιά μου';
+  live = await run('navigatorAnswer(__q).answer.pending');
+  live.items[0].actions[0].run();
+  assert.deepEqual(opened.at(-1), [IMG, 'signals/2004/ΚΑΝ/scan.gif', 1, '0'.repeat(15) + '7']); checks++;
+  routes['/api/annotations/list'] = () => ({ annotations: [{ key: IMG, media: 'image', name: 'scan.gif', course_id: SIGNALS, ref: gif, count: 3, pages: [1], updated: 10 },
+    ...comments().annotations] });
+  p = await pending('τα σχόλιά μου');
+  assert.deepEqual([p.text, p.items[0].label, p.items[0].detail, p.items[0].actions], ['Τα σχόλιά σου σε PDF και εικόνες:', 'scan.gif', 'Σήματα και Συστήματα · 3 σχόλια · εικόνα', [['Άνοιγμα', false]]]); checks++;
+  assert.equal(p.items[1].detail, 'Γραμμική Άλγεβρα · 2 σχόλια · σελίδες 2, 3'); checks++;
+  routes['/api/search'] = commentSearch; routes['/api/annotations/list'] = comments;
   expect('τι μετονόμασα;', 'organized', (x) => x.items.join() === 'Σήματα Φεβ.pdf' && x.actions[0][0].startsWith('Άνοιγμα Οργάνωσης') && x.actions[0][1] === false);
   expect('ποια αρχεία μετακίνησα στη γραμμική άλγεβρα', 'organized', (x) => x.items.join() === 'Σήματα Φεβ.pdf');
   expect('ποια αρχεία μετακίνησα από τα σήματα και συστήματα', 'organized', (x) => x.items.join() === 'Σήματα Φεβ.pdf'); // also by where it came from

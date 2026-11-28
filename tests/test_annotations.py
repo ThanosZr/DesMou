@@ -8,17 +8,22 @@ import unittest
 from pathlib import Path
 
 from desmou.api.annotations import AnnotationsAPI, markdown
-from desmou.core.annotations import key_of, validate
+from desmou.core.annotations import key_of, media_of, validate
 from desmou.library import RevisionConflict
 
 BLOB, SHA = 'b' * 40, 'c' * 64
 PUBLIC = {'snapshot': 'a' * 64, 'path': '1o_Εξάμηνο/X/2024/ΚΑΝ/θέματα.pdf', 'blob': BLOB}
+IMAGE = {'snapshot': 'a' * 64, 'path': '1o_Εξάμηνο/X/2004/ΚΑΝ/scan.gif', 'blob': BLOB}  # D133: an old scanned exam
 
 
 def note(i=0, **kw):
     value = {'id': '%016x' % i, 'page': 1, 'x': None, 'y': None, 'text': 'Λάθος πρόσημο', 'created': 100, 'updated': 100}
     value.update(kw)
     return value
+
+
+def image_record(ref=None, notes=None, **kw):
+    return record(ref=IMAGE if ref is None else ref, notes=notes, **{'name': 'scan.gif', **kw})
 
 
 def record(ref=PUBLIC, notes=None, **kw):
@@ -34,6 +39,33 @@ class Contract(unittest.TestCase):
         self.assertEqual(key_of({'doc': 'doc-' + 'd' * 32, 'pdf': SHA, 'name': 'main.pdf'}), 'pdfdoc:doc-' + 'd' * 32)
         with self.assertRaises(ValueError):
             key_of({'path': '/etc/passwd'})
+        # D133: images by content too; a compiled document is never an image.
+        self.assertEqual(key_of(IMAGE, 'image'), 'img:' + BLOB)
+        self.assertEqual(key_of({'file': SHA, 'name': 'σχήμα.png'}, 'image'), 'img:' + SHA)
+        self.assertEqual((media_of('img:' + BLOB), media_of('pdf:' + BLOB), media_of('pdfdoc:doc-' + 'd' * 32)), ('image', 'pdf', 'pdf'))
+        for ref, media in (({'doc': 'doc-' + 'd' * 32, 'pdf': SHA, 'name': 'main.pdf'}, 'image'), (PUBLIC, 'video'), (PUBLIC, None)):
+            with self.assertRaises(ValueError):
+                key_of(ref, media)
+
+    def test_image_records(self):
+        """D133: one page; the key says image; the same note rules as a PDF's."""
+        k = 'img:' + BLOB
+        validate(k, image_record())
+        validate(k, image_record(notes=[note(1, x=0, y=10000), note(2)]))
+        validate('img:' + SHA, image_record(ref={'file': SHA, 'name': 'σχήμα.png'}))
+        bad = [(k, image_record(notes=[note(page=2)])),  # an image has one page
+               (k, image_record(ref={'file': SHA, 'name': 'σχήμα.png'})),  # the key must be the file's
+               ('img:doc-' + 'd' * 32, image_record(ref={'doc': 'doc-' + 'd' * 32, 'pdf': SHA, 'name': 'main.pdf'})),
+               (k, image_record(notes=[note(x=1)]))]
+        for key, value in bad:
+            with self.assertRaises(ValueError, msg=repr((key, value))[:200]):
+                validate(key, value)
+        # The same content may have been recorded as a PDF and is not mixed up with the image.
+        validate('pdf:' + BLOB, record(ref=IMAGE))
+
+    def test_markdown_of_an_image(self):
+        text = markdown(image_record(notes=[note(1, text='Χωρίς σημείο'), note(2, x=2550, y=5000, text='Θέμα 3\nδυσανάγνωστο')]), 'Στοχαστικά', IMAGE['path'], 'image')
+        self.assertEqual(text, '# Σχόλια · scan.gif\n\nΜάθημα: Στοχαστικά\nΑρχείο: %s\n\n- Χωρίς σημείο\n- Θέμα 3\n  δυσανάγνωστο (σημείο 26%%, 50%%)\n' % IMAGE['path'])
 
     def test_valid_records(self):
         validate('pdf:' + BLOB, record())
@@ -115,6 +147,24 @@ class FoldersAndRoutes(unittest.TestCase):
         moved = base / report['folders'][other] / 'Σχόλια' / 'Θέμα.md'
         self.assertIn('Δες το θέμα 2', moved.read_text(encoding='utf-8'))
 
+    def test_image_comments_in_the_course_folder(self):
+        """D133: an image's comments get their own file in Σχόλια/, a single list, no pages."""
+        from desmou.api.workspace import read_catalogue
+        cat = read_catalogue(self.root)
+        course = next(a['course_id'] for a in cat['artifacts'] if a['path'] == self.refs[0]['path'])
+        ref = {'file': SHA, 'name': 'alpha.png'}  # same stem as the PDF alpha.pdf of the course
+        self.server.annotations.write({'key': 'img:' + SHA, 'expected': None, 'value': image_record(ref=ref, name='alpha.png', course_id=course,
+                                                                                                   notes=[note(1, x=1000, y=9000, text='Το σχήμα 2 λείπει')])})
+        self.server.annotations.write({'key': 'pdf:' + self.refs[0]['blob'], 'expected': None, 'value': record(ref=dict(self.refs[0]), name='alpha.pdf', course_id=course)})
+        self.assertEqual(sorted(s['media'] for s in self.server.annotations.summaries()['annotations']), ['image', 'pdf'])
+        report = self.server.folders.build()
+        folder = Path(self.root) / 'Μαθήματα' / report['folders'][course] / 'Σχόλια'
+        texts = {p.name: p.read_text(encoding='utf-8') for p in folder.iterdir()}
+        self.assertEqual(sorted(texts), ['alpha (2).md', 'alpha.md'])
+        image = next(t for t in texts.values() if 'alpha.png' in t)
+        self.assertIn('- Το σχήμα 2 λείπει (σημείο 10%, 90%)', image)
+        self.assertNotIn('## Σελίδα', image)
+
     def test_routes(self):
         import http.client
         import threading
@@ -142,6 +192,13 @@ class FoldersAndRoutes(unittest.TestCase):
             self.assertEqual(call('/api/annotations/list', {})[1]['annotations'][0]['count'], 1)
             self.assertEqual(call('/api/annotations/read', {'key': key}, origin=False)[0], 403)
             self.assertEqual(call('/api/annotations/read', {'key': key, 'x': 1})[0], 400)
+            # D133: an image's record through the same routes; page 2 of an image is refused.
+            image = {'snapshot': ref['snapshot'], 'path': ref['path'], 'blob': ref['blob']}
+            status, saved = call('/api/annotations/write', {'key': 'img:' + ref['blob'], 'expected': None, 'value': image_record(ref=image)})
+            self.assertEqual(status, 200)
+            self.assertEqual(call('/api/annotations/write', {'key': 'img:' + ref['blob'], 'expected': saved['revision'],
+                                                             'value': image_record(ref=image, notes=[note(page=2)])})[0], 400)
+            self.assertEqual(sorted(s['media'] for s in call('/api/annotations/list', {})[1]['annotations']), ['image', 'pdf'])
         finally:
             self.server.shutdown()
             thread.join()

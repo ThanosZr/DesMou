@@ -1,4 +1,4 @@
-"""HTTP routes and store of the private PDF comments (T007 slice 5, D127).
+"""HTTP routes and store of the private comments on PDF pages (T007 slice 5, D127) and images (D133).
 
 Every route needs the session header and DesMou's exact Origin (checked by the server like every
 private API). One Library record per PDF (desmou.core.annotations), written with the expected
@@ -10,7 +10,7 @@ import sqlite3
 from pathlib import Path
 from threading import RLock
 
-from desmou.core.annotations import valid_key, validate
+from desmou.core.annotations import media_of, valid_key, validate
 from desmou.library import Library, RevisionConflict, default_root
 from desmou.portable import UUID, match, pairs, reject
 
@@ -62,17 +62,18 @@ class AnnotationsAPI:
             return [(r.entity_id, r.value) for r in self.library.list('annotation')]
 
     def summaries(self):
-        """[{key, name, course_id, ref, count, pages, updated}] of every PDF with comments."""
+        """[{key, media, name, course_id, ref, count, pages, updated}] of every PDF or image with comments."""
         out = []
         for key, v in self.records():
             notes = v['notes']
-            out.append({'key': key, 'name': v['name'], 'course_id': v['course_id'], 'ref': v['ref'], 'count': len(notes),
+            out.append({'key': key, 'media': media_of(key), 'name': v['name'], 'course_id': v['course_id'], 'ref': v['ref'], 'count': len(notes),
                         'pages': sorted({n['page'] for n in notes}), 'updated': max((n['updated'] for n in notes), default=0)})
         return {'annotations': sorted(out, key=lambda s: -s['updated'])}
 
 
-def markdown(value, course_title=None, path=None):
-    """The comments of one PDF as Markdown (for the course folders), by page."""
+def markdown(value, course_title=None, path=None, media='pdf'):
+    """The comments of one PDF (by page) or one image (D133, a single list) as Markdown, for the
+    course folders. A point is given in percent of the page or of the unrotated image."""
     lines = ['# Σχόλια · %s' % value['name'], '']
     if course_title:
         lines.append('Μάθημα: %s' % course_title)
@@ -80,12 +81,16 @@ def markdown(value, course_title=None, path=None):
         lines.append('Αρχείο: %s' % path)
     if course_title or path:
         lines.append('')
+    def item(n):
+        where = ' (σημείο %d%%, %d%%)' % (round(n['x'] / 100), round(n['y'] / 100)) if n['x'] is not None else ''
+        return '- %s%s' % (n['text'].strip().replace('\n', '\n  '), where)
+    order = lambda n: (n['y'] if n['y'] is not None else -1, n['created'])
+    if media == 'image':
+        lines += [item(n) for n in sorted(value['notes'], key=order)]
+        return '\n'.join(lines).rstrip() + '\n'
     for page in sorted({n['page'] for n in value['notes']}):
         lines += ['## Σελίδα %d' % page, '']
-        for n in sorted((n for n in value['notes'] if n['page'] == page), key=lambda n: (n['y'] if n['y'] is not None else -1, n['created'])):
-            where = ' (σημείο %d%%, %d%%)' % (round(n['x'] / 100), round(n['y'] / 100)) if n['x'] is not None else ''
-            text = n['text'].strip().replace('\n', '\n  ')
-            lines.append('- %s%s' % (text, where))
+        lines += [item(n) for n in sorted((n for n in value['notes'] if n['page'] == page), key=order)]
         lines.append('')
     return '\n'.join(lines).rstrip() + '\n'
 

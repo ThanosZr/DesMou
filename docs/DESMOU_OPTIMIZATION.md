@@ -202,3 +202,8 @@ Module/symbols: `web/markdown.js` `mdParse`/`mdRender`/`mdMath` (KaTeX output ca
 - Invariants: the index is never written to disk; an organization change never re-reads the catalogue; the person's names stay in the in-memory index and the session's window; the repository name of a renamed file stays searchable; an invalid record counts as none.
 - Proposals (not applied): every search lists all comment records (like the planner records); measure it with 1000 comments on 100 PDFs and, if it exceeds a few milliseconds, skip the source when the Library's head revisions of kind `annotation` are unchanged.
 
+## T007 slice 7 — OPT-038 comments on images (28/11/2026)
+- Modules/symbols: `web/file_viewer.js` `drawImage` (the image in a stage that turns as a whole; one `offsetWidth`/`offsetHeight` read per `apply()` for the margins of a quarter turn), `web/annotations.js` (`annMount` with `media: 'image'`, `annUnrotate`; the same per-file cache `annStore` and panel redraw as OPT-036), `desmou/search/index.py` `_refresh_comments` (the media from the key; no extra read).
+- Measured: none separately (no performance claim). `tools.annotations_e2e` exercises a 400×300 image with four comments, two turns and a separate window.
+- Invariants: image bytes still come once per view from `/api/file-bytes` through a `blob:` URL revoked on unmount; pins never block the image except while placing a point; the turn is CSS only (no re-decode); a stale writer gets 409.
+- Proposal (not applied): for very large scans (≥ 20 MP) measure the turn transition and pin redraw at 100 % zoom; drop the transition if it janks.

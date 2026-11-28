@@ -160,7 +160,7 @@ class Comments(unittest.TestCase):
         self.assertEqual([(x['kind'], x['scope'], x['title'], x['detail']) for x in r['results']],
                          [('comment', 'private', 'scan_0042.pdf', 'Σήματα και Συστήματα')])
         hit = r['results'][0]
-        self.assertEqual(hit['ref'], {'key': 'pdf:' + BLOB_A, 'note': '%016x' % 1, 'page': 2, 'pdf': exam, 'name': 'scan_0042.pdf', 'course_id': SIG})
+        self.assertEqual(hit['ref'], {'key': 'pdf:' + BLOB_A, 'note': '%016x' % 1, 'page': 2, 'pdf': exam, 'media': 'pdf', 'name': 'scan_0042.pdf', 'course_id': SIG})
         self.assertEqual(hit['snippet'][hit['marks'][0][0]:hit['marks'][0][1]], 'συνέλιξη')
         self.assertEqual([x['title'] for x in self.index.search('idiotimes', kinds=['comment'])['results']], ['σημειώσεις.pdf'])
         self.assertEqual(self.index.search('fourier προσημο', scopes=['public'])['results'], [])
@@ -172,6 +172,24 @@ class Comments(unittest.TestCase):
         self.lib.save('annotation', 'pdf:' + BLOB_A, None, self.lib.get('annotation', 'pdf:' + BLOB_A).revision)
         self.assertEqual(self.index.search('fourier', kinds=['comment'])['results'], [])
         self.assertIsNone(self.index.vocabulary['private'].get('προσημο'))
+
+    def test_comments_on_images(self):
+        """T007 slice 7 (D133): a comment on a scanned exam image is a private item with media
+        'image', under the person's name and course of the file like a PDF's."""
+        scan = {'course_id': SIG, 'year': 2004, 'period': 'regular-unspecified', 'raw_period': 'ΚΑΝ', 'artifact_id': 'art-g',
+                'path': '3ο_Εξάμηνο/Σήματα_και_Συστήματα/2004/ΚΑΝ/Stoxastika_2004_Feb.gif', 'blob': 'c' * 40}
+        self.cat['artifacts'].append(scan)
+        exam = {'snapshot': '5' * 64, 'path': scan['path'], 'blob': scan['blob']}
+        self.lib.save('annotation', 'img:' + 'c' * 40, {'ref': exam, 'name': 'Stoxastika_2004_Feb.gif', 'course_id': SIG, 'notes': [
+            self.note(1, 1, 'Το θέμα 3 είναι δυσανάγνωστο: Markov αλυσίδα', 4000, 6000)]})
+        hit = self.index.search('markov αλυσιδα')['results'][0]
+        self.assertEqual((hit['kind'], hit['scope'], hit['title'], hit['detail']), ('comment', 'private', 'Stoxastika_2004_Feb.gif', 'Σήματα και Συστήματα'))
+        self.assertEqual(hit['ref'], {'key': 'img:' + 'c' * 40, 'note': '%016x' % 1, 'page': 1, 'pdf': exam, 'media': 'image',
+                                      'name': 'Stoxastika_2004_Feb.gif', 'course_id': SIG})
+        self.record = {'value': {'schema_version': 1, 'items': [item(path=scan['path'], blob=scan['blob'], name='Στοχαστικά Φεβ 2004.gif', course_id=LIN)]},
+                       'revision': '0' * 31 + '2'}
+        hit = self.index.search('markov', kinds=['comment'])['results'][0]
+        self.assertEqual((hit['title'], hit['detail'], hit['ref']['media']), ('Στοχαστικά Φεβ 2004.gif', 'Γραμμική Άλγεβρα', 'image'))
 
     def test_invalid_records_are_skipped(self):
         db = self.lib

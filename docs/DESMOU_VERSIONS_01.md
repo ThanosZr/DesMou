@@ -96,3 +96,9 @@ Software remains 0.5.0. Base 7ed39bd. Candidate: course map in the left panel an
 
 ## T007 slice 5 candidate · 28/11/2026 (lab-desmou-0.8.0-studio)
 Software remains 0.5.0. Base 6468647. Candidate: comments on PDF pages with points, overview and course folder copies (D127). See DESMOU_T007_SLICE_05.md; exact HEAD in the handoff; CI pending (D079).
+
+## T007 slice 6 candidate · 28/11/2026 (lab-desmou-0.8.0-studio)
+Software remains 0.5.0. Base 9aef3d2. Candidate: search and Navigator with the person's names and places of exam files, PDF comments in the search (D131); CI on push again (USER D129) and the first run's fixes (D130). See DESMOU_T007_SLICE_06.md; HEAD `6c3539d`, push CI green (Foundation 46154712356, WASM 46154712297, Desktop browser 46154712343). (Entry added in slice 7.)
+
+## T007 slice 7 candidate · 28/11/2026 (lab-desmou-0.8.0-studio)
+Software remains 0.5.0. Base 6c3539d. Candidate: comments on images with turning, search and course folders (D133); Forum board search finding (D134). See DESMOU_T007_SLICE_07.md; exact HEAD and push CI in the handoff.

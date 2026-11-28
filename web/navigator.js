@@ -423,7 +423,8 @@ function navSearchItem(r){
         const own=navOrgNote(ref.org);if(own)item.detail=[kind,r.detail,own,scope].filter(Boolean).join(' · ');
         if(ref.snapshot)item.actions.push(...navViewers({snapshot:ref.snapshot,path:ref.path,blob:ref.blob}));
         if(ref.course_id&&navCourseOf(ref.course_id))item.actions.push(navAction(nw('file_show'),()=>navShowFile(ref)));}
-    else if(r.kind==='comment'){item.detail=[kind,nw('c_page',ref.page),r.detail,scope].filter(Boolean).join(' · ');item.actions.push(navAction(nw('c_open',ref.page),()=>navOpenComment(ref)));}
+    else if(r.kind==='comment'){const img=ref.media==='image';/* D133: a comment on an image has no page */
+        item.detail=[img?nw('k_comment_img'):kind,img?'':nw('c_page',ref.page),r.detail,scope].filter(Boolean).join(' · ');item.actions.push(navAction(img?nw('open'):nw('c_open',ref.page),()=>navOpenComment(ref)));}
     else if(r.kind==='document')item.actions.push(navAction(nw('open'),()=>docsOpenAt(ref.id,ref.path,r.line||0)));
     else if(r.kind==='attachment'){item.actions.push(...navViewers({file:ref.sha256,name:ref.name}));if(navCourseOf(ref.course_id))item.actions.push(navAction(nw('course_open'),()=>workspaceOpen('course',ref.course_id)));}
     else if(r.kind==='inbox'){if(ref.sha256)item.actions.push(...navViewers({file:ref.sha256,name:ref.name}));item.actions.push(navAction(nw('view_open',nw('v_inbox')),()=>workspaceOpen('inbox')));}
@@ -437,13 +438,13 @@ function navSearchItem(r){
 Object.assign(NAV_WORDS.en,{k_comment:'comment on a PDF',c_page:'page {n}',c_open:'Open at page {n}',file_show:'Show in the course',
     org_renamed:'your name (repository: {n})',org_moved:'moved by you from “{n}”',org_placed:'your year/period (repository: {n})',org_stale:'the file changed in the repository since',
     org_title:'Exam files you renamed or moved{n}:',org_none:'You have not renamed or moved any exam file{n}. Use ✎ on a file of a course page, or drag the file onto another course.',
-    org_view:'Open Organize (changes and the git mv proposal)',cm_title:'Your comments on PDFs{n}:',cm_none:'No comments on PDFs yet{n}. Open a PDF and write one beside its page.',
-    cm_count:'{n} comments · pages {y}'});
+    org_view:'Open Organize (changes and the git mv proposal)',cm_title:'Your comments on PDFs and images{n}:',cm_none:'No comments on PDFs or images yet{n}. Open a PDF or an image and write one beside it.',
+    cm_count:'{n} comments · pages {y}',k_comment_img:'comment on an image',cm_count_img:'{n} comments · image'});
 Object.assign(NAV_WORDS.el,{k_comment:'σχόλιο σε PDF',c_page:'σελίδα {n}',c_open:'Άνοιγμα στη σελίδα {n}',file_show:'Εμφάνιση στο μάθημα',
     org_renamed:'δικό σου όνομα (στο αποθετήριο: {n})',org_moved:'το μετακίνησες από «{n}»',org_placed:'δικό σου έτος/περίοδος (στο αποθετήριο: {n})',org_stale:'το αρχείο άλλαξε στο αποθετήριο από τότε',
     org_title:'Αρχεία θεμάτων που μετονόμασες ή μετακίνησες{n}:',org_none:'Δεν έχεις μετονομάσει ή μετακινήσει αρχείο θεμάτων{n}. Πάτα ✎ σε ένα αρχείο της σελίδας μαθήματος ή σύρε το αρχείο σε άλλο μάθημα.',
-    org_view:'Άνοιγμα Οργάνωσης (αλλαγές και πρόταση git mv)',cm_title:'Τα σχόλιά σου σε PDF{n}:',cm_none:'Δεν υπάρχουν ακόμη σχόλια σε PDF{n}. Άνοιξε ένα PDF και γράψε δίπλα στη σελίδα.',
-    cm_count:'{n} σχόλια · σελίδες {y}'});
+    org_view:'Άνοιγμα Οργάνωσης (αλλαγές και πρόταση git mv)',cm_title:'Τα σχόλιά σου σε PDF και εικόνες{n}:',cm_none:'Δεν υπάρχουν ακόμη σχόλια σε PDF ή εικόνες{n}. Άνοιξε ένα PDF ή μια εικόνα και γράψε δίπλα.',
+    cm_count:'{n} σχόλια · σελίδες {y}',k_comment_img:'σχόλιο σε εικόνα',cm_count_img:'{n} σχόλια · εικόνα'});
 NAV_CUE.comments=['σχολι','comment'];
 NAV_CUE.organized=['μετονομασ','μετονομαζ','μετονομασα','μετακινησ','μετακινηθ','μετακινα','renamed','rename','moved','οργανωσ μου','my organization','αλλαγεσ μου','my changes','what did i move'];
 // What the person changed of a file (server ref.org or client a.org): from where, which name.
@@ -481,8 +482,9 @@ async function navComments(q){
     const nameOf=s=>{const a=s.ref.path?(data?.artifacts||[]).find(x=>x.blob===s.ref.blob):null;return a&&typeof orgName==='function'?orgName(a):s.name;};
     const list=(r.annotations||[]).filter(s=>!ids.size||ids.has(courseOf(s))).slice(0,20);
     if(!list.length)return {text:nw('cm_none',forc),items:[]};
-    return {text:nw('cm_title',forc),items:list.map(s=>({label:nameOf(s),detail:[navCourseOf(courseOf(s))?.title||'',nw('cm_count',s.count,s.pages.join(', '))].filter(Boolean).join(' · '),
-        actions:[navAction(nw('c_open',s.pages[0]),()=>typeof annOpenAt==='function'?annOpenAt(s,s.pages[0],null):workspaceOpen('document',s.ref))]}))};
+    const img=s=>s.media==='image'||String(s.key).startsWith('img:');/* D133 */
+    return {text:nw('cm_title',forc),items:list.map(s=>({label:nameOf(s),detail:[navCourseOf(courseOf(s))?.title||'',img(s)?nw('cm_count_img',s.count):nw('cm_count',s.count,s.pages.join(', '))].filter(Boolean).join(' · '),
+        actions:[navAction(img(s)?nw('open'):nw('c_open',s.pages[0]),()=>typeof annOpenAt==='function'?annOpenAt(s,s.pages[0],null):workspaceOpen('document',s.ref))]}))};
 }
 navigatorRegister({id:'open_view',score:q=>navView(q)&&!q.courses.length?(navHas(q,NAV_CUE.open)?0.78:0.5):0,answer:q=>{const kind=navView(q);return {text:nw('view_open',nw('v_'+kind)),items:[],actions:[navAction(nw('view_open',nw('v_'+kind)),()=>navOpenView(kind))]};}});
 navigatorRegister({id:'hello',score:q=>navHas(q,NAV_CUE.hello)&&!q.courses.length?0.6:0,answer:()=>({text:nw('cap'),items:[],chips:navChips()})});
