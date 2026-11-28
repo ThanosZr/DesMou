@@ -11,8 +11,12 @@ import webbrowser
 from pathlib import Path
 
 from .server import Server
+from .settings import launch_options
 from .startup_profile import StartupProfile
 
+# D076 (PROPOSED, opt-in setting): DesMou app windows have no omnibox, so Chromium's WebUI
+# omnibox popup (drawn in the shared top-chrome renderer) is replaced by the native one.
+NATIVE_OMNIBOX = '--disable-features=WebUIOmniboxPopup,WebUIOmniboxAimPopup,WebUIOmniboxFullPopup'
 REPLAYED = ('DesMou stopped: its one-time launch ticket was used twice, so another local process '
             'may have read the browser command line. Start DesMou again.')
 
@@ -44,17 +48,22 @@ def find_browser(env=None, platform=None):
     return None
 
 
-def command(exe, url, profile):
+def command(exe, url, profile, switches=()):
     return [exe, '--app='+url, '--user-data-dir='+str(profile), '--no-first-run', '--no-default-browser-check',
-            '--disable-background-networking', '--disable-sync', '--disable-extensions', '--no-proxy-server']
+            '--disable-background-networking', '--disable-sync', '--disable-extensions', '--no-proxy-server', *switches]
+
+
+def launch_switches(options):
+    """Chromium switches chosen in the private settings (`experimental`, read at launch)."""
+    return (NATIVE_OMNIBOX,) if options.get('native_omnibox') else ()
 
 
 class NativeApp:
     """Separate ephemeral Chromium app profile/window, sharing only the loopback engine."""
-    def __init__(self, exe, origin, ticket, geometry):
+    def __init__(self, exe, origin, ticket, geometry, switches=()):
         self.profile = tempfile.TemporaryDirectory(prefix='desmou-window-')
         try:
-            args = command(exe, origin+'/#native:'+ticket, self.profile.name)
+            args = command(exe, origin+'/#native:'+ticket, self.profile.name, switches)
             args += ['--window-position='+str(geometry['x'])+','+str(geometry['y']),
                      '--window-size='+str(geometry['width'])+','+str(geometry['height'])]
             self.proc = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -115,6 +124,9 @@ def launch(tab=False, lang='en', smoke=False):
         print('DesMou smoke check: %s.' % error, file=sys.stderr)
         return 2
     s = Server(data_root)
+    options = launch_options(data_root)  # D076/D081 opt-in; defaults on a missing or broken store
+    s.static_cache = bool(options.get('static_cache'))
+    switches = launch_switches(options)
     if profile_startup:
         s.startup_profile = StartupProfile()
     phase('server_initialization_ms')
@@ -129,7 +141,7 @@ def launch(tab=False, lang='en', smoke=False):
     # D064: separate windows are same-realm auxiliary documents of this app window. The
     # earlier separate-Chromium host stays available only behind an explicit flag.
     if not tab and not smoke and os.environ.get('DESMOU_NATIVE_WINDOWS') == '1':
-        s.native_windows.launch = lambda ticket, geometry: NativeApp(exe, s.origin, ticket, geometry)
+        s.native_windows.launch = lambda ticket, geometry: NativeApp(exe, s.origin, ticket, geometry, switches)
     failure = None
     try:
         if profile_startup:
@@ -138,7 +150,7 @@ def launch(tab=False, lang='en', smoke=False):
             if not webbrowser.open(url):
                 raise RuntimeError('browser fallback failed')
         else:
-            proc = subprocess.Popen(command(exe, url, profile.name), stdin=subprocess.DEVNULL,
+            proc = subprocess.Popen(command(exe, url, profile.name, switches), stdin=subprocess.DEVNULL,
                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         phase('browser_spawn_ms')
         deadline = time.monotonic()+20

@@ -3,9 +3,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../src/index.js';
-import { SCHEMA, appJwt, validate, Rejected } from '../src/relay.js';
+import { SCHEMA, appJwt, licenses, validate, Rejected } from '../src/relay.js';
 
-const LIMITS = { maxBytes: 2048, maxFiles: 3, license: 'CC-BY-SA-4.0' };
+const LIMITS = { maxBytes: 2048, maxFiles: 3, licenses: ['CC-BY-SA-4.0'] };
 const b64 = (text) => Buffer.from(text).toString('base64');
 const good = () => ({
   schema: SCHEMA, license: 'CC-BY-SA-4.0', client: 'DesMou 0.5.0', course: 'Signals and Systems', exam: '2025 February',
@@ -85,13 +85,14 @@ function fakeGitHub(publicKey, failAt = null) {
     if (path.endsWith('/git/commits')) return ok({ sha: 'commit-1' }, 201);
     if (path.endsWith('/git/refs')) return ok({}, 201);
     if (path.endsWith('/pulls')) return ok({ number: 7 }, 201);
+    if (path.endsWith('/requested_reviewers')) return ok({ number: 7 }, 201);
     return new Response('{}', { status: 404 });
   };
   return calls;
 }
 
 const ENV = (pem, extra = {}) => ({ GITHUB_APP_ID: '12345', GITHUB_INSTALLATION_ID: '678', GITHUB_APP_PRIVATE_KEY: pem,
-  REPO_OWNER: 'example-owner', REPO_NAME: 'desmou-submissions-sandbox', BASE_BRANCH: 'main', LICENSE_ID: 'CC-BY-SA-4.0',
+  REPO_OWNER: 'example-owner', REPO_NAME: 'desmou-submissions-sandbox', BASE_BRANCH: 'main', LICENSE_IDS: 'CC-BY-SA-4.0',
   MAX_BYTES: '2048', MAX_FILES: '3', ...extra });
 const post = (body, headers = {}) => new Request('https://relay.example/submit', { method: 'POST',
   headers: { 'Content-Type': 'application/json', ...headers }, body: typeof body === 'string' ? body : JSON.stringify(body) });
@@ -143,4 +144,27 @@ test('the rate limiter is asked per client address and its refusal is final', as
   assert.equal(response.status, 429);
   assert.deepEqual(keys, ['203.0.113.9']);
   assert.equal(calls.length, 0);
+});
+
+test('accepted licences and reviewers are Worker settings (R58)', async () => {
+  assert.deepEqual(licenses({}), ['CC-BY-SA-4.0']);
+  assert.deepEqual(licenses({ LICENSE_ID: 'CC0-1.0' }), ['CC0-1.0']);  // the earlier single setting
+  assert.deepEqual(licenses({ LICENSE_IDS: ' CC-BY-SA-4.0, CC-BY-4.0 ,,CC0-1.0', LICENSE_ID: 'x' }), ['CC-BY-SA-4.0', 'CC-BY-4.0', 'CC0-1.0']);
+  const { pem, publicKey } = await keyPair();
+  let calls = fakeGitHub(publicKey);
+  const cc0 = good(); cc0.license = 'CC0-1.0';
+  assert.equal((await worker.fetch(post(cc0), ENV(pem))).status, 400);  // not accepted by this relay
+  assert.equal(calls.length, 0);
+  const env = ENV(pem, { LICENSE_IDS: 'CC-BY-SA-4.0,CC0-1.0', REVIEWERS: 'reviewer-one, reviewer-two' });
+  const response = await worker.fetch(post(cc0), env);
+  assert.equal(response.status, 201);
+  const meta = JSON.parse(calls.find((c) => c.path.endsWith('/git/blobs')).body.content);
+  assert.equal(meta.license, 'CC0-1.0');  // the licence the contributor chose
+  assert.match(calls.find((c) => c.path.endsWith('/pulls')).body.body, /\| License \| CC0-1\.0 \|/);
+  const review = calls.at(-1);
+  assert.equal(review.method + ' ' + review.path, 'POST /repos/example-owner/desmou-submissions-sandbox/pulls/7/requested_reviewers');
+  assert.deepEqual(review.body, { reviewers: ['reviewer-one', 'reviewer-two'] });
+  assert.ok(!calls.some((c) => c.path.includes('/merge')));
+  calls = fakeGitHub(publicKey, '/requested_reviewers');  // a refused review request keeps the PR
+  assert.equal((await worker.fetch(post(cc0), env)).status, 201);
 });

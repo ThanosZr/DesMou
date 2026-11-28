@@ -6,7 +6,7 @@ Status: standalone component, not deployed and not yet connected to DesMou (requ
 
 ## What it checks before anything reaches GitHub
 - `POST /submit`, `Content-Type: application/json`, body size bounded (`MAX_BYTES`, default 1 MiB of file content).
-- Exactly the fields of `desmou-submission-v1` (below); the license (`LICENSE_ID`) must be accepted.
+- Exactly the fields of `desmou-submission-v1` (below); the declared license must be one of `LICENSE_IDS`.
 - Free-text fields: letters, digits and basic punctuation only. Not allowed: `@` (mentions), `#` (issue links), `[ ]`, `< >` and `|`.
 - Files: 1 to `MAX_FILES` (default 10); paths up to 4 levels of `[a-z0-9._-]`, no `..`, no hidden or absolute paths, unique case-insensitively; extensions `.md .tex .txt .png .jpg .jpeg .pdf`; content base64.
 - At most 5 submissions per 60 s per client address (Workers rate-limiting binding).
@@ -16,7 +16,7 @@ Status: standalone component, not deployed and not yet connected to DesMou (requ
 1. Signs an RS256 JWT for the App (issued 60 s in the past, valid 9 minutes).
 2. Requests an installation token **limited to the sandbox repository** (contents and pull requests, write).
 3. Creates one commit with `submissions/<YYYY-MM>/<reference>/submission.json` (metadata, no identity) and the files, on a new branch `submissions/<reference>`.
-4. Opens a PR against `BASE_BRANCH` that says it needs review. People decide; the relay never merges.
+4. Opens a PR against `BASE_BRANCH` that says it needs review and, if `REVIEWERS` is set, asks those GitHub accounts to review it (best effort: a refused request leaves the PR as it is). People decide; the relay never merges.
 
 Response `201 {"status":"received","reference":"<12 hex>"}`: a PR exists, nothing is accepted yet.
 
@@ -59,7 +59,8 @@ Before any student uses it: a moderation routine (who reviews, how fast, what is
 
 ## Settings (`wrangler.json`)
 - `REPO_OWNER`, `REPO_NAME`, `BASE_BRANCH`: the sandbox repository and the branch the PRs target.
-- `LICENSE_ID`: the only license a package may declare.
+- `LICENSE_IDS`: comma-separated licenses a package may declare (default in `wrangler.json`: `CC-BY-SA-4.0,CC-BY-4.0,CC0-1.0`, the choices of DesMou's settings; remove the ones the sandbox does not accept). An older `LICENSE_ID` with one value is still read when `LICENSE_IDS` is absent. The PR and `submission.json` record the license the contributor chose.
+- `REVIEWERS`: comma-separated GitHub logins asked to review each PR (empty: none; moderation stays the repository's own rules).
 - `MAX_BYTES`, `MAX_FILES`: limits of one package.
 - `ratelimits`: at most 5 submissions per 60 s per client address (per Cloudflare location).
 

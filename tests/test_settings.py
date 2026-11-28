@@ -1,0 +1,234 @@
+"""Private workspace settings v1 (R57, R-18, D076/D081/D087, R58) and planner drafts."""
+import copy
+import http.client
+import json
+import os
+import sqlite3
+import stat
+import sys
+import tempfile
+import threading
+import unittest
+from pathlib import Path
+
+from desmou.api.launcher import NATIVE_OMNIBOX, command, launch_switches
+from desmou.api.server import Server
+from desmou.api.settings import DRAFT_FILE, DraftStore, SettingsAPI, launch_options
+from desmou.core.settings import CURRENT_ID, default_settings, validate
+from desmou.library import Library, RevisionConflict, WorkspacePaths
+
+
+AT = chr(64)  # built at run time: the privacy gate rejects address-like literals
+
+
+def changed(**paths):
+    value = default_settings()
+    for path, new in paths.items():
+        section, key = path.split('__')
+        value[section][key] = new
+    return value
+
+
+class SettingsContract(unittest.TestCase):
+    def test_defaults_are_the_current_behaviour(self):
+        value = default_settings()
+        self.assertIs(validate(value), value)
+        self.assertEqual(value['course_list'], {'group': 'none', 'year_basis': 'study', 'filter': 'all', 'favorites': []})
+        self.assertEqual(value['experimental'], {'attach_render': 'full', 'static_cache': False, 'native_omnibox': False})
+        self.assertEqual(value['contribution'], {'route': 'maintainer', 'relay_url': '', 'license': 'CC-BY-SA-4.0'})
+        self.assertTrue(value['planner']['crash_safe_drafts'])
+
+    def test_every_alternative_is_accepted(self):
+        for group in ('none', 'semester', 'year'):
+            for basis in ('study', 'exam'):
+                for kind in ('all', 'favorites', 'material'):
+                    validate(changed(course_list__group=group, course_list__year_basis=basis, course_list__filter=kind))
+        validate(changed(course_list__favorites=['ntua-ece:course:abc', 'unresolved:x']))
+        validate(changed(experimental__attach_render='targeted', experimental__static_cache=True, experimental__native_omnibox=True))
+        validate(changed(planner__crash_safe_drafts=False))
+        for url in ('https://desmou-submit.example.workers.dev', 'https://relay.example.org/submit/', 'https://a.example.org:8443/x'):
+            validate(changed(contribution__route='relay', contribution__relay_url=url))
+        for name in ('CC-BY-SA-4.0', 'CC-BY-4.0', 'CC0-1.0'):
+            validate(changed(contribution__license=name))
+
+    def test_invalid_values_are_rejected(self):
+        bad = [changed(course_list__group='alphabet'), changed(course_list__year_basis='calendar'),
+               changed(course_list__filter='recent'), changed(course_list__favorites=['a', 'a']),
+               changed(course_list__favorites=['bad id']), changed(course_list__favorites=['x'] * 1001),
+               changed(planner__crash_safe_drafts=1), changed(experimental__attach_render='none'),
+               changed(experimental__static_cache='yes'), changed(contribution__license='MIT'),
+               changed(contribution__route='relay'),  # the relay route needs an address
+               changed(contribution__route='forum')]
+        for url in ('http://relay.example.org', 'https://user:pw' + AT + 'relay.example.org', 'https://user' + AT + 'relay.example.org', 'https://relay.example.org/?q=1',
+                    'https://relay.example.org/#x', 'https://localhost', 'https://relay.example.org:0',
+                    'https://relay.example.org:99999', 'javascript:alert(1)', 'https://' + 'a' * 300 + '.org'):
+            bad.append(changed(contribution__relay_url=url))
+        extra = default_settings(); extra['course_list']['sort'] = 'title'; bad.append(extra)
+        missing = default_settings(); del missing['contribution']; bad.append(missing)
+        newer = default_settings(); newer['schema_version'] = 2; bad.append(newer)
+        for value in bad:
+            with self.assertRaises(ValueError, msg=json.dumps(value)[:200]):
+                validate(value)
+
+    def test_web_defaults_are_the_same(self):
+        source = (Path(__file__).resolve().parents[1] / 'web' / 'settings.js').read_text(encoding='utf-8')
+        line = next(x for x in source.splitlines() if x.startswith('const SETTINGS_DEFAULTS='))
+        self.assertEqual(json.loads(line.split('=', 1)[1].split('; //', 1)[0]), default_settings())
+
+    def test_only_the_current_record_is_stored(self):
+        with tempfile.TemporaryDirectory() as root:
+            library = Library(root)
+            with self.assertRaises(ValueError):
+                library.save('settings', 'other', default_settings())
+            with self.assertRaises(ValueError):
+                library.save('settings', CURRENT_ID, changed(course_list__group='x'))
+
+
+class SettingsService(unittest.TestCase):
+    def test_revisioned_read_write(self):
+        with tempfile.TemporaryDirectory() as root:
+            api = SettingsAPI(root)
+            first = api.read()
+            self.assertEqual((first['status'], first['revision'], first['value']), ('default', None, default_settings()))
+            value = changed(course_list__group='year', course_list__year_basis='exam')
+            saved = api.write({'expected': None, 'value': value})
+            with self.assertRaises(RevisionConflict):
+                api.write({'expected': None, 'value': value})  # a stale writer never overwrites
+            again = SettingsAPI(root).read()  # a restart reads the same values
+            self.assertEqual((again['status'], again['revision'], again['value']), ('saved', saved['revision'], value))
+            for request in ({'value': value}, {'expected': 'x', 'value': value}, {'expected': None, 'value': {}}, []):
+                with self.assertRaises(ValueError):
+                    api.write(request)
+
+    def test_launch_options_never_create_or_block(self):
+        with tempfile.TemporaryDirectory() as root:
+            self.assertEqual(launch_options(root), default_settings()['experimental'])
+            self.assertFalse((Path(root) / 'private').exists())  # nothing created at launch
+            SettingsAPI(root).write({'expected': None, 'value': changed(experimental__static_cache=True, experimental__native_omnibox=True)})
+            self.assertEqual(launch_options(root), {'attach_render': 'full', 'static_cache': True, 'native_omnibox': True})
+            database = WorkspacePaths(Path(root)).database
+            database.write_bytes(b'not a database')
+            self.assertEqual(launch_options(root), default_settings()['experimental'])
+
+    def test_launch_switches(self):
+        self.assertEqual(launch_switches(default_settings()['experimental']), ())
+        switches = launch_switches(changed(experimental__native_omnibox=True)['experimental'])
+        self.assertEqual(switches, (NATIVE_OMNIBOX,))
+        args = command('chrome', 'http://127.0.0.1:1/', Path('p'), switches)
+        self.assertEqual(args[-1], NATIVE_OMNIBOX)
+        self.assertEqual(command('chrome', 'http://127.0.0.1:1/', Path('p')), command('chrome', 'http://127.0.0.1:1/', Path('p'), ()))
+        self.assertNotIn(NATIVE_OMNIBOX, command('chrome', 'http://127.0.0.1:1/', Path('p')))
+
+
+class DraftStorage(unittest.TestCase):
+    FORMS = {'note:new': {'course_id': '', 'text': 'Μισή λύση\n' * 10},
+             'task:0b0e4f5e-8b7d-4c35-9e4e-2f6b2a1c9d10': {'title': 't', 'course_id': '', 'date': '', 'priority': '2', 'done': False},
+             'favorite:new': {'item': 'course|ntua-ece:course:x', 'label': '', 'collection_ids': ['a'], 'tag_ids': []},
+             'progress:new': {'course_id': '', 'subject': '', 'percent': 0}}
+
+    def test_round_trip_atomic_private_and_removed(self):
+        with tempfile.TemporaryDirectory() as root:
+            store = DraftStore(root)
+            self.assertEqual(store.read(), {'forms': {}})
+            self.assertEqual(store.write({'forms': self.FORMS}), {'stored': 4})
+            path = Path(root) / 'private' / DRAFT_FILE
+            self.assertEqual(DraftStore(root).read(), {'forms': self.FORMS})
+            if sys.platform != 'win32':
+                self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o600)
+            self.assertEqual(sorted(p.name for p in path.parent.iterdir() if p.name.startswith('planner')), [DRAFT_FILE])
+            self.assertEqual(store.write({'forms': {}}), {'stored': 0})
+            self.assertFalse(path.exists())
+            self.assertEqual(store.write({'forms': None}), {'stored': 0})  # idempotent
+
+    def test_invalid_drafts_are_refused(self):
+        with tempfile.TemporaryDirectory() as root:
+            store = DraftStore(root)
+            for forms in ({'secret:new': {}}, {'note:42': {}}, {'note:new': {'Text': 'x'}}, {'note:new': {'text': 1.5}},
+                          {'note:new': {'text': {'nested': 1}}}, {'note:new': {'text': 'x' * 200001}},
+                          {'note:new': {'ids': [1]}}, {'note:new': {'__proto__': 'x'}},
+                          {'note:new': {'k%d' % i: 'x' for i in range(17)}},
+                          {'note:%s' % k: {} for k in ['new'] + ['0b0e4f5e-8b7d-4c35-9e4e-%012x' % i for i in range(64)]}):
+                with self.assertRaises(ValueError):
+                    store.write({'forms': forms})
+            with self.assertRaises(ValueError):
+                store.write({'forms': {'note:new': {'text': 'é' * 150000}, 'note:0b0e4f5e-8b7d-4c35-9e4e-2f6b2a1c9d10': {'text': 'é' * 150000},
+                                       'plan:new': {'title': 'é' * 150000}, 'tag:new': {'name': 'é' * 150000}}})  # over 1 MiB
+            with self.assertRaises(ValueError):
+                store.write({'drafts': {}})
+            self.assertFalse((Path(root) / 'private' / DRAFT_FILE).exists())
+
+    def test_torn_or_foreign_file_is_ignored_and_symlink_refused(self):
+        with tempfile.TemporaryDirectory() as root:
+            store = DraftStore(root)
+            store.write({'forms': self.FORMS})
+            path = Path(root) / 'private' / DRAFT_FILE
+            path.write_text('{"schema_version":1,"forms":{"note:new":', encoding='utf-8')
+            self.assertEqual(store.read(), {'forms': {}, 'status': 'unreadable'})
+            path.write_text(json.dumps({'schema_version': 1, 'forms': {'bad': {}}}), encoding='utf-8')
+            self.assertEqual(store.read()['forms'], {})
+            if sys.platform != 'win32':
+                path.unlink()
+                target = Path(root) / 'elsewhere.json'
+                target.write_text('{}', encoding='utf-8')
+                os.symlink(target, path)
+                with self.assertRaises(ValueError):
+                    store.read()
+                with self.assertRaises(ValueError):
+                    store.write({'forms': self.FORMS})
+                self.assertEqual(target.read_text(encoding='utf-8'), '{}')
+
+
+class SettingsHTTP(unittest.TestCase):
+    def test_endpoints_session_conflict_and_static_cache(self):
+        with tempfile.TemporaryDirectory() as root:
+            server = Server(root)
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            try:
+                def req(path, method='GET', body=None, headers=None):
+                    conn = http.client.HTTPConnection('127.0.0.1', server.server_port, timeout=3)
+                    try:
+                        conn.request(method, path, body=body, headers=headers or {})
+                        response = conn.getresponse()
+                        raw = response.read()
+                        return response.status, response.getheader('Cache-Control'), raw
+                    finally:
+                        conn.close()
+                auth = {'X-DesMou-Session': server.secret}
+                write = {**auth, 'Origin': server.origin, 'Content-Type': 'application/json'}
+                for path in ('/api/settings', '/api/planner-drafts'):
+                    self.assertEqual(req(path)[0], 403)  # no session
+                    self.assertEqual(req(path, 'POST', '{}', {**auth, 'Content-Type': 'application/json'})[0], 403)  # no Origin
+                    self.assertEqual(req(path, 'POST', '{"a":1,"a":2}', write)[0], 400)  # duplicate keys
+                status, cache, raw = req('/api/settings', headers=auth)
+                self.assertEqual((status, cache), (200, 'no-store'))
+                self.assertEqual(json.loads(raw)['status'], 'default')
+                value = changed(course_list__group='semester', course_list__favorites=['ntua-ece:course:x'])
+                body = json.dumps({'expected': None, 'value': value})
+                status, _, raw = req('/api/settings', 'POST', body, write)
+                self.assertEqual(status, 200)
+                self.assertEqual(req('/api/settings', 'POST', body, write)[0], 409)
+                self.assertEqual(req('/api/settings', 'POST', json.dumps({'expected': json.loads(raw)['revision'], 'value': changed(course_list__group='x')}), write)[0], 400)
+                self.assertEqual(json.loads(req('/api/settings', headers=auth)[2])['value'], value)
+                forms = {'note:new': {'course_id': '', 'text': 'draft'}}
+                self.assertEqual(req('/api/planner-drafts', 'POST', json.dumps({'forms': forms}), write)[0], 200)
+                self.assertEqual(json.loads(req('/api/planner-drafts', headers=auth)[2]), {'forms': forms})
+                self.assertEqual(req('/api/planner-drafts', 'POST', json.dumps({'forms': {'x:new': {}}}), write)[0], 400)
+                self.assertEqual(req('/api/planner-drafts', 'POST', '{"forms":null}', write)[0], 200)
+                self.assertEqual(json.loads(req('/api/planner-drafts', headers=auth)[2]), {'forms': {}})
+                # D081: off by default; when chosen, sub-resources are cacheable, the document never.
+                self.assertEqual(req('/app.js')[1], 'no-store')
+                server.static_cache = True
+                for path in ('/app.js', '/settings.js', '/app.css', '/viewhost.html', '/viewhost.js'):
+                    self.assertEqual(req(path)[:2], (200, 'private, max-age=86400, immutable'), path)
+                self.assertEqual(req('/')[1], 'no-store')
+                self.assertEqual(req('/api/settings', headers=auth)[1], 'no-store')
+            finally:
+                server.shutdown()
+                thread.join()
+                server.server_close()
+                server.scheduler.close()
+
+
+if __name__ == '__main__':
+    unittest.main()

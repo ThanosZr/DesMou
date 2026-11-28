@@ -2,6 +2,7 @@
 import json
 from desmou import portable as p
 from desmou.core.docking import validate as validate_docking
+from desmou.core.settings import validate as validate_settings
 
 FIELDS = {
     'course': 'title selected identity_status sources',
@@ -17,6 +18,7 @@ FIELDS = {
     'layout': 'schema_version name views active_view',
     'preferences': 'schema_version language theme reduced_motion ambient_motion recommendations_enabled use_ratings',
     'reminder': 'observation_id enabled offsets_minutes',
+    'settings': 'schema_version course_list planner experimental contribution',  # desmou.core.settings
 }
 
 
@@ -120,6 +122,9 @@ def encode(kind, entity_id, value):
         p.require(type(v['schema_version']) is int and v['schema_version'] == 1 and v['language'] in ('el', 'en') and v['theme'] in ('system', 'light', 'dark', 'sky'))
         for key in ('reduced_motion', 'ambient_motion', 'recommendations_enabled', 'use_ratings'):
             boolean(v[key])
+    elif kind == 'settings':
+        p.require(entity_id == 'current')
+        validate_settings(v)
     elif kind == 'reminder':
         ident(v['observation_id']); boolean(v['enabled'])
         a = v['offsets_minutes']

@@ -345,7 +345,7 @@ function auxAttach(host) {
   doc.addEventListener("pointerdown", (e) => windowsCalibrate(w, e), { capture: true, passive: true });
   auxFocused(w);
   auxSaveGeometry(host); // record the geometry the OS actually granted
-  render();
+  settingsAttachRender(host); // full render() unless the D087 opt-in setting chose targeted
   auxMeasure = { group: host.g, open_to_first_render_ms: Math.round((performance.now() - host.started) * 100) / 100 };
 }
 function auxFocused(w) {

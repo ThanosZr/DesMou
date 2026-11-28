@@ -6,7 +6,8 @@
     "REPO_OWNER": "CHANGE-ME-owner",
     "REPO_NAME": "desmou-submissions-sandbox",
     "BASE_BRANCH": "main",
-    "LICENSE_ID": "CC-BY-SA-4.0",
+    "LICENSE_IDS": "CC-BY-SA-4.0,CC-BY-4.0,CC0-1.0",
+    "REVIEWERS": "",
     "MAX_BYTES": "1048576",
     "MAX_FILES": "10"
   },

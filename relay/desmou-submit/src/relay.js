@@ -38,7 +38,7 @@ export function validate(body, limits) {
   const expected = 'client,course,exam,files,license,problem,schema,title';
   if (keys !== expected) throw new Rejected(400, 'fields must be exactly: ' + expected);
   if (body.schema !== SCHEMA) throw new Rejected(400, 'unknown schema');
-  if (body.license !== limits.license) throw new Rejected(400, 'the license ' + limits.license + ' must be accepted');
+  if (!limits.licenses.includes(body.license)) throw new Rejected(400, 'the license must be one of: ' + limits.licenses.join(', '));
   for (const field of ['course', 'exam', 'problem', 'title']) {
     if (typeof body[field] !== 'string' || !TEXT_FIELD.test(body[field])) throw new Rejected(400, field + ' is missing or has characters that are not allowed');
   }
@@ -63,7 +63,7 @@ export function validate(body, limits) {
     if (total > limits.maxBytes) throw new Rejected(413, 'package larger than ' + limits.maxBytes + ' bytes');
     return { path, content: f.content, size: bytes.length };
   });
-  return { course: body.course, exam: body.exam, problem: body.problem, title: body.title, client: body.client, files, total };
+  return { course: body.course, exam: body.exam, problem: body.problem, title: body.title, client: body.client, license: body.license, files, total };
 }
 
 // ---------------------------------------------------------------- GitHub App authentication
@@ -119,7 +119,7 @@ export async function openPullRequest(env, sub, reference, date = new Date()) {
   const baseCommit = await github('GET', r + '/git/commits/' + head.object.sha, token);
   const dir = 'submissions/' + date.toISOString().slice(0, 7) + '/' + reference;
   const meta = { schema: SCHEMA, reference, course: sub.course, exam: sub.exam, problem: sub.problem, title: sub.title,
-    client: sub.client, license: env.LICENSE_ID, files: sub.files.map((f) => ({ path: f.path, bytes: f.size })) };
+    client: sub.client, license: sub.license, files: sub.files.map((f) => ({ path: f.path, bytes: f.size })) };
   const tree = [{ path: dir + '/submission.json', mode: '100644', type: 'blob',
     sha: (await github('POST', r + '/git/blobs', token, { content: JSON.stringify(meta, null, 2) + '\n', encoding: 'utf-8' })).sha }];
   for (const f of sub.files) {
@@ -136,12 +136,29 @@ export async function openPullRequest(env, sub, reference, date = new Date()) {
     body: ['Submitted through DesMou without a GitHub account (relay, reference `' + reference + '`).', '',
       '| Field | Value |', '|---|---|', '| Course | ' + sub.course + ' |', '| Exam | ' + sub.exam + ' |',
       '| Problem | ' + sub.problem + ' |', '| Files | ' + sub.files.length + ' (' + sub.total + ' bytes) |',
-      '| License | ' + env.LICENSE_ID + ' |', '', 'Needs review before any merge. No author identity is recorded by the relay.'].join('\n'),
+      '| License | ' + sub.license + ' |', '', 'Needs review before any merge. No author identity is recorded by the relay.'].join('\n'),
   });
+  // Moderation (R58): the configured reviewers are asked to review. Best effort: the PR
+  // exists either way, so a refused request (e.g. a login without access) is not an error.
+  const reviewers = list(env.REVIEWERS);
+  if (reviewers.length) {
+    try { await github('POST', r + '/pulls/' + pr.number + '/requested_reviewers', token, { reviewers }); } catch {}
+  }
   return pr.number;
 }
 
 // ---------------------------------------------------------------- entry point
+
+// Comma-separated Worker variable -> trimmed non-empty items.
+export function list(value) {
+  return String(value || '').split(',').map((x) => x.trim()).filter(Boolean);
+}
+
+// Accepted licences (R58): LICENSE_IDS, or the earlier single LICENSE_ID, or CC-BY-SA-4.0.
+export function licenses(env) {
+  const ids = list(env.LICENSE_IDS);
+  return ids.length ? ids : list(env.LICENSE_ID).length ? list(env.LICENSE_ID) : ['CC-BY-SA-4.0'];
+}
 
 function json(status, data) {
   return new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
@@ -152,7 +169,7 @@ export async function handle(request, env) {
   if (url.pathname !== '/submit') return json(404, { error: 'not found' });
   if (request.method !== 'POST') return json(405, { error: 'POST only' });
   if (!(request.headers.get('Content-Type') || '').startsWith('application/json')) return json(415, { error: 'application/json only' });
-  const limits = { maxBytes: Number(env.MAX_BYTES || 1048576), maxFiles: Number(env.MAX_FILES || 10), license: env.LICENSE_ID };
+  const limits = { maxBytes: Number(env.MAX_BYTES || 1048576), maxFiles: Number(env.MAX_FILES || 10), licenses: licenses(env) };
   const declared = Number(request.headers.get('Content-Length') || 0);
   if (declared > limits.maxBytes * 1.4 + 4096) return json(413, { error: 'request too large' });
   if (env.RATE_LIMITER) {

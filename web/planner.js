@@ -15,6 +15,7 @@ async function plannerLoad(p){
     if(!p.record&&p.panel?.isConnected)p.panel.replaceChildren(node('p',pw('loading')));
     try{p.record=await api('/api/planner');p.message='';}catch{p.message='error';}
     finally{p.pending=false;if(p.panel?.isConnected)plannerDraw(p);}
+    if(p.record)plannerDraftsRestore(p); // R-18: offer drafts kept before a crash or restart
 }
 async function plannerWrite(p,request,after){
     if(p.pending)return;
@@ -24,6 +25,7 @@ async function plannerWrite(p,request,after){
         const response=await api('/api/planner',request);
         if(after)after(response);
         p.message='saved';
+        plannerDraftsTick(); // R-18: the saved form is no longer a draft
         try{p.record=await api('/api/planner');}catch{p.message='error';p.record=null;}
     }catch(e){p.message=e.status===409?'conflict':'error';}
     finally{p.pending=false;if(p.panel?.isConnected)plannerDraw(p);}
@@ -138,7 +140,7 @@ function plannerDraw(p){
     const panel=p.panel;if(!panel?.isConnected)return;const scroll=panel.scrollTop;panel.replaceChildren();
     const root=node('div');root.className='planner-root';panel.append(root);
     const head=node('div');head.className='planner-head';head.append(node('h2',pw('title')),node('p',pw('local')),button(pw('refresh'),()=>plannerLoad(p)));root.append(head);
-    const message=node('p',p.message?pw(p.message):'');message.setAttribute('role','status');message.className='planner-status';root.append(message);
+    const message=node('p',p.message?pw(p.message):'');message.setAttribute('role','status');message.className='planner-status';root.append(message);plannerDraftsNotice(root,p);
     if(!p.record){if(p.pending)root.append(node('p',pw('loading')));return;}
     if(p.record.source_error)root.append(node('p',pw('sourceUnavailable')));
     const nav=node('div');nav.className='planner-nav';for(const k of ['schedule','study','notes','favorites']){const b=button(pw(k),()=>{p.section=k;plannerDraw(p);});b.setAttribute('aria-pressed',String(p.section===k));nav.append(b);}root.append(nav);

@@ -14,6 +14,7 @@ from desmou.api.peer import same_user
 from desmou.api.workspace import read_catalogue
 from desmou.api.planner import PlannerAPI
 from desmou.api.layout import LayoutAPI
+from desmou.api.settings import DraftStore, SettingsAPI
 from desmou.api.pdf_http import cancel_pdf, serve_pdf
 from desmou.api.pdf_requests import PDFRequests
 from desmou.api.pdf_raster_cache import RasterCache
@@ -32,6 +33,7 @@ ASSETS = {'/': ('index.html', 'text/html; charset=utf-8'), '/app.js': ('app.js',
           '/docking.css': ('docking.css', 'text/css; charset=utf-8'),
           '/windows.js': ('windows.js', 'text/javascript; charset=utf-8'),
           '/discovery.js': ('discovery.js', 'text/javascript; charset=utf-8'),
+          '/settings.js': ('settings.js', 'text/javascript; charset=utf-8'),
           '/sky.js': ('sky.js', 'text/javascript; charset=utf-8'), '/sky.css': ('sky.css', 'text/css; charset=utf-8'),
           '/pdf-viewer.js': ('pdf_viewer.js', 'text/javascript; charset=utf-8'),
           '/pdf-viewer.css': ('pdf_viewer.css', 'text/css; charset=utf-8'),
@@ -59,6 +61,12 @@ class Server(ThreadingHTTPServer):
         self.planner = PlannerAPI(workspace_root)
         self.layout_slot = threading.BoundedSemaphore(1)
         self.layout = LayoutAPI(workspace_root)
+        self.settings_slot = threading.BoundedSemaphore(1)
+        self.settings = SettingsAPI(workspace_root)
+        self.drafts_slot = threading.BoundedSemaphore(1)
+        self.drafts = DraftStore(workspace_root)
+        # D081 (PROPOSED, opt-in setting read at launch): static sub-resources cacheable.
+        self.static_cache = False
         self.pdf_slot = threading.BoundedSemaphore(2)
         self.pdf_requests = PDFRequests()
         self.pdf_rasters = RasterCache()
@@ -162,11 +170,11 @@ class Handler(BaseHTTPRequestHandler):
         values = self.headers.get_all(name, [])
         return values[0] if len(values) == 1 else None
 
-    def reply(self, status, data, mime='application/json; charset=utf-8', pdf_meta=None):
+    def reply(self, status, data, mime='application/json; charset=utf-8', pdf_meta=None, cache='no-store'):
         if not isinstance(data, bytes):
             data = json.dumps(data, ensure_ascii=False).encode('utf-8')
         self.send_response(status)
-        for k, v in {'Content-Type': mime, 'Content-Length': str(len(data)), 'Cache-Control': 'no-store',
+        for k, v in {'Content-Type': mime, 'Content-Length': str(len(data)), 'Cache-Control': cache,
                      'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
                      'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer',
                      'X-Frame-Options': 'DENY', 'Cross-Origin-Resource-Policy': 'same-origin', 'Connection': 'close'}.items():
@@ -221,7 +229,10 @@ class Handler(BaseHTTPRequestHandler):
             data, mime = self.server.assets[self.path]
             if self.server.startup_profile is not None and not self.server.ready.is_set():
                 self.server.startup_profile.mark('document' if self.path == '/' else 'asset')
-            return self.reply(200, data, mime)
+            # D081: the sub-resources hold no credential or private data and each launch has a
+            # fresh profile and port; the document itself always stays no-store.
+            cache = 'private, max-age=86400, immutable' if self.server.static_cache and self.path != '/' else 'no-store'
+            return self.reply(200, data, mime, cache=cache)
         if not self.allowed(api=True):
             return self.deny()
         if self.path == '/api/windows': return self.reply(200, self.server.native_windows.list())
@@ -242,6 +253,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.deny(503)
             finally:
                 self.server.layout_slot.release()
+        if self.path in ('/api/settings', '/api/planner-drafts'):
+            return self.settings_request(None)
         if self.path == '/api/planner':
             if not self.server.planner_slot.acquire(blocking=False):
                 return self.deny(429)
@@ -271,11 +284,29 @@ class Handler(BaseHTTPRequestHandler):
                 pass
         self.deny(404)
 
+    def settings_request(self, data):
+        """GET (data None) or POST of the private settings or planner drafts."""
+        s = self.server
+        settings = self.path == '/api/settings'
+        slot, store = (s.settings_slot, s.settings) if settings else (s.drafts_slot, s.drafts)
+        if not slot.acquire(blocking=False):
+            return self.deny(429)
+        try:
+            return self.reply(200, store.read() if data is None else store.write(data))
+        except RevisionConflict:
+            return self.deny(409)
+        except (OSError, sqlite3.Error):
+            return self.deny(503)
+        except ValueError:
+            return self.deny(400 if data is not None else 503)
+        finally:
+            slot.release()
+
     def do_POST(self):
         if not self.allowed(api=True, post=True):
             return self.deny()
         length = self.one('Content-Length')
-        private_request = self.path in ('/api/planner', '/api/layout')
+        private_request = self.path in ('/api/planner', '/api/layout', '/api/settings', '/api/planner-drafts')
         limit = 1048576 if private_request else 16384
         if (self.headers.get_all('Transfer-Encoding') or not length or not length.isascii() or not length.isdecimal()
                 or len(length) > len(str(limit)) or int(length) > limit or self.one('Content-Type') != 'application/json'):
@@ -323,6 +354,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self.deny(503)
                 finally:
                     s.layout_slot.release()
+            if self.path in ('/api/settings', '/api/planner-drafts'):
+                return self.settings_request(data)
             if private_request:
                 if not s.planner_slot.acquire(blocking=False):
                     return self.deny(429)

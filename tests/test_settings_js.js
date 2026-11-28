@@ -1,0 +1,92 @@
+'use strict';
+// Contract test of web/settings.js without a browser: R57 course-list groups and filters,
+// the R-18 draft selection and the D087 fallback. Not browser or end-to-end acceptance.
+const assert = require('node:assert/strict'), fs = require('node:fs'), vm = require('node:vm'), path = require('node:path');
+const source = fs.readFileSync(path.join(__dirname, '../web/settings.js'), 'utf8');
+const rendered = [];
+const context = vm.createContext({ console, setInterval: () => 1, clearInterval() {}, lang: 'en', childNonce: null, connected: true, data: null,
+  JSON, Math, Number, Set, Map, WeakMap, Object, Array, String, structuredClone });
+vm.runInContext(source, context);
+const run = (code) => vm.runInContext(code, context);
+let checks = 0;
+const eq = (a, b, m) => { assert.deepEqual(JSON.parse(JSON.stringify(a)), b, m); checks++; };
+
+const courses = [
+  { id: 'c1', title: 'Ανάλυση Ι', semesters: [1] },
+  { id: 'c2', title: 'Signals', semesters: [3] },
+  { id: 'c3', title: 'Ηλεκτρομαγνητισμός', semesters: [4, 6] },
+  { id: 'c4', title: 'Elective', semesters: [7, 9] },
+  { id: 'c5', title: 'Άγνωστο εξάμηνο', semesters: [], unresolved: true },
+];
+const snapshot = {
+  exams: [{ course_id: 'c1', year: 2024 }, { course_id: 'c1', year: 2023 }, { course_id: 'c3', year: 2024 }, { course_id: 'c5', year: null }],
+  folders: [{ course_id: 'c2', year: null }], artifacts: [{ course_id: 'c4', year: 2021 }],
+};
+context.courses = courses; context.snapshot = snapshot;
+const groups = (cfg) => run(`settingsCourseGroups(courses, snapshot, ${JSON.stringify({ favorites: [], filter: 'all', group: 'none', year_basis: 'study', ...cfg })})`)
+  .map((g) => [g.kind, g.key, g.courses.map((c) => c.id)]);
+
+eq(groups({}), [[null, null, ['c1', 'c2', 'c3', 'c4', 'c5']]], 'default: one ungrouped list in catalogue order');
+eq(groups({ group: 'semester' }), [['semester', 1, ['c1']], ['semester', 3, ['c2']], ['semester', 4, ['c3']], ['semester', 6, ['c3']],
+  ['semester', 7, ['c4']], ['semester', 9, ['c4']], ['unknown', '?', ['c5']]], 'a course is listed under each of its semesters');
+eq(groups({ group: 'year', year_basis: 'study' }), [['year', 1, ['c1']], ['year', 2, ['c2', 'c3']], ['year', 3, ['c3']], ['year', 4, ['c4']],
+  ['year', 5, ['c4']], ['unknown', '?', ['c5']]], 'year of study: semesters 1-2 -> 1, 3-4 -> 2, ...');
+eq(groups({ group: 'year', year_basis: 'exam' }), [['exam_year', 2024, ['c1', 'c3']], ['exam_year', 2021, ['c4']],
+  ['unknown', '?', ['c2', 'c5']]], 'exam year: once per course under its newest exam year, newest first; no dated exam or file -> unknown');
+eq(groups({ filter: 'favorites', favorites: ['c3', 'c9'] }), [[null, null, ['c3']]], 'favourites only');
+eq(groups({ filter: 'favorites', favorites: [] }), [[null, null, []]], 'no favourites: empty list');
+eq(groups({ filter: 'material' }), [[null, null, ['c1', 'c2', 'c3', 'c4', 'c5']]], 'every synthetic course has a row');
+context.snapshot = { exams: [{ course_id: 'c1', year: 2024 }], folders: [], artifacts: [] };
+eq(groups({ filter: 'material', group: 'semester' }), [['semester', 1, ['c1']]], 'material filter, then grouping');
+eq(groups({ group: 'year', year_basis: 'exam', filter: 'favorites', favorites: ['c2'] }), [['unknown', '?', ['c2']]], 'filters combine with grouping');
+context.snapshot = null;
+eq(groups({ group: 'year', year_basis: 'exam' }), [['unknown', '?', ['c1', 'c2', 'c3', 'c4', 'c5']]], 'no cache yet');
+
+// Labels, both languages.
+eq(run(`[settingsGroupLabel({kind:'year',key:2}),settingsGroupLabel({kind:'semester',key:3}),settingsGroupLabel({kind:'exam_year',key:2024}),settingsGroupLabel({kind:'unknown',key:'?'})]`),
+  ['Year 2', 'Semester 3', 'Latest exams 2024', 'Unknown']);
+run("lang='el'");
+eq(run(`[settingsGroupLabel({kind:'year',key:2}),settingsGroupLabel({kind:'semester',key:3}),settingsGroupLabel({kind:'unknown',key:'?'})]`), ['2ο έτος', '3ο εξάμηνο', 'Άγνωστο']);
+run("lang='en'");
+
+// Client-side relay check mirrors desmou/core/settings.py (the server validates again).
+for (const [url, route, ok] of [['', 'maintainer', true], ['', 'relay', false], ['https://desmou-submit.example.workers.dev', 'relay', true],
+  ['http://relay.example.org', 'relay', false], ['https://relay.example.org/?q=1', 'maintainer', false], ['https://user' + String.fromCharCode(64) + 'relay.example.org', 'relay', false]])
+  eq(run(`settingsValid({...SETTINGS_DEFAULTS, contribution:{route:${JSON.stringify(route)}, relay_url:${JSON.stringify(url)}, license:'CC0-1.0'}})`), ok, url);
+
+// R-18: only unsaved forms of planner views are kept (not the choice/filter state).
+context.dockTabs = () => [{ kind: 'planner', planner: { forms: new Map([['note:new', { text: 'x' }], ['task:new', { title: '' }], ['choices', { course: 'c' }]]),
+  baselines: new Map([['note:new', '{"text":""}'], ['task:new', '{"title":""}'], ['choices', '{}']]) } }, { kind: 'course' }];
+eq(run('plannerDraftsCollect()'), { 'note:new': { text: 'x' } });
+
+// D087: the default and a reopened saved window use the full render.
+context.render = () => rendered.push('full');
+context.dockFrames = new Map([['w2', {}]]);
+context.dockGroup = (id) => ({ id, tabs: [{ id: 'v' }], active: 'v' });
+context.dockVisible = (g) => g.tabs;
+context.dockRenderGroup = (g, section, t) => rendered.push('group:' + g.id + ':' + t.id);
+context.windowsRenderTitles = () => rendered.push('titles');
+context.windowMenuUpdate = () => rendered.push('menu');
+run("settingsAttachRender({g:'w1', section:{dataset:{}}})");
+run("settingsValue.experimental.attach_render='targeted'");
+run("settingsAttachRender({g:'w1', section:{dataset:{}}})");
+run("settingsAttachRender({g:'w2', section:{dataset:{}}})");
+run("settingsAttachRender({g:'w1', section:null})");
+eq(rendered, ['full', 'group:w1:v', 'titles', 'menu', 'full', 'full']);
+
+// Size: grouping 200 and 2000 synthetic courses with 25 exams each (pure part of a refresh).
+for (const n of [200, 2000]) {
+  const many = Array.from({ length: n }, (_, i) => ({ id: 'k' + i, title: (i % 2 ? 'Μάθημα ' : 'Course ') + i, semesters: i % 11 ? [1 + (i % 10)] : [] }));
+  const exams = many.flatMap((c, i) => Array.from({ length: 25 }, (_, j) => ({ course_id: c.id, year: 2000 + ((i + j) % 25) })));
+  context.many = many; context.manySnapshot = { exams, folders: [], artifacts: [] };
+  const times = [];
+  for (const cfg of ['semester', 'study', 'exam', 'exam', 'study', 'semester'].flatMap((x) => Array(5).fill(x))) {
+    const t0 = performance.now();
+    const out = run(`settingsCourseGroups(many, manySnapshot, {favorites:[], filter:'all', group:${JSON.stringify(cfg === 'semester' ? 'semester' : 'year')}, year_basis:${JSON.stringify(cfg === 'exam' ? 'exam' : 'study')}})`);
+    times.push(performance.now() - t0);
+    assert.ok(out.length > 0); checks++;
+  }
+  times.sort((a, b) => a - b);
+  console.log(JSON.stringify({ settings_groups: n, samples: times.length, p50_ms: +times[Math.floor(times.length / 2)].toFixed(3), p95_ms: +times[Math.ceil(times.length * 0.95) - 1].toFixed(3) }));
+}
+console.log(`settings JS contract: ${checks} checks passed`);
