@@ -22,7 +22,12 @@ FIELDS = {
     'settings': 'schema_version course_list planner experimental contribution forum',  # desmou.core.settings
     # R56 (iteration 11): a file of the Inbox copied into the private store for a course.
     'attachment': 'course_id sha256 name size media year period problem source forum',
+    # T007 slice 1 (USER D099): a private study document (Markdown or LaTeX); its files are
+    # in <root>/private/documents/<id>/, this record holds what it is for.
+    'document': 'title format template main course_id year period problem',
 }
+DOCUMENT_FORMATS = ('markdown', 'latex')
+DOCUMENT_TEMPLATES = ('solution', 'thesis', 'blank')
 ATTACHMENT_MEDIA = ('pdf', 'image', 'document', 'archive', 'text', 'program', 'other')
 MAX_ATTACHMENT_SIZE = 64 * 1024 * 1024
 SHA256 = re.compile(r'[0-9a-f]{64}')
@@ -146,6 +151,14 @@ def encode(kind, entity_id, value):
         p.require(all(ord(c) >= 32 for c in v['period'] + v['problem']))
         p.require(type(v['source']) is str and (v['source'] == '' or SOURCE_HOST.fullmatch(v['source'])) and len(v['source']) <= 260)
         boolean(v['forum']); p.require(not v['forum'] or v['source'] != '')
+    elif kind == 'document':
+        p.require(entity_id.startswith('doc-') and v['format'] in DOCUMENT_FORMATS and v['template'] in DOCUMENT_TEMPLATES)
+        text(v['title'], 200); file_name(v['main'])
+        p.require(v['main'].endswith('.md' if v['format'] == 'markdown' else '.tex'))
+        optional_id(v['course_id'])
+        p.require(type(v['year']) is str and (v['year'] in ('', '?') or re.fullmatch('[0-9]{4}', v['year'])))
+        text(v['period'], 80, False); text(v['problem'], 120, False)
+        p.require(all(ord(c) >= 32 for c in v['title'] + v['period'] + v['problem']))
     elif kind == 'reminder':
         ident(v['observation_id']); boolean(v['enabled'])
         a = v['offsets_minutes']

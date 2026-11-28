@@ -176,7 +176,7 @@ function dockNew(kind, ref = null) {
     id,
     kind,
     course: kind === "course" ? ref : null,
-    ref: kind === "document" ? ref : null,
+    ref: kind === "document" || kind === "editor" ? ref : null,
     visible: true,
     year: "",
     period: "",
@@ -212,7 +212,11 @@ function dockNormalize() {
   else if (dockFocus === null || !groups.some((g) => g.active === dockFocus)) dockFocus = groups.find((g) => g.active !== null).active;
 }
 function dockOpen(kind, ref = null, selection = null) {
-  let t = ["home", "planner", "help", "navigator", "forum", "inbox"].includes(kind) ? dockTabs().find((v) => v.kind === kind) : null;
+  let t = ["home", "planner", "help", "navigator", "forum", "inbox", "docs"].includes(kind)
+    ? dockTabs().find((v) => v.kind === kind)
+    : kind === "editor"
+      ? dockTabs().find((v) => v.kind === kind && v.ref === ref)
+      : null;
   if (t) {
     t.visible = true;
     dockGroupOf(t.id).active = t.id;
@@ -277,6 +281,7 @@ function dockClose(group, t) {
     return;
   }
   if (t.kind === "planner" && !plannerMayClose(t)) return;
+  if (t.kind === "editor" && !docsMayClose(t)) return; // saves first, then closes itself
   const g = dockGroupOf(t.id);
   if (!g) return;
   g.tabs = g.tabs.filter((v) => v !== t);
@@ -400,7 +405,7 @@ function dockSnapshot(name = "Current") {
     views: dockTabs().map((t) => ({
       id: t.id,
       kind: t.kind,
-      ref: t.kind === "course" ? t.course : t.kind === "document" ? t.ref : null,
+      ref: t.kind === "course" ? t.course : t.kind === "document" || t.kind === "editor" ? t.ref : null,
       visible: t.visible !== false,
       year: t.year,
       period: t.period,
@@ -455,7 +460,7 @@ function dockRestore(value) {
         id: x.id,
         kind: x.kind,
         course: x.kind === "course" ? x.ref : null,
-        ref: x.kind === "document" ? x.ref : null,
+        ref: x.kind === "document" || x.kind === "editor" ? x.ref : null,
         visible: x.visible,
         year: x.year,
         period: x.period,
@@ -757,7 +762,9 @@ function dockTitle(t) {
     ? data?.courses.find((c) => c.id === t.course)?.title || tr("unknown")
     : t.kind === "document"
       ? dw("document") + " · " + (t.ref.path || t.ref.name).split("/").at(-1)
-      : tr(t.kind);
+      : t.kind === "editor"
+        ? "✎ " + docsTitle(t.ref)
+        : tr(t.kind);
 }
 function dockPlaceName(g) {
   if (DOCK_AREAS.includes(g.place)) return dw("area_" + g.place);
@@ -775,6 +782,8 @@ function dockMountContent(panel, t) {
   else if (t.kind === "navigator") navigatorPanel(panel, t);
   else if (t.kind === "forum") forumPanel(panel, t);
   else if (t.kind === "inbox") inboxPanel(panel, t);
+  else if (t.kind === "docs") docsPanel(panel, t);
+  else if (t.kind === "editor") docsEditorPanel(panel, t);
   else coursePanel(panel, t);
 }
 function dockUnmount(id) {

@@ -53,6 +53,10 @@ def serve_pdf(handler, payload):
             # R56: a private file (attached or in the Inbox), looked up by its SHA-256.
             document_ref(ref)
             data = server.inbox.pdf(ref['file'])
+        elif type(ref) is dict and 'doc' in ref:
+            # T007 (D099): the last successful PDF of a private LaTeX document.
+            document_ref(ref)
+            data = server.documents.pdf(ref)
         else:
             cache = PublicCache(server.workspace_root if server.workspace_root is not None else default_root())
             # Always revalidate pinned manifest and cached bytes, including on a raster hit.

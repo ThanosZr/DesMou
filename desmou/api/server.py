@@ -25,6 +25,10 @@ from desmou.api.pdf_compile_cache import CompiledPDF
 from desmou.api.native_windows import NativeWindows
 from desmou.api.inbox import MAX_FILE as MAX_IMPORT, Inbox
 from desmou.api.forum_window import ForumWindow
+from desmou.api import documents as documents_http
+from desmou.documents import Documents
+from desmou.documents.assets import Assets
+from desmou.documents.latex import LatexRunner
 from desmou.library import RevisionConflict
 from desmou.portable import pairs, reject
 from desmou.sync import public_handlers, valid_path
@@ -42,6 +46,8 @@ ASSETS = {'/': ('index.html', 'text/html; charset=utf-8'), '/app.js': ('app.js',
           '/forum.js': ('forum.js', 'text/javascript; charset=utf-8'),
           '/navigator.js': ('navigator.js', 'text/javascript; charset=utf-8'),
           '/inbox.js': ('inbox.js', 'text/javascript; charset=utf-8'),
+          '/markdown.js': ('markdown.js', 'text/javascript; charset=utf-8'),
+          '/docs.js': ('docs.js', 'text/javascript; charset=utf-8'), '/docs.css': ('docs.css', 'text/css; charset=utf-8'),
           '/sky.js': ('sky.js', 'text/javascript; charset=utf-8'), '/sky.css': ('sky.css', 'text/css; charset=utf-8'),
           '/pdf-viewer.js': ('pdf_viewer.js', 'text/javascript; charset=utf-8'),
           '/pdf-viewer.css': ('pdf_viewer.css', 'text/css; charset=utf-8'),
@@ -86,6 +92,11 @@ class Server(ThreadingHTTPServer):
         self.inbox = Inbox(workspace_root)
         self.forum_window = ForumWindow(workspace_root)
         self.browser_exe = None
+        # T007 slice 1 (D099): private study documents, the LaTeX adapter and pinned assets.
+        self.documents_slot = threading.BoundedSemaphore(1)
+        self.doc_assets = Assets(workspace_root)
+        self.documents = Documents(workspace_root, self.doc_assets)
+        self.latex = LatexRunner()
         self.pdf_slot = threading.BoundedSemaphore(2)
         self.pdf_requests = PDFRequests()
         self.pdf_rasters = RasterCache()
@@ -123,6 +134,10 @@ class Server(ThreadingHTTPServer):
             return {'opened': True, 'where': 'window', 'window': self.forum_window.open(self.browser_exe, url, forum['keep_signin'])}
         threading.Thread(target=self.opener, args=(url,), daemon=True).start()
         return {'opened': True, 'where': 'browser'}
+
+    def open_link(self, url):
+        """Open one of DesMou's fixed install-guide addresses in the system browser."""
+        threading.Thread(target=self.opener, args=(url,), daemon=True).start()
 
     def configured_forum_host(self):
         url = self.settings.read()['value']['forum']['url']
@@ -222,7 +237,7 @@ class Handler(BaseHTTPRequestHandler):
             data = json.dumps(data, ensure_ascii=False).encode('utf-8')
         self.send_response(status)
         for k, v in {'Content-Type': mime, 'Content-Length': str(len(data)), 'Cache-Control': cache,
-                     'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+                     'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; img-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
                      'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer',
                      'X-Frame-Options': 'DENY', 'Cross-Origin-Resource-Policy': 'same-origin', 'Connection': 'close'}.items():
             self.send_header(k, v)
@@ -280,6 +295,8 @@ class Handler(BaseHTTPRequestHandler):
             # fresh profile and port; the document itself always stays no-store.
             cache = 'private, max-age=86400, immutable' if self.server.static_cache and self.path != '/' else 'no-store'
             return self.reply(200, data, mime, cache=cache)
+        if self.path.startswith('/vendor/katex/'):
+            return documents_http.katex_asset(self)
         if not self.allowed(api=True):
             return self.deny()
         if self.path == '/api/windows': return self.reply(200, self.server.native_windows.list())
@@ -304,6 +321,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.settings_request(None)
         if self.path in ('/api/inbox', '/api/attachments'):
             return self.inbox_request(None)
+        if documents_http.handle(self, 'GET'):
+            return
         if self.path == '/api/planner':
             if not self.server.planner_slot.acquire(blocking=False):
                 return self.deny(429)
@@ -414,6 +433,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.deny()
         if self.path == '/api/inbox/import':
             return self.inbox_import()
+        if self.path == '/api/documents/import':
+            return documents_http.import_asset(self)
+        if documents_http.handle(self, 'POST'):
+            return
         length = self.one('Content-Length')
         private_request = self.path in ('/api/planner', '/api/layout', '/api/settings', '/api/planner-drafts')
         limit = 1048576 if private_request else 16384

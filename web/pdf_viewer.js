@@ -9,7 +9,7 @@ function pdfPanel(panel,t){
     // view moved between windows and was unmounted (heap snapshots, OPT-030); awaiting it
     // alone would keep this whole panel alive through the suspended load().
     const unmounted=new Promise(resolve=>{release=resolve;});
-    panel.append(node('h2',dockTitle(t)),node('p',t.ref.file?iw('privateSource'):dw('source')+': '+t.ref.path));
+    panel.append(node('h2',dockTitle(t)),node('p',t.ref.file?iw('privateSource'):t.ref.doc?dsw('pdfSource'):dw('source')+': '+t.ref.path));
     const controls=node('div');controls.className='pdf-controls';
     const status=node('p');status.className='pdf-status';status.setAttribute('role','status');
     const viewport=node('div');viewport.className='pdf-viewport';
@@ -23,7 +23,7 @@ function pdfPanel(panel,t){
     const retry=control('retry',()=>load());
     const download=control('download',async()=>{if(!connected||active||reading)return;await runJob('/api/public-download',{snapshot:t.ref.snapshot,path:t.ref.path});if(!disposed)load();});
     const counter=node('span');counter.className='pdf-counter';
-    controls.append(prev,page,counter,next,out,zoom,inn,retry);if(!t.ref.file)controls.append(download);/* a private file (R56) has no public download */panel.append(controls,status,viewport);
+    controls.append(prev,page,counter,next,out,zoom,inn,retry);if(!t.ref.file&&!t.ref.doc)controls.append(download);/* a private file (R56) or a compiled document (T007) has no public download */panel.append(controls,status,viewport);
     function syncControls(){page.value=String(t.page);page.max=String(pages??100000);zoom.value=String(t.zoom);counter.textContent='/ '+(pages??'?');prev.disabled=t.page<=1;next.disabled=pages!==null&&t.page>=pages;out.disabled=t.zoom<=10;inn.disabled=t.zoom>=1000;download.disabled=!connected||!!active||reading;}
     function clearImage(){image.hidden=true;image.removeAttribute('src');if(objectURL){URL.revokeObjectURL(objectURL);objectURL=null;}delete panel.dataset.pdfReady;}
     function change(p,z){const nextPage=pdfBound(p,1,pages??100000,t.page),nextZoom=pdfBound(z,10,1000,t.zoom);if(nextPage===t.page&&nextZoom===t.zoom){syncControls();return;}t.page=nextPage;t.zoom=nextZoom;syncControls();dockChanged();load();}

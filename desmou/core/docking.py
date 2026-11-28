@@ -20,7 +20,8 @@ ID = re.compile(r'[A-Za-z0-9][A-Za-z0-9._:-]{0,127}')
 SHA = re.compile(r'[0-9a-f]{40}')
 SNAPSHOT = re.compile(r'[0-9a-f]{64}')
 SHA256 = SNAPSHOT
-KINDS = ('home', 'help', 'course', 'planner', 'document', 'navigator', 'forum', 'inbox')  # navigator/forum: iteration 10 (R53, R54); inbox: 11 (R56)
+KINDS = ('home', 'help', 'course', 'planner', 'document', 'navigator', 'forum', 'inbox', 'docs', 'editor')  # navigator/forum: iteration 10 (R53, R54); inbox: 11 (R56); docs/editor: T007 (D099)
+DOC_ID = re.compile(r'doc-[0-9a-f]{32}')
 
 
 def require(condition):
@@ -53,6 +54,13 @@ def document_ref(value):
         name = value['name']
         require(match(SHA256, value['file']) and clean_text(name, 255) and '/' not in name and '\\' not in name and not name.startswith('.'))
         return
+    if type(value) is dict and 'doc' in value:
+        # T007 (D099): the last successful PDF of a private document, by document id and the
+        # SHA-256 of that PDF (a newer compile gives a new reference).
+        fields(value, 'doc pdf name')
+        name = value['name']
+        require(match(DOC_ID, value['doc']) and match(SHA256, value['pdf']) and clean_text(name, 255) and '/' not in name and '\\' not in name)
+        return
     fields(value, 'snapshot path blob')
     path = value['path']
     require(match(SNAPSHOT, value['snapshot']) and match(SHA, value['blob']))
@@ -73,6 +81,8 @@ def _view(view, version):
         require(match(ID, ref))
     elif kind == 'document':
         document_ref(ref)
+    elif kind == 'editor':
+        require(match(DOC_ID, ref))
     else:
         require(ref is None)
     if kind != 'course':

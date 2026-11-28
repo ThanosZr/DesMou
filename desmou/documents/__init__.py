@@ -1,1 +1,351 @@
-"""Reserved documents namespace; no engine implementation in T001."""
+"""Private study documents: Markdown or LaTeX solution drafts and LaTeX projects
+(T007 slice 1, USER D099).
+
+Each document is a DesMou-created folder ``<root>/private/documents/<id>/`` plus a private
+Library record of kind ``document`` (title, format, template, main file, course/exam/problem
+it is for). The folder holds the person's working files; DesMou writes a file only on the
+person's edit (autosave), each write atomic (``.part`` + fsync + rename, mode 0600) and
+guarded by the SHA-256 the editor last read, so a second window or a stale editor gets a
+conflict, never a silent overwrite. A client names a file only by its exact relative path
+from a fresh, bounded listing of the folder: no links, no hidden files, no parent paths.
+
+Private scope only: nothing of a document goes to the portable or community scopes, and
+nothing is sent anywhere. Compiling (LaTeX) is ``desmou/documents/latex.py``.
+"""
+import hashlib
+import os
+from pathlib import Path, PurePosixPath
+import re
+import shutil
+import threading
+import unicodedata
+from uuid import uuid4
+
+from desmou.documents import templates
+from desmou.documents.assets import Assets
+from desmou.library import Library, RevisionConflict, WorkspacePaths, default_root, directory
+from desmou.library.records import DOCUMENT_FORMATS, DOCUMENT_TEMPLATES, encode
+
+MAX_DOCUMENTS = 500
+MAX_TEXT = 1024 * 1024          # bytes of one editable file
+MAX_ASSET = 16 * 1024 * 1024    # an image or PDF added to a LaTeX project
+MAX_ENTRIES = 400
+MAX_DEPTH = 4
+MAX_PDF = 32 * 1024 * 1024
+TEXT = frozenset(('.md', '.tex', '.bib', '.txt', '.cls', '.sty', '.bst'))
+ASSET = frozenset(('.png', '.jpg', '.jpeg', '.pdf', '.eps', '.svg'))
+IMPORT = frozenset(('.png', '.jpg', '.jpeg', '.pdf'))
+OUTPUT = frozenset(('.aux', '.log', '.toc', '.lof', '.lot', '.out', '.bbl', '.blg', '.xdv', '.fls', '.fdb_latexmk',
+                    '.synctex', '.idx', '.ind', '.ilg', '.brf', '.nav', '.snm', '.gz'))
+DOC_ID = re.compile(r'doc-[0-9a-f]{32}')
+SHA = re.compile(r'[0-9a-f]{64}')
+PART = re.compile(r'[^\x00-\x1f\x7f<>:"/\\|?*]{1,120}')
+IMAGE_MAGIC = ((b'\x89PNG\r\n\x1a\n', '.png'), (b'\xff\xd8\xff', '.jpg'), (b'%PDF-', '.pdf'))
+
+
+def _valid_part(part):
+    return (PART.fullmatch(part) is not None and not part.startswith('.') and part == part.strip()
+            and unicodedata.normalize('NFC', part) == part and all(unicodedata.category(c) not in ('Cf', 'Zl', 'Zp') for c in part))
+
+
+def _atomic_write(target, data):
+    part = target.with_name('.' + target.name + '.' + uuid4().hex + '.part')
+    fd = os.open(part, os.O_CREAT | os.O_EXCL | os.O_WRONLY | getattr(os, 'O_BINARY', 0), 0o600)
+    try:
+        with os.fdopen(fd, 'wb') as out:
+            out.write(data)
+            out.flush()
+            os.fsync(out.fileno())
+        os.replace(part, target)
+    finally:
+        part.unlink(missing_ok=True)
+
+
+def _sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def _one_line(value, limit):
+    if type(value) is not str:
+        raise ValueError('invalid text')
+    value = ' '.join(value.split())
+    if len(value) > limit or any(ord(c) < 32 or ord(c) == 127 or 0xD800 <= ord(c) <= 0xDFFF for c in value):
+        raise ValueError('invalid text')
+    return value
+
+
+class Documents:
+    """The private documents of one data root."""
+
+    def __init__(self, root=None, assets=None):
+        self.paths = WorkspacePaths(Path(root if root is not None else default_root()).absolute())
+        self.assets = assets if assets is not None else Assets(root)
+        self.lock = threading.RLock()
+        self._library = None
+
+    @property
+    def library(self):
+        if self._library is None:
+            self._library = Library(self.paths.root)
+        return self._library
+
+    @property
+    def folder(self):
+        return self.paths.private / 'documents'
+
+    def _dir(self, doc_id):
+        if type(doc_id) is not str or not DOC_ID.fullmatch(doc_id):
+            raise ValueError('invalid document id')
+        path = self.folder / doc_id
+        if path.is_symlink() or not path.is_dir():
+            raise KeyError('no such document')
+        return path
+
+    def _record(self, doc_id):
+        row = self.library.get('document', doc_id)
+        if row is None or row.value is None:
+            raise KeyError('no such document')
+        return row
+
+    def _summary(self, row):
+        folder = self.folder / row.entity_id
+        main = folder / row.value['main']
+        try:
+            updated = main.stat().st_mtime
+        except OSError:
+            updated = None
+        try:
+            pdf = _sha((folder / '.desmou' / 'last.pdf').read_bytes()[:MAX_PDF + 1])
+        except OSError:
+            pdf = None
+        return {'id': row.entity_id, 'revision': row.revision, 'created_at': row.created_at, **row.value,
+                'updated': updated, 'pdf': pdf, 'missing': not folder.is_dir()}
+
+    # ------------------------------------------------------------------ listing
+    def list(self):
+        with self.lock:
+            return {'documents': [self._summary(r) for r in self.library.list('document')]}
+
+    def entries(self, folder):
+        """Bounded listing: regular files below `folder`, never through a link or into a
+        hidden directory, at most MAX_DEPTH levels and MAX_ENTRIES files."""
+        out, skipped = [], 0
+        stack = [(folder, ())]
+        while stack:
+            current, parts = stack.pop()
+            try:
+                with os.scandir(current) as it:
+                    items = sorted(it, key=lambda e: e.name)
+            except OSError:
+                continue
+            for item in items:
+                if item.name.startswith('.') or not _valid_part(item.name) or item.is_symlink():
+                    continue
+                rel = parts + (item.name,)
+                if item.is_dir(follow_symlinks=False):
+                    if len(rel) < MAX_DEPTH:
+                        stack.append((Path(item.path), rel))
+                    continue
+                if not item.is_file(follow_symlinks=False):
+                    continue
+                suffix = os.path.splitext(item.name)[1].lower()
+                if suffix in OUTPUT:
+                    continue
+                if len(out) >= MAX_ENTRIES:
+                    skipped += 1
+                    continue
+                size = item.stat(follow_symlinks=False).st_size
+                kind = 'text' if suffix in TEXT else 'asset' if suffix in ASSET else 'other'
+                out.append({'path': '/'.join(rel), 'kind': kind, 'size': size})
+        return out, skipped
+
+    def files(self, doc_id):
+        with self.lock:
+            row = self._record(doc_id)
+            folder = self._dir(doc_id)
+            entries, skipped = self.entries(folder)
+            main = row.value['main']
+            # The compiled PDF of the main file is an output, not a file of the project.
+            stem = main.rsplit('.', 1)[0]
+            entries = [e for e in entries if e['path'] != stem + '.pdf']
+            entries.sort(key=lambda e: (e['path'] != main, e['kind'] != 'text', e['path']))
+            return {**self._summary(row), 'files': entries, 'skipped': skipped}
+
+    def _find(self, doc_id, path, kind='text'):
+        if type(path) is not str or not 0 < len(path) <= 512:
+            raise ValueError('invalid path')
+        pure = PurePosixPath(path)
+        if pure.is_absolute() or '\\' in path or not all(_valid_part(p) for p in pure.parts) or len(pure.parts) > MAX_DEPTH:
+            raise ValueError('invalid path')
+        folder = self._dir(doc_id)
+        entries, _ = self.entries(folder)
+        for e in entries:
+            if e['path'] == path and (kind is None or e['kind'] == kind):
+                return folder.joinpath(*pure.parts)
+        raise KeyError('no such file')
+
+    # ------------------------------------------------------------- read / write
+    def read(self, request):
+        if type(request) is not dict or set(request) != {'id', 'path'}:
+            raise ValueError('invalid read request')
+        with self.lock:
+            target = self._find(request['id'], request['path'])
+            data = target.read_bytes()[:MAX_TEXT + 1]
+        if len(data) > MAX_TEXT:
+            raise OverflowError('file too large to edit')
+        try:
+            content = data.decode('utf-8')
+        except UnicodeDecodeError:
+            raise ValueError('not UTF-8 text')
+        return {'id': request['id'], 'path': request['path'], 'content': content, 'sha256': _sha(data)}
+
+    def write(self, request):
+        """Save one editable file if it still has the SHA-256 the editor read (`base`)."""
+        if type(request) is not dict or set(request) != {'id', 'path', 'content', 'base'}:
+            raise ValueError('invalid write request')
+        content, base = request['content'], request['base']
+        if type(content) is not str or type(base) is not str or not SHA.fullmatch(base):
+            raise ValueError('invalid write request')
+        data = content.encode('utf-8')
+        if len(data) > MAX_TEXT:
+            raise OverflowError('file too large')
+        with self.lock:
+            target = self._find(request['id'], request['path'])
+            current = _sha(target.read_bytes())
+            if current != base:
+                raise RevisionConflict('the file changed since it was read')
+            new = _sha(data)
+            if new != current:
+                _atomic_write(target, data)
+            return {'id': request['id'], 'path': request['path'], 'sha256': new}
+
+    def import_asset(self, doc_id, name, stream, length):
+        """Add an image or PDF to the project's figures/ folder (LaTeX documents)."""
+        if type(length) is not int or not 0 < length <= MAX_ASSET:
+            raise ValueError('invalid size')
+        clean = unicodedata.normalize('NFC', name if type(name) is str else '').replace('\\', '/').rsplit('/', 1)[-1].strip(' .')
+        clean = ''.join(c if c.isalnum() or c in '-_.' else '_' for c in clean)[:100]
+        suffix = os.path.splitext(clean)[1].lower()
+        if not clean or not _valid_part(clean) or suffix not in IMPORT:
+            raise ValueError('only .png, .jpg or .pdf')
+        data = stream.read(length)
+        if len(data) != length:
+            raise ValueError('short body')
+        sniffed = next((ext for magic, ext in IMAGE_MAGIC if data.startswith(magic)), None)
+        if sniffed is None or (sniffed == '.jpg') != (suffix in ('.jpg', '.jpeg')) or (sniffed != '.jpg' and sniffed != suffix):
+            raise ValueError('the content is not the named type')
+        with self.lock:
+            row = self._record(doc_id)
+            if row.value['format'] != 'latex':
+                raise ValueError('figures are for LaTeX documents')
+            figures = self._dir(doc_id) / 'figures'
+            if figures.is_symlink():
+                raise ValueError('invalid folder')
+            figures.mkdir(mode=0o700, exist_ok=True)
+            stem, ext = os.path.splitext(clean)
+            target, n = figures / clean, 1
+            while target.exists():
+                n += 1
+                target = figures / ('%s-%d%s' % (stem, n, ext))
+            _atomic_write(target, data)
+            return {'path': 'figures/' + target.name, 'size': length, 'sha256': _sha(data)}
+
+    # ------------------------------------------------------------ create/update
+    def create(self, request):
+        keys = {'title', 'format', 'template', 'course_id', 'course_title', 'year', 'period', 'exam_label', 'problem', 'lang'}
+        if type(request) is not dict or set(request) != keys:
+            raise ValueError('invalid create request')
+        fmt, kind, lang = request['format'], request['template'], request['lang']
+        if fmt not in DOCUMENT_FORMATS or kind not in DOCUMENT_TEMPLATES or lang not in ('el', 'en'):
+            raise ValueError('invalid create request')
+        if kind == 'thesis' and fmt != 'latex':
+            raise ValueError('the thesis template is LaTeX')
+        title = _one_line(request['title'], 200)
+        course, exam, problem = (_one_line(request[k], 200) for k in ('course_title', 'exam_label', 'problem'))
+        if not title:
+            raise ValueError('a title is needed')
+        main = 'main.md' if fmt == 'markdown' else 'main.tex'
+        value = {'title': title, 'format': fmt, 'template': kind, 'main': main, 'course_id': request['course_id'],
+                 'year': request['year'], 'period': _one_line(request['period'], 80), 'problem': problem[:120]}
+        doc_id = 'doc-' + uuid4().hex
+        encode('document', doc_id, value)  # validate before anything is written
+        if kind == 'thesis':
+            files = self.assets.thesis_files()  # KeyError when not installed
+        elif fmt == 'markdown':
+            files = {main: templates.markdown(kind, lang, title, course, exam, problem).encode('utf-8')}
+        else:
+            files = {main: templates.latex(kind, lang, title, course, exam, problem).encode('utf-8')}
+        with self.lock:
+            if len(self.library.list('document')) >= MAX_DOCUMENTS:
+                raise OverflowError('too many documents')
+            directory(self.paths.root); directory(self.paths.private)
+            self.folder.mkdir(mode=0o700, exist_ok=True)
+            temp = self.folder / ('.new-' + uuid4().hex)
+            temp.mkdir(mode=0o700)
+            try:
+                for name, data in files.items():
+                    target = temp.joinpath(*PurePosixPath(name).parts)
+                    target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+                    _atomic_write(target, data)
+                os.replace(temp, self.folder / doc_id)
+            except BaseException:
+                shutil.rmtree(temp, ignore_errors=True)
+                raise
+            try:
+                saved = self.library.save('document', doc_id, value)
+            except BaseException:
+                shutil.rmtree(self.folder / doc_id, ignore_errors=True)
+                raise
+            return self._summary(saved)
+
+    def update(self, request):
+        """Rename a document or change what it is for (expected revision required)."""
+        if type(request) is not dict or set(request) != {'id', 'expected', 'title', 'problem'}:
+            raise ValueError('invalid update request')
+        with self.lock:
+            row = self._record(request['id'])
+            value = dict(row.value, title=_one_line(request['title'], 200), problem=_one_line(request['problem'], 120))
+            if not value['title']:
+                raise ValueError('a title is needed')
+            saved = self.library.save('document', request['id'], value, request['expected'])
+            return self._summary(saved)
+
+    def delete(self, request):
+        if type(request) is not dict or set(request) != {'id', 'expected'}:
+            raise ValueError('invalid delete request')
+        with self.lock:
+            self._record(request['id'])
+            folder = self.folder / request['id']
+            self.library.save('document', request['id'], None, request['expected'])
+            if folder.is_dir() and not folder.is_symlink():
+                trash = self.folder / ('.deleted-' + uuid4().hex)
+                os.replace(folder, trash)
+                shutil.rmtree(trash, ignore_errors=True)
+            return {'removed': request['id']}
+
+    # ---------------------------------------------------------------- outputs
+    def compile_target(self, doc_id):
+        with self.lock:
+            row = self._record(doc_id)
+            if row.value['format'] != 'latex':
+                raise ValueError('only LaTeX documents compile')
+            return self._dir(doc_id), row.value['main']
+
+    def pdf(self, ref):
+        """Bytes of the last successful PDF of a document, if it still has SHA-256 ref['pdf']."""
+        doc_id, sha = ref['doc'], ref['pdf']
+        if not SHA.fullmatch(sha):
+            raise ValueError('invalid reference')
+        with self.lock:
+            path = self._dir(doc_id) / '.desmou' / 'last.pdf'
+            if path.is_symlink():
+                raise KeyError('no PDF')
+            try:
+                data = path.read_bytes()[:MAX_PDF + 1]
+            except OSError:
+                raise KeyError('no PDF yet')
+        if len(data) > MAX_PDF:
+            raise ValueError('too large for a preview')
+        if _sha(data) != sha:
+            raise KeyError('the PDF was replaced by a newer compile')
+        return data

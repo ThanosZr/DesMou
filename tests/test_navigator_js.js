@@ -86,6 +86,15 @@ assert.deepEqual(calls, [], 'no request ran an action by itself'); checks++;
   assert.equal(a.items.length, 1); assert.ok(a.items[0].label.startsWith('Fourier')); checks++;
   const none = await run("navMine(navParse('σημειώσεις μου για laplace'))");
   assert.equal(none.items.length, 0); checks++;
+  // T007 (D099): a new private solution draft for a course is proposed, created only on "Do it".
+  run("lang='el'");
+  const drafted = calls.length;
+  let d = expect('νέο πρόχειρο λύσης για γραμμική άλγεβρα', 'doc_new', (x) => x.best.join() === 'Γραμμική Άλγεβρα');
+  assert.deepEqual(d.actions, [['Νέο πρόχειρο λύσης (Markdown) για «Γραμμική Άλγεβρα»', true]]); checks++;
+  expect('θέλω να γράψω λύση σε latex για τα σήματα', 'doc_new', (x) => x.actions[0][0] === 'Νέα λύση LaTeX για «Σήματα και Συστήματα»');
+  expect('άνοιξε τα έγγραφα', 'open_view', (x) => x.text === 'Άνοιγμα: τα Έγγραφα');
+  assert.notEqual(ask('παλιά θέματα σήματα 2024').intent, 'doc_new', 'finding past exams is not a new draft'); checks++;
+  assert.equal(calls.length, drafted, 'answering created nothing'); checks++;
   // Size: answering at 2000 synthetic courses.
   context.data = { ...data, courses: Array.from({ length: 2000 }, (_, i) => C(1000 + i, (i % 2 ? 'Μάθημα ' : 'Course ') + i + ' Ανάλυση Συστημάτων', [1 + (i % 10)])).concat(courses) };
   run('data=globalThis.data');

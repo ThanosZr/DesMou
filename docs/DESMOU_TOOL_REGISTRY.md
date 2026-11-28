@@ -5,8 +5,8 @@ User requirement S003: all existing educational tools and relevant course resour
 
 | ID | Tool/source | Source | Initial classification / status | Target integration |
 |---|---|---|---|---|
-| E01 | Markdown Studio 10.0.1 | Uploaded ZIP; see SOURCES | Partially inspected; no tests run | Native document editor adapter (T007) |
-| E02 | LaTeX compiler / thesis template | https://github.com/ThanosZr/ntua-ece-thesis-template | Source inspected at pinned SHA in SOURCES | Native compiler adapter + optional templates (T007) |
+| E01 | Markdown Studio 10.0.1 | Uploaded ZIP; see SOURCES | Audited for T007 slice 1 (D103): no licence file, own server, AGPL dependency; no code ported; features used as reference | Native document editor (T007): Markdown solution editor with offline math preview **implemented** (slice 1); builders/cover/OCR/PR later |
+| E02 | LaTeX compiler / thesis template | https://github.com/ThanosZr/ntua-ece-thesis-template | Pinned `1d9012a`, MIT; compile adapter ported (D101); template installed on request (D102) | **Integrated, local (T007 slice 1)**: thesis project from the template, LaTeX detection + install guides, compile on click (needs an installed TeX: state shown as found/not found), PDF in the sandboxed viewer. Not run on Windows/macOS. |
 | E03 | Flow Map | https://github.com/ThanosZr/semmy-flow-map | Prior source lead; recheck ref | Course/flow adapter (T016) |
 | E04 | Exam Atlas | https://github.com/ThanosZr/ece-ntua-exam-atlas | Prior source lead; recheck ref | Exam schedule adapter (T016) |
 | E05 | SHMMY Drive Hub | https://github.com/ThanosZr/shmmy-drive-hub | Repo listed; access/content/licensing audit | Materials references / selective authorized download (T017) |
