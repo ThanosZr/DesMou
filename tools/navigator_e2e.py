@@ -14,6 +14,7 @@ import time
 from urllib.parse import urlsplit
 
 from tools.browser_e2e import require, running_server, list_view
+from tools.e2e_wait import wait_js  # D130: no eval in the page (strict CSP)
 
 FORUM = 'https://shmmy.ntua.gr/forum'  # the default Forum address (links only; nothing is fetched here)
 
@@ -43,7 +44,7 @@ def run(browser, server, root):
         page.goto(server.origin + '/#' + server.secret + ':en')
         expect(page.locator('#state')).to_have_text('Local cache loaded')
         list_view(page)
-        page.wait_for_function('() => settingsLoaded === true')
+        wait_js(page, '() => settingsLoaded === true')
         ids = page.evaluate('''() => Object.fromEntries(['Γραμμική Άλγεβρα', 'Σήματα και Συστήματα', 'Demo'].map(t => [t, data.courses.find(c => c.title === t).id]))''')
         favorites = lambda: page.evaluate('() => settingsValue.course_list.favorites')
         # Ctrl+K: the same words go to the Navigator; nothing changes before "Do it".
@@ -82,7 +83,7 @@ def run(browser, server, root):
         answer = ask(page, 'past exams of demo 2027')
         expect(answer).to_have_attribute('data-intent', 'exams')
         answer.get_by_role('button', name='Open with year 2027').click()
-        page.wait_for_function('id => dockTabs().some(t => t.kind === "course" && t.course === id && t.year === "2027")', arg=ids['Demo'])
+        wait_js(page, 'id => dockTabs().some(t => t.kind === "course" && t.course === id && t.year === "2027")', arg=ids['Demo'])
         # A guide and the "Show me" spotlight (keyboard: Esc closes it).
         page.locator('#navigator').click()
         answer = ask(page, 'how do I upload a solution?')
@@ -137,9 +138,9 @@ def run(browser, server, root):
         expect(page.locator('.forum-root .planner-status')).to_contain_text('must be an https address on shmmy.ntua.gr')
         row.locator('input').fill(FORUM + '/viewtopic.php?t=42')
         row.get_by_role('button', name='Save link').click()
-        page.wait_for_function('id => settingsValue.forum.courses[id] === "https://shmmy.ntua.gr/forum/viewtopic.php?t=42"', arg=ids['Γραμμική Άλγεβρα'])
+        wait_js(page, 'id => settingsValue.forum.courses[id] === "https://shmmy.ntua.gr/forum/viewtopic.php?t=42"', arg=ids['Γραμμική Άλγεβρα'])
         page.locator('.forum-course', has_text='Γραμμική Άλγεβρα').get_by_role('button', name='Discussions').click()
-        page.wait_for_function('() => document.querySelector(".forum-root .planner-status")?.textContent === "Opened in your browser."')
+        wait_js(page, '() => document.querySelector(".forum-root .planner-status")?.textContent === "Opened in your browser."')
         require(opened[-1] == FORUM + '/viewtopic.php?t=42', 'course link opened: %r' % opened[-1])
         status = page.evaluate('''u => fetch('/api/open-external', {method: 'POST', headers: {'X-DesMou-Session': session, 'Content-Type': 'application/json'},
                                                                     body: JSON.stringify({url: u})}).then(r => r.status)''', 'https://other.example.org/x')

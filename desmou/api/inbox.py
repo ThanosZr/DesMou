@@ -226,7 +226,9 @@ class Inbox:
                 try:
                     if entry.is_symlink() or not entry.is_file(follow_symlinks=False):
                         continue
-                    info = entry.stat(follow_symlinks=False)
+                    # On Windows a directory entry's stat has st_ino 0 (Python docs), while
+                    # find()/by_sha() compare with Path.lstat(): read the full stat there (D130).
+                    info = os.lstat(entry.path) if os.name == 'nt' else entry.stat(follow_symlinks=False)
                 except OSError:
                     continue
                 if not listable(entry.name):

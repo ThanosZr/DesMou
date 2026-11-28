@@ -12,6 +12,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from tools.browser_e2e import require, running_server
+from tools.e2e_wait import wait_js  # D130: no eval in the page (strict CSP)
 
 
 def run(browser, server, root, refs):
@@ -39,7 +40,7 @@ def run(browser, server, root, refs):
     try:
         page.goto(server.origin + '/#' + server.secret + ':el')
         expect(page.locator('#state')).to_have_text('Φορτώθηκε η τοπική cache')
-        page.wait_for_function('() => settingsLoaded === true && orgLoaded === true')
+        wait_js(page, '() => settingsLoaded === true && orgLoaded === true')
         viewer = open_pdf()
         notes = viewer.locator('.ann-notes')
         expect(notes.locator('.ann-head strong')).to_have_text('Σχόλια (0)')
@@ -75,7 +76,7 @@ def run(browser, server, root, refs):
         notes.locator('[data-ann-mode]').click()
         expect(notes.locator('[data-ann-mode]')).to_have_text('Όλες οι σελίδες')
         # The file row shows the count; the Organize view lists the PDF; the course folder copy.
-        page.wait_for_function("() => annSummaries.size === 1 && [...annSummaries.values()][0].count === 2")
+        wait_js(page, "() => annSummaries.size === 1 && [...annSummaries.values()][0].count === 2")
         page.locator('.dock-tab', has_text='DesMou Synthetic PDF').first.click()
         expect(page.locator('.org-files').last.locator('.org-file', has_text='alpha.pdf').locator('.org-comments')).to_have_text('💬 2')
         page.locator('#organize').click()
@@ -87,7 +88,7 @@ def run(browser, server, root, refs):
         out['folder_written'] = report['written']
         # A new page load: the comments are still there (private store).
         page.goto(server.origin + '/#' + server.secret + ':el')
-        page.wait_for_function('() => settingsLoaded === true && orgLoaded === true && !!data?.snapshot')
+        wait_js(page, '() => settingsLoaded === true && orgLoaded === true && !!data?.snapshot')
         tab = page.locator('.dock-tab', has_text='alpha.pdf')
         if tab.count():
             tab.first.click()

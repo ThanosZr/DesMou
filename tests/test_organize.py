@@ -119,7 +119,7 @@ class Folders(unittest.TestCase):
 
     def files(self):
         base = Path(self.root) / 'Μαθήματα'
-        return sorted(str(p.relative_to(base)) for p in base.rglob('*') if p.is_file())
+        return sorted(p.relative_to(base).as_posix() for p in base.rglob('*') if p.is_file())  # '/' on Windows too (D130)
 
     def test_build_copy_rename_move_and_ownership(self):
         report = self.folders.build()
@@ -172,7 +172,7 @@ class Folders(unittest.TestCase):
     def test_open_and_links(self):
         report = self.folders.open(self.course)
         self.assertEqual(self.opened, [Path(report['opened'])])
-        self.assertTrue(report['opened'].endswith(report['folders'][self.course]))
+        self.assertEqual(Path(report['opened']), Path(self.root) / 'Μαθήματα' / report['folders'][self.course])  # native separators (D130)
         self.folders.open(None)
         self.assertEqual(self.opened[-1], Path(self.root) / 'Μαθήματα')
         report = self.folders.open(self.course, self.refs[1]['path'])

@@ -18,6 +18,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from tools.browser_e2e import require, running_server
+from tools.e2e_wait import wait_js  # D130: no eval in the page (strict CSP)
 
 FLOW = ('const RAW = `\n#Λ|Λογισμικό Η/Υ\n3.4.3901.8|Συνθετικοί Μεταγλωττιστές\n3.4.3904.8|Συνθετική Ανάλυση Κώδικα\n3.4.3905.6|Συνθετικές Βάσεις\n'
         '#Υ|Υπολογιστικά Συστήματα\n3.4.3906.8|Συνθετικοί Επεξεργαστές\n#Κ|Κορμός 6ου–7ου εξαμήνου\n3.7.3902.7|Συνθετικός Κορμός\n`;')
@@ -64,7 +65,7 @@ def run(browser, server, root, refs):
     try:
         page.goto(server.origin + '/#' + server.secret + ':el')
         expect(page.locator('#state')).to_have_text('Φορτώθηκε η τοπική cache')
-        page.wait_for_function('() => settingsLoaded === true && orgLoaded === true')
+        wait_js(page, '() => settingsLoaded === true && orgLoaded === true')
         # The map is the default view; nothing chosen: a hint and the total, no long list.
         expect(page.locator('#cm-view-map')).to_have_attribute('aria-pressed', 'true')
         expect(page.locator('.cm-grid')).to_be_visible()
@@ -101,14 +102,14 @@ def run(browser, server, root, refs):
         page.locator('#query').fill('')
         # The list is the secondary view, a private setting kept after a reload.
         page.locator('#cm-view-list').click()
-        page.wait_for_function("() => settingsValue.course_list.view === 'list'")
+        wait_js(page, "() => settingsValue.course_list.view === 'list'")
         expect(page.locator('#cm-map')).to_be_hidden()
         require(page.locator('#courses button').count() == page.evaluate('data.courses.length'), 'the list shows every course')
         page.goto(server.origin + '/#' + server.secret + ':el')  # a new page load (the fragment is removed after the first)
-        page.wait_for_function('() => settingsLoaded === true && orgLoaded === true && !!data?.snapshot')
+        wait_js(page, '() => settingsLoaded === true && orgLoaded === true && !!data?.snapshot')
         expect(page.locator('#cm-view-list')).to_have_attribute('aria-pressed', 'true')
         page.locator('#cm-view-map').click()
-        page.wait_for_function("() => settingsValue.course_list.view === 'map'")
+        wait_js(page, "() => settingsValue.course_list.view === 'map'")
         # The large map: course names in the cells; a chip opens the course.
         page.locator('#cm-large').click()
         big = page.locator('.cm-panel')
@@ -135,7 +136,7 @@ def run(browser, server, root, refs):
         require(page.evaluate('() => orgValue.items.length') == 2, 'move saved')
         expect(page.locator('.org-away')).to_contain_text('beta.pdf → Συνθετικός Κορμός')
         page.locator('#org-toast').get_by_role('button', name='Αναίρεση').click()
-        page.wait_for_function('() => orgValue.items.length === 1')
+        wait_js(page, '() => orgValue.items.length === 1')
         # Drag onto a year/period of the course page: a new year needs the form; an existing
         # group is a drop target (here the matrix row of 2026 → the year stays, the period too).
         page.locator('.org-files').last.locator('.org-file', has_text='beta.pdf').drag_to(page.locator('th[data-org-year="2026"]').last)
@@ -181,7 +182,7 @@ def run(browser, server, root, refs):
         expect(card).to_contain_text('1 αντιστοιχίστηκαν · 1 χωρίς μάθημα · 1 δεν είναι σύνδεσμος του Forum')
         require(page.evaluate('() => Object.keys(settingsValue.forum.courses).length') == 0, 'nothing saved before the click')
         card.get_by_role('button', name='Αποθήκευση 1 συνδέσμων').click()
-        page.wait_for_function('() => Object.values(settingsValue.forum.courses).includes("https://shmmy.ntua.gr/forum/viewforum.php?f=901")')
+        wait_js(page, '() => Object.values(settingsValue.forum.courses).includes("https://shmmy.ntua.gr/forum/viewforum.php?f=901")')
         expect(card.locator('.forum-course', has_text='Συνθετικοί Μεταγλωττιστές')).to_be_visible()
         card.get_by_role('button', name='📋 Αντιγραφή αντιστοίχισης').click()
         require('Συνθετικοί Μεταγλωττιστές | https://shmmy.ntua.gr/forum/viewforum.php?f=901' in page.evaluate('navigator.clipboard.readText()'), 'mapping copied')

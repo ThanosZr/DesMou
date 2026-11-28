@@ -16,6 +16,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from tools.browser_e2e import require, running_server, list_view
+from tools.e2e_wait import wait_js  # D130: no eval in the page (strict CSP)
 
 NOTE = 'Μισή λύση · unsaved draft'
 REFRESH_JS = '''([n, mode, basis]) => {
@@ -55,7 +56,7 @@ def session(browser, server, root, first):
         page.goto(server.origin + '/#' + server.secret + ':en')
         expect(page.locator('#state')).to_have_text('Local cache loaded')
         list_view(page)
-        page.wait_for_function('() => settingsLoaded === true')
+        wait_js(page, '() => settingsLoaded === true')
         course = page.evaluate('() => data.courses.find(c => c.semesters.length) || data.courses[0]')
         dialog = page.locator('#settings-dialog')
         if first:

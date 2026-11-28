@@ -23,6 +23,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from tools.browser_e2e import require, running_server, list_view
+from tools.e2e_wait import wait_js  # D130: no eval in the page (strict CSP)
 
 PNG = b'\x89PNG\r\n\x1a\n' + b'\x00' * 64
 # A real 1×1 GIF (decodable), like the scanned exam images of the course folders.
@@ -88,7 +89,7 @@ def run(browser, server, root):
         page.goto(server.origin + '/#' + server.secret + ':en')
         expect(page.locator('#state')).to_have_text('Local cache loaded')
         list_view(page)
-        page.wait_for_function('() => settingsLoaded === true')
+        wait_js(page, '() => settingsLoaded === true')
         # 1. Search in greeklish from the Navigator; open the document at the matched line.
         page.locator('#navigator').click()
         t0 = time.perf_counter()
@@ -100,7 +101,7 @@ def run(browser, server, root):
         expect(hit).to_contain_text('line 5')
         hit.get_by_role('button', name='Open').click()
         ed = page.locator('.docs-editor-panel', has=page.locator('h2', has_text='Σήματα — Θέμα 2')).first
-        page.wait_for_function('() => { const ta = document.querySelector(".docs-editor-panel .docs-source"); return ta && ta.selectionEnd > ta.selectionStart; }')
+        wait_js(page, '() => { const ta = document.querySelector(".docs-editor-panel .docs-source"); return ta && ta.selectionEnd > ta.selectionStart; }')
         selected = page.evaluate('() => { const ta = document.querySelector(".docs-editor-panel .docs-source"); return ta.value.slice(ta.selectionStart, ta.selectionEnd); }')
         require(selected.startswith('Η συνέλιξη'), 'the editor selected the matched line: %r' % selected)
         # 2. The Inbox, listed by the Navigator.
