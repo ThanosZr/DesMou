@@ -222,13 +222,18 @@ class Store(unittest.TestCase):
         self.assertEqual([m['text'] for m in again.messages({'ch': ch, 'before': None, 'limit': 50})['messages']], ['ένα', 'δύο'])
         self.assertEqual(again.state()['me']['author'], api.state()['me']['author'])
         # A damaged row (bytes that are not its id) is skipped, never trusted.
+        # (Bytes changed in Python: SQLite's own replace()/LIKE on BLOBs differ between versions.)
         db = sqlite3.connect(self.root / 'community' / 'chat.sqlite3')
-        db.execute("UPDATE events SET raw = replace(raw, 'δύο', 'τρία') WHERE raw LIKE '%δύο%'")
+        for seq, raw in db.execute('SELECT seq, raw FROM events').fetchall():
+            if 'δύο'.encode() in raw:
+                db.execute('UPDATE events SET raw = ? WHERE seq = ?', (raw.replace('δύο'.encode(), 'τρία'.encode()), seq))
+        eid, raw = model.make_event('msg.post', ME, 99, 1, {'ch': ch, 'text': 'κείμενο', 'reply': None})
+        db.execute('INSERT INTO events (id, raw) VALUES (?, ?)', (eid, raw.decode('utf-8')))  # a TEXT row, not bytes
         db.commit()
         db.close()
         third = ChatAPI(self.root)
         self.assertEqual([m['text'] for m in third.messages({'ch': ch, 'before': None, 'limit': 50})['messages']], ['ένα'])
-        self.assertEqual(third.state()['skipped'], 1)
+        self.assertEqual(third.state()['skipped'], 2)
 
     def test_another_author_through_the_log(self):
         """What a transport would bring: another key's events fold in, unread and profile shown."""

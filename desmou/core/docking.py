@@ -6,6 +6,10 @@ groups are in-app floating windows ("float", CSS pixels of the main viewport) or
 separate OS windows hosted by the main realm ("window", screen pixels). Every view
 keeps the docked area it returns to (its anchor). v2/v3 remain readable and are
 migrated by the client; :func:`migrate` documents the same mapping for tests.
+
+USER D188: one more group may be the tab strip at the top ("strip", like Chrome's tabs), and
+the optional `strip` field says whether a strip tab or the docked workspace is shown and keeps
+its tab groups (name, colour, collapsed, member views).
 """
 import copy
 import re
@@ -161,11 +165,35 @@ def _tabs(group, index, seen):
 
 
 SIDEBAR_WIDTH = (180, 560)  # USER D173 (D175): the course sidebar's width in CSS pixels, optional
+STRIP = 'strip'  # USER D188: the tab strip's group id and place
+STRIP_COLORS = ('grey', 'blue', 'red', 'yellow', 'green', 'pink', 'purple', 'cyan', 'orange')
+MAX_TAB_GROUPS = 16
+
+
+def _strip(value, strip_tabs, strip_active):
+    """The optional `strip` field: {shown, groups: [{id, name, color, collapsed, views}]}."""
+    fields(value, 'shown groups')
+    require(type(value['shown']) is bool and (not value['shown'] or strip_active is not None))
+    tab_groups = value['groups']
+    require(type(tab_groups) is list and len(tab_groups) <= MAX_TAB_GROUPS)
+    ids, members = set(), set()
+    for group in tab_groups:
+        fields(group, 'id name color collapsed views')
+        require(match(ID, group['id']) and group['id'] not in ids)
+        ids.add(group['id'])
+        require(clean_text(group['name'], 40, True) and group['color'] in STRIP_COLORS and type(group['collapsed']) is bool)
+        views = group['views']
+        require(type(views) is list and 1 <= len(views) <= MAX_VIEWS)
+        for ident in views:
+            require(match(ID, ident) and ident in strip_tabs and ident not in members)
+            members.add(ident)
+
 
 
 def _validate_v4(value):
     names = 'schema_version name views groups split bottom maximized active_view sidebar_visible'
-    fields(value, names + (' sidebar_width' if type(value) is dict and 'sidebar_width' in value else ''))
+    optional = [k for k in ('sidebar_width', 'strip') if type(value) is dict and k in value]
+    fields(value, ' '.join([names] + optional))
     require(clean_text(value['name'], 100) and integer(value['split'], 25, 75) and integer(value['bottom'], 15, 70))
     require(type(value['sidebar_visible']) is bool)
     require('sidebar_width' not in value or integer(value['sidebar_width'], *SIDEBAR_WIDTH))
@@ -177,7 +205,7 @@ def _validate_v4(value):
         require(view['id'] not in index)
         index[view['id']] = view
     groups = value['groups']
-    require(type(groups) is list and len(AREAS) <= len(groups) <= len(AREAS) + MAX_FLOATS + MAX_WINDOWS)
+    require(type(groups) is list and len(AREAS) <= len(groups) <= len(AREAS) + MAX_FLOATS + MAX_WINDOWS + 1)  # + the tab strip (D188)
     seen, ids, active, places = set(), set(), {}, {}
     for position, group in enumerate(groups):
         fields(group, 'id place tabs active geometry')
@@ -186,8 +214,11 @@ def _validate_v4(value):
         ids.add(ident)
         if position < len(AREAS):
             require(ident == place == AREAS[position] and group['geometry'] is None)
+        elif place == STRIP:  # USER D188: at most one tab strip, no geometry
+            require(ident == STRIP and STRIP not in places.values() and group['geometry'] is None)
+            require(type(group['tabs']) is list and len(group['tabs']) >= 1)
         else:
-            require(type(place) is str and place in ('float', 'window') and ident not in AREAS)
+            require(type(place) is str and place in ('float', 'window') and ident not in AREAS and ident != STRIP)
             require(type(group['tabs']) is list and len(group['tabs']) >= 1)  # empty extra groups are not persisted
             _geometry(group['geometry'], place)
         active[ident] = _tabs(group, index, seen)
@@ -197,11 +228,19 @@ def _validate_v4(value):
     require(seen == set(index) and any(v is not None for v in active.values()))
     maximized = value['maximized']
     # An OS window is maximized by the operating system, not by the saved layout.
-    require(maximized is None or (match(ID, maximized) and maximized in places and places[maximized] != 'window'
+    require(maximized is None or (match(ID, maximized) and maximized in places and places[maximized] not in ('window', STRIP)
                                   and active[maximized] is not None))
+    strip = next((g for g in groups if g['place'] == STRIP), None)
+    shown = False
+    if 'strip' in value:
+        require(strip is not None)
+        _strip(value['strip'], set(strip['tabs']), active[STRIP])
+        shown = value['strip']['shown']
     focus = value['active_view']
     require(match(ID, focus) and focus in active.values())
-    require(maximized is None or focus == active[maximized])
+    # A shown strip tab has the focus; the workspace keeps its maximized area under it (D188).
+    require(not shown or focus == active[STRIP])
+    require(maximized is None or focus == active[maximized] or shown)
     return value
 
 

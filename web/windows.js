@@ -527,6 +527,7 @@ function windowsFocusView(t) {
 function windowsPlaceLabel(g) {
   if (DOCK_AREAS.includes(g.place)) return ww("main") + " · " + dw("area_" + g.place);
   if (g.place === "float") return ww("inApp");
+  if (g.place === STRIP_ID) return dw("strip"); // D188
   return ww(windowsState(g) === "open" ? "floating" : windowsState(g) === "opening" ? "opening" : "savedWindow");
 }
 function windowMenuUpdate() {

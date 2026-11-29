@@ -153,3 +153,6 @@ R07: two independent reviewers of the same revision, the author never counts, a 
 
 ## R61 — Chat with Discord-like channels (USER D185, D186, D187; IMPLEMENTED CANDIDATE, local only)
 USER: a general chat as well as per-course rooms, with no setting for the student (D185); Discord-like, with channels that exist and that people build, made with care (D186); the ΣΗΜΜΥ Discord stays beside it (D187). Implemented on one computer (D189): categories and channels, messages under a pseudonym, an event log built to be replicated. Open: the transport and its anchor (the owner's choice and approval, S004 P2), signatures, moderation, the threat model (`DESMOU_CHAT.md`).
+
+## R62 — Views as tabs at the top, like Chrome's, with tab groups (USER D188; IMPLEMENTED CANDIDATE)
+USER: the windows that DesMou opens may also go as tabs at the top, as in Chrome, as an alternative; the mixed use stays: moving views up, making groups of tabs, and keeping them where they are now. Implemented (D191): a tab strip whose first tab is the docked workspace, tab groups with name, colour and collapse, moves by drag and by menu between the strip, the areas, in-app windows and separate windows, saved in layout v4. Open: the physical checks on Windows/macOS (R49 gates).

@@ -139,6 +139,24 @@ const dockWords = {
   },
 };
 const dw = (k) => dockWords[lang][k] || k;
+// USER D188: the tab strip at the top (like Chrome's tabs) with tab groups, beside the areas and windows.
+Object.assign(dockWords.en, {
+  strip: "Tabs at the top", stripMove: "Tab at the top", stripWorkspace: "Workspace", stripHint: "Drag a view here to keep it as a tab at the top",
+  zoneStrip: "As a tab at the top", stripLabel: "Tabs", newGroup: "Add to a new tab group", toGroup: "Add to group", leaveGroup: "Remove from the group",
+  groupName: "Name of the group", groupUnnamed: "Group", ungroup: "Ungroup", closeGroup: "Close the group", groupMenu: "Tab group",
+  collapseGroup: "Collapse or expand the group", closeTab: "Close", groupColor: "Colour",
+  c_grey: "Grey", c_blue: "Blue", c_red: "Red", c_yellow: "Yellow", c_green: "Green", c_pink: "Pink", c_purple: "Purple", c_cyan: "Cyan", c_orange: "Orange",
+});
+Object.assign(dockWords.el, {
+  strip: "Καρτέλες πάνω", stripMove: "Καρτέλα πάνω", stripWorkspace: "Χώρος εργασίας", stripHint: "Σύρε εδώ μια προβολή για να μείνει καρτέλα πάνω",
+  zoneStrip: "Ως καρτέλα πάνω", stripLabel: "Καρτέλες", newGroup: "Σε νέα ομάδα καρτελών", toGroup: "Στην ομάδα", leaveGroup: "Αφαίρεση από την ομάδα",
+  groupName: "Όνομα ομάδας", groupUnnamed: "Ομάδα", ungroup: "Κατάργηση ομάδας", closeGroup: "Κλείσιμο της ομάδας", groupMenu: "Ομάδα καρτελών",
+  collapseGroup: "Σύμπτυξη ή ανάπτυξη της ομάδας", closeTab: "Κλείσιμο", groupColor: "Χρώμα",
+  c_grey: "Γκρι", c_blue: "Μπλε", c_red: "Κόκκινο", c_yellow: "Κίτρινο", c_green: "Πράσινο", c_pink: "Ροζ", c_purple: "Μωβ", c_cyan: "Κυανό", c_orange: "Πορτοκαλί",
+});
+const STRIP_ID = "strip";
+const STRIP_COLORS = ["grey", "blue", "red", "yellow", "green", "pink", "purple", "cyan", "orange"]; // desmou.core.docking.STRIP_COLORS
+const dockStrip = { shown: false, groups: [] }; // shown: a strip tab (not the workspace) fills the main area
 const DOCK_AREAS = ["left", "right", "bottom"];
 const DOCK_LIMIT = { views: 32, floats: 6 };
 const dockClamp = (v, low, high) => Math.max(low, Math.min(high, v));
@@ -208,6 +226,7 @@ function dockNormalize() {
       dockFrames.get(g.id)?.remove();
       dockFrames.delete(g.id);
     }
+  dockStripNormalize();
   if (!groups.some((g) => g.active !== null)) {
     let t = dockTabs().find((t) => t.kind === "home" && !t.detached) || dockTabs().find((t) => !t.detached);
     if (!t) {
@@ -218,8 +237,9 @@ function dockNormalize() {
     dockGroupOf(t.id).active = t.id;
   }
   const max = maximized === null ? null : dockGroup(maximized);
-  if (!max || max.place === "window" || !max.active) maximized = null;
-  if (maximized !== null) dockFocus = max.active;
+  if (!max || max.place === "window" || max.place === STRIP_ID || !max.active) maximized = null;
+  if (dockStrip.shown) dockFocus = dockGroup(STRIP_ID).active;
+  else if (maximized !== null) dockFocus = max.active;
   else if (dockFocus === null || !groups.some((g) => g.active === dockFocus)) dockFocus = groups.find((g) => g.active !== null).active;
 }
 function dockOpen(kind, ref = null, selection = null) {
@@ -238,9 +258,17 @@ function dockOpen(kind, ref = null, selection = null) {
       return;
     }
     t = dockNew(kind, ref);
-    groups[0].tabs.push(t);
-    groups[0].active = t.id;
+    const strip = dockStrip.shown && dockGroup(STRIP_ID);
+    if (strip) {
+      // D188: while a strip tab is shown, a new view opens as the next tab at the top.
+      strip.tabs.splice(strip.tabs.findIndex((v) => v.id === strip.active) + 1, 0, t);
+      strip.active = t.id;
+    } else {
+      groups[0].tabs.push(t);
+      groups[0].active = t.id;
+    }
   }
+  dockStripFollow(dockGroupOf(t.id));
   if (kind === "course" && selection) {
     t.year = selection.year || "";
     t.period = selection.period || "";
@@ -263,6 +291,7 @@ function dockMove(id, target, before = null) {
   const index = before === null ? -1 : to.tabs.findIndex((v) => v.id === before);
   to.tabs.splice(index < 0 ? to.tabs.length : index, 0, t);
   to.active = id;
+  dockStripFollow(to); // D188: into the strip shows it; into an area shows the workspace
   dockFocus = id;
   maximized = null;
   dockNormalize();
@@ -275,6 +304,7 @@ function dockActivate(group, id) {
   const g = dockGroup(group);
   if (!g) return;
   g.active = id;
+  dockStripFollow(g);
   dockFocus = id;
   dockNormalize();
   render();
@@ -342,6 +372,7 @@ function dockPlace(id, place, opts = {}) {
   if (place === "default") return dockMove(id, t.anchor || "left");
   if (place === "tab") return windowsState(dockGroup(opts.group)) !== "opening" && dockMove(id, opts.group, opts.before ?? null);
   if (place === "side") return dockMove(id, from.id === "left" ? "right" : "left");
+  if (place === STRIP_ID) return dockStripPlace(id, opts.before ?? null);
   if (place === "float") {
     const geometry = dockFloatGeometry(opts);
     if (from.place === "float" && from.tabs.length === 1) {
@@ -380,7 +411,8 @@ function dockToggleMax(g) {
     windowsToggleMax(g);
     return;
   }
-  if (g.place === "window") return;
+  if (g.place === "window" || g.place === STRIP_ID) return;
+  if (DOCK_AREAS.includes(g.place)) dockStrip.shown = false; // D188: maximizing is about the workspace
   maximized = maximized === g.id ? null : g.id;
   dockFocus = g.active;
   render();
@@ -415,7 +447,7 @@ const dockFloatSaved = (q) => ({
   height: boundedInt(Math.round(q.height), 120, 16384, 480),
 });
 function dockSavedGeometry(g) {
-  if (DOCK_AREAS.includes(g.place)) return null;
+  if (DOCK_AREAS.includes(g.place) || g.place === STRIP_ID) return null;
   return g.place === "window" ? { ...windowsGeometry(g) } : dockFloatSaved(g.geometry);
 }
 function dockSnapshot(name = "Current") {
@@ -448,6 +480,9 @@ function dockSnapshot(name = "Current") {
     active_view: dockFocus,
     sidebar_visible: dockSidebar,
     sidebar_width: dockSidebarWidth,
+    ...(dockGroup(STRIP_ID)
+      ? { strip: { shown: dockStrip.shown, groups: dockStrip.groups.map((g) => ({ id: g.id, name: g.name, color: g.color, collapsed: g.collapsed, views: [...g.views] })) } }
+      : {}),
   };
 }
 // v2/v3 -> v4 (mirrors desmou.core.docking.migrate). v3 popup hints stay runtime hints.
@@ -493,7 +528,7 @@ function dockRestore(value) {
     ]),
   );
   const next = v.groups.map((g, i) => {
-    if (i < 3 ? g.id !== DOCK_AREAS[i] || g.place !== DOCK_AREAS[i] : !["float", "window"].includes(g.place)) throw Error("unsupported layout");
+    if (i < 3 ? g.id !== DOCK_AREAS[i] || g.place !== DOCK_AREAS[i] : !["float", "window", STRIP_ID].includes(g.place)) throw Error("unsupported layout");
     return {
       id: g.id,
       place: g.place,
@@ -520,6 +555,8 @@ function dockRestore(value) {
   maximized = v.maximized;
   dockBottom = v.bottom;
   dockSidebarWidth = v.sidebar_width ?? 270; // layouts saved before D175 have none
+  dockStrip.shown = !!v.strip?.shown; // layouts saved before D188 have no strip
+  dockStrip.groups = (v.strip?.groups || []).map((g) => ({ id: g.id, name: g.name, color: g.color, collapsed: g.collapsed, views: [...g.views] }));
   serial = 0;
   $("split").value = String(v.split);
   document.documentElement.style.setProperty("--split", v.split + "%");
@@ -678,6 +715,8 @@ function dockReset() {
   windowHints.clear();
   windowsReleaseAll();
   groups.splice(DOCK_AREAS.length);
+  dockStrip.shown = false;
+  dockStrip.groups = [];
   groups.forEach((g) => {
     g.tabs = [];
     g.active = null;
@@ -1014,7 +1053,13 @@ function dockHead(g, t) {
   grip.classList.add("dock-grip");
   dockDragSource(grip, t.id, g.id);
   tabs.append(grip);
-  for (const v of dockVisible(g)) {
+  if (g.place === STRIP_ID) {
+    // D188: the strip itself lists the tabs; the view's head keeps its title and tools.
+    const title = node("span", dockTitle(t));
+    title.className = "dock-strip-title";
+    tabs.append(title);
+  }
+  for (const v of g.place === STRIP_ID ? [] : dockVisible(g)) {
     const b = button(dockTitle(v), () => dockActivate(g.id, v.id));
     b.dataset.view = v.id;
     b.className = "dock-tab";
@@ -1037,8 +1082,8 @@ function dockHead(g, t) {
   ];
   if (g.place !== "window" && windowsCanOpen(t)) tools.push(["detach", "⧉", ww("detach"), () => windowsDetach(t)]);
   if (g.id === "left" || g.id === "right") tools.push(["move", "⇆", tr("move"), () => dockMove(t.id, g.id === "left" ? "right" : "left")]);
+  if (g.place !== STRIP_ID) tools.push(["max", "⛶", tr("max"), () => dockToggleMax(g)]);
   tools.push(
-    ["max", "⛶", tr("max"), () => dockToggleMax(g)],
     ["menu", "▾", dw("placement"), (e) => dockMenuOpen(g.id, t.id, e.currentTarget)],
     ["close", "✕", tr("close"), () => dockClose(g, t)],
   );
@@ -1052,6 +1097,7 @@ function dockHead(g, t) {
 }
 function dockSection(g) {
   if (DOCK_AREAS.includes(g.place)) return $(g.place);
+  if (g.place === STRIP_ID) return $("strip-page");
   if (g.place === "window") {
     const state = windowsState(g);
     if (state === "open") return windowsSection(g);
@@ -1106,7 +1152,7 @@ function dockRender() {
     section.dataset.group = g.id;
     if (DOCK_AREAS.includes(g.place)) dockNativeDropTarget(section, g.id);
     const t = dockVisible(g).find((v) => v.id === g.active);
-    const hidden = !t || (DOCK_AREAS.includes(g.place) && maximized !== null && maximized !== g.id);
+    const hidden = !t || (DOCK_AREAS.includes(g.place) && maximized !== null && maximized !== g.id) || (g.place === STRIP_ID && !dockStrip.shown);
     section.hidden = hidden;
     section.classList.toggle("maximized", maximized === g.id);
     if (hidden) {
@@ -1123,6 +1169,13 @@ function dockRender() {
       frame.remove();
       dockFrames.delete(id);
     }
+  const stripPage = $("strip-page");
+  if (stripPage && !dockGroup(STRIP_ID)) {
+    stripPage.hidden = true;
+    dockClearSection(stripPage);
+  }
+  $("docks").classList.toggle("strip-covered", dockStrip.shown);
+  dockStripRender();
   const docks = $("docks"),
     shownArea = (id) => !$(id).hidden;
   docks.classList.toggle("single", !(shownArea("left") && shownArea("right")));
@@ -1299,6 +1352,7 @@ function dockMenuOpen(gid, id, anchor, how = {}) {
     if (o !== g && other && windowsState(o) !== "opening")
       item("tab", dw("tabWith") + " " + dockTitle(other) + " · " + dockPlaceName(o), { group: o.id });
   }
+  item(STRIP_ID, "⤒ " + dw("stripMove"), {}, g.place === STRIP_ID);
   item("side", dw("side"));
   if (DOCK_AREAS.includes(g.id) && t.anchor !== g.id) item("anchor", dw("setDefault"));
   item("max", "⛶ " + tr("max"), {}, g.place === "window" && windowsState(g) !== "open");
@@ -1319,6 +1373,7 @@ function dockMenuOpen(gid, id, anchor, how = {}) {
   closeMany("closeOthers", others);
   closeMany("closeRight", right);
   closeMany("closeAll", dockVisible(g));
+  if (g.place === STRIP_ID) dockStripMenuItems(menu, t);
   if (how.tab) menu.dataset.menuTab = "1";
   doc.body.append(menu);
   const r = anchor.getBoundingClientRect(),
@@ -1468,6 +1523,16 @@ function dockZoneAt(d, sx, sy, ev) {
     const hit = host.doc
       .elementsFromPoint(cx, cy)
       .find((e) => !(d.frame && d.frame.contains(e)) && !e.closest(".dock-overlay, .dock-menu"));
+    const strip = host.doc === document ? hit?.closest("#strip") : null;
+    if (strip)
+      return {
+        type: "strip",
+        before: hit.closest("[data-view]")?.dataset.view ?? null,
+        tgroup: hit.closest("[data-tgroup]")?.dataset.tgroup ?? null,
+        label: "zoneStrip",
+        doc: document,
+        rect: strip.getBoundingClientRect(),
+      };
     const head = hit?.closest(".dock-head");
     if (head && dockGroup(head.dataset.group) && windowsState(dockGroup(head.dataset.group)) !== "opening")
       return {
@@ -1556,6 +1621,7 @@ function dockDrop(d, zone, ev) {
     if (!dockMove(t.id, zone.group, zone.before)) render();
     return;
   }
+  if (zone.type === "strip") return dockStripDrop(t, zone) || render();
   if (zone.type === "area") return dockPlace(t.id, zone.area) || render();
   if (zone.type === "default") return dockPlace(t.id, "default") || render();
   if (zone.type === "float") {
@@ -1580,6 +1646,341 @@ function dockDrop(d, zone, ev) {
     return windowsOpenView(t, { x: zone.x, y: zone.y }) || render();
   }
   render();
+}
+// ---------------------------------------------------------------- tab strip (USER D188)
+// A strip of tabs at the top of the main area, like Chrome's: its first tab is the docked
+// workspace (the areas, as before); the others are views shown full-size. Tab groups have a
+// name, a colour and collapse; their tabs stay side by side. A view moves between the strip,
+// the areas and the windows by drag, by its menu or by "⇲" (back to its area).
+function dockStripFollow(g) {
+  if (!g) return;
+  if (g.place === STRIP_ID) dockStrip.shown = true;
+  else if (DOCK_AREAS.includes(g.place)) dockStrip.shown = false;
+}
+function dockStripGroupOf(id) {
+  return dockStrip.groups.find((g) => g.views.includes(id)) || null;
+}
+function dockStripNormalize() {
+  const g = dockGroup(STRIP_ID);
+  if (!g) {
+    dockStrip.shown = false;
+    dockStrip.groups = [];
+    return;
+  }
+  const ids = new Set(g.tabs.map((t) => t.id)),
+    seen = new Set();
+  dockStrip.groups = dockStrip.groups
+    .map((tg) => ({ ...tg, views: tg.views.filter((id) => ids.has(id) && !seen.has(id) && seen.add(id)) }))
+    .filter((tg) => tg.views.length)
+    .slice(0, 16);
+  // The tabs of a group side by side, where its first tab is.
+  const of = new Map();
+  for (const tg of dockStrip.groups) for (const id of tg.views) of.set(id, tg);
+  const out = [],
+    done = new Set();
+  for (const t of g.tabs) {
+    if (done.has(t.id)) continue;
+    const tg = of.get(t.id);
+    for (const u of tg ? g.tabs.filter((u) => of.get(u.id) === tg) : [t]) {
+      out.push(u);
+      done.add(u.id);
+    }
+  }
+  g.tabs = out;
+  for (const tg of dockStrip.groups) tg.views = g.tabs.filter((t) => of.get(t.id) === tg).map((t) => t.id);
+  if (dockStrip.shown && !dockVisible(g).some((t) => t.id === g.active)) dockStrip.shown = false;
+}
+function dockStripPlace(id, before = null) {
+  const t = dockTabs().find((v) => v.id === id),
+    from = t && dockGroupOf(id);
+  if (!t || t.visible === false || t.detached || (from.place === "window" && windowsState(from) === "opening")) return false;
+  if (!dockGroup(STRIP_ID)) groups.push({ id: STRIP_ID, place: STRIP_ID, tabs: [], active: null, geometry: null });
+  if (from.id === STRIP_ID && before === null && from.tabs.at(-1) === t) {
+    dockActivate(STRIP_ID, id);
+    return true;
+  }
+  if (dockMove(id, STRIP_ID, before)) return true;
+  dockNormalize();
+  render();
+  return false;
+}
+function dockStripShow(id) {
+  const g = dockGroup(STRIP_ID);
+  if (id && g?.tabs.some((t) => t.id === id)) return dockActivate(STRIP_ID, id);
+  dockStrip.shown = false;
+  dockFocus = null;
+  dockNormalize();
+  render();
+  dockChanged();
+}
+// A drop on the strip: before a tab, at the end, or on a group's chip (to the end of that group).
+// Inside a group's run of tabs the view joins that group, Chrome-like; elsewhere it leaves its group.
+function dockStripDrop(t, zone) {
+  const strip = dockGroup(STRIP_ID),
+    target = zone.tgroup ? dockStrip.groups.find((g) => g.id === zone.tgroup) : null;
+  let before = zone.before;
+  if (target && strip) {
+    const i = strip.tabs.findIndex((v) => v.id === target.views.at(-1));
+    before = strip.tabs[i + 1]?.id ?? null;
+    if (before === t.id) before = strip.tabs[i + 2]?.id ?? null;
+  }
+  if (before === t.id) return false;
+  for (const g of dockStrip.groups) g.views = g.views.filter((id) => id !== t.id);
+  if (!dockStripPlace(t.id, before)) return false;
+  const s = dockGroup(STRIP_ID),
+    i = s.tabs.findIndex((v) => v.id === t.id),
+    prev = s.tabs[i - 1] && dockStripGroupOf(s.tabs[i - 1].id),
+    next = s.tabs[i + 1] && dockStripGroupOf(s.tabs[i + 1].id);
+  const join = target || (prev && prev === next ? prev : null);
+  if (join) {
+    join.views.push(t.id);
+    dockNormalize();
+    render();
+    dockChanged();
+  }
+  return true;
+}
+function dockStripNewGroup(id) {
+  if (dockStrip.groups.length >= 16 || !dockGroup(STRIP_ID)?.tabs.some((t) => t.id === id)) return null;
+  for (const g of dockStrip.groups) g.views = g.views.filter((v) => v !== id);
+  let gid,
+    n = 0;
+  do gid = "tg-" + ++n;
+  while (dockStrip.groups.some((g) => g.id === gid));
+  const used = new Set(dockStrip.groups.map((g) => g.color));
+  dockStrip.groups.push({ id: gid, name: "", color: STRIP_COLORS.find((c) => c !== "grey" && !used.has(c)) || "blue", collapsed: false, views: [id] });
+  dockNormalize();
+  render();
+  dockChanged();
+  return gid;
+}
+function dockStripJoin(id, gid) {
+  const tg = dockStrip.groups.find((g) => g.id === gid),
+    strip = dockGroup(STRIP_ID),
+    t = strip?.tabs.find((v) => v.id === id);
+  if (!tg || !t) return;
+  for (const g of dockStrip.groups) g.views = g.views.filter((v) => v !== id);
+  strip.tabs = strip.tabs.filter((v) => v !== t);
+  const last = Math.max(-1, ...tg.views.map((v) => strip.tabs.findIndex((x) => x.id === v)));
+  strip.tabs.splice(last + 1, 0, t);
+  tg.views.push(id);
+  dockNormalize();
+  render();
+  dockChanged();
+}
+function dockStripLeave(id) {
+  const tg = dockStripGroupOf(id);
+  if (!tg) return;
+  tg.views = tg.views.filter((v) => v !== id); // the group's other tabs close up around it
+  dockNormalize();
+  render();
+  dockChanged();
+}
+function dockStripSetGroup(gid, changes) {
+  const tg = dockStrip.groups.find((g) => g.id === gid),
+    strip = dockGroup(STRIP_ID);
+  if (!tg) return;
+  Object.assign(tg, changes);
+  // Collapsing the group of the shown tab shows a tab outside it, or the workspace (as Chrome).
+  if (changes.collapsed && dockStrip.shown && tg.views.includes(strip.active)) {
+    const other = dockVisible(strip).find((t) => !tg.views.includes(t.id));
+    if (other) strip.active = other.id;
+    else dockStrip.shown = false;
+  }
+  dockNormalize();
+  render();
+  dockChanged();
+}
+function dockStripUngroup(gid) {
+  dockStrip.groups = dockStrip.groups.filter((g) => g.id !== gid);
+  dockNormalize();
+  render();
+  dockChanged();
+}
+function dockStripCloseGroup(gid) {
+  const tg = dockStrip.groups.find((g) => g.id === gid);
+  for (const id of [...(tg?.views || [])]) {
+    const t = dockTabs().find((v) => v.id === id);
+    if (t) dockClose(dockGroupOf(id), t);
+  }
+}
+const dockStripGroupLabel = (tg) => tg.name || dw("c_" + tg.color);
+function dockStripMenuItems(menu, t) {
+  const add = (label, fn, key) => {
+    const b = button(label, () => {
+      dockMenuClose();
+      fn();
+    });
+    b.setAttribute("role", "menuitem");
+    b.dataset.place = key;
+    menu.append(b);
+  };
+  const own = dockStripGroupOf(t.id);
+  if (dockStrip.groups.length < 16) add("＋ " + dw("newGroup"), () => dockStripNewGroup(t.id), "strip-new-group");
+  for (const tg of dockStrip.groups) if (tg !== own) add(dw("toGroup") + ": " + dockStripGroupLabel(tg), () => dockStripJoin(t.id, tg.id), "strip-join:" + tg.id);
+  if (own) add(dw("leaveGroup"), () => dockStripLeave(t.id), "strip-leave");
+}
+function dockStripGroupMenu(tg, anchor) {
+  dockMenuClose();
+  const doc = anchor.ownerDocument,
+    menu = node("div");
+  menu.className = "dock-menu strip-group-menu";
+  menu.setAttribute("role", "dialog");
+  menu.setAttribute("aria-label", dw("groupMenu") + ": " + dockStripGroupLabel(tg));
+  const name = node("input");
+  name.type = "text";
+  name.maxLength = 40;
+  name.value = tg.name;
+  name.placeholder = dw("groupName");
+  name.setAttribute("aria-label", dw("groupName"));
+  name.dataset.stripName = tg.id;
+  const apply = () => {
+    const v = name.value.replace(/[\x00-\x1f\x7f]/g, "").trim().slice(0, 40);
+    if (v !== tg.name) dockStripSetGroup(tg.id, { name: v });
+  };
+  name.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      apply();
+      dockMenuClose();
+      dockStripFocusChip(tg.id);
+    }
+  });
+  name.addEventListener("change", apply);
+  const colors = node("div");
+  colors.className = "strip-colors";
+  colors.setAttribute("role", "group");
+  colors.setAttribute("aria-label", dw("groupColor"));
+  for (const c of STRIP_COLORS) {
+    const b = button("", () => {
+      apply();
+      dockStripSetGroup(tg.id, { color: c });
+      dockMenuClose();
+      dockStripFocusChip(tg.id);
+    });
+    b.className = "strip-color tg-" + c;
+    b.title = dw("c_" + c);
+    b.setAttribute("aria-label", dw("c_" + c));
+    b.setAttribute("aria-pressed", String(c === tg.color));
+    b.dataset.stripColor = c;
+    colors.append(b);
+  }
+  const ungroup = button(dw("ungroup"), () => {
+    dockMenuClose();
+    dockStripUngroup(tg.id);
+  });
+  ungroup.dataset.place = "strip-ungroup";
+  const close = button("✕ " + dw("closeGroup"), () => {
+    dockMenuClose();
+    dockStripCloseGroup(tg.id);
+  });
+  close.dataset.place = "strip-close-group";
+  menu.append(name, colors, ungroup, close);
+  doc.body.append(menu);
+  const r = anchor.getBoundingClientRect();
+  menu.style.left = Math.round(dockClamp(r.left, 4, Math.max(4, doc.defaultView.innerWidth - menu.offsetWidth - 4))) + "px";
+  menu.style.top = Math.round(r.bottom + 4) + "px";
+  const outside = (e) => {
+    if (!menu.contains(e.target) && e.target !== anchor) {
+      apply();
+      dockMenuClose();
+    }
+  };
+  menu.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      dockMenuClose();
+      dockStripFocusChip(tg.id);
+    }
+  });
+  doc.addEventListener("pointerdown", outside, true);
+  dockMenuState = { menu, view: null, off: () => doc.removeEventListener("pointerdown", outside, true) };
+  name.focus();
+  name.select();
+}
+function dockStripFocusChip(gid) {
+  requestAnimationFrame(() => document.querySelector('#strip [data-tgroup="' + CSS.escape(gid) + '"].strip-chip')?.focus());
+}
+function dockStripRender() {
+  const bar = $("strip");
+  if (!bar) return;
+  const g = dockGroup(STRIP_ID),
+    current = dockStrip.shown ? g?.active : null;
+  const items = [];
+  const home = button("", () => dockStripShow(null));
+  home.className = "strip-tab strip-home";
+  home.setAttribute("role", "tab");
+  home.setAttribute("aria-selected", String(!current));
+  home.dataset.strip = "workspace";
+  home.append(node("span", "⌂"), node("span", dw("stripWorkspace")));
+  items.push(home);
+  let last = null;
+  for (const v of g ? dockVisible(g) : []) {
+    const tg = dockStripGroupOf(v.id);
+    if (tg && tg !== last) {
+      const chip = button(dockStripGroupLabel(tg), () => dockStripSetGroup(tg.id, { collapsed: !tg.collapsed }));
+      chip.className = "strip-chip tg-" + tg.color + (tg.name ? "" : " unnamed");
+      chip.dataset.tgroup = tg.id;
+      chip.dataset.view = tg.views[0];
+      chip.title = dw("collapseGroup") + " · " + dw("groupMenu");
+      chip.setAttribute("aria-expanded", String(!tg.collapsed));
+      chip.addEventListener("contextmenu", (e) => {
+        e.preventDefault();
+        dockStripGroupMenu(tg, chip);
+      });
+      chip.addEventListener("keydown", (e) => {
+        if (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")) {
+          e.preventDefault();
+          dockStripGroupMenu(tg, chip);
+        }
+      });
+      items.push(chip);
+    }
+    last = tg;
+    if (tg?.collapsed) continue;
+    const item = node("div");
+    item.className = "strip-item" + (tg ? " grouped tg-" + tg.color : "") + (v.id === current ? " current" : "");
+    item.dataset.view = v.id;
+    if (tg) item.dataset.tgroup = tg.id;
+    const tab = button(dockTitle(v), () => dockStripShow(v.id));
+    tab.className = "strip-tab";
+    tab.dataset.view = v.id;
+    tab.setAttribute("role", "tab");
+    tab.setAttribute("aria-selected", String(v.id === current));
+    tab.title = dockTitle(v);
+    dockDragSource(tab, v.id, STRIP_ID);
+    tab.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+      dockMenuOpen(STRIP_ID, v.id, tab, { tab: true });
+    });
+    tab.addEventListener("auxclick", (e) => {
+      if (e.button === 1) dockClose(g, v);
+    });
+    const x = button("✕", () => dockClose(g, v));
+    x.className = "strip-x";
+    x.title = dw("closeTab");
+    x.setAttribute("aria-label", dw("closeTab") + " · " + dockTitle(v));
+    x.dataset.stripClose = v.id;
+    item.append(tab, x);
+    items.push(item);
+  }
+  if (!g) {
+    const hint = node("span", dw("stripHint"));
+    hint.className = "strip-hint";
+    items.push(hint);
+  }
+  bar.setAttribute("aria-label", dw("stripLabel"));
+  bar.replaceChildren(...items);
+}
+// Ctrl+PageUp / Ctrl+PageDown: the previous or next page of the strip (the workspace first).
+function dockStripCycle(dir) {
+  const g = dockGroup(STRIP_ID);
+  if (!g) return false;
+  const pages = [null, ...dockVisible(g).filter((t) => !dockStripGroupOf(t.id)?.collapsed).map((t) => t.id)],
+    at = pages.indexOf(dockStrip.shown ? g.active : null);
+  dockStripShow(pages[(at + dir + pages.length) % pages.length]);
+  return true;
 }
 // ---------------------------------------------------------------- boot
 function dockNativeDropTarget(section, gid) {
@@ -1633,6 +2034,12 @@ function dockSetSplit(value) {
   $("split-resize")?.setAttribute("aria-valuenow", String(v));
 }
 function dockBoot() {
+  document.addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.key === "PageUp" || e.key === "PageDown") && dockStripCycle(e.key === "PageUp" ? -1 : 1)) {
+      e.preventDefault();
+      requestAnimationFrame(() => document.querySelector('#strip [aria-selected="true"]')?.focus());
+    }
+  });
   document.documentElement.style.setProperty("--bottom", dockBottom + "%");
   document.documentElement.style.setProperty("--sidebar", dockSidebarWidth + "px");
   dockSeparator($("sidebar-resize"), {

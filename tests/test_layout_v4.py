@@ -1,4 +1,5 @@
 import copy
+import json
 import tempfile
 import unittest
 
@@ -34,6 +35,10 @@ def example():
     }
 
 
+def json_dump(value):
+    return json.dumps(value, ensure_ascii=False)[-400:]
+
+
 class LayoutV4(unittest.TestCase):
     def test_valid_placements_and_legacy_versions(self):
         value = example()
@@ -62,6 +67,55 @@ class LayoutV4(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate(legacy)
         self.assertNotIn('sidebar_width', migrate(default_layout()))
+
+    def test_tab_strip_and_tab_groups(self):
+        """USER D188: one tab strip at the top with tab groups; old layouts have none."""
+        def with_strip(shown=True, tab_groups=None, active='course-2'):
+            value = example()
+            value['views'].append(view('chat-1', 'chat', None))
+            value['groups'][4]['tabs'] = ['doc-1']
+            value['groups'].append({'id': 'strip', 'place': 'strip', 'tabs': ['course-2', 'chat-1'], 'active': active, 'geometry': None})
+            value['strip'] = {'shown': shown, 'groups': [{'id': 'tg-1', 'name': 'Εξετάσεις', 'color': 'blue', 'collapsed': False, 'views': ['course-2', 'chat-1']}]
+                              if tab_groups is None else tab_groups}
+            if shown:
+                value['active_view'] = active
+            return value
+        self.assertIsNotNone(validate(with_strip()))
+        self.assertIsNotNone(validate(with_strip(shown=False)))
+        self.assertIsNotNone(validate(with_strip(tab_groups=[])))
+        unnamed = with_strip(tab_groups=[{'id': 'tg-1', 'name': '', 'color': 'grey', 'collapsed': True, 'views': ['chat-1']}])
+        self.assertIsNotNone(validate(unnamed))
+        # The workspace keeps its maximized area under a shown strip tab.
+        kept = with_strip()
+        kept['maximized'] = 'bottom'
+        self.assertIsNotNone(validate(kept))
+        no_strip = example()
+        self.assertNotIn('strip', validate(no_strip))
+        bad = []
+        v = with_strip(); v['strip']['groups'][0]['color'] = 'black'; bad.append(v)
+        v = with_strip(); v['strip']['groups'][0]['views'] = ['home-1']; bad.append(v)  # not a strip tab
+        v = with_strip(); v['strip']['groups'][0]['views'] = []; bad.append(v)
+        v = with_strip(); v['strip']['groups'].append(dict(v['strip']['groups'][0], id='tg-2')); bad.append(v)  # a view in two groups
+        v = with_strip(); v['strip']['groups'][0]['name'] = 'x' * 41; bad.append(v)
+        v = with_strip(); v['strip']['groups'][0]['name'] = 'a\nb'; bad.append(v)
+        v = with_strip(); v['strip']['groups'][0]['collapsed'] = 0; bad.append(v)
+        v = with_strip(); v['strip']['shown'] = 1; bad.append(v)
+        v = with_strip(); v['strip']['extra'] = 1; bad.append(v)
+        v = with_strip(); v['active_view'] = 'home-1'; bad.append(v)  # a shown strip tab has the focus
+        v = with_strip(); v['maximized'] = 'strip'; bad.append(v)
+        v = with_strip(); v['groups'][5]['geometry'] = {'x': 0, 'y': 0, 'width': 400, 'height': 300}; bad.append(v)
+        v = with_strip(); v['groups'][5]['id'] = 'strip-2'; bad.append(v)
+        v = with_strip(); v['groups'].append(dict(v['groups'][5], tabs=['plan-1'], active='plan-1')); v['groups'][2]['tabs'] = []; v['groups'][2]['active'] = None; bad.append(v)  # two strips
+        v = with_strip(); v['groups'][5]['tabs'] = []; v['groups'][5]['active'] = None; v['groups'][4]['tabs'] = ['doc-1', 'course-2', 'chat-1']; v['strip']['groups'] = []; v['strip']['shown'] = False; bad.append(v)  # empty strip saved
+        v = example(); v['strip'] = {'shown': False, 'groups': []}; bad.append(v)  # a strip field without a strip
+        v = with_strip(); v['strip']['groups'] = [dict(v['strip']['groups'][0], id='tg-%d' % i, views=['chat-1' if i == 0 else 'course-2']) for i in range(2)] * 9; bad.append(v)
+        for value in bad:
+            with self.assertRaises(ValueError, msg=json_dump(value)):
+                validate(value)
+        legacy = default_layout()
+        legacy['strip'] = {'shown': False, 'groups': []}
+        with self.assertRaises(ValueError):
+            validate(legacy)
 
     def test_migration_from_v2_and_v3(self):
         legacy = default_layout()

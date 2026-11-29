@@ -53,7 +53,7 @@ const actions = {
   },
   move() { const t = anyTab(); context.__a = [t.id, rnd() < 0.5 ? int(0, run('groups.length') - 1) : anyGroup().id, rnd() < 0.3 ? anyTab().id : null]; run('dockMove(...__a)'); },
   place() {
-    const t = anyTab(), where = pick(['left', 'right', 'bottom', 'default', 'side', 'anchor', 'tab', 'float', 'float', 'max', 'close']);
+    const t = anyTab(), where = pick(['left', 'right', 'bottom', 'default', 'side', 'anchor', 'tab', 'float', 'float', 'max', 'close', 'strip', 'strip']);
     const W = context.innerWidth, H = context.innerHeight;
     const opts = where === 'float' ? { x: int(-3 * W, 3 * W), y: int(-3 * H, 3 * H), width: int(1, 2 * W), height: int(1, 2 * H) }
       : where === 'tab' ? { group: anyGroup().id, before: rnd() < 0.5 ? anyTab().id : null } : {};
@@ -64,6 +64,33 @@ const actions = {
   max() { context.__g = anyGroup(); run('dockToggleMax(__g)'); },
   activate() { context.__a = [anyGroup().id, rnd() < 0.8 ? anyTab().id : 'nope']; run('dockActivate(...__a)'); },
   reset() { run('dockResetPositions()'); },
+  // USER D188: the tab strip at the top and its tab groups.
+  strip() { const t = anyTab(); context.__a = [t.id, rnd() < 0.4 ? anyTab().id : null]; run('dockStripPlace(...__a)'); },
+  stripDrop() {
+    const strip = run("dockGroup('strip')"), t = anyTab();
+    const groups = run('dockStrip.groups');
+    context.__a = [t, { before: strip && rnd() < 0.6 ? pick(strip.tabs).id : null, tgroup: groups.length && rnd() < 0.3 ? pick(groups).id : null }];
+    run('dockStripDrop(...__a)');
+  },
+  stripShow() { const strip = run("dockGroup('strip')"); context.__a = [strip && rnd() < 0.7 ? pick(strip.tabs).id : null]; run('dockStripShow(...__a)'); },
+  tabGroup() {
+    const strip = run("dockGroup('strip')"), groups = run('dockStrip.groups');
+    if (!strip) return;
+    const t = pick(strip.tabs), g = groups.length ? pick(groups) : null;
+    const op = pick(['new', 'new', 'join', 'leave', 'collapse', 'name', 'color', 'ungroup', 'closeGroup']);
+    context.__a = [t.id, g?.id, op, pick(['', 'Εξετάσεις', 'Lab 2', 'x'.repeat(40)]), pick(['grey', 'blue', 'red', 'orange'])];
+    run(`(([id, gid, op, name, color]) => {
+      if (op === 'new') dockStripNewGroup(id);
+      else if (!gid) return;
+      else if (op === 'join') dockStripJoin(id, gid);
+      else if (op === 'leave') dockStripLeave(id);
+      else if (op === 'collapse') dockStripSetGroup(gid, { collapsed: !dockStrip.groups.find(g => g.id === gid).collapsed });
+      else if (op === 'name') dockStripSetGroup(gid, { name });
+      else if (op === 'color') dockStripSetGroup(gid, { color });
+      else if (op === 'ungroup') dockStripUngroup(gid);
+      else dockStripCloseGroup(gid);
+    })(__a)`);
+  },
   fields() {
     const t = anyTab();
     if (t.kind === 'course') { t.year = pick(['', '2026', '?']); t.period = pick(['', 'Ιούνιος']); }
