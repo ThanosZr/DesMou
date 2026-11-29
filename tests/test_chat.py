@@ -8,6 +8,7 @@ import http.client
 import json
 import random
 import sqlite3
+from contextlib import closing
 import tempfile
 import threading
 import unittest
@@ -207,7 +208,8 @@ class Store(unittest.TestCase):
         self.assertTrue(r['state']['me']['logged'])
         self.assertIn(r['state']['me']['author'], r['state']['profiles'])
         # Community and private data are apart: the log has no preferences, chat.json no messages.
-        rows = sqlite3.connect(self.root / 'community' / 'chat.sqlite3').execute('SELECT raw FROM events').fetchall()
+        with closing(sqlite3.connect(self.root / 'community' / 'chat.sqlite3')) as db:  # closed: Windows locks open files
+            rows = db.execute('SELECT raw FROM events').fetchall()
         self.assertTrue(all(isinstance(r[0], bytes) and b'collapsed' not in r[0] and b'follow' not in r[0] for r in rows))
         self.assertNotIn('Γεια', (self.root / 'private' / 'chat.json').read_text())
 
