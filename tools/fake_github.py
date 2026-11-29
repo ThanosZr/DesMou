@@ -7,12 +7,16 @@ ids are real (SHA-1 of ``blob <n>\\0`` + bytes); a pull request's files are the 
 its head and the base it started from; the author cannot approve their own pull request; a merge
 needs the head SHA it was asked for and the ruleset of ``desmou.workflow.sandbox`` (approvals from
 people with write access at the head, a code owner among them, no open request for changes); the
-device flow answers ``authorization_pending`` until the test approves the code.
+device flow answers ``authorization_pending`` until the test approves the code. Imported rulesets
+are kept and read back (list, detail, rules in force on a branch name); the merge rule they
+describe is ``Repo.required`` / ``Repo.code_owners``, which a test sets. A pull request reports
+``mergeable_state`` ``blocked`` or ``clean`` from that rule.
 Tree and commit ids are opaque SHA-1s of a canonical form (not git's object format).
 """
 import base64
 import hashlib
 import json
+import fnmatch
 import secrets
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -29,6 +33,7 @@ class Repo:
         self.permissions = {owner_login.lower(): 'admin'}
         self.blobs, self.trees, self.commits, self.refs = {}, {}, {}, {}
         self.pulls, self.reviews, self.code_owners, self.required = [], {}, set(), 3
+        self.owner_login, self.owner_type, self.rulesets = full_name.split('/')[0], 'Organization', []
         tree = self.put_tree({})
         self.refs['main'] = self.put_commit(tree, [], 'init', owner_login)
 
@@ -75,6 +80,14 @@ class FakeGitHub:
     def add_repo(self, full_name, owner_login):
         self.repos[full_name.lower()] = Repo(full_name, owner_login)
         return self.repos[full_name.lower()]
+
+    def import_ruleset(self, full_name, ruleset):
+        """The owner's "Import a ruleset" (step 5): stored as GitHub lists it, with an id."""
+        r = self.repos[full_name.lower()]
+        value = json.loads(json.dumps(ruleset))
+        value.update({'id': 100 + len(r.rulesets), 'source_type': 'Repository', 'source': r.full_name})
+        r.rulesets.append(value)
+        return value
 
     def put_file(self, full_name, path, data, login):
         """Commit one file straight to the default branch (the owner's set-up, e.g. roles.json)."""
@@ -177,9 +190,23 @@ class FakeGitHub:
             return 404, {'message': 'Not Found'}
         rest = parts[3:]
         writer = login is not None and repo.write(login)
+        admin = repo.permissions.get((login or '').lower()) == 'admin'
         if not rest and method == 'GET':
-            return 200, {'full_name': repo.full_name, 'default_branch': repo.default_branch, 'private': False,
-                         'permissions': {'push': writer, 'admin': repo.permissions.get((login or '').lower()) == 'admin'}}
+            return 200, {'full_name': repo.full_name, 'default_branch': repo.default_branch, 'private': False, 'visibility': 'public',
+                         'owner': {'login': repo.owner_login, 'type': repo.owner_type},
+                         'permissions': {'push': writer, 'admin': admin}}
+        if rest == ['rulesets'] and method == 'GET':
+            return 200, [{k: r[k] for k in ('id', 'name', 'target', 'source_type', 'source', 'enforcement')} for r in repo.rulesets]
+        if rest[:1] == ['rulesets'] and len(rest) == 2 and method == 'GET':
+            r = next((x for x in repo.rulesets if str(x['id']) == rest[1]), None)
+            if r is None:
+                return 404, {'message': 'Not Found'}
+            value = dict(r, current_user_can_bypass='always' if admin else 'never')
+            if not admin:
+                value.pop('bypass_actors', None)  # GitHub shows the bypass list to those who may edit the ruleset
+            return 200, value
+        if rest[:2] == ['rules', 'branches'] and len(rest) > 2 and method == 'GET':
+            return 200, self.branch_rules(repo, '/'.join(rest[2:]))
         if rest[:2] == ['git', 'ref'] and method == 'GET':
             branch = '/'.join(rest[3:])
             return (200, {'object': {'sha': repo.refs[branch]}}) if branch in repo.refs else (404, {'message': 'Not Found'})
@@ -269,11 +296,39 @@ class FakeGitHub:
             ref = query.get('ref', [repo.default_branch])[0]
             commit = repo.refs.get(ref, ref)
             c = repo.commits.get(commit)
-            sha = repo.trees[c['tree']].get('/'.join(rest[1:])) if c else None
+            name = '/'.join(rest[1:])
+            sha = repo.trees[c['tree']].get(name) if c else None
             if not sha:
+                inside = sorted(k for k in (repo.trees[c['tree']] if c else {}) if k.startswith(name + '/'))
+                if inside:  # a folder: GitHub lists it
+                    return 200, [{'name': k[len(name) + 1:].split('/')[0], 'path': k, 'type': 'file'} for k in inside]
                 return 404, {'message': 'Not Found'}
             return 200, {'encoding': 'base64', 'content': base64.b64encode(repo.blobs[sha]).decode(), 'sha': sha}
         return 404, {'message': 'Not Found'}
+
+    @staticmethod
+    def _matches(repo, pattern, branch):
+        if pattern == '~ALL':
+            return True
+        if pattern == '~DEFAULT_BRANCH':
+            return branch == repo.default_branch
+        return fnmatch.fnmatchcase('refs/heads/' + branch, pattern.replace('**', '*'))
+
+    def branch_rules(self, repo, branch):
+        """The rules of the active rulesets whose conditions name `branch` (it need not exist)."""
+        out = []
+        for r in repo.rulesets:
+            cond = r.get('conditions', {}).get('ref_name', {})
+            if r.get('enforcement') != 'active' or r.get('target') != 'branch':
+                continue
+            if any(self._matches(repo, p, branch) for p in cond.get('include', [])) and not any(
+                    self._matches(repo, p, branch) for p in cond.get('exclude', [])):
+                for rule in r.get('rules', []):
+                    item = {'type': rule['type'], 'ruleset_source_type': 'Repository', 'ruleset_source': repo.full_name, 'ruleset_id': r['id']}
+                    if 'parameters' in rule:
+                        item['parameters'] = rule['parameters']
+                    out.append(item)
+        return out
 
     def _issue(self, login):
         token, refresh = self.token_for(login), 'ghr_' + secrets.token_hex(30)
@@ -283,7 +338,10 @@ class FakeGitHub:
 
     def _pull(self, repo, p):
         head = repo.refs.get(p['head_ref']) if not p['merged'] else p['head_at_merge']
+        blocked = self.mergeable(repo, p) if p['state'] == 'open' else None
         return {'number': p['number'], 'state': p['state'], 'merged': p['merged'], 'merged_at': '2026-11-28T00:00:00Z' if p['merged'] else None,
+                'mergeable': None if p['state'] != 'open' else True,
+                'mergeable_state': 'unknown' if p['state'] != 'open' else ('blocked' if blocked else 'clean'),
                 'draft': False, 'user': {'login': p['author']}, 'title': p['title'],
                 'head': {'sha': head, 'ref': p['head_ref'], 'repo': {'full_name': repo.full_name}},
                 'base': {'sha': repo.refs[p['base_ref']], 'ref': p['base_ref']},
