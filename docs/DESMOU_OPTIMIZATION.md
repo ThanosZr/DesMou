@@ -242,3 +242,9 @@ Modules: `desmou.workflow.github.Client`, `desmou.api.workflow.WorkflowAPI.pulls
 - Change: the pass is polled every 0.5 s and the project folder walked (`folder_bytes`); stopped past +512 MiB.
 - Measured: the walk of a 400-file, 16-folder project 1.10 ms p50 / 1.42 ms p95 / 2.18 ms max (200 samples), i.e. ≈0.2 % of one core while a pass runs; a real looping document stopped at 510 MiB after 36 s (its log no longer read whole: last 512 KiB).
 - Invariants: only the compile's own files removed after such a stop (`clean`); the last good PDF kept; never more than 512 KiB of log or 1 MiB of a PDF/aux chunk in memory.
+
+## Checks per piece part 2 — OPT-045 Navigator answer time against the request length (29/11/2026, D162)
+- Module: `web/navigator.js` `navigatorAnswer` (page thread, synchronous).
+- Measured (Node 22, the synthetic context of `tests/test_navigator_js.js`, 15 courses): 20 000 random requests p50 0.21 ms, p95 11.8 ms, p99 132 ms, max 476 ms at 63 183 characters; repeated units grow linearly ("ab " 3 000 characters 31 ms, 12 000 74 ms, 48 000 299 ms, 192 000 1.17 s).
+- No change: the page bounds the input (Navigator box 500 characters, Ctrl+K 200), so a request costs at most about 5 ms. Status: measured, no optimization needed while the bounds stay.
+- Invariant: answering never runs an action (the action log stayed empty in all 20 000 requests).
