@@ -160,10 +160,15 @@ def _tabs(group, index, seen):
     return current
 
 
+SIDEBAR_WIDTH = (180, 560)  # USER D173 (D175): the course sidebar's width in CSS pixels, optional
+
+
 def _validate_v4(value):
-    fields(value, 'schema_version name views groups split bottom maximized active_view sidebar_visible')
+    names = 'schema_version name views groups split bottom maximized active_view sidebar_visible'
+    fields(value, names + (' sidebar_width' if type(value) is dict and 'sidebar_width' in value else ''))
     require(clean_text(value['name'], 100) and integer(value['split'], 25, 75) and integer(value['bottom'], 15, 70))
     require(type(value['sidebar_visible']) is bool)
+    require('sidebar_width' not in value or integer(value['sidebar_width'], *SIDEBAR_WIDTH))
     views = value['views']
     require(type(views) is list and 1 <= len(views) <= MAX_VIEWS)
     index = {}

@@ -62,6 +62,8 @@ const dockWords = {
     area_bottom: "bottom",
     inApp: "In-app window",
     bottomSize: "Bottom panel height",
+    sidebarSize: "Course sidebar width",
+    splitSize: "Width of the left and right panels",
     zoneTab: "As tab here",
     zoneDefault: "Default position",
     zoneFloat: "In-app window here",
@@ -125,6 +127,8 @@ const dockWords = {
     area_bottom: "κάτω",
     inApp: "Παράθυρο εντός εφαρμογής",
     bottomSize: "Ύψος κάτω πάνελ",
+    sidebarSize: "Πλάτος πλευρικής λίστας μαθημάτων",
+    splitSize: "Πλάτος αριστερού και δεξιού πάνελ",
     zoneTab: "Ως καρτέλα εδώ",
     zoneDefault: "Προεπιλεγμένη θέση",
     zoneFloat: "Παράθυρο εντός εφαρμογής εδώ",
@@ -152,6 +156,7 @@ let dockFocus = null,
   dockPresetBusy = false,
   dockTouched = false,
   dockBottom = 35,
+  dockSidebarWidth = 270, // USER D173 (D175): the course sidebar's width (px), dragged at its edge
   dockGroupSerial = 0,
   dockDrag = null,
   dockMenuState = null,
@@ -442,6 +447,7 @@ function dockSnapshot(name = "Current") {
     maximized,
     active_view: dockFocus,
     sidebar_visible: dockSidebar,
+    sidebar_width: dockSidebarWidth,
   };
 }
 // v2/v3 -> v4 (mirrors desmou.core.docking.migrate). v3 popup hints stay runtime hints.
@@ -513,10 +519,12 @@ function dockRestore(value) {
   dockSidebar = v.sidebar_visible;
   maximized = v.maximized;
   dockBottom = v.bottom;
+  dockSidebarWidth = v.sidebar_width ?? 270; // layouts saved before D175 have none
   serial = 0;
   $("split").value = String(v.split);
   document.documentElement.style.setProperty("--split", v.split + "%");
   document.documentElement.style.setProperty("--bottom", v.bottom + "%");
+  document.documentElement.style.setProperty("--sidebar", dockSidebarWidth + "px");
   dockNormalize();
   render();
 }
@@ -678,9 +686,11 @@ function dockReset() {
   maximized = null;
   serial = 0;
   dockBottom = 35;
+  dockSidebarWidth = 270;
   $("split").value = "50";
   document.documentElement.style.setProperty("--split", "50%");
   document.documentElement.style.setProperty("--bottom", "35%");
+  document.documentElement.style.setProperty("--sidebar", "270px");
   dockFocus = null;
   dockOpen("home");
 }
@@ -878,6 +888,16 @@ function dockToolbarUpdate() {
   if (resize) {
     resize.setAttribute("aria-label", dw("bottomSize"));
     resize.setAttribute("aria-valuenow", String(dockBottom));
+  }
+  const side = $("sidebar-resize");
+  if (side) {
+    side.setAttribute("aria-label", dw("sidebarSize"));
+    side.setAttribute("aria-valuenow", String(dockSidebarWidth));
+  }
+  const split = $("split-resize");
+  if (split) {
+    split.setAttribute("aria-label", dw("splitSize"));
+    split.setAttribute("aria-valuenow", $("split").value);
   }
   dockStatus();
 }
@@ -1109,6 +1129,8 @@ function dockRender() {
   docks.classList.toggle("no-bottom", !shownArea("bottom"));
   const resize = $("bottom-resize");
   if (resize) resize.hidden = !shownArea("bottom") || (!shownArea("left") && !shownArea("right"));
+  const splitResize = $("split-resize");
+  if (splitResize) splitResize.hidden = !(shownArea("left") && shownArea("right"));
   const empty = $("docks-empty");
   if (empty) {
     empty.hidden = DOCK_AREAS.some(shownArea) || [...dockFrames.values()].some((f) => !f.hidden);
@@ -1116,6 +1138,8 @@ function dockRender() {
   }
   const sidebar = document.querySelector("aside");
   sidebar.hidden = !dockSidebar;
+  const sideResize = $("sidebar-resize");
+  if (sideResize) sideResize.hidden = !dockSidebar;
   document.querySelector(".layout").classList.toggle("sidebar-hidden", !dockSidebar);
   windowsRenderTitles();
   dockToolbarUpdate();
@@ -1567,8 +1591,64 @@ function dockNativeDropTarget(section, gid) {
   };
   section.ondrop = (e) => nativeDrop(e, gid, e.target.closest?.("[data-view]")?.dataset.view ?? null);
 }
+// USER D173 (D175): a separator dragged with the mouse (pointer capture) or moved with the
+// arrow keys (Shift: larger steps; Home/End: the limits); the layout is saved when it ends.
+function dockSeparator(el, { get, set, from, keys }) {
+  if (!el) return;
+  el.addEventListener("keydown", (e) => {
+    const step = keys[e.key];
+    if (step === undefined) return;
+    e.preventDefault();
+    set(typeof step === "function" ? step() : get() + step * (e.shiftKey ? 4 : 1));
+    dockChanged();
+  });
+  el.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    el.setPointerCapture(e.pointerId);
+    el.classList.add("resizing");
+    const move = (ev) => set(from(ev));
+    const up = () => {
+      el.removeEventListener("pointermove", move);
+      el.removeEventListener("pointerup", up);
+      el.removeEventListener("pointercancel", up);
+      el.classList.remove("resizing");
+      dockChanged();
+    };
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerup", up);
+    el.addEventListener("pointercancel", up);
+  });
+}
+function dockSetSidebarWidth(value) {
+  dockSidebarWidth = Math.round(dockClamp(value, 180, Math.max(180, Math.min(560, innerWidth - 360))));
+  document.documentElement.style.setProperty("--sidebar", dockSidebarWidth + "px");
+  $("sidebar-resize")?.setAttribute("aria-valuenow", String(dockSidebarWidth));
+}
+function dockSetSplit(value) {
+  const v = Math.round(dockClamp(value, 25, 75));
+  $("split").value = String(v);
+  document.documentElement.style.setProperty("--split", v + "%");
+  $("split-resize")?.setAttribute("aria-valuenow", String(v));
+}
 function dockBoot() {
   document.documentElement.style.setProperty("--bottom", dockBottom + "%");
+  document.documentElement.style.setProperty("--sidebar", dockSidebarWidth + "px");
+  dockSeparator($("sidebar-resize"), {
+    get: () => dockSidebarWidth,
+    set: dockSetSidebarWidth,
+    from: (ev) => ev.clientX - document.querySelector(".layout").getBoundingClientRect().left,
+    keys: { ArrowLeft: -10, ArrowRight: 10, Home: () => 180, End: () => 560 },
+  });
+  dockSeparator($("split-resize"), {
+    get: () => Number($("split").value),
+    set: dockSetSplit,
+    from: (ev) => {
+      const r = $("docks").getBoundingClientRect();
+      return ((ev.clientX - r.left) / r.width) * 100;
+    },
+    keys: { ArrowLeft: -2, ArrowRight: 2, Home: () => 25, End: () => 75 },
+  });
   const resize = $("bottom-resize");
   if (resize) {
     const set = (value) => {

@@ -46,6 +46,23 @@ class LayoutV4(unittest.TestCase):
         maximized.update(maximized='float-1', active_view='course-1')
         self.assertIs(validate(maximized), maximized)
 
+    def test_sidebar_width_is_optional_and_bounded(self):
+        # USER D173 (D175): the course sidebar is dragged wider or narrower; old layouts have no width.
+        for width in (180, 270, 560):
+            value = example()
+            value['sidebar_width'] = width
+            self.assertIs(validate(value), value)
+        for width in (179, 561, 270.5, '270', True, None):
+            value = example()
+            value['sidebar_width'] = width
+            with self.assertRaises(ValueError, msg=repr(width)):
+                validate(value)
+        legacy = default_layout()
+        legacy['sidebar_width'] = 270  # only layout v4 has it
+        with self.assertRaises(ValueError):
+            validate(legacy)
+        self.assertNotIn('sidebar_width', migrate(default_layout()))
+
     def test_migration_from_v2_and_v3(self):
         legacy = default_layout()
         legacy['views'].append({'id': 'c', 'kind': 'course', 'ref': 'synthetic:course', 'visible': True,

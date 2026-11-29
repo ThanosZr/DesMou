@@ -248,3 +248,11 @@ Modules: `desmou.workflow.github.Client`, `desmou.api.workflow.WorkflowAPI.pulls
 - Measured (Node 22, the synthetic context of `tests/test_navigator_js.js`, 15 courses): 20 000 random requests p50 0.21 ms, p95 11.8 ms, p99 132 ms, max 476 ms at 63 183 characters; repeated units grow linearly ("ab " 3 000 characters 31 ms, 12 000 74 ms, 48 000 299 ms, 192 000 1.17 s).
 - No change: the page bounds the input (Navigator box 500 characters, Ctrl+K 200), so a request costs at most about 5 ms. Status: measured, no optimization needed while the bounds stay.
 - Invariant: answering never runs an action (the action log stayed empty in all 20 000 requests).
+
+## Navigator titles — OPT-046 title-first matching (29/11/2026, D174)
+- Module: `web/navigator.js` `navTitled` / `navAlign` / `navTitleIndex` (page thread, synchronous), before the existing `navCourses`.
+- Benchmark (reproducible: the contexts of `tests/test_navigator_js.js`; Node 22.23, Linux; 8 requests × 100 rounds after a warm-up, three runs; before = `4d9917a`, after = this change): real catalogue (300 courses, `fixtures/catalogue_courses.json`) p50 0.16–0.19 ms → 0.16–0.22 ms, p95 0.38–0.44 → 0.40–0.50 ms; 2 300 courses (2 000 synthetic + real) p50 0.52–0.57 → 0.39–0.44 ms, p95 2.2–2.6 → 3.0–4.7 ms (the request «ανάλυση συστημάτων 5» aligns against the 2 000 synthetic names that share those words), max 4.6 → 9.7–13.9 ms.
+- One-time cost per catalogue: the word-key index, 7–8 ms for 300 courses and 38–50 ms for 2 300, next to the existing course index (12–14 ms and 99–126 ms); the first content request on a fresh catalogue 16–21 → 22–34 ms (300) and 77–89 → 129–168 ms (2 300).
+- Invariants: answering never runs an action (the contract's action log stays empty); every title of the fixture in four forms gives that course (1200 checks); requests with no title are read exactly as before.
+- Status: measured, accepted (the request box bounds a request to 500 characters; the index is built once per catalogue). Possible later: build the word-key index on idle after the catalogue loads, if the first answer on a large catalogue matters.
+

@@ -17,6 +17,8 @@ MPLAS_COMMIT = '9bea57bf6ed1a4a4772afa76c979449bb9ca0575'
 MPLAS_TREE = 'b54c6cd21ef9eb394a46ce46821d03a51914fc48'
 FLOW_COMMIT = '5b4e3de233a2b0c30397832efd525bf411c1ca9d'
 ATLAS_COMMIT = '40ef600bbb699b793d2338d157d435c69bab8cbd'
+FLOW_BLOB = '8ede7d644b263ffa1576f9c9a467a01b42a2e2fe'
+ATLAS_BLOB = 'a57582d1f291cff324d151ca9b13d717aa38bf59'
 
 
 def require(condition, label):
@@ -62,7 +64,8 @@ def replay(tree, flow, atlas):
     print(json.dumps({'mplas_courses': len(mc), 'period_folders': len(mf), 'flow_rows': len(fc), 'atlas_exams': len(ae), 'exact_title_overlap': matched, 'catalogue_ids': len(cat.courses), 'unresolved_ids': sum(k.startswith('unresolved:') for k in cat.courses), 'conflict_counts': dict(Counter(x.kind for x in cat.conflicts))}, sort_keys=True))
 
 
-def main():
+def sources():
+    """The three pinned public sources (tree, flow text, atlas text), checked by SHA."""
     # Developer-only CI transport. A partial fetch avoids API rate limits and
     # does not check out or execute upstream files. No Git runtime dependency.
     with TemporaryDirectory() as directory:
@@ -80,9 +83,13 @@ def main():
                 mode, kind, blob = meta.decode('ascii').split()
                 entries.append({'path': path.decode('utf-8'), 'type': kind, 'sha': blob, 'mode': mode})
         tree = {'sha': sha, 'truncated': False, 'tree': entries}
-    flow = raw(FLOW, FLOW_COMMIT, 'src/data/catalog.ts', '8ede7d644b263ffa1576f9c9a467a01b42a2e2fe')
-    atlas = raw(ATLAS, ATLAS_COMMIT, 'data.csv', 'a57582d1f291cff324d151ca9b13d717aa38bf59')
-    replay(tree, flow, atlas)
+    flow = raw(FLOW, FLOW_COMMIT, 'src/data/catalog.ts', FLOW_BLOB)
+    atlas = raw(ATLAS, ATLAS_COMMIT, 'data.csv', ATLAS_BLOB)
+    return tree, flow, atlas
+
+
+def main():
+    replay(*sources())
 
 
 if __name__ == '__main__':

@@ -2,7 +2,7 @@
 import sqlite3
 from functools import partial
 from hashlib import sha256
-from desmou.api.pdf_preview import cached_pdf, describe_failure, render
+from desmou.api.pdf_preview import cached_pdf, describe_failure, render, renderer_missing
 from desmou.api.pdf_process import RenderCancelled, disconnected
 from desmou.api.pdf_requests import valid_id
 from desmou.core.docking import document_ref
@@ -81,6 +81,10 @@ def serve_pdf(handler, payload):
         return  # the browser closed the connection (cancelled or moved view): nothing to send
     except OSError as error:
         server.note_pdf_failure(describe_failure(error))
+        # USER D173 (D176): say what is missing, so the page can say what to install.
+        missing = renderer_missing()
+        if missing is not None:
+            return handler.reply(503, {'error': 'request rejected', 'renderer': missing})
         return handler.deny(503)
     except sqlite3.Error:
         return handler.deny(503)

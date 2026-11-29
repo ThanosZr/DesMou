@@ -74,6 +74,37 @@ def describe_failure(error):
     return {'category': 'other'}
 
 
+def renderer_missing(platform=None, version=None, find=None, library=None, asset=None):
+    """What must be installed before PDFs render on this computer, or None (USER D173, D176).
+
+    Reads package metadata and checks files only; it imports and runs nothing. Windows and
+    macOS: 'runtime' (wasmtime 51.0.0, `pip install ".[pdf]"`), 'asset' (the pinned
+    pdfium.wasm, `python -m tools.install_pdf_wasm`) or 'runtime_asset'. Linux: 'runtime'
+    (pypdfium2 and Pillow) or 'seccomp' (the system libseccomp). Elsewhere: 'platform'.
+    A render that fails with everything installed is the document's or the renderer's limit."""
+    import importlib.metadata
+    import importlib.util
+    platform = sys.platform if platform is None else platform
+    if platform in ('win32', 'darwin'):
+        def installed():
+            try:
+                return (version or importlib.metadata.version)('wasmtime') == '51.0.0'
+            except importlib.metadata.PackageNotFoundError:
+                return False
+        runtime = installed()
+        present = (asset or Path(__file__).with_name('pdfium.wasm')).is_file()
+        return None if runtime and present else 'asset' if runtime else 'runtime' if present else 'runtime_asset'
+    if platform == 'linux':
+        find = find or importlib.util.find_spec
+        if find('pypdfium2') is None or find('PIL') is None:
+            return 'runtime'
+        if library is None:
+            import ctypes.util
+            library = ctypes.util.find_library
+        return None if library('seccomp') else 'seccomp'
+    return 'platform'
+
+
 def diagnostics_enabled(value=None):
     return os.environ.get(DIAGNOSTICS) == '1' if value is None else bool(value)
 

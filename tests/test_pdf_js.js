@@ -49,6 +49,15 @@ const flush=()=>new Promise(resolve=>setImmediate(resolve));
     const broken=viewportImage(pd);let tries=0;broken.decode=()=>{tries++;return Promise.reject(new Error('EncodingError'));};
     requests.at(-1).resolve(response(1));for(let i=0;i<4;i++)await flush();
     assert.equal(pd.dataset.pdfReady,undefined);assert.equal(tries,2);assert.match(statusOf(pd),/^Preview unavailable/);
+    // USER D173 (D176): a renderer that is not installed is named, with what to run; other 503s stay generic.
+    for(const [missing,expected] of [['runtime_asset',/pip install "\.\[pdf\]" and then python -m tools\.install_pdf_wasm/],['asset',/^The PDF renderer \(pdfium\.wasm\) is not installed/],['seccomp',/libseccomp/],['bogus',/^Preview unavailable/],[null,/^Preview unavailable/]]){
+        const e=view('e-'+missing),pe=new Element('div');context.pdfPanel(pe,e);
+        requests.at(-1).resolve({ok:false,status:503,headers:{get:()=>null},json:async()=>missing===null?{error:'request rejected'}:{error:'request rejected',renderer:missing}});for(let i=0;i<4;i++)await flush();
+        assert.match(statusOf(pe),expected,String(missing));assert.equal(pe.dataset.pdfError,['runtime_asset','asset','seccomp'].includes(missing)?'renderer:'+missing:'status:503');pe.cleanup();
+    }
+    context.lang='el';{const e=view('e-el'),pe=new Element('div');context.pdfPanel(pe,e);
+        requests.at(-1).resolve({ok:false,status:503,headers:{get:()=>null},json:async()=>({renderer:'runtime'})});for(let i=0;i<4;i++)await flush();
+        assert.match(statusOf(pe),/^Το πακέτο του renderer PDF δεν είναι εγκατεστημένο/);pe.cleanup();context.lang='en';}
     pc.cleanup();pd.cleanup();
     console.log('PDF viewer: independent state, stale response, request and URL lifecycle assertions passed');
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -1,6 +1,18 @@
 'use strict';
 // Mounted viewer state is disposable; page/zoom live on the persistent dock view.
 const pdfWords={en:{preview:'Preview PDF',page:'Page',zoom:'Zoom (%)',prev:'Previous page',next:'Next page',out:'Zoom out',in:'Zoom in',retry:'Retry preview',download:'Download pinned PDF',loading:'Rendering cached page…',missing:'PDF is not in the local cache',invalid:'Invalid or corrupt pinned PDF',unavailable:'Preview unavailable (renderer, platform or document limit)',ready:'Cached page ready'},el:{preview:'Προβολή PDF',page:'Σελίδα',zoom:'Μεγέθυνση (%)',prev:'Προηγούμενη σελίδα',next:'Επόμενη σελίδα',out:'Σμίκρυνση',in:'Μεγέθυνση',retry:'Επανάληψη προβολής',download:'Λήψη δεσμευμένου PDF',loading:'Απόδοση αποθηκευμένης σελίδας…',missing:'Το PDF δεν βρίσκεται στην τοπική cache',invalid:'Μη έγκυρο ή αλλοιωμένο δεσμευμένο PDF',unavailable:'Μη διαθέσιμη προβολή (renderer, πλατφόρμα ή όριο εγγράφου)',ready:'Η αποθηκευμένη σελίδα είναι έτοιμη'}};
+// USER D173 (D176): when the renderer is not installed, say what to install (pdf_preview.renderer_missing).
+Object.assign(pdfWords.en,{r_runtime_asset:'The PDF renderer is not installed on this computer. In DesMou’s folder run python -m pip install ".[pdf]" and then python -m tools.install_pdf_wasm, then press “Retry preview”.',
+    r_runtime:'The PDF renderer’s package is not installed on this computer. In DesMou’s folder run python -m pip install ".[pdf]", then press “Retry preview”.',
+    r_asset:'The PDF renderer (pdfium.wasm) is not installed on this computer. In DesMou’s folder run python -m tools.install_pdf_wasm (it checks the pinned bytes), then press “Retry preview”.',
+    r_seccomp:'The system library libseccomp is missing (e.g. sudo apt install libseccomp2); DesMou renders PDFs only in its sandbox.',
+    r_platform:'PDF preview is not available on this operating system yet.'});
+Object.assign(pdfWords.el,{r_runtime_asset:'Ο renderer PDF δεν είναι εγκατεστημένος σε αυτόν τον υπολογιστή. Στον φάκελο του DesMou τρέξε python -m pip install ".[pdf]" και μετά python -m tools.install_pdf_wasm, και πάτα «Επανάληψη προβολής».',
+    r_runtime:'Το πακέτο του renderer PDF δεν είναι εγκατεστημένο σε αυτόν τον υπολογιστή. Στον φάκελο του DesMou τρέξε python -m pip install ".[pdf]" και πάτα «Επανάληψη προβολής».',
+    r_asset:'Ο renderer PDF (pdfium.wasm) δεν είναι εγκατεστημένος σε αυτόν τον υπολογιστή. Στον φάκελο του DesMou τρέξε python -m tools.install_pdf_wasm (ελέγχει τα καρφιτσωμένα bytes) και πάτα «Επανάληψη προβολής».',
+    r_seccomp:'Λείπει η βιβλιοθήκη συστήματος libseccomp (π.χ. sudo apt install libseccomp2)· το DesMou αποδίδει PDF μόνο μέσα στο sandbox του.',
+    r_platform:'Η προβολή PDF δεν είναι ακόμη διαθέσιμη σε αυτό το λειτουργικό σύστημα.'});
+const PDF_RENDERER_MISSING=['runtime_asset','runtime','asset','seccomp','platform'];
 const pdfWord=k=>pdfWords[lang][k];
 const pdfBound=(value,low,high,fallback)=>Number.isSafeInteger(value)?Math.max(low,Math.min(high,value)):fallback;
 function pdfPanel(panel,t){
@@ -69,7 +81,9 @@ function pdfPanel(panel,t){
                 await new Promise(resolve=>setTimeout(resolve,200));
             }while(performance.now()<deadline);
             if(!current())return;
-            if(!response.ok){panel.dataset.pdfError='status:'+response.status;status.textContent=pdfWord(response.status===404?'missing':response.status===400?'invalid':'unavailable');return;}
+            if(!response.ok){panel.dataset.pdfError='status:'+response.status;const missing=response.status===503?(await response.json().catch(()=>null))?.renderer:null;if(!current())return;
+                if(PDF_RENDERER_MISSING.includes(missing)){panel.dataset.pdfError='renderer:'+missing;status.textContent=pdfWord('r_'+missing);return;}
+                status.textContent=pdfWord(response.status===404?'missing':response.status===400?'invalid':'unavailable');return;}
             const count=Number(response.headers.get('X-DesMou-Pages')),actual=Number(response.headers.get('X-DesMou-Page'));
             if(!Number.isSafeInteger(count)||count<1||count>100000||actual!==Math.min(requestedPage,count)||response.headers.get('Content-Type')!=='image/png')throw Error('invalid raster response');
             const blob=await response.blob();if(!current())return;

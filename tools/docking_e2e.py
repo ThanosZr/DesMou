@@ -133,6 +133,7 @@ def run_docking(browser, server, expected=None):
         page.locator('#view-menu summary').click()
         if expected is not None:
             assert state(page) == expected, 'persisted layout differs after restart'
+            assert abs(page.locator('aside').bounding_box()['width'] - expected['sidebar_width']) < 2, 'sidebar width after restart'
             expect(page.locator('#layout-presets option').filter(has_text='Synthetic study layout')).to_have_count(1)
             assert not errors and not foreign
             return {'restart': 'passed'}
@@ -163,6 +164,40 @@ def run_docking(browser, server, expected=None):
         expect(page.locator('#left')).to_be_hidden()
         page.locator('#right [data-dock-action="max"]').click()
         expect(page.locator('#left')).to_be_visible()
+        # USER D173 (D175): the edge between the left and right areas and the course sidebar's
+        # edge are dragged with the mouse or moved with the arrow keys, and saved in the layout.
+        def drag(handle, x):
+            box = page.locator(handle).bounding_box()
+            y = box['y'] + min(box['height'] / 2, 300)
+            page.mouse.move(box['x'] + box['width'] / 2, y)
+            page.mouse.down()
+            page.mouse.move(x, y, steps=6)
+            page.mouse.up()
+        expect(page.locator('#split-resize')).to_be_visible()
+        docks = page.locator('#docks').bounding_box()
+        drag('#split-resize', docks['x'] + docks['width'] * 0.35)
+        assert_clean(page)
+        assert 33 <= state(page)['split'] <= 37, state(page)['split']
+        left_width = page.locator('#left').bounding_box()['width']
+        assert abs(left_width - docks['width'] * 0.35) < 12, (left_width, docks['width'])
+        page.locator('#split-resize').focus()
+        before = state(page)['split']
+        page.keyboard.press('ArrowRight')
+        assert state(page)['split'] == before + 2 and page.locator('#split').input_value() == str(before + 2)
+        layout_x = page.locator('.layout').bounding_box()['x']
+        drag('#sidebar-resize', layout_x + 400)
+        assert_clean(page)
+        assert state(page)['sidebar_width'] == 400, state(page)['sidebar_width']
+        assert abs(page.locator('aside').bounding_box()['width'] - 400) < 2
+        page.locator('#sidebar-resize').focus()
+        page.keyboard.press('Home')
+        assert state(page)['sidebar_width'] == 180 and abs(page.locator('aside').bounding_box()['width'] - 180) < 2
+        page.keyboard.press('End')
+        assert state(page)['sidebar_width'] == 560
+        page.keyboard.press('Shift+ArrowLeft')
+        assert state(page)['sidebar_width'] == 520
+        drag('#sidebar-resize', layout_x + 400)
+        assert_clean(page)
         page.locator('#split').focus()
         page.locator('#split').press('End')
         page.locator('#view-menu summary').click()
@@ -187,15 +222,17 @@ def run_docking(browser, server, expected=None):
         saved = state(page)
         views = {v['id']:v for v in saved['views']}
         assert views[first]['year'] == selected_year and views[second]['year'] == ''
-        assert saved['split'] == 75
+        assert saved['split'] == 75 and saved['sidebar_width'] == 400
         wait_state(page, '() => !dockTabs().some(t=>t.planner?.pending)')
         confirm_click(page, '#reset-layout')
         assert_clean(page)
         expect(page.locator('#left [data-view]')).to_have_count(1)
+        assert state(page)['sidebar_width'] == 270 and abs(page.locator('aside').bounding_box()['width'] - 270) < 2
         page.locator('#layout-presets').select_option(label='Synthetic study layout')
         confirm_click(page, '#load-layout')
         assert_clean(page)
         assert state(page) == saved, 'preset restore differs'
+        assert abs(page.locator('aside').bounding_box()['width'] - 400) < 2, 'the preset restores the sidebar width'
         assert not errors and not foreign, 'browser errors or non-local requests'
         return {'layout': saved, 'benchmark': bench, 'browser': browser.version,
                 'platform': platform.platform(), 'machine': platform.machine()}

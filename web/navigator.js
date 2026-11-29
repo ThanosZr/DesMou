@@ -95,21 +95,101 @@ function navFunctionWord(t){
 }
 
 // The parsed request every intent reads: tokens, a 4-digit year, course candidates.
+const navLatinOf=tokens=>tokens.filter(t=>navLetters(t)&&t.length>=3&&!NAV_STOP.has(t)).map(navLatinVariants);
 function navParse(raw){
-    const norm=navNorm(raw),tokens=norm.split(' ').filter(Boolean);
-    const q={raw:String(raw??'').slice(0,500),norm,tokens};
+    const norm=navNorm(raw),all=norm.split(' ').filter(Boolean);
+    // USER D173 (D174): a course title in the request is found first, on all its words, before
+    // any word is read as a command ("Γλώσσες Προγραμματισμού" is a course, not the planner;
+    // "Θεμελιώδη Θέματα …" is a course, not past exams). The words of the title are then taken
+    // out, and only the rest of the request is read for commands ("θέματα" + a title = exams).
+    const titled=navTitled(all);
+    const tokens=titled?all.filter((t,k)=>!titled.used.has(k)):all;
+    const q={raw:String(raw??'').slice(0,500),norm:titled?tokens.join(' '):norm,tokens,full:{norm,tokens:all,latin:navLatinOf(all)}};
     // Skeletons of the Latin-letter words, for greeklish (navHas, navCourses).
-    q.latin=tokens.filter(t=>navLetters(t)&&t.length>=3&&!NAV_STOP.has(t)).map(navLatinVariants);
+    q.latin=titled?navLatinOf(tokens):q.full.latin;
     const y=norm.match(/(?:^| )((?:19|20)[0-9]{2})(?= |$)/);q.year=y?Number(y[1]):null;
     // Course words of the request: tokens that are neither stop words nor request words, plus topic expansions.
     const content=tokens.filter(t=>!navStopWord(t)&&!navFunctionWord(t)&&!/^[0-9]+$/.test(t));
     const expanded=[...content];const topics=[];
     for(const [from,to] of NAV_TOPICS)if(navHas(q,[from])){expanded.push(...navCue(to).split(' '));topics.push(from);}
-    q.content=content;q.topics=topics;
-    q.courses=navCourses(expanded,norm);
+    q.titleWords=new Set(titled?titled.words:[]);q.titled=!!titled;
+    q.content=titled?[...titled.words,...content]:content;q.topics=topics;
+    q.courses=titled?titled.courses:navCourses(expanded,norm);
     // "this / that course" (or nothing named) means the course view the user is looking at.
     if(!q.courses.length&&navHas(q,['αυτο','αυτη','εκειν','τρεχον','this','that','current','here','εδω'])){const c=navCurrentCourse();if(c){q.courses=[{course:c,score:1,hit:1}];q.current=true;}}
     return q;
+}
+Object.assign(NAV_WORDS.en,{ask_view:'open {n}',v_github:'the GitHub workflow'});
+Object.assign(NAV_WORDS.el,{ask_view:'άνοιξε {n}',v_github:'τη Ροή GitHub'});
+// D174: the key of a word without its Greek ending, on the Latin skeleton, so that a title
+// matches in any case and in greeklish ("γλωσσών"/"glwsses" ~ "Γλώσσες"; "Σημάτων" ~
+// "Σήματα"), while a command verb does not ("μεταγλώττισε" is not "Μεταγλωττιστές").
+const NAV_ENDINGS=['aton','atos','ata','eon','ies','ias','ion','ia','on','os','us','as','es','is','u','o','a','e','i'];
+function navLemma(s){for(const e of NAV_ENDINGS)if(s.length-e.length>=3&&s.endsWith(e))return s.slice(0,-e.length);return s;}
+// Roman numerals and the letters of "Πεδία Α/Β" tell parts of a course apart; the skeleton
+// cannot (it folds "ιι" into "ι"), so they are compared as marks.
+const NAV_MARKS={'ι':'1','ιι':'2','ιιι':'3','ιv':'4','i':'1','ii':'2','iii':'3','iv':'4','α':'α','β':'β','γ':'γ','a':'α','b':'β'};
+// A number or an ordinal ("2024", "8ο", "6th") is not part of a title; "8emata" is greeklish.
+const navNumberWord=t=>/^[0-9]+(?:ο|ου|η|ησ|o|ou|h|hs|th|st|nd|rd)?$/.test(t);
+// Greeklish stop words by every skeleton ("sth"/"sthn" = στη/στην, not "σθ").
+const navStopAny=t=>navStopWord(t)||navLetters(t)&&navLatinVariants(t).some(v=>NAV_STOP_LATIN.has(v));
+function navWordKind(t,titleWord){
+    if(navNumberWord(t))return /^[1-4]$/.test(t)?{kind:'other',mark:t}:{kind:'other'}; // "ηλεκτρονική 2" = ΙΙ
+    if(NAV_MARKS[t])return {kind:'mark',mark:NAV_MARKS[t]};
+    if(t.length<2||(titleWord?NAV_STOP.has(t):navStopAny(t)))return {kind:'stop'};
+    const keys=navIsGreek(t)?[navLemma(navSkelOf(t))]:navLetters(t)?[...new Set(navLatinVariants(t).map(navLemma))]:[t];
+    return {kind:'word',keys};
+}
+// Every name of a course as words and its first mark; an index from word key to names.
+function navTitleIndex(index){
+    if(index.byKey)return index.byKey;
+    const byKey=new Map();
+    for(const e of index)for(const name of new Set([e.c.title,...(e.c.titles||[])])){
+        const parts=navTokens(name).map(t=>navWordKind(t,true)),words=parts.filter(p=>p.kind==='word').map(p=>p.keys);
+        if(!words.length)continue;
+        const nm={e,words,mark:parts.find(p=>p.kind==='mark')?.mark||null};
+        for(const k of new Set(words.flat())){let list=byKey.get(k);if(!list)byKey.set(k,list=[]);list.push(nm);}
+    }
+    return index.byKey=byKey;
+}
+// The longest run of the request that spells most of one name, in order: the request words
+// are consecutive (only stop words and marks between them); the name may miss a word.
+function navAlign(nm,req){
+    let best=null;
+    for(let s=0;s<req.length;s++){
+        if(req[s].kind!=='word')continue;
+        let j=-1,cover=0,last=s;const used=[];
+        for(let p=s;p<req.length;p++){
+            const r=req[p];
+            if(r.kind==='stop'||r.kind==='mark')continue;
+            if(r.kind!=='word')break;
+            let jj=-1;for(let x=j+1;x<nm.words.length;x++)if(nm.words[x].some(k=>r.keys.includes(k))){jj=x;break;}
+            if(jj<0)break;
+            j=jj;cover++;used.push(p);last=p;
+        }
+        if(cover&&(!best||cover>best.cover))best={cover,used,start:s,last};
+    }
+    const n=nm.words.length;
+    // "Most of" a name: all of a one- or two-word name, two thirds of a longer one.
+    if(!best||best.cover<(n<=2?n:Math.ceil(2*n/3)))return null;
+    let markScore=0;
+    if(nm.mark)for(let p=best.start;p<=Math.min(req.length-1,best.last+1);p++)if(req[p].mark){
+        markScore=req[p].mark===nm.mark?0.5:-0.5;if(markScore>0&&p>best.last)best.used.push(p);break;}
+    for(let p=best.start;p<=best.last;p++)if(req[p].kind!=='word'&&!best.used.includes(p))best.used.push(p);
+    return {cover:best.cover,used:best.used,score:best.cover/n+(best.cover===n?1:0)+markScore+Math.min(best.cover,4)*0.05};
+}
+// The courses whose title the request spells (or most of it), best first, and the request
+// words the best of them use. null when no title is spelled: then words are read as before.
+function navTitled(all){
+    const index=navCourseIndex();if(!index.length||!all.length)return null;
+    const byKey=navTitleIndex(index),req=all.map(t=>navWordKind(t,false)),names=new Set();
+    for(const r of req)if(r.kind==='word')for(const k of r.keys)for(const nm of byKey.get(k)||[])names.add(nm);
+    const best=new Map();
+    for(const nm of names){const a=navAlign(nm,req);if(a&&!(best.get(nm.e)?.score>=a.score))best.set(nm.e,a);}
+    if(!best.size)return null;
+    const ranked=[...best].map(([e,a])=>({course:e.c,score:a.score,hit:a.cover,used:a.used})).sort((a,b)=>b.score-a.score||a.course.title.localeCompare(b.course.title));
+    const used=new Set();for(const x of ranked)if(ranked[0].score-x.score<0.01)x.used.forEach(k=>used.add(k));
+    return {courses:ranked.slice(0,8).map(({course,score,hit})=>({course,score,hit})),used,words:all.filter((t,k)=>used.has(k)&&req[k].kind==='word')};
 }
 const navTitleCache=new WeakMap();
 function navCourseIndex(){
@@ -341,7 +421,7 @@ navigatorRegister({id:'docs_mine',score:q=>navHas(q,NAV_CUE.docs)&&navHas(q,NAV_
 navigatorRegister({id:'inbox_list',score:q=>navHas(q,NAV_CUE.inbox)&&(!navHas(q,NAV_CUE.open)||navHas(q,NAV_CUE.recent))&&!navHas(q,NAV_CUE.find)?0.8:0,answer:q=>({text:nw('inbox_list'),items:[],pending:navInboxList(q),why:navWhy(q)})});
 navigatorRegister({id:'search',score:q=>navHas(q,NAV_CUE.find)&&(q.content.length||q.year)&&!(navHas(q,NAV_CUE.notes)&&navHas(q,NAV_CUE.mine))?(navUnexplained(q).length?0.92:0.76):0,answer:q=>({text:nw('searching'),items:[],pending:navSearch(q),why:navWhy(q)})});
 // Content words of a request that no matched course title explains ("fourier" in "find fourier in my solutions").
-function navUnexplained(q){const titles=navBest(q).flatMap(c=>navCourseIndex().find(e=>e.c===c)?.stems||[]);return q.content.filter(w=>!titles.some(s=>navStem(w).startsWith(s)||s.startsWith(navStem(w))));}
+function navUnexplained(q){const titles=navBest(q).flatMap(c=>navCourseIndex().find(e=>e.c===c)?.stems||[]);return q.content.filter(w=>!q.titleWords?.has(w)&&!titles.some(s=>navStem(w).startsWith(s)||s.startsWith(navStem(w))));}
 function navCurrentEditor(format){
     if(typeof docsEditors==='undefined')return null;
     const tabs=dockTabs().filter(v=>v.kind==='editor'&&docsEditors.get(v.ref)?.meta&&(!format||docsEditors.get(v.ref).meta.format===format));
@@ -492,7 +572,9 @@ navigatorRegister({id:'hello',score:q=>navHas(q,NAV_CUE.hello)&&!q.courses.lengt
 navigatorRegister({id:'course',score:q=>q.courses.length?0.7:0,answer:q=>{
     const cands=q.courses.filter(x=>x.score>=q.courses[0].score-0.3).slice(0,5).map(x=>x.course),best=navBest(q);
     const open=navHas(q,NAV_CUE.open)&&best.length===1?[navAction(nw('course_open')+': '+best[0].title,()=>workspaceOpen('course',best[0].id))]:[];
-    return {text:nw('course_suggest'),actions:open,items:cands.map(c=>navCourseItem(c,[...(settingsIsFavorite(c.id)?[]:[navAction(nw('fav_add',c.title),()=>settingsToggleFavorite(c.id),true)]),navAction(nw('exams',c.title),()=>navAsk(c.title+' '+(lang==='el'?'θέματα':'exams')))])),why:navWhy(q)};}});
+    // D174: a view named by words of the title ("προγραμματισμός" = planner) is the second choice.
+    const alt=q.titled?navView(q.full):null,chips=alt?[{label:nw('view_open',nw('v_'+alt)),ask:nw('ask_view',nw('v_'+alt))}]:undefined;
+    return {text:nw('course_suggest'),actions:open,chips,items:cands.map(c=>navCourseItem(c,[...(settingsIsFavorite(c.id)?[]:[navAction(nw('fav_add',c.title),()=>settingsToggleFavorite(c.id),true)]),navAction(nw('exams',c.title),()=>navAsk(c.title+' '+(lang==='el'?'θέματα':'exams')))])),why:navWhy(q)};}});
 // A file of the snapshot as the person named and placed it (slice 6, D122/D131).
 function navDocItem(a){const ref={snapshot:data.snapshot,path:a.path,blob:a.blob};
     return {label:typeof orgName==='function'?orgName(a):a.path.split('/').at(-1),detail:[a.year,a.raw_period,navOrgNote(a.org)].filter(Boolean).join(' · '),actions:ref.snapshot?navViewers(ref):[]};}

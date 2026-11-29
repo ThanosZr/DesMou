@@ -728,6 +728,17 @@ class HTTP(unittest.TestCase):
             self.assertTrue(png.startswith(b'\x89PNG'))
         self.assertEqual(self.req('/api/pdf-preview', 'POST', json.dumps({'ref': dict(ref, pdf='0' * 64), 'page': 1, 'zoom': 100}), self.write)[0], 404)
         self.assertEqual(self.req('/api/pdf-preview', 'POST', json.dumps({'ref': dict(ref, doc='doc-x'), 'page': 1, 'zoom': 100}), self.write)[0], 400)
+        # USER D173 (D176): a renderer that is not installed is named in the 503; other failures stay generic.
+        from unittest.mock import patch
+        body = json.dumps({'ref': ref, 'page': 1, 'zoom': 110})  # not in the raster cache
+        with patch('desmou.api.pdf_http.render', side_effect=OSError('pinned WASM renderer asset unavailable')):
+            for missing in ('runtime_asset', 'asset', 'seccomp'):
+                with patch('desmou.api.pdf_http.renderer_missing', return_value=missing):
+                    status, answer = self.req('/api/pdf-preview', 'POST', body, self.write)
+                    self.assertEqual((status, answer), (503, {'error': 'request rejected', 'renderer': missing}))
+            with patch('desmou.api.pdf_http.renderer_missing', return_value=None):
+                status, answer = self.req('/api/pdf-preview', 'POST', body, self.write)
+                self.assertEqual((status, answer), (503, {'error': 'request rejected'}))
 
 
 if __name__ == '__main__':

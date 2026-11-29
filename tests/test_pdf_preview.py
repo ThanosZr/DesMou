@@ -105,4 +105,31 @@ for operation in (lambda: os.open('/dev/null', os.O_RDONLY), lambda: socket.sock
                 spawn.assert_not_called()
 
 
+    def test_renderer_missing_names_what_to_install(self):
+        # USER D173 (D176): metadata and files only; nothing is imported or run.
+        from importlib.metadata import PackageNotFoundError
+        from desmou.api.pdf_preview import renderer_missing
+        class File:
+            def __init__(self, present): self.present = present
+            def is_file(self): return self.present
+        def version(found):
+            def read(name):
+                self.assertEqual(name, 'wasmtime')
+                if found is None:
+                    raise PackageNotFoundError(name)
+                return found
+            return read
+        for platform in ('win32', 'darwin'):
+            for found, present, expected in (('51.0.0', True, None), ('51.0.0', False, 'asset'), (None, True, 'runtime'),
+                                             ('50.0.0', True, 'runtime'), (None, False, 'runtime_asset')):
+                with self.subTest(platform=platform, found=found, present=present):
+                    self.assertEqual(renderer_missing(platform, version=version(found), asset=File(present)), expected)
+        spec = lambda missing: (lambda name: None if name in missing else object())
+        self.assertIsNone(renderer_missing('linux', find=spec(()), library=lambda name: 'libseccomp.so.2'))
+        self.assertEqual(renderer_missing('linux', find=spec(('pypdfium2',)), library=lambda name: 'x'), 'runtime')
+        self.assertEqual(renderer_missing('linux', find=spec(('PIL',)), library=lambda name: 'x'), 'runtime')
+        self.assertEqual(renderer_missing('linux', find=spec(()), library=lambda name: None), 'seccomp')
+        self.assertEqual(renderer_missing('freebsd'), 'platform')
+
+
 if __name__ == '__main__': unittest.main()

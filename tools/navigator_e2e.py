@@ -108,6 +108,21 @@ def run(browser, server, root):
         page.locator('#navigator').click()
         answer = ask(page, 'zzzz qqqq')
         expect(answer).to_have_attribute('data-intent', 'fallback')
+        # USER D173 (D174): a course title made of command words is the course ("Θέματα" is not
+        # past exams, "Υλικών" not files); a view named by its words is only a second choice.
+        answer = ask(page, 'Θεμελιώδη Θέματα Επιστήμης Υπολογιστών')
+        expect(answer).to_have_attribute('data-intent', 'course')
+        expect(answer.locator('.navigator-item > span').first).to_have_text('Θεμελιώδη Θέματα Επιστήμης Υπολογιστών')
+        answer = ask(page, 'domi kai ilektrikes idiotites ylikon')
+        expect(answer).to_have_attribute('data-intent', 'course')
+        expect(answer.locator('.navigator-item > span').first).to_have_text('Δομή και Ηλεκτρικές Ιδιότητες Υλικών')
+        answer = ask(page, 'Οργάνωση και Διοίκηση')
+        expect(answer).to_have_attribute('data-intent', 'course')
+        expect(answer.locator('.navigator-item > span').first).to_have_text('Οργάνωση και Διοίκηση')
+        answer.locator('.navigator-chips button', has_text='Open Organize').click()
+        answer = page.locator('.navigator-a[data-intent]').last
+        expect(answer).to_have_attribute('data-intent', 'open_view')
+        out['titles'] = 'passed'
         # Forum: the default ΣΗΜΜΥ address; a course without a link gets the Forum itself.
         answer = ask(page, 'forum discussions for signals')
         expect(answer).to_contain_text('No discussion link for this course yet')

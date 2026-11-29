@@ -279,6 +279,48 @@ assert.deepEqual(calls, [], 'no request ran an action by itself'); checks++;
   const det = run('navigatorAnswer(__q).answer.items[0].detail');
   assert.equal(det, '2025 · ΕΠΑΝ · το μετακίνησες από «Σήματα και Συστήματα» · δικό σου όνομα (στο αποθετήριο: scan.pdf)'); checks++;
   routes['/api/search'] = search;
+  // USER D173 (D174): every title of the real catalogue (fixtures/catalogue_courses.json, the
+  // course names of the pinned public sources) typed alone, without accents and in two kinds
+  // of greeklish is that course; words of a title are not commands.
+  const real = JSON.parse(fs.readFileSync(path.join(__dirname, '../fixtures/catalogue_courses.json'), 'utf8'));
+  assert.equal(real.courses.length, 300); checks++;
+  const rc = vm.createContext({ ...context, data: { snapshot: 'a'.repeat(64), courses: real.courses, exams: [], folders: [], artifacts: [] }, dockTabs: () => [], groups: [], dockFocus: null, lang: 'el' });
+  for (const f of ['settings.js', 'forum.js', 'navigator.js', 'inbox.js', 'docs.js', 'file_viewer.js']) vm.runInContext(read(f), rc);
+  const askReal = (q) => { rc.__q = q; return JSON.parse(vm.runInContext('(()=>{const r=navigatorAnswer(__q);return JSON.stringify({intent:r.intent,best:navBest(r.q).map(c=>c.id),titles:navBest(r.q).map(c=>c.title),text:r.answer.text,items:(r.answer.items||[]).map(i=>i.label),chips:(r.answer.chips||[]).map(c=>[c.label,c.ask])})})()', rc)); };
+  const plain = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').normalize('NFC').toLowerCase();
+  const GA = { α: 'a', β: 'v', γ: 'g', δ: 'd', ε: 'e', ζ: 'z', η: 'i', θ: 'th', ι: 'i', κ: 'k', λ: 'l', μ: 'm', ν: 'n', ξ: 'x', ο: 'o', π: 'p', ρ: 'r', σ: 's', ς: 's', τ: 't', υ: 'y', φ: 'f', χ: 'ch', ψ: 'ps', ω: 'o' };
+  const GB = { ...GA, η: 'h', θ: '8', υ: 'u', ω: 'w', χ: 'x', ξ: 'ks', β: 'b' }; // "glwsses programmatismou", "8emata"
+  const greeklish = (s, T) => plain(s).replace(/ου/g, 'ou').replace(/./gu, (c) => T[c] ?? c);
+  const missed = [];
+  for (const c of real.courses)
+    for (const q of [c.title, plain(c.title), greeklish(c.title, GA), greeklish(c.title, GB)]) {
+      const r = askReal(q);
+      if (r.intent !== 'course' || !r.best.includes(c.id)) missed.push(q + ' -> ' + r.intent + ' ' + r.titles.join(' | '));
+      checks++;
+    }
+  assert.deepEqual(missed, [], missed.length + ' of ' + real.courses.length * 4 + ' titles missed');
+  const realExpect = (q, intent, check = () => true) => { const r = askReal(q); assert.equal(r.intent, intent, q + ' -> ' + JSON.stringify(r)); assert.ok(check(r), q + ' -> ' + JSON.stringify(r)); checks++; return r; };
+  const both = (x) => x.titles.join('|') === 'Γλώσσες Προγραμματισμού Ι|Γλώσσες Προγραμματισμού ΙΙ';
+  r = realExpect('Γλώσσες Προγραμματισμού', 'course', (x) => both(x) && x.chips.length === 1 && x.chips[0][0] === 'Άνοιγμα: planner'); // the view only as a second choice
+  realExpect(r.chips[0][1], 'open_view', (x) => x.text === 'Άνοιγμα: planner');
+  realExpect('glwsses programmatismou', 'course', both);
+  realExpect('Γλώσσες Προγραμματισμού ΙΙ', 'course', (x) => x.titles.join() === 'Γλώσσες Προγραμματισμού ΙΙ');
+  realExpect('θέματα γλώσσες προγραμματισμού 2024', 'exams', (x) => x.text === 'Ποιο εννοείς;' && x.items.length === 2);
+  realExpect('άνοιξε τον προγραμματισμό', 'open_view', (x) => x.text === 'Άνοιγμα: planner');
+  realExpect('αλλαγή γλώσσας', 'language');
+  realExpect('άλλαξε τη γλώσσα στα αγγλικά', 'language');
+  realExpect('μεταγλώττισε', 'compile');
+  realExpect('Μεταγλωττιστές', 'course', (x) => x.titles.includes('Μεταγλωττιστές'));
+  realExpect('Θεμελιώδη Θέματα Επιστήμης Υπολογιστών', 'course');
+  realExpect('θέματα θεμελιώδη θέματα επιστήμης υπολογιστών', 'exams', (x) => x.titles.join() === 'Θεμελιώδη Θέματα Επιστήμης Υπολογιστών');
+  realExpect('αρχεία νέα τεχνολογικά υλικά', 'files', (x) => x.titles.join() === 'Νέα Τεχνολογικά Υλικά');
+  realExpect('ηλεκτρονική 2', 'course', (x) => x.titles.join() === 'Ηλεκτρονική ΙΙ');
+  realExpect('Ηλεκτρονική Ισχύος Ι', 'course', (x) => x.titles.join() === 'Ηλεκτρονική Ισχύος Ι');
+  realExpect('βάλε τη γραμμική άλγεβρα στα αγαπημένα', 'favorite_add', (x) => x.titles.join() === 'Γραμμική Άλγεβρα');
+  realExpect('Βάσεις Δεδομένων', 'course', (x) => x.titles.join() === 'Βάσεις Δεδομένων');
+  realExpect('σήματα', 'course', (x) => x.titles.join() === 'Σήματα και Συστήματα');
+  realExpect('άνοιξε την οργάνωση', 'open_view');
+  realExpect('Οργάνωση και Διοίκηση', 'course', (x) => x.chips[0]?.[0] === 'Άνοιγμα: την Οργάνωση');
   // Size: answering at 2000 synthetic courses.
   context.data = { ...data, courses: Array.from({ length: 2000 }, (_, i) => C(1000 + i, (i % 2 ? 'Μάθημα ' : 'Course ') + i + ' Ανάλυση Συστημάτων', [1 + (i % 10)])).concat(courses) };
   run('data=globalThis.data');

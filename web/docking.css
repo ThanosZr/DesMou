@@ -28,6 +28,11 @@
 #docks.dragging{grid-template-columns:minmax(0,var(--split)) minmax(0,1fr)}
 .dock-resize{grid-column:1/-1;grid-row:2;align-self:start;height:8px;margin-top:-8px;cursor:ns-resize;z-index:3;border-radius:4px}
 .dock-resize:hover,.dock-resize:focus-visible{background:#b8d4ea;outline:none}
+/* USER D173 (D175): the course sidebar's edge and the edge between the left and right areas are dragged (or moved with the arrow keys). */
+.side-resize{position:absolute;top:0;bottom:0;left:calc(var(--sidebar,270px) - 4px);width:8px;cursor:ew-resize;z-index:4;touch-action:none}
+.split-resize{grid-column:2;grid-row:1;justify-self:start;width:8px;margin-left:-8px;cursor:ew-resize;z-index:3;border-radius:4px;touch-action:none}
+.side-resize:hover,.side-resize:focus-visible,.side-resize.resizing,.split-resize:hover,.split-resize:focus-visible,.split-resize.resizing{background:#b8d4ea;outline:none}
+.side-resize[hidden],.split-resize[hidden],.layout.sidebar-hidden .side-resize,.detached-workspace .side-resize,.detached-workspace .split-resize,#docks.single .split-resize,#docks.no-top .split-resize{display:none}
 .docks-empty{grid-column:1/-1;grid-row:1/-1;display:grid;place-content:center;gap:10px;text-align:center;color:#536d81}
 .docks-empty[hidden]{display:none}
 .dock-head{display:flex;align-items:stretch;justify-content:space-between;gap:4px;background:#edf3f8;border-bottom:1px solid var(--line);flex:none;min-width:0}
@@ -67,4 +72,4 @@ body.dock-dragging{user-select:none}
 .aux-window #aux-root>.dock-group{flex:1}
 /* Keep the docks inside the window: main must not grow to its content height. */
 .layout{grid-template-rows:minmax(0,1fr)}.layout>main{min-height:0}
-@media(max-width:720px){.layout{grid-template-rows:auto}#docks{display:flex;flex-direction:column}#docks>.dock-group{min-height:45vh}.dock-resize{display:none}}
+@media(max-width:720px){.layout{grid-template-rows:auto}#docks{display:flex;flex-direction:column}#docks>.dock-group{min-height:45vh}.dock-resize,.side-resize,.split-resize{display:none}}
