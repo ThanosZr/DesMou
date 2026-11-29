@@ -20,48 +20,52 @@ const MD_MATH_OPEN=/^ {0,3}(\$\$|\\\[)(.*)$/;
 
 function mdStartsBlock(line){return MD_FENCE.test(line)||MD_HEADING.test(line)||MD_HR.test(line)||MD_QUOTE.test(line)||MD_ITEM.test(line)||MD_MATH_OPEN.test(line)||/^ {0,3}<!--/.test(line);}
 
-// Block structure. `depth` bounds nesting (quotes in lists in quotes …).
-function mdBlocks(lines,depth=0,budget={n:0}){
+// Block structure. `depth` bounds nesting (quotes in lists in quotes …). T007 slice 8 (D144):
+// every block carries the 1-based source lines it came from (`line`…`end`; `base` is the line
+// offset of a nested body), so the preview maps back to the source.
+function mdBlocks(lines,depth=0,budget={n:0},base=0){
   const out=[];let i=0;
+  const push=(b,from)=>{b.line=base+from+1;b.end=base+Math.max(from+1,i);out.push(b);};
   while(i<lines.length){
-    if(++budget.n>MD_LIMIT.blocks){out.push({t:'p',inl:[{t:'text',v:lines.slice(i).join('\n')}]});break;}
-    const line=lines[i];
+    if(++budget.n>MD_LIMIT.blocks){const from=i;i=lines.length;push({t:'p',inl:[{t:'text',v:lines.slice(from).join('\n')}]},from);break;}
+    const line=lines[i],from=i;
     if(mdBlank(line)){i++;continue;}
     if(/^ {0,3}<!--/.test(line)){let j=i;while(j<lines.length&&!lines[j].includes('-->'))j++;i=j+1;continue;}
     let m=MD_FENCE.exec(line);
-    if(m){const fence=m[1],body=[];let j=i+1;while(j<lines.length&&!(new RegExp('^ {0,3}'+fence[0].replace(/[$^\\.*+?()[\]{}|]/g,'\\$&')+'{'+fence.length+',}[ \\t]*$').test(lines[j]))){body.push(lines[j]);j++;}out.push({t:'code',lang:m[2]||'',text:body.join('\n')});i=j+1;continue;}
+    if(m){const fence=m[1],body=[];let j=i+1;while(j<lines.length&&!(new RegExp('^ {0,3}'+fence[0].replace(/[$^\\.*+?()[\]{}|]/g,'\\$&')+'{'+fence.length+',}[ \\t]*$').test(lines[j]))){body.push(lines[j]);j++;}i=Math.min(j+1,lines.length);push({t:'code',lang:m[2]||'',text:body.join('\n')},from);continue;}
     m=MD_MATH_OPEN.exec(line);
     if(m){const close=m[1]==='$$'?'$$':'\\]',rest=m[2];const one=rest.lastIndexOf(close);
-      if(one>=0&&rest.slice(one+close.length).trim()===''){out.push({t:'math',tex:rest.slice(0,one).trim()});i++;continue;}
+      if(one>=0&&rest.slice(one+close.length).trim()===''){i++;push({t:'math',tex:rest.slice(0,one).trim()},from);continue;}
       const body=[rest];let j=i+1,done=false;while(j<lines.length){const k=lines[j].lastIndexOf(close);if(k>=0&&lines[j].slice(k+close.length).trim()===''){body.push(lines[j].slice(0,k));done=true;break;}body.push(lines[j]);j++;}
-      if(done){out.push({t:'math',tex:body.join('\n').trim()});i=j+1;continue;}
+      if(done){i=j+1;push({t:'math',tex:body.join('\n').trim()},from);continue;}
     }
     m=MD_HEADING.exec(line);
-    if(m){out.push({t:'h',level:m[1].length,inl:mdInline(m[2]||'')});i++;continue;}
-    if(MD_HR.test(line)){out.push({t:'hr'});i++;continue;}
-    if(MD_QUOTE.test(line)){const body=[];while(i<lines.length&&MD_QUOTE.test(lines[i])){body.push(lines[i].replace(MD_QUOTE,''));i++;}out.push(depth<MD_LIMIT.depth?{t:'quote',blocks:mdBlocks(body,depth+1,budget)}:{t:'p',inl:mdInline(body.join('\n'))});continue;}
+    if(m){i++;push({t:'h',level:m[1].length,inl:mdInline(m[2]||'')},from);continue;}
+    if(MD_HR.test(line)){i++;push({t:'hr'},from);continue;}
+    if(MD_QUOTE.test(line)){const body=[];while(i<lines.length&&MD_QUOTE.test(lines[i])){body.push(lines[i].replace(MD_QUOTE,''));i++;}push(depth<MD_LIMIT.depth?{t:'quote',blocks:mdBlocks(body,depth+1,budget,base+from)}:{t:'p',inl:mdInline(body.join('\n'))},from);continue;}
     m=MD_ITEM.exec(line);
     if(m){const ordered=/\d/.test(m[2]),marker=m[2].slice(-1),items=[];let start=ordered?parseInt(m[2],10):1,loose=false;
       while(i<lines.length){const im=MD_ITEM.exec(lines[i]);if(!im||/\d/.test(im[2])!==ordered||im[2].slice(-1)!==marker)break;
-        const width=im[1].length+im[2].length+(im[3].length?Math.min(im[3].length,4):1),body=[lines[i].slice(im[0].length)];i++;
+        const width=im[1].length+im[2].length+(im[3].length?Math.min(im[3].length,4):1),body=[lines[i].slice(im[0].length)],at=i;i++;
         while(i<lines.length){const l=lines[i];if(mdBlank(l)){if(i+1<lines.length&&mdIndent(lines[i+1])>=width){body.push('');i++;loose=true;continue;}break;}
           if(mdIndent(l)>=width){body.push(mdStrip(l,width));i++;continue;}
           if(MD_ITEM.test(l)||mdStartsBlock(l))break;body.push(l);i++;}
-        items.push(depth<MD_LIMIT.depth?mdBlocks(body,depth+1,budget):[{t:'p',inl:mdInline(body.join('\n'))}]);
+        const item=depth<MD_LIMIT.depth?mdBlocks(body,depth+1,budget,base+at):[{t:'p',inl:mdInline(body.join('\n')),line:base+at+1,end:base+i}];
+        item.line=base+at+1;items.push(item);
         if(i<lines.length&&mdBlank(lines[i])&&i+1<lines.length&&MD_ITEM.test(lines[i+1])){i++;loose=true;}}
-      out.push({t:'list',ordered,start,loose,items});continue;}
+      push({t:'list',ordered,start,loose,items},from);continue;}
     if(line.includes('|')&&i+1<lines.length&&MD_TABLE_SEP.test(lines[i+1])&&lines[i+1].includes('-')){
       const cells=(l)=>{let s=l.trim();if(s.startsWith('|'))s=s.slice(1);if(s.endsWith('|')&&!s.endsWith('\\|'))s=s.slice(0,-1);const parts=[];let cur='',code=false;for(let k=0;k<s.length;k++){const c=s[k];if(c==='\\'&&s[k+1]==='|'){cur+='|';k++;continue;}if(c==='`')code=!code;if(c==='|'&&!code){parts.push(cur.trim());cur='';continue;}cur+=c;}parts.push(cur.trim());return parts;};
       const head=cells(line),align=cells(lines[i+1]).map(c=>c.startsWith(':')&&c.endsWith(':')?'center':c.endsWith(':')?'right':c.startsWith(':')?'left':'');
       const rows=[];i+=2;while(i<lines.length&&!mdBlank(lines[i])&&lines[i].includes('|')&&!mdStartsBlock(lines[i])){rows.push(cells(lines[i]).slice(0,Math.max(head.length,1)));i++;}
-      out.push({t:'table',align,head:head.map(mdInline),rows:rows.map(r=>r.map(mdInline))});continue;}
+      push({t:'table',align,head:head.map(mdInline),rows:rows.map(r=>r.map(mdInline))},from);continue;}
     const para=[line];i++;
     while(i<lines.length&&!mdBlank(lines[i])){
       // A setext underline (=== or ---) after paragraph text makes a heading, before --- as a rule.
-      if(/^ {0,3}=+[ \t]*$/.test(lines[i])||/^ {0,3}-+[ \t]*$/.test(lines[i])){out.push({t:'h',level:lines[i].trim()[0]==='='?1:2,inl:mdInline(para.join('\n'))});para.length=0;i++;break;}
+      if(/^ {0,3}=+[ \t]*$/.test(lines[i])||/^ {0,3}-+[ \t]*$/.test(lines[i])){const level=lines[i].trim()[0]==='='?1:2;i++;push({t:'h',level,inl:mdInline(para.join('\n'))},from);para.length=0;break;}
       if(mdStartsBlock(lines[i]))break;
       para.push(lines[i]);i++;}
-    if(para.length)out.push({t:'p',inl:mdInline(para.join('\n'))});
+    if(para.length)push({t:'p',inl:mdInline(para.join('\n'))},from);
   }
   return out;
 }
@@ -125,20 +129,24 @@ function mdInlineDom(doc,parent,nodes){
     else if(n.t==='img')parent.append(mdEl(doc,'span','md-img','🖼 '+(n.alt||n.src)));
   }
 }
+// T007 slice 8 (D144): every block element carries data-line / data-line-end (1-based source
+// lines) for the source ↔ preview mapping (web/srcsync.js).
+const mdLines=(e,b)=>{if(b.line){e.dataset.line=String(b.line);e.dataset.lineEnd=String(b.end||b.line);}return e;};
 function mdBlocksDom(doc,parent,blocks){
   for(const b of blocks){
-    if(b.t==='h'){const e=doc.createElement('h'+b.level);mdInlineDom(doc,e,b.inl);parent.append(e);}
-    else if(b.t==='p'){const e=doc.createElement('p');mdInlineDom(doc,e,b.inl);parent.append(e);}
-    else if(b.t==='code'){const pre=mdEl(doc,'pre','md-code'),code=mdEl(doc,'code','',b.text);if(b.lang)pre.dataset.lang=b.lang;pre.append(code);parent.append(pre);}
-    else if(b.t==='math'){const e=mdEl(doc,'div','md-math md-display',b.tex);e.dataset.tex=b.tex;parent.append(e);}
-    else if(b.t==='hr')parent.append(doc.createElement('hr'));
-    else if(b.t==='quote'){const e=doc.createElement('blockquote');mdBlocksDom(doc,e,b.blocks);parent.append(e);}
+    if(b.t==='h'){const e=doc.createElement('h'+b.level);mdInlineDom(doc,e,b.inl);parent.append(mdLines(e,b));}
+    else if(b.t==='p'){const e=doc.createElement('p');mdInlineDom(doc,e,b.inl);parent.append(mdLines(e,b));}
+    else if(b.t==='code'){const pre=mdEl(doc,'pre','md-code'),code=mdEl(doc,'code','',b.text);if(b.lang)pre.dataset.lang=b.lang;pre.append(code);parent.append(mdLines(pre,b));}
+    else if(b.t==='math'){const e=mdEl(doc,'div','md-math md-display',b.tex);e.dataset.tex=b.tex;parent.append(mdLines(e,b));}
+    else if(b.t==='hr')parent.append(mdLines(doc.createElement('hr'),b));
+    else if(b.t==='quote'){const e=doc.createElement('blockquote');mdBlocksDom(doc,e,b.blocks);parent.append(mdLines(e,b));}
     else if(b.t==='list'){const e=doc.createElement(b.ordered?'ol':'ul');if(b.ordered&&b.start!==1)e.start=b.start;
-      for(const item of b.items){const li=doc.createElement('li');if(!b.loose&&item.length===1&&item[0].t==='p')mdInlineDom(doc,li,item[0].inl);else mdBlocksDom(doc,li,item);e.append(li);}parent.append(e);}
+      for(const item of b.items){const li=doc.createElement('li');if(item.line){li.dataset.line=String(item.line);}if(!b.loose&&item.length===1&&item[0].t==='p')mdInlineDom(doc,li,item[0].inl);else mdBlocksDom(doc,li,item);e.append(li);}parent.append(mdLines(e,b));}
     else if(b.t==='table'){const wrap=mdEl(doc,'div','md-table'),table=doc.createElement('table'),thead=doc.createElement('thead'),tr=doc.createElement('tr');
+      if(b.line)tr.dataset.line=String(b.line);
       b.head.forEach((cell,k)=>{const th=doc.createElement('th');if(b.align[k])th.className='md-'+b.align[k];mdInlineDom(doc,th,cell);tr.append(th);});thead.append(tr);table.append(thead);
-      const tbody=doc.createElement('tbody');for(const row of b.rows){const r=doc.createElement('tr');for(let k=0;k<b.head.length;k++){const td=doc.createElement('td');if(b.align[k])td.className='md-'+b.align[k];mdInlineDom(doc,td,row[k]||[]);r.append(td);}tbody.append(r);}
-      table.append(tbody);wrap.append(table);parent.append(wrap);}
+      const tbody=doc.createElement('tbody');b.rows.forEach((row,n)=>{const r=doc.createElement('tr');if(b.line)r.dataset.line=String(b.line+2+n);for(let k=0;k<b.head.length;k++){const td=doc.createElement('td');if(b.align[k])td.className='md-'+b.align[k];mdInlineDom(doc,td,row[k]||[]);r.append(td);}tbody.append(r);});
+      table.append(tbody);wrap.append(table);parent.append(mdLines(wrap,b));}
   }
 }
 function mdRender(src,doc=document){const frag=doc.createDocumentFragment();mdBlocksDom(doc,frag,mdParse(src));return frag;}

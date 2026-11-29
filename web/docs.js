@@ -29,11 +29,11 @@ const docsWords={en:{title:'Documents',intro:'Your private solution drafts and L
     statement:'Statement…',statementNone:'No PDF of this course in the local cache or your files.',file:'File',
     compile:'Compile',clean:'Clean compile',stop:'Stop',engine:'Engine',pdf:'Show PDF',addImage:'Add image…',imageAdded:'Added {n}. Insert it with the button or write \\includegraphics{…}.',insert:'Insert at cursor',imageFailed:'Only .png, .jpg or .pdf up to 16 MiB.',
     running:'Compiling: {n}',ok:'✓ Done in {n} s ({s})',failed:'✗ The compile stopped ({n} s)',errors:'Errors',warnings:'Warnings',log:'Full log',noTex:'Install LaTeX to compile (see Documents → LaTeX on this computer).',
-    stale:'Edited since the last compile.',where:'{f}, line {l}',shortcuts:'Ctrl+S save · Ctrl+Enter {n}',refresh:'refresh preview',docMissing:'This document no longer exists.',
+    stale:'Edited since the last compile.',where:'{f}, line {l}',shortcuts:'Ctrl+S save · Ctrl+Enter {n} · Ctrl+F find · Ctrl+J {s}',refresh:'refresh preview',docMissing:'This document no longer exists.',
     courseDocs:'Your solutions',courseNone:'No solution drafts for this course yet.',courseMd:'New solution (Markdown)',courseTex:'New solution (LaTeX)',pdfName:'PDF',pdfSource:'Compiled PDF of your private document (last successful compile)',
     exitUnsaved:'A document could not be saved. Exit anyway?',thesisDefault:'Diploma thesis',
     statementOf:'📌 Statement: {n}',statementClear:'— no statement',statementGone:'The statement file is not available any more.',statementFact:'statement: {n}',
-    search:'Search your documents',searchPh:'e.g. fourier, συνέλιξη, kuklwmata',searchNone:'Nothing found in your documents.',didYouMean:'Did you mean “{n}”?',lineN:'line {n}'},
+    search:'Search your documents',searchPh:'e.g. fourier, συνέλιξη, kuklwmata',searchNone:'Nothing found in your documents.',didYouMean:'Did you mean “{n}”?',lineN:'line {n}',syncPdf:'line in the PDF',syncPreview:'line in the preview'},
 el:{title:'Έγγραφα',intro:'Τα ιδιωτικά σου πρόχειρα λύσεων και έργα LaTeX. Μένουν σε αυτόν τον υπολογιστή· τίποτα δεν στέλνεται πουθενά.',
     newTitle:'Νέο έγγραφο',titleLabel:'Τίτλος',titlePh:'π.χ. Κυκλώματα Ι — Φεβρουάριος 2024, Θέμα 2',course:'Μάθημα (προαιρετικά)',none:'—',exam:'Εξέταση (προαιρετικά)',problem:'Θέμα (προαιρετικά)',problemPh:'π.χ. Θέμα 2',
     newMd:'Νέα λύση · Markdown',newTex:'Νέα λύση · LaTeX',newThesis:'Νέα διπλωματική · πρότυπο ΣΗΜΜΥ',thesisMissing:'Το πρότυπο διπλωματικής δεν έχει εγκατασταθεί ακόμη (δες Offline αρχεία).',
@@ -56,11 +56,11 @@ el:{title:'Έγγραφα',intro:'Τα ιδιωτικά σου πρόχειρα 
     statement:'Εκφώνηση…',statementNone:'Δεν υπάρχει PDF αυτού του μαθήματος στην τοπική cache ή στα αρχεία σου.',file:'Αρχείο',
     compile:'Μεταγλώττιση',clean:'Καθαρή μεταγλώττιση',stop:'Διακοπή',engine:'Μηχανή',pdf:'Προβολή PDF',addImage:'Προσθήκη εικόνας…',imageAdded:'Προστέθηκε το {n}. Βάλ’ το με το κουμπί ή γράψε \\includegraphics{…}.',insert:'Εισαγωγή στη θέση του κέρσορα',imageFailed:'Μόνο .png, .jpg ή .pdf έως 16 MiB.',
     running:'Μεταγλώττιση: {n}',ok:'✓ Έτοιμο σε {n} s ({s})',failed:'✗ Η μεταγλώττιση σταμάτησε ({n} s)',errors:'Σφάλματα',warnings:'Προειδοποιήσεις',log:'Πλήρες log',noTex:'Εγκατάστησε LaTeX για μεταγλώττιση (Έγγραφα → LaTeX στον υπολογιστή σου).',
-    stale:'Έχει αλλάξει από την τελευταία μεταγλώττιση.',where:'{f}, γραμμή {l}',shortcuts:'Ctrl+S αποθήκευση · Ctrl+Enter {n}',refresh:'ανανέωση προεπισκόπησης',docMissing:'Αυτό το έγγραφο δεν υπάρχει πια.',
+    stale:'Έχει αλλάξει από την τελευταία μεταγλώττιση.',where:'{f}, γραμμή {l}',shortcuts:'Ctrl+S αποθήκευση · Ctrl+Enter {n} · Ctrl+F εύρεση · Ctrl+J {s}',refresh:'ανανέωση προεπισκόπησης',docMissing:'Αυτό το έγγραφο δεν υπάρχει πια.',
     courseDocs:'Οι λύσεις σου',courseNone:'Δεν υπάρχουν ακόμη πρόχειρα λύσεων για αυτό το μάθημα.',courseMd:'Νέα λύση (Markdown)',courseTex:'Νέα λύση (LaTeX)',pdfName:'PDF',pdfSource:'PDF του ιδιωτικού σου εγγράφου (τελευταία επιτυχής μεταγλώττιση)',
     exitUnsaved:'Κάποιο έγγραφο δεν αποθηκεύτηκε. Έξοδος παρ’ όλα αυτά;',thesisDefault:'Διπλωματική εργασία',
     statementOf:'📌 Εκφώνηση: {n}',statementClear:'— χωρίς εκφώνηση',statementGone:'Το αρχείο της εκφώνησης δεν είναι πια διαθέσιμο.',statementFact:'εκφώνηση: {n}',
-    search:'Αναζήτηση στα έγγραφά σου',searchPh:'π.χ. fourier, συνέλιξη, kuklwmata',searchNone:'Δεν βρέθηκε τίποτα στα έγγραφά σου.',didYouMean:'Μήπως εννοείς «{n}»;',lineN:'γραμμή {n}'}};
+    search:'Αναζήτηση στα έγγραφά σου',searchPh:'π.χ. fourier, συνέλιξη, kuklwmata',searchNone:'Δεν βρέθηκε τίποτα στα έγγραφά σου.',didYouMean:'Μήπως εννοείς «{n}»;',lineN:'γραμμή {n}',syncPdf:'γραμμή στο PDF',syncPreview:'γραμμή στην προεπισκόπηση'}};
 const dsw=(k,n)=>{const s=(docsWords[typeof lang==='string'&&lang==='el'?'el':'en'][k])??k;return n===undefined?s:s.replace('{n}',String(n));};
 const DOCS_SAVE={debounce:700,maxWait:4000,retry:3000};
 const DOCS_LINUX=[['Debian / Ubuntu','sudo apt install texlive-xetex texlive-lang-greek texlive-latex-extra texlive-fonts-extra texlive-science texlive-pictures latexmk'],
@@ -356,14 +356,18 @@ function docsEditorBuild(panel,st){
     }
     for(const c of docsStatementControls(st))bar.append(c);
     if(typeof wfSubmitButton==='function')bar.append(wfSubmitButton(st)); // T008/T009 (D135): submit as a pull request
+    // T007 slice 8 (D144): find/replace (web/findbar.js), source ↔ preview/PDF and Markdown → .tex (web/srcsync.js, web/mdtex.js).
+    if(typeof fbButton==='function')bar.append(fbButton(st));
+    if(typeof syncButtons==='function')for(const b of syncButtons(st))bar.append(b);
     // T007 slice 3 (D114): equation and table builders, cover page (web/doctools.js).
     if(typeof dtToolButtons==='function')for(const b of dtToolButtons(st))bar.append(b);
+    const findBar=typeof fbBar==='function'?fbBar(st):null,exportBox=typeof mtPanel==='function'?mtPanel(st):null;
     const tool=typeof dtPanel==='function'?dtPanel(st):null;
     ui.conflict=el('div','','docs-conflict');ui.conflict.setAttribute('role','alert');
     ui.message=el('div','','docs-message');
     const body=el('div','','docs-body'+(latex?' docs-latex':st.preview?' docs-split':''));
     const ta=node('textarea');ta.className='docs-source';ta.spellcheck=false;ta.value=st.content;ta.setAttribute('aria-label',m.title+' · '+st.path);ta.dataset.docsSource=st.path;
-    ta.addEventListener('input',()=>{st.content=ta.value;docsDirty(st);if(!latex&&st.preview)docsPreview(st);});
+    ta.addEventListener('input',()=>{st.content=ta.value;docsDirty(st);if(!latex&&st.preview)docsPreview(st);if(typeof fbChanged==='function')fbChanged(st);});
     ta.addEventListener('keydown',e=>{
         if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();docsSave(st);}
         else if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();if(latex)docsCompile(st,false);else docsPreview(st,true);}});
@@ -374,9 +378,11 @@ function docsEditorBuild(panel,st){
     ui.ta=ta;body.append(ta);
     if(latex){ui.results=el('div','','docs-results');ui.results.setAttribute('aria-label',dsw('compile'));body.append(ui.results);}
     else if(st.preview){ui.preview=el('div','','md-preview docs-print');ui.preview.setAttribute('aria-label',dsw('preview'));ui.preview.tabIndex=0;body.append(ui.preview);}
-    const foot=el('p',dsw('shortcuts',latex?dsw('compile').toLowerCase():dsw('refresh')),'docs-foot');
-    panel.replaceChildren(head,bar,...(tool?[tool]:[]),ui.conflict,ui.message,body,foot);
+    const foot=el('p',dsw('shortcuts',latex?dsw('compile').toLowerCase():dsw('refresh')).replace('{s}',latex?dsw('syncPdf'):dsw('syncPreview')),'docs-foot');
+    panel.replaceChildren(head,bar,...(findBar?[findBar]:[]),...(exportBox?[exportBox]:[]),...(tool?[tool]:[]),ui.conflict,ui.message,body,foot);
     st.ui=ui;
+    if(typeof fbPanelKeys==='function'){fbPanelKeys(panel,st);fbAttach(st);}
+    if(typeof syncAttach==='function')syncAttach(st);
     requestAnimationFrame(()=>{if(ta.isConnected){ta.scrollTop=st.scroll;try{ta.setSelectionRange(st.sel[0],st.sel[1]);}catch{}if(hadFocus)ta.focus({preventScroll:true});}});
     docsEditorUpdate(st);
     if(!latex&&st.preview)docsPreview(st,true);

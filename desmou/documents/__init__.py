@@ -82,6 +82,7 @@ class Documents:
         self.assets = assets if assets is not None else Assets(root)
         self.lock = threading.RLock()
         self._library = None
+        self._sync_cache = {}   # (document id, PDF SHA-256) -> parsed SyncTeX, at most 4
 
     @property
     def library(self):
@@ -319,6 +320,37 @@ class Documents:
         encode('document', doc_id, value)
         return self._create(doc_id, value, {'main.md': data})
 
+    def latex_from_markdown(self, request):
+        """T007 slice 8 (D144): the .tex text of a Markdown document whose body the editor
+        converted (web/mdtex.js), and with `create` a new LaTeX solution of the same course,
+        exam and problem whose main.tex is that text. The Markdown document is not changed.
+        Request {id, body, lang, create}; returns {tex, document (summary or None)}."""
+        if type(request) is not dict or set(request) != {'id', 'body', 'lang', 'create'}:
+            raise ValueError('invalid request')
+        body, lang, create = request['body'], request['lang'], request['create']
+        if type(body) is not str or lang not in ('el', 'en') or type(create) is not bool or '\x00' in body:
+            raise ValueError('invalid request')
+        if any(0xD800 <= ord(c) <= 0xDFFF for c in body):
+            raise ValueError('invalid text')
+        with self.lock:
+            row = self._record(request['id'])
+            self._dir(request['id'])
+            source = self._value(row)
+        if source['format'] != 'markdown':
+            raise ValueError('only a Markdown document converts to LaTeX')
+        tex = templates.latex_from_markdown(lang, body)
+        if len(tex.encode('utf-8')) > MAX_TEXT:
+            raise OverflowError('the .tex file would be too large')
+        if not create:
+            return {'tex': tex, 'document': None}
+        suffix = ' (LaTeX)'
+        value = {'title': source['title'][:200 - len(suffix)] + suffix, 'format': 'latex', 'template': 'solution', 'main': 'main.tex',
+                 'course_id': source['course_id'], 'year': source['year'], 'period': source['period'], 'problem': source['problem'],
+                 'statement': None, 'cover': None}
+        doc_id = 'doc-' + uuid4().hex
+        encode('document', doc_id, value)
+        return {'tex': tex, 'document': self._create(doc_id, value, {'main.tex': tex.encode('utf-8')})}
+
     def _create(self, doc_id, value, files):
         with self.lock:
             if len(self.library.list('document')) >= MAX_DOCUMENTS:
@@ -406,6 +438,49 @@ class Documents:
             if row.value['format'] != 'latex':
                 raise ValueError('only LaTeX documents compile')
             return self._dir(doc_id), row.value['main']
+
+    def synctex(self, request):
+        """T007 slice 8 (D144): SyncTeX of the last successful PDF of a LaTeX document.
+        {id, pdf, op: 'edit', page, x, y} → {path, line}: the source of a point of the page
+        (x, y in hundredths of a PDF point from the page's top-left corner);
+        {id, pdf, op: 'view', path, line} → {page, line, boxes: [[x, y, w, h] in PDF points]}.
+        `pdf` is the SHA-256 of the PDF the person sees; a PDF without its SyncTeX file (an
+        older compile, or replaced since) is KeyError. Nothing found is {found: false}."""
+        if type(request) is not dict or 'op' not in request:
+            raise ValueError('invalid request')
+        op = request['op']
+        keys = {'id', 'pdf', 'op', 'page', 'x', 'y'} if op == 'edit' else {'id', 'pdf', 'op', 'path', 'line'} if op == 'view' else None
+        if keys is None or set(request) != keys or type(request['pdf']) is not str or not SHA.fullmatch(request['pdf']):
+            raise ValueError('invalid request')
+        if op == 'edit' and not (all(type(request[k]) is int for k in ('page', 'x', 'y')) and 1 <= request['page'] <= 100000
+                                 and 0 <= request['x'] <= 10 ** 7 and 0 <= request['y'] <= 10 ** 7):
+            raise ValueError('invalid point')
+        if op == 'view' and not (type(request['path']) is str and 0 < len(request['path']) <= 512 and type(request['line']) is int
+                                 and 1 <= request['line'] <= 10 ** 7):
+            raise ValueError('invalid line')
+        from desmou.documents import synctex as sync
+        with self.lock:
+            row = self._record(request['id'])
+            if row.value['format'] != 'latex':
+                raise ValueError('only LaTeX documents have SyncTeX')
+            folder = self._dir(request['id'])
+            path = folder / '.desmou' / ('sync-%s.gz' % request['pdf'])
+            key = (request['id'], request['pdf'])
+            if path.is_symlink() or not path.is_file():  # an older PDF: its map went with it
+                self._sync_cache.pop(key, None)
+                raise KeyError('no SyncTeX for this PDF')
+            index = self._sync_cache.get(key)
+        if index is None:
+            index = sync.load(path, folder)
+            with self.lock:
+                self._sync_cache[key] = index
+                while len(self._sync_cache) > 4:
+                    self._sync_cache.pop(next(iter(self._sync_cache)))
+        if op == 'edit':
+            hit = index.edit(request['page'], request['x'] / 100, request['y'] / 100)
+            return {'found': hit is not None, **(hit or {})}
+        hit = index.view(request['path'], request['line'])
+        return {'found': hit is not None, **(hit or {})}
 
     def pdf(self, ref):
         """Bytes of the last successful PDF of a document, if it still has SHA-256 ref['pdf']."""

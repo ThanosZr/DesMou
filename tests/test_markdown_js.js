@@ -22,7 +22,7 @@ const kinds = (s) => parse(s).map((b) => b.t);
 
 eq(kinds('# A\n\npara\n\n> q\n\n- a\n- b\n\n1. x\n\n---\n\n```js\ncode\n```\n\n$$\nx\n$$\n\n\\[\ny\n\\]\n\n| a | b |\n|---|:-:|\n| 1 | 2 |'),
   ['h', 'p', 'quote', 'list', 'list', 'hr', 'code', 'math', 'math', 'table']);
-eq(parse('Title\n=====\n\nSub\n---')[0], { t: 'h', level: 1, inl: [{ t: 'text', v: 'Title' }] });
+eq(parse('Title\n=====\n\nSub\n---')[0], { t: 'h', level: 1, inl: [{ t: 'text', v: 'Title' }], line: 1, end: 2 });
 eq(parse('Title\n=====\n\nSub\n---')[1].level, 2);
 const p = parse('Από $I=\\frac{V}{R}$ και \\(x^2\\), κόστος 5$ και 3$ ακόμη, και $$a+b$$.')[0].inl;
 eq(p.filter((n) => n.t === 'math').map((n) => [n.v, n.display]), [['I=\\frac{V}{R}', false], ['x^2', false], ['a+b', true]]);

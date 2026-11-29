@@ -102,3 +102,6 @@ Software remains 0.5.0. Base 9aef3d2. Candidate: search and Navigator with the p
 
 ## T007 slice 7 candidate · 28/11/2026 (lab-desmou-0.8.0-studio)
 Software remains 0.5.0. Base 6c3539d. Candidate: comments on images with turning, search and course folders (D133); Forum board search finding (D134). See DESMOU_T007_SLICE_07.md; exact HEAD and push CI in the handoff.
+
+## T007 slice 8 candidate · 29/11/2026 (lab-desmou-0.9.0-workflow)
+Software remains 0.5.0. Base 41e5156 (T008/T009 slice 1 and the sandbox guide). Candidate: the missing Markdown Studio commands — find and replace (D145), Markdown → LaTeX (D146), source ↔ preview/PDF with SyncTeX (D147), equation image → LaTeX through ChatGPT with the local engine measured for size only (D149); findings D148. See DESMOU_T007_SLICE_08.md; exact HEAD and push CI in the handoff.

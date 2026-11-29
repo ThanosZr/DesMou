@@ -22,6 +22,11 @@ const dtWords={en:{eq:'∑ Equation',table:'▦ Table',cover:'▭ Cover',close:'
     inserted:'Inserted. Change it here and press “Replace” to update it.',
     previewErr:'Check the LaTeX: the preview shows an error.',noKatex:'The preview needs the offline math files (Documents → Offline files).',
     katexNote:'The preview uses KaTeX; LaTeX itself may accept more commands.',shortcut:'Ctrl+Enter in the code inserts it.',tooLong:'At most {n} characters.',
+    imgH:'📷 From an image (ChatGPT)',img1:'1. Take a picture of the equation: a screenshot of its region (Windows: Win+Shift+S, macOS: Cmd+Shift+4) or the image file.',
+    img2:'2. Copy the instructions, open ChatGPT, paste them there with the picture.',img3:'3. Paste ChatGPT’s answer in the LaTeX box above: the preview shows whether it reads right.',
+    imgCopy:'Copy the instructions',imgChat:'↗ Open ChatGPT',imgPrivacy:'DesMou sends nothing: the picture and the text go to ChatGPT only if you put them there, under its terms. Check the result against the image.',
+    imgCleaned:'The ``` / $ delimiters of the answer were removed.',imgFailed:'ChatGPT could not be opened.',
+    imgPrompt:'The image shows a mathematical equation (or a few). Write ONLY its LaTeX code, as it would go inside $$ … $$: no $ or \\[ \\], no explanation. Use commands KaTeX accepts (amsmath: \\frac, \\sqrt, \\int, \\sum, aligned, cases, pmatrix). Several lines: one aligned block. Write \\text{?} where something cannot be read.',
     tbTitle:'Table builder',rows:'Rows',cols:'Columns',header:'First row is the header',format:'Format',
     f_markdown:'Markdown table',f_tabular:'LaTeX tabular (text)',f_array:'LaTeX array (math)',f_bmatrix:'matrix [ ]',f_pmatrix:'matrix ( )',
     lines:'Lines',l_header:'under the header',l_grid:'grid',l_none:'none',align:'Alignment of column {n}',a_l:'⇤ left',a_c:'↔ centre',a_r:'⇥ right',
@@ -46,6 +51,11 @@ el:{eq:'∑ Εξίσωση',table:'▦ Πίνακας',cover:'▭ Εξώφυλλ
     inserted:'Μπήκε. Άλλαξέ το εδώ και πάτα «Αντικατάσταση» για να ενημερωθεί.',
     previewErr:'Έλεγξε το LaTeX: η προεπισκόπηση δείχνει σφάλμα.',noKatex:'Η προεπισκόπηση θέλει τα offline αρχεία μαθηματικών (Έγγραφα → Offline αρχεία).',
     katexNote:'Η προεπισκόπηση γίνεται με KaTeX· το ίδιο το LaTeX μπορεί να δέχεται και περισσότερες εντολές.',shortcut:'Ctrl+Enter στον κώδικα: εισαγωγή.',tooLong:'Έως {n} χαρακτήρες.',
+    imgH:'📷 Από εικόνα (ChatGPT)',img1:'1. Πάρε εικόνα της εξίσωσης: στιγμιότυπο της περιοχής της (Windows: Win+Shift+S, macOS: Cmd+Shift+4) ή το αρχείο της εικόνας.',
+    img2:'2. Αντίγραψε τις οδηγίες, άνοιξε το ChatGPT και επικόλλησέ τες εκεί μαζί με την εικόνα.',img3:'3. Επικόλλησε την απάντηση του ChatGPT στο πλαίσιο LaTeX παραπάνω: η προεπισκόπηση δείχνει αν διαβάστηκε σωστά.',
+    imgCopy:'Αντιγραφή οδηγιών',imgChat:'↗ Άνοιγμα ChatGPT',imgPrivacy:'Το DesMou δεν στέλνει τίποτα: η εικόνα και το κείμενο πάνε στο ChatGPT μόνο αν τα βάλεις εσύ, με τους όρους του. Έλεγξε το αποτέλεσμα με την εικόνα.',
+    imgCleaned:'Αφαιρέθηκαν τα ``` / $ της απάντησης.',imgFailed:'Δεν άνοιξε το ChatGPT.',
+    imgPrompt:'Στην εικόνα υπάρχει μια μαθηματική εξίσωση (ή λίγες). Γράψε ΜΟΝΟ τον κώδικα LaTeX της, όπως θα έμπαινε μέσα σε $$ … $$: χωρίς $ ή \\[ \\], χωρίς εξηγήσεις. Χρησιμοποίησε εντολές που δέχεται το KaTeX (amsmath: \\frac, \\sqrt, \\int, \\sum, aligned, cases, pmatrix). Πολλές γραμμές: ένα μπλοκ aligned. Γράψε \\text{?} όπου κάτι δεν διαβάζεται.',
     tbTitle:'Βοηθός πινάκων',rows:'Γραμμές',cols:'Στήλες',header:'Η πρώτη γραμμή είναι κεφαλίδα',format:'Μορφή',
     f_markdown:'πίνακας Markdown',f_tabular:'LaTeX tabular (κείμενο)',f_array:'LaTeX array (μαθηματικά)',f_bmatrix:'μητρώο [ ]',f_pmatrix:'μητρώο ( )',
     lines:'Γραμμές πλαισίου',l_header:'κάτω από την κεφαλίδα',l_grid:'πλέγμα',l_none:'καμία',align:'Στοίχιση στήλης {n}',a_l:'⇤ αριστερά',a_c:'↔ κέντρο',a_r:'⇥ δεξιά',
@@ -514,6 +524,9 @@ function dtEquationPanel(st,box){
       pstatus.textContent=!r.katex?dtw('noKatex'):r.failed?dtw('previewErr'):fmt==='latex'?dtw('katexNote'):'';},120);};
   code.addEventListener('input',update);
   code.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();put();}});
+  // T007 slice 8 (D144): an answer pasted from ChatGPT loses its ``` fence and $ / \[ delimiters.
+  code.addEventListener('paste',e=>{const text=e.clipboardData?.getData('text/plain');if(!text)return;const clean=dtCleanPasted(text);if(clean===text)return;
+    e.preventDefault();code.setRangeText(clean,code.selectionStart,code.selectionEnd,'end');update();say(dtw('imgCleaned'));});
   // Mode and actions
   const modes=fmt==='latex'?['display','numbered','inline','plain']:['display','inline','plain'];
   const opts=[...(d.target&&d.target.kind!=='selection'?[['keep',dtw('m_keep',d.target.open+'…'+d.target.close)]]:[]),...modes.map(m=>[m,dtw('m_'+m)])];
@@ -537,7 +550,32 @@ function dtEquationPanel(st,box){
   const cp=button(dtw('copy'),()=>dtCopy(dtWrap(d.code,d.mode,fmt,d.target).text,status,say));
   const row=node('div');row.className='dt-row';row.append(dtLabel(dtw('mode'),mode,'dt-inline'),ins,cp);
   box.append(row,status,node('p',dtw('shortcut'),));box.lastChild.className='dt-foot';
+  box.append(dtFromImage(say));
   drawChips();update();
+}
+// T007 slice 8 (D144, USER D135 (4) "image → LaTeX after a measurement"): a local recognition
+// engine was measured for size only (OPT-042: about 180 MB of models plus the runtime; its
+// accuracy is not measured yet), so the dependency-free route is offered: the person gives the
+// picture to ChatGPT with fixed instructions and pastes the answer into the builder, whose
+// preview shows at once whether it reads right. DesMou sends nothing (as the D124 handoff).
+function dtFromImage(say){
+  const box=node('details');box.className='dt-symbols dt-image';box.dataset.dtImage='1';box.append(node('summary',dtw('imgH')));
+  const copy=button(dtw('imgCopy'),async()=>{try{await navigator.clipboard.writeText(dtw('imgPrompt'));say(dtw('copied'));}catch{say(dtw('copyFailed'));}});copy.dataset.dtImageCopy='1';
+  const chat=button(dtw('imgChat'),async()=>{try{await api('/api/open-guide',{key:'chatgpt'});}catch{say(dtw('imgFailed'));}});chat.dataset.dtImageChat='1';
+  const row=node('div');row.className='dt-row';row.append(copy,chat);
+  const note=node('p',dtw('imgPrivacy'));note.className='dt-foot';
+  box.append(node('p',dtw('img1')),node('p',dtw('img2')),row,node('p',dtw('img3')),note);
+  return box;
+}
+// The LaTeX of an answer as people paste it: a ```latex fence, $$ … $$, \[ … \], \( … \) or
+// $ … $ around it removed (once, outermost), surrounding blank lines trimmed.
+function dtCleanPasted(text){
+  let t=String(text).replace(/\r\n?/g,'\n');
+  const fence=/^\s*```[A-Za-z]*[ \t]*\n([\s\S]*?)\n?```\s*$/.exec(t);if(fence)t=fence[1];
+  const trimmed=t.trim();
+  for(const [a,b] of [['$$','$$'],['\\[','\\]'],['\\(','\\)'],['$','$']])
+    if(trimmed.length>a.length+b.length&&trimmed.startsWith(a)&&trimmed.endsWith(b)){const inner=trimmed.slice(a.length,trimmed.length-b.length);if(a!=='$'||!inner.includes('$'))return inner.trim();}
+  return fence?trimmed:text;
 }
 // Inserts a symbol or structure at the cursor of the builder's code; the selection goes
 // into the first {} of a structure (or the cursor does).

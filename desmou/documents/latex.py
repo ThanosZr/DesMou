@@ -417,7 +417,8 @@ class LatexRunner:
             env = dict(os.environ)
             if not miktex:
                 env.update(openin_any='p', openout_any='p', shell_escape='f')
-            cmd = [exe, '-interaction=nonstopmode', '-halt-on-error', '-file-line-error',
+            # -synctex=1 (T007 slice 8, D144): the PDF <-> source map, kept with the PDF (_keep_pdf).
+            cmd = [exe, '-interaction=nonstopmode', '-halt-on-error', '-file-line-error', '-synctex=1',
                    '--disable-write18' if miktex else '-no-shell-escape', main]
             name = ENGINE_NAMES[job['engine']]
             ran_bibtex, bib_failed = False, False
@@ -474,7 +475,9 @@ class LatexRunner:
                 self.current = None
 
     def _keep_pdf(self, root, base, warnings):
-        """Copy the fresh PDF to <root>/.desmou/last.pdf (the last successful one); its SHA-256."""
+        """Copy the fresh PDF to <root>/.desmou/last.pdf (the last successful one); its SHA-256.
+        Its SyncTeX file goes first to <root>/.desmou/sync-<SHA-256 of the PDF>.gz (T007 slice
+        8, D144), so a mapping is always read for the PDF it was made with; older ones go."""
         source = root / (base + '.pdf')
         if not source.is_file():
             return None
@@ -485,17 +488,28 @@ class LatexRunner:
             warnings.insert(0, 'PDF > 32 MiB: no preview')
         keep = root / '.desmou'
         keep.mkdir(mode=0o700, exist_ok=True)
-        part = keep / ('last.%s.part' % uuid4().hex)
+        sha = hashlib.sha256(data).hexdigest()
+        sync = root / (base + '.synctex.gz')
+        if sync.is_file() and not sync.is_symlink() and sync.stat().st_size <= MAX_PDF:
+            self._write(keep, 'sync-%s.gz' % sha, sync.read_bytes())
+        self._write(keep, 'last.pdf', data)
+        for old in keep.glob('sync-*.gz'):
+            if old.name != 'sync-%s.gz' % sha and not old.is_symlink():
+                old.unlink(missing_ok=True)
+        return sha
+
+    @staticmethod
+    def _write(folder, name, data):
+        part = folder / ('%s.%s.part' % (name, uuid4().hex))
         fd = os.open(part, os.O_CREAT | os.O_EXCL | os.O_WRONLY | getattr(os, 'O_BINARY', 0), 0o600)
         try:
             with os.fdopen(fd, 'wb') as stream:
                 stream.write(data)
                 stream.flush()
                 os.fsync(stream.fileno())
-            os.replace(part, keep / 'last.pdf')
+            os.replace(part, folder / name)
         finally:
             part.unlink(missing_ok=True)
-        return hashlib.sha256(data).hexdigest()
 
     @staticmethod
     def clean(root, base):

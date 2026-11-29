@@ -79,12 +79,52 @@ PREAMBLE = r"""\documentclass[a4paper,11pt]{article}
 """
 
 
+def preamble(lang):
+    if lang == 'el':
+        return PREAMBLE
+    return PREAMBLE.replace(r'\setmainlanguage{greek}', r'\setmainlanguage{english}').replace(
+        r'\setotherlanguage{english}', r'\setotherlanguage{greek}').replace('[english,greek]{babel}', '[greek,english]{babel}')
+
+
+# T007 slice 8 (D144): what a Markdown solution exported to LaTeX needs beyond the solution
+# preamble: the math packages of what KaTeX accepts in DesMou's builders, a monospaced font with
+# Greek for verbatim/\texttt, struck text (~~x~~), colour for the cover page, links. Packages a
+# smaller TeX may lack (ulem is not in Debian's texlive-latex-extra, found in T007 slice 8; the
+# others are optional too) are loaded only if present, with a plain fallback.
+MARKDOWN_PREAMBLE = r"""\newlength{\desmoustrikew}
+\newcommand{\desmoubm}[1]{\boldsymbol{#1}}
+\newcommand{\desmoucancel}[1]{#1}
+\newcommand{\desmousout}[1]{\settowidth{\desmoustrikew}{#1}\rlap{\rule[0.5ex]{\desmoustrikew}{0.4pt}}#1}
+\IfFileExists{mathtools.sty}{\usepackage{mathtools}}{}
+\IfFileExists{bm.sty}{\usepackage{bm}}{\let\bm\desmoubm}
+\IfFileExists{cancel.sty}{\usepackage{cancel}}{\let\cancel\desmoucancel}
+\usepackage{xcolor}
+\IfFileExists{ulem.sty}{\usepackage[normalem]{ulem}}{\let\sout\desmousout}
+\ifPDFTeX\else
+  \IfFontExistsTF{DejaVu Sans Mono}{\setmonofont{DejaVu Sans Mono}[Scale=MatchLowercase]}{}
+\fi
+\providecommand{\R}{\mathbb{R}}
+\providecommand{\N}{\mathbb{N}}
+\providecommand{\Z}{\mathbb{Z}}
+\providecommand{\Q}{\mathbb{Q}}
+\providecommand{\C}{\mathbb{C}}
+\usepackage[hidelinks]{hyperref}
+"""
+MARKDOWN_NOTE = {'el': '% Από έγγραφο Markdown του DesMou (Έγγραφα → ⇢ LaTeX).',
+                 'en': '% From a DesMou Markdown document (Documents → ⇢ LaTeX).'}
+
+
+def latex_from_markdown(lang, body):
+    """The .tex text of a Markdown solution whose body web/mdtex.js converted."""
+    return (preamble(lang) + MARKDOWN_PREAMBLE + MARKDOWN_NOTE[lang] + '\n\n\\begin{document}\n\n'
+            + body.strip('\n') + '\n\n\\end{document}\n')
+
+
 def latex(kind, lang, title, course='', exam='', problem=''):
     w = WORDS[lang]
-    preamble = PREAMBLE if lang == 'el' else PREAMBLE.replace(r'\setmainlanguage{greek}', r'\setmainlanguage{english}').replace(
-        r'\setotherlanguage{english}', r'\setotherlanguage{greek}').replace('[english,greek]{babel}', '[greek,english]{babel}')
+    preamble_ = preamble(lang)
     if kind == 'blank':
-        return preamble + '\n\\begin{document}\n\n\\section*{%s}\n\n\\end{document}\n' % latex_text(title)
+        return preamble_ + '\n\\begin{document}\n\n\\section*{%s}\n\n\\end{document}\n' % latex_text(title)
     facts = ' --- '.join(latex_text(v) for v in (course, exam) if v.strip())
     heading = latex_text(problem) if problem.strip() else w['problem']
     body = [
@@ -100,4 +140,4 @@ def latex(kind, lang, title, course='', exam='', problem=''):
              r'\subsection*{%s}' % w['solution'], w['from'], r'\[',
              r'  I = \frac{V}{R} = \frac{100\,\mathrm{V}}{20\,\Omega} = 5\,\mathrm{A}', r'\]',
              r'%s $I = 5\,\mathrm{A}$. %s' % (w['so'], w['check']), '', r'\end{document}', '']
-    return preamble + '\n' + '\n'.join(body)
+    return preamble_ + '\n' + '\n'.join(body)

@@ -29,8 +29,11 @@ function pdfPanel(panel,t){
     const body=node('div');body.className='pdf-body';body.append(viewport);
     const notes=typeof annMount==='function'?annMount(panel,t,{stage,image,goto:p=>change(p,t.zoom)}):null;if(notes)body.append(notes.element);
     panel.append(controls,status,body);
+    // T007 slice 8 (D144): SyncTeX of a compiled document (web/srcsync.js): marks and double click.
+    const sync=typeof syncPdfMount==='function'?syncPdfMount(panel,t,{stage,image,status}):null;
+    panel.pdfGoto=p=>change(p,t.zoom);
     function syncControls(){page.value=String(t.page);page.max=String(pages??100000);zoom.value=String(t.zoom);counter.textContent='/ '+(pages??'?');prev.disabled=t.page<=1;next.disabled=pages!==null&&t.page>=pages;out.disabled=t.zoom<=10;inn.disabled=t.zoom>=1000;download.disabled=!connected||!!active||reading;}
-    function clearImage(){image.hidden=true;image.removeAttribute('src');if(objectURL){URL.revokeObjectURL(objectURL);objectURL=null;}delete panel.dataset.pdfReady;notes?.draw();}
+    function clearImage(){image.hidden=true;image.removeAttribute('src');if(objectURL){URL.revokeObjectURL(objectURL);objectURL=null;}delete panel.dataset.pdfReady;notes?.draw();sync?.draw();}
     function change(p,z){const nextPage=pdfBound(p,1,pages??100000,t.page),nextZoom=pdfBound(z,10,1000,t.zoom);if(nextPage===t.page&&nextZoom===t.zoom){syncControls();return;}t.page=nextPage;t.zoom=nextZoom;syncControls();dockChanged();load();}
     // Moving the view into another window (D064 adoptNode) while its raster decodes rejects
     // the pending decode() with EncodingError and reloads the same blob URL in the new
@@ -73,7 +76,7 @@ function pdfPanel(panel,t){
             if(blob.size<8||blob.size>32*1024*1024)throw Error('invalid raster length');
             objectURL=URL.createObjectURL(blob);image.src=objectURL;
             await decoded(current);if(!current())return;
-            pages=count;if(t.page!==actual){t.page=actual;dockChanged();}syncControls();image.hidden=false;status.textContent=pdfWord('ready');panel.dataset.pdfReady=actual+':'+requestedZoom;notes?.draw();
+            pages=count;if(t.page!==actual){t.page=actual;dockChanged();}syncControls();image.hidden=false;status.textContent=pdfWord('ready');panel.dataset.pdfReady=actual+':'+requestedZoom;notes?.draw();sync?.draw();
         // Kind of failure only (diagnostics): a fetch network error, a decode error or an invalid response.
         }catch(error){if(current()){clearImage();panel.dataset.pdfError=error?.name==='TypeError'?'network':error?.name==='EncodingError'?'decode':'invalid';status.textContent=pdfWord('unavailable');}}
         finally{if(controller===request)controller=null;}

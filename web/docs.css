@@ -115,3 +115,35 @@ button.danger{border-color:#b9473a;color:#8d2a1f;background:#fff2f0}
 @media print{
   .dt-cover{aspect-ratio:auto;max-width:none;height:250mm;margin:0;padding:28mm 16mm 18mm;border:0;box-shadow:none;break-after:page;page-break-after:always;font-size:12pt}
 }
+
+/* T007 slice 8 (D144): find and replace (web/findbar.js). The backdrop shares the source's grid
+   cell; the textarea is transparent above it while the bar is open. */
+.docs-source{grid-area:1/1}
+.fb-bar{display:grid;gap:4px;padding:6px 8px;background:#f7fafc;border:1px solid var(--line);border-radius:8px}
+.fb-row{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+.fb-row[hidden]{display:none}
+.fb-row input{flex:1 1 220px;min-width:140px;font:13px/1.4 ui-monospace,"Cascadia Mono",Consolas,Menlo,monospace;padding:.3rem .5rem;border:1px solid var(--line);border-radius:5px}
+.fb-btn{min-width:2.1em;padding:.15rem .45rem;font-size:.85rem}
+.fb-btn[aria-pressed="true"]{background:#1f5f93;border-color:#1f5f93;color:white}
+.fb-count{min-width:7em;font-size:.82rem;color:#536d81;text-align:center}.fb-count.fb-bad{color:#8d2a1f}
+.fb-note{margin:0;font-size:.8rem;color:#536d81}.fb-note:empty{display:none}
+.fb-mirror{grid-area:1/1;position:relative;z-index:0;min-height:0;height:100%;overflow:hidden;margin:0;border-style:solid;border-color:transparent;background:#fcfdfe;color:transparent;pointer-events:none;user-select:none}
+.fb-mirror mark{color:transparent;border-radius:2px;background:#ffe58a}
+.fb-mirror mark.fb-cur{background:#ff9f43;box-shadow:0 0 0 1px #c86a14}
+.docs-source.fb-on{position:relative;z-index:1;background:transparent}
+@media print{.fb-bar,.fb-mirror{display:none!important}}
+
+/* T007 slice 8 (D144): source ↔ preview/PDF (web/srcsync.js) and Markdown → LaTeX (web/mdtex.js). */
+.md-preview [data-line]{cursor:default}
+.md-preview .sync-here{outline:2px solid #f0a500;outline-offset:3px;border-radius:2px;background:#fffaf0}
+.sync-flash{grid-area:1/1;align-self:start;position:relative;z-index:2;pointer-events:none;background:#ffd86b66;border-left:3px solid #f0a500;animation:sync-fade 1.6s ease-out forwards}
+@keyframes sync-fade{0%,60%{opacity:1}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.sync-flash{animation:none}}
+#sync-measure{position:absolute;left:-100000px;top:0;visibility:hidden;box-sizing:border-box;border:0;margin:0;pointer-events:none}
+.sync-layer{position:absolute;inset:0;pointer-events:none}
+.sync-mark{position:absolute;border:2px solid #e07b00;background:#ffb84d40;border-radius:2px;box-sizing:border-box}
+.sync-hint{margin:2px 0;font-size:.78rem;color:#536d81}
+.mt-notes{margin:0;padding-left:1.2em;font-size:.85rem;color:#815215}
+@media print{.md-preview .sync-here,#docs-print-root .sync-here{outline:none!important;background:none!important}.sync-flash{display:none!important}}
+.mt-panel{display:grid;gap:8px;padding:8px 10px;background:#f7fafc;border:1px solid var(--line);border-radius:8px}
+.mt-panel p{margin:0}.mt-panel button.primary{background:#1f5f93;border-color:#1f5f93;color:white}

@@ -24,7 +24,9 @@ POSTS = ('/api/documents/create', '/api/documents/files', '/api/documents/read',
          # T007 slice 3 (D115): the cover page of a document.
          '/api/documents/cover',
          # T007 slice 4 (D124): a Markdown solution from pasted text (e.g. the answer of ChatGPT).
-         '/api/documents/from-text')
+         '/api/documents/from-text',
+         # T007 slice 8 (D144): a Markdown solution exported to LaTeX; SyncTeX (PDF <-> source).
+         '/api/documents/to-latex', '/api/documents/synctex')
 FROM_INBOX = {'name', 'sha256', 'title', 'course_id', 'course_title', 'year', 'period', 'exam_label', 'problem', 'lang'}
 # Install guides opened in the system browser by key; the client never sends an address.
 GUIDES = {'miktex': 'https://miktex.org/download', 'texlive': 'https://tug.org/texlive/',
@@ -35,7 +37,7 @@ GUIDES = {'miktex': 'https://miktex.org/download', 'texlive': 'https://tug.org/t
 
 def read_body(handler, path):
     length = handler.one('Content-Length')
-    limit = WRITE_LIMIT if path in ('/api/documents/write', '/api/documents/from-text') else 16384
+    limit = WRITE_LIMIT if path in ('/api/documents/write', '/api/documents/from-text', '/api/documents/to-latex') else 16384
     if (handler.headers.get_all('Transfer-Encoding') or not length or not length.isascii() or not length.isdecimal()
             or len(length) > len(str(limit)) or int(length) > limit or handler.one('Content-Type') != 'application/json'):
         raise ValueError('invalid body')
@@ -91,6 +93,10 @@ def handle(handler, method):
             result = docs.create_from_text({k: data[k] for k in FROM_INBOX - {'name', 'sha256'}}, name, raw)
         elif path == '/api/documents/from-text' and set(data) == FROM_INBOX - {'name', 'sha256'} | {'text'} and type(data['text']) is str:
             result = docs.create_from_text({k: data[k] for k in FROM_INBOX - {'name', 'sha256'}}, 'solution.md', data['text'].encode('utf-8'))
+        elif path == '/api/documents/to-latex':
+            result = docs.latex_from_markdown(data)
+        elif path == '/api/documents/synctex':
+            result = docs.synctex(data)
         elif path == '/api/documents/compile' and set(data) == {'id', 'engine', 'clean'} and type(data['clean']) is bool:
             folder, main = docs.compile_target(data['id'])
             result = s.latex.start(data['id'], folder, main, data['engine'], data['clean'])
