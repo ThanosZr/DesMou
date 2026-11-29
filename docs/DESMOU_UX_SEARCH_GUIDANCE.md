@@ -1,6 +1,6 @@
 # DesMou — UX, unified discovery and study guidance (S007 extension)
 
-User-directed roadmap revision, 27/11/2026. Design/acceptance plan, not a claim that the new features exist. Builds on S004–S007, the Git-first solution hub and the current T006 candidate. The project is a student engineering workspace, not a social network or general-purpose chatbot. The central shared journey remains collaborative problem-solving through the mplas Git workflow with source provenance, revision-specific peer reviews, coordinator approval and explicit publication consent.
+User-directed roadmap revision, 27/11/2026. Design/acceptance plan, not a claim that the new features exist. Builds on S004–S007, the Git-first solution hub and the current T006 candidate. The project is a student engineering workspace, not a social network or general-purpose chatbot. The central shared journey remains collaborative problem-solving through the Mplas Git workflow with source provenance, revision-specific peer reviews, coordinator approval and explicit publication consent.
 
 ## 1. Design principles and observed reference
 

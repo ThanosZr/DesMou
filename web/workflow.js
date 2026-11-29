@@ -1,5 +1,5 @@
 'use strict';
-// T008/T009 (USER D135): the mplas GitHub workflow inside DesMou, without git. One view (kind
+// T008/T009 (USER D135): the Mplas GitHub workflow inside DesMou, without git. One view (kind
 // "github"): sign-in (GitHub App device code or a fine-grained token), the sandbox settings, the
 // submission of a solution document as a pull request (preview of every file that becomes public,
 // consent, outbox, send), the reviews (two independent reviewers, then the coordinator, pinned to
@@ -9,14 +9,14 @@
 // a token and never talks to GitHub. The state shown is GitHub's (an approval made on github.com or
 // in GitHub Mobile counts the same).
 const wfWords={en:{
-    title:'GitHub workflow (mplas)',intro:'Solve, review and publish exam solutions through the mplas Git workflow, without git: DesMou makes the commits and pull requests for you. The rules are enforced by GitHub; DesMou reads GitHub\'s records.',
+    title:'GitHub workflow (Mplas)',intro:'Solve, review and publish exam solutions through the Mplas Git workflow, without git: DesMou makes the commits and pull requests for you. The rules are enforced by GitHub; DesMou reads GitHub\'s records.',
     account:'Sign-in',signedAs:'Signed in as @{n}',method_app:'GitHub App (device code)',method_token:'fine-grained token',store_windows:'kept in Windows Credential Manager',store_keychain:'kept in the macOS Keychain','store_secret-tool':'kept in the system keyring',store_memory:'kept in memory until DesMou stops (no system keyring found)',
     signOut:'Sign out',signIn:'Sign in with GitHub (device code)',needClient:'The owner has not set the GitHub App\'s client ID yet (Settings below).',codeIs:'Enter this code on GitHub:',openDevice:'Open github.com/login/device',copy:'Copy',copied:'Copied',cancel:'Cancel',waiting:'Waiting for GitHub…',
     l_done:'Signed in.',l_expired:'The code expired; start again.',l_denied:'Cancelled on GitHub.',l_error:'Sign-in failed: {n}',l_cancelled:'Cancelled.',
     withToken:'Or with a fine-grained token',tokenHelp:'Create a token on GitHub (owner: the sandbox\'s owner; repository: the sandbox; contents and pull requests: read and write), then paste it here. GitHub does not let such a token contribute where you are only an outside collaborator: then use the device code.',
     makeToken:'Create the token on GitHub',token:'Token (github_pat_…)',saveToken:'Use this token',
     settings:'Settings (the owner gives these)',repo:'Sandbox repository (owner/name)',client:'GitHub App client ID (public; no secret)',window:'GitHub pages open in',w_browser:'Your browser',w_app:'The DesMou GitHub window (its own profile)',keep:'Keep the GitHub sign-in in the DesMou GitHub window',save:'Save',saved:'Saved.',
-    submit:'Submit a solution',document:'Document',noDocs:'No solution documents yet (Documents → New).',folder:'Exam folder in the repository',folderHint:'semester/course/year/period, as in the mplas repository',license:'Licence',
+    submit:'Submit a solution',document:'Document',noDocs:'No solution documents yet (Documents → New).',folder:'Exam folder in the repository',folderHint:'semester/course/year/period, as in the Mplas repository',license:'Licence',
     pdf:'PDF of the solution',pdf_compiled:'the last compile',pdf_chosen:'the PDF you chose',choosePdf:'Choose the PDF (Print / PDF → Save as PDF)',preview:'Preview what will be sent',
     willSend:'These files will become public on GitHub ({n} bytes):',problems:'Cannot be sent:',warnings:'Read before sending:',
     w_pdf_stale:'The PDF is older than a source file: compile or print again.',w_ai_unchecked:'Unchecked AI text in {n}: check it or remove the note.',w_email:'An e-mail address in {n}.',w_local_path:'A path of your computer in {n}.',
@@ -49,7 +49,7 @@ const wfWords={en:{
     qr:'QR for a phone',qrHint:'Scan it with the phone: the pull request opens in GitHub Mobile or the browser, where you can review and approve.',
     failed:'Failed: {n}',busy:'Working…'},
 el:{
-    title:'Ροή GitHub (mplas)',intro:'Λύσε, έλεγξε και δημοσίευσε λύσεις θεμάτων με τη ροή Git του mplas, χωρίς git: το DesMou κάνει για σένα τα commits και τα pull requests. Τους κανόνες τους επιβάλλει το GitHub· το DesMou διαβάζει τα αρχεία του GitHub.',
+    title:'Ροή GitHub (Mplas)',intro:'Λύσε, έλεγξε και δημοσίευσε λύσεις θεμάτων με τη ροή Git του Mplas, χωρίς git: το DesMou κάνει για σένα τα commits και τα pull requests. Τους κανόνες τους επιβάλλει το GitHub· το DesMou διαβάζει τα αρχεία του GitHub.',
     account:'Σύνδεση',signedAs:'Συνδεδεμένος ως @{n}',method_app:'GitHub App (κωδικός συσκευής)',method_token:'fine-grained token',store_windows:'φυλάσσεται στη Διαχείριση διαπιστευτηρίων των Windows',store_keychain:'φυλάσσεται στο Keychain του macOS','store_secret-tool':'φυλάσσεται στο keyring του συστήματος',store_memory:'φυλάσσεται στη μνήμη μέχρι να κλείσει το DesMou (δεν βρέθηκε keyring)',
     signOut:'Αποσύνδεση',signIn:'Σύνδεση με GitHub (κωδικός συσκευής)',needClient:'Ο ιδιοκτήτης δεν έχει ορίσει ακόμη το client ID του GitHub App (Ρυθμίσεις παρακάτω).',codeIs:'Γράψε αυτόν τον κωδικό στο GitHub:',openDevice:'Άνοιγμα github.com/login/device',copy:'Αντιγραφή',copied:'Αντιγράφηκε',cancel:'Ακύρωση',waiting:'Αναμονή για το GitHub…',
     l_done:'Συνδέθηκες.',l_expired:'Ο κωδικός έληξε· ξεκίνα ξανά.',l_denied:'Ακυρώθηκε στο GitHub.',l_error:'Η σύνδεση απέτυχε: {n}',l_cancelled:'Ακυρώθηκε.',

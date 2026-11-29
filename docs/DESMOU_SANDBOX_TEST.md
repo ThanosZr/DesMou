@@ -1,4 +1,4 @@
-# DesMou · Real test of the mplas workflow on the sandbox (T009/T010 gate; USER D135, D141, D164)
+# DesMou · Real test of the Mplas workflow on the sandbox (T009/T010 gate; USER D135, D141, D164)
 
 Branch `lab-desmou-0.9.0-workflow`, base `aa10f51` (tree `73eaf1f`), package 0.5.0. **Evidence class so far: MOCK only.** This document holds the instrument and, once the owner has done steps 4–8 of `DESMOU_SANDBOX_SETUP.md`, the REAL (read-only) results from GitHub's own records of the sandbox. A row becomes REAL only from a read of github.com, never from the fake GitHub or from what DesMou's page showed.
 

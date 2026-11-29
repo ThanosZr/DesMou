@@ -127,7 +127,7 @@ class Server(ThreadingHTTPServer):
         self.annotations_slot = threading.BoundedSemaphore(1)
         self.annotations = annotations_http.AnnotationsAPI(workspace_root)
         self.folders.annotations = self.annotations
-        # T008/T009 (USER D135): the mplas GitHub workflow (sign-in, submissions, reviews, key,
+        # T008/T009 (USER D135): the Mplas GitHub workflow (sign-in, submissions, reviews, key,
         # Forum post); GitHub is called from the backend only, after the person's action.
         self.workflow_slot = threading.BoundedSemaphore(4)
         self.workflow = workflow_http.WorkflowAPI(workspace_root, self.documents, self.settings)

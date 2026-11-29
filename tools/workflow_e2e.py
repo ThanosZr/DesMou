@@ -54,7 +54,7 @@ def run(browser, server, fake, root):
         # Settings of the view (the owner's values).
         page.locator('#github').click()
         view = page.locator('[data-wf-root]')
-        expect(view.locator('h2')).to_have_text('Ροή GitHub (mplas)')
+        expect(view.locator('h2')).to_have_text('Ροή GitHub (Mplas)')
         settings = view.locator('.wf-settings')
         settings.get_by_label('Sandbox repository (owner/όνομα)').fill(REPO)
         settings.get_by_label('Client ID του GitHub App (δημόσιο· όχι μυστικό)').fill('Iv23liFAKEFAKEFAKE00')

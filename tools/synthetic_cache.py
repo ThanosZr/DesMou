@@ -29,7 +29,7 @@ ATLAS = ('period_id,source_year,date,time,course,source_title,semester,category,
 
 
 def seed_catalogue(root):
-    """Publish the synthetic catalogue snapshot (flow, atlas, empty mplas tree)."""
+    """Publish the synthetic catalogue snapshot (flow, atlas, empty Mplas tree)."""
     ctx = _Context()
     cache = PublicCache(root)
     manifest = {kind: {'commit': 'a' * 40, 'tree': 'b' * 40, 'etag': None, 'entries': []} for kind in SOURCES}

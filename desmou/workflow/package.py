@@ -1,6 +1,6 @@
 """What a submission sends (T009, USER D135: "με τον κώδικα του εγγράφου"). Pure, no I/O.
 
-A DesMou solution document becomes one commit in the sandbox repository, in the mplas layout
+A DesMou solution document becomes one commit in the sandbox repository, in the Mplas layout
 (`εξάμηνο/μάθημα/έτος/περίοδος/` with `thema.pdf` and `lysi.pdf`, README of R001):
 
     <exam folder>/lysi.pdf              the solution as PDF (what readers open)

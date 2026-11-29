@@ -1,4 +1,4 @@
-"""The files that make a sandbox repository work like the mplas workflow (USER D135). Pure, no I/O.
+"""The files that make a sandbox repository work like the Mplas workflow (USER D135). Pure, no I/O.
 
 The owner creates the repository on github.com and uploads these files (Add file → Upload files,
 no git needed); the protection rules are imported once (Settings → Rules → Rulesets → New ruleset
@@ -32,7 +32,7 @@ def codeowners(roles, maintainer):
         raise ValueError('invalid maintainer')
     who = ' '.join('@' + c for c in roles['coordinators'])
     return '\n'.join([
-        '# DesMou sandbox (mplas workflow): a coordinator must approve every change;',
+        '# DesMou sandbox (Mplas workflow): a coordinator must approve every change;',
         '# the rules and the roles file only the maintainer.',
         '*            %s' % who,
         '/.github/    @%s' % maintainer,
@@ -74,12 +74,12 @@ PR_TEMPLATE = '''<!-- DesMou: ελεγκτές και συντονιστής / r
 def readme(repo, roles):
     req = roles['required_reviews']
     return '\n'.join([
-        '# %s · DesMou sandbox (ροή mplas)' % repo, '',
-        'Δοκιμαστικό αποθετήριο για τη ροή λύσεων του mplas μέσα από το DesMou, χωρίς γνώσεις git. '
+        '# %s · DesMou sandbox (ροή Mplas)' % repo, '',
+        'Δοκιμαστικό αποθετήριο για τη ροή λύσεων του Mplas μέσα από το DesMou, χωρίς γνώσεις git. '
         'Μόνο συνθετικό ή αδειοδοτημένο περιεχόμενο.',
-        'A sandbox for the mplas solution workflow through DesMou, without git knowledge. Synthetic or licensed content only.', '',
+        'A sandbox for the Mplas solution workflow through DesMou, without git knowledge. Synthetic or licensed content only.', '',
         '## Δομή · Layout',
-        '`εξάμηνο/μάθημα/έτος/περίοδος/` με `thema.pdf` (εκφώνηση) και `lysi.pdf` (λύση), όπως στο αποθετήριο του mplas. '
+        '`εξάμηνο/μάθημα/έτος/περίοδος/` με `thema.pdf` (εκφώνηση) και `lysi.pdf` (λύση), όπως στο αποθετήριο του Mplas. '
         'Το DesMou προσθέτει την πηγή της λύσης στο `lysi/` (Markdown ή LaTeX, εικόνες, `desmou.json`).', '',
         '## Ρόλοι · Roles (`.desmou/roles.json`)',
         '- Λύτης / Solver: υποβάλλει λύση ως pull request (κλάδος `%s…`).' % BRANCH_PREFIX,

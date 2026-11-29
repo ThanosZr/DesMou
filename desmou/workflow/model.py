@@ -1,4 +1,4 @@
-"""Roles and solution states of the mplas workflow (T008, USER D135; R07, R08, D013). Pure, no I/O.
+"""Roles and solution states of the Mplas workflow (T008, USER D135; R07, R08, D013). Pure, no I/O.
 
 Roles (DESMOU_REQUIREMENTS "Ρόλοι"): Reader (reads, no sign-in), Contributor (signed in, may
 propose), Solver (λύτης: submits a solution as a pull request), Reviewer (ελεγκτής: independent

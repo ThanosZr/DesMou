@@ -1,4 +1,4 @@
-"""HTTP routes of the mplas GitHub workflow (T008/T009, USER D135).
+"""HTTP routes of the Mplas GitHub workflow (T008/T009, USER D135).
 
 Every route needs the session header and DesMou's exact Origin like every private API. GitHub is
 called only from here (the page keeps ``connect-src 'self'``), only after the person's explicit

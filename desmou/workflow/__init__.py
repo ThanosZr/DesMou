@@ -1,4 +1,4 @@
-"""The mplas Git workflow inside DesMou (T008/T009, USER D135): roles, solution states, the
+"""The Mplas Git workflow inside DesMou (T008/T009, USER D135): roles, solution states, the
 submission of a document as a pull request, the coordinator's confirmation key and the Forum post.
 
 Pure parts (no I/O): ``model`` (roles file, the state of a pull request from GitHub's own
