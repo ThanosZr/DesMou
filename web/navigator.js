@@ -289,6 +289,10 @@ navigatorRegister({id:'close_view',score:q=>navHas(q,NAV_CUE.close)&&q.courses.l
     const open=navBest(q).filter(c=>dockTabs().some(t=>t.kind==='course'&&t.course===c.id));
     if(!open.length)return {text:nw('none'),items:navBest(q).map(c=>navCourseItem(c))};
     return {text:nw('close_view',open[0].title),items:[],actions:open.map(c=>navAction(nw('close_view',c.title),()=>{const t=dockTabs().find(v=>v.kind==='course'&&v.course===c.id);if(t)dockClose(dockGroupOf(t.id),t);},true))};}});
+// USER D180: the ΣΗΜΜΥ Discord window, proposed; it opens on the click.
+Object.assign(NAV_WORDS.en,{discord_open:'Open the ΣΗΜΜΥ Discord (sign in there with your Discord account)'});
+Object.assign(NAV_WORDS.el,{discord_open:'Άνοιγμα του Discord της ΣΗΜΜΥ (συνδέεσαι εκεί με τον λογαριασμό σου)'});
+navigatorRegister({id:'discord',score:q=>navHas(q,['discord','ντισκορ','dc σημμυ'])?0.84:0,answer:()=>({text:nw('discord_open'),items:[],actions:[navAction(nw('discord_open'),()=>discordOpen())]})});
 navigatorRegister({id:'forum',score:q=>navHas(q,NAV_CUE.forum)?0.83:0,answer:q=>{
     if(!settingsValue.forum.url)return {text:nw('forum_none'),items:[],actions:[navAction(nw('view_open',nw('v_settings')),()=>settingsOpen())]};
     const cands=navBest(q);

@@ -373,6 +373,33 @@ class ForumWindowProfile(unittest.TestCase):
                 time.sleep(0.01)
             self.assertFalse(profile.exists())
 
+            # D182 (CI 46270936227): a helper re-creates the profile just after a successful removal
+            # (the network service's state and the cache index); it is removed again.
+            window.open('chromium', 'https://forum.example.org/b2', keep=False)
+            profile = window.temporary_profile
+            removed = threading.Event()
+
+            def recreate():
+                while profile.exists():
+                    time.sleep(0.005)
+                removed.set()
+                time.sleep(0.3)
+                (profile / 'Default' / 'Cache').mkdir(parents=True)
+                (profile / 'Default' / 'Network Persistent State').write_text('{}')
+            writer = threading.Thread(target=recreate)
+            writer.start()
+            before = window.recreated
+            started[-1].exit()
+            self.assertTrue(removed.wait(3))
+            writer.join()
+            for _ in range(400):
+                if not profile.exists() and window.recreated > before:
+                    break
+                time.sleep(0.01)
+            self.assertFalse(profile.exists(), 'a re-created profile is removed again')
+            self.assertEqual(window.recreated, before + 1)
+            self.assertEqual(window.leftovers, [])
+
             # Removal impossible for longer than the sweep: kept, retried on the next status read.
             with mock.patch.object(fw, 'SWEEP_SECONDS', 0.3), mock.patch.object(fw.shutil, 'rmtree', side_effect=OSError(16, 'busy')):
                 window.open('chromium', 'https://forum.example.org/c', keep=False)
@@ -566,6 +593,44 @@ class HTTP(unittest.TestCase):
             if not opened:
                 time.sleep(0.02)
         self.assertEqual(len(opened), 2)
+
+    def test_discord_window_opens_the_fixed_address(self):
+        # USER D180: the ΣΗΜΜΥ Discord in its own window at a fixed address; the person signs in there.
+        from desmou.api.forum_window import DiscordWindow
+        opened = []
+        self.server.opener = opened.append
+        status, reply = self.req('/api/discord/open', 'POST', json.dumps({'keep': True}), self.write)
+        self.assertEqual((status, reply), (200, {'opened': True, 'where': 'browser'}))  # no known Chromium
+        for _ in range(50):
+            if not opened:
+                time.sleep(0.02)
+        self.assertEqual(opened, [DiscordWindow.URL])
+        self.assertTrue(DiscordWindow.URL.startswith('https://discord.com/servers/'))
+        started = []
+        self.server.browser_exe = 'chromium'
+        self.server.discord_window.spawn = lambda args: started.append(FakeProcess(args)) or started[-1]
+        status, reply = self.req('/api/discord/open', 'POST', json.dumps({'keep': True}), self.write)
+        self.assertEqual((status, reply), (200, {'opened': True, 'where': 'window', 'window': 'started'}))
+        self.assertEqual(started[0].args[1], '--app=' + DiscordWindow.URL)
+        profile = self.server.discord_window.kept_profile
+        self.assertEqual(profile.name, 'discord-profile')
+        self.assertIn('--user-data-dir=' + str(profile), started[0].args)
+        self.assertNotEqual(profile, self.server.forum_window.kept_profile)  # its own sign-in, not the Forum's
+        state = self.req('/api/discord/status', 'POST', '{}', self.write)[1]
+        self.assertEqual((state['running'], state['profile'], state['kept_signin_stored'], state['url']), (True, 'kept', True, DiscordWindow.URL))
+        self.assertEqual(self.req('/api/discord/forget', 'POST', '{}', self.write)[0], 409)  # in use
+        for bad in ({}, {'keep': 1}, {'keep': True, 'url': 'https://evil.example.org/'}):
+            self.assertEqual(self.req('/api/discord/open', 'POST', json.dumps(bad), self.write)[0], 400)
+        self.assertEqual(self.req('/api/discord/status', 'POST', json.dumps({'x': 1}), self.write)[0], 400)
+        self.server.discord_window.shutdown()
+        self.assertEqual(self.req('/api/discord/forget', 'POST', '{}', self.write), (200, {'forgotten': True}))
+        self.assertFalse(profile.exists())
+        self.assertFalse(self.req('/api/discord/status', 'POST', '{}', self.write)[1]['kept_signin_stored'])
+        status, reply = self.req('/api/discord/open', 'POST', json.dumps({'keep': False}), self.write)
+        self.assertEqual(reply['window'], 'started')
+        self.assertTrue(Path(started[-1].args[2].split('=', 1)[1]).name.startswith('desmou-discord-'))
+        self.server.discord_window.shutdown()
+        self.assertEqual(self.server.discord_window.leftovers, [])
 
 
 if __name__ == '__main__':

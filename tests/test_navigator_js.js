@@ -94,6 +94,7 @@ r = expect('ψάξε στις σημειώσεις μου για fourier', 'mine
 expect('ζζζζ', 'fallback', (x) => x.text.length > 0);
 run("lang='en'");
 expect('hello, what can you do?', 'hello', (x) => x.text.startsWith('I can'));
+expect('open the ΣΗΜΜΥ discord', 'discord', (x) => x.actions.length === 1 && x.actions[0][1] === false); // D180: opens on the click only
 assert.deepEqual(calls, [], 'no request ran an action by itself'); checks++;
 
 (async () => {

@@ -202,10 +202,10 @@ def forum_window(exe):
         if profile.exists():  # say why (CI 46251333426): what is left, who still holds it, the removal error
             raise AssertionError('temporary Forum profile removed: ' + json.dumps({
                 'shutdown_ms': closed, 'running': window.running(), 'cleanup_error': window.cleanup_error,
-                'cleanup_retries': window.cleanup_retries, 'left': profile_files(profile), 'holders': profile_holders(profile)}))
+                'cleanup_retries': window.cleanup_retries, 'recreated': window.recreated, 'left': profile_files(profile), 'holders': profile_holders(profile)}))
         site.shutdown()
         return {'download_in_inbox_ms': landed, 'source': entry['source'], 'xattrs': attributes, 'other_files': leftovers, 'profile_removed': True,
-                'shutdown_ms': closed, 'cleanup_retries': window.cleanup_retries, 'cleanup_error': window.cleanup_error}
+                'shutdown_ms': closed, 'cleanup_retries': window.cleanup_retries, 'cleanup_error': window.cleanup_error, 'recreated': window.recreated}
 
 
 def profile_files(profile, limit=25):

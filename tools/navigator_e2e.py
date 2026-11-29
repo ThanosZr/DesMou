@@ -123,6 +123,26 @@ def run(browser, server, root):
         answer = page.locator('.navigator-a[data-intent]').last
         expect(answer).to_have_attribute('data-intent', 'open_view')
         out['titles'] = 'passed'
+        # USER D180: the ΣΗΜΜΥ Discord, from the Navigator and from the sidebar (no Chromium known
+        # here, so the system-browser opener records it; the window itself is tests/test_inbox.py).
+        from desmou.api.forum_window import DiscordWindow
+        answer = ask(page, 'open the ΣΗΜΜΥ discord')
+        expect(answer).to_have_attribute('data-intent', 'discord')
+        before = len(opened)
+        answer.locator('button.navigator-primary').click()
+        deadline = time.monotonic() + 5
+        while len(opened) == before:
+            require(time.monotonic() < deadline, 'discord not opened')
+            time.sleep(0.05)
+        require(opened[-1] == DiscordWindow.URL, 'discord address: %r' % opened[-1])
+        page.locator('#discord').click()
+        deadline = time.monotonic() + 5
+        while len(opened) == before + 1:
+            require(time.monotonic() < deadline, 'sidebar discord button')
+            time.sleep(0.05)
+        require(opened[-1] == DiscordWindow.URL, 'sidebar discord address')
+        out['discord'] = 'passed'
+        opened.clear()  # the Forum checks below count the Forum's own links
         # Forum: the default ΣΗΜΜΥ address; a course without a link gets the Forum itself.
         answer = ask(page, 'forum discussions for signals')
         expect(answer).to_contain_text('No discussion link for this course yet')

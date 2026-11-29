@@ -82,6 +82,9 @@ def write_preferences(profile, inbox):
 
 
 SWEEP_SECONDS = 10.0  # a browser's helper processes may still write into its profile just after it exits
+# D182 (CI 46270936227): a helper may even re-create the profile just after a successful removal
+# (Default/Cache, Network Persistent State); a removed profile is watched this long and removed again.
+SETTLE_SECONDS = 2.0
 
 
 class ForumWindow:
@@ -99,6 +102,8 @@ class ForumWindow:
         self.leftovers = []       # temporary profiles not removed yet: retried, never forgotten
         self.cleanup_error = None # the last failed removal (error type and errno only), for diagnostics
         self.cleanup_retries = 0
+        self.removed = {}         # removed temporary profiles -> time until a re-created one is removed again (D182)
+        self.recreated = 0        # how many times a removed profile came back (diagnostics)
         self.spawn = lambda args: subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     @property
@@ -117,6 +122,13 @@ class ForumWindow:
         """One pass over the temporary profiles still on disk (with the lock held). A failed
         removal stays listed: before, an error here was ignored and the profile, with the Forum
         sign-in of that window, stayed on the disk (CI 46251333426)."""
+        now = time.monotonic()
+        for path, until in list(self.removed.items()):
+            if now > until:
+                del self.removed[path]
+            elif os.path.lexists(path) and path not in self.leftovers:
+                self.leftovers.append(path)  # re-created by a helper after the removal (D182)
+                self.recreated += 1
         for path in list(self.leftovers):
             try:
                 shutil.rmtree(path)  # refuses a symbolic link; DesMou made the folder with mkdtemp
@@ -126,6 +138,7 @@ class ForumWindow:
                 self.cleanup_error = '%s errno %s' % (type(e).__name__, getattr(e, 'errno', None))
                 continue
             self.leftovers.remove(path)
+            self.removed[path] = time.monotonic() + SETTLE_SECONDS
         return not self.leftovers
 
     def _reap(self):
@@ -146,8 +159,10 @@ class ForumWindow:
         while True:
             with self.lock:
                 if self._remove_leftovers():
-                    return True
-                self.cleanup_retries += 1
+                    if not self.removed:  # settled: nothing re-created for SETTLE_SECONDS (D182)
+                        return True
+                else:
+                    self.cleanup_retries += 1
             if time.monotonic() >= deadline:
                 return False
             time.sleep(0.1)
@@ -238,3 +253,15 @@ class GitHubWindow(ForumWindow):
     downloads go to the Inbox like the Forum window's."""
     PROFILE = 'github-profile'
     PREFIX = 'desmou-github-'
+
+
+class DiscordWindow(ForumWindow):
+    """The ΣΗΜΜΥ Discord (USER D180, 29/11/2026: "βάλε και το discord της σημμυ να μπορούν να
+    μπαίνουν τα παιδιά και από εκεί … να συνδέονται κανονικά"): the same isolated app window, on
+    the server's own page in Discord's discovery. The person signs in to Discord there with their
+    own account; DesMou never sees the password, cookies or messages, reads nothing and posts
+    nothing. The sign-in is kept in ``private/discord-profile`` only if the person chooses so, and
+    can be forgotten; downloads go to the Inbox like the Forum window's."""
+    PROFILE = 'discord-profile'
+    PREFIX = 'desmou-discord-'
+    URL = 'https://discord.com/servers/semmu-947623366276284497'

@@ -24,7 +24,9 @@ from desmou.api.pdf_raster_cache import RasterCache
 from desmou.api.pdf_compile_cache import CompiledPDF
 from desmou.api.native_windows import NativeWindows
 from desmou.api.inbox import MAX_FILE as MAX_IMPORT, Inbox
-from desmou.api.forum_window import ForumWindow, GitHubWindow
+from desmou.api.forum_window import DiscordWindow, ForumWindow, GitHubWindow
+from desmou.api.pdf_preview import renderer_missing
+from desmou.api.pdf_wasm_install import install_job
 from desmou.api import documents as documents_http
 from desmou.api import organize as organize_http
 from desmou.api import annotations as annotations_http
@@ -69,7 +71,8 @@ ASSETS = {'/': ('index.html', 'text/html; charset=utf-8'), '/app.js': ('app.js',
           '/viewhost.html': ('viewhost.html', 'text/html; charset=utf-8'), '/viewhost.js': ('viewhost.js', 'text/javascript; charset=utf-8')}
 ROOT = Path(__file__).resolve().parents[2] / 'web'
 # R56 (iteration 11): small JSON requests of the Inbox, attachments and Forum window.
-INBOX_POSTS = ('/api/inbox/discard', '/api/inbox/attach', '/api/inbox/reveal', '/api/attachments/remove', '/api/forum-window/forget')
+INBOX_POSTS = ('/api/inbox/discard', '/api/inbox/attach', '/api/inbox/reveal', '/api/attachments/remove', '/api/forum-window/forget',
+               '/api/discord/open', '/api/discord/status', '/api/discord/forget')  # D180: the ΣΗΜΜΥ Discord window
 
 
 class Server(ThreadingHTTPServer):
@@ -105,6 +108,7 @@ class Server(ThreadingHTTPServer):
         self.inbox_slot = threading.BoundedSemaphore(1)
         self.inbox = Inbox(workspace_root)
         self.forum_window = ForumWindow(workspace_root)
+        self.discord_window = DiscordWindow(workspace_root)  # D180
         self.browser_exe = None
         # T007 slice 1 (D099): private study documents, the LaTeX adapter and pinned assets.
         self.documents_slot = threading.BoundedSemaphore(1)
@@ -153,7 +157,8 @@ class Server(ThreadingHTTPServer):
         self._launch_used = []      # consumed tickets, to recognise a replay
         self.launch_replayed = False
         self.ready, self.stop = threading.Event(), threading.Event()
-        self.scheduler = Scheduler({'demo': demo, **public_handlers(workspace_root)})
+        # D179: the PDF viewer's "Install the PDF renderer" button (pinned, checked; on the person's click only).
+        self.scheduler = Scheduler({'demo': demo, **public_handlers(workspace_root), 'pdf-renderer-install': install_job})
         self.assets = {p: ((ROOT / name).read_bytes(), mime) for p, (name, mime) in ASSETS.items()}
         super().__init__(('127.0.0.1', 0), Handler)
         self.host = f'127.0.0.1:{self.server_port}'
@@ -178,6 +183,14 @@ class Server(ThreadingHTTPServer):
         if forum['window'] == 'app' and self.browser_exe:
             return {'opened': True, 'where': 'window', 'window': self.forum_window.open(self.browser_exe, url, forum['keep_signin'])}
         threading.Thread(target=self.opener, args=(url,), daemon=True).start()
+        return {'opened': True, 'where': 'browser'}
+
+    def open_discord(self, keep):
+        """D180: the ΣΗΜΜΥ Discord at its fixed address, in the DesMou Discord window when a
+        Chromium browser is known (the person signs in there), otherwise the system browser."""
+        if self.browser_exe:
+            return {'opened': True, 'where': 'window', 'window': self.discord_window.open(self.browser_exe, DiscordWindow.URL, keep)}
+        threading.Thread(target=self.opener, args=(DiscordWindow.URL,), daemon=True).start()
         return {'opened': True, 'where': 'browser'}
 
     def open_link(self, url):
@@ -438,6 +451,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, s.inbox.detach(data))
             if self.path == '/api/forum-window/forget' and not data:
                 return self.reply(200, s.forum_window.forget())
+            if self.path == '/api/discord/open' and set(data) == {'keep'} and type(data['keep']) is bool:
+                return self.reply(200, s.open_discord(data['keep']))
+            if self.path == '/api/discord/status' and not data:
+                return self.reply(200, {**s.discord_window.status(s.browser_exe), 'url': DiscordWindow.URL})
+            if self.path == '/api/discord/forget' and not data:
+                return self.reply(200, s.discord_window.forget())
             return self.deny(400)
         except RevisionConflict:
             return self.deny(409)
@@ -594,6 +613,12 @@ class Handler(BaseHTTPRequestHandler):
                 if set(data) != {'revision'}:
                     raise ValueError()
                 key = s.scheduler.submit('public-sync', 'public-catalogue', data['revision'], {}, priority=2, timeout=60)
+                return self.reply(202, {'id': key})
+            if self.path == '/api/pdf-renderer/install':
+                # D179: only where the pinned asset is what is missing (Windows/macOS).
+                if data or renderer_missing() not in ('asset', 'runtime_asset'):
+                    return self.deny(409 if not data else 400)
+                key = s.scheduler.submit('pdf-renderer-install', 'pdf-renderer', 0, {}, priority=2, timeout=60)
                 return self.reply(202, {'id': key})
             if self.path == '/api/public-download':
                 if set(data) != {'snapshot', 'path'} or not isinstance(data['snapshot'], str) or not re.fullmatch('[0-9a-f]{64}', data['snapshot']):

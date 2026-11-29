@@ -1,5 +1,6 @@
 import http.client
 import json
+import tempfile
 import threading
 import time
 import unittest
@@ -185,6 +186,40 @@ class API(unittest.TestCase):
         self.assertEqual(json.loads(self.req('/api/jobs/'+key, headers=self.auth())[2])['result'], {'steps': 2})
         self.assertEqual(self.req('/api/shutdown', 'POST', '{}', self.auth())[0], 200)
         self.assertTrue(self.s.stop.wait(1))
+
+    def test_pdf_renderer_install_button(self):
+        # USER D179: the PDF viewer's button runs the pinned installer as a job, only where the
+        # pinned asset is what is missing; the installer itself checks the bytes (below).
+        from unittest.mock import patch
+        self.assertEqual(self.req('/api/ready', 'POST', '{}', self.auth())[0], 200)
+        with patch('desmou.api.server.renderer_missing', return_value=None):
+            self.assertEqual(self.req('/api/pdf-renderer/install', 'POST', '{}', self.auth())[0], 409)
+        with patch('desmou.api.server.renderer_missing', return_value='seccomp'):
+            self.assertEqual(self.req('/api/pdf-renderer/install', 'POST', '{}', self.auth())[0], 409)
+        with patch('desmou.api.server.renderer_missing', return_value='asset'):
+            self.assertEqual(self.req('/api/pdf-renderer/install', 'POST', '{"url":"https://evil.example.org/"}', self.auth())[0], 400)
+            with patch('desmou.api.pdf_wasm_install.install', return_value='a' * 64) as install:
+                status, _, body = self.req('/api/pdf-renderer/install', 'POST', '{}', self.auth())
+                self.assertEqual(status, 202)
+                key = json.loads(body)['id']
+                self.assertEqual(done(self.s.scheduler, key)['state'], 'succeeded')
+            install.assert_called_once()
+        self.assertEqual(json.loads(self.req('/api/jobs/' + key, headers=self.auth())[2])['result'], {'sha256': 'a' * 64})
+
+    def test_pdf_renderer_installer_writes_nothing_unchecked(self):
+        from desmou.api import pdf_wasm_install as installer
+        with tempfile.TemporaryDirectory() as directory:
+            target = Path(directory)
+            served = []
+            def wrong(path, size):
+                served.append(path)
+                return b'\0' * size  # right size, wrong bytes
+            with self.assertRaises(ValueError):
+                installer.install(get=wrong, target=target)
+            self.assertEqual(served, ['src/vendor/pdfium.wasm'])  # notices are not even fetched
+            self.assertEqual(list(target.iterdir()), [])
+        with self.assertRaises(ValueError):
+            installer.install_job({'url': 'x'}, None)
 
     def test_invalid_body(self):
         for body in ('[]', '{', ' '*16385, '{"revision":-1,"steps":1}'):
