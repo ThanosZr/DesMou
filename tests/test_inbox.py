@@ -11,6 +11,7 @@ import threading
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 from urllib.parse import quote
 
 from desmou.api import inbox as inbox_module
@@ -317,6 +318,73 @@ class ForumWindowProfile(unittest.TestCase):
             self.assertEqual((prefs['download']['prompt_for_download'], prefs['download']['extensions_to_open']), (False, ''))
             path.write_text('{broken', encoding='utf-8')
             self.assertFalse(json.loads(write_preferences(profile, inbox).read_text(encoding='utf-8'))['download']['prompt_for_download'])
+
+    def test_a_failed_profile_removal_is_retried_not_forgotten(self):
+        """CI 46251333426: the temporary profile (the Forum sign-in of that window) stayed on the
+        disk after the window closed. A removal that fails, e.g. while a helper process of the
+        browser still writes into the profile, is retried and never dropped silently."""
+        from desmou.api import forum_window as fw
+        real = fw.shutil.rmtree
+        with tempfile.TemporaryDirectory() as root:
+            window = ForumWindow(root)
+            started = []
+            window.spawn = lambda args: started.append(FakeProcess(args)) or started[-1]
+            fails = {'left': 3}
+
+            def flaky(path, *a, **kw):
+                if fails['left'] > 0:
+                    fails['left'] -= 1
+                    raise OSError(39, 'Directory not empty')
+                return real(path, *a, **kw)
+            with mock.patch.object(fw.shutil, 'rmtree', flaky):
+                window.open('chromium', 'https://forum.example.org/a', keep=False)
+                profile = window.temporary_profile
+                self.assertTrue(profile.is_dir())
+                started[0].exit()
+                for _ in range(300):
+                    if not profile.exists():
+                        break
+                    time.sleep(0.01)
+            self.assertFalse(profile.exists())
+            self.assertEqual((window.leftovers, window.cleanup_error), ([], 'OSError errno 39'))
+            self.assertGreaterEqual(window.cleanup_retries, 2)
+            self.assertIsNone(window.temporary_profile)
+
+            # A helper that keeps writing into the profile for a while after the browser exited.
+            window.open('chromium', 'https://forum.example.org/b', keep=False)
+            profile, stop = window.temporary_profile, time.monotonic() + 0.5
+
+            def helper():
+                n = 0
+                while time.monotonic() < stop:
+                    try:
+                        (profile / 'Crashpad').mkdir(exist_ok=True)  # never the profile itself again
+                        (profile / 'Crashpad' / ('f%d' % n)).write_bytes(b'x' * 4096)
+                    except OSError:
+                        pass
+                    n += 1
+            writer = threading.Thread(target=helper)
+            writer.start()
+            started[1].exit()
+            writer.join()
+            for _ in range(300):
+                if not profile.exists():
+                    break
+                time.sleep(0.01)
+            self.assertFalse(profile.exists())
+
+            # Removal impossible for longer than the sweep: kept, retried on the next status read.
+            with mock.patch.object(fw, 'SWEEP_SECONDS', 0.3), mock.patch.object(fw.shutil, 'rmtree', side_effect=OSError(16, 'busy')):
+                window.open('chromium', 'https://forum.example.org/c', keep=False)
+                profile = window.temporary_profile
+                window.shutdown()  # waits for the exit, then sweeps for half of SWEEP_SECONDS
+                self.assertTrue(profile.exists())
+                self.assertEqual(window.leftovers, [str(profile)])
+                time.sleep(0.5)  # the watcher's sweep gives up too
+                self.assertEqual(window.leftovers, [str(profile)])
+            self.assertFalse(window.status(True)['running'])
+            self.assertFalse(profile.exists())
+            self.assertEqual(window.leftovers, [])
 
     def test_temporary_and_kept_profiles(self):
         with tempfile.TemporaryDirectory() as root:

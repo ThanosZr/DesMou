@@ -19,6 +19,7 @@ import http.server
 import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import threading
@@ -179,7 +180,7 @@ def forum_window(exe):
         window, inbox = ForumWindow(root), Inbox(root)
         t0 = time.monotonic()
         require(window.open(exe, 'http://127.0.0.1:%d/' % site.server_port, keep=False) == 'started', 'Forum window started')
-        profile = Path(window._temporary.name)
+        profile = window.temporary_profile
         target = inbox.folder / 'exam-2024.pdf'
         while not target.exists():
             require(time.monotonic() - t0 < 30 and window.running(), 'download did not reach the Inbox')
@@ -191,14 +192,43 @@ def forum_window(exe):
         backdate(target)
         entry = inbox.list()['entries'][0]
         require(entry['name'] == 'exam-2024.pdf' and entry['media'] == 'pdf', 'listed as PDF')
+        t1 = time.monotonic()
         window.shutdown()
+        closed = round((time.monotonic() - t1) * 1000)
         for _ in range(100):
             if not profile.exists():
                 break
             time.sleep(0.05)
-        require(not profile.exists(), 'temporary Forum profile removed')
+        if profile.exists():  # say why (CI 46251333426): what is left, who still holds it, the removal error
+            raise AssertionError('temporary Forum profile removed: ' + json.dumps({
+                'shutdown_ms': closed, 'running': window.running(), 'cleanup_error': window.cleanup_error,
+                'cleanup_retries': window.cleanup_retries, 'left': profile_files(profile), 'holders': profile_holders(profile)}))
         site.shutdown()
-        return {'download_in_inbox_ms': landed, 'source': entry['source'], 'xattrs': attributes, 'other_files': leftovers, 'profile_removed': True}
+        return {'download_in_inbox_ms': landed, 'source': entry['source'], 'xattrs': attributes, 'other_files': leftovers, 'profile_removed': True,
+                'shutdown_ms': closed, 'cleanup_retries': window.cleanup_retries, 'cleanup_error': window.cleanup_error}
+
+
+def profile_files(profile, limit=25):
+    """Relative names of what is still in a profile (names only, no contents)."""
+    try:
+        return sorted(str(p.relative_to(profile)) for p in profile.rglob('*'))[:limit]
+    except OSError as e:
+        return ['<%s>' % type(e).__name__]
+
+
+def profile_holders(profile, limit=10):
+    """Processes whose command line names the profile (POSIX ps): kind and executable name."""
+    try:
+        out = subprocess.run(['ps', '-eo', 'pid=,args='], capture_output=True, text=True, timeout=10).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+    found = []
+    for line in out.splitlines():
+        if str(profile) in line:
+            parts = line.split()
+            kind = next((a for a in parts if a.startswith('--type=')), '--type=browser')
+            found.append('%s %s %s' % (parts[0], parts[1].rsplit('/', 1)[-1], kind))
+    return found[:limit]
 
 
 def main():

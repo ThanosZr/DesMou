@@ -9,7 +9,9 @@ to the private Inbox (desmou.api.inbox) without a prompt, PDFs are saved instead
 the window, and no downloaded type is ever opened automatically.
 
 Profile: temporary by default (created for the window, removed when it closes or DesMou
-stops); with the opt-in setting ``forum.keep_signin`` it is kept in
+stops; a removal that fails while the browser's helpers still write into it is retried for
+``SWEEP_SECONDS`` and on every later status read, never given up silently); with the opt-in
+setting ``forum.keep_signin`` it is kept in
 ``<root>/private/forum-profile`` so the Forum sign-in survives a restart, and "Forget the
 Forum sign-in" deletes it. Unlike the DesMou window, the Forum window keeps Chromium's normal
 network behaviour (system proxy, Safe Browsing for downloads): it browses the real web.
@@ -21,6 +23,7 @@ import shutil
 import subprocess
 import tempfile
 import threading
+import time
 
 from desmou.library import WorkspacePaths, default_root, directory
 
@@ -78,6 +81,9 @@ def write_preferences(profile, inbox):
     return path
 
 
+SWEEP_SECONDS = 10.0  # a browser's helper processes may still write into its profile just after it exits
+
+
 class ForumWindow:
     """At most one Forum browser instance per DesMou session; later links are handed to it
     (Chromium's single instance per profile opens them as further app windows)."""
@@ -89,7 +95,10 @@ class ForumWindow:
         self.lock = threading.Lock()
         self.proc = None
         self.kind = None          # 'temporary' | 'kept' while running
-        self._temporary = None    # TemporaryDirectory of a temporary profile
+        self._temporary = None    # path of the temporary profile while the window runs
+        self.leftovers = []       # temporary profiles not removed yet: retried, never forgotten
+        self.cleanup_error = None # the last failed removal (error type and errno only), for diagnostics
+        self.cleanup_retries = 0
         self.spawn = lambda args: subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     @property
@@ -100,17 +109,48 @@ class ForumWindow:
     def inbox(self):
         return self.paths.private / 'inbox'
 
+    @property
+    def temporary_profile(self):
+        return Path(self._temporary) if self._temporary is not None else None
+
+    def _remove_leftovers(self):
+        """One pass over the temporary profiles still on disk (with the lock held). A failed
+        removal stays listed: before, an error here was ignored and the profile, with the Forum
+        sign-in of that window, stayed on the disk (CI 46251333426)."""
+        for path in list(self.leftovers):
+            try:
+                shutil.rmtree(path)  # refuses a symbolic link; DesMou made the folder with mkdtemp
+            except FileNotFoundError:
+                pass
+            except OSError as e:
+                self.cleanup_error = '%s errno %s' % (type(e).__name__, getattr(e, 'errno', None))
+                continue
+            self.leftovers.remove(path)
+        return not self.leftovers
+
     def _reap(self):
         """Forget an exited instance and remove its temporary profile."""
         if self.proc is not None and self.proc.poll() is not None:
             self.proc = None
             self.kind = None
             if self._temporary is not None:
-                try:
-                    self._temporary.cleanup()
-                except OSError:
-                    pass
+                self.leftovers.append(self._temporary)
                 self._temporary = None
+        if self.leftovers:
+            self._remove_leftovers()
+
+    def _sweep(self, seconds):
+        """Retry the removal of temporary profiles for up to `seconds`, the lock released between
+        passes. True when none is left."""
+        deadline = time.monotonic() + seconds
+        while True:
+            with self.lock:
+                if self._remove_leftovers():
+                    return True
+                self.cleanup_retries += 1
+            if time.monotonic() >= deadline:
+                return False
+            time.sleep(0.1)
 
     def running(self):
         with self.lock:
@@ -129,7 +169,7 @@ class ForumWindow:
         with self.lock:
             self._reap()
             if self.proc is not None:
-                profile = self.kept_profile if self.kind == 'kept' else Path(self._temporary.name)
+                profile = self.kept_profile if self.kind == 'kept' else Path(self._temporary)
                 helper = self.spawn(command(exe, url, profile))
                 threading.Thread(target=helper.wait, daemon=True).start()  # exits once handed over
                 return 'handed'
@@ -140,14 +180,14 @@ class ForumWindow:
                 directory(self.kept_profile)
                 profile, temporary = self.kept_profile, None
             else:
-                temporary = tempfile.TemporaryDirectory(prefix=self.PREFIX)
-                profile = Path(temporary.name)
+                temporary = tempfile.mkdtemp(prefix=self.PREFIX)  # 0700, this account only
+                profile = Path(temporary)
             try:
                 write_preferences(profile, self.inbox)
                 self.proc = self.spawn(command(exe, url, profile))
             except BaseException:
                 if temporary is not None:
-                    temporary.cleanup()
+                    shutil.rmtree(temporary, ignore_errors=True)
                 raise
             self.kind, self._temporary = ('kept' if keep else 'temporary'), temporary
             threading.Thread(target=self._watch, args=(self.proc,), daemon=True).start()
@@ -158,6 +198,7 @@ class ForumWindow:
         with self.lock:
             if self.proc is proc:
                 self._reap()
+        self._sweep(SWEEP_SECONDS)
 
     def forget(self):
         """Delete the kept Forum profile (the stored sign-in). Refused while it is in use."""
@@ -185,6 +226,7 @@ class ForumWindow:
                 proc.wait()
         with self.lock:
             self._reap()
+        self._sweep(SWEEP_SECONDS / 2)
 
 
 class GitHubWindow(ForumWindow):
