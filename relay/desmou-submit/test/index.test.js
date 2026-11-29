@@ -46,12 +46,31 @@ test('validation rejects what the relay must never forward', () => {
     [(b) => { b.files.push({ path: 'SOLUTION.md', content: b64('x') }); }, 400],
     [(b) => { b.files = [1, 2, 3, 4].map((i) => ({ path: 'f' + i + '.md', content: b64('x') })); }, 400],
     [(b) => { b.files[0].content = b64('x'.repeat(3000)); }, 413],
+    // D163: names Git for Windows cannot check out (a reviewer could not fetch the PR there).
+    [(b) => { b.files[0].path = 'con.md'; }, 400],
+    [(b) => { b.files[0].path = 'AUX.tex'; }, 400],
+    [(b) => { b.files[0].path = 'figs/nul.png'; }, 400],
+    [(b) => { b.files[0].path = 'com1/a.md'; }, 400],
+    [(b) => { b.files[0].path = 'Lpt9.txt'; }, 400],
+    [(b) => { b.files[0].path = 'dir./a.md'; }, 400],
+    [(b) => { b.files[0].path = 'a.md.'; }, 400],
   ];
   for (const [mutate, status] of cases) {
     const body = good();
     mutate(body);
     assert.throws(() => validate(body, LIMITS), (e) => e instanceof Rejected && e.status === status, JSON.stringify(body).slice(0, 120));
   }
+});
+
+test('decomposed Greek text is the same text: accepted and forwarded as NFC (D163)', () => {
+  const body = good();
+  body.course = 'Σήματα και Συστήματα'.normalize('NFD');
+  body.title = 'Λύση θέματος 3'.normalize('NFD');
+  const sub = validate(body, LIMITS);
+  assert.equal(sub.course, 'Σήματα και Συστήματα'.normalize('NFC'));
+  assert.equal(sub.title, 'Λύση θέματος 3'.normalize('NFC'));
+  for (const name of ['console.md', 'auxiliary.tex', 'com10.md', 'nullable.png', 'a.b/c.md'])
+    assert.doesNotThrow(() => validate({ ...good(), files: [{ path: name, content: b64('x') }] }, LIMITS), name);
 });
 
 test('the App JWT is RS256, verifiable and short-lived', async () => {

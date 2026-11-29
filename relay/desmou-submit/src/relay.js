@@ -16,6 +16,9 @@ const ALLOWED = /^[a-z0-9][a-z0-9._-]{0,63}(\/[a-z0-9][a-z0-9._-]{0,63}){0,3}$/i
 const EXTENSIONS = ['.md', '.tex', '.txt', '.png', '.jpg', '.jpeg', '.pdf'];
 // No @ (mentions), # (issue links), [ ] (links), < > or | (HTML, tables) in the free-text fields.
 const TEXT_FIELD = /^[\p{L}\p{N} .,:;()\/+'"&_-]{1,120}$/u;
+// Names Git for Windows refuses to check out (core.protectNTFS): a device name with any
+// extension, or a part ending in a dot. The DesMou package refuses them too (D138, D163).
+const DEVICE = /^(?:con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\..*)?$/i;
 
 export class Rejected extends Error {
   constructor(status, error) { super(error); this.status = status; this.error = error; }
@@ -39,8 +42,13 @@ export function validate(body, limits) {
   if (keys !== expected) throw new Rejected(400, 'fields must be exactly: ' + expected);
   if (body.schema !== SCHEMA) throw new Rejected(400, 'unknown schema');
   if (!limits.licenses.includes(body.license)) throw new Rejected(400, 'the license must be one of: ' + limits.licenses.join(', '));
+  const text = {};
   for (const field of ['course', 'exam', 'problem', 'title']) {
-    if (typeof body[field] !== 'string' || !TEXT_FIELD.test(body[field])) throw new Rejected(400, field + ' is missing or has characters that are not allowed');
+    // NFC first: Greek typed or copied on macOS may arrive decomposed (a letter and a
+    // combining accent), which is the same text and was refused (D163).
+    const value = typeof body[field] === 'string' ? body[field].normalize('NFC') : null;
+    if (value === null || !TEXT_FIELD.test(value)) throw new Rejected(400, field + ' is missing or has characters that are not allowed');
+    text[field] = value;
   }
   if (typeof body.client !== 'string' || !/^DesMou [0-9]+\.[0-9]+\.[0-9]+$/.test(body.client)) throw new Rejected(400, 'client must be "DesMou x.y.z"');
   if (!Array.isArray(body.files) || body.files.length < 1 || body.files.length > limits.maxFiles) {
@@ -51,7 +59,7 @@ export function validate(body, limits) {
   const files = body.files.map((f) => {
     if (!f || typeof f !== 'object' || Object.keys(f).sort().join(',') !== 'content,path') throw new Rejected(400, 'each file is {path, content}');
     const path = f.path;
-    if (typeof path !== 'string' || !ALLOWED.test(path) || path.split('/').some((p) => p === '.' || p === '..' || p.startsWith('.'))) {
+    if (typeof path !== 'string' || !ALLOWED.test(path) || path.split('/').some((p) => p === '.' || p === '..' || p.startsWith('.') || p.endsWith('.') || DEVICE.test(p))) {
       throw new Rejected(400, 'file path not allowed');
     }
     if (!EXTENSIONS.some((e) => path.toLowerCase().endsWith(e))) throw new Rejected(400, 'file type not allowed');
@@ -63,7 +71,7 @@ export function validate(body, limits) {
     if (total > limits.maxBytes) throw new Rejected(413, 'package larger than ' + limits.maxBytes + ' bytes');
     return { path, content: f.content, size: bytes.length };
   });
-  return { course: body.course, exam: body.exam, problem: body.problem, title: body.title, client: body.client, license: body.license, files, total };
+  return { ...text, client: body.client, license: body.license, files, total };
 }
 
 // ---------------------------------------------------------------- GitHub App authentication

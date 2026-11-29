@@ -76,10 +76,11 @@ jobs:
         run: python -m tools.inbox_e2e
       - name: T007 slice 1 Documents view, editor and pinned asset install (D099-D104); compile only where TeX is installed
         run: python -m tools.docs_e2e
-      # The real Forum window download needs Chromium with its sandbox (not root); it has never
-      # run in CI, so its first results are informational (local test page, never the Forum).
-      - name: R56 Forum window download into the Inbox, headed Linux X11 (informational)
-        continue-on-error: true
+      # The real Forum window download needs Chromium with its sandbox (not root), against a
+      # local test page, never the Forum. D155 ran it as informational until its first results
+      # were read: passed at 0a56f8a (46228937077, 2.1 s) and locally as an unprivileged
+      # account, so it gates now (D162).
+      - name: R56 Forum window download into the Inbox, headed Linux X11
         timeout-minutes: 3
         run: xvfb-run -a python -m tools.inbox_e2e --part forum-window
       - name: Authenticated raster cache acceptance

@@ -70,6 +70,8 @@ class SettingsContract(unittest.TestCase):
         bad = [changed(course_list__group='alphabet'), changed(course_list__year_basis='calendar'),
                changed(course_list__filter='recent'), changed(course_list__view='grid'), changed(course_list__favorites=['a', 'a']),
                changed(course_list__favorites=['bad id']), changed(course_list__favorites=['x'] * 1001),
+               # D161: an element that is not a string raised TypeError from set() before its check
+               changed(course_list__favorites=['a', []]), changed(course_list__favorites=[{}]), changed(course_list__favorites=[['a']]),
                changed(planner__crash_safe_drafts=1), changed(experimental__attach_render='none'),
                changed(experimental__static_cache='yes'), changed(contribution__license='MIT'),
                changed(contribution__route='relay'),  # the relay route needs an address

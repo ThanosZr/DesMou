@@ -35,6 +35,7 @@ import time
 import traceback
 import zlib
 from pathlib import Path
+from urllib.parse import urlsplit
 
 SLOW = 10.0
 
@@ -312,6 +313,51 @@ class Harness:
         if self.rng.random() < 0.2: ctype = self.rng.choice(['application/json', 'text/plain', 'application/pdf', 'application/octet-stream'])
         self.send('POST', path, data, ctype, headers)
 
+    def fuzz_claims(self, n):
+        """The launch claims (D080) that the corpus rounds skip: odd X-DesMou-Session values on
+        /api/session-claim and /api/window-claim, while a launch ticket is outstanding and
+        never sent. Each must be refused (400/403/404) without stopping the service (a stop is only
+        for the replay of a consumed ticket). Last, the real ticket: one claim, then a replay
+        must stop the service (checks per piece part 2, D162)."""
+        s, rng = self.server, self.rng
+        ticket = s.issue_launch_ticket(ttl=3600)
+        def token():
+            r = rng.random()
+            if r < 0.3: return ''.join(rng.choice('0123456789abcdef') for _ in range(rng.choice([31, 32, 33, 63, 64, 65, 128])))
+            if r < 0.4: return ticket.upper()
+            if r < 0.5: return ticket[:-1] + ('0' if ticket[-1] != '0' else '1')
+            if r < 0.6: return ticket + ' '  # (a leading space is not part of a header value: that is the ticket)
+            if r < 0.7: return ticket + '\t'
+            if r < 0.8: return bytes(rng.randrange(256) for _ in range(rng.randrange(1, 80)))
+            if r < 0.9: return (rng.choice(['é', 'ā', 'ﬀ', '\x00']) * rng.randrange(1, 70))
+            return s.secret if rng.random() < 0.5 else ''
+        refused = 0
+        for _ in range(n):
+            path = rng.choice(['/api/session-claim', '/api/window-claim'])
+            value = token()
+            raw = (value if isinstance(value, bytes) else value.encode('latin-1', 'replace')).replace(b'\r', b'').replace(b'\n', b'')  # http.client refuses line breaks
+            headers = {'X-DesMou-Session': raw} if rng.random() < 0.9 else {}
+            if rng.random() < 0.1:
+                headers = {'X-DesMou-Session': raw, 'x-desmou-session': ticket.encode()}  # a second copy: refused (one())
+            body = b'{}' if rng.random() < 0.8 else rng.choice([b'', b'{"a":1}', b'[', b'null'])  # a claim's body is {}
+            status, _ = self.send('POST', path, body, extra=headers, session=False)
+            if status in (400, 403, 404):  # 404: a body other than {}, or the session itself on window-claim
+                refused += 1
+            else:
+                self.defects.append({'kind': 'claim-%s' % status, 'route': ('POST', path), 'body': repr(raw[:80])})
+            if s.stop.is_set() or s.launch_replayed:
+                self.defects.append({'kind': 'claim-stopped-service', 'route': ('POST', path), 'body': repr(raw[:80])})
+                return {'claims': n, 'refused': refused, 'stopped_early': True}
+        kept = len(self.defects)
+        status, data = self.send('POST', '/api/session-claim', b'{}', extra={'X-DesMou-Session': ticket.encode()}, session=False)
+        self.defects[kept:] = [d for d in self.defects[kept:] if d['kind'] != 'secret-in-reply']  # the one legitimate claim answers the secret
+        first = status == 200 and json.loads(data).get('session') == s.secret
+        status2, _ = self.send('POST', '/api/session-claim', b'{}', extra={'X-DesMou-Session': ticket.encode()}, session=False)
+        replay_stops = status2 == 403 and s.stop.is_set() and s.launch_replayed
+        if not (first and replay_stops):
+            self.defects.append({'kind': 'claim-ticket', 'route': ('POST', '/api/session-claim'), 'body': 'first=%s replay_stops=%s' % (first, replay_stops)})
+        return {'claims': n, 'refused': refused, 'ticket_once': first, 'replay_stops': replay_stops}
+
     def fuzz_get(self):
         for p in ['/', '/vendor/katex/../../desmou/api/server.py', '/vendor/katex/%2e%2e/%2e%2e/run.py', '/vendor/katex/katex.min.js',
                   '/vendor/katex//etc/passwd', '/api/documents', '/api/organize', '/api/inbox', '/api/attachments', '/api/tex',
@@ -364,9 +410,13 @@ def record(out, e2e):
     root = Path(__file__).resolve().parents[1]
     sys.path.insert(0, str(root / 'tests'))
     result = unittest.TextTestRunner(verbosity=0).run(unittest.defaultTestLoader.discover(str(root / 'tests')))
+    ok = result.wasSuccessful()
     for name in e2e:
-        runpy.run_module('tools.' + name, run_name='__main__')
-    return result.wasSuccessful()
+        try:  # a browser check ends with sys.exit; without this the first one ended the recording
+            runpy.run_module('tools.' + name, run_name='__main__')
+        except SystemExit as end:
+            ok = ok and end.code in (None, 0)
+    return ok
 
 
 def main():
@@ -376,6 +426,7 @@ def main():
     f = sub.add_parser('run'); f.add_argument('--corpus', required=True)
     f.add_argument('--iterations', type=int, default=3000); f.add_argument('--seed', type=int, default=1)
     f.add_argument('--only'); f.add_argument('--out')
+    f.add_argument('--claims', type=int, default=0, help='after the rounds: odd launch claims, then the real ticket once and its replay (stops the service)')
     a = ap.parse_args()
     if a.cmd == 'record':
         sys.exit(0 if record(a.out, a.e2e) else 1)
@@ -385,9 +436,12 @@ def main():
     start = time.monotonic()
     for i in range(a.iterations):
         h.round(a.only)
-    summary = {'iterations': a.iterations, 'seed': a.seed, 'docs_seeded': made, 'seconds': round(time.monotonic() - start, 1),
+    claims = h.fuzz_claims(a.claims) if a.claims else None
+    summary = {'iterations': a.iterations, 'seed': a.seed, 'docs_seeded': made, 'seconds': round(time.monotonic() - start, 1), 'claims': claims,
                'defects': 0, 'slow': h.slow[:20], 'outside_writes': h.outside_writes(),
-               'opened': sorted({k for k, _ in h.opened})}
+               'opened': sorted({k for k, _ in h.opened}),
+               # where the system browser would have gone: the configured Forum host or a fixed guide address
+               'opened_hosts': sorted({urlsplit(u).netloc for k, u in h.opened if k in ('opener', 'link')})}
     by_route = {}
     h.defects = [d for d in h.defects if not (d['kind'] == '502' and '"error"' in (d.get('reply') or ''))]  # a reason for the page (GitHub unreachable here)
     for d in h.defects:
@@ -397,7 +451,7 @@ def main():
     summary['defects'] = len(h.defects)
     text = json.dumps(summary, ensure_ascii=False, indent=1)
     if a.out: Path(a.out).write_text(text, encoding='utf-8')
-    print(json.dumps({k: summary[k] for k in ('iterations', 'seed', 'docs_seeded', 'seconds', 'defects', 'outside_writes', 'opened')}, ensure_ascii=False))
+    print(json.dumps({k: summary[k] for k in ('iterations', 'seed', 'docs_seeded', 'seconds', 'claims', 'defects', 'outside_writes', 'opened', 'opened_hosts')}, ensure_ascii=False))
     if summary['defects'] or summary['outside_writes'] or h.slow:
         exit_code = 1
     else:

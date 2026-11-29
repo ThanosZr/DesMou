@@ -98,8 +98,10 @@ def validate(value):
     fields(c, 'group year_basis filter favorites view')
     require(c['group'] in GROUPS and c['year_basis'] in YEAR_BASIS and c['filter'] in FILTERS and c['view'] in VIEWS)
     favorites = c['favorites']
-    require(type(favorites) is list and len(favorites) <= MAX_FAVORITES and len(set(favorites)) == len(favorites)
-            and all(type(x) is str and ID.fullmatch(x) for x in favorites))
+    # The elements are checked before the set: a list or object among them made set() raise
+    # TypeError instead of ValueError (checks per piece part 2, D161).
+    require(type(favorites) is list and len(favorites) <= MAX_FAVORITES
+            and all(type(x) is str and ID.fullmatch(x) for x in favorites) and len(set(favorites)) == len(favorites))
     fields(value['planner'], 'crash_safe_drafts')
     require(type(value['planner']['crash_safe_drafts']) is bool)
     e = value['experimental']

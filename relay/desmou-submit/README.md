@@ -7,8 +7,8 @@ Status: standalone component, not deployed and not yet connected to DesMou (requ
 ## What it checks before anything reaches GitHub
 - `POST /submit`, `Content-Type: application/json`, body size bounded (`MAX_BYTES`, default 1 MiB of file content).
 - Exactly the fields of `desmou-submission-v1` (below); the declared license must be one of `LICENSE_IDS`.
-- Free-text fields: letters, digits and basic punctuation only. Not allowed: `@` (mentions), `#` (issue links), `[ ]`, `< >` and `|`.
-- Files: 1 to `MAX_FILES` (default 10); paths up to 4 levels of `[a-z0-9._-]`, no `..`, no hidden or absolute paths, unique case-insensitively; extensions `.md .tex .txt .png .jpg .jpeg .pdf`; content base64.
+- Free-text fields: letters, digits and basic punctuation only, checked and forwarded in NFC (decomposed Greek is accepted). Not allowed: `@` (mentions), `#` (issue links), `[ ]`, `< >` and `|`.
+- Files: 1 to `MAX_FILES` (default 10); paths up to 4 levels of `[a-z0-9._-]`, no `..`, no hidden or absolute paths, no part Git for Windows cannot check out (a device name such as `con`, `aux`, `nul`, `com1`, `lpt1` with any extension, or a part ending in a dot), unique case-insensitively; extensions `.md .tex .txt .png .jpg .jpeg .pdf`; content base64.
 - At most 5 submissions per 60 s per client address (Workers rate-limiting binding).
 - Rejections cost no GitHub call. Upstream failures return a generic `502 {"error":"upstream","reference"}`; nothing about the content, the address or the repository is logged or echoed.
 

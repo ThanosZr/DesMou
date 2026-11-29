@@ -399,9 +399,19 @@ function dockResetPositions() {
   dockMessage = "positionsReset";
   dockStatus();
 }
+// The saved in-app frame stays inside the bounds of desmou.core.docking (CSS pixels): at a
+// very low browser zoom on a large display the viewport can exceed 16384 CSS pixels, and a
+// frame beyond the bounds made every later layout save fail (D160). Restore clamps to the
+// viewport anyway, so nothing visible is lost.
+const dockFloatSaved = (q) => ({
+  x: boundedInt(Math.round(q.x), -4096, 16384, 0),
+  y: boundedInt(Math.round(q.y), -4096, 16384, 0),
+  width: boundedInt(Math.round(q.width), 160, 16384, 640),
+  height: boundedInt(Math.round(q.height), 120, 16384, 480),
+});
 function dockSavedGeometry(g) {
   if (DOCK_AREAS.includes(g.place)) return null;
-  return { ...(g.place === "window" ? windowsGeometry(g) : g.geometry) };
+  return g.place === "window" ? { ...windowsGeometry(g) } : dockFloatSaved(g.geometry);
 }
 function dockSnapshot(name = "Current") {
   dockNormalize();
