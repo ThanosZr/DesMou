@@ -37,11 +37,21 @@ const samples = ['no PDF: compile the LaTeX document or choose the PDF you print
   'the files changed since "Prepare"; look at the preview again', 'no key', '1 independent reviewer approval(s) of this revision missing', 'published (merged)',
   'coordinator approval of abc1234 by Coord', 'the key does not match the approved revision on GitHub (changed after the key, or another pull request)',
   // sign-in refusals (D152): the start and the poll of the device code
-  'the App has no device flow (owner: enable it)', 'wrong client ID', 'GitHub refused the sign-in (bad_verification_code)', 'the code expired; start again'];
+  'the App has no device flow (owner: enable it)', 'wrong client ID', 'GitHub refused the sign-in (bad_verification_code)', 'the code expired; start again',
+  // the sandbox files form (step 4): the roles file's refusals and the kit's own (D171)
+  'the roles file names no coordinator', 'the roles file names fewer reviewers than it requires', 'the reviewers must be at least 2 people other than the coordinator', 'invalid roles file'];
 for (const x of samples) { const el = run(`wfTr(${JSON.stringify(x)})`); assert.notEqual(el, x, x); assert.ok(/[α-ω]/i.test(el), x); checks++; }
 for (const m of py.matchAll(/(?:Problem\(\d{3}, |problems\.append\(|report\['reason'\] = |ValueError\(|return \d{3}, |return '(?:expired|error)', )'([^'%]{6,})'/g)) {
   const text = m[1]; if (/^invalid |^unsafe |^unexpected |^another |^no such|^short|^no browser|^credential /.test(text)) continue;  // internal, never shown (a ValueError is a bare 400)
   assert.notEqual(run(`wfTr(${JSON.stringify(text)})`), text, 'no Greek rendering: ' + text); checks++;
+}
+eq(run(`wfTr('the reviewers must be at least 3 people other than the coordinator')`), 'Οι ελεγκτές πρέπει να είναι τουλάχιστον 3 άτομα εκτός από τον συντονιστή (ο συντονιστής δεν μετρά και ως ελεγκτής)', 'the number is kept');
+// The owner's guide says what step 4 needs first and what to send after step 8, in both languages (D171).
+for (const l of ['el', 'en']) {
+  const w = run(`wfWords.${l}`);
+  assert.ok(w.s0.includes('.desmou/roles.json') && w.s4.includes(l === 'el' ? 'ο συντονιστής δεν μετρά' : 'a coordinator never counts'), l + ' s0/s4'); checks++;
+  assert.ok(w.after.includes('sandbox_readback --pull') && !/github_pat_|ghp_/.test(w.after), l + ' after'); checks++;
+  assert.ok(w.s5.includes('Bypass list') && w.s5.includes('Import'), l + ' s5'); checks++;
 }
 context.lang = 'en';
 eq(run(`wfTr('sign in to GitHub first')`), 'sign in to GitHub first', 'English stays');

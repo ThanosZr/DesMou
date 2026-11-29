@@ -260,6 +260,9 @@ class Workflow(unittest.TestCase):
         with self.assertRaises(Problem) as c:  # the maintainer is a person, never the repository's owner by default (D143)
             a.kit({'coordinators': ['Coord'], 'reviewers': ['RevA', 'RevB']})
         self.assertEqual((c.exception.status, c.exception.reason), (400, 'invalid maintainer'))
+        with self.assertRaises(Problem) as c:  # the owner as coordinator is not one of the two reviewers
+            a.kit({'maintainer': 'Owner', 'coordinators': ['Owner'], 'reviewers': ['Owner', 'RevB']})
+        self.assertEqual((c.exception.status, c.exception.reason), (400, 'the reviewers must be at least 2 people other than the coordinator'))
         a.open({'what': 'pull', 'number': 3})
         a.open({'what': 'token'})
         self.assertEqual(opened[0], self.fake.base + '/Org/Sandbox/pull/3')

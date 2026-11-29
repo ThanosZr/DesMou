@@ -5,6 +5,7 @@ Branch `lab-desmou-0.9.0-workflow`, base `aa10f51` (tree `73eaf1f`), package 0.5
 ## 1. State read live (29/11/2026, about 12:00, D164)
 - `desmou-sandbox/desmou-solutions-sandbox` (anonymous `git ls-remote`): only `refs/heads/main` at `5cc9978` (the README of step 2), no other branch, no `refs/pull/*`. Steps 1–2 were done on 28/11. Steps 4–8 are not done yet: the files of step 4 would be a new commit on `main`, and step 8 would add `submissions/…` and `refs/pull/1/head`. Step 3 only changes the owner's own DesMou.
 - Nothing was written to the sandbox, and the session connected as no account.
+- Read again on 29/11/2026 at about 13:35 (D170, anonymous `git ls-remote`): the same, only `main` at `5cc9978` and no `refs/pull/*`. The owner's guide in DesMou now says what steps 4–5 need and what to send after step 8 (D171). Nothing was written to the sandbox.
 
 ## 2. What the gate needs and how each item is checked
 | # | Gate item (D135, `DESMOU_T008_SLICE_01.md` §5, `DESMOU_SANDBOX_SETUP.md`) | Checked by | Status |

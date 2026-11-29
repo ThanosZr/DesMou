@@ -76,7 +76,17 @@ def run(browser, server, fake, root):
         require(opened[before].startswith(fake.base + '/organizations/Org/settings/apps/new?') and 'device' not in opened[before],
                 'App page %r' % opened[before:])
         require(opened[before + 1] == fake.base + '/' + REPO + '/upload/main', 'upload page %r' % opened[before + 1:])
-        out['owner_guide'] = '10 steps; App page in the organization, upload page'
+        # After the steps: what the owner sends to the development session; the files form refuses, in Greek,
+        # roles with which no pull request could ever be ready (the coordinator as one of two reviewers, D171).
+        expect(owner.locator('[data-wf-after]')).to_contain_text('sandbox_readback --pull')
+        step4 = owner.locator('[data-wf-step="4"]')
+        step4.get_by_label('Maintainer (εσύ)').fill('Owner')
+        step4.get_by_label('Συντονιστές').fill('Owner')
+        step4.get_by_label('Ελεγκτές (τουλάχιστον 2)').fill('@Owner, RevB')
+        step4.get_by_role('button', name='Δημιουργία αρχείων').click()
+        expect(view.locator('[data-wf-message]')).to_have_text(
+            'Απέτυχε: Οι ελεγκτές πρέπει να είναι τουλάχιστον 2 άτομα εκτός από τον συντονιστή (ο συντονιστής δεν μετρά και ως ελεγκτής)')
+        out['owner_guide'] = '10 steps; App page in the organization, upload page; what to send after step 8; kit refusal in Greek'
         owner.locator('summary').click()
         sign_in(page, fake, 'Solver')
         page.screenshot(path=os.path.join(tempfile.gettempdir(), 'desmou-workflow-signed-in.png'), full_page=True)

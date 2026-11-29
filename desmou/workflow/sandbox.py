@@ -98,6 +98,11 @@ def readme(repo, roles):
 def kit(repo, maintainer, coordinators, reviewers, solvers=(), required_reviews=2):
     """{path: text} of the files to upload, and the two ruleset files to import."""
     roles = roles_file(coordinators, reviewers, solvers, (maintainer,), required_reviews)
+    # A coordinator counts as the coordinator or as a reviewer, never as both (model.evaluate), so
+    # with these roles no pull request could ever be ready: refused here, not after the upload.
+    listed = {x.lower() for x in roles['reviewers']}
+    if not any(len(listed - {c.lower()}) >= required_reviews for c in roles['coordinators']):
+        raise ValueError('the reviewers must be at least %d people other than the coordinator' % required_reviews)
     return {
         'README.md': readme(repo, roles),
         '.desmou/roles.json': json.dumps(roles, indent=2) + '\n',

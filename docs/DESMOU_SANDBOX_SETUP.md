@@ -1,4 +1,4 @@
-# DesMou · Στήσιμο του sandbox για τη ροή GitHub του mplas (USER D135/D136, D141–D143)
+# DesMou · Στήσιμο του sandbox για τη ροή GitHub του mplas (USER D135/D136, D141–D143, D171)
 
 Οδηγός για τον ιδιοκτήτη. Τα ίδια βήματα υπάρχουν και μέσα στο DesMou: **Ροή GitHub → «Για τον ιδιοκτήτη: στήσιμο του sandbox, βήμα-βήμα»** (στο τέλος της καρτέλας). Εκεί κάθε βήμα έχει κουμπί που ανοίγει την ακριβή σελίδα του GitHub, συμπληρωμένη όπου γίνεται. Όλα γίνονται με κλικ, χωρίς git.
 
@@ -20,6 +20,8 @@
 
 Τα βήματα 1–8 τα κάνεις μόνος σου. Από τους άλλους χρειάζεσαι μόνο τα usernames τους στο βήμα 4, και τους ίδιους στα βήματα 9–10.
 
+**Πριν από το βήμα 4** χρειάζεσαι τα usernames των δύο ελεγκτών (Β και Γ) και τη συναίνεσή τους: μπαίνουν στο `.desmou/roles.json`, που είναι δημόσιο. Το δικό σου username δεν μπαίνει στους ελεγκτές. Η φόρμα του βήματος 4 αρνείται ρόλους με τους οποίους κανένα pull request δεν θα μπορούσε να εγκριθεί (D171).
+
 ## Βήματα
 1. **Organization (github.com).** Κουμπί «Νέο organization (δωρεάν)» ή https://github.com/account/organizations/new?plan=free.
    - Organization name: `desmou-sandbox`. Contact email: το δικό σου. «My personal account» → Next.
@@ -33,9 +35,9 @@
    - «Sandbox repository (owner/όνομα)»: `desmou-sandbox/desmou-solutions-sandbox` → «Αποθήκευση». Πρέπει να γράψει «Αποθηκεύτηκε.».
    - Το Client ID μπαίνει στο βήμα 7.
 4. **Αρχεία του sandbox (DesMou → github.com).** Ροή GitHub → «Για τον ιδιοκτήτη», βήμα 4.
-   - Συμπλήρωσε: Maintainer (εσύ) το **δικό σου username**, όχι το organization. Συντονιστές: το username σου. Ελεγκτές: τα usernames των Β και Γ, χωρισμένα με κόμμα. Λύτες: κενό.
+   - Συμπλήρωσε: Maintainer (εσύ) το **δικό σου username**, όχι το organization. Συντονιστές: το username σου. Ελεγκτές: τα usernames των Β και Γ, χωρισμένα με κόμμα, όχι το δικό σου (ο συντονιστής δεν μετρά ποτέ και ως ελεγκτής). Λύτες: κενό.
    - Πάτα «Δημιουργία αρχείων». Γράφει «Δημιουργήθηκαν στο …» και ανοίγει ο φάκελος. Στα Windows ο φάκελος είναι `%LOCALAPPDATA%\DesMou\sandbox-kit`. Αν δεν ανοίξει: Win+R → αυτή η διαδρομή → Enter.
-   - Μετά «Ανέβασμα αρχείων» (https://github.com/desmou-sandbox/desmou-solutions-sandbox/upload/main) → σύρε μαζί τα `README.md`, `.desmou` και `.github`. **Όχι** το `rulesets`.
+   - Μετά «Ανέβασμα αρχείων» (https://github.com/desmou-sandbox/desmou-solutions-sandbox/upload/main) → σύρε μαζί τα `README.md`, `.desmou` και `.github`. **Όχι** το `rulesets`. Το νέο `README.md` αντικαθιστά το παλιό.
    - «Commit directly to the main branch» → Commit changes.
    - Αν οι φάκελοι με τελεία δεν ανεβαίνουν: Add file → Create new file → όνομα `.desmou/roles.json` → επικόλληση του περιεχομένου. Το ίδιο για τα `.github/CODEOWNERS` και `.github/pull_request_template.md`.
    - Έτοιμο όταν στη σελίδα του repo φαίνονται τα `.github`, `.desmou` και `README.md`.
@@ -45,6 +47,7 @@
    - Έλεγξε: Enforcement status **Active**, Bypass list **κενό** (οι κανόνες ισχύουν και για τον admin) → Create.
    - Ξανά με το `desmou-submission-branches.json`. Εκεί το Bypass list έχει «Repository admin» → Create.
    - Έτοιμο όταν η λίστα δείχνει «DesMou: default branch» και «DesMou: submission branches», και τα δύο Active.
+   - Σημείωσε για τη συνεδρία ανάπτυξης αν το Import δέχτηκε και τα δύο αρχεία (αν έβγαλε σφάλμα, το κείμενό του αυτούσιο) και τι δείχνει το Bypass list του δεύτερου. Αυτά δεν τα βλέπει όποιος διαβάζει χωρίς σύνδεση (S1b/S2b στο `DESMOU_SANDBOX_TEST.md`).
    - Για αλλαγή αργότερα (π.χ. ρόλοι): ruleset → Disabled → αλλαγή → ξανά Active.
    - Σε organization, προαιρετικά: στο ruleset του κύριου κλάδου πρόσθεσε απαίτηση εγκρίσεων από teams (2 από το team ελεγκτών, 1 από το team συντονιστών).
 6. **GitHub App, στο organization (github.com).** Κουμπί «Νέο GitHub App (στο organization)». Ανοίγει τη `https://github.com/organizations/desmou-sandbox/settings/apps/new?…` συμπληρωμένη με:
@@ -81,6 +84,6 @@
     - Οποιοσδήποτε: «Έλεγχος κλειδιού».
 
 ## Τι χρειάζεται η συνεδρία ανάπτυξης μετά
-Το όνομα του repository, το Client ID (δημόσιο· **ποτέ** client secret, private key ή token στη συνομιλία), τα usernames με τους ρόλους, το link του pull request του βήματος 8, και αν επιτρέπεται να διαβάζει το sandbox. Η συνεδρία δεν συνδέεται ως κανένας από τους λογαριασμούς. Διαβάζει μόνο τα δημόσια στοιχεία των pull requests για να επιβεβαιώσει ότι οι κανόνες ισχύουν, και γράφει στο sandbox μόνο με ρητή έγκριση. Η τεκμηρίωση αλλάζει από MOCK σε REAL μόνο μετά από αυτόν τον έλεγχο (T009/T010 gate).
+Το όνομα του repository, το Client ID (δημόσιο· **ποτέ** client secret, private key ή token στη συνομιλία), τα usernames με τους ρόλους, το link του pull request του βήματος 8, όσα σημείωσες στο βήμα 5, και αν επιτρέπεται να διαβάζει το sandbox. Τα ίδια γράφει και το DesMou κάτω από τα βήματα («Τι στέλνεις στη συνεδρία ανάπτυξης»). Η συνεδρία δεν συνδέεται ως κανένας από τους λογαριασμούς. Διαβάζει μόνο τα δημόσια στοιχεία των pull requests για να επιβεβαιώσει ότι οι κανόνες ισχύουν, και γράφει στο sandbox μόνο με ρητή έγκριση. Η τεκμηρίωση αλλάζει από MOCK σε REAL μόνο μετά από αυτόν τον έλεγχο (T009/T010 gate).
 
 Ο έλεγχος γίνεται με `python -m tools.sandbox_readback --pull <link του pull request> --out αναφορά.json` (D166, `DESMOU_SANDBOX_TEST.md`). Κάνει μόνο αναγνώσεις, χωρίς token, και συγκρίνει αρχεία, κανόνες και εγκρίσεις με όσα περιμένει το DesMou. Μπορείς να το τρέξεις και εσύ από τον φάκελο του DesMou και να στείλεις την αναφορά. Η αναφορά περιέχει τα usernames των τεσσάρων ατόμων, γι' αυτό δεν μπαίνει στο repository χωρίς τη συναίνεσή τους.

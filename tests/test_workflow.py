@@ -252,6 +252,23 @@ class Sandbox(unittest.TestCase):
         with self.assertRaises(ValueError):
             sandbox.kit('Org/Sandbox', 'Owner', [], ['RevA', 'RevB'])
 
+    def test_kit_refuses_roles_that_can_never_be_ready(self):
+        # A coordinator counts as the coordinator or as a reviewer, never both (model.evaluate): the owner as
+        # coordinator and one of two reviewers could never publish. Refused before anything is uploaded.
+        approvals = lambda *who: [{'id': i, 'user': u, 'state': 'APPROVED', 'commit_id': H1} for i, u in enumerate(who)]
+        never = model.validate_roles({'schema': model.SCHEMA, 'required_reviews': 2, 'coordinators': ['Owner'], 'reviewers': ['Owner', 'RevB'],
+                                      'solvers': [], 'maintainers': ['Owner']})
+        self.assertFalse(model.evaluate(pr(), approvals('Owner', 'RevB'), never)['ready'])
+        for coordinators, reviewers in ((['Owner'], ['owner', 'RevB']), (['Owner'], ['RevB', 'Owner']), (['A', 'B'], ['A', 'B'])):
+            with self.assertRaisesRegex(ValueError, '^the reviewers must be at least 2 people other than the coordinator$'):
+                sandbox.kit('Org/Sandbox', 'Owner', coordinators, reviewers)
+        with self.assertRaisesRegex(ValueError, '^the roles file names fewer reviewers than it requires$'):
+            sandbox.kit('Org/Sandbox', 'Owner', ['Owner'], ['RevB'])
+        # Two coordinators, one of them also a reviewer: the other approves as the coordinator, so it can be ready.
+        files = sandbox.kit('Org/Sandbox', 'Owner', ['Coord', 'Other'], ['Coord', 'RevB'])
+        two = model.validate_roles(json.loads(files['.desmou/roles.json']))
+        self.assertTrue(model.evaluate(pr(), approvals('Coord', 'Other', 'RevB'), two)['ready'])
+
 
 class Records(unittest.TestCase):
     def test_config(self):
