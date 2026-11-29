@@ -50,9 +50,16 @@ OUTPUT_LIMIT = 256 * 1024
 LOG_LINES = 400
 MAX_PDF = 32 * 1024 * 1024  # = the sandboxed preview limit
 AUX_EXTS = ('aux', 'bbl', 'blg', 'toc', 'lof', 'lot', 'out', 'log', 'xdv', 'fls', 'fdb_latexmk',
-            'synctex.gz', 'idx', 'ind', 'ilg', 'brf', 'nav', 'snm', 'pdf')
+            'synctex.gz', 'synctex(busy)', 'idx', 'ind', 'ilg', 'brf', 'nav', 'snm', 'pdf')
 INDEX_NAMES = ('greek', 'english')
 DETECT_TTL = 10.0
+# Checks of T007 slice 1 (D093, D151): an endless \message or \write loop makes XeLaTeX write
+# about 36 MiB/s to the log or an .aux, so one pass could fill the disk before RUN_TIMEOUT;
+# a pass is stopped once the project folder has grown by more than FILES_LIMIT.
+FILES_LIMIT = 512 * 1024 * 1024
+WATCH_INTERVAL = 0.5
+WATCH_ENTRIES = 20000
+CHUNK = 1024 * 1024
 
 
 class Busy(Exception):
@@ -111,6 +118,50 @@ def platform_name():
     return 'windows' if sys.platform == 'win32' else 'macos' if sys.platform == 'darwin' else 'linux'
 
 
+def folder_bytes(root):
+    """Bytes of the regular files under root, links not followed, dot entries (.desmou, which
+    TeX may not write under openout_any=p) skipped; at most WATCH_ENTRIES entries looked at."""
+    total, seen, stack = 0, 0, [str(root)]
+    while stack:
+        try:
+            with os.scandir(stack.pop()) as entries:
+                for entry in entries:
+                    seen += 1
+                    if seen > WATCH_ENTRIES:
+                        return total
+                    if entry.name.startswith('.'):
+                        continue
+                    try:
+                        if entry.is_dir(follow_symlinks=False):
+                            stack.append(entry.path)
+                        elif entry.is_file(follow_symlinks=False):
+                            total += entry.stat(follow_symlinks=False).st_size
+                    except OSError:
+                        pass
+        except OSError:
+            pass
+    return total
+
+
+def tail_bytes(path, limit):
+    """The last `limit` bytes of a file, never more in memory."""
+    with open(path, 'rb') as f:
+        f.seek(0, os.SEEK_END)
+        f.seek(max(0, f.tell() - limit))
+        return f.read(limit)
+
+
+def contains(path, needle):
+    """Whether a file contains `needle`, read in chunks."""
+    keep = b''
+    with open(path, 'rb') as f:
+        for chunk in iter(lambda: f.read(CHUNK), b''):
+            if needle in keep + chunk:
+                return True
+            keep = chunk[-len(needle):]
+    return False
+
+
 def find_tex():
     engines = {e: which(e) for e, _ in ENGINES}
     engines = {e: p for e, p in engines.items() if p}
@@ -150,6 +201,13 @@ def _hint(msg):
     if m:
         return H('Δεν βρέθηκε το αρχείο «%s». Έλεγξε το όνομα και τον φάκελο.' % m.group(1),
                  'The file "%s" was not found. Check its name and folder.' % m.group(1))
+    if 'monospace font does not contain' in msg:  # D158: \texttt / verbatim in a Greek document
+        return H('Η γραμματοσειρά σταθερού πλάτους (\\texttt, verbatim) δεν έχει ελληνικά. Τα νέα έγγραφα του DesMou την ορίζουν· σε παλιότερο '
+                 'βάλε μετά το \\setotherlanguage: \\setmonofont{DejaVu Sans Mono}[Scale=MatchLowercase] και '
+                 '\\newfontfamily\\greekfonttt{DejaVu Sans Mono}[Scale=MatchLowercase] (στα Windows: Consolas).',
+                 'The monospaced font (\\texttt, verbatim) has no Greek. New DesMou documents set one; in an older one add after '
+                 '\\setotherlanguage: \\setmonofont{DejaVu Sans Mono}[Scale=MatchLowercase] and '
+                 '\\newfontfamily\\greekfonttt{DejaVu Sans Mono}[Scale=MatchLowercase] (on Windows: Consolas).')
     if 'Undefined control sequence' in msg:
         return H('Άγνωστη εντολή: λάθος στο γράψιμο ή λείπει κάποιο \\usepackage{…}. Η εντολή είναι στο τέλος της γραμμής που φαίνεται.',
                  'Unknown command: a typo, or a missing \\usepackage{…}. The command is at the end of the line shown.')
@@ -327,6 +385,9 @@ class LatexRunner:
             return -1, '%s: %s' % (label, e.strerror or type(e).__name__)
         with self.lock:
             self._proc = p
+            stop_now = job['cancelled']  # a cancel between the check above and Popen saw no process
+        if stop_now:
+            _kill_tree(p)
         tail = bytearray()
 
         def reader():
@@ -336,14 +397,23 @@ class LatexRunner:
                     del tail[:len(tail) - OUTPUT_LIMIT]
         t = threading.Thread(target=reader, daemon=True)
         t.start()
-        timeout = max(1.0, min(RUN_TIMEOUT, deadline - time.monotonic()))
-        timed_out = False
-        try:
-            p.wait(timeout=timeout)
-        except subprocess.TimeoutExpired:
-            timed_out = True
-            _kill_tree(p)
-            p.wait()
+        end = time.monotonic() + max(1.0, min(RUN_TIMEOUT, deadline - time.monotonic()))
+        timed_out = flooded = False
+        start_bytes = folder_bytes(cwd)
+        while True:
+            try:
+                p.wait(timeout=max(0.01, min(WATCH_INTERVAL, end - time.monotonic())))
+                break
+            except subprocess.TimeoutExpired:
+                if time.monotonic() >= end:
+                    timed_out = True
+                elif folder_bytes(cwd) - start_bytes > FILES_LIMIT:
+                    flooded = True
+                else:
+                    continue
+                _kill_tree(p)
+                p.wait()
+                break
         t.join(5)
         try:
             p.stdout.close()
@@ -357,6 +427,8 @@ class LatexRunner:
             return -2, out
         if timed_out:
             return -3, out
+        if flooded:
+            return -4, out
         return p.returncode, out
 
     def _compile(self, job, root, main, exe, tex, clean):
@@ -365,10 +437,11 @@ class LatexRunner:
         base = main[:-4]
         steps, errors, warnings, out_last, ok, pdf = [], [], [], '', False, None
         log = ''
+        flooded = False
 
         def read_log():
             try:
-                return (root / (base + '.log')).read_bytes()[-2 * OUTPUT_LIMIT:].decode('utf-8', 'replace')
+                return tail_bytes(root / (base + '.log'), 2 * OUTPUT_LIMIT).decode('utf-8', 'replace')
             except OSError:
                 return ''
 
@@ -383,7 +456,10 @@ class LatexRunner:
             h = hashlib.sha1()
             for f in files:
                 try:
-                    h.update(str(f).encode('utf-8', 'replace') + f.read_bytes())
+                    with open(f, 'rb') as stream:
+                        h.update(str(f).encode('utf-8', 'replace') + b'\0')
+                        for chunk in iter(lambda: stream.read(CHUNK), b''):
+                            h.update(chunk)
                 except OSError:
                     pass
             return h.hexdigest()
@@ -394,12 +470,28 @@ class LatexRunner:
                 if f.suffix != '.aux':
                     continue
                 try:
-                    for line in f.read_bytes().splitlines():
-                        if line.startswith((b'\\citation', b'\\bibdata', b'\\bibstyle')):
-                            h.update(line)
+                    with open(f, 'rb') as stream:
+                        for line in iter(lambda: stream.readline(65536), b''):
+                            if line.startswith((b'\\citation', b'\\bibdata', b'\\bibstyle')):
+                                h.update(line)
                 except OSError:
                     pass
             return h.hexdigest()
+
+        def stopped(rc):
+            """The errors of a pass stopped by DesMou (cancel, time, size), else None."""
+            if rc == -2:
+                return [{'message': 'cancelled', 'hint': H('Η μεταγλώττιση σταμάτησε.', 'The compile was stopped.')}]
+            if rc == -3:
+                return [{'message': 'timed out', 'hint': H('Η μεταγλώττιση ξεπέρασε το χρονικό όριο και σταμάτησε.', 'The compile exceeded its time limit and was stopped.')}]
+            if rc == -4:
+                mib = FILES_LIMIT // (1024 * 1024)
+                return [{'message': 'too much output', 'hint': H(
+                    'Η μεταγλώττιση έγραψε πάνω από %d MiB στον φάκελο του εγγράφου και σταμάτησε· συνήθως είναι ατέρμονος βρόχος '
+                    '(π.χ. \\message ή \\write μέσα σε εντολή που καλεί τον εαυτό της). Τα αρχεία της μεταγλώττισης σβήστηκαν.' % mib,
+                    'The compile wrote more than %d MiB into the document folder and was stopped; usually an endless loop '
+                    '(e.g. \\message or \\write in a command that calls itself). The compile files were removed.' % mib)}]
+            return None
 
         try:
             if not exe:
@@ -426,11 +518,8 @@ class LatexRunner:
                 before, cites_before = digest(aux_files()), citations()
                 rc, out_last = self._run(job, cmd, root, '%s %d' % (name, n), env, deadline)
                 steps.append(name)
-                if rc == -2:
-                    errors = [{'message': 'cancelled', 'hint': H('Η μεταγλώττιση σταμάτησε.', 'The compile was stopped.')}]
-                    return
-                if rc == -3:
-                    errors = [{'message': 'timed out', 'hint': H('Η μεταγλώττιση ξεπέρασε το χρονικό όριο και σταμάτησε.', 'The compile exceeded its time limit and was stopped.')}]
+                if stopped(rc):
+                    errors, flooded = stopped(rc), rc == -4
                     return
                 if rc != 0:
                     errors = parse_log(read_log(), str(root)) or [{'message': (out_last.strip().splitlines() or ['the engine stopped'])[-1][:400],
@@ -439,13 +528,13 @@ class LatexRunner:
                     self._locate(root, errors)
                     return
                 bbl = root / (base + '.bbl')
-                needs = b'\\bibdata' in (root / (base + '.aux')).read_bytes() if (root / (base + '.aux')).is_file() else False
+                needs = contains(root / (base + '.aux'), b'\\bibdata') if (root / (base + '.aux')).is_file() else False
                 if needs and tex['bibtex'] and not ran_bibtex and (clean or bib_failed or not bbl.is_file() or citations() != cites_before
                                                                    or self._bib_newer(root, bbl)):
                     rc, out_last = self._run(job, [tex['bibtex'], base], root, 'BibTeX', env, deadline)
                     steps.append('BibTeX')
-                    if rc in (-2, -3):
-                        errors = [{'message': 'cancelled' if rc == -2 else 'timed out', 'hint': H('Η μεταγλώττιση σταμάτησε.', 'The compile was stopped.')}]
+                    if stopped(rc):
+                        errors, flooded = stopped(rc), rc == -4
                         return
                     ran_bibtex, bib_failed = True, rc >= 2
                     if bib_failed:
@@ -462,9 +551,18 @@ class LatexRunner:
         except Exception as e:  # never leave the view on "running"
             errors = [{'message': 'unexpected: %s' % type(e).__name__, 'hint': H('', '')}]
         finally:
-            tail = '\n'.join(read_log().splitlines()[-LOG_LINES:])
-            if out_last:
-                tail += '\n\n----- ' + '\n'.join(out_last.splitlines()[-80:])
+            try:
+                tail = '\n'.join(read_log().splitlines()[-LOG_LINES:])
+                if out_last:
+                    tail += '\n\n----- ' + '\n'.join(out_last.splitlines()[-80:])
+                if flooded:
+                    self.clean(root, base)
+                elif errors and errors[0]['message'] in ('cancelled', 'timed out'):
+                    busy = root / (base + '.synctex(busy)')  # left by an engine stopped mid-write
+                    if busy.is_file() and not busy.is_symlink():
+                        busy.unlink()
+            except Exception:  # D151: nothing here may keep the runner busy
+                tail = ''
             result = {'job': job['id'], 'ok': ok and not errors, 'engine': job['engine'], 'steps': steps,
                       'seconds': round(time.monotonic() - started, 1), 'errors': errors, 'warnings': warnings[:40],
                       'log': tail[-OUTPUT_LIMIT:], 'pdf': pdf, 'finished': time.time()}
@@ -479,20 +577,37 @@ class LatexRunner:
         Its SyncTeX file goes first to <root>/.desmou/sync-<SHA-256 of the PDF>.gz (T007 slice
         8, D144), so a mapping is always read for the PDF it was made with; older ones go."""
         source = root / (base + '.pdf')
-        if not source.is_file():
+        if not source.is_file() or source.is_symlink():
             return None
-        data = source.read_bytes()
-        if not data.startswith(b'%PDF-'):
-            return None
-        if len(data) > MAX_PDF:
-            warnings.insert(0, 'PDF > 32 MiB: no preview')
         keep = root / '.desmou'
         keep.mkdir(mode=0o700, exist_ok=True)
-        sha = hashlib.sha256(data).hexdigest()
-        sync = root / (base + '.synctex.gz')
-        if sync.is_file() and not sync.is_symlink() and sync.stat().st_size <= MAX_PDF:
-            self._write(keep, 'sync-%s.gz' % sha, sync.read_bytes())
-        self._write(keep, 'last.pdf', data)
+        # Copied and hashed in chunks (D151): the PDF may be large (bounded by FILES_LIMIT).
+        part = keep / ('last.pdf.%s.part' % uuid4().hex)
+        h, size = hashlib.sha256(), 0
+        try:
+            with open(source, 'rb') as src:
+                first = src.read(5)
+                if first != b'%PDF-':
+                    return None
+                fd = os.open(part, os.O_CREAT | os.O_EXCL | os.O_WRONLY | getattr(os, 'O_BINARY', 0), 0o600)
+                with os.fdopen(fd, 'wb') as out:
+                    chunk = first
+                    while chunk:
+                        h.update(chunk)
+                        out.write(chunk)
+                        size += len(chunk)
+                        chunk = src.read(CHUNK)
+                    out.flush()
+                    os.fsync(out.fileno())
+            if size > MAX_PDF:
+                warnings.insert(0, 'PDF > 32 MiB: no preview')
+            sha = h.hexdigest()
+            sync = root / (base + '.synctex.gz')
+            if sync.is_file() and not sync.is_symlink() and sync.stat().st_size <= MAX_PDF:
+                self._write(keep, 'sync-%s.gz' % sha, sync.read_bytes())
+            os.replace(part, keep / 'last.pdf')
+        finally:
+            part.unlink(missing_ok=True)
         for old in keep.glob('sync-*.gz'):
             if old.name != 'sync-%s.gz' % sha and not old.is_symlink():
                 old.unlink(missing_ok=True)
@@ -532,7 +647,7 @@ class LatexRunner:
         log = root / (base + '.log')
         try:
             with open(log, 'rb') as f:
-                first = f.readline().decode('utf-8', 'replace')
+                first = f.readline(256).decode('utf-8', 'replace')
         except OSError:
             return None
         if first.startswith('This is pdfTeX'):

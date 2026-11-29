@@ -81,6 +81,19 @@ class Problem(Exception):
         self.status, self.reason, self.details = status, reason, details
 
 
+def sign_in_refusal(error):
+    """(status, reason) of a refused device code request. GitHub's documentation lists
+    device_flow_disabled and incorrect_client_credentials without saying which step returns
+    them, so the start reads them as the poll does (auth.device_poll)."""
+    if error.reason == 'device_flow_disabled':
+        return 409, 'the App has no device flow (owner: enable it)'
+    if error.reason == 'incorrect_client_credentials' or error.status in (401, 404):
+        return 409, 'wrong client ID'
+    if error.status == 0:
+        return 502, error.reason
+    return 502, 'GitHub refused the sign-in (%s)' % str(error.reason)[:80]
+
+
 class WorkflowAPI:
     def __init__(self, root=None, documents=None, settings=None, credentials=None):
         self.root = Path(root) if root is not None else default_root()
@@ -147,9 +160,19 @@ class WorkflowAPI:
         with self.lock:
             if self.login:
                 self.login.cancel()
-            self.login = DeviceLogin(client_id, lambda token: self._store(token, 'app', client_id), http=self.http,
-                                     poll_interval=self.poll_interval)
-            return self.login.state()
+                self.login = None
+        # The device code request is made outside the lock (up to the 25 s timeout), and a
+        # refusal is a reason for the page, not an escaped exception (checks of T008, D152).
+        try:
+            login = DeviceLogin(client_id, lambda token: self._store(token, 'app', client_id), http=self.http,
+                                poll_interval=self.poll_interval)
+        except GitHubError as e:
+            raise Problem(*sign_in_refusal(e))
+        with self.lock:
+            if self.login:  # another start meanwhile: the newer one stays
+                self.login.cancel()
+            self.login = login
+            return login.state()
 
     def _store(self, token, method, client_id=None):
         login = Client(token['access'], self.http).user()['login']
@@ -608,6 +631,8 @@ def handle(handler, method):
         return handler.reply(200, routes[path]()) or True
     except Problem as e:
         handler.reply(e.status, {'error': e.reason, 'details': e.details})
+    except GitHubError as e:  # any call not wrapped by _gh: a reason, never a dropped connection
+        handler.reply(502, {'error': str(e.reason)[:200], 'details': None})
     except RevisionConflict:
         handler.deny(409)
     except KeyError:

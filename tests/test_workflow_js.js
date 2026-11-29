@@ -31,14 +31,16 @@ context.lang = 'en';
 eq(run(`wfSummary(${JSON.stringify({ ...e, reviewers: ['A', 'B'], coordinator: 'C', stale: [], objections: [] })})`), 'Reviewers 2/2 (@A, @B) · Coordinator: @C ✓', 'summary en');
 // Every refusal text of the backend has a Greek rendering (R12).
 context.lang = 'el';
-const py = ['desmou/workflow/package.py', 'desmou/api/workflow.py', 'desmou/workflow/key.py'].map((f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8')).join('\n');
+const py = ['desmou/workflow/package.py', 'desmou/api/workflow.py', 'desmou/workflow/key.py', 'desmou/workflow/auth.py'].map((f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8')).join('\n');
 const samples = ['no PDF: compile the LaTeX document or choose the PDF you printed (Print / PDF)', 'choose the exam folder of the repository (e.g. 3ο_Εξάμηνο/Σήματα_και_Συστήματα/2025/ΚΑΝ)',
   'file name not allowed in the repository: a<b>.md (letters, digits, spaces, _ - . ( ) only)', 'sign in to GitHub first', 'no write access to the repository (accept the invitation first)',
   'the files changed since "Prepare"; look at the preview again', 'no key', '1 independent reviewer approval(s) of this revision missing', 'published (merged)',
-  'coordinator approval of abc1234 by Coord', 'the key does not match the approved revision on GitHub (changed after the key, or another pull request)'];
+  'coordinator approval of abc1234 by Coord', 'the key does not match the approved revision on GitHub (changed after the key, or another pull request)',
+  // sign-in refusals (D152): the start and the poll of the device code
+  'the App has no device flow (owner: enable it)', 'wrong client ID', 'GitHub refused the sign-in (bad_verification_code)', 'the code expired; start again'];
 for (const x of samples) { const el = run(`wfTr(${JSON.stringify(x)})`); assert.notEqual(el, x, x); assert.ok(/[α-ω]/i.test(el), x); checks++; }
-for (const m of py.matchAll(/(?:Problem\(\d{3}, |problems\.append\(|report\['reason'\] = |ValueError\()'([^'%]{6,})'/g)) {
-  const text = m[1]; if (/^invalid |^unsafe |^unexpected |^another |^no such|^short|^no browser/.test(text)) continue;  // internal, never shown
+for (const m of py.matchAll(/(?:Problem\(\d{3}, |problems\.append\(|report\['reason'\] = |ValueError\(|return \d{3}, |return '(?:expired|error)', )'([^'%]{6,})'/g)) {
+  const text = m[1]; if (/^invalid |^unsafe |^unexpected |^another |^no such|^short|^no browser|^credential /.test(text)) continue;  // internal, never shown (a ValueError is a bare 400)
   assert.notEqual(run(`wfTr(${JSON.stringify(text)})`), text, 'no Greek rendering: ' + text); checks++;
 }
 context.lang = 'en';

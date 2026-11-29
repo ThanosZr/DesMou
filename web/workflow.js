@@ -121,6 +121,10 @@ const WF_EL=[
     [/^choose a PDF file of at most 10 MiB$/,'Διάλεξε αρχείο PDF έως 10 MiB'],[/^the pull request is not open$/,'Το pull request δεν είναι ανοιχτό'],
     [/^the pull request was closed without merging$/,'Το pull request έκλεισε χωρίς merge'],
     [/^network: .*$/,'δεν υπάρχει σύνδεση με το GitHub'],[/^HTTP 429$/,'πολλά αιτήματα μαζί· δοκίμασε ξανά'],
+    [/^the App has no device flow \(owner: enable it\)$/,'Το GitHub App δεν έχει Device Flow (ο ιδιοκτήτης τσεκάρει «Enable Device Flow» στις ρυθμίσεις του App)'],
+    [/^wrong client ID$/,'Λάθος client ID του GitHub App (Ροή GitHub → Ρυθμίσεις· ξεκινά με Iv και δεν είναι το App ID)'],
+    [/^GitHub refused the sign-in \((.*)\)$/,'Το GitHub αρνήθηκε τη σύνδεση ($1)'],[/^the code expired; start again$/,'ο κωδικός έληξε· ξεκίνα ξανά'],
+    [/^start again$/,'ξεκίνα ξανά'],[/^refused$/,'απορρίφθηκε'],[/^no answer$/,'καμία απάντηση από το GitHub'],
 ];
 function wfTr(text){if(typeof text!=='string'||lang!=='el')return text;for(const [re,el] of WF_EL)if(re.test(text))return text.replace(re,el);return text;}
 const wfPanels=new Set();
@@ -183,7 +187,7 @@ function wfAccountCard(root,s){
         const row=node('div');row.className='wf-actions';row.append(button(wfw('openDevice'),()=>wfOpen('device')),button(wfw('copy'),()=>wfCopy(l.user_code)),
             button(wfw('cancel'),()=>wfRun(async()=>{await wfApi('/api/github/login/cancel');wf.login=null;})));card.append(row,node('p',wfw('waiting')));
     }else{
-        if(l&&l.status!=='done')card.append(node('p',wfw('l_'+l.status,l.reason||'')));
+        if(l&&l.status!=='done')card.append(node('p',wfw('l_'+l.status,wfTr(l.reason||''))));
         const start=button(wfw('signIn'),()=>wfRun(async()=>{wf.login=await wfApi('/api/github/login/start');wfPoll();}));start.dataset.wfSignin='1';
         start.disabled=!s.config.client_id;card.append(start);if(!s.config.client_id)card.append(node('p',wfw('needClient')));
     }

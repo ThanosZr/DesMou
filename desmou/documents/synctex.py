@@ -152,7 +152,9 @@ class SyncIndex:
         inside = lambda a, b: a is not b and b[0] <= a[0] and b[1] <= a[1] and a[0] + a[2] <= b[0] + b[2] + 0.01 and a[1] + a[3] <= b[1] + b[3] + 0.01
         rects = [r for r in rects if not any(inside(r, o) for o in rects)]
         if not rects and kind == 'point':
-            pt = p['points'][hits[0][2]]
+            # The first point on `page` (D153): hits come tag by tag, and a file \input twice has
+            # two tags, so hits[0] may belong to another page (an IndexError or a wrong point).
+            pt = p['points'][next(h[2] for h in hits if h[0] == page)]
             rects.append([round(self.bp(pt[2]) + self.offset[0], 2), round(self.bp(pt[3]) + self.offset[1] - 10, 2), 4.0, 12.0])
         return {'page': page, 'line': at, 'boxes': rects[:MAX_BOXES]}
 

@@ -220,6 +220,27 @@ class DraftStorage(unittest.TestCase):
 
 
 class SettingsHTTP(unittest.TestCase):
+    def test_a_slot_still_held_by_the_last_request_is_waited_for(self):
+        # D157: the slot is released after the reply is written, so a page that saves and then
+        # reads at once found it held under load (a false 429, seen in the test below).
+        with tempfile.TemporaryDirectory() as root:
+            server = Server(root)
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            try:
+                auth = {'X-DesMou-Session': server.secret}
+                for slot, path in ((server.settings_slot, '/api/settings'), (server.inbox_slot, '/api/inbox'),
+                                   (server.layout_slot, '/api/layout'), (server.planner_slot, '/api/planner')):
+                    with self.subTest(path=path):
+                        slot.acquire()
+                        threading.Timer(0.3, slot.release).start()
+                        conn = http.client.HTTPConnection('127.0.0.1', server.server_port, timeout=5)
+                        conn.request('GET', path, headers=auth)
+                        self.assertEqual(conn.getresponse().status, 200)
+                        conn.close()
+            finally:
+                server.shutdown()
+                server.server_close()
+
     def test_endpoints_session_conflict_and_static_cache(self):
         with tempfile.TemporaryDirectory() as root:
             server = Server(root)

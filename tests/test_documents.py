@@ -15,6 +15,7 @@ from pathlib import Path
 import re
 import shutil
 import stat
+import subprocess
 import sys
 import tarfile
 import tempfile
@@ -30,7 +31,7 @@ from desmou.core.docking import validate as validate_layout
 from desmou.documents import Documents, MAX_TEXT
 from desmou.documents import assets as assets_module
 from desmou.documents.assets import Assets, git_blob_sha1
-from desmou.documents.latex import LatexRunner, parse_log, find_tex
+from desmou.documents.latex import LatexRunner, contains, parse_log, find_tex, tail_bytes
 from desmou.documents.templates import latex_text
 from desmou.library import RevisionConflict
 from desmou.library.records import encode
@@ -361,9 +362,14 @@ FAKE_ENGINE = textwrap.dedent('''\
     text = open(main, encoding='utf-8').read()
     assert '-no-shell-escape' in sys.argv and os.environ.get('openin_any') == 'p' and os.environ.get('openout_any') == 'p'
     if 'HANG' in text:
+        open(base + '.synctex(busy)', 'w').write('partial')  # as a real engine stopped mid-write
         time.sleep(60)
     if 'FLOOD' in text:
         for _ in range(200000): print('x' * 100)
+    if 'BOMB' in text:  # an endless \\message loop: the log grows until DesMou stops the pass
+        with open(base + '.log', 'w') as log:
+            log.write('This is XeTeX\\n')
+            while True: log.write('a' * 65536); log.flush()
     if 'FAIL' in text:
         open(base + '.log', 'w').write('This is XeTeX\\n./main.tex:3: Undefined control sequence.\\nl.3 \\\\FAIL\\n\\n')
         sys.exit(1)
@@ -438,10 +444,41 @@ class Runner(unittest.TestCase):
         self.assertLess(time.monotonic() - t0, 5)
         result = self.runner.status(self.doc['id'])['result']
         self.assertEqual(result['errors'][0]['message'], 'cancelled')
+        self.assertFalse((self.folder / 'main.synctex(busy)').exists())  # D151
         self.set_source('FLOOD')
         result = self.compile()
         self.assertTrue(result['ok'])
         self.assertLessEqual(len(result['log'].encode('utf-8')), 256 * 1024)
+
+    def test_a_pass_that_writes_too_much_is_stopped_and_the_runner_stays_free(self):
+        # D151: an endless \message/\write loop writes about 36 MiB/s with XeLaTeX.
+        self.set_source('BOMB')
+        t0 = time.monotonic()
+        with mock.patch('desmou.documents.latex.FILES_LIMIT', 4 * 1024 * 1024), \
+                mock.patch('desmou.documents.latex.WATCH_INTERVAL', 0.05):
+            result = self.compile()
+        self.assertLess(time.monotonic() - t0, 20)
+        self.assertFalse(result['ok'])
+        self.assertEqual(result['errors'][0]['message'], 'too much output')
+        self.assertIn('4 MiB', result['errors'][0]['hint']['en'])
+        self.assertLessEqual(len(result['log'].encode('utf-8')), 256 * 1024)
+        self.assertFalse((self.folder / 'main.log').exists())  # the compile files were removed
+        self.assertIsNone(self.runner.status()['running'])
+        self.set_source('\\documentclass{article}\n')
+        self.assertTrue(self.compile()['ok'])  # not stuck on "a compile is running"
+
+    def test_a_cancel_while_the_pass_starts_stops_it(self):
+        self.set_source('HANG')
+        real = subprocess.Popen
+
+        def popen(*a, **k):  # the cancel arrives after the cancelled check, before _proc is set
+            self.runner.current['cancelled'] = True
+            return real(*a, **k)
+        t0 = time.monotonic()
+        with mock.patch('desmou.documents.latex.subprocess.Popen', popen):
+            result = self.compile()
+        self.assertLess(time.monotonic() - t0, 10)  # the engine sleeps 60 s
+        self.assertEqual(result['errors'][0]['message'], 'cancelled')
 
     def test_total_deadline_stops_a_hanging_engine(self):
         self.set_source('HANG')
@@ -462,6 +499,21 @@ class Runner(unittest.TestCase):
         return self.runner.status(self.doc['id'])['result']
 
 
+class BoundedReads(unittest.TestCase):
+    """D151: the log tail and the .aux checks never read a whole file into memory."""
+    def test_tail_and_contains(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / 'main.log'
+            p.write_bytes(b'This is XeTeX\n' + b'a' * (3 * 1024 * 1024) + b'\\bibdata{refs}END')
+            self.assertEqual(tail_bytes(p, 8), b'refs}END')
+            self.assertEqual(len(tail_bytes(p, 512 * 1024)), 512 * 1024)
+            self.assertTrue(contains(p, b'\\bibdata'))
+            self.assertFalse(contains(p, b'\\citation'))
+            q = Path(d) / 'split.aux'  # the needle across a chunk boundary
+            q.write_bytes(b'x' * (1024 * 1024 - 3) + b'\\bibdata')
+            self.assertTrue(contains(q, b'\\bibdata'))
+
+
 class LogReading(unittest.TestCase):
     def test_errors_with_file_line_context_and_hints(self):
         log = ('This is XeTeX\n./chapters/one.tex:12: Undefined control sequence.\nl.12 \\foo\n             bar\n\n'
@@ -473,6 +525,9 @@ class LogReading(unittest.TestCase):
         self.assertIn('tlmgr install beramono', errors[1]['hint']['en'])
         self.assertTrue(all('Emergency' not in e['message'] for e in errors))
         self.assertIn('Clean compile', parse_log('main.aux:3: Undefined control sequence.\n')[0]['hint']['en'])
+        mono = parse_log('! Package polyglossia Error: The current latin monospace font does not contain\nthe "Greek" script!\n')[0]['hint']
+        self.assertIn('greekfonttt', mono['en'])
+        self.assertIn('ελληνικά', mono['el'])
 
 
 @unittest.skipUnless(HAS_XELATEX and POSIX, 'needs XeLaTeX (TeX Live)')
@@ -506,6 +561,28 @@ class RealTeX(unittest.TestCase):
             self.assertFalse(result['ok'])  # kpathsea paranoid mode: no absolute paths
             self.assertIn('not found', result['errors'][0]['message'])
 
+
+    def test_monospaced_text_compiles_in_both_languages(self):
+        # D158 (property check of the export): \texttt and verbatim did not compile in a Greek
+        # solution (the default monospaced font has no Greek), nor \emph{\texttt{…}} in the export.
+        code = ('Κώδικας \\texttt{x = α + 1} και \\emph{\\texttt{πλάγιο}} \\textbf{\\texttt{έντονο}}.\n'
+                '\\begin{verbatim}\nfor (i = 0; i < n; i++)  // σχόλιο\n\\end{verbatim}\n\\end{document}')
+        engines = [e for e in ('xelatex', 'lualatex', 'pdflatex') if e in find_tex()['engines']]
+        if shutil.which('kpsewhich') and not subprocess.run(['kpsewhich', 'luaotfload-main.lua'], capture_output=True, text=True).stdout.strip():
+            engines = [e for e in engines if e != 'lualatex']  # an incomplete LuaTeX: no fontspec at all
+        for lang in ('el', 'en'):
+            for engine in engines:
+                with self.subTest(lang=lang, engine=engine):
+                    doc = create(self.docs, format='latex', lang=lang)
+                    current = self.docs.read({'id': doc['id'], 'path': 'main.tex'})
+                    text = current['content'].replace('\\end{document}', code if engine != 'pdflatex' else code.replace('α', 'a').replace('πλάγιο', 'it').replace('έντονο', 'bf').replace('σχόλιο', 'c'))
+                    self.docs.write({'id': doc['id'], 'path': 'main.tex', 'content': text, 'base': current['sha256']})
+                    folder, main = self.docs.compile_target(doc['id'])
+                    self.runner.start(doc['id'], folder, main, engine)
+                    wait(self.runner)
+                    result = self.runner.status(doc['id'])['result']
+                    self.assertTrue(result['ok'], result['errors'])
+                    self.assertFalse([w for w in result['warnings'] if 'Missing character' in w], result['warnings'])
 
     @unittest.skipUnless(NODE, 'Node.js is needed for the cover block of web/doctools.js')
     def test_cover_block_compiles(self):

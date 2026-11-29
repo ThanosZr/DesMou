@@ -64,6 +64,7 @@ class FakeGitHub:
         self.lock = threading.RLock()
         self.calls = []
         self.server = None
+        self.device_refusal = None  # (status, body) for /login/device/code, e.g. Device Flow off
 
     # ---------------------------------------------------------------- set-up
     def token_for(self, login, prefix='ghu_'):
@@ -145,6 +146,8 @@ class FakeGitHub:
     # ---------------------------------------------------------------- routes
     def route(self, method, path, query, body, login):
         if path == '/login/device/code' and method == 'POST':
+            if self.device_refusal:
+                return self.device_refusal
             if not body or not body.get('client_id', '').startswith('Iv'):
                 return 401, {'error': 'incorrect_client_credentials'}
             code = secrets.token_hex(20)

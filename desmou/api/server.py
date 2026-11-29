@@ -353,7 +353,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == '/api/status':
             return self.reply(200, {'version': __version__, 'offline': True})
         if self.path == '/api/layout':
-            if not self.server.layout_slot.acquire(blocking=False):
+            if not self.server.layout_slot.acquire(timeout=2):
                 return self.deny(429)
             try:
                 raw = json.dumps(self.server.layout.read(), ensure_ascii=False).encode('utf-8')
@@ -371,7 +371,7 @@ class Handler(BaseHTTPRequestHandler):
         if organize_http.handle(self, 'GET'):
             return
         if self.path == '/api/planner':
-            if not self.server.planner_slot.acquire(blocking=False):
+            if not self.server.planner_slot.acquire(timeout=2):
                 return self.deny(429)
             try:
                 raw = json.dumps(self.server.planner.read(), ensure_ascii=False).encode('utf-8')
@@ -381,7 +381,7 @@ class Handler(BaseHTTPRequestHandler):
             finally:
                 self.server.planner_slot.release()
         if self.path == '/api/catalogue':
-            if not self.server.catalogue_slot.acquire(blocking=False):
+            if not self.server.catalogue_slot.acquire(timeout=2):
                 return self.deny(429)
             try:
                 raw = json.dumps(read_catalogue(self.server.workspace_root), ensure_ascii=False).encode('utf-8')
@@ -399,12 +399,15 @@ class Handler(BaseHTTPRequestHandler):
                 pass
         self.deny(404)
 
+    # Checks per piece (D093, D157): a slot is released after the reply is written, so the page's
+    # next request (a save, then a read) could find it still held and get a false 429 under load
+    # (seen in test_settings); these slots wait up to 2 s as the T007/T008 routes always did.
     def settings_request(self, data):
         """GET (data None) or POST of the private settings or planner drafts."""
         s = self.server
         settings = self.path == '/api/settings'
         slot, store = (s.settings_slot, s.settings) if settings else (s.drafts_slot, s.drafts)
-        if not slot.acquire(blocking=False):
+        if not slot.acquire(timeout=2):
             return self.deny(429)
         try:
             return self.reply(200, store.read() if data is None else store.write(data))
@@ -420,7 +423,7 @@ class Handler(BaseHTTPRequestHandler):
     def inbox_request(self, data):
         """GET (data None) of the Inbox listing or the attachments, or one of INBOX_POSTS."""
         s = self.server
-        if not s.inbox_slot.acquire(blocking=False):
+        if not s.inbox_slot.acquire(timeout=2):
             return self.deny(429)
         try:
             if data is None:
@@ -464,7 +467,7 @@ class Handler(BaseHTTPRequestHandler):
             name = unquote(name, errors='strict')
         except UnicodeDecodeError:
             return self.deny(400)
-        if not s.inbox_slot.acquire(blocking=False):
+        if not s.inbox_slot.acquire(timeout=2):
             return self.deny(429)
         try:
             return self.reply(200, s.inbox.import_stream(name, self.rfile, int(length)))
@@ -533,7 +536,7 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == '/api/pdf-cancel':
                 return cancel_pdf(self, data)
             if self.path == '/api/layout':
-                if not s.layout_slot.acquire(blocking=False):
+                if not s.layout_slot.acquire(timeout=2):
                     return self.deny(429)
                 try:
                     return self.reply(200, s.layout.write(data))
@@ -550,7 +553,7 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == '/api/open-external':
                 if set(data) != {'url'} or type(data['url']) is not str:
                     raise ValueError()
-                if not s.settings_slot.acquire(blocking=False):
+                if not s.settings_slot.acquire(timeout=2):
                     return self.deny(429)
                 try:
                     return self.reply(200, s.open_external(data['url']))
@@ -559,7 +562,7 @@ class Handler(BaseHTTPRequestHandler):
                 finally:
                     s.settings_slot.release()
             if private_request:
-                if not s.planner_slot.acquire(blocking=False):
+                if not s.planner_slot.acquire(timeout=2):
                     return self.deny(429)
                 try:
                     return self.reply(200, s.planner.write(data))

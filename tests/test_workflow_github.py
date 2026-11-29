@@ -6,8 +6,10 @@ import json
 import os
 import sys
 import tempfile
+import threading
 import time
 import unittest
+from unittest import mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -214,6 +216,39 @@ class Workflow(unittest.TestCase):
             a.login_start()
         self.assertEqual(c.exception.status, 409)
         self.assertEqual(auth.device_poll('Iv23liFAKEFAKEFAKE00', 'nope')[0], 'error')
+
+    def test_device_code_refusals_are_reasons(self):
+        # Checks of T008 (D152): the owner forgets "Enable Device Flow" (sandbox step 6) or
+        # pastes the App ID; GitHub's answer becomes a reason, never an escaped exception.
+        a = self.api('Solver')
+        cases = [((400, {'error': 'device_flow_disabled'}), 409, 'the App has no device flow (owner: enable it)'),
+                 ((200, {'error': 'device_flow_disabled'}), 409, 'the App has no device flow (owner: enable it)'),
+                 ((401, {'error': 'incorrect_client_credentials'}), 409, 'wrong client ID'),
+                 ((404, {'message': 'Not Found'}), 409, 'wrong client ID'),
+                 ((422, {'error': 'unsupported'}), 502, 'GitHub refused the sign-in (unsupported)')]
+        for answer, status, reason in cases:
+            self.fake.device_refusal = answer
+            with self.assertRaises(Problem) as c:
+                a.login_start()
+            self.assertEqual((c.exception.status, c.exception.reason), (status, reason), answer)
+            self.assertIsNone(a.login_state())
+        self.fake.device_refusal = None
+        self.assertEqual(a.login_start()['status'], 'waiting')
+
+    def test_an_unwrapped_github_error_is_answered(self):
+        from desmou.api import workflow as route
+        from desmou.workflow.github import GitHubError
+
+        class Handler:
+            path = '/api/github/status'
+            server = type('S', (), {'workflow_slot': threading.BoundedSemaphore(1), 'workflow': self.api('Solver')})()
+            def reply(self, status, data):
+                self.answer = (status, data)
+        h = Handler()
+        with mock.patch.object(route, '_body', lambda handler: {}), \
+                mock.patch.object(h.server.workflow, 'status', side_effect=GitHubError(0, 'network: URLError')):
+            self.assertTrue(route.handle(h, 'POST'))
+        self.assertEqual(h.answer, (502, {'error': 'network: URLError', 'details': None}))
 
     def test_kit_and_open(self):
         a = self.api('Solver')

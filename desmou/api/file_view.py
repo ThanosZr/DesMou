@@ -81,9 +81,24 @@ def zip_entries(data):
     at = tail.rfind(b'PK\x05\x06')
     if at < 0 or len(tail) - at < 22:
         return None
-    total = struct.unpack('<H', tail[at + 10:at + 12])[0]
-    if total == 0xFFFF or total > MAX_CENTRAL:
+    total, size_cd = struct.unpack('<HL', tail[at + 10:at + 16])
+    eocd = len(data) - len(tail) + at
+    if total == 0xFFFF or total > MAX_CENTRAL or data[max(0, eocd - 20):eocd].startswith(b'PK\x06\x07'):  # ZIP64
         return {'entries': [], 'total': total, 'listed': False}
+    # D154: zipfile reads every record within the central directory's stated size, whatever
+    # the end record's count says (1 record claimed, 1.3 M present: 32 s and 485 MiB), so the
+    # records are counted first, at most MAX_CENTRAL + 1, where zipfile will look for them.
+    pos, count = eocd - size_cd, 0
+    if pos < 0:
+        return None
+    while pos < eocd:
+        if pos + 46 > eocd or data[pos:pos + 4] != b'PK\x01\x02':
+            return None
+        n, m, k = struct.unpack_from('<3H', data, pos + 28)
+        pos += 46 + n + m + k
+        count += 1
+        if count > MAX_CENTRAL:
+            return {'entries': [], 'total': count, 'listed': False}
     try:
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
             infos = archive.infolist()

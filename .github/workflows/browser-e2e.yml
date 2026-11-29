@@ -70,6 +70,18 @@ jobs:
         run: python -m tools.workflow_e2e
       - name: T007 slice 8 find/replace, source <-> preview, Markdown -> LaTeX (D144); compile and SyncTeX only where TeX is installed, offline
         run: python -m tools.edittools_e2e
+      # Checks per piece (D093, D155): the browser checks of R56 and T007 slice 1 existed but no
+      # workflow ran them.
+      - name: R56 Inbox (D094-D096), headless, synthetic snapshot, offline
+        run: python -m tools.inbox_e2e
+      - name: T007 slice 1 Documents view, editor and pinned asset install (D099-D104); compile only where TeX is installed
+        run: python -m tools.docs_e2e
+      # The real Forum window download needs Chromium with its sandbox (not root); it has never
+      # run in CI, so its first results are informational (local test page, never the Forum).
+      - name: R56 Forum window download into the Inbox, headed Linux X11 (informational)
+        continue-on-error: true
+        timeout-minutes: 3
+        run: xvfb-run -a python -m tools.inbox_e2e --part forum-window
       - name: Authenticated raster cache acceptance
         run: python -m tools.raster_cache_e2e
       - name: Synthetic multidocument raster stress

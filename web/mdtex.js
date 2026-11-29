@@ -19,12 +19,18 @@ const mtEscape=(s)=>String(s).replace(/[\\{}$&#_%~^"]/g,c=>MT_SPECIAL[c]);
 const MT_HEAD=['section','subsection','subsubsection','paragraph','subparagraph','subparagraph'];
 const MT_ENUM=['i','ii','iii','iv'];
 
-// A link target LaTeX may follow: http(s) or mailto, with % and # escaped for \href.
+// A link target LaTeX may follow: http(s) or mailto, with % # & escaped for \href (a bare &
+// in a link inside a table header's \textbf is an alignment tab; hyperref keeps & in the link,
+// D156).
 function mtUrl(href){
   const h=String(href||'').trim();
   if(!/^(https?:\/\/|mailto:)[^\s{}\\]+$/i.test(h)||h.length>2000)return null;
-  return h.replace(/[%#]/g,c=>'\\'+c);
+  return h.replace(/[%#&]/g,c=>'\\'+c);
 }
+// Text right after \item or after a table row's \\ must not start with [: LaTeX reads it as
+// the item's label or the row's spacing ("- [ ] task" lost its box, "[1] ref" in a row did not
+// compile; D156). An empty group stops the look-ahead.
+const mtGuard=(s)=>s.startsWith('[')?'{}'+s:s;
 function mtInline(nodes,ctx,cell=false){
   let out='';
   for(const n of nodes){
@@ -60,7 +66,7 @@ function mtVerbatim(text,ctx){
 }
 function mtTable(b,ctx){
   const cols=Math.max(1,b.head.length),spec=Array.from({length:cols},(_,k)=>({left:'l',center:'c',right:'r'})[b.align[k]]||'l').join('');
-  const row=(cells)=>Array.from({length:cols},(_,k)=>mtInline(cells[k]||[],ctx,true).trim()).join(' & ')+' \\\\';
+  const row=(cells)=>mtGuard(Array.from({length:cols},(_,k)=>mtInline(cells[k]||[],ctx,true).trim()).join(' & '))+' \\\\';
   const head=Array.from({length:cols},(_,k)=>{const c=mtInline(b.head[k]||[],ctx,true).trim();return c?'\\textbf{'+c+'}':'';}).join(' & ')+' \\\\';
   return ['\\begin{center}','\\begin{tabular}{'+spec+'}','\\hline',head,'\\hline',...b.rows.map(row),'\\hline','\\end{tabular}','\\end{center}'].join('\n');
 }
@@ -86,7 +92,7 @@ function mtList(b,ctx,depth){
   const next=b.ordered?{...depth,enumerate:level+1}:{...depth,itemize:level+1};
   const env=b.ordered?'enumerate':'itemize',lines=['\\begin{'+env+'}'];
   if(b.ordered&&b.start!==1)lines.push('\\setcounter{enum'+MT_ENUM[level]+'}{'+(b.start-1)+'}');
-  for(const item of b.items){const body=mtBlocks(item,ctx,next);lines.push('\\item '+(body||'~'));}
+  for(const item of b.items){const body=mtBlocks(item,ctx,next);lines.push('\\item '+(mtGuard(body)||'~'));}
   lines.push('\\end{'+env+'}');
   return lines.join('\n');
 }

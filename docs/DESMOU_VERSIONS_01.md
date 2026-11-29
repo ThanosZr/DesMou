@@ -105,3 +105,6 @@ Software remains 0.5.0. Base 6c3539d. Candidate: comments on images with turning
 
 ## T007 slice 8 candidate · 29/11/2026 (lab-desmou-0.9.0-workflow)
 Software remains 0.5.0. Base 41e5156 (T008/T009 slice 1 and the sandbox guide). Candidate: the missing Markdown Studio commands — find and replace (D145), Markdown → LaTeX (D146), source ↔ preview/PDF with SyncTeX (D147), equation image → LaTeX through ChatGPT with the local engine measured for size only (D149); findings D148. See DESMOU_T007_SLICE_08.md; exact HEAD and push CI in the handoff.
+
+## Checks per piece, part 1 · 29/11/2026 (lab-desmou-0.9.0-workflow)
+Software remains 0.5.0. Base 8cb4fc0 (T007 slice 8). Candidate: the detailed checks of D093 for R56, T007 slices 1–8 and T008/T009 slice 1 with their fixes (D151–D158) and the request harness `tools/api_fuzz.py`. See DESMOU_PIECE_CHECKS_01.md; exact HEAD in the handoff (delivered as a bundle: the session had no push access, D150).

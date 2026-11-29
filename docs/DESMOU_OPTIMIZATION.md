@@ -228,3 +228,17 @@ Modules: `desmou.workflow.github.Client`, `desmou.api.workflow.WorkflowAPI.pulls
 - Question (USER D135 (4)): offer a local recognizer of equation pictures (old scanned statements)? Candidates, sizes from PyPI and the GitHub release pages on 29/11/2026: RapidLaTeXOCR 0.0.9 (Apache-2.0; ONNX export of pix2tex): onnxruntime 1.32.0 17 MB (Windows) / 23 MB (macOS arm64) / 28 MB (Linux), opencv-python-headless 5.1 26–58 MB, tokenizers 3 MB, models 179 MB (`image_resizer.onnx` 38 967 751 B, `encoder.onnx` 89 008 136 B, `decoder.onnx` 50 952 726 B, `tokenizer.json` 24 174 B); a virtual environment with it and its dependencies 372 MB; PyPI metadata `<3.13` and `numpy<2`. pix2tex 0.1.4 (MIT): PyTorch 2.15 127 MB (Windows) / 139 MB (macOS arm64) / 539 MB (Linux, plus the CUDA libraries the PyPI wheel requires), weights 102 MB + resizer 19 MB, transformers, timm, albumentations.
 - Not measured: accuracy, time per picture, memory. `tools/ocr_measure.py` (DesMou's 40 equation-builder blocks typeset by pdfLaTeX at 200 dpi, clean and degraded like a scan; exact, token similarity, compiles, visual ink overlap; start, p50/p95, peak RSS) was written, but running the downloaded engine was refused by the session's safety check (D149).
 - Decision now: no local engine; the dependency-free route through ChatGPT in the equation builder. Next: run the tool where it may run, then decide with the owner (size ≥ 200 MB on top of DesMou, an optional download like the KaTeX assets at most).
+
+## Checks per piece — OPT-043 archive listing bound (29/11/2026, D154)
+- Module: `desmou/api/file_view.py` `zip_entries` (T007 slice 2 viewers, `/api/file-info` on `file_slot`, 2 slots).
+- Observed: `zipfile.ZipFile(...).infolist()` reads every central-directory record within the stated size, whatever the end record's count; a 58.3 MiB archive claiming 1 entry with 1 300 000 records: 31.8 s and 485 MiB (tracemalloc peak) for one request, holding a viewer slot.
+- Change: count the records first (signature, the three lengths), at most `MAX_CENTRAL + 1` (20 001), within the range `zipfile` reads; ZIP64 end records not listed as before.
+- Measured after: 0.04 s for the same file (its SHA-256 included); a real `.docx` unchanged. Benchmark: the crafted archive in `tests/test_search.py` (300 000 records, < 1 s asserted).
+- Invariants: no decompression or extraction; an archive with a broken record is not listed (None); the listing of an honest archive is the same as before.
+
+## Checks per piece — OPT-044 compile output watchdog (29/11/2026, D151)
+- Module: `desmou/documents/latex.py` `LatexRunner._run` (one compile at a time, its own thread).
+- Observed: an endless `\message` loop writes ~36 MiB/s with XeLaTeX (358 MiB in 10 s); nothing bounded the files a pass writes before its 300 s limit.
+- Change: the pass is polled every 0.5 s and the project folder walked (`folder_bytes`); stopped past +512 MiB.
+- Measured: the walk of a 400-file, 16-folder project 1.10 ms p50 / 1.42 ms p95 / 2.18 ms max (200 samples), i.e. ≈0.2 % of one core while a pass runs; a real looping document stopped at 510 MiB after 36 s (its log no longer read whole: last 512 KiB).
+- Invariants: only the compile's own files removed after such a stop (`clean`); the last good PDF kept; never more than 512 KiB of log or 1 MiB of a PDF/aux chunk in memory.

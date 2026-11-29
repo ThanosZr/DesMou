@@ -77,6 +77,13 @@ const clean = (t) => run('dtCleanPasted(__t)', { __t: t });
 eq(['```latex\n\\frac{a}{b}\n```', '$$ x^2 $$', '\\[ y \\]', '\\(z\\)', '$a$', '```\r\nE=mc^2\r\n```', '  $$\n\\begin{aligned}a&=1\\\\b&=2\\end{aligned}\n$$  '].map(clean),
   ['\\frac{a}{b}', 'x^2', 'y', 'z', 'a', 'E=mc^2', '\\begin{aligned}a&=1\\\\b&=2\\end{aligned}'], 'fences and delimiters removed');
 eq(['$a$ and $b$', 'plain \\alpha', 'x', '$$', ''].map(clean), ['$a$ and $b$', 'plain \\alpha', 'x', '$$', ''], 'other text is left as it is');
+// D156 (property check: random Markdown compiled with XeLaTeX): text after \item or a row's \\
+// never starts with [ (it would be the label or the spacing), and & is escaped in a link.
+eq(body('- [ ] να γίνει\n- [x] έγινε'), '\\begin{itemize}\n\\item {}[ ] να γίνει\n\\item {}[x] έγινε\n\\end{itemize}', 'a task list keeps its boxes');
+ok(body('- ![σχήμα](fig.png) μετά').includes('\\item {}[\\emph{'), 'an image first in an item stays in the text');
+ok(body('| a | b |\n|---|---|\n| x | y |\n| [1] ref | z |').includes('x & y \\\\\n{}[1] ref & z \\\\'), 'a row that starts with [');
+ok(body('| [a](https://e.org/?y=1&z=2) | b |\n|---|---|\n| x | y |').includes('\\textbf{\\href{https://e.org/?y=1\\&z=2}{a}}'), '& escaped in a link (table header)');
+eq(body('- απλό'), '\\begin{itemize}\n\\item απλό\n\\end{itemize}', 'no group where none is needed');
 ok(run('dtw("imgPrompt")').includes('LaTeX') && run('(lang="en",dtw("imgPrompt"))').startsWith('The image shows'), 'the instructions in both languages');
 ctx.lang = 'el';
 ok(Object.keys(run('mtWords.el')).every((k) => k in run('mtWords.en')) && Object.keys(run('syncWords.el')).every((k) => k in run('syncWords.en')), 'same keys in Greek and English');

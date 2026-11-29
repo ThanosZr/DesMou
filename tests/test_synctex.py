@@ -7,6 +7,7 @@ real compile of a Markdown solution exported by web/mdtex.js (run by Node).
 """
 import gzip
 import http.client
+import io
 import json
 import os
 from pathlib import Path
@@ -150,6 +151,73 @@ class Parser(unittest.TestCase):
         self.assertEqual(index.edit(2, pt(9000000), pt(8500000)), {'path': 'part.tex', 'line': 4})
         self.assertEqual(index.edit(2, 500, 800), {'path': 'part.tex', 'line': 4}, 'far from any line: the nearest')
         self.assertIsNone(index.edit(3, 100, 100))
+
+    def test_a_file_input_twice_with_points_outside_line_boxes(self):
+        # D153: a file \input twice gets two tags; the first one's text floated to page 2 and
+        # the second's is on page 1, made of points directly in a v box (no line box).
+        r = str(self.root)
+        text = textwrap.dedent('''\
+            SyncTeX Version:1
+            Input:1:{r}/./a.tex
+            Input:2:{r}/./a.tex
+            Unit:1
+            Content:
+            {{1
+            [2,1:4736287,49353213:26607616,44616926,0
+            g2,1:9000000,8500000
+            ]
+            }}1
+            {{2
+            [1,1:4736287,49353213:26607616,44616926,0
+            g1,5:8000000,8400000
+            g1,1:9000000,8500000
+            g1,1:9500000,8600000
+            g1,1:9900000,8700000
+            ]
+            }}2
+            Postamble:
+            ''').format(r=r)
+        index = synctex.parse(io.StringIO(text), self.root)
+        hit = index.view('a.tex', 1)
+        self.assertEqual(hit['page'], 1)
+        self.assertEqual(len(hit['boxes']), 1)
+        self.assertAlmostEqual(hit['boxes'][0][0], round(9000000 / synctex.SP_PER_BP, 2), places=2)
+
+    def test_mutated_files_are_refused_or_answered_never_crash(self):
+        # Checks per piece (D093/D157): records inserted, deleted, duplicated or with a character
+        # changed; parse, view and edit may refuse (ValueError) but nothing else may escape.
+        # 40 000 locally on a real XeLaTeX map found the D153 IndexError; 2 000 here, fixed seed.
+        import random
+        rng = random.Random(157)
+        base = fixture(self.root).splitlines(keepends=True)
+        tokens = ['{1\n', '{2\n', '}1\n', '[3,1:0,0:100,100,10\n', '(1,1:0,0:100,100,10\n', 'h3,1:0,0:0,0,0\n', 'x1,1:5,5\n',
+                  'x3,6:5,5\n', 'g3,2:1,1\n', '$1,3:9,9\n', ')\n', ']\n', 'Input:5:%s/./part.tex\n' % self.root, 'Input:9:../x\n',
+                  'Input:x:\n', 'Unit:0\n', 'Magnification:0\n', 'X Offset:-99999\n', 'Content:\n', 'Postamble:\n', '{-1\n', 'x1,99999999999:1,1\n']
+        outcomes = {'answered': 0, 'refused': 0}
+        for _ in range(2000):
+            lines = list(base)
+            for _ in range(rng.choice([1, 2, 3, 6])):
+                k, op = rng.randrange(len(lines) + 1), rng.random()
+                if op < 0.4:
+                    lines.insert(k, rng.choice(tokens))
+                elif op < 0.6 and lines:
+                    del lines[min(k, len(lines) - 1)]
+                elif op < 0.8 and lines:
+                    j = min(k, len(lines) - 1)
+                    if lines[j]:
+                        c = rng.randrange(len(lines[j]))
+                        lines[j] = lines[j][:c] + rng.choice(['', '-', '0', '9' * 30, ',', ':', 'é']) + lines[j][c + 1:]
+                elif lines:
+                    lines.insert(k, lines[min(k, len(lines) - 1)])
+            try:
+                index = synctex.parse(io.StringIO(''.join(lines)), self.root)
+                for _ in range(3):
+                    index.view(rng.choice(['main.tex', 'part.tex']), rng.choice([1, 4, 6, 7, 13, 40]))
+                    index.edit(rng.choice([1, 2]), rng.uniform(-50, 700), rng.uniform(-50, 900))
+                outcomes['answered'] += 1
+            except ValueError:
+                outcomes['refused'] += 1
+        self.assertGreater(outcomes['answered'], 1500, outcomes)
 
     def test_bounds(self):
         big = self.root / '.desmou' / 'big.gz'
@@ -448,6 +516,44 @@ class RealCompile(unittest.TestCase):
                 for word in ('Μεθοδολογία', 'Μέγεθος', 'Γειά', 'σωστό', '5%', '3$', '#1'):
                     self.assertIn(word, text)
 
+
+    @unittest.skipUnless(NODE, 'Node.js runs web/mdtex.js')
+    def test_random_markdown_with_tex_specials_compiles(self):
+        # Checks per piece (D093/D157): TeX's special characters in every block type (never in
+        # math) are escaped so that the export always compiles; 60 documents (941 blocks)
+        # locally after the D156 fixes, none failed; 4 documents here, fixed seed.
+        import random
+        rng = random.Random(157)
+        special = ['#', '%', '&', '_', '{', '}', '~', '^', '\\', '<', '>', '|', '"', "'", '--', '...', '`', '\\$', '\\*', '\\\\',
+                   '[', ']', '[ ]', '[x]', '[1]', '€', '°', '±', '→', '≤', '«', '»', '\\alpha', '\\section{x}', '\\end{verbatim}', '%c', 'a_b', '<b>']
+        words = ['Τάση', 'ρεύμα', 'σωστό', 'Θέμα', 'value', '5%', 'A&B', 'C#', 'R_1', 'x~y']
+        text = lambda n=6: ' '.join(rng.choice(special) if rng.random() < 0.45 else rng.choice(words) for _ in range(rng.randint(1, n)))
+
+        def inline(n=6):
+            s, r = text(n), rng.random()
+            if r < 0.15: return '**' + s + '**'
+            if r < 0.25: return '*' + s + '*'
+            if r < 0.35: return '`' + s.replace('`', '') + '`'
+            if r < 0.45: return '[' + s.replace('[', '').replace(']', '') + '](https://example.org/a_b%20c#x?y=1&z=2)'
+            return s
+
+        def block():
+            r = rng.random()
+            if r < 0.12: return '#' * rng.randint(1, 4) + ' ' + inline(4)
+            if r < 0.30: return '\n'.join(rng.choice(['- ', '1. ', '- [ ] ']) + inline() for _ in range(rng.randint(1, 4)))
+            if r < 0.37: return '> ' + inline()
+            if r < 0.52:
+                cols = rng.randint(1, 3)
+                row = lambda: '| ' + ' | '.join(inline(3).replace('|', '') for _ in range(cols)) + ' |'
+                return '\n'.join([row(), '|' + '|'.join(rng.choice([' --- ', ':---', '---:']) for _ in range(cols)) + '|'] + [row() for _ in range(rng.randint(1, 3))])
+            if r < 0.60: return '```\n' + text(5) + '\n```'
+            return ' '.join(inline() for _ in range(rng.randint(1, 3)))
+        for k in range(4):
+            markdown = '\n\n'.join(block() for _ in range(20))
+            with self.subTest(document=k):
+                md = create(self.docs, lang='el')
+                made = self.docs.latex_from_markdown({'id': md['id'], 'body': md_to_tex_body(markdown)['body'], 'lang': 'el', 'create': True})['document']
+                self.compile(made, clean=True)
 
 if __name__ == '__main__':
     unittest.main()

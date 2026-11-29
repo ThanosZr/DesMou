@@ -36,7 +36,7 @@ TEXT = frozenset(('.md', '.tex', '.bib', '.txt', '.cls', '.sty', '.bst'))
 ASSET = frozenset(('.png', '.jpg', '.jpeg', '.pdf', '.eps', '.svg'))
 IMPORT = frozenset(('.png', '.jpg', '.jpeg', '.pdf'))
 OUTPUT = frozenset(('.aux', '.log', '.toc', '.lof', '.lot', '.out', '.bbl', '.blg', '.xdv', '.fls', '.fdb_latexmk',
-                    '.synctex', '.idx', '.ind', '.ilg', '.brf', '.nav', '.snm', '.gz'))
+                    '.synctex', '.synctex(busy)', '.idx', '.ind', '.ilg', '.brf', '.nav', '.snm', '.gz'))  # (busy): an engine stopped while writing SyncTeX (D151)
 DOC_ID = re.compile(r'doc-[0-9a-f]{32}')
 SHA = re.compile(r'[0-9a-f]{64}')
 PART = re.compile(r'[^\x00-\x1f\x7f<>:"/\\|?*]{1,120}')

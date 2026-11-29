@@ -404,6 +404,21 @@ class FileViewers(unittest.TestCase):
         at = crowded.rfind(b'PK\x05\x06')
         crowded[at + 10:at + 12] = (60000).to_bytes(2, 'little')
         self.assertEqual(zip_entries(bytes(crowded)), {'entries': [], 'total': 60000, 'listed': False})
+        # D154: an end record that claims 1 entry over a central directory of 300 000 is not
+        # handed to zipfile (it reads them all: 32 s and 485 MiB for 1.3 M); counted, bounded.
+        import struct
+        import time
+        from desmou.api.file_view import MAX_CENTRAL
+        record = struct.pack('<4s4B4HL2L5H2L', b'PK\x01\x02', 20, 0, 20, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0) + b'a'
+        cd = record * 300000
+        lying = b'PK\x03\x04' + cd + struct.pack('<4s4H2LH', b'PK\x05\x06', 0, 0, 1, 1, len(cd), 4, 0)
+        t0 = time.monotonic()
+        self.assertEqual(zip_entries(lying), {'entries': [], 'total': MAX_CENTRAL + 1, 'listed': False})
+        self.assertLess(time.monotonic() - t0, 1.0)
+        honest = b'PK\x03\x04' + record * 3 + struct.pack('<4s4H2LH', b'PK\x05\x06', 0, 0, 3, 3, len(record) * 3, 4, 0)
+        self.assertEqual(zip_entries(honest)['total'], 3)
+        broken = b'PK\x03\x04' + record * 2 + b'XXXX' + struct.pack('<4s4H2LH', b'PK\x05\x06', 0, 0, 2, 2, len(record) * 2 + 4, 4, 0)
+        self.assertIsNone(zip_entries(broken))  # a record that is not one
         other = describe('setup.exe', b'MZ\x90\x00' + b'\x00' * 40)
         self.assertEqual((other['kind'], other['warning']), ('other', 'runnable'))
         self.assertEqual(describe('a.bin', bytes(range(256)))['kind'], 'other')
