@@ -1,0 +1,388 @@
+"""The DesMou chat (USER D186, D185): Discord-like categories and text channels, messages under a
+pseudonym. Pure model: event validation and the fold of an event log into the chat's state. No
+I/O and no network code (S004 P2: how the chat reaches other students is decided later, D185).
+
+The chat is an append-only log of events, so that it can later be replicated between DesMou copies
+as D184 proposes (every copy folds the same events to the same state). An event is canonical JSON
+
+    {"v": 1, "kind": "...", "author": "<32 hex>", "lamport": n, "at": <ms since 1970>, "body": {...}}
+
+and its id is the SHA-256 of those bytes. Objects created by an event (a category, a channel, a
+message) take the event's id. The fold applies events in (lamport, author, id) order and skips an
+event that does not apply to the state it meets (a channel deleted meanwhile, an edit of somebody
+else's message): a replica that receives events in another order still reaches the same state.
+Signatures are not here: the author is a random key id made on this computer and nothing leaves
+it; signing comes with the transport (DESMOU_CHAT.md).
+
+Some things exist without any event ("genesis"): the general category with three channels
+(D185: a general chat) and one channel per course of the catalogue (``course:<code>``, D186:
+"να υπάρχουν"). The client names them in the person's language until someone renames them.
+"""
+import hashlib
+import json
+import re
+
+VERSION = 1
+HEX32 = re.compile(r'[0-9a-f]{32}')
+EVENT_ID = re.compile(r'[0-9a-f]{64}')
+COURSE_CHANNEL = re.compile(r'course:[0-9]{1,12}')
+GENERAL = 'cat:general'
+GENESIS_CHANNELS = (('ch:general', 'general'), ('ch:questions', 'questions'), ('ch:offtopic', 'offtopic'))
+FIXED_CHANNELS = ('ch:general',)  # D185: there is always a general chat
+REACTIONS = ('👍', '❤️', '😂', '🎉', '🤔', '✅', '👀', '🙏')
+COLORS = ('#2888c7', '#1f9d74', '#c2410c', '#9333ea', '#d97706', '#db2777', '#0f766e', '#4f46e5', '#65a30d', '#be123c')
+MAX = {'channel_name': 50, 'category_name': 40, 'topic': 300, 'text': 4000, 'profile_name': 32,
+       'categories': 50, 'channels': 200, 'events': 100000, 'event_bytes': 16384}
+KINDS = {
+    'category.create': {'name'},
+    'category.rename': {'cat', 'name'},
+    'category.move': {'cat', 'before'},
+    'category.delete': {'cat'},
+    'channel.create': {'cat', 'name', 'topic'},
+    'channel.rename': {'ch', 'name'},
+    'channel.topic': {'ch', 'topic'},
+    'channel.move': {'ch', 'cat', 'before'},
+    'channel.delete': {'ch'},
+    'msg.post': {'ch', 'text', 'reply'},
+    'msg.edit': {'msg', 'text'},
+    'msg.delete': {'msg'},
+    'msg.react': {'msg', 'emoji', 'on'},
+    'profile.set': {'name', 'color'},
+}
+
+
+# Default pseudonyms (D186): engineers and scientists of the School's subjects, with a four-digit
+# tag from the author key (as Discord's old tags) so that two people with one name differ.
+NAMES = ('Ampère', 'Archimedes', 'Bode', 'Boole', 'Euclid', 'Euler', 'Faraday', 'Fourier', 'Gauss', 'Hamming', 'Heaviside',
+         'Hertz', 'Hypatia', 'Kirchhoff', 'Laplace', 'Lovelace', 'Maxwell', 'Noether', 'Nyquist', 'Ohm', 'Shannon', 'Tesla',
+         'Thales', 'Turing', 'Volta', 'Wiener', 'Eratosthenes', 'Hero', 'Carathéodory', 'Papoulis')
+
+
+def default_profile(author):
+    """{name, color, tag} of a new pseudonym, derived from the author key only."""
+    return {'name': NAMES[int(author[:8], 16) % len(NAMES)], 'color': COLORS[int(author[8:10], 16) % len(COLORS)],
+            'tag': '%04d' % (int(author[-6:], 16) % 10000)}
+
+
+class Inapplicable(ValueError):
+    """A valid event that does not apply to the current state (HTTP 409 when appended locally)."""
+
+
+def require(condition, message='invalid chat event'):
+    if not condition:
+        raise ValueError(message)
+
+
+def _plain(value, limit, lines=False):
+    """A typed text: not blank, at most `limit` characters, no control character (newlines and
+    tabs only where `lines`), no lone surrogate."""
+    allowed = '\n\t' if lines else ''
+    return (type(value) is str and 0 < len(value) <= limit and value.strip() != ''
+            and all(c in allowed or (ord(c) >= 32 and ord(c) != 127 and not 0xD800 <= ord(c) <= 0xDFFF) for c in value))
+
+
+def channel_name(value):
+    """A Discord-style channel name: lower case letters (any script), digits, '-' and '_', no
+    leading or trailing dash, at most 50 characters (the client makes it from what is typed)."""
+    return (type(value) is str and 0 < len(value) <= MAX['channel_name'] and value == value.lower()
+            and all(c.isalnum() or c in '-_' for c in value) and not value.startswith('-') and not value.endswith('-')
+            and '--' not in value)
+
+
+def object_id(value):
+    return type(value) is str and (EVENT_ID.fullmatch(value) is not None)
+
+
+def channel_id(value):
+    return type(value) is str and (object_id(value) or value in dict(GENESIS_CHANNELS) or COURSE_CHANNEL.fullmatch(value) is not None)
+
+
+def category_id(value):
+    return type(value) is str and (value == GENERAL or object_id(value))
+
+
+def validate_body(kind, body):
+    """Shape of an event body; raises ValueError."""
+    require(kind in KINDS and type(body) is dict and set(body) == KINDS[kind])
+    if 'name' in body:
+        if kind.startswith('channel.'):
+            require(channel_name(body['name']))
+        elif kind.startswith('category.'):
+            require(_plain(body['name'], MAX['category_name']))
+        else:
+            require(_plain(body['name'], MAX['profile_name']))
+    if 'topic' in body:
+        require(body['topic'] is None or _plain(body['topic'], MAX['topic']))
+    if 'cat' in body:
+        require(category_id(body['cat']))
+    if 'ch' in body:
+        require(channel_id(body['ch']))
+    if 'before' in body:
+        require(body['before'] is None or (category_id(body['before']) if kind == 'category.move' else channel_id(body['before'])))
+    if 'text' in body:
+        require(_plain(body['text'], MAX['text'], lines=True))
+    for key in ('msg', 'reply'):
+        if key in body:
+            require((body[key] is None and key == 'reply') or object_id(body[key]))
+    if kind == 'msg.react':
+        require(body['emoji'] in REACTIONS and type(body['on']) is bool)
+    if kind == 'profile.set':
+        require(body['color'] in COLORS)
+    if kind in ('channel.create', 'channel.move'):
+        require(body['cat'] in (GENERAL,) or object_id(body['cat']))
+    if kind in ('channel.rename', 'channel.move', 'channel.delete'):
+        require(not COURSE_CHANNEL.fullmatch(body['ch']), 'a course channel is named by the catalogue')
+
+
+def canonical(event):
+    return json.dumps(event, ensure_ascii=False, sort_keys=True, separators=(',', ':')).encode('utf-8')
+
+
+def make_event(kind, author, lamport, at, body):
+    """(id, canonical bytes) of a new event; raises ValueError for an invalid one."""
+    event = {'v': VERSION, 'kind': kind, 'author': author, 'lamport': lamport, 'at': at, 'body': body}
+    validate_event(event)
+    raw = canonical(event)
+    require(len(raw) <= MAX['event_bytes'], 'chat event too large')
+    return hashlib.sha256(raw).hexdigest(), raw
+
+
+def validate_event(event):
+    require(type(event) is dict and set(event) == {'v', 'kind', 'author', 'lamport', 'at', 'body'} and event['v'] == VERSION)
+    require(type(event['author']) is str and HEX32.fullmatch(event['author']) is not None)
+    require(type(event['lamport']) is int and 1 <= event['lamport'] < 2 ** 53)
+    require(type(event['at']) is int and 0 <= event['at'] < 2 ** 53)
+    validate_body(event['kind'], event['body'])
+
+
+def parse(event_id, raw):
+    """The event of stored bytes, or None when the bytes are not that event (id = SHA-256 of
+    the canonical bytes) or not a valid event: a damaged row is skipped, never trusted."""
+    try:
+        if hashlib.sha256(raw).hexdigest() != event_id:
+            return None
+        event = json.loads(raw.decode('utf-8'))
+        validate_event(event)
+        if canonical(event) != raw:
+            return None
+        return event
+    except (ValueError, TypeError, UnicodeDecodeError, RecursionError):
+        return None
+
+
+def order_key(event_id, event):
+    return (event['lamport'], event['author'], event_id)
+
+
+class Chat:
+    """The folded state. `apply` raises Inapplicable for an event that does not apply (the log
+    keeps only events that applied when they were written; a replica's fold skips them)."""
+
+    def __init__(self):
+        self.categories = {GENERAL: {'id': GENERAL, 'name': None, 'key': 'general', 'kind': 'general', 'by': None, 'at': 0}}
+        self.category_order = []  # user categories, in order (general is always first)
+        self.channels = {}
+        self.channel_order = {GENERAL: []}
+        for ch, key in GENESIS_CHANNELS:
+            self.channels[ch] = {'id': ch, 'cat': GENERAL, 'name': None, 'key': key, 'topic': None, 'kind': 'text', 'by': None, 'at': 0}
+            self.channel_order[GENERAL].append(ch)
+        self.messages = {}  # channel -> [message], in fold order
+        self.index = {}  # message id -> message
+        self.profiles = {}  # author -> {name, color}
+        self.lamport = 0
+        self.count = 0
+        self.seq = 0
+
+    # ------------------------------------------------------------------ helpers
+    def _channel(self, ch, create_course=False):
+        """The live channel `ch`; a course channel exists as soon as something refers to it."""
+        if ch in self.channels:
+            c = self.channels[ch]
+            return c if not c.get('deleted') else None
+        if create_course and COURSE_CHANNEL.fullmatch(ch):
+            c = {'id': ch, 'cat': None, 'name': None, 'key': None, 'topic': None, 'kind': 'course', 'by': None, 'at': 0}
+            self.channels[ch] = c
+            return c
+        return None
+
+    def _category(self, cat):
+        c = self.categories.get(cat)
+        return c if c and not c.get('deleted') else None
+
+    def _live_categories(self):
+        return [c for c in self.category_order if not self.categories[c].get('deleted')]
+
+    def _live_channels(self):
+        return [c for c in self.channels.values() if not c.get('deleted') and c['kind'] == 'text']
+
+    @staticmethod
+    def _place(order, item, before):
+        """`order` without `item`, then `item` before `before` (or at the end)."""
+        rest = [x for x in order if x != item]
+        at = rest.index(before) if before in rest else len(rest)
+        rest.insert(at, item)
+        return rest
+
+    # ------------------------------------------------------------------ fold
+    def apply(self, event_id, event, seq=0):
+        kind, body, author = event['kind'], event['body'], event['author']
+        handler = getattr(self, '_' + kind.replace('.', '_'))
+        handler(event_id, body, author, event, seq)
+        self.lamport = max(self.lamport, event['lamport'])
+        self.count += 1
+        self.seq = max(self.seq, seq)
+
+    def _category_create(self, eid, b, author, e, seq):
+        if len(self._live_categories()) >= MAX['categories'] or eid in self.categories:
+            raise Inapplicable('too many categories')
+        self.categories[eid] = {'id': eid, 'name': b['name'], 'key': None, 'kind': 'user', 'by': author, 'at': e['at']}
+        self.category_order.append(eid)
+        self.channel_order[eid] = []
+
+    def _category_rename(self, eid, b, author, e, seq):
+        c = self._category(b['cat'])
+        if c is None:
+            raise Inapplicable('no such category')
+        c['name'] = b['name']
+
+    def _category_move(self, eid, b, author, e, seq):
+        if self._category(b['cat']) is None or b['cat'] == GENERAL or (b['before'] is not None and (b['before'] == GENERAL or self._category(b['before']) is None)):
+            raise Inapplicable('the general category stays first')
+        self.category_order = self._place(self.category_order, b['cat'], b['before'])
+
+    def _category_delete(self, eid, b, author, e, seq):
+        c = self._category(b['cat'])
+        if c is None or b['cat'] == GENERAL:
+            raise Inapplicable('the general category stays')
+        c['deleted'] = True
+        for ch in self.channel_order.pop(b['cat'], []):  # its channels go to the end of the general category
+            self.channels[ch]['cat'] = GENERAL
+            self.channel_order[GENERAL].append(ch)
+        self.channel_order[b['cat']] = []
+
+    def _channel_create(self, eid, b, author, e, seq):
+        if self._category(b['cat']) is None:
+            raise Inapplicable('no such category')
+        if len(self._live_channels()) - len(GENESIS_CHANNELS) >= MAX['channels'] or eid in self.channels:
+            raise Inapplicable('too many channels')
+        self.channels[eid] = {'id': eid, 'cat': b['cat'], 'name': b['name'], 'key': None, 'topic': b['topic'], 'kind': 'text', 'by': author, 'at': e['at']}
+        self.channel_order.setdefault(b['cat'], []).append(eid)
+
+    def _channel_rename(self, eid, b, author, e, seq):
+        c = self._channel(b['ch'])
+        if c is None:
+            raise Inapplicable('no such channel')
+        c['name'] = b['name']
+
+    def _channel_topic(self, eid, b, author, e, seq):
+        c = self._channel(b['ch'], create_course=True)
+        if c is None:
+            raise Inapplicable('no such channel')
+        c['topic'] = b['topic']
+
+    def _channel_move(self, eid, b, author, e, seq):
+        c = self._channel(b['ch'])
+        if c is None or self._category(b['cat']) is None:
+            raise Inapplicable('no such channel or category')
+        if b['before'] is not None and (b['before'] == b['ch'] or b['before'] not in self.channel_order.get(b['cat'], [])):
+            raise Inapplicable('no such place')
+        self.channel_order[c['cat']] = [x for x in self.channel_order.get(c['cat'], []) if x != b['ch']]
+        c['cat'] = b['cat']
+        self.channel_order[b['cat']] = self._place(self.channel_order.get(b['cat'], []), b['ch'], b['before'])
+
+    def _channel_delete(self, eid, b, author, e, seq):
+        c = self._channel(b['ch'])
+        if c is None or b['ch'] in FIXED_CHANNELS:
+            raise Inapplicable('this channel stays')
+        c['deleted'] = True
+        self.channel_order[c['cat']] = [x for x in self.channel_order.get(c['cat'], []) if x != b['ch']]
+
+    def _msg_post(self, eid, b, author, e, seq):
+        if self._channel(b['ch'], create_course=True) is None or eid in self.index:
+            raise Inapplicable('no such channel')
+        if b['reply'] is not None:
+            r = self.index.get(b['reply'])
+            if r is None or r['ch'] != b['ch']:
+                raise Inapplicable('the reply is not to a message of this channel')
+        m = {'id': eid, 'ch': b['ch'], 'author': author, 'text': b['text'], 'at': e['at'], 'seq': seq, 'edited': None,
+             'reply': b['reply'], 'reactions': {}, 'deleted': False}
+        self.messages.setdefault(b['ch'], []).append(m)
+        self.index[eid] = m
+
+    def _own(self, b, author):
+        m = self.index.get(b['msg'])
+        if m is None or m['deleted'] or self._channel(m['ch']) is None:
+            raise Inapplicable('no such message')
+        if m['author'] != author:
+            raise Inapplicable('only the author changes a message')  # moderation: DESMOU_CHAT.md
+        return m
+
+    def _msg_edit(self, eid, b, author, e, seq):
+        m = self._own(b, author)
+        m['text'], m['edited'] = b['text'], e['at']
+
+    def _msg_delete(self, eid, b, author, e, seq):
+        m = self._own(b, author)
+        m['deleted'], m['text'] = True, ''
+
+    def _msg_react(self, eid, b, author, e, seq):
+        m = self.index.get(b['msg'])
+        if m is None or m['deleted'] or self._channel(m['ch']) is None:
+            raise Inapplicable('no such message')
+        who = m['reactions'].setdefault(b['emoji'], [])
+        if b['on'] and author not in who:
+            who.append(author)
+        elif not b['on'] and author in who:
+            who.remove(author)
+        if not who:
+            del m['reactions'][b['emoji']]
+
+    def _profile_set(self, eid, b, author, e, seq):
+        self.profiles[author] = {'name': b['name'], 'color': b['color']}
+
+    # ------------------------------------------------------------------ views
+    def structure(self):
+        cats = [self.categories[GENERAL]] + [self.categories[c] for c in self._live_categories()]
+        out_cats = [{k: c[k] for k in ('id', 'name', 'key', 'kind')} for c in cats]
+        channels = []
+        for cat in [GENERAL] + self._live_categories():
+            for ch in self.channel_order.get(cat, []):
+                c = self.channels[ch]
+                channels.append({k: c[k] for k in ('id', 'cat', 'name', 'key', 'topic', 'kind', 'by', 'at')})
+        courses = [{k: c[k] for k in ('id', 'topic')} for c in self.channels.values() if c['kind'] == 'course' and not c.get('deleted')]
+        return {'categories': out_cats, 'channels': channels, 'courses': sorted(courses, key=lambda c: c['id'])}
+
+    def stats(self, me=None, read=None):
+        """{channel: {count, last_seq, last_at, unread}} of the channels with live messages;
+        `unread` counts other authors' messages after the person's last read one (`read`)."""
+        out, read = {}, read or {}
+        for ch, items in self.messages.items():
+            live = [m for m in items if not m['deleted']]
+            if live and self._channel(ch) is not None:
+                last, seen = live[-1], read.get(ch, 0)
+                out[ch] = {'count': len(live), 'last_seq': last['seq'], 'last_at': last['at'],
+                           'unread': sum(1 for m in live if m['seq'] > seen and m['author'] != me)}
+        return out
+
+    def page(self, ch, before=None, limit=50):
+        """The live messages of `ch` (oldest first), at most `limit` before the message `before`."""
+        if self._channel(ch) is None and not (COURSE_CHANNEL.fullmatch(ch) and ch not in self.channels):
+            raise Inapplicable('no such channel')  # a course channel exists before its first message
+        live = [m for m in self.messages.get(ch, []) if not m['deleted']]
+        end = len(live)
+        if before is not None:
+            ids = [m['id'] for m in live]
+            if before not in ids:
+                raise Inapplicable('no such message')
+            end = ids.index(before)
+        start = max(0, end - limit)
+        return {'messages': [self.public(m) for m in live[start:end]], 'more': start > 0}
+
+    def public(self, m):
+        out = {k: m[k] for k in ('id', 'author', 'text', 'at', 'seq', 'edited')}
+        out['reactions'] = [{'emoji': e, 'by': list(who)} for e, who in sorted(m['reactions'].items(), key=lambda kv: REACTIONS.index(kv[0]))]
+        out['reply'] = None
+        if m['reply'] is not None:
+            r = self.index[m['reply']]
+            out['reply'] = {'id': r['id'], 'author': r['author'], 'text': r['text'][:200], 'deleted': r['deleted']}
+        return out

@@ -119,8 +119,8 @@ function navParse(raw){
     if(!q.courses.length&&navHas(q,['αυτο','αυτη','εκειν','τρεχον','this','that','current','here','εδω'])){const c=navCurrentCourse();if(c){q.courses=[{course:c,score:1,hit:1}];q.current=true;}}
     return q;
 }
-Object.assign(NAV_WORDS.en,{ask_view:'open {n}',v_github:'the GitHub workflow'});
-Object.assign(NAV_WORDS.el,{ask_view:'άνοιξε {n}',v_github:'τη Ροή GitHub'});
+Object.assign(NAV_WORDS.en,{ask_view:'open {n}',v_github:'the GitHub workflow',v_chat:'the chat'});
+Object.assign(NAV_WORDS.el,{ask_view:'άνοιξε {n}',v_github:'τη Ροή GitHub',v_chat:'το chat'});
 // D174: the key of a word without its Greek ending, on the Latin skeleton, so that a title
 // matches in any case and in greeklish ("γλωσσών"/"glwsses" ~ "Γλώσσες"; "Σημάτων" ~
 // "Σήματα"), while a command verb does not ("μεταγλώττισε" is not "Μεταγλωττιστές").
@@ -252,7 +252,7 @@ const NAV_CUE={
     group:['ομαδοπ','group','ανα ετ','ανα εξαμ','κατα ετ','κατα εξαμ','by year','by semester'],search:['ψαξ','βρ','find','search','αναζητ'],
     hello:['γεια','καλημερ','hello','hi ','τι μπορεισ','what can','βοηθεια','help'],
 };
-const NAV_VIEWS=[['planner',['planner','προγραμματισμ','πλανο','ημερολογ','calendar']],['help',['βοηθει','help']],['home',['αρχικ','home']],['settings',['ρυθμισ','setting','επιλογ']],['inbox',['inbox','εισερχομεν','ληψει','downloads']],['forum',['forum','φορουμ']],['navigator',['navigator','bot']],['docs',['εγγραφ','προχειρ','latex','markdown','διπλωματικ','documents','drafts','thesis']],['coursemap',['χαρτ','map']],['organize',['οργανωσ','organize','φακελ','folder']],['github',['github','γκιτχαμπ','pull request','ροη git','ελεγκτ','συντονιστ','κλειδι επιβεβαιωσ','confirmation key']]]; // coursemap, organize: T007 slice 4; github: T008/T009 (D135)
+const NAV_VIEWS=[['planner',['planner','προγραμματισμ','πλανο','ημερολογ','calendar']],['help',['βοηθει','help']],['home',['αρχικ','home']],['settings',['ρυθμισ','setting','επιλογ']],['inbox',['inbox','εισερχομεν','ληψει','downloads']],['forum',['forum','φορουμ']],['navigator',['navigator','bot']],['docs',['εγγραφ','προχειρ','latex','markdown','διπλωματικ','documents','drafts','thesis']],['coursemap',['χαρτ','map']],['organize',['οργανωσ','organize','φακελ','folder']],['github',['github','γκιτχαμπ','pull request','ροη git','ελεγκτ','συντονιστ','κλειδι επιβεβαιωσ','confirmation key']],['chat',['chat','τσατ','καναλι','καναλια','channel']]]; // coursemap, organize: T007 slice 4; github: T008/T009 (D135); chat: D186
 function navView(q){for(const [kind,cues] of NAV_VIEWS)if(navHas(q,cues))return kind;return null;}
 function navOpenView(kind){if(kind==='settings'){settingsOpen();return;}workspaceOpen(kind);}
 

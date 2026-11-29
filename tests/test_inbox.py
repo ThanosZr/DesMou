@@ -605,7 +605,7 @@ class HTTP(unittest.TestCase):
             if not opened:
                 time.sleep(0.02)
         self.assertEqual(opened, [DiscordWindow.URL])
-        self.assertTrue(DiscordWindow.URL.startswith('https://discord.com/servers/'))
+        self.assertEqual(DiscordWindow.URL, 'https://discord.com/invite/semmu-947623366276284497')  # D190
         started = []
         self.server.browser_exe = 'chromium'
         self.server.discord_window.spawn = lambda args: started.append(FakeProcess(args)) or started[-1]

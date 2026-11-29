@@ -1,0 +1,250 @@
+"""Developer-only Chromium acceptance of the DesMou chat (USER D186), fully offline, on the synthetic
+seeded snapshot (headless; no OS window identity claimed). Local only: the chat has no network
+code, and this checks that the page makes no request outside DesMou's own origin.
+
+Checks: the chat opens with its general category and rooms and nothing to set up; the local note;
+categories and channels created from the server menu and a category's "+" (the typed name becomes
+a Discord-style name), renamed, described, moved with Alt+↑/↓ and by drag and drop, deleted; the
+general room cannot be deleted; messages with Markdown, grouping, a reply, a reaction, an edit with
+↑ and a deletion; the pseudonym and its colour; courses followed from "Browse channels" and from a
+course page, under their semester; collapsed categories, channels and messages after a reload and
+after a restart of the server on the same folder; the Navigator; the ΣΗΜΜΥ Discord beside the chat
+(its invite opened through the backend opener, recorded here); the narrow layout; Greek.
+"""
+import json
+import tempfile
+from urllib.parse import urlsplit
+
+from tools.browser_e2e import list_view, require, running_server
+from tools.e2e_wait import wait_js  # D130: no eval in the page (strict CSP)
+
+INVITE = 'https://discord.com/invite/semmu-947623366276284497'
+
+
+def run(browser, root, out):
+    from playwright.sync_api import expect
+    with running_server(root) as server:
+        context = browser.new_context(viewport={'width': 1440, 'height': 900}, service_workers='block')
+        page = context.new_page()
+        page.set_default_timeout(15000)
+        errors, foreign = [], []
+        origin = urlsplit(server.origin)
+        page.on('request', lambda r: foreign.append(r.url[:60]) if (urlsplit(r.url).scheme, urlsplit(r.url).netloc) != (origin.scheme, origin.netloc) else None)
+        page.on('pageerror', lambda e: errors.append(str(e)))
+        opened = []
+        server.opener = opened.append
+        try:
+            page.goto(server.origin + '/#' + server.secret + ':en')
+            expect(page.locator('#state')).to_have_text('Local cache loaded')
+            list_view(page)
+            wait_js(page, '() => settingsLoaded === true')
+            page.locator('#chat').click()
+            chat = page.locator('.chat-root')
+            expect(chat.locator('.chat-ch-name')).to_have_text(['general', 'questions', 'off-topic'])
+            expect(chat.locator('.chat-ch[aria-current=page] .chat-ch-name')).to_have_text('general')
+            expect(chat.locator('.chat-title-name')).to_have_text('general')
+            expect(chat.locator('.chat-welcome h3')).to_have_text('Welcome to #general!')
+            expect(chat.locator('.chat-me-name')).not_to_be_empty()
+            expect(chat.locator('.chat-banner')).to_contain_text('stay on this computer')
+            chat.locator('.chat-banner-btn.quiet').click()
+            expect(chat.locator('.chat-banner')).to_have_count(0)
+            # A category from the server menu, a channel from its "+".
+            chat.locator('[data-chat-menu]').click()
+            chat.locator('[data-chat-action="create-category"]').click()
+            dialog = page.locator('dialog.chat-dialog[open]')
+            dialog.locator('[data-chat-field="category-name"]').fill('Labs')
+            dialog.locator('.chat-primary').click()
+            expect(dialog).to_have_count(0)
+            labs = chat.locator('.chat-cat').nth(1)
+            expect(labs.locator('.chat-cat-name')).to_have_text('Labs')
+            labs.locator('[data-chat-add]').click()
+            dialog = page.locator('dialog.chat-dialog[open]')
+            dialog.locator('[data-chat-field="name"]').fill('Digital Circuits 2025!')
+            expect(dialog.locator('.chat-field-note').first).to_have_text('Channel names are lower case, with dashes: #digital-circuits-2025')
+            dialog.locator('[data-chat-field="topic"]').fill('Lab questions, teams and deadlines')
+            dialog.locator('.chat-primary').click()
+            expect(chat.locator('.chat-title-name')).to_have_text('digital-circuits-2025')
+            expect(chat.locator('.chat-topic')).to_have_text('Lab questions, teams and deadlines')
+            expect(labs.locator('.chat-ch-name')).to_have_text(['digital-circuits-2025'])
+            # Messages: Enter sends, Shift+Enter is a new line, Markdown, one group for one author.
+            box = chat.locator('.chat-input')
+            expect(box).to_be_focused()
+            expect(box).to_have_attribute('placeholder', 'Message #digital-circuits-2025')
+            box.fill('Does anyone have the notes on **flip-flops**?')
+            box.press('Enter')
+            expect(chat.locator('.chat-msg')).to_have_count(1)
+            expect(chat.locator('.chat-msg .chat-body strong')).to_have_text('flip-flops')
+            expect(box).to_have_value('')
+            box.type('line one')
+            box.press('Shift+Enter')
+            box.type('line two')
+            box.press('Enter')
+            expect(chat.locator('.chat-msg')).to_have_count(2)
+            expect(chat.locator('.chat-msg.head')).to_have_count(1)
+            require('line one\nline two' in chat.locator('.chat-msg').nth(1).locator('.chat-body').inner_text(), 'Shift+Enter keeps a new line')
+            # Reply, reaction, edit with ↑, delete with a confirmation.
+            first = chat.locator('.chat-msg').first
+            first.hover()
+            first.locator('.chat-tools button[aria-label="Reply"]').click()
+            expect(chat.locator('.chat-replybar')).to_contain_text('Replying to')
+            box.fill('I have them, uploading to the Forum.')
+            box.press('Enter')
+            expect(chat.locator('.chat-msg')).to_have_count(3)
+            expect(chat.locator('.chat-msg').nth(2).locator('.chat-reply-text')).to_have_text('Does anyone have the notes on flip-flops?')
+            first.hover()
+            first.locator('.chat-tools button[aria-label="Add a reaction"]').click()
+            chat.locator('.chat-pick').first.click()
+            expect(first.locator('.chat-react[aria-pressed=true] .chat-react-n')).to_have_text('1')
+            box.focus()
+            box.press('ArrowUp')
+            expect(chat.locator('.chat-replybar')).to_have_text('Editing your message✕')
+            expect(box).to_have_value('I have them, uploading to the Forum.')
+            box.fill('I have them, uploading to the Forum tonight.')
+            box.press('Enter')
+            last = chat.locator('.chat-msg').nth(2)
+            expect(last.locator('.chat-edited')).to_have_text('(edited)')
+            expect(last.locator('.chat-body')).to_contain_text('tonight')
+            second = chat.locator('.chat-msg').nth(1)
+            second.hover()
+            second.locator('.chat-tools button[aria-label="Delete"]').click()
+            expect(second.locator('.chat-confirm')).to_contain_text('Delete this message?')
+            second.locator('.chat-confirm .chat-danger').click()
+            expect(chat.locator('.chat-msg')).to_have_count(2)
+            # Move with the keyboard: Alt+↑ takes the channel to the end of the category above.
+            chat.locator('[data-ch] .chat-ch', has_text='digital-circuits-2025').focus()
+            page.keyboard.press('Alt+ArrowUp')
+            expect(chat.locator('.chat-cat').first.locator('.chat-ch-name')).to_have_text(['general', 'questions', 'off-topic', 'digital-circuits-2025'])
+            expect(chat.locator('.chat-ch', has_text='digital-circuits-2025')).to_be_focused()
+            page.keyboard.press('Alt+ArrowUp')
+            expect(chat.locator('.chat-cat').first.locator('.chat-ch-name')).to_have_text(['general', 'questions', 'digital-circuits-2025', 'off-topic'])
+            # Drag and drop: "off-topic" onto the Labs category (the browser's own drag events).
+            chat.locator('[data-ch="ch:offtopic"]').drag_to(labs.locator('.chat-cat-head'))
+            expect(labs.locator('.chat-ch-name')).to_have_text(['off-topic'])
+            # Rename and delete from the channel's settings; the general room stays.
+            chat.locator('[data-ch="ch:offtopic"]').hover()
+            chat.locator('[data-ch="ch:offtopic"] .chat-gear').click()
+            dialog = page.locator('dialog.chat-dialog[open]')
+            dialog.locator('[data-chat-field="name"]').fill('Random Stuff')
+            dialog.locator('.chat-primary').click()
+            expect(labs.locator('.chat-ch-name')).to_have_text(['random-stuff'])
+            chat.locator('[data-ch="ch:offtopic"]').hover()
+            chat.locator('[data-ch="ch:offtopic"] .chat-gear').click()
+            dialog = page.locator('dialog.chat-dialog[open]')
+            dialog.locator('[data-chat-delete]').click()
+            dialog.locator('.chat-danger').click()
+            expect(labs.locator('.chat-ch-name')).to_have_count(0)
+            chat.locator('[data-ch="ch:general"]').hover()
+            chat.locator('[data-ch="ch:general"] .chat-gear').click()
+            dialog = page.locator('dialog.chat-dialog[open]')
+            expect(dialog.locator('[data-chat-delete]')).to_have_count(0)
+            expect(dialog).to_contain_text('The general channel stays (D185).')
+            page.keyboard.press('Escape')
+            expect(dialog).to_have_count(0)
+            # The pseudonym and its colour.
+            chat.locator('[data-chat-profile]').click()
+            dialog = page.locator('dialog.chat-dialog[open]')
+            dialog.locator('[data-chat-field="pseudonym"]').fill('Lab Rat')
+            dialog.locator('.chat-swatch').nth(3).click()
+            dialog.locator('.chat-primary').click()
+            expect(chat.locator('.chat-me-name')).to_have_text('Lab Rat')
+            chat.locator('[data-ch] .chat-ch', has_text='digital-circuits-2025').click()
+            expect(chat.locator('.chat-msg.head .chat-author').first).to_have_text('Lab Rat')
+            # Courses: followed from "Browse channels", shown under their semester; a course page's button.
+            ids = page.evaluate('''() => Object.fromEntries(['Γραμμική Άλγεβρα', 'Σήματα και Συστήματα'].map(t => [t, data.courses.find(c => c.title === t).id]))''')
+            chat.locator('[data-chat-browse]').click()
+            dialog = page.locator('dialog.chat-dialog[open]')
+            dialog.locator('[data-chat-field="browse-search"]').fill('γραμμικη')
+            follow = dialog.locator('[data-chat-follow="%s"]' % ids['Γραμμική Άλγεβρα'])
+            follow.click()
+            expect(follow).to_have_attribute('aria-pressed', 'true')
+            page.keyboard.press('Escape')
+            expect(chat.locator('.chat-ch-name', has_text='γραμμική-άλγεβρα')).to_have_count(1)
+            expect(chat.locator('.chat-cat-name', has_text='Semester')).to_have_count(1)
+            page.locator('#courses button', has_text='Σήματα και Συστήματα').first.click()
+            page.locator('.panel .course-chat').first.click()
+            expect(chat.locator('.chat-title-name')).to_have_text('σήματα-και-συστήματα')
+            expect(chat.locator('.chat-welcome')).to_contain_text('Σήματα και Συστήματα')
+            box.fill('Question on the Fourier transform of $e^{-t}u(t)$')
+            box.press('Enter')
+            expect(chat.locator('.chat-msg')).to_have_count(1)
+            # Collapse a category; it stays collapsed after a reload.
+            chat.locator('.chat-cat').nth(1).locator('.chat-cat-toggle').click()
+            expect(chat.locator('.chat-cat').nth(1)).to_have_attribute('data-collapsed', '1')
+            wait_js(page, '() => chat.state.prefs.collapsed.length === 1')
+            # The ΣΗΜΜΥ Discord beside the chat: its invite through the backend (no Chromium known here).
+            chat.locator('[data-chat-discord]').click()
+            expect(chat.locator('.chat-notice')).to_have_text('Discord opened in your browser.')
+            require(opened == [INVITE], 'Discord invite opened through the backend: %r' % opened)
+            # The narrow layout: the channel list slides over the messages.
+            page.set_viewport_size({'width': 900, 'height': 760})
+            expect(chat.locator('.chat-side-toggle')).to_be_visible()
+            expect(chat.locator('.chat-side')).to_be_hidden()
+            chat.locator('.chat-side-toggle').click()
+            expect(chat.locator('.chat-side')).to_be_visible()
+            chat.locator('[data-ch="ch:general"] .chat-ch').click()
+            expect(chat.locator('.chat-side')).to_be_hidden()
+            page.set_viewport_size({'width': 1440, 'height': 900})
+            # The Navigator opens the chat.
+            page.locator('#home').click()
+            page.locator('#navigator').click()
+            nav = page.locator('#navigator-input')
+            nav.fill('open the chat')
+            nav.press('Enter')
+            answer = page.locator('.navigator-a[data-intent]').last
+            expect(answer).to_have_attribute('data-intent', 'open_view')
+            answer.locator('button.navigator-primary').click()
+            expect(page.locator('.chat-root')).to_be_visible()
+            out['session_1'] = {'messages': 4, 'categories_created': 1, 'channels_created': 1, 'moves': 3, 'courses_followed': 2, 'discord': 'invite via backend opener'}
+            require(not errors, 'browser errors %r' % errors[:3])
+            require(not foreign, 'non-local requests %r' % foreign[:3])
+        finally:
+            context.close()
+    # A restart of the server on the same folder: everything is still there, in Greek.
+    with running_server(root) as server:
+        context = browser.new_context(viewport={'width': 1440, 'height': 900}, service_workers='block')
+        page = context.new_page()
+        page.set_default_timeout(15000)
+        errors = []
+        page.on('pageerror', lambda e: errors.append(str(e)))
+        try:
+            page.goto(server.origin + '/#' + server.secret + ':el')
+            expect(page.locator('#state')).to_have_text('Φορτώθηκε η τοπική cache')
+            wait_js(page, '() => settingsLoaded === true')
+            page.locator('#chat').click()
+            chat = page.locator('.chat-root')
+            expect(chat.locator('.chat-cat').first.locator('.chat-cat-name')).to_have_text('Γενικά')
+            expect(chat.locator('.chat-cat').nth(1)).to_have_attribute('data-collapsed', '1')
+            sems = page.evaluate('''() => [...new Set(['Γραμμική Άλγεβρα', 'Σήματα και Συστήματα'].map(t => Math.min(...data.courses.find(c => c.title === t).semesters)))].sort((a, b) => a - b)''')
+            expect(chat.locator('.chat-cat-name')).to_have_text(['Γενικά', 'Labs'] + ['Εξάμηνο %d' % n for n in sems])
+            chat.locator('[data-ch] .chat-ch', has_text='digital-circuits-2025').click()
+            expect(chat.locator('.chat-msg')).to_have_count(2)
+            expect(chat.locator('.chat-msg .chat-edited')).to_have_text('(επεξεργάστηκε)')
+            expect(chat.locator('.chat-input')).to_have_attribute('placeholder', 'Μήνυμα στο #digital-circuits-2025')
+            expect(chat.locator('.chat-me-name')).to_have_text('Lab Rat')
+            expect(chat.locator('[data-ch="ch:general"] .chat-ch-name')).to_have_text('γενικά')
+            expect(chat.locator('.chat-ch-name', has_text='γραμμική-άλγεβρα')).to_have_count(1)
+            require(not errors, 'browser errors after restart %r' % errors[:3])
+            stats = page.evaluate('() => ({events: chat.state.events, skipped: chat.state.skipped, transport: chat.state.transport})')
+            require(stats['skipped'] == 0 and stats['transport'] is None, 'restart state %r' % stats)
+            out['session_2'] = {'language': 'el', **stats}
+        finally:
+            context.close()
+
+
+def main():
+    from playwright.sync_api import sync_playwright
+    from tools.synthetic_cache import offline_public_sources, seed
+    out = {}
+    with tempfile.TemporaryDirectory(prefix='desmou-chat-e2e-') as root, sync_playwright() as playwright, offline_public_sources():
+        seed(root)
+        browser = playwright.chromium.launch(headless=True)
+        try:
+            run(browser, root, out)
+        finally:
+            browser.close()
+    print(json.dumps({'chat_e2e': 'passed', 'source': 'synthetic seeded snapshot', 'network': 'none (local chat)', **out}, ensure_ascii=False))
+    return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

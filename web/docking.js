@@ -223,7 +223,7 @@ function dockNormalize() {
   else if (dockFocus === null || !groups.some((g) => g.active === dockFocus)) dockFocus = groups.find((g) => g.active !== null).active;
 }
 function dockOpen(kind, ref = null, selection = null) {
-  let t = ["home", "planner", "help", "navigator", "forum", "inbox", "docs", "coursemap", "organize", "github"].includes(kind)
+  let t = ["home", "planner", "help", "navigator", "forum", "inbox", "docs", "coursemap", "organize", "github", "chat"].includes(kind)
     ? dockTabs().find((v) => v.kind === kind)
     : kind === "editor"
       ? dockTabs().find((v) => v.kind === kind && v.ref === ref)
@@ -763,7 +763,7 @@ function dockToolbar() {
 // up to the next heading (or section box) of the same or a higher level. Remembered per view
 // kind and heading text for this session; re-applied when a view redraws itself.
 const foldState = new Map();
-const FOLD_SKIP = ".cm-big-head,.dock-head,.planner-head,.docs-head,.docs-ed-head,.navigator-a,.md-preview,.fv-text,dialog,.dock-menu,.dt-panel";
+const FOLD_SKIP = ".cm-big-head,.dock-head,.planner-head,.docs-head,.docs-ed-head,.navigator-a,.md-preview,.fv-text,dialog,.dock-menu,.dt-panel,.chat-root"; // .chat-root: USER D186
 function foldKey(h) {
   const panel = h.closest(".panel");
   const t = panel?.dataset.panelView ? dockTabs().find((v) => v.id === panel.dataset.panelView) : null;
@@ -933,6 +933,7 @@ function dockMountContent(panel, t) {
   else if (t.kind === "coursemap") coursemapPanel(panel, t);
   else if (t.kind === "organize") organizePanel(panel, t);
   else if (t.kind === "github") wfPanel(panel, t);
+  else if (t.kind === "chat") chatPanel(panel, t); // USER D186
   else coursePanel(panel, t);
 }
 function dockUnmount(id) {

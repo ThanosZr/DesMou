@@ -258,10 +258,11 @@ class GitHubWindow(ForumWindow):
 class DiscordWindow(ForumWindow):
     """The ΣΗΜΜΥ Discord (USER D180, 29/11/2026: "βάλε και το discord της σημμυ να μπορούν να
     μπαίνουν τα παιδιά και από εκεί … να συνδέονται κανονικά"): the same isolated app window, on
-    the server's own page in Discord's discovery. The person signs in to Discord there with their
+    the server's invite page (D190; before, its page in Discord's discovery). The person signs in to Discord there with their
     own account; DesMou never sees the password, cookies or messages, reads nothing and posts
     nothing. The sign-in is kept in ``private/discord-profile`` only if the person chooses so, and
     can be forgotten; downloads go to the Inbox like the Forum window's."""
     PROFILE = 'discord-profile'
     PREFIX = 'desmou-discord-'
-    URL = 'https://discord.com/servers/semmu-947623366276284497'
+    # D190 (USER D187): the server's invite, so a student who is not yet a member can join.
+    URL = 'https://discord.com/invite/semmu-947623366276284497'

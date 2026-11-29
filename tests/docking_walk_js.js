@@ -39,7 +39,7 @@ const refs = {
   ],
   editor: ['doc-' + '1'.repeat(32), 'doc-' + '2'.repeat(32)],
 };
-const SINGLE = ['home', 'help', 'planner', 'navigator', 'forum', 'inbox', 'docs', 'coursemap', 'organize', 'github'];
+const SINGLE = ['home', 'help', 'planner', 'navigator', 'forum', 'inbox', 'docs', 'coursemap', 'organize', 'github', 'chat'];
 const tabs = () => run('dockTabs()');
 const anyTab = () => pick(tabs());
 const anyGroup = () => pick(run('groups'));

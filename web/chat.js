@@ -1,0 +1,668 @@
+'use strict';
+// USER D186 (29/11/2026): the DesMou chat, Discord-like. A server rail (this chat, and the ΣΗΜΜΥ
+// Discord beside it, D187/D190), a channel list with categories that are there from the start (a
+// general category with three rooms, D185, and one channel per followed course under its
+// semester) and that people build: create, rename, describe, reorder (drag and drop or
+// Alt+↑/↓) and delete; messages grouped by author and day, Markdown and LaTeX, replies,
+// reactions, edits; a pseudonym made on first use (nothing to set up, D185). The log lives in
+// desmou/api/chat.py; nothing leaves this computer until a transport is approved (S004 P2).
+const chatWords={en:{
+  title:'Chat',server:'ΣΗΜΜΥ · DesMou',local:'On this computer',localNote:'Local chat: for now your messages stay on this computer. Connecting with your fellow students comes once the way is decided (D185).',
+  localNoteDiscord:'Live with everyone now:',dismiss:'Got it',discord:'ΣΗΜΜΥ Discord',discordHint:'ΣΗΜΜΥ Discord (its own window, your Discord account)',discordOpened:'The Discord window is open.',discordBrowser:'Discord opened in your browser.',discordError:'Discord could not be opened.',
+  home:'DesMou chat',browse:'Browse channels',createChannel:'Create channel',createCategory:'Create category',profile:'Your pseudonym',menu:'Server menu',
+  cat_general:'General',semester:'Semester {n}',otherCourses:'Other courses',ch_general:'general',ch_questions:'questions',ch_offtopic:'off-topic',
+  top_general:'Everything: introductions, ideas, whatever is on your mind.',top_questions:'Questions about the School, the courses in general and DesMou.',top_offtopic:'Anything that is not about studying.',
+  top_course:'Questions and discussion on “{n}”.',addChannel:'Create a channel in {n}',channelSettings:'Edit channel',categorySettings:'Edit category',collapse:'Collapse or expand {n}',
+  welcome:'Welcome to #{n}!',welcomeText:'This is the start of the #{n} channel.',welcomeCourse:'Questions and discussion on the course “{n}”. Be kind; give the exercise and what you tried.',openCourse:'Open the course',
+  today:'Today',yesterday:'Yesterday',newMessages:'NEW',edited:'(edited)',older:'Load older messages',loading:'Loading…',
+  message:'Message #{n}',send:'Send',hint:'Enter to send · Shift+Enter new line · Markdown and $LaTeX$ · ↑ edits your last message',
+  replyTo:'Replying to {n}',editing:'Editing your message',cancel:'Cancel',reply:'Reply',edit:'Edit',del:'Delete',react:'Add a reaction',
+  deleteAsk:'Delete this message?',yes:'Delete',no:'Keep',replyDeleted:'The original message was deleted.',jump:'Jump to the message',
+  name:'Channel name',category:'Category',topic:'Topic (optional)',topicPh:'What is this channel about?',create:'Create',save:'Save',close:'Close',
+  categoryName:'Category name',deleteChannel:'Delete channel',deleteChannelAsk:'Delete #{n}? Its messages are no longer shown.',deleteCategory:'Delete category',
+  deleteCategoryAsk:'Delete the category {n}? Its channels move to {g}.',confirmDelete:'Yes, delete',fixedChannel:'The general channel stays (D185).',courseNamed:'A course channel is named after the course.',
+  slugHint:'Channel names are lower case, with dashes: #{n}',search:'Search courses',follow:'Follow',following:'Following',favourite:'favourite',
+  browseText:'One channel per course. Followed courses show in your list, under their semester; your favourite courses are followed by themselves.',noMatch:'No course matches.',
+  profileText:'No account and nothing to set up: this pseudonym was made on this computer. When the chat connects to others, a pseudonym is not anonymity (D184).',
+  pseudonym:'Pseudonym',colour:'Colour',you:'you',tooLong:'At most {n} characters.',error:'That did not work.',conflict:'That changed meanwhile; the list is up to date now.',full:'The chat log is full.',
+  moveUp:'Alt+↑ / Alt+↓ moves it',channels:'Channels',toggleSide:'Show or hide the channels',reactionBy:'{e} · {n}'},
+el:{
+  title:'Chat',server:'ΣΗΜΜΥ · DesMou',local:'Σε αυτόν τον υπολογιστή',localNote:'Τοπικό chat: προς το παρόν τα μηνύματά σου μένουν σε αυτόν τον υπολογιστή. Η σύνδεση με τους συμφοιτητές σου έρχεται όταν αποφασιστεί ο τρόπος (D185).',
+  localNoteDiscord:'Ζωντανά με όλους τώρα:',dismiss:'Εντάξει',discord:'Discord ΣΗΜΜΥ',discordHint:'Discord ΣΗΜΜΥ (δικό του παράθυρο, ο λογαριασμός σου στο Discord)',discordOpened:'Το παράθυρο Discord είναι ανοιχτό.',discordBrowser:'Το Discord άνοιξε στον browser σου.',discordError:'Δεν άνοιξε το Discord.',
+  home:'Chat του DesMou',browse:'Περιήγηση στα κανάλια',createChannel:'Δημιουργία καναλιού',createCategory:'Δημιουργία κατηγορίας',profile:'Το ψευδώνυμό σου',menu:'Μενού του server',
+  cat_general:'Γενικά',semester:'Εξάμηνο {n}',otherCourses:'Άλλα μαθήματα',ch_general:'γενικά',ch_questions:'ερωτήσεις',ch_offtopic:'εκτός-θέματος',
+  top_general:'Για όλα: γνωριμίες, ιδέες, ό,τι σκέφτεσαι.',top_questions:'Ερωτήσεις για τη Σχολή, τα μαθήματα γενικά και το DesMou.',top_offtopic:'Ό,τι δεν αφορά τη μελέτη.',
+  top_course:'Ερωτήσεις και συζήτηση για «{n}».',addChannel:'Δημιουργία καναλιού στην κατηγορία {n}',channelSettings:'Επεξεργασία καναλιού',categorySettings:'Επεξεργασία κατηγορίας',collapse:'Σύμπτυξη ή ανάπτυξη: {n}',
+  welcome:'Καλώς ήρθες στο #{n}!',welcomeText:'Αυτή είναι η αρχή του καναλιού #{n}.',welcomeCourse:'Ερωτήσεις και συζήτηση για το μάθημα «{n}». Με ευγένεια· γράψε την άσκηση και τι δοκίμασες.',openCourse:'Άνοιγμα του μαθήματος',
+  today:'Σήμερα',yesterday:'Χθες',newMessages:'ΝΕΑ',edited:'(επεξεργάστηκε)',older:'Φόρτωση παλαιότερων μηνυμάτων',loading:'Φόρτωση…',
+  message:'Μήνυμα στο #{n}',send:'Αποστολή',hint:'Enter αποστολή · Shift+Enter νέα γραμμή · Markdown και $LaTeX$ · ↑ επεξεργασία του τελευταίου σου μηνύματος',
+  replyTo:'Απάντηση σε {n}',editing:'Επεξεργασία του μηνύματός σου',cancel:'Ακύρωση',reply:'Απάντηση',edit:'Επεξεργασία',del:'Διαγραφή',react:'Προσθήκη αντίδρασης',
+  deleteAsk:'Διαγραφή αυτού του μηνύματος;',yes:'Διαγραφή',no:'Όχι',replyDeleted:'Το αρχικό μήνυμα διαγράφηκε.',jump:'Μετάβαση στο μήνυμα',
+  name:'Όνομα καναλιού',category:'Κατηγορία',topic:'Θέμα (προαιρετικό)',topicPh:'Τι αφορά αυτό το κανάλι;',create:'Δημιουργία',save:'Αποθήκευση',close:'Κλείσιμο',
+  categoryName:'Όνομα κατηγορίας',deleteChannel:'Διαγραφή καναλιού',deleteChannelAsk:'Διαγραφή του #{n}; Τα μηνύματά του δεν θα εμφανίζονται πια.',deleteCategory:'Διαγραφή κατηγορίας',
+  deleteCategoryAsk:'Διαγραφή της κατηγορίας {n}; Τα κανάλια της πηγαίνουν στα {g}.',confirmDelete:'Ναι, διαγραφή',fixedChannel:'Το γενικό κανάλι μένει (D185).',courseNamed:'Ένα κανάλι μαθήματος παίρνει το όνομα του μαθήματος.',
+  slugHint:'Τα ονόματα καναλιών είναι πεζά, με παύλες: #{n}',search:'Αναζήτηση μαθήματος',follow:'Ακολούθησε',following:'Ακολουθείς',favourite:'αγαπημένο',
+  browseText:'Ένα κανάλι ανά μάθημα. Τα μαθήματα που ακολουθείς εμφανίζονται στη λίστα σου, κάτω από το εξάμηνό τους· τα αγαπημένα σου μαθήματα τα ακολουθείς αυτόματα.',noMatch:'Κανένα μάθημα δεν ταιριάζει.',
+  profileText:'Χωρίς λογαριασμό και χωρίς ρυθμίσεις: αυτό το ψευδώνυμο φτιάχτηκε σε αυτόν τον υπολογιστή. Όταν το chat συνδεθεί με άλλους, ένα ψευδώνυμο δεν είναι ανωνυμία (D184).',
+  pseudonym:'Ψευδώνυμο',colour:'Χρώμα',you:'εσύ',tooLong:'Έως {n} χαρακτήρες.',error:'Δεν έγινε.',conflict:'Κάτι άλλαξε στο μεταξύ· η λίστα είναι πια ενημερωμένη.',full:'Το αρχείο του chat γέμισε.',
+  moveUp:'Alt+↑ / Alt+↓ για μετακίνηση',channels:'Κανάλια',toggleSide:'Εμφάνιση ή απόκρυψη των καναλιών',reactionBy:'{e} · {n}'}};
+const cw=(k,vars)=>{let s=chatWords[typeof lang==='string'&&lang==='el'?'el':'en'][k];if(s===undefined)s=k;if(vars)for(const [a,b] of Object.entries(vars))s=s.split('{'+a+'}').join(String(b));return s;};
+const CHAT_GROUP_MS=7*60*1000; // consecutive messages of one author within 7 minutes form a group (as Discord)
+const chat={noKatex:false,state:null,current:null,messages:new Map(),drafts:new Map(),readAtOpen:new Map(),reply:null,edit:null,confirm:null,picker:null,menu:false,side:false,notice:'',loading:false,failed:false};
+const chatPanels=new Set();
+
+// ---------------------------------------------------------------- pure helpers (tests/test_chat_js.js)
+// A Discord-style channel name from what is typed: lower case, spaces and punctuation to single
+// dashes, letters of any script, digits, '-' and '_'; at most 50 characters.
+function chatSlug(text){
+  let s=String(text??'').normalize('NFC').toLowerCase().replace(/[\s.,;:/\\|+]+/gu,'-').replace(/[^\p{L}\p{N}_-]/gu,'').replace(/-{2,}/g,'-').replace(/^-+|-+$/g,'');
+  s=[...s].slice(0,50).join('');return s.replace(/-+$/,'');
+}
+function chatCourseChannel(courseId){const m=/^ntua-ece:course:([0-9]{1,12})$/.exec(courseId||'');return m?'course:'+m[1]:null;}
+function chatCourseId(ch){const m=/^course:([0-9]{1,12})$/.exec(ch||'');return m?'ntua-ece:course:'+m[1]:null;}
+function chatInitials(name){const w=String(name||'?').trim().split(/\s+/).filter(Boolean);return ((w[0]?.[0]||'?')+(w.length>1?w[w.length-1][0]:'')).toUpperCase();}
+function chatDayKey(at){const d=new Date(at);return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate();}
+// The rows of a message list: day dividers, one "new" divider before the first unread message of
+// somebody else (read = the last seq read when the channel was opened), and each message with
+// `head` when it starts a group (other author, a day change, more than 7 minutes, or a reply).
+function chatPlan(items,me,read=Infinity){
+  const out=[];let prev=null,marked=false;
+  for(const m of items){
+    const day=chatDayKey(m.at);
+    if(!prev||chatDayKey(prev.at)!==day)out.push({t:'day',at:m.at});
+    let fresh=false;
+    if(!marked&&m.seq>read&&m.author!==me){out.push({t:'new'});marked=true;fresh=true;}
+    const head=!prev||fresh||prev.author!==m.author||chatDayKey(prev.at)!==day||m.at-prev.at>CHAT_GROUP_MS||!!m.reply;
+    out.push({t:'msg',m,head});prev=m;
+  }
+  return out;
+}
+function chatDayLabel(at,now=Date.now()){
+  const k=chatDayKey(at);if(k===chatDayKey(now))return cw('today');
+  const y=new Date(now);y.setDate(y.getDate()-1);if(k===chatDayKey(y.getTime()))return cw('yesterday');
+  try{return new Date(at).toLocaleDateString(lang==='el'?'el-GR':'en-GB',{day:'numeric',month:'long',year:'numeric'});}catch{return new Date(at).toDateString();}
+}
+function chatClock(at){try{return new Date(at).toLocaleTimeString(lang==='el'?'el-GR':'en-GB',{hour:'2-digit',minute:'2-digit',hourCycle:'h23'});}catch{return '';}}
+// Chat text keeps its line breaks (as Discord): every line that another line follows ends with a
+// Markdown hard break, except inside fenced code and $$ math blocks.
+function chatBreaks(text){
+  const lines=String(text).replace(/\r\n?/g,'\n').split('\n');let fence=null,math=false;
+  return lines.map((l,i)=>{
+    const f=/^ {0,3}(`{3,}|~{3,})/.exec(l);
+    if(f&&!math){if(!fence)fence=f[1][0];else if(l.trim().startsWith(fence))fence=null;return l;}
+    if(!fence&&/^ {0,3}\$\$/.test(l)&&!/^ {0,3}\$\$.*\$\$\s*$/.test(l.trim().length>2?l:'')){math=!math;return l;}
+    if(fence||math)return l;
+    const next=lines[i+1];return next!==undefined&&next.trim()&&l.trim()?l.replace(/\s+$/,'')+'  ':l;
+  }).join('\n');
+}
+// One line of a message for a reply's preview: Markdown marks and line breaks out.
+function chatExcerpt(text,max=140){const s=String(text||'').replace(/```[\s\S]*?```/g,' ⌨ ').replace(/[*_~`>#|]+/g,'').replace(/\s+/g,' ').trim();return [...s].length>max?[...s].slice(0,max-1).join('')+'…':s;}
+// Followed courses: the favourites (settings), plus those followed here, minus those unfollowed.
+function chatFollowedSet(prefs,favourites){const s=new Set([...(favourites||[]),...(prefs?.follow||[])]);for(const c of prefs?.unfollow||[])s.delete(c);return s;}
+// The sidebar: the state's categories with their channels, then one category per semester
+// with the followed course channels (titles in the catalogue's order of letters).
+function chatLayout(state,courses,followed){
+  if(!state)return [];
+  const out=state.categories.map(c=>({id:c.id,kind:c.kind,name:c.name,key:c.key,channels:state.channels.filter(ch=>ch.cat===c.id)}));
+  const topics=new Map((state.courses||[]).map(c=>[c.id,c.topic]));
+  const sems=new Map();
+  for(const c of courses||[]){
+    if(!followed.has(c.id))continue;const id=chatCourseChannel(c.id);if(!id)continue;
+    const n=c.semesters?.length?Math.min(...c.semesters):0;
+    if(!sems.has(n))sems.set(n,[]);
+    sems.get(n).push({id,cat:'sem:'+n,name:null,key:null,topic:topics.get(id)??null,kind:'course',course:c});
+  }
+  for(const n of [...sems.keys()].sort((a,b)=>(a||99)-(b||99))){
+    const list=sems.get(n).sort((a,b)=>a.course.title.localeCompare(b.course.title,'el'));
+    out.push({id:'sem:'+n,kind:'semester',sem:n,name:null,key:null,channels:list});
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------- names
+function chatCourses(){return (typeof data!=='undefined'&&data?.courses)||[];}
+function chatFavourites(){return (typeof settingsValue!=='undefined'&&settingsValue?.course_list?.favorites)||[];}
+function chatFollowed(){return chatFollowedSet(chat.state?.prefs,chatFavourites());}
+function chatCourseOf(ch){const id=chatCourseId(ch);return id?chatCourses().find(c=>c.id===id)||null:null;}
+function chatChannel(ch){
+  if(!chat.state)return null;
+  const c=chat.state.channels.find(x=>x.id===ch);if(c)return c;
+  const course=chatCourseOf(ch);if(!course)return null;
+  return {id:ch,cat:null,name:null,key:null,topic:(chat.state.courses||[]).find(x=>x.id===ch)?.topic??null,kind:'course',course};
+}
+function chatChannelName(c){if(!c)return '';if(c.name)return c.name;if(c.key)return cw('ch_'+c.key);const course=c.course||chatCourseOf(c.id);return course?chatSlug(course.title)||course.id:c.id;}
+function chatChannelTopic(c){if(!c)return '';if(c.topic)return c.topic;if(c.key)return cw('top_'+c.key);const course=c.course||chatCourseOf(c.id);return course?cw('top_course',{n:course.title}):'';}
+function chatCategoryName(c){if(c.name)return c.name;if(c.kind==='semester')return c.sem?cw('semester',{n:c.sem}):cw('otherCourses');return c.key?cw('cat_'+c.key):'';}
+function chatProfile(author){
+  const s=chat.state;if(!s)return {name:'?',color:'#2888c7',tag:''};
+  if(author===s.me.author)return {name:s.me.name,color:s.me.color,tag:s.me.tag};
+  return s.profiles[author]||{name:'?',color:'#7a8fa1',tag:''};
+}
+
+// ---------------------------------------------------------------- data
+function chatFail(e){chat.notice=e?.status===409?'conflict':e?.status===413?'full':'error';}
+async function chatLoad(){
+  if(chat.loading)return;chat.loading=true;
+  try{
+    chat.state=await api('/api/chat/state',{});chat.failed=false;
+    if(!chat.current){let last=null;try{last=localStorage.getItem('desmou.chat.channel');}catch{}chat.current=last&&chatChannel(last)?last:'ch:general';}
+    if(!chatChannel(chat.current))chat.current='ch:general';
+    await chatLoadMessages(chat.current);
+  }catch{chat.failed=true;}
+  finally{chat.loading=false;}
+  chatDrawAll();chatMarkRead();
+}
+async function chatLoadMessages(ch,older=false){
+  const entry=chat.messages.get(ch)||{items:[],more:false,loaded:false};
+  const before=older&&entry.items.length?entry.items[0].id:null;
+  const limit=older?60:Math.min(200,Math.max(60,entry.items.length));
+  const r=await api('/api/chat/messages',{ch,before,limit});
+  entry.items=older?[...r.messages,...entry.items]:r.messages;entry.more=r.more;entry.loaded=true;
+  chat.messages.set(ch,entry);
+  if(!chat.readAtOpen.has(ch))chat.readAtOpen.set(ch,chat.state?.prefs?.read?.[ch]??0);
+  return entry;
+}
+async function chatOp(kind,body){
+  try{const r=await api('/api/chat/op',{kind,body});chat.state=r.state;chat.notice='';return r;}
+  catch(e){chatFail(e);try{chat.state=await api('/api/chat/state',{});}catch{}return null;}
+}
+async function chatPrefs(changes){try{const r=await api('/api/chat/prefs',changes);if(chat.state)chat.state.prefs=r.prefs;return true;}catch(e){chatFail(e);return false;}}
+async function chatMarkRead(){
+  const s=chat.state,ch=chat.current;if(!s||!ch)return;
+  const last=s.stats[ch]?.last_seq||0;if((s.prefs.read[ch]||0)>=last)return;
+  const read={...s.prefs.read,[ch]:last};
+  const keys=Object.keys(read);if(keys.length>1900)for(const k of keys.slice(0,keys.length-1900))delete read[k];
+  if(await chatPrefs({read}))chatDrawAll();
+}
+async function chatSelect(ch){
+  if(!chatChannel(ch))return;
+  chat.current=ch;chat.reply=null;chat.edit=null;chat.confirm=null;chat.picker=null;chat.side=false;chat.menu=false;
+  try{localStorage.setItem('desmou.chat.channel',ch);}catch{}
+  chat.readAtOpen.set(ch,chat.state?.prefs?.read?.[ch]??0);
+  chatDrawAll();
+  try{await chatLoadMessages(ch);}catch{chat.notice='error';}
+  chatDrawAll(true);chatMarkRead();
+  chatFocusComposer();
+}
+// From elsewhere (a course page, the Navigator): open the chat, at a course's channel if given.
+async function chatOpen(courseId=null){
+  if(typeof workspaceOpen==='function')workspaceOpen('chat');
+  if(!chat.state)await chatLoad();
+  if(courseId){
+    const ch=chatCourseChannel(courseId);if(!ch)return;
+    if(!chatFollowed().has(courseId)){const p=chat.state.prefs;await chatPrefs({follow:[...new Set([...p.follow,courseId])],unfollow:p.unfollow.filter(c=>c!==courseId)});}
+    await chatSelect(ch);
+  }
+}
+async function chatSend(text){
+  const s=chat.state,ch=chat.current;if(!s||!ch)return false;
+  const body=String(text).replace(/\s+$/,'');if(!body.trim())return false;
+  if([...body].length>s.limits.text){chat.notice='tooLong';chatDrawAll();return false;}
+  const r=chat.edit?await chatOp('msg.edit',{msg:chat.edit,text:body}):await chatOp('msg.post',{ch,text:body,reply:chat.reply});
+  if(!r){chatDrawAll();return false;}
+  chat.reply=null;chat.edit=null;chat.drafts.delete(ch);
+  try{await chatLoadMessages(ch);}catch{}
+  chat.readAtOpen.set(ch,Infinity);
+  chatDrawAll(true);chatMarkRead();return true;
+}
+async function chatMessageOp(kind,body){if(await chatOp(kind,body)){try{await chatLoadMessages(chat.current);}catch{}}chatDrawAll();}
+async function chatStructureOp(kind,body,focus){const r=await chatOp(kind,body);if(r&&!chatChannel(chat.current))chat.current='ch:general';chatDrawAll();if(focus)chatRefocus(focus);return r;}
+function chatMoveChannel(ch,cat,before){return chatStructureOp('channel.move',{ch,cat,before},'[data-ch="'+CSS.escape(ch)+'"] .chat-ch');}
+function chatMoveCategory(cat,before){return chatStructureOp('category.move',{cat,before},'[data-cat="'+CSS.escape(cat)+'"] .chat-cat-toggle');}
+async function chatDiscord(){
+  const ok=typeof discordOpen==='function'?await discordOpen():false;
+  chat.notice=!ok?'discordError':(typeof discordMessage!=='undefined'&&discordMessage==='d_browser'?'discordBrowser':'discordOpened');chatDrawAll();
+}
+
+// ---------------------------------------------------------------- drawing
+// Small line icons drawn as SVG nodes (no markup strings; the page's CSP allows no inline style).
+const CHAT_ICONS={bubbles:['M4 5h11a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H9l-4 3v-3H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z','M19 9h1a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-1v3l-4-3h-4']};
+function chatIcon(name){
+  const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('width','22');svg.setAttribute('height','22');svg.setAttribute('aria-hidden','true');
+  for(const d of CHAT_ICONS[name]||[]){const p=document.createElementNS(ns,'path');p.setAttribute('d',d);p.setAttribute('fill','none');p.setAttribute('stroke','currentColor');p.setAttribute('stroke-width','1.8');p.setAttribute('stroke-linejoin','round');p.setAttribute('stroke-linecap','round');svg.append(p);}
+  return svg;
+}
+function chatEl(tag,cls,text){const e=node(tag,text);if(cls)e.className=cls;return e;}
+function chatBtn(cls,text,label,fn){const b=chatEl('button',cls,text);b.type='button';if(label){b.title=label;b.setAttribute('aria-label',label);}if(fn)b.onclick=fn;return b;}
+function chatAvatar(author,small=false){const p=chatProfile(author),a=chatEl('span','chat-avatar'+(small?' small':''),chatInitials(p.name));a.style.setProperty('--c',p.color);a.setAttribute('aria-hidden','true');return a;}
+function chatPanel(panel,t){
+  panel.classList.add('chat-panel');chatPanels.add(panel);
+  panel.cleanup=()=>{chatPanels.delete(panel);};
+  chatBuild(panel);
+  if(!chat.state&&!chat.loading)chatLoad();else chatDraw(panel,true);
+}
+function chatDrawAll(scrollEnd=false){for(const p of [...chatPanels]){if(!p.isConnected&&!dockMounts.has(p.dataset.panelView)){chatPanels.delete(p);continue;}chatDraw(p,scrollEnd);}}
+function chatRefocus(selector){requestAnimationFrame(()=>{for(const p of chatPanels){const e=p.querySelector(selector);if(e){e.focus();return;}}});}
+function chatFocusComposer(){requestAnimationFrame(()=>{for(const p of chatPanels){const e=p.querySelector('.chat-input');if(e&&p.isConnected){e.focus();return;}}});}
+function chatBuild(panel){
+  const root=chatEl('div','chat-root');root.dataset.chat='1';
+  const rail=chatEl('div','chat-rail');rail.setAttribute('role','navigation');rail.setAttribute('aria-label',cw('title'));
+  const side=chatEl('div','chat-side');
+  const main=chatEl('div','chat-main');main.setAttribute('role','region');main.setAttribute('aria-label',cw('title'));
+  const head=chatEl('div','chat-head'),banner=chatEl('div','chat-banner-slot'),log=chatEl('div','chat-log');
+  log.setAttribute('role','log');log.setAttribute('aria-live','polite');log.tabIndex=0;
+  const compose=chatEl('div','chat-compose');
+  main.append(head,banner,log,compose);root.append(rail,side,main);
+  const scrim=chatEl('div','chat-scrim');scrim.onclick=()=>{chat.side=false;chatDrawAll();};root.append(scrim);
+  panel.replaceChildren(root);
+  panel._chat={root,rail,side,head,banner,log,compose,input:null};
+  chatBuildCompose(panel);
+}
+function chatDraw(panel,scrollEnd=false){
+  const v=panel._chat;if(!v)return;
+  v.root.classList.toggle('side-open',chat.side);
+  const focusKey=chatFocusKey(panel);
+  chatDrawRail(v);chatDrawSide(v);chatDrawHead(v);chatDrawBanner(v);chatDrawLog(v,scrollEnd);chatDrawCompose(panel);
+  if(focusKey)chatRestoreFocus(panel,focusKey);
+}
+function chatFocusKey(panel){const a=panel.ownerDocument.activeElement;if(!a||!panel.contains(a)||a.classList.contains('chat-input'))return null;return a.dataset.focus||null;}
+function chatRestoreFocus(panel,key){const e=panel.querySelector('[data-focus="'+CSS.escape(key)+'"]');if(e&&panel.ownerDocument.activeElement!==e)e.focus();}
+function chatDrawRail(v){
+  const home=chatBtn('chat-server home','M',cw('home'));home.setAttribute('aria-current','true');home.dataset.focus='rail-home';
+  const sep=chatEl('span','chat-rail-sep');sep.setAttribute('aria-hidden','true');
+  const dc=chatBtn('chat-server discord','',cw('discordHint'),chatDiscord);dc.append(chatIcon('bubbles'));dc.dataset.chatDiscord='1';dc.dataset.focus='rail-discord';
+  const add=chatBtn('chat-server add','+',cw('createCategory'),()=>chatCategoryDialog(null));add.dataset.focus='rail-add';
+  const explore=chatBtn('chat-server explore','#',cw('browse'),chatBrowseDialog);explore.dataset.focus='rail-browse';explore.dataset.chatBrowse='1';
+  v.rail.replaceChildren(home,sep,dc,add,explore);
+}
+function chatDrawSide(v){
+  const s=chat.state;
+  const headBtn=chatBtn('chat-server-head','',cw('menu'),()=>{chat.menu=!chat.menu;chatDrawAll();});headBtn.dataset.focus='menu';headBtn.dataset.chatMenu='1';
+  headBtn.setAttribute('aria-expanded',chat.menu?'true':'false');headBtn.setAttribute('aria-haspopup','true');
+  headBtn.append(chatEl('span','chat-server-name',cw('server')),chatEl('span','chat-chevron-big',chat.menu?'✕':'⌄'));
+  const parts=[headBtn];
+  if(chat.menu){
+    const menu=chatEl('div','chat-menu');menu.setAttribute('role','menu');
+    const item=(label,icon,fn,key)=>{const b=chatBtn('chat-menu-item','',null,()=>{chat.menu=false;chatDrawAll();fn();});b.setAttribute('role','menuitem');b.dataset.focus='menu-'+key;b.dataset.chatAction=key;b.append(chatEl('span','',label),chatEl('span','chat-menu-icon',icon));return b;};
+    menu.append(item(cw('createChannel'),'＋',()=>chatChannelDialog(null,'cat:general'),'create-channel'),item(cw('createCategory'),'▤',()=>chatCategoryDialog(null),'create-category'),
+      item(cw('browse'),'#',chatBrowseDialog,'browse'),chatEl('hr'),item(cw('profile'),'✎',chatProfileDialog,'profile'),item(cw('discord'),'↗',chatDiscord,'discord'));
+    menu.onkeydown=e=>{if(e.key==='Escape'){chat.menu=false;chatDrawAll();chatRefocus('[data-chat-menu]');}};
+    parts.push(menu);
+  }
+  const list=chatEl('div','chat-channels');list.setAttribute('role','navigation');list.setAttribute('aria-label',cw('channels'));
+  if(s){
+    const collapsed=new Set(s.prefs.collapsed);
+    for(const cat of chatLayout(s,chatCourses(),chatFollowed())){
+      if(cat.kind==='semester'&&!cat.channels.length)continue;
+      list.append(chatCategory(cat,collapsed.has(cat.id)));
+    }
+  }else list.append(chatEl('p','chat-side-empty',chat.failed?cw('error'):cw('loading')));
+  parts.push(list);
+  if(s){
+    const me=chatEl('div','chat-me');
+    const who=chatEl('div','chat-me-who');who.append(chatEl('span','chat-me-name',s.me.name),chatEl('span','chat-me-sub','#'+s.me.tag+' · '+cw('local')));
+    const gear=chatBtn('chat-icon-btn visible','⚙',cw('profile'),chatProfileDialog);gear.dataset.focus='profile';gear.dataset.chatProfile='1';
+    const av=chatAvatar(s.me.author);av.classList.add('me');
+    me.append(av,who,gear);parts.push(me);
+  }
+  v.side.replaceChildren(...parts);
+}
+function chatCategory(cat,isCollapsed){
+  const box=chatEl('div','chat-cat');box.setAttribute('role','group');box.dataset.cat=cat.id;if(isCollapsed)box.dataset.collapsed='1';
+  const head=chatEl('div','chat-cat-head');
+  const name=chatCategoryName(cat);
+  const toggle=chatBtn('chat-cat-toggle','',cw('collapse',{n:name}),()=>chatToggleCategory(cat.id));toggle.dataset.focus='cat-'+cat.id;
+  toggle.setAttribute('aria-expanded',isCollapsed?'false':'true');
+  toggle.append(chatEl('span','chat-chevron','▾'),chatEl('span','chat-cat-name',name));
+  head.append(toggle);
+  if(cat.kind!=='semester'){
+    const add=chatBtn('chat-icon-btn','＋',cw('addChannel',{n:name}),()=>chatChannelDialog(null,cat.id));add.dataset.focus='add-'+cat.id;add.dataset.chatAdd=cat.id;
+    const edit=chatBtn('chat-icon-btn','⚙',cw('categorySettings'),()=>chatCategoryDialog(cat));edit.dataset.focus='catset-'+cat.id;
+    head.append(add,edit);
+    chatDropTarget(head,cat.id,null);
+  }
+  if(cat.kind==='user'){
+    head.draggable=true;head.ondragstart=e=>{e.dataTransfer.setData('application/x-desmou-chat',JSON.stringify({type:'cat',id:cat.id}));e.dataTransfer.effectAllowed='move';box.classList.add('dragging');};
+    head.ondragend=()=>box.classList.remove('dragging');
+    toggle.addEventListener('keydown',e=>{if(e.altKey&&(e.key==='ArrowUp'||e.key==='ArrowDown')){e.preventDefault();chatKeyMoveCategory(cat.id,e.key==='ArrowUp'?-1:1);}});
+    toggle.title=cw('collapse',{n:name})+' · '+cw('moveUp');
+  }
+  box.append(head);
+  const items=chatEl('div','chat-cat-items');
+  const cur=chat.current;
+  for(const c of cat.channels){
+    const shown=!isCollapsed||c.id===cur||(chat.state.stats[c.id]?.unread||0)>0;
+    if(shown)items.append(chatChannelRow(c,cat));
+  }
+  box.append(items);
+  return box;
+}
+function chatChannelRow(c,cat){
+  const row=chatEl('div','chat-ch-row');row.dataset.ch=c.id;
+  const st=chat.state.stats[c.id],unread=st?.unread||0;
+  const b=chatBtn('chat-ch'+(unread?' unread':''),'',null,()=>chatSelect(c.id));b.dataset.focus='ch-'+c.id;
+  if(c.id===chat.current)b.setAttribute('aria-current','page');
+  b.append(chatEl('span','chat-hash',c.kind==='course'?'§':'#'),chatEl('span','chat-ch-name',chatChannelName(c)));
+  if(unread){const badge=chatEl('span','chat-badge',unread>99?'99+':String(unread));b.append(badge);}
+  b.title=chatChannelTopic(c)+(c.kind==='text'?' · '+cw('moveUp'):'');
+  const gear=chatBtn('chat-icon-btn chat-gear','⚙',cw('channelSettings'),()=>chatChannelDialog(c,c.cat||cat.id));gear.dataset.focus='chset-'+c.id;
+  row.append(b,gear);
+  if(c.kind==='text'){
+    row.draggable=true;
+    row.ondragstart=e=>{e.dataTransfer.setData('application/x-desmou-chat',JSON.stringify({type:'ch',id:c.id}));e.dataTransfer.effectAllowed='move';row.classList.add('dragging');};
+    row.ondragend=()=>row.classList.remove('dragging');
+    b.addEventListener('keydown',e=>{if(e.altKey&&(e.key==='ArrowUp'||e.key==='ArrowDown')){e.preventDefault();chatKeyMoveChannel(c.id,e.key==='ArrowUp'?-1:1);}});
+    chatDropTarget(row,c.cat,c.id);
+  }
+  return row;
+}
+// Drop: a channel before `before` in `cat` (before null: at the end), a category before another.
+function chatDropTarget(el,cat,before){
+  el.addEventListener('dragover',e=>{
+    if(!e.dataTransfer.types.includes('application/x-desmou-chat'))return;
+    e.preventDefault();e.dataTransfer.dropEffect='move';
+    const after=before&&e.offsetY>el.offsetHeight/2;el.classList.toggle('drop-before',!after);el.classList.toggle('drop-after',!!after);
+  });
+  el.addEventListener('dragleave',()=>el.classList.remove('drop-before','drop-after'));
+  el.addEventListener('drop',e=>{
+    el.classList.remove('drop-before','drop-after');
+    let d;try{d=JSON.parse(e.dataTransfer.getData('application/x-desmou-chat'));}catch{return;}
+    e.preventDefault();
+    if(d.type==='ch'){
+      let target=before;
+      if(before&&e.offsetY>el.offsetHeight/2){const list=chat.state.channels.filter(x=>x.cat===cat).map(x=>x.id);const i=list.indexOf(before);target=list[i+1]??null;if(target===d.id)target=list[i+2]??null;}
+      if(target===d.id)return;chatMoveChannel(d.id,cat,target);
+    }else if(d.type==='cat'&&cat!=='cat:general'&&d.id!==cat&&before===null){chatMoveCategory(d.id,cat);}
+    else if(d.type==='cat'&&cat==='cat:general'){const first=chat.state.categories.find(c=>c.kind==='user');if(first&&first.id!==d.id)chatMoveCategory(d.id,first.id);}
+  });
+}
+function chatKeyMoveChannel(ch,dir){
+  const s=chat.state,c=s.channels.find(x=>x.id===ch);if(!c)return;
+  const cats=s.categories.map(x=>x.id),list=s.channels.filter(x=>x.cat===c.cat).map(x=>x.id),i=list.indexOf(ch);
+  if(dir<0){
+    if(i>0)return chatMoveChannel(ch,c.cat,list[i-1]);
+    const k=cats.indexOf(c.cat);if(k>0)return chatMoveChannel(ch,cats[k-1],null);
+  }else{
+    if(i<list.length-1)return chatMoveChannel(ch,c.cat,list[i+2]??null);
+    const k=cats.indexOf(c.cat);if(k>=0&&k<cats.length-1){const next=s.channels.filter(x=>x.cat===cats[k+1]);return chatMoveChannel(ch,cats[k+1],next[0]?.id??null);}
+  }
+}
+function chatKeyMoveCategory(cat,dir){
+  const users=chat.state.categories.filter(c=>c.kind==='user').map(c=>c.id),i=users.indexOf(cat);
+  if(dir<0&&i>0)return chatMoveCategory(cat,users[i-1]);
+  if(dir>0&&i<users.length-1)return chatMoveCategory(cat,users[i+2]??null);
+}
+async function chatToggleCategory(cat){
+  const p=chat.state.prefs,set=new Set(p.collapsed);if(set.has(cat))set.delete(cat);else set.add(cat);
+  chat.state.prefs={...p,collapsed:[...set]};chatDrawAll();
+  await chatPrefs({collapsed:[...set].slice(0,120)});
+}
+function chatDrawHead(v){
+  const c=chatChannel(chat.current);
+  const menu=chatBtn('chat-icon-btn visible chat-side-toggle','☰',cw('toggleSide'),()=>{chat.side=!chat.side;chatDrawAll();});menu.dataset.focus='side-toggle';
+  const h=chatEl('h2','chat-title');h.append(chatEl('span','chat-hash big',c?.kind==='course'?'§':'#'),chatEl('span','chat-title-name',chatChannelName(c)));
+  const topic=chatBtn('chat-topic',chatChannelTopic(c),cw('channelSettings'),()=>c&&chatChannelDialog(c,c.cat));topic.dataset.focus='topic';
+  const parts=[menu,h,topic];
+  if(c?.kind==='course'&&c.course){const open=chatBtn('chat-head-action',cw('openCourse'),null,()=>workspaceOpen('course',c.course.id));open.dataset.focus='open-course';parts.push(open);}
+  const dc=chatBtn('chat-head-action discord','Discord',cw('discordHint'),chatDiscord);dc.dataset.focus='head-discord';parts.push(dc);
+  v.head.replaceChildren(...parts);
+}
+function chatDrawBanner(v){
+  const parts=[];let hidden=false;try{hidden=localStorage.getItem('desmou.chat.localNote')==='seen';}catch{}
+  if(!hidden&&chat.state){
+    const b=chatEl('div','chat-banner');b.setAttribute('role','note');
+    b.append(chatEl('span','chat-banner-dot'),chatEl('span','chat-banner-text',cw('localNote')+' '+cw('localNoteDiscord')));
+    const dc=chatBtn('chat-banner-btn',cw('discord'),cw('discordHint'),chatDiscord);dc.dataset.focus='banner-discord';
+    const ok=chatBtn('chat-banner-btn quiet',cw('dismiss'),null,()=>{try{localStorage.setItem('desmou.chat.localNote','seen');}catch{}chatDrawAll();});ok.dataset.focus='banner-ok';
+    b.append(dc,ok);parts.push(b);
+  }
+  if(chat.notice){const n=chatEl('p','chat-notice'+(/^discord(Opened|Browser)$/.test(chat.notice)?' ok':''),cw(chat.notice,{n:chat.state?.limits?.text??4000}));n.setAttribute('role','status');parts.push(n);}
+  v.banner.replaceChildren(...parts);
+}
+function chatDrawLog(v,scrollEnd){
+  const log=v.log,atEnd=log.scrollHeight-log.scrollTop-log.clientHeight<40,oldTop=log.scrollTop;
+  const c=chatChannel(chat.current),entry=chat.messages.get(chat.current);
+  const parts=[];
+  if(entry?.more){const older=chatBtn('chat-older',cw('older'),null,async()=>{const h=log.scrollHeight;try{await chatLoadMessages(chat.current,true);}catch{}chatDrawAll();log.scrollTop=log.scrollHeight-h;});older.dataset.focus='older';parts.push(older);}
+  else if(c){
+    const w=chatEl('div','chat-welcome');const icon=chatEl('div','chat-welcome-icon',c.kind==='course'?'§':'#');
+    const name=chatChannelName(c);
+    w.append(icon,chatEl('h3','',cw('welcome',{n:name})),chatEl('p','',c.kind==='course'&&c.course?cw('welcomeCourse',{n:c.course.title}):cw('welcomeText',{n:name})+' '+chatChannelTopic(c)));
+    parts.push(w);
+  }
+  if(entry){
+    const me=chat.state.me.author,read=chat.readAtOpen.get(chat.current)??Infinity;
+    for(const row of chatPlan(entry.items,me,read)){
+      if(row.t==='day'){const d=chatEl('div','chat-day');d.setAttribute('role','separator');d.append(chatEl('span','',chatDayLabel(row.at)));parts.push(d);}
+      else if(row.t==='new'){const d=chatEl('div','chat-new');d.setAttribute('role','separator');d.append(chatEl('span','',cw('newMessages')));parts.push(d);}
+      else parts.push(chatMessage(row.m,row.head));
+    }
+  }else if(!chat.failed)parts.push(chatEl('p','chat-loading',cw('loading')));
+  log.replaceChildren(...parts);
+  // Formulas through the installed KaTeX (lazy, as in Documents); without it they stay TeX, asked once.
+  if(log.querySelector('.md-math')){
+    if(chat.noKatex||typeof mdMath!=='function')for(const e of log.querySelectorAll('.md-math'))e.classList.add('md-raw');
+    else mdMath(log).then(r=>{if(r&&r.katex===false)chat.noKatex=true;}).catch(()=>{chat.noKatex=true;});
+  }
+  log.scrollTop=scrollEnd||atEnd?log.scrollHeight:oldTop;
+}
+function chatMessage(m,head){
+  const me=chat.state.me.author,mine=m.author===me,p=chatProfile(m.author);
+  const box=chatEl('article','chat-msg'+(head?' head':'')+(chat.edit===m.id?' editing':''));box.dataset.msg=m.id;box.style.setProperty('--c',p.color);
+  box.setAttribute('aria-label',p.name+', '+chatClock(m.at));
+  if(m.reply){
+    const r=m.reply,ref=chatBtn('chat-reply-ref','',cw('jump'),()=>chatJump(r.id));
+    if(r.deleted)ref.append(chatEl('span','chat-reply-text muted',cw('replyDeleted')));
+    else{const rp=chatProfile(r.author),av=chatAvatar(r.author,true);const nm=chatEl('span','chat-reply-name','@'+rp.name);nm.style.setProperty('--c',rp.color);ref.append(av,nm,chatEl('span','chat-reply-text',chatExcerpt(r.text)));}
+    box.append(ref);
+  }
+  if(head)box.append(chatAvatar(m.author));else{const t=chatEl('time','chat-gutter',chatClock(m.at));t.dateTime=new Date(m.at).toISOString();box.append(t);}
+  const main=chatEl('div','chat-msg-main');
+  if(head){
+    const h=chatEl('div','chat-msg-head');h.append(chatEl('span','chat-author',p.name),chatEl('span','chat-tag','#'+p.tag));
+    if(mine)h.append(chatEl('span','chat-you',cw('you')));
+    const t=chatEl('time','chat-when',chatDayLabel(m.at)+' '+chatClock(m.at));t.dateTime=new Date(m.at).toISOString();h.append(t);main.append(h);
+  }
+  const body=chatEl('div','chat-body');
+  try{body.append(typeof mdRender==='function'?mdRender(chatBreaks(m.text)):document.createTextNode(m.text));}catch{body.textContent=m.text;}
+  if(m.edited){const e=chatEl('span','chat-edited',cw('edited'));e.title=chatDayLabel(m.edited)+' '+chatClock(m.edited);body.append(e);}
+  main.append(body);
+  if(m.reactions.length){
+    const rs=chatEl('div','chat-reactions');
+    for(const r of m.reactions){
+      const on=r.by.includes(me),b=chatBtn('chat-react','',cw('reactionBy',{e:r.emoji,n:r.by.map(a=>chatProfile(a).name).join(', ')}),()=>chatMessageOp('msg.react',{msg:m.id,emoji:r.emoji,on:!on}));
+      b.setAttribute('aria-pressed',on?'true':'false');b.append(chatEl('span','',r.emoji),chatEl('span','chat-react-n',String(r.by.length)));rs.append(b);
+    }
+    main.append(rs);
+  }
+  if(chat.confirm===m.id){
+    const c=chatEl('div','chat-confirm');c.append(chatEl('span','',cw('deleteAsk')));
+    const yes=chatBtn('chat-danger',cw('yes'),null,()=>{chat.confirm=null;chatMessageOp('msg.delete',{msg:m.id});});yes.dataset.focus='confirm-'+m.id;
+    const no=chatBtn('',cw('no'),null,()=>{chat.confirm=null;chatDrawAll();});
+    c.append(yes,no);main.append(c);
+  }
+  if(chat.picker===m.id){
+    const pick=chatEl('div','chat-picker');pick.setAttribute('role','group');pick.setAttribute('aria-label',cw('react'));
+    for(const e of chat.state.reactions){const on=m.reactions.some(r=>r.emoji===e&&r.by.includes(me));const b=chatBtn('chat-pick',e,e,()=>{chat.picker=null;chatMessageOp('msg.react',{msg:m.id,emoji:e,on:!on});});b.dataset.focus='pick-'+m.id+e;pick.append(b);}
+    pick.onkeydown=e=>{if(e.key==='Escape'){chat.picker=null;chatDrawAll();}};
+    main.append(pick);
+  }
+  box.append(main);
+  const tools=chatEl('div','chat-tools');
+  const react=chatBtn('','☺',cw('react'),()=>{chat.picker=chat.picker===m.id?null:m.id;chatDrawAll();chatRefocus('.chat-picker .chat-pick');});react.dataset.focus='react-'+m.id;
+  const reply=chatBtn('','↩',cw('reply'),()=>{chat.reply=m.id;chat.edit=null;chatDrawAll();chatFocusComposer();});reply.dataset.focus='reply-'+m.id;
+  tools.append(react,reply);
+  if(mine){
+    const edit=chatBtn('','✎',cw('edit'),()=>chatStartEdit(m));edit.dataset.focus='edit-'+m.id;
+    const del=chatBtn('chat-danger-ink','🗑',cw('del'),()=>{chat.confirm=m.id;chatDrawAll();chatRefocus('[data-focus="confirm-'+m.id+'"]');});del.dataset.focus='del-'+m.id;
+    tools.append(edit,del);
+  }
+  box.append(tools);
+  return box;
+}
+function chatJump(id){for(const p of chatPanels){const e=p.querySelector('[data-msg="'+CSS.escape(id)+'"]');if(e){e.scrollIntoView({block:'center'});e.classList.remove('flash');void e.offsetWidth;e.classList.add('flash');return;}}}
+function chatStartEdit(m){chat.edit=m.id;chat.reply=null;for(const p of chatPanels){const i=p._chat?.input;if(i){i.value=m.text;chatGrow(i);}}chatDrawAll();chatFocusComposer();}
+function chatGrow(t){t.style.height='auto';t.style.height=Math.min(t.scrollHeight,320)+'px';}
+function chatBuildCompose(panel){
+  const v=panel._chat,bar=chatEl('div','chat-replybar'),box=chatEl('div','chat-box'),hint=chatEl('div','chat-hint');
+  const input=chatEl('textarea','chat-input');input.rows=1;input.maxLength=8000;
+  input.oninput=()=>{chatGrow(input);if(chat.current&&!chat.edit)chat.drafts.set(chat.current,input.value);chatCounter(panel);};
+  input.onkeydown=async e=>{
+    if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();const text=input.value;if(await chatSend(text)){for(const p of chatPanels){if(p._chat?.input){p._chat.input.value='';chatGrow(p._chat.input);}}chatCounter(panel);}}
+    else if(e.key==='Escape'&&(chat.reply||chat.edit)){e.preventDefault();chatCancelCompose();}
+    else if(e.key==='ArrowUp'&&!input.value&&!chat.edit){const items=chat.messages.get(chat.current)?.items||[];const last=[...items].reverse().find(m=>m.author===chat.state?.me.author);if(last){e.preventDefault();chatStartEdit(last);}}
+  };
+  const send=chatBtn('chat-send','➤',cw('send'),async()=>{if(await chatSend(input.value)){input.value='';chatGrow(input);}input.focus();});
+  box.append(input,send);
+  v.compose.append(bar,box,hint);
+  v.input=input;v.bar=bar;v.hint=hint;v.send=send;
+}
+function chatCancelCompose(){chat.reply=null;if(chat.edit){chat.edit=null;for(const p of chatPanels){const i=p._chat?.input;if(i){i.value=chat.drafts.get(chat.current)||'';chatGrow(i);}}}chatDrawAll();chatFocusComposer();}
+function chatCounter(panel){const v=panel._chat;if(!v)return;const n=[...v.input.value].length,max=chat.state?.limits?.text??4000;v.hint.dataset.over=n>max?'1':'';v.hint.textContent=n>max*0.85?cw('hint')+' · '+n+'/'+max:cw('hint');}
+function chatDrawCompose(panel){
+  const v=panel._chat,c=chatChannel(chat.current);
+  v.input.placeholder=cw('message',{n:chatChannelName(c)});v.input.setAttribute('aria-label',v.input.placeholder);v.send.title=cw('send');v.send.setAttribute('aria-label',cw('send'));
+  if(v.input.dataset.channel!==chat.current&&!chat.edit){v.input.value=chat.drafts.get(chat.current)||'';v.input.dataset.channel=chat.current||'';chatGrow(v.input);}
+  v.input.disabled=!chat.state;
+  const parts=[];
+  if(chat.reply||chat.edit){
+    let label=cw('editing');
+    if(chat.reply){const m=chat.messages.get(chat.current)?.items.find(x=>x.id===chat.reply);label=cw('replyTo',{n:m?chatProfile(m.author).name:'…'});}
+    const x=chatBtn('chat-icon-btn visible','✕',cw('cancel'),chatCancelCompose);
+    parts.push(chatEl('span','',label),x);
+  }
+  v.bar.replaceChildren(...parts);v.bar.hidden=!parts.length;
+  chatCounter(panel);
+}
+
+// ---------------------------------------------------------------- dialogs
+function chatDialog(title,build){
+  const doc=[...chatPanels].find(p=>p.isConnected)?.ownerDocument||document;
+  const d=doc.createElement('dialog');d.className='chat-dialog';d.setAttribute('aria-label',title);
+  const head=chatEl('div','chat-dialog-head');head.append(chatEl('h2','',title),chatBtn('chat-icon-btn visible','✕',cw('close'),()=>d.close()));
+  const body=chatEl('div','chat-dialog-body');d.append(head,body);
+  d.addEventListener('close',()=>d.remove());
+  doc.body.append(d);build(body,d);d.showModal();
+  return d;
+}
+function chatField(label,input,note){const l=chatEl('label','chat-field');l.append(chatEl('span','chat-field-label',label),input);if(note)l.append(note);return l;}
+function chatCategoryOptions(selected){const sel=chatEl('select','chat-select');for(const c of chat.state.categories){const o=chatEl('option','',chatCategoryName(c));o.value=c.id;sel.append(o);}sel.value=selected&&chat.state.categories.some(c=>c.id===selected)?selected:'cat:general';return sel;}
+function chatDialogActions(...buttons){const a=chatEl('div','chat-dialog-actions');a.append(...buttons);return a;}
+function chatChannelDialog(c,cat){
+  const s=chat.state;if(!s)return;
+  const editing=!!c,course=c?.kind==='course';
+  chatDialog(editing?cw('channelSettings'):cw('createChannel'),(body,d)=>{
+    const form=chatEl('form','chat-form');form.noValidate=true;
+    const name=chatEl('input','chat-input-line');name.maxLength=60;name.value=editing?chatChannelName(c):'';name.autocomplete='off';name.dataset.chatField='name';
+    const wrap=chatEl('div','chat-hash-input');wrap.append(chatEl('span','chat-hash','#'),name);
+    const preview=chatEl('small','chat-field-note');
+    const upd=()=>{const slug=chatSlug(name.value);preview.textContent=cw('slugHint',{n:slug||'…'});};upd();name.oninput=upd;
+    const topic=chatEl('textarea','chat-input-line');topic.rows=2;topic.maxLength=s.limits.topic;topic.placeholder=cw('topicPh');topic.value=c?.topic||'';topic.dataset.chatField='topic';
+    const sel=chatCategoryOptions(c?.cat||cat);sel.dataset.chatField='category';
+    if(course){form.append(chatField(cw('name'),chatEl('p','chat-field-static','§ '+chatChannelName(c)),chatEl('small','chat-field-note',cw('courseNamed'))));}
+    else form.append(chatField(cw('name'),wrap,preview),chatField(cw('category'),sel));
+    form.append(chatField(cw('topic'),topic));
+    const status=chatEl('p','chat-form-status');status.setAttribute('role','status');
+    const submit=chatBtn('chat-primary',editing?cw('save'):cw('create'));submit.type='submit';
+    const actions=chatDialogActions(chatBtn('chat-quiet',cw('cancel'),null,()=>d.close()),submit);
+    form.append(status,actions);
+    if(editing&&!course){
+      const zone=chatEl('div','chat-danger-zone');
+      if(c.id==='ch:general')zone.append(chatEl('small','chat-field-note',cw('fixedChannel')));
+      else{const del=chatBtn('chat-danger-ink',cw('deleteChannel'),null,()=>{zone.replaceChildren(chatEl('p','',cw('deleteChannelAsk',{n:chatChannelName(c)})),chatBtn('chat-danger',cw('confirmDelete'),null,async()=>{d.close();await chatStructureOp('channel.delete',{ch:c.id});}),chatBtn('chat-quiet',cw('cancel'),null,()=>d.close()));});del.dataset.chatDelete='1';zone.append(del);}
+      form.append(zone);
+    }
+    form.onsubmit=async e=>{
+      e.preventDefault();
+      const t=topic.value.trim()?topic.value.trim():null;
+      if(course){if((t||null)!==(c.topic||null))await chatStructureOp('channel.topic',{ch:c.id,topic:t});d.close();return;}
+      const slug=chatSlug(name.value);if(!slug){status.textContent=cw('slugHint',{n:'…'});name.focus();return;}
+      if(!editing){const r=await chatStructureOp('channel.create',{cat:sel.value,name:slug,topic:t});if(r){d.close();chatSelect(r.id);}else status.textContent=cw(chat.notice||'error');return;}
+      if(slug!==chatChannelName(c)&&!(c.key&&!c.name&&slug===cw('ch_'+c.key)))await chatStructureOp('channel.rename',{ch:c.id,name:slug});
+      if((t||null)!==(c.topic||null))await chatStructureOp('channel.topic',{ch:c.id,topic:t});
+      if(sel.value!==c.cat)await chatMoveChannel(c.id,sel.value,null);
+      d.close();
+    };
+    body.append(form);(course?topic:name).focus();
+  });
+}
+function chatCategoryDialog(cat){
+  const s=chat.state;if(!s)return;
+  chatDialog(cat?cw('categorySettings'):cw('createCategory'),(body,d)=>{
+    const form=chatEl('form','chat-form');form.noValidate=true;
+    const name=chatEl('input','chat-input-line');name.maxLength=s.limits.category_name;name.value=cat?chatCategoryName(cat):'';name.dataset.chatField='category-name';
+    form.append(chatField(cw('categoryName'),name));
+    const status=chatEl('p','chat-form-status');status.setAttribute('role','status');
+    const submit=chatBtn('chat-primary',cat?cw('save'):cw('create'));submit.type='submit';
+    form.append(status,chatDialogActions(chatBtn('chat-quiet',cw('cancel'),null,()=>d.close()),submit));
+    if(cat&&cat.kind==='user'){
+      const zone=chatEl('div','chat-danger-zone');
+      const del=chatBtn('chat-danger-ink',cw('deleteCategory'),null,()=>{zone.replaceChildren(chatEl('p','',cw('deleteCategoryAsk',{n:chatCategoryName(cat),g:cw('cat_general')})),chatBtn('chat-danger',cw('confirmDelete'),null,async()=>{d.close();await chatStructureOp('category.delete',{cat:cat.id});}),chatBtn('chat-quiet',cw('cancel'),null,()=>d.close()));});
+      zone.append(del);form.append(zone);
+    }
+    form.onsubmit=async e=>{
+      e.preventDefault();const v=name.value.trim().replace(/\s+/g,' ');
+      if(!v){name.focus();return;}
+      if(!cat){const r=await chatStructureOp('category.create',{name:v});if(r)d.close();else status.textContent=cw(chat.notice||'error');return;}
+      if(v!==chatCategoryName(cat))await chatStructureOp('category.rename',{cat:cat.id,name:v});
+      d.close();
+    };
+    body.append(form);name.focus();
+  });
+}
+function chatBrowseDialog(){
+  if(!chat.state)return;
+  chatDialog(cw('browse'),(body,d)=>{
+    d.classList.add('wide');
+    body.append(chatEl('p','chat-field-note',cw('browseText')));
+    const q=chatEl('input','chat-input-line');q.type='search';q.placeholder=cw('search');q.setAttribute('aria-label',cw('search'));q.dataset.chatField='browse-search';
+    const list=chatEl('div','chat-browse');
+    const fav=new Set(chatFavourites());
+    const draw=()=>{
+      const followed=chatFollowed(),words=(typeof norm==='function'?norm(q.value):q.value.toLowerCase()).split(/\s+/).filter(Boolean);
+      const bySem=new Map();
+      for(const c of chatCourses()){
+        const hay=typeof norm==='function'?norm(c.title+' '+(c.codes||[]).join(' ')):c.title.toLowerCase();
+        if(words.length&&!words.every(w=>hay.includes(w)))continue;
+        const n=c.semesters?.length?Math.min(...c.semesters):0;if(!bySem.has(n))bySem.set(n,[]);bySem.get(n).push(c);
+      }
+      const parts=[];
+      for(const n of [...bySem.keys()].sort((a,b)=>(a||99)-(b||99))){
+        parts.push(chatEl('h3','chat-browse-sem',n?cw('semester',{n}):cw('otherCourses')));
+        for(const c of bySem.get(n).sort((a,b)=>a.title.localeCompare(b.title,'el'))){
+          const row=chatEl('div','chat-browse-row');const on=followed.has(c.id);
+          const info=chatEl('div','chat-browse-info');info.append(chatEl('span','chat-browse-slug','§ '+chatSlug(c.title)),chatEl('span','chat-browse-title',c.title+(fav.has(c.id)?' · ★ '+cw('favourite'):'')));
+          const b=chatBtn(on?'chat-follow on':'chat-follow',on?'✓ '+cw('following'):cw('follow'));b.setAttribute('aria-pressed',on?'true':'false');b.dataset.chatFollow=c.id;
+          b.onclick=async()=>{
+            const p=chat.state.prefs,f=new Set(p.follow),u=new Set(p.unfollow);
+            if(on){f.delete(c.id);if(fav.has(c.id))u.add(c.id);}else{u.delete(c.id);if(!fav.has(c.id))f.add(c.id);}
+            if(await chatPrefs({follow:[...f],unfollow:[...u]})){draw();chatDrawAll();list.querySelector('[data-chat-follow="'+CSS.escape(c.id)+'"]')?.focus();}
+          };
+          const go=chatBtn('chat-quiet','→',null,async()=>{d.close();await chatOpen(c.id);});go.title=cw('message',{n:chatSlug(c.title)});go.setAttribute('aria-label',go.title);
+          row.append(info,b,go);parts.push(row);
+        }
+      }
+      if(!parts.length)parts.push(chatEl('p','chat-field-note',cw('noMatch')));
+      list.replaceChildren(...parts);
+    };
+    q.oninput=draw;draw();
+    body.append(q,list);q.focus();
+  });
+}
+function chatProfileDialog(){
+  const s=chat.state;if(!s)return;
+  chatDialog(cw('profile'),(body,d)=>{
+    const form=chatEl('form','chat-form');form.noValidate=true;
+    let color=s.me.color;
+    const preview=chatEl('div','chat-profile-preview');
+    const name=chatEl('input','chat-input-line');name.maxLength=s.limits.profile_name;name.value=s.me.name;name.dataset.chatField='pseudonym';
+    const upd=()=>{const av=chatEl('span','chat-avatar',chatInitials(name.value||'?'));av.style.setProperty('--c',color);const n=chatEl('span','chat-author',name.value||'…');n.style.setProperty('--c',color);preview.replaceChildren(av,n,chatEl('span','chat-tag','#'+s.me.tag));};
+    name.oninput=upd;
+    const swatches=chatEl('div','chat-swatches');swatches.setAttribute('role','radiogroup');swatches.setAttribute('aria-label',cw('colour'));
+    for(const c of s.colors){const b=chatBtn('chat-swatch','',c,()=>{color=c;for(const x of swatches.children)x.setAttribute('aria-checked',x.dataset.color===color?'true':'false');upd();});b.setAttribute('role','radio');b.dataset.color=c;b.style.setProperty('--c',c);b.setAttribute('aria-checked',c===color?'true':'false');swatches.append(b);}
+    upd();
+    form.append(preview,chatField(cw('pseudonym'),name),chatField(cw('colour'),swatches),chatEl('p','chat-field-note',cw('profileText')));
+    const status=chatEl('p','chat-form-status');status.setAttribute('role','status');
+    const submit=chatBtn('chat-primary',cw('save'));submit.type='submit';
+    form.append(status,chatDialogActions(chatBtn('chat-quiet',cw('cancel'),null,()=>d.close()),submit));
+    form.onsubmit=async e=>{
+      e.preventDefault();const v=name.value.trim().replace(/\s+/g,' ');if(!v){name.focus();return;}
+      if(v!==s.me.name||color!==s.me.color||!s.me.logged){const r=await chatOp('profile.set',{name:v,color});if(!r){status.textContent=cw(chat.notice||'error');return;}}
+      d.close();chatDrawAll();
+    };
+    body.append(form);name.focus();name.select();
+  });
+}
+// The course page's button (app.js coursePanel): the course's channel, followed from then on.
+function chatCourseButton(c){const b=button(lang==='el'?'Chat μαθήματος':'Course chat',()=>chatOpen(c.id));b.className='course-chat';return b;}
+function chatLabels(){if(chatPanels.size)chatDrawAll();}

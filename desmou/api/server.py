@@ -30,6 +30,7 @@ from desmou.api.pdf_wasm_install import install_job
 from desmou.api import documents as documents_http
 from desmou.api import organize as organize_http
 from desmou.api import annotations as annotations_http
+from desmou.api import chat as chat_http
 from desmou.api import workflow as workflow_http
 from desmou.api import search as search_http
 from desmou.api import file_view
@@ -54,6 +55,8 @@ ASSETS = {'/': ('index.html', 'text/html; charset=utf-8'), '/app.js': ('app.js',
           '/coursemap.js': ('coursemap.js', 'text/javascript; charset=utf-8'), '/coursemap.css': ('coursemap.css', 'text/css; charset=utf-8'),
           '/organize.js': ('organize.js', 'text/javascript; charset=utf-8'), '/organize.css': ('organize.css', 'text/css; charset=utf-8'),
           '/annotations.js': ('annotations.js', 'text/javascript; charset=utf-8'),
+          # USER D186: the chat with Discord-like channels (desmou.api.chat).
+          '/chat.js': ('chat.js', 'text/javascript; charset=utf-8'), '/chat.css': ('chat.css', 'text/css; charset=utf-8'),
           '/workflow.js': ('workflow.js', 'text/javascript; charset=utf-8'), '/workflow.css': ('workflow.css', 'text/css; charset=utf-8'),
           '/navigator.js': ('navigator.js', 'text/javascript; charset=utf-8'),
           '/inbox.js': ('inbox.js', 'text/javascript; charset=utf-8'),
@@ -135,6 +138,10 @@ class Server(ThreadingHTTPServer):
         self.workflow.revealer = lambda folder: self.inbox.revealer(folder)
         self.github_window = GitHubWindow(workspace_root)
         self.workflow.open_window = lambda url, keep: self.github_window.open(self.browser_exe, url, keep) if self.browser_exe else None
+        # USER D186: the chat (Discord-like categories and channels); its log is community data,
+        # the pseudonym's key and the view preferences private; opened on first use, no network.
+        self.chat_slot = threading.BoundedSemaphore(1)
+        self.chat = chat_http.ChatAPI(workspace_root)
         # T007 slice 2 (D105/D106): the local search index, in memory, built on first use.
         self.search_slot = threading.BoundedSemaphore(1)
         self._search = None
@@ -511,6 +518,8 @@ class Handler(BaseHTTPRequestHandler):
         if annotations_http.handle(self, 'POST'):
             return
         if workflow_http.handle(self, 'POST'):
+            return
+        if chat_http.handle(self, 'POST'):
             return
         if self.path == '/api/search':
             return search_http.handle(self)
