@@ -38,3 +38,6 @@ Physical desktop gates of T006-A (R49 M0–M16, the A3/A4 register, D080 on Wind
 1. The owner's sandbox steps 3–8 and the first real pull request read back by the session (T009/T010 gate) — the sign-in refusals of D152 now say what is wrong if step 6 missed "Enable Device Flow".
 2. The OCR measurement where running the engine is allowed (OPT-042, D149).
 3. Part 2 of the checks per piece: the pieces of T006-A before D093 (iterations 4–10) with the same instruments, and the Forum window download's first CI results (D155).
+
+## 6. Correction (29/11/2026, next chat, D159)
+The delivery of this part was not a Git bundle: after the owner's 07:22 message that session got push access and pushed `8cb4fc0..0a56f8a` fast-forward itself. Push CI of `0a56f8a`, all success: Foundation 46228937136, Portable WASM 46228937079, Desktop browser 46228937077 (with the new `inbox_e2e`, `docs_e2e`, the informational Forum window download, and the Windows soak `1x8`). Part 2 is `DESMOU_PIECE_CHECKS_02.md`.
