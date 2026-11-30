@@ -71,6 +71,22 @@ The owner chose "peer-to-peer on the same network": DesMou copies on one local n
 | Withholding | Any peer that has an event can serve it | A copy that is never on the same network as another sees nothing of it |
 | Firewall prompts | — | Windows asks to allow DesMou on private networks (choose Allow); macOS may ask for incoming connections; university Wi-Fi often isolates clients, so it may not work there |
 
+## Through the internet: the owner's Cloudflare Worker (USER D204, threat model D205, written before the code)
+For people on different networks the owner chose an always-on relay on his own Cloudflare account: `relay/desmou-chat/`, a Worker with one Durable Object (SQLite storage) that keeps the signed log. DesMou copies push their signed events to it and pull what they lack, with the same summary/bucket/events exchange as between peers. It works only after the owner deploys it (free plan) and its address is built into DesMou; until then the option is not shown.
+
+**Protocol.** HTTPS only. `GET /v1/summary`, `GET /v1/bucket/<xx>`, `GET /v1/events?ids=` as between peers; `POST /v1/events {"events": {"<id>": "<canonical event>"}}` (at most 64 events, 1 MiB). The Worker keeps an event only when its bytes are canonical JSON, its id is their SHA-256, it is a v2 event of a known kind with fields in bounds, and its Ed25519 signature is valid (WebCrypto); it never changes or signs anything. Opt-in: a second choice in the chat's connection dialog ("Through the internet"), off until the person turns it on; one round when it is turned on, then every 20 s and soon after the person writes.
+
+**Threat model (additions to D202).**
+
+| Threat | Mitigation | Remains |
+|---|---|---|
+| The relay's operator (the owner, and Cloudflare) reads messages and sees addresses | Nothing private is sent: only the signed events the person wrote in the chat, as between peers; the dialog says that the relay keeps them and sees the address | It is a public chat, like a public forum: everyone who uses the relay, and its operator, can read it; Cloudflare logs addresses by its own terms |
+| Forged messages, edits, deletions or name changes | Signatures checked by the Worker and again by every DesMou copy before it stores an event | The relay can hide or delay events (withholding); peers on one network still exchange directly |
+| Spam and flooding from anywhere on the internet | Per-address rate limit (Workers rate-limiting binding: 30 pushes and 300 reads per minute), 64 events per push, 16 KiB per event, the log's cap (`MAX_EVENTS`, default 100 000), an owner block list of author keys (`BLOCKED_AUTHORS`, applied to new pushes and to what is served), the person's Block | No moderators yet; a flood of new keys within the limits remains possible; the owner can empty the store |
+| Unlawful content on the owner's account | Text only, bounded; the owner's block list; the store can be emptied | The owner is the operator; Cloudflare's terms apply |
+| Interception | HTTPS only (the client refuses `http://` except loopback for tests); the system's CA roots (desmou.tls in a package) | — |
+| Cost and availability | Free plan: the client polls every 20 s only while it is on, and the Worker answers summaries from a per-bucket table | Cloudflare's free daily request limits; when they are reached the relay refuses until the next day and the chat stays local/peer-to-peer |
+
 ## Not done, and what the transport needs (OPEN)
 - **No transport beyond the local network.** Peer-to-peer on the same network is above (D200, D202). For people on different networks the options remain (D184, D185): (a) an always-on **anchor** that stores the signed logs: a Cloudflare Worker with Durable Objects/D1/R2 (no machine of ours online; the owner's account) or a server behind Cloudflare Tunnel (`cloudflared`, one always-on machine); (b) peer-to-peer gossip between DesMou copies (WebRTC needs signalling and STUN, sometimes TURN; peers see IP addresses); (c) both, the anchor for history and peers for speed. Zero configuration for students holds in every option: the address of the anchor would ship with DesMou.
 - **Signatures.** Done for the local network (v2 events, Ed25519 in plain Python, D202). A person's v1 events made before (random author id) stay on this computer; their name and colour carry over to the signed key.

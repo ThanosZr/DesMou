@@ -321,40 +321,66 @@ class LanNode:
 
     def pull(self, ip, port):
         """One round with a peer: what it has and this copy lacks, checked, then merged."""
-        summary = self.get(ip, port, PREFIX + 'summary')
-        buckets = summary.get('buckets') if type(summary) is dict else None
-        if (type(buckets) is not dict or set(summary) != {'events', 'buckets'} or len(buckets) > 256
-                or not all(type(b) is str and BUCKET.fullmatch(b) and type(d) is str and HEX16.fullmatch(d) for b, d in buckets.items())):
-            raise PeerError('bad summary')
-        _, _, mine = self.store.shared()
-        blocked = set(self.store.prefs()['blocked'])
-        missing = []
-        for b in sorted(buckets):
-            if buckets[b] == mine.get(b):
-                continue
-            listing = self.get(ip, port, PREFIX + 'bucket/' + b)
-            ids = listing.get('ids')
-            if (set(listing) != {'ids'} or type(ids) is not list or len(ids) > MAX_BUCKET_IDS
-                    or not all(type(i) is str and model.EVENT_ID.fullmatch(i) and i[:2] == b for i in ids)):
-                raise PeerError('bad bucket')
-            missing.extend(i for i in ids if not self.store.known(i))
-            if len(missing) >= MAX_ROUND:
-                break
-        missing = missing[:MAX_ROUND]
-        valid = []
-        for start in range(0, len(missing), BATCH):
-            chunk = missing[start:start + BATCH]
-            answer = self.get(ip, port, PREFIX + 'events?ids=' + ','.join(chunk))
-            events = answer.get('events')
-            if set(answer) != {'events'} or type(events) is not dict or not set(events) <= set(chunk):
-                raise PeerError('bad events')
-            for eid, text in events.items():
-                if type(text) is not str:
-                    raise PeerError('bad event')
-                event = model.parse(eid, text.encode('utf-8'), verify=True)
-                if event is not None and event['author'] not in blocked:
-                    valid.append((eid, text.encode('utf-8')))
-        added = self.store.merge(valid) if valid else 0
+        added, _ = exchange(lambda name: self.get(ip, port, PREFIX + name), self.store)
         self.received += added
         self.synced_at = int(time.time() * 1000)
         return added
+
+
+def exchange(get, store, post=None, max_round=MAX_ROUND):
+    """One exchange with a peer (or, with `post`, the internet relay, D204): pull what this copy
+    lacks, every event checked (`model.parse(.., verify=True)`) before `store.merge`, and with
+    `post` push the signed events the other side lacks. `get(name)` answers 'summary',
+    'bucket/<xx>' and 'events?ids=…' with a dict; anything off-protocol raises PeerError.
+    Returns (events merged, events sent)."""
+    summary = get('summary')
+    buckets = summary.get('buckets') if type(summary) is dict else None
+    if (type(buckets) is not dict or set(summary) != {'events', 'buckets'} or len(buckets) > 256
+            or not all(type(b) is str and BUCKET.fullmatch(b) and type(d) is str and HEX16.fullmatch(d) for b, d in buckets.items())):
+        raise PeerError('bad summary')
+    _, my_ids, mine = store.shared()
+    blocked = set(store.prefs()['blocked'])
+    missing, outgoing = [], []
+    for b in sorted(set(buckets) | (set(mine) if post else set())):
+        if buckets.get(b) == mine.get(b):
+            continue
+        theirs = []
+        if b in buckets:
+            listing = get('bucket/' + b)
+            theirs = listing.get('ids') if type(listing) is dict else None
+            if (set(listing) != {'ids'} or type(theirs) is not list or len(theirs) > MAX_BUCKET_IDS
+                    or not all(type(i) is str and model.EVENT_ID.fullmatch(i) and i[:2] == b for i in theirs)):
+                raise PeerError('bad bucket')
+            missing.extend(i for i in theirs if not store.known(i))
+        if post:
+            known = set(theirs)
+            outgoing.extend(i for i in my_ids.get(b, []) if i not in known)
+        if len(missing) >= max_round and (not post or len(outgoing) >= max_round):
+            break
+    valid = []
+    missing = missing[:max_round]
+    for start in range(0, len(missing), BATCH):
+        chunk = missing[start:start + BATCH]
+        answer = get('events?ids=' + ','.join(chunk))
+        events = answer.get('events') if type(answer) is dict else None
+        if set(answer) != {'events'} or type(events) is not dict or not set(events) <= set(chunk):
+            raise PeerError('bad events')
+        for eid, text in events.items():
+            if type(text) is not str:
+                raise PeerError('bad event')
+            event = model.parse(eid, text.encode('utf-8'), verify=True)
+            if event is not None and event['author'] not in blocked:
+                valid.append((eid, text.encode('utf-8')))
+    added = store.merge(valid) if valid else 0
+    sent = 0
+    outgoing = outgoing[:max_round]
+    for start in range(0, len(outgoing), BATCH):
+        raw = store.raw_events(outgoing[start:start + BATCH])
+        if not raw:
+            continue
+        answer = post({'events': {eid: data.decode('utf-8') for eid, data in raw.items()}})
+        if (type(answer) is not dict or set(answer) != {'accepted', 'known', 'rejected', 'full'}
+                or not all(type(v) is int and v >= 0 for v in answer.values())):
+            raise PeerError('bad push answer')
+        sent += answer['accepted']
+    return added, sent

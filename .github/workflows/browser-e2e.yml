@@ -72,6 +72,8 @@ jobs:
         run: python -m tools.chat_e2e
       - name: Chat between two copies on one network (D200, D202), 127.0.0.1 only
         run: python -m tools.chat_lan_e2e
+      - name: Chat through the internet relay (D204, D205), the Worker code in Node on 127.0.0.1
+        run: python -m tools.chat_relay_e2e
       - name: Tab strip at the top with tab groups (D188, D191), offline
         run: python -m tools.strip_e2e
       - name: T007 slice 8 find/replace, source <-> preview, Markdown -> LaTeX (D144); compile and SyncTeX only where TeX is installed, offline

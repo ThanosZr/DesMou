@@ -1,0 +1,17 @@
+{
+  "name": "desmou-chat",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-01",
+  "durable_objects": {
+    "bindings": [{ "name": "CHAT", "class_name": "ChatLog" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ChatLog"] }],
+  "vars": {
+    "MAX_EVENTS": "100000",
+    "BLOCKED_AUTHORS": ""
+  },
+  "ratelimits": [
+    { "name": "PUSH_LIMITER", "namespace_id": "2001", "simple": { "limit": 30, "period": 60 } },
+    { "name": "READ_LIMITER", "namespace_id": "2002", "simple": { "limit": 300, "period": 60 } }
+  ]
+}

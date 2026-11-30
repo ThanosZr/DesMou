@@ -60,6 +60,15 @@ Object.assign(chatWords.el,{lanConnect:'📡 Σύνδεση στο δίκτυο'
   lanError:'Η αναζήτηση άλλων μπλοκάρεται σε αυτόν τον υπολογιστή (η θύρα είναι πιασμένη ή την κόβει firewall)· όσα αντίγραφα σε βρίσκουν ανταλλάσσουν κανονικά μαζί σου.',lanSub:'Στο δίκτυο',
   block:'Αποκλεισμός',blockAsk:'Να κρυφτούν όλα από το {name} και να σταματήσει η ανταλλαγή τους; Αναιρείται από το παράθυρο του ψευδωνύμου σου.',blocked:'Αποκλεισμένα ψευδώνυμα',unblock:'Άρση αποκλεισμού',noneBlocked:'Κανένα.',
   fingerprint:'Το κλειδί υπογραφής σου',fingerprintNote:'Υπογράφει τα μηνύματά σου: κανείς δεν μπορεί να γράψει, να διορθώσει ή να σβήσει στο όνομά σου. Τα ονόματα δεν είναι μοναδικά· το tag και το κλειδί ξεχωρίζουν τους ανθρώπους.'});
+// D204: the chat through the owner's relay on the internet (offered only when DesMou has its address).
+Object.assign(chatWords.en,{relayConnect:'🌐 Connect through the internet',relayOn:'Internet',relayTitle:'Fellow students anywhere (the DesMou relay)',
+  relayAsk:'Your signed chat messages and your pseudonym go to the DesMou relay on the internet ({host}), which keeps them for everyone who connects, wherever they are. It is a public chat: everyone connected, and the relay\'s operator, can read it, and the operator sees your address. Nothing else of yours is sent.',
+  relaySent:'Sent: {n}',relayErr_busy:'The relay is busy or at its daily limit; DesMou tries again by itself.',relayErr_offline:'No connection to the relay right now; DesMou tries again by itself.',
+  relayErr_refused:'The relay refused the exchange.',relayErr_protocol:'The relay answered something unexpected; nothing of it was kept.',relaySub:'Through the internet'});
+Object.assign(chatWords.el,{relayConnect:'🌐 Σύνδεση μέσω internet',relayOn:'Internet',relayTitle:'Συμφοιτητές από οπουδήποτε (το relay του DesMou)',
+  relayAsk:'Τα υπογεγραμμένα μηνύματά σου στο chat και το ψευδώνυμό σου πηγαίνουν στο relay του DesMou στο internet ({host}), που τα κρατά για όλους όσοι συνδέονται, όπου κι αν βρίσκονται. Είναι δημόσιο chat: μπορούν να το διαβάσουν όλοι οι συνδεδεμένοι και ο διαχειριστής του relay, που βλέπει και τη διεύθυνσή σου. Τίποτε άλλο δικό σου δεν στέλνεται.',
+  relaySent:'Στάλθηκαν: {n}',relayErr_busy:'Το relay είναι απασχολημένο ή έφτασε το ημερήσιο όριο· το DesMou ξαναδοκιμάζει μόνο του.',relayErr_offline:'Δεν υπάρχει σύνδεση με το relay τώρα· το DesMou ξαναδοκιμάζει μόνο του.',
+  relayErr_refused:'Το relay αρνήθηκε την ανταλλαγή.',relayErr_protocol:'Το relay απάντησε κάτι απρόσμενο· δεν κρατήθηκε τίποτα.',relaySub:'Μέσω internet'});
 const cw=(k,vars)=>{let s=chatWords[typeof lang==='string'&&lang==='el'?'el':'en'][k];if(s===undefined)s=k;if(vars)for(const [a,b] of Object.entries(vars))s=s.split('{'+a+'}').join(String(b));return s;};
 const CHAT_GROUP_MS=7*60*1000; // consecutive messages of one author within 7 minutes form a group (as Discord)
 const chat={noKatex:false,state:null,current:null,messages:new Map(),drafts:new Map(),readAtOpen:new Map(),reply:null,edit:null,confirm:null,picker:null,menu:false,side:false,notice:'',loading:false,failed:false};
@@ -304,7 +313,7 @@ function chatDrawSide(v){
   parts.push(list);
   if(s){
     const me=chatEl('div','chat-me');
-    const who=chatBtn('chat-me-who','',cw('profile'),chatProfileDialog);who.dataset.focus='me-who';who.append(chatEl('span','chat-me-name',s.me.name),chatEl('span','chat-me-sub','#'+s.me.tag+' · '+cw(s.transport?.on?'lanSub':'local')));
+    const who=chatBtn('chat-me-who','',cw('profile'),chatProfileDialog);who.dataset.focus='me-who';who.append(chatEl('span','chat-me-name',s.me.name),chatEl('span','chat-me-sub','#'+s.me.tag+' · '+(s.relay?.on?cw('relaySub'):cw(s.transport?.on?'lanSub':'local'))));
     const gear=chatBtn('chat-icon-btn visible','⚙',cw('profile'),chatProfileDialog);gear.dataset.focus='profile';gear.dataset.chatProfile='1';
     const av=chatAvatar(s.me.author);av.classList.add('me');
     me.append(av,who,gear);parts.push(me);
@@ -410,16 +419,19 @@ function chatDrawHead(v){
   if(c?.kind==='course'&&c.course){const open=chatBtn('chat-head-action',cw('openCourse'),null,()=>workspaceOpen('course',c.course.id));open.dataset.focus='open-course';parts.push(open);}
   const t=chat.state?.transport,on=!!t?.on;
   const net=chatBtn('chat-head-action lan'+(on?' on':''),on?cw('lanOn',{n:t.peers}):cw('lanConnect'),cw('lanTitle'),chatLanDialog);net.dataset.focus='head-lan';net.dataset.chatLan=on?'on':'off';parts.push(net);
+  const r=chat.state?.relay;
+  if(r?.available){const ron=!!r.on,web=chatBtn('chat-head-action relay'+(ron?' on':'')+(ron&&r.error?' warn':''),ron?cw('relayOn'):cw('relayConnect'),cw('relayTitle'),chatRelayDialog);web.dataset.focus='head-relay';web.dataset.chatRelay=ron?'on':'off';parts.push(web);}
   const dc=chatBtn('chat-head-action discord','Discord',cw('discordHint'),chatDiscord);dc.dataset.focus='head-discord';parts.push(dc);
   v.head.replaceChildren(...parts);
 }
 function chatDrawBanner(v){
   const parts=[];let hidden=false;try{hidden=localStorage.getItem('desmou.chat.localNote')==='seen';}catch{}
-  if(chat.state?.transport?.on)hidden=true;  // connected: the note about a local chat no longer holds
+  if(chat.state?.transport?.on||chat.state?.relay?.on)hidden=true;  // connected: the note about a local chat no longer holds
   if(!hidden&&chat.state){
     const b=chatEl('div','chat-banner');b.setAttribute('role','note');
     b.append(chatEl('span','chat-banner-dot'),chatEl('span','chat-banner-text',cw('localNote')+' '+cw('localNoteDiscord')));
     if(!chat.state.transport?.on){const net=chatBtn('chat-banner-btn lan',cw('lanConnect'),cw('lanTitle'),chatLanDialog);net.dataset.focus='banner-lan';b.append(net);}
+    if(chat.state.relay?.available&&!chat.state.relay.on){const web=chatBtn('chat-banner-btn relay',cw('relayConnect'),cw('relayTitle'),chatRelayDialog);web.dataset.focus='banner-relay';b.append(web);}
     const dc=chatBtn('chat-banner-btn',cw('discord'),cw('discordHint'),chatDiscord);dc.dataset.focus='banner-discord';
     const ok=chatBtn('chat-banner-btn quiet',cw('dismiss'),null,()=>{try{localStorage.setItem('desmou.chat.localNote','seen');}catch{}chatDrawAll();});ok.dataset.focus='banner-ok';
     b.append(dc,ok);parts.push(b);
@@ -705,6 +717,23 @@ function chatLanDialog(){
     }
   });
 }
+function chatRelayDialog(){
+  const s=chat.state;if(!s?.relay?.available)return;const r=s.relay;
+  chatDialog(cw('relayTitle'),(body,d)=>{
+    const status=chatEl('p','chat-form-status');status.setAttribute('role','status');
+    if(!r.on){
+      let host='';try{host=r.host||'';}catch{}
+      const go=chatBtn('chat-primary',cw('lanYes'),null,async()=>{go.disabled=true;if(await chatPrefs({relay:true})){d.close();await chatLoad();}else{go.disabled=false;status.textContent=cw(chat.notice||'error');}});go.dataset.chatRelayYes='1';
+      body.append(chatEl('p','chat-lan-ask',cw('relayAsk',{host:host||'DesMou relay'})),status,chatDialogActions(chatBtn('chat-quiet',cw('cancel'),null,()=>d.close()),go));go.focus();
+    }else{
+      const lines=[r.synced_at?cw('lanSynced',{t:chatDayLabel(r.synced_at)+' '+chatClock(r.synced_at)}):cw('lanNever'),cw('lanReceived',{n:r.received}),cw('relaySent',{n:r.sent})];
+      for(const l of lines)body.append(chatEl('p','chat-lan-line',l));
+      if(r.error)body.append(chatEl('p','chat-field-note',cw('relayErr_'+r.error)));
+      const off=chatBtn('chat-danger',cw('lanOff'),null,async()=>{if(await chatPrefs({relay:false})){d.close();await chatLoad();}else status.textContent=cw(chat.notice||'error');});off.dataset.chatRelayOff='1';
+      body.append(status,chatDialogActions(chatBtn('chat-quiet',cw('cancel'),null,()=>d.close()),off));off.focus();
+    }
+  });
+}
 function chatBlockDialog(author){
   const p=chatProfile(author);
   chatDialog(cw('block'),(body,d)=>{
@@ -716,7 +745,7 @@ function chatBlockDialog(author){
 // local request; the messages are read again only when the log changed).
 let chatPollTimer=null;
 function chatPollSchedule(){
-  const on=!!chat.state?.transport?.on;
+  const on=!!(chat.state?.transport?.on||chat.state?.relay?.on);
   if(on&&!chatPollTimer)chatPollTimer=setInterval(chatPoll,3000);
   if(!on&&chatPollTimer){clearInterval(chatPollTimer);chatPollTimer=null;}
 }
@@ -726,7 +755,8 @@ async function chatPoll(){
     const before=chat.state;const s=await api('/api/chat/state',{});
     const changed=!before||s.events!==before.events||s.seq!==before.seq;
     const bt=before?.transport||{},st=s.transport||{};
-    const net=bt.on!==st.on||bt.peers!==st.peers||bt.error!==st.error;
+    const br=before?.relay||{},sr=s.relay||{};
+    const net=bt.on!==st.on||bt.peers!==st.peers||bt.error!==st.error||br.on!==sr.on||br.error!==sr.error;
     chat.state=s;
     if(changed&&chat.current){await chatLoadMessages(chat.current);chatDrawAll();chatMarkRead();}
     else if(net)chatDrawAll();  // nothing new: no redraw under the person's typing

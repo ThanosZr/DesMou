@@ -30,14 +30,15 @@ LIMIT = 32768
 COURSE = re.compile(r'ntua-ece:course:[0-9]{1,12}')
 SEMESTER = re.compile(r'sem:[0-9]{1,2}')
 PREF_LIMITS = {'follow': 500, 'unfollow': 500, 'read': 2000, 'collapsed': 120, 'blocked': 500}
-PREF_KEYS = set(PREF_LIMITS) | {'lan'}
+PREF_KEYS = set(PREF_LIMITS) | {'lan', 'relay'}
 PRIVATE_KEYS = {'v', 'author', 'key', 'legacy'}
 
 
 def _valid_prefs(prefs):
     model.require(type(prefs) is dict and set(prefs) <= PREF_KEYS, 'invalid chat preferences')
-    if 'lan' in prefs:
-        model.require(type(prefs['lan']) is bool, 'invalid chat preferences')
+    for key in ('lan', 'relay'):
+        if key in prefs:
+            model.require(type(prefs[key]) is bool, 'invalid chat preferences')
     if 'blocked' in prefs:
         v = prefs['blocked']
         model.require(type(v) is list and len(v) <= PREF_LIMITS['blocked'] and len(set(v)) == len(v)
@@ -79,6 +80,8 @@ class ChatAPI:
         self._shared = None  # (seq, {id: author}, bucket digests) of the signed events, for peers
         self.lan = None  # desmou.community.lan.LanNode while the person has it on (D202)
         self.lan_options = {}  # tests: discovery port and beacon targets
+        self.relay = None  # desmou.community.relay.RelayClient while the person has it on (D204)
+        self.relay_options = {}  # tests: interval
 
     # ------------------------------------------------------------------ storage
     @property
@@ -144,12 +147,14 @@ class ChatAPI:
                             and type(value['author']) is str and model.HEX32.fullmatch(value['author'])):
                         _valid_prefs({k: value[k] for k in old})
                         key, author = _new_key()
-                        value = {**value, 'v': 2, 'author': author, 'key': key, 'legacy': value['author'], 'blocked': [], 'lan': False}
+                        value = {**value, 'v': 2, 'author': author, 'key': key, 'legacy': value['author'], 'blocked': [], 'lan': False,
+                                 'relay': False}
                         self._write_prefs(value)
-                    elif (type(value) is dict and set(value) == PRIVATE_KEYS | PREF_KEYS and value['v'] == 2
+                    elif (type(value) is dict and set(value) | {'relay'} == PRIVATE_KEYS | PREF_KEYS and value['v'] == 2
                             and type(value['key']) is str and model.HEX64.fullmatch(value['key'])
                             and type(value['author']) is str and model.HEX64.fullmatch(value['author'])
                             and (value['legacy'] is None or type(value['legacy']) is str and model.HEX32.fullmatch(value['legacy']))):
+                        value.setdefault('relay', False)  # a v2 file written before D204
                         _valid_prefs({k: value[k] for k in PREF_KEYS})
                     else:
                         value = None
@@ -158,7 +163,7 @@ class ChatAPI:
             if value is None:
                 key, author = _new_key()
                 value = {'v': 2, 'author': author, 'key': key, 'legacy': None, 'follow': [], 'unfollow': [], 'read': {},
-                         'collapsed': [], 'blocked': [], 'lan': False}
+                         'collapsed': [], 'blocked': [], 'lan': False, 'relay': False}
                 self._write_prefs(value)
             self._prefs = value
             if self._chat is not None:
@@ -208,6 +213,8 @@ class ChatAPI:
         if event_v2(raw):
             self._authors[eid] = author
             self._shared = None
+            if self.relay is not None:
+                self.relay.wake()
         return eid, seq
 
     # ------------------------------------------------------------------ peers (desmou.community.lan)
@@ -274,12 +281,35 @@ class ChatAPI:
             return eid in self._authors
 
     def lan_resume(self):
-        """At startup: the local-network connection again, if the person left it on."""
+        """At startup: the local-network and internet connections again, if the person left them on."""
         try:
-            if self.prefs_path.is_file() and self.prefs().get('lan'):
-                self._lan_set(True)
+            if self.prefs_path.is_file():
+                prefs = self.prefs()
+                if prefs.get('lan'):
+                    self._lan_set(True)
+                if prefs.get('relay') and self.relay_url():
+                    self._relay_set(True)
         except (OSError, ValueError):
             pass
+
+    def _relay_off(self):
+        from urllib.parse import urlsplit
+        url = self.relay_url()
+        return {'mode': 'internet', 'on': False, 'available': bool(url), 'host': urlsplit(url).hostname if url else None}
+
+    def relay_url(self):
+        from desmou.community.relay import relay_url
+        return relay_url()
+
+    def _relay_set(self, on):
+        from desmou.community.relay import RelayClient
+        if on and self.relay is None:
+            client = RelayClient(self, self.relay_url(), **self.relay_options)
+            client.start()
+            self.relay = client
+        elif not on and self.relay is not None:
+            client, self.relay = self.relay, None
+            client.stop()
 
     def _lan_set(self, on):
         from desmou.community.lan import LanNode
@@ -294,6 +324,8 @@ class ChatAPI:
     def shutdown(self):
         if self.lan is not None:
             self._lan_set(False)
+        if self.relay is not None:
+            self._relay_set(False)
 
     def op(self, request):
         """{kind, body}: one event by the person; the new state."""
@@ -322,6 +354,7 @@ class ChatAPI:
         with self.lock:
             prefs = self.prefs()
             model.require(prefs['author'] not in request.get('blocked', ()), 'one does not block oneself')
+            model.require(not request.get('relay') or self.relay_url(), 'no relay address in this DesMou')
             value = {**prefs, **request}
             self._write_prefs(value)
             self._prefs = value
@@ -329,6 +362,8 @@ class ChatAPI:
                 self._chat.hidden = set(value['blocked'])
             if 'lan' in request:
                 self._lan_set(request['lan'])
+            if 'relay' in request:
+                self._relay_set(request['relay'])
             return {'prefs': {k: value[k] for k in PREF_KEYS}}
 
     def messages(self, request):
@@ -353,7 +388,9 @@ class ChatAPI:
                     'seq': chat.seq, 'events': chat.count, 'skipped': self.skipped,
                     'reactions': list(model.REACTIONS), 'colors': list(model.COLORS),
                     'limits': {k: model.MAX[k] for k in ('channel_name', 'category_name', 'topic', 'text', 'profile_name', 'categories', 'channels')},
-                    'transport': self.lan.status() if self.lan is not None else {'mode': 'lan', 'on': False}}
+                    'transport': self.lan.status() if self.lan is not None else {'mode': 'lan', 'on': False},
+                    'relay': ({**self.relay.status(), 'available': True} if self.relay is not None
+                              else self._relay_off())}
 
 
 def _body(handler):

@@ -105,6 +105,12 @@
 .chat-head-action.lan.on { border-color: #34a36a; background: #dff5e8; font-weight: 600; }
 .chat-head-action.lan.on::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: #22a35a; box-shadow: 0 0 0 3px #22a35a33; vertical-align: 1px; }
 .chat-banner-btn.lan { border-color: #34a36a; background: #22a35a; color: #fff !important; }
+/* D204: through the internet (blue), with a warning tint while the relay cannot be reached. */
+.chat-head-action.relay { border-color: #b8cdf0; background: #eef4fd; color: #1f4f99 !important; }
+.chat-head-action.relay.on { border-color: #3b74d1; background: #dce8fb; font-weight: 600; }
+.chat-head-action.relay.on::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: #2f6fd6; box-shadow: 0 0 0 3px #2f6fd633; vertical-align: 1px; }
+.chat-head-action.relay.on.warn::before { background: #d97706; box-shadow: 0 0 0 3px #d9770633; }
+.chat-banner-btn.relay { border-color: #3b74d1; background: #2f6fd6; color: #fff !important; }
 .chat-tools button.chat-tool-block:hover { background: #fde8e8; color: #b42318; }
 .chat-lan-ask { line-height: 1.5; }
 .chat-lan-line { margin: 4px 0; }
