@@ -181,6 +181,11 @@ class PublicTransport:
 class PublicCache:
     """Separate SQLite database; complete blobs and manifest heads are atomic."""
     def __init__(self, workspace_root):
+        # None is the account's default data root, as for every other store (D201: a normal
+        # launch passes None, and Path(None) failed the course folders with a 400).
+        if workspace_root is None:
+            from desmou.library import default_root
+            workspace_root = default_root()
         root = Path(workspace_root).absolute()
         self.directory = root / 'cache'
         if any(p.is_symlink() for p in (self.directory, *self.directory.parents)):
