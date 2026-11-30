@@ -17,13 +17,21 @@ const ptWords={en:{find:'🔍 Find',findTitle:'Find in this PDF (Ctrl+F)',findPh
     select:'𝙸 Text',selectTitle:'Select the page’s text with the mouse; Ctrl+C copies it',copyPage:'📋 Copy page',copyPageTitle:'Copy all the text of this page',copied:'The page’s text was copied.',copyFailed:'The text could not be copied.',
     highlight:'🖍 Highlighter',pen:'✏️ Pen',text:'🔤 Text box',erase:'🧽 Eraser',undo:'↶ Undo',color:'Colour',drawTitle:'Private: kept on this computer; the PDF itself is not changed',
     textPh:'Text… (Enter keeps it, Shift+Enter a new line, Esc cancels)',saveFailed:'The drawing was not saved.',
-    solution:'✍️ New solution beside',solutionTitle:'A Markdown solution of this course with this PDF as its statement, opened beside it',solutionFailed:'The solution could not be created.'},
+    solution:'✍️ New solution beside',solutionTitle:'A Markdown solution of this course with this PDF as its statement, opened beside it',solutionFailed:'The solution could not be created.',
+    ocr:'∑ Image → LaTeX',ocrTitle:'Drag a box around a formula: a local model reads it as LaTeX, for you to check (nothing leaves this computer)',ocrPick:'Drag a box around the formula on the page.',ocrReading:'Reading the formula…',
+    ocrReview:'LaTeX to check (the model can make mistakes):',ocrCopy:'📋 Copy',ocrInsert:'✍️ Into the solution',ocrInserted:'Inserted into the open solution.',ocrNoEditor:'No solution is open: copy it instead.',ocrCopied:'Copied.',
+    ocrInstall:'Install image → LaTeX ({mb} MB: the runtime and the model, each file checked)',ocrNotYet:'The image → LaTeX model is not available in this version yet (its files are not pinned yet).',
+    ocrInstalling:'Installing… {p}%',ocrFailed:'The installation did not finish ({e}). Press the button again.',ocrError:'The formula could not be read.',ocrBusy:'Another formula is being read; try again in a moment.'},
 el:{find:'🔍 Εύρεση',findTitle:'Εύρεση σε αυτό το PDF (Ctrl+F)',findPh:'Εύρεση στο PDF',prevMatch:'Προηγούμενο (Shift+Enter)',nextMatch:'Επόμενο (Enter)',close:'Κλείσιμο',
     matchCase:'Aa',matchCaseTitle:'Διάκριση πεζών/κεφαλαίων',accents:'ά=α',accentsTitle:'Χωρίς τόνους',count:'{i}/{n} στη σελίδα {p}',none:'Δεν βρέθηκε σε αυτό το PDF.',searching:'Αναζήτηση στη σελίδα {p}…',noText:'Αυτή η σελίδα δεν έχει κείμενο (σκαναρισμένη;): εδώ δεν υπάρχει τι να βρεθεί ή να αντιγραφεί.',
     select:'𝙸 Κείμενο',selectTitle:'Επίλεξε το κείμενο της σελίδας με το ποντίκι· το Ctrl+C το αντιγράφει',copyPage:'📋 Αντιγραφή σελίδας',copyPageTitle:'Αντιγραφή όλου του κειμένου της σελίδας',copied:'Το κείμενο της σελίδας αντιγράφηκε.',copyFailed:'Το κείμενο δεν αντιγράφηκε.',
     highlight:'🖍 Μαρκαδόρος',pen:'✏️ Πένα',text:'🔤 Πλαίσιο κειμένου',erase:'🧽 Γόμα',undo:'↶ Αναίρεση',color:'Χρώμα',drawTitle:'Ιδιωτικά: μένουν σε αυτόν τον υπολογιστή· το ίδιο το PDF δεν αλλάζει',
     textPh:'Κείμενο… (Enter το κρατά, Shift+Enter νέα γραμμή, Esc ακύρωση)',saveFailed:'Το σχέδιο δεν αποθηκεύτηκε.',
-    solution:'✍️ Νέα λύση δίπλα',solutionTitle:'Λύση Markdown αυτού του μαθήματος με αυτό το PDF ως εκφώνηση, ανοιχτή δίπλα του',solutionFailed:'Η λύση δεν δημιουργήθηκε.'}};
+    solution:'✍️ Νέα λύση δίπλα',solutionTitle:'Λύση Markdown αυτού του μαθήματος με αυτό το PDF ως εκφώνηση, ανοιχτή δίπλα του',solutionFailed:'Η λύση δεν δημιουργήθηκε.',
+    ocr:'∑ Εικόνα → LaTeX',ocrTitle:'Σύρε ένα πλαίσιο γύρω από έναν τύπο: ένα τοπικό μοντέλο τον διαβάζει ως LaTeX, για να τον ελέγξεις (τίποτα δεν φεύγει από τον υπολογιστή)',ocrPick:'Σύρε ένα πλαίσιο γύρω από τον τύπο στη σελίδα.',ocrReading:'Ανάγνωση του τύπου…',
+    ocrReview:'LaTeX για έλεγχο (το μοντέλο μπορεί να κάνει λάθη):',ocrCopy:'📋 Αντιγραφή',ocrInsert:'✍️ Στη λύση',ocrInserted:'Μπήκε στην ανοιχτή λύση.',ocrNoEditor:'Δεν υπάρχει ανοιχτή λύση: αντέγραψέ το.',ocrCopied:'Αντιγράφηκε.',
+    ocrInstall:'Εγκατάσταση εικόνας → LaTeX ({mb} MB: runtime και μοντέλο, κάθε αρχείο ελεγμένο)',ocrNotYet:'Το μοντέλο εικόνας → LaTeX δεν είναι ακόμη διαθέσιμο σε αυτή την έκδοση (τα αρχεία του δεν έχουν ακόμη pins).',
+    ocrInstalling:'Εγκατάσταση… {p}%',ocrFailed:'Η εγκατάσταση δεν ολοκληρώθηκε ({e}). Πάτα ξανά το κουμπί.',ocrError:'Ο τύπος δεν διαβάστηκε.',ocrBusy:'Διαβάζεται άλλος τύπος· δοκίμασε σε λίγο.'}};
 const ptWord=(k,v={})=>String(ptWords[lang]?.[k]??ptWords.en[k]).replace(/\{(\w+)\}/g,(_,n)=>v[n]??'');
 const PT_COLORS={yellow:'#ffd60a',green:'#38b000',pink:'#ff5fa2',blue:'#2f80ed',red:'#d62828',black:'#1d1d1f'};
 const PT_WIDTH={highlight:180,pen:25,text:180};  // 1/10000 of the page's width
@@ -111,7 +119,7 @@ function ptMount(panel,t,ctx){
     const bar=el('div','','pt-bar');bar.setAttribute('role','toolbar');
     const tool=(k,title,fn)=>{const b=button(ptWord(k),fn);b.dataset.pt=k;if(title)b.title=ptWord(title);return b;};
     const findButton=tool('find','findTitle',()=>openFind());
-    const modes=['select','highlight','pen','text','erase'].map(m=>{const b=tool(m,m==='select'?'selectTitle':'drawTitle',()=>setMode(m));b.dataset.ptMode=m;return b;});
+    const modes=['select','highlight','pen','text','erase','ocr'].map(m=>{const b=tool(m,m==='select'?'selectTitle':m==='ocr'?'ocrTitle':'drawTitle',()=>setMode(m));b.dataset.ptMode=m;return b;});
     const color=node('select');color.className='pt-color';color.setAttribute('aria-label',ptWord('color'));color.dataset.pt='color';
     for(const c of Object.keys(PT_COLORS)){const o=node('option','●');o.value=c;o.style.color=PT_COLORS[c];color.append(o);}
     color.onchange=()=>{state.color=color.value;color.style.color=PT_COLORS[color.value];};color.style.color=PT_COLORS.yellow;
@@ -122,6 +130,7 @@ function ptMount(panel,t,ctx){
     solution.hidden=!canSolve;
     const drawing=!!key&&!(typeof nativeChild!=='undefined'&&nativeChild);
     for(const b of modes.slice(1))b.hidden=!drawing;color.hidden=undo.hidden=!drawing;
+    modes.at(-1).hidden=typeof nativeChild!=='undefined'&&!!nativeChild;  // USER D240: image → LaTeX (a local model)
     bar.append(findButton,...modes,color,undo,copy,solution);
     // Find row
     const find=el('div','','pt-find');find.hidden=true;
@@ -151,6 +160,8 @@ function ptMount(panel,t,ctx){
     const loose=e=>{if((e.ctrlKey||e.metaKey)&&!e.altKey&&(e.key==='f'||e.key==='F')&&(!e.target||e.target===doc().body||e.target===doc().documentElement)&&typeof dockFocus!=='undefined'&&dockFocus===t.id&&panel.isConnected){e.preventDefault();openFind();}};
     doc().addEventListener?.('keydown',loose);
     const say=(text)=>{ctx.status.textContent=text;};
+    const ocr=el('div','','pt-ocr');ocr.hidden=true;ocr.dataset.pt='ocrPanel';ocr.setAttribute('role','region');
+    let ocrReady=false,ocrBusy=false,ocrSize=384;
     setMode('select');
     // A view drawn while hidden (an inactive tab, a restored layout) has no size: when the page
     // image gets one, or another, draw the text layer and the drawings again.
@@ -166,6 +177,7 @@ function ptMount(panel,t,ctx){
     function setMode(m){
         state.mode=m;for(const b of modes)b.setAttribute('aria-pressed',String(b.dataset.ptMode===m));
         ctx.stage.dataset.ptMode=m;closeEditor(true);
+        if(m==='ocr')ocrOpen();else if(ocr.isConnected&&!ocrBusy)ocr.hidden=true;
     }
     // -- page text
     async function pageText(p){
@@ -273,7 +285,9 @@ function ptMount(panel,t,ctx){
     }
     const point=(e)=>{const b=ctx.image.getBoundingClientRect();const c=v=>Math.max(0,Math.min(10000,Math.round(v*10000)));return [c((e.clientX-b.left)/b.width),c((e.clientY-b.top)/b.height)];};
     let live=null;
+    let box=null;
     svg.addEventListener('pointerdown',e=>{
+        if(state.mode==='ocr'&&e.button===0&&ocrReady){e.preventDefault();svg.setPointerCapture?.(e.pointerId);const p=point(e);box={a:p,b:p,el:el('div','','pt-rect')};ctx.stage.append(box.el);drawBox();return;}
         if(store&&state.mode==='erase'&&e.button===0){e.preventDefault();const s=size(),hit=s&&ptNearest(pageItems(),point(e),s);if(hit)erase(hit);return;}
         if(!store||!['highlight','pen','text'].includes(state.mode)||e.button!==0)return;
         e.preventDefault();
@@ -286,11 +300,13 @@ function ptMount(panel,t,ctx){
         live.path.setAttribute('d',ptPath(live.points));svg.append(live.path);
     });
     svg.addEventListener('pointermove',e=>{
+        if(box){box.b=point(e);drawBox();return;}
         if(!live)return;const [x,y]=point(e),n=live.points.length;
         if(Math.hypot(x-live.points[n-2],y-live.points[n-1])<12||n>=2*PT_MAX_POINTS)return;
         live.points.push(x,y);live.path.setAttribute('d',ptPath(live.points));
     });
     const finish=()=>{
+        if(box){const b=box;box=null;b.el.remove();ocrRead(b.a,b.b);return;}
         if(!live)return;const l=live;live=null;
         const points=l.points.length===2?[...l.points,Math.min(10000,l.points[0]+1),l.points[1]]:l.points;
         add({id:ptId(),page:t.page,kind:l.kind,color:state.color,width:PT_WIDTH[l.kind],points,text:'',created:Math.floor(Date.now()/1000)});
@@ -309,6 +325,60 @@ function ptMount(panel,t,ctx){
         if(!editor)return;const e=editor;editor=null;
         const text=e.area.value.replace(/\r/g,'').slice(0,2000);e.area.remove();
         if(!cancel&&text.trim())add({id:ptId(),page:t.page,kind:'text',color:e.color,width:PT_WIDTH.text,points:e.at,text,created:Math.floor(Date.now()/1000)});
+    }
+    // -- image → LaTeX (USER D240; desmou/ocr_model.py): a box on the page, read by a local model
+    function drawBox(){const l=Math.min(box.a[0],box.b[0]),t=Math.min(box.a[1],box.b[1]);Object.assign(box.el.style,{left:l/100+'%',top:t/100+'%',width:Math.abs(box.b[0]-box.a[0])/100+'%',height:Math.abs(box.b[1]-box.a[1])/100+'%'});}
+    function ocrShow(...items){if(!ocr.isConnected)(find.isConnected?find:bar).after(ocr);ocr.hidden=false;ocr.replaceChildren(...items);}
+    async function ocrOpen(){
+        ocrReady=false;ocrShow(el('p',ptWord('ocrReading'),'pt-info'));
+        let st;try{st=await api('/api/ocr-model');}catch{ocrShow(el('p',ptWord('ocrError'),'pt-info'));return;}
+        if(state.disposed||state.mode!=='ocr')return;
+        ocrSize=st.size||384;
+        if(st.installed&&!st.runtime_missing?.length){ocrReady=true;ocrShow(el('p',ptWord('ocrPick'),'pt-info'));return;}
+        if(!st.pinned){ocrShow(el('p',ptWord('ocrNotYet'),'pt-info'));return;}
+        const go=button(ptWord('ocrInstall',{mb:Math.round((st.bytes||0)/1e6)+(st.runtime_missing?.length?110:0)}),()=>ocrInstall());go.dataset.pt='ocrInstall';
+        ocrShow(go,el('p',st.licence||'','pt-info'));
+    }
+    async function ocrInstall(){
+        try{await api('/api/ocr-model/install',{});}catch(e){if(e?.status!==409){ocrShow(el('p',ptWord('ocrFailed',{e:e?.status||'?'}),'pt-info'));return;}}
+        for(;;){
+            let st;try{st=await api('/api/ocr-model');}catch{break;}
+            const job=st.job;if(state.disposed)return;
+            if(!job||job.state!=='running'){if(job?.state==='succeeded'||st.installed)return ocrOpen();ocrShow(el('p',ptWord('ocrFailed',{e:job?.error||job?.state||'?'}),'pt-info'));return;}
+            ocrShow(el('p',ptWord('ocrInstalling',{p:job.progress||0}),'pt-info'));
+            await new Promise(r=>setTimeout(r,500));
+        }
+    }
+    // The box's pixels from the shown raster, resized to the model's input (as tools/ocr_model_eval.py does).
+    function ocrPixels(a,b){
+        const img=ctx.image,W=img.naturalWidth,H=img.naturalHeight,S=ocrSize;
+        const x0=Math.min(a[0],b[0])/10000*W,y0=Math.min(a[1],b[1])/10000*H,w=Math.abs(b[0]-a[0])/10000*W,h=Math.abs(b[1]-a[1])/10000*H;
+        if(w<4||h<4)return null;
+        const canvas=doc().createElement('canvas');canvas.width=canvas.height=S;const c=canvas.getContext('2d');
+        c.fillStyle='#fff';c.fillRect(0,0,S,S);c.imageSmoothingEnabled=true;c.drawImage(img,x0,y0,w,h,0,0,S,S);
+        const rgba=c.getImageData(0,0,S,S).data,rgb=new Uint8Array(S*S*3);
+        for(let i=0,j=0;i<rgba.length;i+=4,j+=3){rgb[j]=rgba[i];rgb[j+1]=rgba[i+1];rgb[j+2]=rgba[i+2];}
+        let bin='';for(let i=0;i<rgb.length;i+=32768)bin+=String.fromCharCode(...rgb.subarray(i,i+32768));
+        return btoa(bin);
+    }
+    async function ocrRead(a,b){
+        const pixels=ocrPixels(a,b);if(!pixels||ocrBusy)return;
+        ocrBusy=true;ocrShow(el('p',ptWord('ocrReading'),'pt-info'));
+        try{
+            const r=await api('/api/ocr-model/recognize',{pixels,width:ocrSize,height:ocrSize});if(state.disposed)return;
+            const area=node('textarea');area.className='pt-latex';area.value=r.latex||'';area.dataset.pt='latex';area.rows=3;
+            const copyIt=button(ptWord('ocrCopy'),async()=>{try{await navigator.clipboard.writeText(area.value);say(ptWord('ocrCopied'));}catch{say(ptWord('copyFailed'));}});copyIt.dataset.pt='ocrCopy';
+            const insert=button(ptWord('ocrInsert'),()=>ocrInsert(area.value));insert.dataset.pt='ocrInsert';
+            ocrShow(el('p',ptWord('ocrReview'),'pt-info'),area,copyIt,insert);
+        }catch(e){ocrShow(el('p',ptWord(e?.status===429?'ocrBusy':'ocrError'),'pt-info'));}
+        finally{ocrBusy=false;}
+    }
+    // Into the open solution, at its caret: $$…$$ in Markdown, \[…\] in LaTeX (docs.js; one undo step).
+    function ocrInsert(latex){
+        const tab=typeof dockTabs==='function'?dockTabs().filter(x=>x.kind==='editor').at(-1):null;
+        const st=tab&&typeof docsEditors!=='undefined'?docsEditors.get(tab.ref):null;
+        if(!st?.ui?.ta||typeof docsInsert!=='function'){say(ptWord('ocrNoEditor'));return;}
+        docsInsert(st,st.meta?.format==='latex'?'\\[\n'+latex+'\n\\]\n':'$$\n'+latex+'\n$$\n');say(ptWord('ocrInserted'));
     }
     // -- a new solution beside this PDF (docs.js)
     async function newSolution(){

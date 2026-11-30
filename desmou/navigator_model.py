@@ -93,7 +93,10 @@ def download_bytes(spec):
 
 
 def runtime_missing(find=importlib.util.find_spec):
-    """The Python packages of the runtime that are not installed (imports nothing)."""
+    """The Python packages of the runtime that are not installed (imports nothing). USER D240:
+    a runtime installed in DesMou's own folder (desmou.model_runtime) is put on the path first."""
+    from desmou import model_runtime
+    model_runtime.activate()
     return [name for name in RUNTIME if find(name) is None]
 
 
@@ -147,7 +150,7 @@ def install(model, root=None, get=fetch, checkpoint=lambda progress=None: None, 
             done[name] = (temps[-1], digest, size)
         for name, (temp, _, _) in done.items():
             temp.replace(target / name)
-        manifest = {'model': model, 'repo': spec['repo'], 'revision': spec['revision'], 'licence': LICENCE,
+        manifest = {'model': model, 'repo': spec['repo'], 'revision': spec['revision'], 'licence': spec.get('licence', LICENCE),
                     'files': {name: {'sha256': digest, 'size': size} for name, (_, digest, size) in done.items()}}
         (target / 'MANIFEST.json').write_text(json.dumps(manifest, sort_keys=True), encoding='utf-8')
         checkpoint(100)

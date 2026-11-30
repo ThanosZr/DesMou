@@ -16,4 +16,11 @@ def state(server):
     assets = server.doc_assets.status()
     return {'packaged': packaged(), 'pdf': renderer_missing(), 'tex': list(tex['engines']),
             'katex': bool(assets['katex']['installed']), 'thesis': bool(assets['thesis']['installed']),
-            'relay': relay_url() is not None, 'navigator_model': server.navigator_models.selected()}  # D222: 'rules' or the chosen model
+            'relay': relay_url() is not None, 'navigator_model': server.navigator_models.selected(),  # D222: 'rules' or the chosen model
+            'ocr': ocr_state(server)}  # USER D240: image → LaTeX
+
+
+def ocr_state(server):
+    """'ready', 'setup' (pinned, not installed) or 'unpinned'; reads metadata and files only."""
+    state = server.ocr_models.state()
+    return 'ready' if state['installed'] and not state['runtime_missing'] else 'setup' if state['pinned'] else 'unpinned'

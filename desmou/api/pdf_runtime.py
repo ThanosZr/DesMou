@@ -62,9 +62,10 @@ def pins(platform=None):
     return PINS.get(sys.platform if platform is None else platform, {})
 
 
-def installed(path, platform=None):
-    """Exactly the pinned versions in `path` (a folder pip installed with --target)."""
-    want = pins(platform)
+def installed(path, platform=None, want=None):
+    """Exactly the pinned versions in `path` (a folder pip installed with --target); `want`
+    (name -> version) for another set than the PDF renderer's (desmou/model_runtime.py)."""
+    want = want or pins(platform)
     if not want or not Path(path).is_dir():
         return False
     found = {}
@@ -143,11 +144,11 @@ def pip_env(environ=None):
 
 
 def install(checkpoint=lambda progress=None: None, base=None, run=subprocess.Popen, python=None,
-            requirements=None, platform=None, poll=0.2):
+            requirements=None, platform=None, poll=0.2, want=None):
     """Install the pinned packages into DesMou's folder; returns the folder's tag, or raises
     `RuntimeError(category)` (pip, hash, wheel, network, space, permission, pip_failed, versions)
     after removing everything it wrote. `checkpoint` raises InterruptedError on cancel/timeout."""
-    if not pins(platform):
+    if not (want or pins(platform)):
         raise RuntimeError('platform')
     final = folder(base)
     final.parent.mkdir(parents=True, exist_ok=True)
@@ -171,7 +172,7 @@ def install(checkpoint=lambda progress=None: None, base=None, run=subprocess.Pop
                 log.seek(max(0, log.seek(0, os.SEEK_END) - MAX_LOG))
                 raise RuntimeError(classify(log.read(MAX_LOG).decode('utf-8', 'replace')))
         checkpoint(90)
-        if not installed(target, platform):
+        if not installed(target, platform, want):
             raise RuntimeError('versions')
         old = final.with_name(final.name + '.old')
         shutil.rmtree(old, ignore_errors=True)

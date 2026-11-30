@@ -97,6 +97,14 @@ const FEATURES = [
     tour: [FS('#docs', null, 'Documents · Editor: your solutions and LaTeX projects.', 'Έγγραφα · Editor: οι λύσεις και τα έργα LaTeX σου.'),
       FS('[data-docs-new="markdown"]', 'docs', '“New solution · Markdown”: text with $…$ formulas and a live preview.', '«Νέα λύση · Markdown»: κείμενο με τύπους $…$ και ζωντανή προεπισκόπηση.'),
       FS('[data-docs-new="latex"]', 'docs', '“New solution · LaTeX”: a .tex project with DesMou’s preamble.', '«Νέα λύση · LaTeX»: έργο .tex με το preamble του DesMou.')] },
+  // USER D179 (b), D240: image → LaTeX with an optional local model (Pix2Text-MFR, MIT), installed on a click.
+  { id: 'ocr', section: 'docs', icon: '📷', title: { en: 'Image → LaTeX', el: 'Εικόνα → LaTeX' },
+    text: { en: 'Drag a box around a formula in a PDF view: a local model reads it as LaTeX for you to check, then copy it or put it into the open solution. Nothing leaves this computer.', el: 'Σύρε ένα πλαίσιο γύρω από έναν τύπο σε μια προβολή PDF: ένα τοπικό μοντέλο τον διαβάζει ως LaTeX για να τον ελέγξεις, και μετά τον αντιγράφεις ή τον βάζεις στην ανοιχτή λύση. Τίποτα δεν φεύγει από τον υπολογιστή.' },
+    open: { view: 'help', section: 'pdf' }, need: 'ocr', cues: ['ocr', ['εικον', 'latex'], ['φωτογραφ', 'latex'], ['image', 'latex'], ['εικον', 'τυπ'], ['photo', 'formula']],
+    keys: ['ocr', 'εικονα σε latex', 'image to latex', ['εικον', 'latex'], ['image', 'latex']],
+    ask: { en: 'how do I turn an image into LaTeX?', el: 'πώς κάνω μια εικόνα latex;' }, next: ['equation', 'pdftools'],
+    tour: [FS('[data-viewer-open]', null, 'Open a PDF with “Preview”.', 'Άνοιξε ένα PDF με την «Προβολή».'),
+      FS('[data-pt-mode="ocr"]', null, '∑ Image → LaTeX, then drag a box around the formula.', '∑ Εικόνα → LaTeX, και σύρε ένα πλαίσιο γύρω από τον τύπο.')] },
   { id: 'md2tex', section: 'docs', icon: '⇢', title: { en: 'Markdown → LaTeX (.tex)', el: 'Markdown → LaTeX (.tex)' },
     text: { en: 'A Markdown solution becomes a new LaTeX document (.tex) with the editor’s “⇢ LaTeX”; the Markdown stays as it is.', el: 'Μια λύση Markdown γίνεται νέο έγγραφο LaTeX (.tex) με το «⇢ LaTeX» του editor· το Markdown μένει ως έχει.' },
     open: { view: 'docs' }, cues: ['markdown σε latex', 'markdown σε tex', 'απο markdown', 'markdown to latex', 'μετατροπ', 'μετατρεπ', 'μετατρεψ', 'convert', 'tex', 'markdown', 'latex'],
@@ -234,6 +242,7 @@ const FEAT_WORDS = {
     pdfSeccomp: 'On Linux the PDF worker needs libseccomp.', pdfPlatform: 'There is no PDF renderer for this system.',
     imagesOnly: 'Images: yes. PDFs: when the PDF renderer is installed.', katexMissing: 'The formulas show as TeX until you install the formula preview (Documents → Offline files).',
     texFound: 'TeX on this computer: {n}.', texMissing: 'Markdown → PDF works; LaTeX needs TeX Live or MiKTeX on this computer.', texMissingSync: 'Markdown: yes. LaTeX: after TeX Live or MiKTeX is installed.',
+    ocrReady: 'Installed on this computer.', ocrSetup: 'Installed with one button in a PDF view (∑ Image → LaTeX).', ocrUnpinned: 'Not available in this version yet: its model files are not pinned yet.',
     thesisReady: 'The template is installed.', thesisMissing: 'The template is installed once from Documents → Offline files.',
     catalogue: '{n} courses in the local cache.', catalogueEmpty: 'Press “Refresh public sources” once (then it works offline).',
     forumReady: 'Address: {n}', forumMissing: 'Set the Forum address in Settings → Forum.',
@@ -252,6 +261,7 @@ const FEAT_WORDS = {
     pdfSeccomp: 'Στο Linux ο worker PDF θέλει τη libseccomp.', pdfPlatform: 'Δεν υπάρχει renderer PDF για αυτό το σύστημα.',
     imagesOnly: 'Εικόνες: ναι. PDF: όταν εγκατασταθεί ο renderer PDF.', katexMissing: 'Οι τύποι φαίνονται ως TeX μέχρι να εγκαταστήσεις την προεπισκόπηση τύπων (Έγγραφα → Offline αρχεία).',
     texFound: 'TeX σε αυτόν τον υπολογιστή: {n}.', texMissing: 'Markdown → PDF λειτουργεί· για LaTeX χρειάζεται TeX Live ή MiKTeX στον υπολογιστή.', texMissingSync: 'Markdown: ναι. LaTeX: όταν εγκατασταθεί TeX Live ή MiKTeX.',
+    ocrReady: 'Εγκατεστημένο σε αυτόν τον υπολογιστή.', ocrSetup: 'Εγκαθίσταται με ένα κουμπί σε μια προβολή PDF (∑ Εικόνα → LaTeX).', ocrUnpinned: 'Δεν είναι ακόμη διαθέσιμο σε αυτή την έκδοση: τα αρχεία του μοντέλου δεν έχουν ακόμη pins.',
     thesisReady: 'Το πρότυπο είναι εγκατεστημένο.', thesisMissing: 'Το πρότυπο εγκαθίσταται μία φορά από Έγγραφα → Offline αρχεία.',
     catalogue: '{n} μαθήματα στην τοπική cache.', catalogueEmpty: 'Πάτα μία φορά «Ενημέρωση δημόσιων πηγών» (μετά δουλεύει offline).',
     forumReady: 'Διεύθυνση: {n}', forumMissing: 'Όρισε τη διεύθυνση του Forum στις Ρυθμίσεις → Forum.',
@@ -302,6 +312,7 @@ function featureStatus(f, s = featState) {
   }
   if (need === 'pdf-or-image') return s.pdf ? settled('partial', featw('imagesOnly')) : settled('ready');
   if (need === 'katex') return s.katex ? settled('ready') : settled('partial', featw('katexMissing'));
+  if (need === 'ocr') return s.ocr === 'ready' ? settled('ready', featw('ocrReady')) : s.ocr === 'setup' ? settled('setup', featw('ocrSetup')) : settled('absent', featw('ocrUnpinned'));  // USER D240
   if (need === 'tex-latex') {
     if ((s.tex || []).length) return settled('ready', featw('texFound', s.tex.join(', ')));
     return settled('partial', featw(f.id === 'synctex' ? 'texMissingSync' : 'texMissing'));

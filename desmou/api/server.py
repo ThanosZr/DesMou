@@ -37,6 +37,8 @@ from desmou.api import documents as documents_http
 from desmou.api import organize as organize_http
 from desmou.api import annotations as annotations_http
 from desmou.api import ink as ink_http
+from desmou.api import ocr_http
+from desmou.ocr_model import OcrModels
 from desmou.api import chat as chat_http
 from desmou.api import workflow as workflow_http
 from desmou.api import search as search_http
@@ -154,7 +156,8 @@ class Server(ThreadingHTTPServer):
         # the pseudonym's key and the view preferences private; opened on first use, no network.
         self.chat_slot = threading.BoundedSemaphore(1)
         self.chat = chat_http.ChatAPI(workspace_root)
-        self.navigator_models = NavigatorModels(workspace_root)  # USER D222: optional, nothing loaded until asked
+        self.navigator_models = NavigatorModels(workspace_root)
+        self.ocr_models = OcrModels(workspace_root)  # USER D240: image → LaTeX, nothing loaded until asked  # USER D222: optional, nothing loaded until asked
         self.chat.lan_resume()  # D202: only if the person left the local-network connection on
         # T007 slice 2 (D105/D106): the local search index, in memory, built on first use.
         self.search_slot = threading.BoundedSemaphore(1)
@@ -402,6 +405,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200, {'version': __version__, 'offline': True})
         if navigator_model_http.handle(self, 'GET'):
             return
+        if ocr_http.handle(self, 'GET'):
+            return
         if self.path == '/api/features':  # USER D216: what works on this computer, for "What DesMou does"
             if getattr(self, 'window_context', None) is not None:
                 return self.deny()
@@ -550,6 +555,8 @@ class Handler(BaseHTTPRequestHandler):
         if organize_http.handle(self, 'POST'):
             return
         if ink_http.handle(self, 'POST'):
+            return
+        if ocr_http.handle(self, 'POST'):
             return
         if annotations_http.handle(self, 'POST'):
             return

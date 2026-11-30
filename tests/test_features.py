@@ -119,7 +119,8 @@ class StateRouteTest(unittest.TestCase):
     def test_the_state_of_this_computer(self):
         status, state = self.get('/api/features')
         self.assertEqual(status, 200)
-        self.assertEqual(set(state), {'packaged', 'pdf', 'tex', 'katex', 'thesis', 'relay', 'navigator_model'})
+        self.assertEqual(set(state), {'packaged', 'pdf', 'tex', 'katex', 'thesis', 'relay', 'navigator_model', 'ocr'})
+        self.assertIn(state['ocr'], ('ready', 'setup', 'unpinned'))  # USER D240
         self.assertEqual(state['navigator_model'], 'rules')  # D222: the default
         self.assertIs(state['packaged'], False)
         self.assertEqual(state['tex'], ['xelatex'])

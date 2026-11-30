@@ -1,0 +1,55 @@
+name: DesMou image to LaTeX model
+# USER D240 (30/11/2026): image -> LaTeX with an optional local model (desmou/ocr_model.py,
+# Pix2Text-MFR in ONNX, MIT). Measured here because huggingface.co is reachable from GitHub's
+# runners: the pins (the repository's commit, each file's size and SHA-256 from the Hub's own
+# metadata), then DesMou's own installer checks every byte against them, DesMou's engine runs the model
+# on the CPU and reads the synthetic formulas of fixtures/ocr_formulas.json (written before any
+# measurement). Nothing here is a release: no model file is committed or distributed by DesMou.
+on:
+  push:
+    branches: ['lab-desmou-*']
+    paths:
+      - 'desmou/ocr_model.py'
+      - 'desmou/api/ocr_http.py'
+      - 'desmou/model_runtime.py'
+      - 'tools/ocr_model_*.py'
+      - 'fixtures/ocr_formulas.json'
+      - 'tests/test_ocr_model.py'
+      - '.github/workflows/ocr-model.yml'
+  workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  measure:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Privacy gate
+        run: python tools/privacy_check.py --tracked
+      - name: Install the runtime and the measuring tools (CI only)
+        run: python -m pip install "onnxruntime==1.22.1" "tokenizers==0.23.3" "numpy==2.5.5" "Pillow==12.3.0" "matplotlib>=3.9,<4"
+      - name: Unit tests of image to LaTeX
+        run: python -m unittest tests.test_ocr_model -v
+      - name: Pins from Hugging Face's own metadata
+        run: python -m tools.ocr_model_pin --out "$RUNNER_TEMP/ocr-pins.json"
+      - name: DesMou's installer and engine on the synthetic formulas
+        run: python -m tools.ocr_model_eval --root "$RUNNER_TEMP/desmou-ocr" --pins "$RUNNER_TEMP/ocr-pins.json" --out "$RUNNER_TEMP/ocr-eval.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ocr-model-measurement
+          path: |
+            ${{ runner.temp }}/ocr-pins.json
+            ${{ runner.temp }}/ocr-eval.json
+          retention-days: 14

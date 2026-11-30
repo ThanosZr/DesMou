@@ -36,6 +36,10 @@ jobs:
       # Windows/macOS, then a page from the sandboxed worker); before anything else is installed.
       - name: The PDF viewer's install button in a Python without the renderer
         run: python -m tools.pdf_runtime_e2e
+      # USER D240: the models' runtime (onnxruntime, tokenizers, numpy) installed from inside DesMou,
+      # REAL, in a fresh virtual environment (pip with the pinned hashes into desmou/model-runtime).
+      - name: The models' runtime installed from inside DesMou
+        run: python -m tools.model_runtime_e2e
       - name: Install candidate runtime
         run: |
           python -m pip install --only-binary=:all: wasmtime==51.0.0

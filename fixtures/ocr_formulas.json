@@ -1,0 +1,15 @@
+{"note": "USER D240/D243: synthetic formulas for image -> LaTeX, written before any model was measured; rendered by matplotlib's mathtext on GitHub's runners (tools/ocr_model_eval.py); no upstream bytes.",
+ "formulas": [
+  {"id": "pythagoras", "latex": "x^2+y^2=z^2"},
+  {"id": "fraction", "latex": "\\frac{a+b}{c}"},
+  {"id": "integral", "latex": "\\int_0^1 f(x)\\,dx"},
+  {"id": "sum", "latex": "\\sum_{n=1}^{N} a_n"},
+  {"id": "root", "latex": "\\sqrt{x^2+1}"},
+  {"id": "euler", "latex": "e^{i\\pi}+1=0"},
+  {"id": "greek", "latex": "\\alpha\\beta+\\gamma"},
+  {"id": "ohm", "latex": "V=IR"},
+  {"id": "limit", "latex": "\\lim_{x\\to 0}\\frac{\\sin x}{x}=1"},
+  {"id": "transfer", "latex": "H(s)=\\frac{1}{s^2+2s+1}"},
+  {"id": "kirchhoff", "latex": "\\sum_{k} I_k=0"},
+  {"id": "impedance", "latex": "Z=R+j\\omega L"}
+ ]}

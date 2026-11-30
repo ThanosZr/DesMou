@@ -13,6 +13,8 @@ No page errors, no foreign requests.
 """
 import io
 import json
+import os
+import re
 from pathlib import Path
 import tempfile
 from urllib.parse import urlsplit
@@ -128,7 +130,7 @@ def run(browser, server, root, headed=False):
         expect(viewer.locator('.pt-find')).to_be_hidden()
         # Select with the mouse and copy; "Copy page".
         line = viewer.locator('.pt-text span', has_text='Sum of currents')
-        line.scroll_into_view_if_needed()
+        line.evaluate("e => e.scrollIntoView({block: 'center'})")  # not near an edge: a drag there scrolls the view
         box = stable(line)
         page.mouse.move(box['x'] + 2, box['y'] + box['height'] / 2)
         page.mouse.down()
@@ -223,6 +225,23 @@ def run(browser, server, root, headed=False):
         require(sides[0] != sides[1] and sides[0] in ('left', 'right'), 'editor beside the PDF: %r' % sides)
         wait_js(page, "id => (docsList?.documents || []).some(d => d.id === id && d.statement && String(d.statement.path).endsWith('notes.pdf') && d.format === 'markdown' && d.course_id)", sides[2])
         out['solution_beside'] = sides[:2]
+        # Image → LaTeX (USER D240) with the MOCK model: a box around the formula, the LaTeX to check,
+        # into the open solution at its caret.
+        viewer = page.locator('.panel', has=page.locator('h2', has_text='notes.pdf')).last
+        viewer.locator('.pt-bar [data-pt-mode=ocr]').click()
+        expect(viewer.locator('[data-pt=ocrPanel]')).to_contain_text('Σύρε ένα πλαίσιο γύρω από τον τύπο')
+        image = stable(viewer.locator('.ann-stage img'))
+        page.mouse.move(*at(image, 0.08, 0.10))
+        page.mouse.down()
+        page.mouse.move(*at(image, 0.6, 0.16), steps=6)
+        page.mouse.up()
+        latex = viewer.locator('[data-pt=latex]')
+        expect(latex).to_have_value(re.compile(r'^\\frac\{a\}\{b\} \+ [0-9]$'))
+        viewer.locator('[data-pt=ocrInsert]').click()
+        expect(viewer.locator('.pdf-status')).to_have_text('Μπήκε στην ανοιχτή λύση.')
+        source = page.locator('.docs-editor-panel .docs-source').last.input_value()
+        require('$$\n\\frac{a}{b} + ' in source, 'formula in the solution: %r' % source[-120:])
+        out['ocr'] = 'MOCK model: box, LaTeX, into the solution'
         # The renderer missing (simulated on the server); install with pip replaced; Chromium's viewer.
         from desmou.api import pdf_http, pdf_runtime, server as server_module
         state = {'installed': False}
@@ -285,6 +304,7 @@ def main(argv=None):
     parser.add_argument('--chrome', help='a real Chrome, headed (e.g. under xvfb-run), to see its PDF viewer')
     args = parser.parse_args(argv)
     from tools.synthetic_cache import offline_public_sources, seed
+    os.environ['DESMOU_OCR_FAKE_MODEL'] = '1'  # USER D240: the MOCK image → LaTeX model (no weights)
     with tempfile.TemporaryDirectory(prefix='desmou-pdftools-e2e-') as root, sync_playwright() as playwright, offline_public_sources():
         seed(root)
         seed_text(root)

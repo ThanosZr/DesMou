@@ -1,5 +1,5 @@
-"""Write requirements-pdf.txt: the `pdf` extra of pyproject.toml, pinned with the SHA-256 of
-every wheel PyPI serves for the platforms of its marker (USER D230, D231).
+"""Write requirements-pdf.txt (the `pdf` extra of pyproject.toml, USER D230, D231) and
+requirements-models.txt (the models' runtime, USER D240), every wheel pinned by its SHA-256.
 
 Developer tool, needs the network (pypi.org); DesMou never runs it. Wheels only (no sdist), so
 installing builds and runs nothing; the files are listed as PyPI reports them. Run:
@@ -17,6 +17,23 @@ from urllib.request import urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'requirements-pdf.txt'
+# USER D240: the runtime of the optional local models (desmou/model_runtime.py), on every platform;
+# numpy 2.5 needs Python 3.12, so 3.11 gets 2.4.6. Installed with --no-deps: the packages' own
+# dependencies are not needed to run a model.
+MODELS_OUT = ROOT / 'requirements-models.txt'
+MODELS = [('onnxruntime', '1.22.1', None), ('tokenizers', '0.23.3', None),
+          ('numpy', '2.4.6', 'python_version < "3.12"'), ('numpy', '2.5.5', 'python_version >= "3.12"')]
+MODELS_HEADER = '''# The runtime of DesMou's optional local models (USER D240): the Navigator's models (D222) and
+# image -> LaTeX (D243). Every wheel PyPI serves for Windows, macOS and Linux is pinned by its
+# SHA-256 (python -m tools.pdf_runtime_pin). Wheels only; installed with --no-deps (the packages'
+# own dependencies are not needed to run a model).
+#
+# The install button of image -> LaTeX installs these with the Python that runs DesMou, into
+# DesMou's own folder (desmou/model-runtime). By hand, with the same Python:
+#     python -m pip install --no-deps -r requirements-models.txt
+--only-binary :all:
+--require-hashes
+'''
 HEADER = '''# The PDF renderer's packages: the `pdf` extra of pyproject.toml (USER D230, D231).
 # Every wheel PyPI serves for the marker's platforms is pinned by its SHA-256
 # (python -m tools.pdf_runtime_pin). Wheels only: installing builds and runs nothing.
@@ -50,10 +67,13 @@ def wanted(filename, marker):
     tags = filename[:-4].split('-')
     python, abi, platform = tags[-3], tags[-2], tags[-1]
     if python.startswith('cp'):
-        if not python[2:].isdigit() or int(python[3:]) < 11:
+        # A stable-ABI wheel (abi3) built for an older CPython works on every later one.
+        if not python[2:].isdigit() or (abi != 'abi3' and int(python[3:]) < 11):
             return False
     elif python != 'py3':
         return False
+    if marker is None or 'sys_platform' not in marker:  # every platform
+        return any(t in platform for t in ('manylinux', 'musllinux', 'macosx')) or platform.startswith('win')
     linux = 'linux' in marker
     windows_mac = 'win32' in marker or 'darwin' in marker
     if linux and ('manylinux' in platform or 'musllinux' in platform):
@@ -61,15 +81,14 @@ def wanted(filename, marker):
     return windows_mac and (platform.startswith('win') or platform.startswith('macosx'))
 
 
-def render(pins, metadata):
-    lines = [HEADER]
+def render(pins, metadata, header=HEADER):
+    lines = [header]
     for name, version, marker in pins:
-        files = sorted((u['filename'], u['digests']['sha256']) for u in metadata[name]['urls']
+        files = sorted((u['filename'], u['digests']['sha256']) for u in metadata[(name, version)]['urls']
                        if u['packagetype'] == 'bdist_wheel' and not u.get('yanked') and wanted(u['filename'], marker))
         if not files:
             raise ValueError('no wheel for ' + name)
-        marker = marker.replace("'", '"')
-        lines.append(f'{name}=={version} ; {marker} \\\n')
+        lines.append(f'{name}=={version} ; {marker.replace(chr(39), chr(34))} \\\n' if marker else f'{name}=={version} \\\n')
         lines += [f'    --hash=sha256:{digest} \\\n' for _, digest in files[:-1]]
         lines.append(f'    --hash=sha256:{files[-1][1]}\n')
     return ''.join(lines)
@@ -87,15 +106,17 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--check', action='store_true', help='compare with requirements-pdf.txt instead of writing it')
     args = parser.parse_args(argv)
-    pins = extra()
-    text = render(pins, {name: fetch(name, version) for name, version, _ in pins})
-    if args.check:
-        same = OUT.read_text(encoding='utf-8') == text
-        print('requirements-pdf.txt ' + ('matches PyPI' if same else 'DIFFERS from PyPI'))
-        return 0 if same else 1
-    OUT.write_text(text, encoding='utf-8', newline='\n')
-    print(f'wrote {OUT.name}: ' + ', '.join(f'{n}=={v}' for n, v, _ in pins))
-    return 0
+    status = 0
+    for out, pins, header in ((OUT, extra(), HEADER), (MODELS_OUT, MODELS, MODELS_HEADER)):
+        text = render(pins, {(name, version): fetch(name, version) for name, version, _ in pins}, header)
+        if args.check:
+            same = out.read_text(encoding='utf-8') == text
+            print(out.name + (' matches PyPI' if same else ' DIFFERS from PyPI'))
+            status |= 0 if same else 1
+            continue
+        out.write_text(text, encoding='utf-8', newline='\n')
+        print(f'wrote {out.name}: ' + ', '.join(f'{n}=={v}' for n, v, _ in pins))
+    return status
 
 
 if __name__ == '__main__':

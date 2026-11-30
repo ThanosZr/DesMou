@@ -19,14 +19,18 @@ class Element{
     focus(){this.focused=true;}select(){}setPointerCapture(){}
     getBoundingClientRect(){return {left:0,top:0,width:1000,height:1400};}
 }
-const doc={createElement:(tag)=>tag==='canvas'?{getContext:()=>null}:new Element(tag),createElementNS:(ns,tag)=>new Element(tag),createTextNode:(t)=>t,getSelection:()=>''};
+let canvas2d=null;
+const doc={createElement:(tag)=>tag==='canvas'?{getContext:()=>canvas2d}:new Element(tag),createElementNS:(ns,tag)=>new Element(tag),createTextNode:(t)=>t,getSelection:()=>''};
+const ocrSent=[];let ocrState={installed:true,runtime_missing:[],pinned:true,size:4,bytes:0};
 const calls=[];let ink={revision:null,items:[]},texts={},conflictOnce=false,clipboard=null;
 const api=async(path,body)=>{
-    calls.push([path,JSON.parse(JSON.stringify(body))]);
+    calls.push([path,body===undefined?null:JSON.parse(JSON.stringify(body))]);
     if(path==='/api/pdf-text'){
         if('page' in body)return {pages:5,page:body.page,...(texts[body.page]||{text:'',boxes:[]})};
         const out=[];for(let p=body.first;p<=Math.min(body.last,5);p++)out.push((texts[p]||{text:''}).text);return {pages:5,first:body.first,texts:out};
     }
+    if(path==='/api/ocr-model')return ocrState;
+    if(path==='/api/ocr-model/recognize'){ocrSent.push(body);return {latex:'\\frac{1}{2}',tokens:5,model:'p2t-mfr',ms:9,review:true};}
     if(path==='/api/ink/read')return {key:body.key,value:ink.items.length?{ref:{},name:'x',items:ink.items}:null,revision:ink.revision};
     if(path==='/api/ink/write'){
         if(conflictOnce){conflictOnce=false;ink={revision:'00000000-0000-4000-8000-000000000009',items:[...ink.items,{id:'aaaaaaaaaaaaaaaa',page:1,kind:'pen',color:'red',width:25,points:[1,1,2,2],text:'',created:1}]};const e=new Error('conflict');e.status=409;throw e;}
@@ -121,6 +125,21 @@ const plain=x=>JSON.parse(JSON.stringify(x));  // values of the vm realm compare
     await byKey('solution').onclick();
     const created=calls.find(c=>c[0]==='docsCreate');assert.equal(created[1],'markdown');assert.equal(created[3].course,'circuits');assert.equal(created[3].exam,'2024\nΦεβρουάριος');
     assert.deepEqual(plain(statements[0][1]),{public:{path:t.ref.path,blob:t.ref.blob}});assert.deepEqual(moved,[['v-editor','right']]);checks+=5;
+    // Image → LaTeX (USER D240): a box on the page; its pixels at the model's size (RGB, base64); the answer to check; into the open solution.
+    canvas2d={fillRect(){},drawImage(...a){this.drawn=a;},getImageData:(x,y,w,h)=>({data:new Uint8ClampedArray(w*h*4).fill(200)})};
+    image.naturalWidth=800;image.naturalHeight=1120;context.btoa=s=>Buffer.from(s,'binary').toString('base64');
+    const inserted=[];context.docsEditors=new Map([['doc-'+'1'.repeat(32),{ui:{ta:{}},meta:{format:'markdown'}}]]);context.docsInsert=(st,text)=>inserted.push(text);
+    bar.children.find(x=>x.dataset.ptMode==='ocr').onclick();await flush();
+    assert.equal(stage.dataset.ptMode,'ocr');
+    svg.fire('pointerdown',{button:0,clientX:100,clientY:140,preventDefault(){},pointerId:3});svg.fire('pointermove',{clientX:300,clientY:280});svg.fire('pointerup',{});await flush();
+    assert.equal(ocrSent.length,1);assert.equal(ocrSent[0].width,4);assert.equal(Buffer.from(ocrSent[0].pixels,'base64').length,4*4*3,'RGB at the model size');
+    assert.equal(canvas2d.drawn.slice(1).map(Math.round).join(','),'80,112,160,112,0,0,4,4','the box in the raster’s own pixels');
+    const ocrPanel=bar.afterNode&&bar.afterNode.dataset.pt==='ocrPanel'?bar.afterNode:find.afterNode;
+    const latex=ocrPanel.children.find(x=>x.dataset?.pt==='latex');assert.equal(latex.value,'\\frac{1}{2}');
+    ocrPanel.children.find(x=>x.dataset?.pt==='ocrInsert').onclick();assert.deepEqual(inserted,['$$\n\\frac{1}{2}\n$$\n']);checks+=5;
+    // Not pinned yet: it says so, and no box is read.
+    ocrState={installed:false,runtime_missing:['onnxruntime'],pinned:false,size:384};bar.children.find(x=>x.dataset.ptMode==='select').onclick();bar.children.find(x=>x.dataset.ptMode==='ocr').onclick();await flush();
+    assert.match(ocrPanel.children[0].textContent,/not available in this version yet/);svg.fire('pointerdown',{button:0,clientX:1,clientY:1,preventDefault(){}});svg.fire('pointerup',{});await flush();assert.equal(ocrSent.length,1);checks+=2;
     tools.cleanup();
     // In a separate window (native child) there is no drawing or solution; a compiled document has no solution.
     context.nativeChild=true;const p2=new Element('div');p2.ownerDocument=doc;

@@ -38,7 +38,8 @@
 .pt-stroke{fill:none;stroke-linecap:round;stroke-linejoin:round}.pt-highlight{opacity:.38;stroke-linecap:butt}
 .pt-note{position:absolute;white-space:pre-wrap;line-height:1.2;font-family:sans-serif;max-width:60%}
 .pt-editor{position:absolute;z-index:4;min-width:14rem;min-height:3.2rem;font:14px sans-serif;background:rgba(255,255,255,.95);border:1px dashed #2888c7}
-.ann-stage[data-pt-mode=highlight] .pt-ink,.ann-stage[data-pt-mode=pen] .pt-ink,.ann-stage[data-pt-mode=text] .pt-ink{pointer-events:auto;cursor:crosshair}
-.ann-stage[data-pt-mode=highlight] .pt-text span,.ann-stage[data-pt-mode=pen] .pt-text span,.ann-stage[data-pt-mode=text] .pt-text span,.ann-stage[data-pt-mode=erase] .pt-text span{pointer-events:none}
+.ann-stage[data-pt-mode=highlight] .pt-ink,.ann-stage[data-pt-mode=pen] .pt-ink,.ann-stage[data-pt-mode=text] .pt-ink,.ann-stage[data-pt-mode=ocr] .pt-ink{pointer-events:auto;cursor:crosshair}
+.ann-stage[data-pt-mode=highlight] .pt-text span,.ann-stage[data-pt-mode=pen] .pt-text span,.ann-stage[data-pt-mode=text] .pt-text span,.ann-stage[data-pt-mode=erase] .pt-text span,.ann-stage[data-pt-mode=ocr] .pt-text span{pointer-events:none}
 .ann-stage[data-pt-mode=erase] .pt-ink{pointer-events:auto;cursor:pointer}.ann-stage[data-pt-mode=erase] .pt-note{pointer-events:auto;cursor:pointer}
 .ann-stage.ann-picking .pt-text span,.ann-stage.ann-picking .pt-ink,.ann-stage.ann-picking .pt-stroke,.ann-stage.ann-picking .pt-note{pointer-events:none!important}
+.pt-rect{position:absolute;z-index:4;border:2px dashed #2888c7;background:rgba(40,136,199,.08);pointer-events:none}.pt-ocr{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0}.pt-ocr[hidden]{display:none}.pt-latex{flex:1 1 100%;font-family:monospace}
