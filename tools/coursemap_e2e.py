@@ -203,7 +203,18 @@ def run(browser, server, root, refs):
         require(len(look['nav']) == 14 and all(x['icon'] not in ('none', 'normal', '') for x in look['nav']), 'sidebar symbols %r' % look['nav'])
         require(len({x['accent'] for x in look['nav']}) == 14, 'one colour per sidebar button %r' % [x['accent'] for x in look['nav']])
         require(not any(x['over'] for x in look['nav'] + look['course']), 'no label overflows %r' % look)
-        require(page.get_by_role('button', name='Chat', exact=True).count() >= 1, 'the symbol is not part of the name')
+        # The accessible name as Chromium computes it (its accessibility tree, not the test library's own
+        # name algorithm, which differs between Playwright versions): the symbol is not part of it.
+        cdp = page.context.new_cdp_session(page)
+        root = cdp.send('DOM.getDocument', {'depth': 0})['root']['nodeId']
+        names = {}
+        for b in look['nav']:
+            node = cdp.send('DOM.querySelector', {'nodeId': root, 'selector': '#' + b['id']})['nodeId']
+            ax = cdp.send('Accessibility.getPartialAXTree', {'nodeId': node, 'fetchRelatives': False})['nodes']
+            names[b['id']] = next((n.get('name', {}).get('value') for n in ax if n.get('role', {}).get('value') == 'button'), None)
+        text = page.evaluate('() => Object.fromEntries([...document.querySelectorAll("aside nav button")].map(b => [b.id, b.textContent.trim()]))')
+        require(names == text and names.get('chat') == 'Chat', 'the symbol is not part of the name %r %r' % (names, text))
+        cdp.detach()
         out.update(folder_opens=len(opened), organize_items=page.evaluate('() => orgValue.items.length'))
         return out
     finally:
