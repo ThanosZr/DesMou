@@ -194,8 +194,9 @@ class API(unittest.TestCase):
         self.assertEqual(self.req('/api/ready', 'POST', '{}', self.auth())[0], 200)
         with patch('desmou.api.server.renderer_missing', return_value=None):
             self.assertEqual(self.req('/api/pdf-renderer/install', 'POST', '{}', self.auth())[0], 409)
-        with patch('desmou.api.server.renderer_missing', return_value='seccomp'):
-            self.assertEqual(self.req('/api/pdf-renderer/install', 'POST', '{}', self.auth())[0], 409)
+        for missing in ('seccomp', 'package'):  # T014-A: nothing is installed into a packaged build
+            with patch('desmou.api.server.renderer_missing', return_value=missing):
+                self.assertEqual(self.req('/api/pdf-renderer/install', 'POST', '{}', self.auth())[0], 409)
         with patch('desmou.api.server.renderer_missing', return_value='asset'):
             self.assertEqual(self.req('/api/pdf-renderer/install', 'POST', '{"url":"https://evil.example.org/"}', self.auth())[0], 400)
             with patch('desmou.api.pdf_wasm_install.install', return_value='a' * 64) as install:

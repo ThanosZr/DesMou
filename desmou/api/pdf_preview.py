@@ -74,16 +74,21 @@ def describe_failure(error):
     return {'category': 'other'}
 
 
-def renderer_missing(platform=None, version=None, find=None, library=None, asset=None):
+def renderer_missing(platform=None, version=None, find=None, library=None, asset=None, frozen=None):
     """What must be installed before PDFs render on this computer, or None (USER D173, D176).
 
-    Reads package metadata and checks files only; it imports and runs nothing. Windows and
+    'package' in an executable built by tools/build_app.py (T014-A): it has no renderer and no
+    Python to run one, and nothing can be installed into it. Otherwise it reads package
+    metadata and checks files only; it imports and runs nothing. Windows and
     macOS: 'runtime' (wasmtime 51.0.0, `pip install ".[pdf]"`), 'asset' (the pinned
     pdfium.wasm, `python -m tools.install_pdf_wasm`) or 'runtime_asset'. Linux: 'runtime'
     (pypdfium2 and Pillow) or 'seccomp' (the system libseccomp). Elsewhere: 'platform'.
     A render that fails with everything installed is the document's or the renderer's limit."""
     import importlib.metadata
     import importlib.util
+    from desmou import packaged
+    if packaged() if frozen is None else frozen:
+        return 'package'
     platform = sys.platform if platform is None else platform
     if platform in ('win32', 'darwin'):
         def installed():
@@ -145,6 +150,10 @@ def render(data, page, zoom, cancelled=lambda: False, compiled_cache=None, diagn
     `portable=True` is a developer override that runs the portable worker on Linux for
     local reproduction; production callers never pass it."""
     validate_parameters(data, page, zoom)
+    from desmou import packaged
+    if packaged():
+        # sys.executable is DesMou itself there: never spawn it as a worker (T014-A).
+        raise OSError('no PDF renderer in this packaged build')
     if portable not in (None, True):
         raise ValueError('the override can only select the portable worker')
     platform_portable = sys.platform in ('win32', 'darwin')

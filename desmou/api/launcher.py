@@ -10,6 +10,7 @@ import time
 import webbrowser
 from pathlib import Path
 
+from desmou import packaged
 from .server import Server
 from .settings import launch_options
 from .startup_profile import StartupProfile
@@ -101,6 +102,19 @@ def smoke_data_root(env, smoke):
     return path
 
 
+def packaged_tls(data_root, platform=None):
+    """T014-A: a packaged build's OpenSSL may not find this computer's CA roots (desmou.tls);
+    a source checkout keeps its Python's own. Returns desmou.tls.ensure's note or None."""
+    if not packaged():
+        return None
+    from desmou import tls
+    from desmou.library import WorkspacePaths, default_root
+    try:
+        return tls.ensure(WorkspacePaths(data_root or default_root()).public_cache, platform or sys.platform)
+    except (OSError, ValueError):
+        return None  # HTTPS then fails closed on the certificate; offline use is unaffected
+
+
 def launch(tab=False, lang='en', smoke=False):
     profile_startup = smoke and os.environ.get('DESMOU_STARTUP_PROFILE') == '1'
     phases = {}
@@ -123,6 +137,7 @@ def launch(tab=False, lang='en', smoke=False):
     except ValueError as error:
         print('DesMou smoke check: %s.' % error, file=sys.stderr)
         return 2
+    packaged_tls(data_root)
     s = Server(data_root)
     options = launch_options(data_root)  # D076/D081 opt-in; defaults on a missing or broken store
     s.static_cache = bool(options.get('static_cache'))

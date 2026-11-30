@@ -6,13 +6,15 @@ Object.assign(pdfWords.en,{install:'Install the PDF renderer',r_runtime_asset:'T
     r_runtime:'The PDF renderer’s package is not installed on this computer. In DesMou’s folder run python -m pip install ".[pdf]", then press “Retry preview”.',
     r_asset:'The PDF renderer (pdfium.wasm) is not installed on this computer. Press “Install the PDF renderer” (it downloads the pinned file and checks its bytes) or run python -m tools.install_pdf_wasm in DesMou’s folder.',
     r_seccomp:'The system library libseccomp is missing (e.g. sudo apt install libseccomp2); DesMou renders PDFs only in its sandbox.',
-    r_platform:'PDF preview is not available on this operating system yet.'});
+    r_platform:'PDF preview is not available on this operating system yet.',
+    r_package:'This packaged DesMou has no PDF renderer yet: it is left out until its licence is checked, and nothing can be installed into the package. To view PDFs, run DesMou from its source folder (python run.py); you can still download the PDF.'});
 Object.assign(pdfWords.el,{install:'Εγκατάσταση του renderer PDF',r_runtime_asset:'Ο renderer PDF δεν είναι εγκατεστημένος σε αυτόν τον υπολογιστή. Στον φάκελο του DesMou τρέξε python -m pip install ".[pdf]", μετά πάτα «Εγκατάσταση του renderer PDF» (ή τρέξε python -m tools.install_pdf_wasm) και «Επανάληψη προβολής».',
     r_runtime:'Το πακέτο του renderer PDF δεν είναι εγκατεστημένο σε αυτόν τον υπολογιστή. Στον φάκελο του DesMou τρέξε python -m pip install ".[pdf]" και πάτα «Επανάληψη προβολής».',
     r_asset:'Ο renderer PDF (pdfium.wasm) δεν είναι εγκατεστημένος σε αυτόν τον υπολογιστή. Πάτα «Εγκατάσταση του renderer PDF» (κατεβάζει το καρφιτσωμένο αρχείο και ελέγχει τα bytes του) ή τρέξε python -m tools.install_pdf_wasm στον φάκελο του DesMou.',
     r_seccomp:'Λείπει η βιβλιοθήκη συστήματος libseccomp (π.χ. sudo apt install libseccomp2)· το DesMou αποδίδει PDF μόνο μέσα στο sandbox του.',
-    r_platform:'Η προβολή PDF δεν είναι ακόμη διαθέσιμη σε αυτό το λειτουργικό σύστημα.'});
-const PDF_RENDERER_MISSING=['runtime_asset','runtime','asset','seccomp','platform'];
+    r_platform:'Η προβολή PDF δεν είναι ακόμη διαθέσιμη σε αυτό το λειτουργικό σύστημα.',
+    r_package:'Αυτή η πακεταρισμένη έκδοση του DesMou δεν έχει ακόμη renderer PDF: μένει εκτός μέχρι να ελεγχθεί η άδειά του, και στο πακέτο δεν εγκαθίσταται τίποτα. Για προβολή PDF, τρέξε το DesMou από τον φάκελο του κώδικα (python run.py)· το PDF μπορείς πάντα να το κατεβάσεις.'});
+const PDF_RENDERER_MISSING=['runtime_asset','runtime','asset','seccomp','platform','package'];  // 'package': T014-A build
 const pdfWord=k=>pdfWords[lang][k];
 const pdfBound=(value,low,high,fallback)=>Number.isSafeInteger(value)?Math.max(low,Math.min(high,value)):fallback;
 function pdfPanel(panel,t){

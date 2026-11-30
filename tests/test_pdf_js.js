@@ -50,10 +50,10 @@ const flush=()=>new Promise(resolve=>setImmediate(resolve));
     requests.at(-1).resolve(response(1));for(let i=0;i<4;i++)await flush();
     assert.equal(pd.dataset.pdfReady,undefined);assert.equal(tries,2);assert.match(statusOf(pd),/^Preview unavailable/);
     // USER D173 (D176): a renderer that is not installed is named, with what to run; other 503s stay generic.
-    for(const [missing,expected] of [['runtime_asset',/pip install "\.\[pdf\]", then press “Install the PDF renderer”/],['asset',/^The PDF renderer \(pdfium\.wasm\) is not installed/],['seccomp',/libseccomp/],['bogus',/^Preview unavailable/],[null,/^Preview unavailable/]]){
+    for(const [missing,expected] of [['runtime_asset',/pip install "\.\[pdf\]", then press “Install the PDF renderer”/],['asset',/^The PDF renderer \(pdfium\.wasm\) is not installed/],['seccomp',/libseccomp/],['package',/^This packaged DesMou has no PDF renderer yet: .*run DesMou from its source folder/],['bogus',/^Preview unavailable/],[null,/^Preview unavailable/]]){
         const e=view('e-'+missing),pe=new Element('div');context.pdfPanel(pe,e);
         requests.at(-1).resolve({ok:false,status:503,headers:{get:()=>null},json:async()=>missing===null?{error:'request rejected'}:{error:'request rejected',renderer:missing}});for(let i=0;i<4;i++)await flush();
-        assert.match(statusOf(pe),expected,String(missing));assert.equal(pe.dataset.pdfError,['runtime_asset','asset','seccomp'].includes(missing)?'renderer:'+missing:'status:503');
+        assert.match(statusOf(pe),expected,String(missing));assert.equal(pe.dataset.pdfError,['runtime_asset','asset','seccomp','package'].includes(missing)?'renderer:'+missing:'status:503');
         const installButton=pe.children.find(x=>x.className==='pdf-controls').children.find(x=>x.dataset.pdf==='install');
         assert.equal(installButton.hidden,!['runtime_asset','asset'].includes(missing),'install button only where the asset is missing: '+missing);
         if(missing==='asset'){const jobs=[];context.runJob=async(p,b)=>{jobs.push([p,b]);};await installButton.onclick();assert.equal(JSON.stringify(jobs),JSON.stringify([['/api/pdf-renderer/install',{}]]));assert.equal(installButton.hidden,true,'a new preview request hides it');context.runJob=async()=>{};}
@@ -61,7 +61,11 @@ const flush=()=>new Promise(resolve=>setImmediate(resolve));
     }
     context.lang='el';{const e=view('e-el'),pe=new Element('div');context.pdfPanel(pe,e);
         requests.at(-1).resolve({ok:false,status:503,headers:{get:()=>null},json:async()=>({renderer:'runtime'})});for(let i=0;i<4;i++)await flush();
-        assert.match(statusOf(pe),/^Το πακέτο του renderer PDF δεν είναι εγκατεστημένο/);pe.cleanup();context.lang='en';}
+        assert.match(statusOf(pe),/^Το πακέτο του renderer PDF δεν είναι εγκατεστημένο/);pe.cleanup();
+        const e2=view('e-el-package'),pp=new Element('div');context.pdfPanel(pp,e2);
+        requests.at(-1).resolve({ok:false,status:503,headers:{get:()=>null},json:async()=>({renderer:'package'})});for(let i=0;i<4;i++)await flush();
+        assert.match(statusOf(pp),/^Αυτή η πακεταρισμένη έκδοση του DesMou δεν έχει ακόμη renderer PDF/);
+        assert.equal(pp.children.find(x=>x.className==='pdf-controls').children.find(x=>x.dataset.pdf==='install').hidden,true,'no install button in a package');pp.cleanup();context.lang='en';}
     pc.cleanup();pd.cleanup();
     console.log('PDF viewer: independent state, stale response, request and URL lifecycle assertions passed');
 })().catch(e=>{console.error(e);process.exitCode=1;});

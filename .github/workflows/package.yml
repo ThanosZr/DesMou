@@ -1,0 +1,74 @@
+name: DesMou package build
+# T014-A (USER D179 (d), D195): tools/build_app.py on each runner for its own operating system
+# (PyInstaller does not cross-build), with the pinned build tool checked by its hashes. Each job
+# builds, runs the package check (offline, no window), measures the start-up of the package and
+# of the source on the same runner, and keeps the archive as a 14-day test build: unsigned, no
+# PDF renderer, not a release. Linux also runs the extracted archive where no Python can be found.
+# A newer push to the same branch cancels the older run of this workflow.
+on:
+  push:
+    branches: ['lab-desmou-*']
+  workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  package:
+    name: Package (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # ubuntu-22.04: the Linux build then needs glibc 2.35 or newer (Ubuntu 22.04, Debian 12).
+        os: [ubuntu-22.04, windows-latest, macos-latest]
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Privacy gate
+        run: python tools/privacy_check.py --tracked
+      - name: Pinned build tool (pip checks every hash)
+        run: python -m pip install --only-binary=:all: --require-hashes -r tools/requirements-build.txt
+      - name: Build unit tests (no PyInstaller run)
+        run: python -m unittest tests.test_build_app tests.test_package -v
+      - name: Display for the start-up measurement (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -y --no-install-recommends xvfb
+      - name: Build, package check, start-up (5 + 5), archive (Linux, headed X11)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a python tools/build_app.py --measure --samples 5 --archive
+      - name: Build, package check, start-up (5 + 5), archive (Windows, macOS, installed Chrome)
+        if: runner.os != 'Linux'
+        run: python tools/build_app.py --measure --samples 5 --archive
+      - name: Extracted archive with every Python hidden (Linux, mount namespace, test-only no-sandbox browser wrapper)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a sudo -E env "PATH=$PATH" python tools/build_app.py --isolated dist/DesMou-*-linux-x64.tar.gz
+      - name: Signature state (informational; the build is unsigned)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: (Get-AuthenticodeSignature dist/DesMou/DesMou.exe).Status
+      - name: Package contents (for review)
+        shell: bash
+        run: |
+          find dist/DesMou -type f | sort | sed 's|^dist/||' > dist/package-files.txt
+          wc -l dist/package-files.txt
+          cat dist/DesMou/THIRD_PARTY_NOTICES.txt
+      - name: Keep the test build (14 days)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: desmou-package-${{ matrix.os }}
+          path: |
+            dist/DesMou-*
+            dist/*.json
+            dist/package-files.txt
+          if-no-files-found: ignore
+          retention-days: 14
