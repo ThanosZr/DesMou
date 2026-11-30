@@ -226,7 +226,7 @@ def run(browser, server, root, assets_from):
         before = len(server.documents.list()['documents'])
         page.locator('#navigator').click()
         nav = page.locator('.panel', has=page.locator('.nav-input, input[type=search], textarea')).last
-        box = page.locator('.navigator-root input, .navigator-root textarea').first
+        box = page.locator('#navigator-input')  # the Navigator's text box (D223 put a greyed-out GPU checkbox in its head)
         box.fill('νέο πρόχειρο λύσης για ' + course_title)
         box.press('Enter')
         action = page.get_by_role('button', name='Κάνε το').last

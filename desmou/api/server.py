@@ -28,6 +28,8 @@ from desmou.api.inbox import MAX_FILE as MAX_IMPORT, Inbox
 from desmou.api.forum_window import DiscordWindow, ForumWindow, GitHubWindow
 from desmou.api.pdf_preview import renderer_missing
 from desmou.api.features import state as features_state
+from desmou.api import navigator_model_http
+from desmou.navigator_model import NavigatorModels
 from desmou.api.pdf_wasm_install import install_job
 from desmou.api import documents as documents_http
 from desmou.api import organize as organize_http
@@ -61,6 +63,7 @@ ASSETS = {'/': ('index.html', 'text/html; charset=utf-8'), '/app.js': ('app.js',
           '/chat.js': ('chat.js', 'text/javascript; charset=utf-8'), '/chat.css': ('chat.css', 'text/css; charset=utf-8'),
           # USER D216: "What DesMou does" (one registry for the view and the Navigator).
           '/features.js': ('features.js', 'text/javascript; charset=utf-8'), '/features.css': ('features.css', 'text/css; charset=utf-8'),
+          '/navmodel.js': ('navmodel.js', 'text/javascript; charset=utf-8'),  # USER D222: the optional model
           '/workflow.js': ('workflow.js', 'text/javascript; charset=utf-8'), '/workflow.css': ('workflow.css', 'text/css; charset=utf-8'),
           '/navigator.js': ('navigator.js', 'text/javascript; charset=utf-8'),
           '/inbox.js': ('inbox.js', 'text/javascript; charset=utf-8'),
@@ -146,6 +149,7 @@ class Server(ThreadingHTTPServer):
         # the pseudonym's key and the view preferences private; opened on first use, no network.
         self.chat_slot = threading.BoundedSemaphore(1)
         self.chat = chat_http.ChatAPI(workspace_root)
+        self.navigator_models = NavigatorModels(workspace_root)  # USER D222: optional, nothing loaded until asked
         self.chat.lan_resume()  # D202: only if the person left the local-network connection on
         # T007 slice 2 (D105/D106): the local search index, in memory, built on first use.
         self.search_slot = threading.BoundedSemaphore(1)
@@ -385,6 +389,8 @@ class Handler(BaseHTTPRequestHandler):
             except KeyError: return self.deny()
         if self.path == '/api/status':
             return self.reply(200, {'version': __version__, 'offline': True})
+        if navigator_model_http.handle(self, 'GET'):
+            return
         if self.path == '/api/features':  # USER D216: what works on this computer, for "What DesMou does"
             if getattr(self, 'window_context', None) is not None:
                 return self.deny()
@@ -537,6 +543,8 @@ class Handler(BaseHTTPRequestHandler):
         if workflow_http.handle(self, 'POST'):
             return
         if chat_http.handle(self, 'POST'):
+            return
+        if navigator_model_http.handle(self, 'POST'):
             return
         if self.path == '/api/search':
             return search_http.handle(self)

@@ -42,7 +42,7 @@ const FEATURES = [
   { id: 'import', section: 'files', icon: '📥', title: { en: 'Bringing files in', el: 'Εισαγωγή αρχείων' },
     text: { en: 'Drop a file on DesMou or use Inbox → “Choose files”; what you download in DesMou’s Forum, Discord and GitHub windows lands there too. Up to 64 MiB a file.',
       el: 'Σύρε ένα αρχείο πάνω στο DesMou ή πάτα Εισερχόμενα → «Επιλογή αρχείων»· ό,τι κατεβάζεις στα παράθυρα Forum, Discord και GitHub του DesMou έρχεται κι αυτό εκεί. Έως 64 MiB ανά αρχείο.' },
-    open: { view: 'inbox' }, cues: ['ανεβ', 'εισαγ', 'import', 'upload', 'drop', 'αρχει', 'file', 'pdf'],
+    open: { view: 'inbox' }, cues: ['ανεβ', 'εισαγ', 'import', 'upload', 'drop', 'αρχει', 'file', 'pdf', ['προσθ', 'αρχει'], ['προσθ', 'pdf'], ['φερν', 'αρχει'], ['φερω', 'αρχει'], ['add', 'file'], ['bring', 'file']],
     keys: ['ανεβασμ', 'εισαγωγη αρχει', 'import file', ['ανεβ', 'αρχει'], ['ανεβ', 'pdf']],
     ask: { en: 'how do I bring a file in?', el: 'πώς ανεβάζω ένα αρχείο;' }, next: ['formats', 'attach'],
     tour: [FS('#inbox', null, 'Inbox: every file you bring in or download in a DesMou window.', 'Εισερχόμενα: κάθε αρχείο που φέρνεις ή κατεβάζεις σε παράθυρο του DesMou.'),
@@ -52,7 +52,9 @@ const FEATURES = [
     text: { en: 'PDF, images (PNG, JPEG, GIF, WebP), text, Markdown and LaTeX open inside DesMou; of ZIP and Office files (DOCX, XLSX, PPTX, ODT…) you see the list of what they contain. Programs and scripts are never run.',
       el: 'PDF, εικόνες (PNG, JPEG, GIF, WebP), κείμενο, Markdown και LaTeX ανοίγουν μέσα στο DesMou· από ZIP και Office (DOCX, XLSX, PPTX, ODT…) βλέπεις τη λίστα του περιεχομένου. Προγράμματα και scripts δεν εκτελούνται ποτέ.' },
     open: { view: 'inbox' }, cues: ['μορφ', 'τυπο αρχει', 'τι αρχει', 'ποια αρχει', 'διαβαζ', 'docx', 'word', 'xlsx', 'pptx', 'odt', 'epub', 'zip', 'format', 'file type', 'which files'],
-    keys: ['τι αρχει', 'ποια αρχει', 'μορφεσ αρχει', 'τυπουσ αρχει', 'τυποι αρχει', 'docx', 'word', 'xlsx', 'pptx', 'odt', 'epub', 'file types', 'which files', 'formats', 'διαβαζει', ['ανοιγει', 'αρχει'], ['κανει', 'αρχει']],
+    keys: ['τι αρχει', 'ποια αρχει', 'μορφεσ αρχει', 'τυπουσ αρχει', 'τυποι αρχει', 'docx', 'word', 'xlsx', 'pptx', 'odt', 'epub', 'excel', 'powerpoint', 'libreoffice', 'file types', 'which files', 'formats', 'διαβαζει', ['ανοιγει', 'αρχει'], ['κανει', 'αρχει']],
+    // D221: "βλέπει αρχεία rar;", "διαβάζει json;": a verb of opening or reading with a file type (any listed extension, or the name of its program).
+    match: (q) => !q.courses.length && navHas(q, FEAT_READ) && featFileWord(q),
     ask: { en: 'which files can DesMou read?', el: 'τι αρχεία διαβάζει το DesMou;' }, next: ['import', 'pdf'],
     tour: [FS('#inbox', null, 'Open the Inbox: bring a file in first.', 'Άνοιξε τα Εισερχόμενα: φέρε πρώτα ένα αρχείο.'),
       FS('[data-viewer-open]', 'inbox', '“Preview” shows the file inside DesMou: PDF, image, text, Markdown, LaTeX, or the list of an archive or Office file.', 'Η «Προβολή» δείχνει το αρχείο μέσα στο DesMou: PDF, εικόνα, κείμενο, Markdown, LaTeX ή τη λίστα ενός συμπιεσμένου ή Office αρχείου.')] },
@@ -73,7 +75,7 @@ const FEATURES = [
       FS('.ann-stage', null, 'The comments panel is beside the page: write, and it is kept here only.', 'Το πάνελ σχολίων είναι δίπλα στη σελίδα: γράψε, και μένει μόνο εδώ.')] },
   { id: 'attach', section: 'files', icon: '📎', title: { en: 'Files on a course', el: 'Αρχεία σε μάθημα' },
     text: { en: 'A file of the Inbox is attached to a course, an exam and a problem: DesMou keeps a private copy and shows it on the course page.', el: 'Ένα αρχείο των Εισερχομένων επισυνάπτεται σε μάθημα, εξέταση και θέμα: το DesMou κρατά ιδιωτικό αντίγραφο και το δείχνει στη σελίδα του μαθήματος.' },
-    open: { view: 'inbox' }, cues: ['επισυναπ', 'attach', 'σε μαθημα', 'στο μαθημα', 'αποθηκευ'],
+    open: { view: 'inbox' }, cues: ['επισυναπ', 'attach', 'σε μαθημα', 'στο μαθημα', 'αποθηκευ', ['βαζ', 'αρχει', 'μαθημ'], ['βαλ', 'αρχει', 'μαθημ'], ['προσθ', 'αρχει', 'μαθημ'], ['add', 'file', 'course']],
     keys: ['επισυναψ', 'attach', ['αποθηκευ', 'αρχει']],
     ask: { en: 'how do I attach a file to a course?', el: 'πώς επισυνάπτω ένα αρχείο σε μάθημα;' }, next: ['folders'],
     tour: [FS('#inbox', null, 'Open the Inbox.', 'Άνοιξε τα Εισερχόμενα.'),
@@ -89,15 +91,15 @@ const FEATURES = [
       FS('[data-docs-new="latex"]', 'docs', '“New solution · LaTeX”: a .tex project with DesMou’s preamble.', '«Νέα λύση · LaTeX»: έργο .tex με το preamble του DesMou.')] },
   { id: 'md2tex', section: 'docs', icon: '⇢', title: { en: 'Markdown → LaTeX (.tex)', el: 'Markdown → LaTeX (.tex)' },
     text: { en: 'A Markdown solution becomes a new LaTeX document (.tex) with the editor’s “⇢ LaTeX”; the Markdown stays as it is.', el: 'Μια λύση Markdown γίνεται νέο έγγραφο LaTeX (.tex) με το «⇢ LaTeX» του editor· το Markdown μένει ως έχει.' },
-    open: { view: 'docs' }, cues: ['markdown σε latex', 'markdown σε tex', 'απο markdown', 'markdown to latex', 'μετατροπ', 'convert', 'tex', 'markdown', 'latex'],
-    keys: ['markdown σε latex', 'markdown σε tex', 'markdown to latex', 'md σε tex', 'απο markdown', 'μετατροπ', ['convert', 'latex'], ['μετατρεψ', 'latex'], ['markdown', 'tex'], ['markdown', 'latex', 'σε']],
+    open: { view: 'docs' }, cues: ['markdown σε latex', 'markdown σε tex', 'απο markdown', 'markdown to latex', 'μετατροπ', 'μετατρεπ', 'μετατρεψ', 'convert', 'tex', 'markdown', 'latex'],
+    keys: ['markdown σε latex', 'markdown σε tex', 'markdown to latex', 'md σε tex', 'απο markdown', 'μετατροπ', ['convert', 'latex'], ['convert', 'markdown'], ['μετατρεψ', 'latex'], ['μετατρεπ', 'markdown'], ['markdown', 'tex'], ['markdown', 'latex', 'σε']],
     ask: { en: 'convert Markdown to LaTeX', el: 'μετατροπή markdown σε latex' }, next: ['print', 'synctex'],
     tour: [FS('#docs', null, 'Open a Markdown solution from Documents.', 'Άνοιξε μια λύση Markdown από τα Έγγραφα.'),
       FS('[data-mt-open]', null, '“⇢ LaTeX” in the editor’s bar: preview the .tex, then create the LaTeX document.', 'Το «⇢ LaTeX» στη μπάρα του editor: δες το .tex και φτιάξε το έγγραφο LaTeX.')] },
   { id: 'print', section: 'docs', icon: '🖨️', title: { en: 'PDF and printing', el: 'PDF και εκτύπωση' },
     text: { en: 'Markdown: “Print / PDF” from the preview. LaTeX: “Compile” to PDF with the XeLaTeX, pdfLaTeX or LuaLaTeX of this computer.', el: 'Markdown: «Εκτύπωση / PDF» από την προεπισκόπηση. LaTeX: «Μεταγλώττιση» σε PDF με το XeLaTeX, pdfLaTeX ή LuaLaTeX του υπολογιστή σου.' },
-    open: { view: 'docs' }, need: 'tex-latex', cues: ['εκτυπωσ', 'εκτυπων', 'print', 'pdf', 'βγαζ', 'βγαλ', 'μεταγλωττ', 'compile', 'make a pdf', 'pdf of'],
-    keys: ['εκτυπωσ', 'εκτυπων', 'print', 'export pdf', ['φτιαξ', 'pdf'], ['βγαζ', 'pdf'], ['βγαλ', 'pdf'], ['κανω', 'pdf']],
+    open: { view: 'docs' }, need: 'tex-latex', cues: ['εκτυπωσ', 'εκτυπων', 'τυπων', 'τυπωσ', 'print', 'pdf', 'βγαζ', 'βγαλ', 'μεταγλωττ', 'compile', 'make a pdf', 'pdf of', ['φτιαχν', 'pdf'], ['φτιαξ', 'pdf'], ['σωζ', 'pdf'], ['σωσ', 'pdf'], ['αποθηκευ', 'pdf'], ['save', 'pdf'], ['κανω', 'pdf']],
+    keys: ['εκτυπωσ', 'εκτυπων', 'τυπων', 'τυπωσ', 'print', 'export pdf', ['φτιαξ', 'pdf'], ['φτιαχν', 'pdf'], ['βγαζ', 'pdf'], ['βγαλ', 'pdf'], ['κανω', 'pdf'], ['σωζ', 'pdf'], ['save', 'pdf']],
     ask: { en: 'how do I make a PDF of my solution?', el: 'πώς βγάζω pdf από τη λύση μου;' }, next: ['synctex'],
     tour: [FS('#docs', null, 'Open a solution from Documents.', 'Άνοιξε μια λύση από τα Έγγραφα.'),
       FS('[data-docs-compile]', null, 'LaTeX: “Compile” (Ctrl+Enter) makes the PDF and shows it beside the editor.', 'LaTeX: η «Μεταγλώττιση» (Ctrl+Enter) φτιάχνει το PDF και το δείχνει δίπλα στον editor.')] },
@@ -119,7 +121,8 @@ const FEATURES = [
     ask: { en: 'table builder', el: 'βοηθός πινάκων' }, next: ['equation'] },
   { id: 'find', section: 'docs', icon: '🔎', title: { en: 'Find and replace', el: 'Εύρεση και αντικατάσταση' },
     text: { en: 'Ctrl+F in the editor: with or without accents and case, whole words, regular expressions, one-step undo.', el: 'Ctrl+F στον editor: με ή χωρίς τόνους και κεφαλαία, ολόκληρες λέξεις, κανονικές εκφράσεις, αναίρεση με ένα βήμα.' },
-    open: { view: 'docs' }, guide: 'find', keys: ['ευρεσ', 'αντικατασ', 'find and replace', 'replace'],
+    open: { view: 'docs' }, guide: 'find', keys: ['ευρεσ', 'αντικατασ', 'find and replace', 'replace', ['αλλαξ', 'παντου'], ['αλλαζ', 'παντου'], ['λεξ', 'παντου'], ['word', 'everywhere']],
+    cues: ['παντου', 'everywhere', ['αλλαζ', 'λεξ'], ['αλλαξ', 'λεξ'], ['αλλαζ', 'φρασ'], ['αλλαξ', 'φρασ'], ['βρισκ', 'λεξ'], ['βρω', 'λεξ'], ['replace', 'word'], ['change', 'word']],
     ask: { en: 'find and replace', el: 'εύρεση και αντικατάσταση' }, next: ['synctex'] },
   { id: 'synctex', section: 'docs', icon: '↔', title: { en: 'PDF ↔ source', el: 'PDF ↔ πηγή' },
     text: { en: 'Ctrl+J goes from the line to its place in the PDF, a double click on the PDF back to the line (LaTeX after a compile; Markdown with the preview).', el: 'Ctrl+J από τη γραμμή στο σημείο της στο PDF, διπλό κλικ στο PDF πίσω στη γραμμή (LaTeX μετά τη μεταγλώττιση· Markdown με την προεπισκόπηση).' },
@@ -128,7 +131,7 @@ const FEATURES = [
   // ---------------------------------------------------------------- courses
   { id: 'catalogue', section: 'courses', icon: '📚', title: { en: 'Course catalogue', el: 'Κατάλογος μαθημάτων' },
     text: { en: 'The courses of the study guide in the list on the left, with search; “Refresh public sources” brings what is new, “Read local cache” works offline.', el: 'Τα μαθήματα του οδηγού σπουδών στη λίστα αριστερά, με αναζήτηση· η «Ενημέρωση δημόσιων πηγών» φέρνει τα νέα, η «Ανάγνωση τοπικής cache» δουλεύει offline.' },
-    open: { view: 'help', section: 'study' }, need: 'catalogue', cues: ['ενημερωσ', 'ενημερων', 'ανανεωσ', 'ανανεων', 'refresh', 'καταλογ', 'offline', 'χωρισ internet'],
+    open: { view: 'help', section: 'study' }, need: 'catalogue', cues: ['ενημερωσ', 'ενημερων', 'ανανεωσ', 'ανανεων', 'refresh', 'καταλογ', 'offline', 'χωρισ internet', ['φερν', 'μαθημ'], ['καινουργ', 'μαθημ'], ['νεα', 'μαθημ'], ['new', 'courses']],
     keys: ['ανανεωσ', 'refresh', 'δημοσιων πηγων', 'καταλογ', ['ενημερ', 'μαθημ'], ['χωρισ', 'internet'], 'offline'],
     ask: { en: 'refresh the public sources', el: 'ανανέωση δημόσιων πηγών' }, next: ['coursemap', 'exams'],
     tour: [FS('#query', null, 'Search the course list (with or without accents).', 'Αναζήτηση στη λίστα μαθημάτων (με ή χωρίς τόνους).'),
@@ -172,7 +175,7 @@ const FEATURES = [
     ask: { en: 'how do I search with Ctrl+K?', el: 'πώς ψάχνω με Ctrl+K;' }, next: ['navigator'] },
   { id: 'navigator', section: 'search', icon: '🧭', title: { en: 'Navigator', el: 'Navigator' },
     text: { en: 'Ask in Greek or English (greeklish too): it understands typos, proposes, corrects and shows you step by step; nothing happens without your click.', el: 'Ρωτάς στα ελληνικά ή στα αγγλικά (και σε greeklish): καταλαβαίνει τα λάθη, προτείνει, διορθώνει και σου δείχνει βήμα-βήμα· τίποτα δεν γίνεται χωρίς το κλικ σου.' },
-    open: { view: 'navigator' }, cues: ['navigator', 'bot'], keys: [['πωσ', 'navigator'], ['τι κανει', 'navigator']],
+    open: { view: 'navigator' }, need: 'navmodel', cues: ['navigator', 'bot'], keys: [['πωσ', 'navigator'], ['τι κανει', 'navigator'], ['μοντελ', 'navigator'], ['model', 'navigator']],
     ask: { en: 'how do I use the Navigator?', el: 'πώς χρησιμοποιώ τον navigator;' }, next: ['search'],
     tour: [FS('#navigator', null, 'The Navigator: local, nothing leaves this device.', 'Ο Navigator: τοπικός, τίποτα δεν φεύγει από τη συσκευή.'),
       FS('#navigator-input', 'navigator', 'Write as you speak: “πού είναι τα θέματα των σημάτων;”, “thelo na grapso ti lysi mou se latex”.', 'Γράψε όπως μιλάς: «πού είναι τα θέματα των σημάτων;», «thelo na grapso ti lysi mou se latex».')] },
@@ -199,7 +202,7 @@ const FEATURES = [
   // ---------------------------------------------------------------- GitHub workflow
   { id: 'github', section: 'github', icon: '🔀', title: { en: 'GitHub workflow for solutions', el: 'Ροή GitHub για λύσεις' },
     text: { en: 'Solver, two reviewers and a coordinator up to the Forum post with a confirmation key, without git. It is a test (MOCK) until the sandbox repository is set up: it sends no real solution yet.', el: 'Λύτης, δύο ελεγκτές και συντονιστής μέχρι την ανάρτηση στο Forum με κλειδί επιβεβαίωσης, χωρίς git. Είναι δοκιμαστική (MOCK) μέχρι να στηθεί το sandbox: δεν στέλνει ακόμη πραγματική λύση.' },
-    open: { view: 'github' }, need: 'mock', cues: ['github', 'ροη git', 'pull request', 'ελεγκτ', 'συντονιστ', 'reviewer', 'mock'],
+    open: { view: 'github' }, need: 'mock', cues: ['github', 'ροη git', 'pull request', 'ελεγκτ', 'συντονιστ', 'reviewer', 'mock', ['ελεγχ', 'λυσ'], ['ελεγξ', 'λυσ'], ['review', 'solution']],
     keys: ['mock', 'pull request', 'reviewer', 'συμφοιτητ', ['ελεγξ', 'λυσ'], ['στελν', 'github'], ['στειλ', 'github']],
     ask: { en: 'what is the GitHub workflow?', el: 'τι είναι η ροή github;' }, next: ['editor'],
     tour: [FS('#github', null, 'GitHub workflow: the roles and the steps of a solution, inside DesMou.', 'Ροή GitHub: οι ρόλοι και τα βήματα μιας λύσης, μέσα στο DesMou.'),
@@ -230,6 +233,8 @@ const FEAT_WORDS = {
     mockNote: 'Until the owner’s sandbox repository is ready, it talks to a test GitHub only.',
     packaged: 'You are running the executable (no PDF renderer in it yet).', source: 'You are running DesMou from its source; guide: docs/DESMOU_BUILD_APP.md.',
     phoneNote: 'Checked on a phone-sized page; not yet on a real phone.', never: 'Programs and scripts (.exe, .sh, .py, .js…) are never run.', exts: '.{n}',
+    navRules: 'Its own rules, built in. Optional local models (E5 small, base, large): Navigator → Model. GPU: a future extension, in the plan.',
+    navModel: 'Model {n}, local, on the processor (CPU); used where the rules understand nothing. GPU: a future extension, in the plan.',
     showTitle: 'Show me: {n}', openTitle: 'Open: {n}', sectionTitle: '{n}', limit: 'Up to 64 MiB a file; PDF preview up to 32 MiB.' },
   el: { title: 'Τι κάνει το DesMou', intro: 'Τα βασικά, ανά ενότητα. Κάθε γραμμή λέει αν λειτουργεί σε αυτόν τον υπολογιστή· το «Άνοιγμα» πηγαίνει εκεί και το «Δείξε μου» φωτίζει πού να πατήσεις.',
     open: 'Άνοιγμα', show: 'Δείξε μου', help: 'Βοήθεια', ask: 'Ρώτα τον Navigator', formats: 'Ποια αρχεία διαβάζονται', checking: 'Έλεγχος αυτού του υπολογιστή…', failed: 'Η κατάσταση αυτού του υπολογιστή δεν διαβάστηκε· όσα ακολουθούν είναι τι κάνει γενικά το DesMou.',
@@ -246,6 +251,8 @@ const FEAT_WORDS = {
     mockNote: 'Μέχρι να ετοιμαστεί το sandbox του ιδιοκτήτη, μιλά μόνο με δοκιμαστικό GitHub.',
     packaged: 'Τρέχεις το εκτελέσιμο (χωρίς renderer PDF ακόμη).', source: 'Τρέχεις το DesMou από τον κώδικα· οδηγός: docs/DESMOU_BUILD_APP.md.',
     phoneNote: 'Ελεγμένο σε σελίδα μεγέθους κινητού· όχι ακόμη σε πραγματικό κινητό.', never: 'Προγράμματα και scripts (.exe, .sh, .py, .js…) δεν εκτελούνται ποτέ.', exts: '.{n}',
+    navRules: 'Οι δικοί του κανόνες, ενσωματωμένοι. Προαιρετικά τοπικά μοντέλα (E5 small, base, large): Navigator → Μοντέλο. GPU: μελλοντική επέκταση, στο πλάνο.',
+    navModel: 'Μοντέλο {n}, τοπικά, στον επεξεργαστή (CPU)· χρησιμοποιείται όπου οι κανόνες δεν καταλαβαίνουν. GPU: μελλοντική επέκταση, στο πλάνο.',
     showTitle: 'Δείξε μου: {n}', openTitle: 'Άνοιγμα: {n}', sectionTitle: '{n}', limit: 'Έως 64 MiB ανά αρχείο· προβολή PDF έως 32 MiB.' },
 };
 const featEl = () => typeof lang === 'string' && lang === 'el';
@@ -294,6 +301,7 @@ function featureStatus(f, s = featState) {
   if (need === 'thesis') return s.thesis ? settled('ready', featw('thesisReady')) : settled('setup', featw('thesisMissing'));
   if (need === 'relay') return settled('ready', featw(s.relay ? 'relayOn' : 'relayOff'));
   if (need === 'package') return s.packaged ? settled('ready', featw('packaged')) : settled('info', featw('source'));
+  if (need === 'navmodel') return settled('ready', !s.navigator_model || s.navigator_model === 'rules' ? featw('navRules') : featw('navModel', s.navigator_model)); // D222, D223
   return settled('ready');
 }
 
@@ -379,14 +387,22 @@ if (typeof navigatorGuide === 'function') {
     if (!f.guide) continue;
     const g = NAV_GUIDES.find((x) => x.id === f.guide); if (!g) continue;
     g.feature = f.id;
+    if (f.cues) g.cues.push(...f.cues); // D221: the registry's words for an existing guide
     if (!g.action) g.action = { label: { en: FEAT_WORDS.en.openTitle.replace('{n}', f.title.en), el: FEAT_WORDS.el.openTitle.replace('{n}', f.title.el) }, run: () => featureOpen(f.id) };
   }
 }
 // The feature a request names: the longest key that matches (a key array: all its words).
 function featKeyMatch(q, key) { return Array.isArray(key) ? key.every((k) => navHas(q, [k])) : navHas(q, [key]); }
+// D221: verbs of opening or reading, and the file types (every listed extension, or its program).
+const FEAT_READ = ['ανοιγ', 'ανοιξ', 'διαβαζ', 'βλεπ', 'υποστηριζ', 'δεχεται', 'open', 'read', 'support', 'view'];
+const FEAT_FILE_WORDS = new Set([...FEATURE_FORMATS.flatMap((r) => r.ext), 'doc', 'xls', 'ppt', 'excel', 'powerpoint', 'word', 'libreoffice', 'office', 'εικονα', 'εικονεσ', 'φωτογραφια', 'φωτογραφιεσ', 'κειμενο', 'images', 'photos']);
+function featFileWord(q) { return q.tokens.some((t) => FEAT_FILE_WORDS.has(t)); }
 function featNamed(q) {
   let best = null, size = 0;
-  for (const f of FEATURES) for (const k of f.keys || []) if (featKeyMatch(q, k)) { const n = Array.isArray(k) ? k.join('').length : k.length; if (n > size) { best = f; size = n; } }
+  for (const f of FEATURES) {
+    for (const k of f.keys || []) if (featKeyMatch(q, k)) { const n = Array.isArray(k) ? k.join('').length : k.length; if (n > size) { best = f; size = n; } }
+    if (f.match && size < 10 && f.match(q)) { best = f; size = 10; }
+  }
   return best;
 }
 const FEAT_WHAT = ['τι ειναι', 'τι σημαινει', 'τι κανει', 'what is', 'what does'];
@@ -412,8 +428,9 @@ if (typeof navigatorRegister === 'function') {
       actions: FEATURES.filter((f) => f.section === sec.id).slice(0, 1).map((f) => navAction(nw('f_open', featText(f.title)), () => featureOpen(f.id))) })),
     actions: [navAction(nw('view_open', nw('v_features')), () => featuresOpen())], why: navWhy(q) }) });
   // A request that names a feature ("μετατροπή markdown σε latex", "html για το κινητό").
-  navigatorRegister({ id: 'feature', score: (q) => { const f = featNamed(q); if (f) return 0.79; return navHas(q, FEAT_WHAT) && FEATURES.some((x) => (x.cues || []).some((c) => navHas(q, [c]))) ? 0.79 : 0; },
-    answer: (q) => answerFor(featNamed(q) || FEATURES.find((x) => (x.cues || []).some((c) => navHas(q, [c]))), q) });
+  const featCued = (q) => FEATURES.find((x) => (x.cues || []).some((c) => featKeyMatch(q, c)));
+  navigatorRegister({ id: 'feature', score: (q) => { const f = featNamed(q); if (f) return 0.79; return navHas(q, FEAT_WHAT) && featCued(q) ? 0.79 : 0; },
+    answer: (q) => answerFor(featNamed(q) || featCued(q), q) });
 }
 // Next steps (USER D216): after an answer, the features that usually come next, from what was
 // asked and from the view in front of the person. They ask the Navigator; nothing runs.

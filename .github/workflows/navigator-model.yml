@@ -1,0 +1,96 @@
+name: DesMou Navigator models
+# USER D222 (30/11/2026): the Navigator may use an optional local model, chosen by the person.
+# This workflow is where the real models are measured, because huggingface.co is reachable from
+# GitHub's runners: the pins of each model (the repository's commit, each file's size and
+# SHA-256, from the Hub's own metadata), then DesMou's own installer checks every byte against
+# them, a real DesMou server runs the model on the CPU, and the page's own Navigator code answers
+# the Greek corpora through it (tools/navigator_model_eval.py). The floor of each model is chosen
+# on the development sets; held-out set 2 is reported at that floor only. Nothing here is a
+# release: no model file is committed or distributed by DesMou; the person downloads it on a click.
+# USER D223: GPU acceleration is a planned extension; this workflow measures the CPU only.
+on:
+  push:
+    branches: ['lab-desmou-*']
+    paths:
+      - 'desmou/navigator_model.py'
+      - 'desmou/api/navigator_model_http.py'
+      - 'web/navmodel.js'
+      - 'web/navigator.js'
+      - 'web/features.js'
+      - 'tools/navigator_model_*.py'
+      - 'tools/navigator_corpus.js'
+      - 'fixtures/navigator_*.json'
+      - 'tests/test_navigator_model.py'
+      - '.github/workflows/navigator-model.yml'
+  workflow_dispatch:
+    inputs:
+      models:
+        description: 'Models to measure (comma-separated)'
+        default: 'e5-small,e5-base,e5-large'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  measure:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      PYTHONUTF8: '1'
+      MODELS: ${{ github.event.inputs.models || 'e5-small,e5-base,e5-large' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Privacy gate
+        run: python tools/privacy_check.py --tracked
+      - name: Install the model runtime (the navigator extra) and onnx for the real-runtime test
+        run: python -m pip install "onnxruntime==1.22.1" "tokenizers==0.23.3" "numpy>=2.1,<3" "onnx==1.23.2"
+      - name: Model service tests, with the real ONNX runtime (no weights downloaded)
+        run: python -m unittest tests.test_navigator_model -v
+      - name: The rules alone on every corpus (no model)
+        run: |
+          node tools/navigator_corpus.js
+          node tools/navigator_corpus.js --corpus fixtures/navigator_greek_heldout.json
+          node tools/navigator_corpus.js --corpus fixtures/navigator_semantic_dev.json
+      - name: Pins of the models from the Hub's metadata (revision, sizes, SHA-256)
+        run: python -m tools.navigator_model_pin --models "$MODELS" --out "$RUNNER_TEMP/pins.json"
+      - name: Install through DesMou's checked installer, run on the CPU, measure on the corpora
+        run: |
+          python -m tools.navigator_model_eval --root "$RUNNER_TEMP/desmou-models" --pins "$RUNNER_TEMP/pins.json" \
+            --models "$MODELS" --out "$RUNNER_TEMP/eval.json"
+      - name: Summary
+        if: always()
+        run: |
+          python - <<'EOF' >> "$GITHUB_STEP_SUMMARY"
+          import json, os, pathlib
+          t = pathlib.Path(os.environ['RUNNER_TEMP'])
+          for name in ('pins.json', 'eval.json'):
+              p = t / name
+              print('### ' + name)
+              print('```json')
+              if p.exists():
+                  data = json.loads(p.read_text(encoding='utf-8'))
+                  if name == 'eval.json':
+                      data = [{k: v for k, v in m.items() if k != 'semantic_dev_items'} for m in data]
+                  print(json.dumps(data, indent=1, ensure_ascii=False))
+              else:
+                  print('missing')
+              print('```')
+          EOF
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: navigator-model-measurements
+          path: |
+            ${{ runner.temp }}/pins.json
+            ${{ runner.temp }}/eval.json
+          if-no-files-found: warn
+          retention-days: 30

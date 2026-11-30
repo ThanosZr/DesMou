@@ -319,8 +319,8 @@ navigatorRegister({id:'files',score:q=>navHas(q,NAV_CUE.files)&&q.courses.length
     return {text:nw('files',c.title),items:docs.map(navDocItem),why:navWhy(q)};}});
 navigatorRegister({id:'mine',score:q=>navHas(q,NAV_CUE.mine)&&(navHas(q,NAV_CUE.search)||navHas(q,['σημειωσ','note','εργασι','task'])&&!navHas(q,['κραταω','κρατησ','keep','φτιαξ','pdf']))?0.79:0,answer:q=>({text:nw('notes'),items:[],pending:navMine(q),why:navWhy(q)})});
 // T007 (D099): a new private solution draft for a course, proposed; it is created only on "Do it".
-NAV_CUE.draft=['προχειρ','draft','latex','markdown'];NAV_CUE.create=['νεο','νεα','new','φτιαξ','create','ξεκιν','start','γραψ','write'];
-navigatorRegister({id:'doc_new',score:q=>navHas(q,NAV_CUE.create)&&(navHas(q,NAV_CUE.draft)||navHas(q,['λυσ','solution']))?(q.courses.length?0.9:navHas(q,['λυσ','solution'])&&!navHas(q,NAV_CUE.how)?0.86:0):0,answer:q=>{
+NAV_CUE.draft=['προχειρ','draft','latex','markdown'];NAV_CUE.create=['νεο','νεα','new','φτιαξ','create','ξεκιν','start','γραψ','write','κανε μου','make me','make a','καινουργ'];
+navigatorRegister({id:'doc_new',score:q=>navHas(q,NAV_CUE.create)&&(navHas(q,NAV_CUE.draft)||navHas(q,['λυσ','solution']))&&(navHas(q,['λυσ','solution'])||!navHas(q,['πινακ','table','εξισωσ','equation','εξωφυλλ','cover']))/* D221: a table is the editor's tool */?(q.courses.length?0.9:navHas(q,['λυσ','solution'])&&!navHas(q,NAV_CUE.how)?0.86:0):0,answer:q=>{
     const tex=navHas(q,['latex']),cands=navBest(q),key=tex?'doc_new_tex':'doc_new';
     // D216: no course named: the solution is made without one (Documents can add it), only on "Do it".
     if(!cands.length)return {text:nw(tex?'doc_new_tex_any':'doc_new_any'),items:[],actions:[navAction(nw(tex?'doc_new_tex_any':'doc_new_any'),()=>docsCreate(tex?'latex':'markdown','solution',{title:'',course:'',exam:'',problem:''}),true),navAction(nw('view_open',nw('v_docs')),()=>workspaceOpen('docs'))],why:navWhy(q)};
@@ -429,7 +429,7 @@ navigatorRegister({id:'compile',score:q=>navHas(q,NAV_CUE.compile)?0.87:0,answer
     const st=navCurrentEditor('latex');
     if(!st)return {text:nw('compile_none'),items:[],actions:[navAction(nw('view_open',nw('v_docs')),()=>workspaceOpen('docs'))]};
     return {text:nw('compile_do',st.meta.title),items:[],actions:[navAction(nw('compile_do',st.meta.title),async()=>{await docsCompile(st,false);return true;},true)]};}});
-navigatorRegister({id:'docs_mine',score:q=>navHas(q,NAV_CUE.docs)&&navHas(q,NAV_CUE.my)&&!navHas(q,NAV_CUE.create)&&!navHas(q,NAV_CUE.find)?0.86:0,answer:q=>({text:nw('docs_mine'),items:[],pending:navDocsMine(q),why:navWhy(q)})});
+navigatorRegister({id:'docs_mine',score:q=>navHas(q,NAV_CUE.docs)&&navHas(q,NAV_CUE.my)&&!navHas(q,NAV_CUE.create)&&!navHas(q,NAV_CUE.find)&&!navHas(q,['print','εκτυπ','τυπων','τυπωσ','export','εξαγωγ'])?0.86:0,answer:q=>({text:nw('docs_mine'),items:[],pending:navDocsMine(q),why:navWhy(q)})});
 navigatorRegister({id:'inbox_list',score:q=>navHas(q,NAV_CUE.inbox)&&(!navHas(q,NAV_CUE.open)||navHas(q,NAV_CUE.recent))&&(!navHas(q,NAV_CUE.find)||!q.content.length)?0.8:0,answer:q=>({text:nw('inbox_list'),items:[],pending:navInboxList(q),why:navWhy(q)})});
 navigatorRegister({id:'search',score:q=>navHas(q,NAV_CUE.find)&&(q.content.length||q.year)&&!(navHas(q,NAV_CUE.notes)&&navHas(q,NAV_CUE.mine))&&!navHas(q,['replace','αντικατασ','find and'])/* D216: find and replace */?(navUnexplained(q).length?0.92:0.76):0,answer:q=>({text:nw('searching'),items:[],pending:navSearch(q),why:navWhy(q)})});
 // Content words of a request that no matched course title explains ("fourier" in "find fourier in my solutions").
@@ -578,6 +578,12 @@ async function navComments(q){
     return {text:nw('cm_title',forc),items:list.map(s=>({label:nameOf(s),detail:[navCourseOf(courseOf(s))?.title||'',img(s)?nw('cm_count_img',s.count):nw('cm_count',s.count,s.pages.join(', '))].filter(Boolean).join(' · '),
         actions:[navAction(img(s)?nw('open'):nw('c_open',s.pages[0]),()=>typeof annOpenAt==='function'?annOpenAt(s,s.pages[0],null):workspaceOpen('document',s.ref))]}))};
 }
+// D221: "where is the chat?", "where are my downloads?": a place of DesMou, when the request names only that view.
+NAV_CUE.where=['που ειναι','που ειν','που βρισκ','που βρισκονται','που θα βρω','που μπορω να βρω','where is','where are','where can i find','where do i find'];
+const NAV_WHERE_WORDS=new Set('που πού ειναι ειν βρισκ βρισκω βρισκεται βρισκονται θα βρω μπορω where is are can i find do the my'.split(' '));
+function navOnlyView(q){return q.tokens.filter(t=>!navStopAny(t)&&!NAV_WHERE_WORDS.has(t)&&!/^[0-9]/.test(t)).every(w=>!!navView(navParse.one(w)));}
+navParse.one=w=>{const t=navNorm(w);return {norm:t,tokens:[t],latin:navLatinOf([t])};};
+navigatorRegister({id:'where_view',score:q=>navHas(q,NAV_CUE.where)&&!q.courses.length&&navView(q)&&navOnlyView(q)?0.93:0,answer:q=>{const kind=navView(q);return {text:nw('view_open',nw('v_'+kind)),items:[],actions:[navAction(nw('view_open',nw('v_'+kind)),()=>navOpenView(kind))]};}});
 navigatorRegister({id:'open_view',score:q=>navView(q)&&!q.courses.length?(navHas(q,NAV_CUE.open)?0.78:0.5):0,answer:q=>{const kind=navView(q);return {text:nw('view_open',nw('v_'+kind)),items:[],actions:[navAction(nw('view_open',nw('v_'+kind)),()=>navOpenView(kind))]};}});
 navigatorRegister({id:'hello',score:q=>navHas(q,NAV_CUE.hello)&&!q.courses.length?0.6:0,answer:()=>({text:nw('cap'),items:[],chips:navChips(),actions:typeof featuresOpen==='function'?[navAction(nw('view_open',nw('v_features')),()=>featuresOpen())]:[]})}); // D216: the features view
 // A course or topic alone: suggest it with its next steps (open, exams, favourite, forum).
@@ -623,7 +629,9 @@ function navPlannerShow(kind,id){
 // ---------------------------------------------------------------- guides (step by step)
 // A longer matched cue is a more specific one (T007 slice 3: "πώς βάζω εξίσωση" is the equation
 // guide, not the statement guide's generic "βαζ"); ties keep the earlier guide.
-function navGuideFor(q){let best=null,score=0;for(const g of NAV_GUIDES){const s=g.cues.filter(c=>navHas(q,[c])).reduce((n,c)=>n+c.length,0);if(s>score){best=g;score=s;}}return best;}
+// D221: a cue may be an array of words, all of them in the request ("αλλάζω" + "λέξη"); it weighs their total length.
+const navCueHit=(q,c)=>Array.isArray(c)?c.every(x=>navHas(q,[x])):navHas(q,[c]),navCueLen=c=>Array.isArray(c)?c.join('').length:c.length;
+function navGuideFor(q){let best=null,score=0;for(const g of NAV_GUIDES){const s=g.cues.filter(c=>navCueHit(q,c)).reduce((n,c)=>n+navCueLen(c),0);if(s>score){best=g;score=s;}}return best;}
 const NAV_STEP=(en,el,target,prepare)=>({en,el,target,prepare});
 navigatorGuide({id:'upload',cues:['ανεβ','υποβολ','υποβαλ','upload','submit','στειλ','send','συνεισφ','contribut','στελν'],title:{en:'Submitting a solution',el:'Υποβολή λύσης'},steps:[
     // USER D216: the GitHub workflow is there (T008/T009 slice 1), a test (MOCK) until the owner's sandbox.
@@ -710,7 +718,7 @@ function navVocabIndex(){
     const byFull=new Map(),full=(w,kind)=>{const t=navNorm(w);if(!t||t.includes(' '))return;for(const f of navIsGreek(t)?[navSkelOf(t)]:navLetters(t)?navLatinVariants(t):[t])if(!byFull.has(f))byFull.set(f,{word:w,kind});};
     for(const w of [...NAV_VOCAB,...NAV_VOCAB_EXTRA])full(w.toLowerCase(),'cmd');for(const w of NAV_STOP)if(navIsGreek(w))full(w,'stop');
     // Every cue of the Navigator, its guides and its modules: a word that starts with one is understood.
-    const cues=new Set();const cue=c=>{for(const p of navCue(String(c)).split(' '))if(p.length>=2)cues.add(p);};
+    const cues=new Set();const cue=c=>{for(const x of [].concat(c))for(const p of navCue(String(x)).split(' '))if(p.length>=2)cues.add(p);};
     for(const list of Object.values(NAV_CUE))list.forEach(cue);for(const [,list] of NAV_VIEWS)list.forEach(cue);NAV_FUNCTION_WORDS.forEach(cue);
     for(const [from] of NAV_TOPICS)cue(from);for(const g of NAV_GUIDES)(g.cues||[]).forEach(cue);NAV_CUES_EXTRA.forEach(cue);
     const cueList=[...cues],cueSkels=cueList.filter(navIsGreek).map(navSkelOf);
@@ -769,9 +777,25 @@ function navCorrect(raw){
     const text=String(raw).slice(0,500).replace(/[\p{L}\p{N}]+/gu,m=>fix.get(navNorm(m))??m);
     return {text,words};
 }
+// D221 (OPT-050): a loaded catalogue's indexes are built in idle time, in three pieces (course
+// words, title words, the vocabulary), so that the first question does not wait for them. A
+// newer catalogue stops the older one's pieces; the answers are the same with or without it.
+let navWarmFor=null;
+const navWarmSteps=()=>[()=>navCourseIndex(),()=>navTitleIndex(navCourseIndex()),()=>navVocabIndex()];
+function navWarm(){
+    const courses=(typeof data!=='undefined'&&data?.courses)||[];if(!courses.length||navWarmFor===courses)return;navWarmFor=courses;
+    const idle=typeof requestIdleCallback==='function'?f=>requestIdleCallback(f,{timeout:4000}):f=>setTimeout(f,300);
+    const steps=navWarmSteps(),next=()=>{if(navWarmFor!==((typeof data!=='undefined'&&data?.courses)||[]))return;const s=steps.shift();if(!s)return;try{s();}catch{}if(steps.length)idle(next);};
+    idle(next);
+}
 // Next steps after an answer (D216): modules register (q, intent, answer, view) -> [{label, ask}].
 const NAV_NEXT=[];
 function navigatorNext(fn){NAV_NEXT.push(fn);}
+// D222: one optional reader by meaning (an installed local model): {on() -> bool, answer(q) -> Promise<answer|null>}.
+let NAV_SEMANTIC=null;
+function navigatorSemantic(hook){NAV_SEMANTIC=hook;}
+// The model proposes what the rules already answer: nothing to add.
+function navSameTarget(a,b){return !!(a.feature&&a.feature===b.feature||a.guide&&a.guide===b.guide||a.course&&(b.items||[]).some(i=>i.label===a.course));}
 function navCurrentView(){
     const tabs=typeof dockTabs==='function'?dockTabs():[];
     const t=tabs.find(v=>v.id===dockFocus&&v.kind!=='navigator')||groups.map(g=>tabs.find(v=>v.id===g.active&&v.kind!=='navigator')).find(Boolean);
@@ -786,6 +810,11 @@ function navChips(){return lang==='el'?['Βάλε τη γραμμική άλγε
 function navigatorAnswer(raw,exact=false){
     let r=navAnswerAs(raw);
     if(!exact){const fix=navCorrect(raw);if(fix){const c=navAnswerAs(fix.text);if(c.score>0&&c.score>=r.score){if(fix.words.some(w=>!w[3]))c.answer={...c.answer,corrected:{from:String(raw).slice(0,500),to:fix.text,words:fix.words}};r=c;}}}
+    // D222: with a model chosen (web/navmodel.js), a request the rules did not understand is read by its meaning
+    // (the model's answer replaces the fallback); a weak answer of the rules (a score under 0.78, or a search)
+    // stays, and the model's nearest targets are added under it as "maybe you mean", never in its place.
+    if(r.intent==='fallback'&&NAV_SEMANTIC?.on()){const old=r.answer,rest=()=>old.pending||old;r={...r,answer:{text:nw('searching'),items:[],pending:NAV_SEMANTIC.answer(r.q).then(a=>a||rest(),rest)}};}
+    else if((r.score<0.78||r.intent==='search')&&NAV_SEMANTIC?.on())r={...r,answer:{...r.answer,suggest:NAV_SEMANTIC.answer(r.q).then(a=>a&&!navSameTarget(a,r.answer)?a:null,()=>null)}};
     if(NAV_NEXT.length){const view=navCurrentView(),next=[];for(const fn of NAV_NEXT)try{next.push(...fn(r.q,r.intent,r.answer,view));}catch{}
         if(next.length)r.answer={...r.answer,next:next.slice(0,3)};}
     return r;
@@ -824,6 +853,7 @@ function navAskIn(s,text,exact=false){
     const entry={q:raw,intent:r.intent,answer:r.answer,status:''};
     s.log.push(entry);if(s.log.length>40)s.log.splice(0,s.log.length-40);
     const keep={why:r.answer.why,corrected:r.answer.corrected,next:r.answer.next};
+    if(r.answer.suggest)r.answer.suggest.then(m=>{if(m){entry.answer={...entry.answer,suggestion:m};navigatorDraw(s);}}); // D222
     if(r.answer.pending)r.answer.pending.then(a=>{entry.answer={...a,why:a.why||keep.why,corrected:a.corrected||keep.corrected,next:a.next||keep.next};navigatorDraw(s);},()=>{entry.answer={text:nw('failed'),items:[]};navigatorDraw(s);});
     s.draft='';navigatorDraw(s,true);
 }
@@ -831,6 +861,7 @@ function navigatorDraw(s,focusAnswer=false){
     const panel=s.panel;if(!panel?.isConnected)return;
     const root=node('div');root.className='navigator-root';
     const head=node('div');head.className='planner-head';head.append(node('h2',nw('title')),node('p',nw('local')));root.append(head);
+    if(typeof navModelBar==='function')head.append(navModelBar(s)); // D222: the optional model
     // USER D111 (D112): old questions can be hidden (▾/▸), removed one by one (✕) or all at once.
     if(s.log.length){const clear=button(nw('clear'),()=>{s.log=[];navigatorDraw(s);});clear.className='navigator-clear';clear.dataset.navClear='1';head.append(clear);}
     const log=node('div');log.className='navigator-log';log.setAttribute('role','log');log.setAttribute('aria-live','polite');
@@ -859,6 +890,7 @@ function navChipsNode(s,chips,cls=''){const box=node('div');box.className='navig
 function navAnswerNode(s,e){
     const a=e.answer,box=node('div');box.className='navigator-a';box.dataset.intent=e.intent;
     if(a.feature)box.dataset.feature=a.feature;
+    if(a.semantic)box.dataset.semantic=a.semantic.model;
     // D216: "Did you mean …?" — the answer is to the corrected request; one chip asks it as written.
     if(a.corrected){const c=node('p',nw('corrected',a.corrected.to));c.className='navigator-corrected';c.dataset.navCorrected='1';box.append(c,navChipsNode(s,[{label:nw('as_typed',a.corrected.from),ask:a.corrected.from,exact:true}],'navigator-as-typed'));}
     box.append(node('p',a.text||''));
@@ -868,6 +900,9 @@ function navAnswerNode(s,e){
         box.append(list);}
     if(a.actions?.length){const acts=node('div');acts.className='navigator-actions';a.actions.forEach((x,i)=>acts.append(navButton(s,e,x,i===0)));box.append(acts);}
     if(a.chips)box.append(navChipsNode(s,a.chips));
+    // D222: the model's "maybe you mean" under a weak answer of the rules (its own buttons, nothing runs by itself).
+    if(a.suggestion){const sg=node('div');sg.className='navigator-suggestion';sg.dataset.navSuggestion=a.suggestion.semantic?.model||'';
+        sg.append(node('small',a.suggestion.why||''));for(const it of a.suggestion.items||[]){const row=node('div');row.className='navigator-item';row.append(node('span',it.label));for(const x of it.actions||[])row.append(navButton(s,e,x));sg.append(row);}box.append(sg);}
     // D216: the next logical steps, from the request and the view in front of the person; they ask again.
     if(a.next?.length){const nx=node('div');nx.className='navigator-next';nx.append(node('small',nw('next_step')),navChipsNode(s,a.next));box.append(nx);}
     if(a.why){const why=node('small',a.why);why.className='navigator-why';box.append(why);}

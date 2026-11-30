@@ -32,4 +32,14 @@
 .navigator-next{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px}
 .navigator-next>small{color:#536d81;font-weight:600}
 .navigator-next .navigator-chips{margin:0}
+/* D222: the model's suggestion under a weak answer. */
+.navigator-suggestion{margin-top:6px;padding:6px 8px;border-left:3px solid #c026d3;background:#fdf4ff;border-radius:6px}
+.navigator-suggestion>small{display:block;color:#6b21a8;margin-bottom:4px}
 @media(max-width:720px){.feat-list{grid-template-columns:1fr}}
+/* D222: the Navigator's model choice; D223: GPU acceleration shown greyed out, as planned. */
+.nm-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:6px 0 2px;font-size:12px}
+.nm-bar select{max-width:100%;font-size:12px}
+.nm-bar .nm-status{flex-basis:100%;color:#555}
+.nm-bar .nm-device{color:#555}
+.nm-gpu{opacity:.5;cursor:not-allowed;user-select:none}
+.nm-gpu input{cursor:not-allowed}

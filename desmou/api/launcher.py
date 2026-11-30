@@ -214,6 +214,7 @@ def launch(tab=False, lang='en', smoke=False):
         s.chat.shutdown()  # D202: the local-network chat stops with DesMou
         s.server_close()
         s.scheduler.close()
+        s.navigator_models.close()  # D222: the idle unload timer of the optional model
         phase('server_shutdown_ms')
         if proc is not None and proc.poll() is None:
             proc.terminate()

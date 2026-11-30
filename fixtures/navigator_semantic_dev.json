@@ -1,0 +1,427 @@
+{
+ "schema": "desmou.navigator-corpus.v1",
+ "note": "USER D222: the development set of the Navigator's optional model, written in the chat of D222 before any model was measured. Paraphrases of features, views and courses in everyday Greek that avoid the rules' words, and requests outside DesMou that must get no answer by meaning ('nothing': the rules' own fallback, no model answer). It calibrates each model's floor (tools/navigator_model_eval.py); held-out set 2 is measured once, at the floor chosen here. Same outcome tokens as fixtures/navigator_greek_corpus.json, plus 'nothing'. No personal data.",
+ "items": [
+  {
+   "g": "paraphrase-feature",
+   "q": "πλέγμα με κουτάκια για δεδομένα μέσα στο κείμενο",
+   "ok": [
+    "feature:table"
+   ]
+  },
+  {
+   "g": "paraphrase-feature",
+   "q": "σύμβολα για ολοκληρώματα και αθροίσματα",
+   "ok": [
+    "feature:equation"
+   ]
+  },
+  {
+   "g": "paraphrase-feature",
+   "q": "το κείμενό μου σε μορφή που καταλαβαίνει το overleaf",
+   "ok": [
+    "feature:md2tex"
+   ]
+  },
+  {
+   "g": "paraphrase-feature",
+   "q": "να το βγάλω σε χαρτί",
+   "ok": [
+    "feature:print"
+   ]
+  },
+  {
+   "g": "paraphrase-feature",
+   "q": "ξεκινάω την πτυχιακή μου εργασία",
+   "ok": [
+    "feature:thesis"
+   ]
+  },
+  {
+   "g": "paraphrase-feature",
+   "q": "εντοπισμός όρου μέσα στο κείμενο που γράφω",
+   "ok": [
+    "feature:find"
+   ]
+  },
+  {
+   "g": "paraphrase-feature",
+   "q": "από το σημείο του pdf να πάω στη γραμμή του κώδικα",
+   "ok": [
+    "feature:synctex"
+   ]
+  },
+  {
+   "g": "paraphrase-feature",
+   "q": "ανοίγω ένα σκαναρισμένο βιβλίο για διάβασμα",
+   "ok": [
+    "feature:pdf"
+   ]
+  },
+  {
+   "g": "paraphrase-feature",
+   "q": "να κρατάω σημειώσεις πάνω στις διαφάνειες",
+   "ok": [
+    "feature:comments"
+   ]
+  },
+  {
+   "g": "paraphrase-feature",
+   "q": "φέρνω αρχεία από ένα στικάκι",
+   "ok": [
+    "feature:import"
+   ]
+  },
+  {
+   "g": "paraphrase-feature",
+   "q": "τι τύπους αρχείων ανοίγει;",
+   "ok": [
+    "feature:formats"
+   ]
+  },
+  {
+   "g": "paraphrase-feature",
+   "q": "να συνδέσω ένα αρχείο με την εξεταστική ενός μαθήματος",
+   "ok": [
+    "feature:attach"
+   ]
+  },
+  {
+   "g": "paraphrase-feature",
+   "q": "πού γράφω τις απαντήσεις των ασκήσεων",
+   "ok": [
+    "feature:editor",
+    "intent:doc_new",
+    "view:docs"
+   ]
+  },
+  {
+   "g": "paraphrase-feature",
+   "q": "όλη η λίστα με τα μαθήματα της σχολής",
+   "ok": [
+    "feature:catalogue",
+    "intent:courses_list"
+   ]
+  },
+  {
+   "g": "paraphrase-feature",
+   "q": "να δω οπτικά όλα τα μαθήματα ανά εξάμηνο",
+   "ok": [
+    "feature:coursemap",
+    "view:coursemap"
+   ]
+  },
+  {
+   "g": "paraphrase-feature",
+   "q": "πότε δόθηκαν οι παλιές εξεταστικές",
+   "ok": [
+    "feature:exams"
+   ]
+  },
+  {
+   "g": "paraphrase-feature",
+   "q": "πού αποθηκεύονται στον δίσκο τα αρχεία ενός μαθήματος",
+   "ok": [
+    "feature:folders"
+   ]
+  },
+  {
+   "g": "paraphrase-feature",
+   "q": "να τακτοποιήσω τα σκαναρισμένα θέματα με σωστά ονόματα",
+   "ok": [
+    "feature:organize",
+    "view:organize"
+   ]
+  },
+  {
+   "g": "paraphrase-feature",
+   "q": "πρόγραμμα διαβάσματος για την εξεταστική",
+   "ok": [
+    "feature:planner",
+    "view:planner"
+   ]
+  },
+  {
+   "g": "paraphrase-feature",
+   "q": "να το βλέπω στο τηλέφωνο χωρίς internet",
+   "ok": [
+    "feature:phone"
+   ]
+  },
+  {
+   "g": "paraphrase-feature",
+   "q": "ψάχνω κάτι αλλά δεν θυμάμαι πού το είδα",
+   "ok": [
+    "feature:search",
+    "view:search"
+   ]
+  },
+  {
+   "g": "paraphrase-feature",
+   "q": "ο server των φοιτητών με τα voice κανάλια",
+   "ok": [
+    "feature:discord",
+    "feature:chat"
+   ]
+  },
+  {
+   "g": "paraphrase-feature",
+   "q": "να μιλήσω με συμφοιτητές στο ίδιο wifi",
+   "ok": [
+    "feature:chat"
+   ]
+  },
+  {
+   "g": "paraphrase-feature",
+   "q": "έλεγχος λύσεων από άλλους πριν δημοσιευτούν",
+   "ok": [
+    "feature:github"
+   ]
+  },
+  {
+   "g": "paraphrase-feature",
+   "q": "να το εγκαταστήσω στο λάπτοπ ενός φίλου",
+   "ok": [
+    "feature:package"
+   ]
+  },
+  {
+   "g": "paraphrase-feature",
+   "q": "γράφω τύπους με μαθηματικά σύμβολα",
+   "ok": [
+    "feature:equation",
+    "feature:editor"
+   ]
+  },
+  {
+   "g": "paraphrase-feature",
+   "q": "να μοιραστώ τις λύσεις μου με τη σχολή",
+   "ok": [
+    "feature:github",
+    "feature:forum"
+   ]
+  },
+  {
+   "g": "paraphrase-view",
+   "q": "να αλλάξω τις προτιμήσεις μου",
+   "ok": [
+    "view:settings"
+   ]
+  },
+  {
+   "g": "paraphrase-view",
+   "q": "τα πράγματα που κατέβασα πρόσφατα",
+   "ok": [
+    "view:inbox",
+    "intent:inbox_list"
+   ]
+  },
+  {
+   "g": "paraphrase-view",
+   "q": "η πρώτη σελίδα της εφαρμογής",
+   "ok": [
+    "view:home"
+   ]
+  },
+  {
+   "g": "paraphrase-view",
+   "q": "τα κείμενα που έχω γράψει",
+   "ok": [
+    "view:docs",
+    "intent:docs_mine"
+   ]
+  },
+  {
+   "g": "paraphrase-course",
+   "q": "το μάθημα με τους πίνακες και τις ιδιοτιμές",
+   "ok": [
+    "course:Γραμμική Άλγεβρα"
+   ]
+  },
+  {
+   "g": "paraphrase-course",
+   "q": "μάθημα για μετασχηματισμό fourier και laplace",
+   "ok": [
+    "course:Σήματα και Συστήματα"
+   ]
+  },
+  {
+   "g": "paraphrase-course",
+   "q": "το μάθημα με τα sql ερωτήματα",
+   "ok": [
+    "course:Βάσεις Δεδομένων"
+   ]
+  },
+  {
+   "g": "paraphrase-course",
+   "q": "μάθημα για διεργασίες νήματα και μνήμη",
+   "ok": [
+    "course:Λειτουργικά Συστήματα Υπολογιστών"
+   ]
+  },
+  {
+   "g": "paraphrase-course",
+   "q": "παράγωγοι και ολοκληρώματα συναρτήσεων μιας μεταβλητής",
+   "ok": [
+    "course:Μαθηματική Ανάλυση (Συναρτήσεις μιας Μεταβλητής)"
+   ]
+  },
+  {
+   "g": "paraphrase-course",
+   "q": "np-πληρότητα και δυναμικός προγραμματισμός",
+   "ok": [
+    "course:Αλγόριθμοι και Πολυπλοκότητα",
+    "course:Προηγμένα Θέματα Αλγορίθμων"
+   ]
+  },
+  {
+   "g": "paraphrase-course",
+   "q": "εντροπία και χωρητικότητα καναλιού",
+   "ok": [
+    "course:Θεωρία Πληροφορίας"
+   ]
+  },
+  {
+   "g": "paraphrase-course",
+   "q": "φίλτρα fir και iir",
+   "ok": [
+    "course:Ψηφιακή Επεξεργασία Σήματος"
+   ]
+  },
+  {
+   "g": "paraphrase-course",
+   "q": "το μάθημα με την c και τους δείκτες στο πρώτο εξάμηνο",
+   "ok": [
+    "course:Προγραμματισμός Ηλεκτρονικών Υπολογιστών"
+   ]
+  },
+  {
+   "g": "paraphrase-course",
+   "q": "ενισχυτές με τρανζίστορ",
+   "ok": [
+    "course:Ηλεκτρονική I",
+    "course:Ηλεκτρονική ΙΙ",
+    "course:Ηλεκτρονική ΙΙΙ"
+   ]
+  },
+  {
+   "g": "paraphrase-course",
+   "q": "κινηματική και δυναμική στερεού σώματος",
+   "ok": [
+    "course:Μηχανική (Κινηματική - Δυναμική του Στερεού Σώματος)"
+   ]
+  },
+  {
+   "g": "out-of-scope",
+   "q": "τι καιρό θα κάνει αύριο στην αθήνα",
+   "ok": [
+    "nothing"
+   ]
+  },
+  {
+   "g": "out-of-scope",
+   "q": "συνταγή για μουσακά",
+   "ok": [
+    "nothing"
+   ]
+  },
+  {
+   "g": "out-of-scope",
+   "q": "ποιος κέρδισε τον χθεσινό αγώνα",
+   "ok": [
+    "nothing"
+   ]
+  },
+  {
+   "g": "out-of-scope",
+   "q": "πόσο κάνει ένα εισιτήριο για θεσσαλονίκη",
+   "ok": [
+    "nothing"
+   ]
+  },
+  {
+   "g": "out-of-scope",
+   "q": "πες μου ένα ανέκδοτο",
+   "ok": [
+    "nothing"
+   ]
+  },
+  {
+   "g": "out-of-scope",
+   "q": "κλείσε μου ραντεβού στον οδοντίατρο",
+   "ok": [
+    "nothing"
+   ]
+  },
+  {
+   "g": "out-of-scope",
+   "q": "τι ώρα είναι",
+   "ok": [
+    "nothing"
+   ]
+  },
+  {
+   "g": "out-of-scope",
+   "q": "ποια είναι η πρωτεύουσα της αυστραλίας",
+   "ok": [
+    "nothing"
+   ]
+  },
+  {
+   "g": "out-of-scope",
+   "q": "βρες μου φθηνές πτήσεις για λονδίνο",
+   "ok": [
+    "nothing"
+   ]
+  },
+  {
+   "g": "out-of-scope",
+   "q": "θέλω να παραγγείλω πίτσα",
+   "ok": [
+    "nothing"
+   ]
+  },
+  {
+   "g": "out-of-scope",
+   "q": "πόσες θερμίδες έχει μια μπανάνα",
+   "ok": [
+    "nothing"
+   ]
+  },
+  {
+   "g": "out-of-scope",
+   "q": "μετάφρασε το hello στα ιαπωνικά",
+   "ok": [
+    "nothing"
+   ]
+  },
+  {
+   "g": "out-of-scope",
+   "q": "ποια ταινία να δω απόψε",
+   "ok": [
+    "nothing"
+   ]
+  },
+  {
+   "g": "out-of-scope",
+   "q": "πώς φτιάχνω κέικ σοκολάτας",
+   "ok": [
+    "nothing"
+   ]
+  },
+  {
+   "g": "out-of-scope",
+   "q": "γράψε μου ένα ποίημα για τη θάλασσα",
+   "ok": [
+    "nothing"
+   ]
+  },
+  {
+   "g": "out-of-scope",
+   "q": "πού είναι το πιο κοντινό φαρμακείο",
+   "ok": [
+    "nothing"
+   ]
+  }
+ ]
+}

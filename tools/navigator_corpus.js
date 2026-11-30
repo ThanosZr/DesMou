@@ -9,6 +9,9 @@
 //   node tools/navigator_corpus.js --verbose        # every failing request and what it gave
 //   node tools/navigator_corpus.js --timing         # also OPT-045/OPT-046 style timings
 //   node tools/navigator_corpus.js --json           # one JSON line
+//   node tools/navigator_corpus.js --server URL --session S [--floor F] [--items]
+//        # D222: the chosen model of a running DesMou answers what the rules did not understand
+//        # (tools/navigator_model_eval.py starts the server); --items prints every request's result
 //
 // An answer's outcome tokens: intent:<id>, course:<title> (navBest), guide:<id>, feature:<id>,
 // view:<kind> (what each plain, non-change action of the answer opens, run against stubs: a
@@ -21,6 +24,16 @@ const root = path.resolve(__dirname, '..');
 const web = path.resolve(option('--web', path.join(root, 'web')));
 const corpus = JSON.parse(fs.readFileSync(option('--corpus', path.join(root, 'fixtures/navigator_greek_corpus.json')), 'utf8'));
 const real = JSON.parse(fs.readFileSync(path.join(root, 'fixtures/catalogue_courses.json'), 'utf8'));
+const server = option('--server', null), session = option('--session', null), floor = option('--floor', null);
+const modelMs = { targets: [], rank: [] };
+// D222: with --server, the model's routes go to a real DesMou (its session), the rest stays a stub.
+async function realApi(p, body) {
+  const r = await fetch(server + p, { method: body === undefined ? 'GET' : 'POST', headers: { 'X-DesMou-Session': session, 'Content-Type': 'application/json', Origin: server }, body: body === undefined ? undefined : JSON.stringify(body) });
+  if (!r.ok) { const e = Error('request failed'); e.status = r.status; throw e; }
+  const out = await r.json();
+  if (p.endsWith('/targets')) modelMs.targets.push(out.ms); else if (p.endsWith('/rank')) modelMs.rank.push(out.ms);
+  return out;
+}
 
 function contextFor(courses) {
   const calls = [];
@@ -36,10 +49,11 @@ function contextFor(courses) {
     console: { log() {}, warn() {}, error() {} }, setInterval: () => 1, clearInterval() {}, setTimeout: () => 1, clearTimeout() {}, lang: 'el', childNonce: null, connected: true, data, session: 's',
     dockTabs: () => tabs, groups: [{ id: 'left', active: 'view-1' }], dockFocus: 'view-1', dockMounts: new Map(),
     workspaceOpen: record('open'), dockOpen: record('dockOpen'), dockResetPositions: record('reset'), settingsOpen: record('settings'),
-    discoveryOpen: record('discovery'), discordOpen: record('discord'), api: async () => ({ records: {}, documents: [], entries: [], results: [], query: [], suggestions: [] }),
-    JSON, Math, Number, Set, Map, WeakMap, Object, Array, String, RegExp, Promise, URL, Date, encodeURIComponent, structuredClone, performance,
+    discoveryOpen: record('discovery'), discordOpen: record('discord'),
+    api: async (p, body) => (server && p.startsWith('/api/navigator-model') ? realApi(p, body) : { records: {}, documents: [], entries: [], results: [], query: [], suggestions: [] }),
+    JSON, Math, Number, Set, Map, WeakMap, Object, Array, String, RegExp, Promise, URL, Date, BigInt, encodeURIComponent, structuredClone, performance,
   });
-  const files = ['file_viewer.js', 'settings.js', 'forum.js', 'navigator.js', 'inbox.js', 'markdown.js', 'docs.js', 'doctools.js', 'findbar.js', 'mdtex.js', 'srcsync.js', 'features.js'];
+  const files = ['file_viewer.js', 'settings.js', 'forum.js', 'navigator.js', 'inbox.js', 'markdown.js', 'docs.js', 'doctools.js', 'findbar.js', 'mdtex.js', 'srcsync.js', 'features.js', 'navmodel.js'];
   for (const f of files) { const p = path.join(web, f); if (fs.existsSync(p)) vm.runInContext(fs.readFileSync(p, 'utf8'), ctx, { filename: f }); }
   // The page's own openers, recorded (these are defined by the scripts above).
   for (const [name, as] of [['forumOpen', 'forum-window'], ['navSpotlight', 'tour'], ['viewerOpen', 'viewer'], ['featuresShow', 'tour'],
@@ -48,14 +62,17 @@ function contextFor(courses) {
   return { ctx, calls };
 }
 
-function outcome(env, q) {
+function outcome(env, q, resolved) {
   const { ctx, calls } = env;
   ctx.__q = q;
-  const r = vm.runInContext('navigatorAnswer(__q)', ctx);
+  const r = resolved || vm.runInContext('navigatorAnswer(__q)', ctx);
   const tokens = new Set(['intent:' + r.intent]);
-  for (const c of vm.runInContext('navBest(navigatorAnswer(__q).q)', ctx)) tokens.add('course:' + c.title);
+  ctx.__r = r;
+  for (const c of vm.runInContext('navBest(__r.q)', ctx)) tokens.add('course:' + c.title);
   if (r.answer.guide) tokens.add('guide:' + r.answer.guide.id);
   if (r.answer.feature) tokens.add('feature:' + r.answer.feature);
+  if (r.answer.course) tokens.add('course:' + r.answer.course); // D222: a course by meaning
+  if (r.answer.semantic) tokens.add('semantic'); else if (r.intent === 'fallback') tokens.add('nothing'); // D222: no answer by intent or by meaning
   for (const a of r.answer.actions || []) {
     if (a.change) continue;
     const n = calls.length;
@@ -76,18 +93,29 @@ function outcome(env, q) {
 }
 const matches = (tokens, ok) => ok.some((alt) => alt.split('&').every((t) => tokens.has(t)));
 
-function score(env) {
-  const groups = {}, failures = [];
+async function score(env) {
+  const groups = {}, failures = [], items = [];
   for (const item of corpus.items) {
-    let tokens;
-    try { tokens = outcome(env, item.q).tokens; } catch (e) { tokens = new Set(['error:' + e.message]); }
+    let tokens, semantic = null, suggested = null, suggestScore = null;
+    try {
+      let resolved = null;
+      if (server) { // the model's answer arrives later (pending); measure what the person finally sees
+        env.ctx.__q = item.q;
+        const r = vm.runInContext('navigatorAnswer(__q)', env.ctx);
+        resolved = r; // answered once: a second call would ask the model again
+        if (r.answer.pending) { const a = await r.answer.pending; resolved = { ...r, answer: a }; semantic = a.semantic?.score ?? null; }
+        if (r.answer.suggest) { const m = await r.answer.suggest; if (m) { suggested = outcome(env, item.q, { ...r, intent: 'semantic', answer: m }).tokens; suggestScore = m.semantic?.score ?? null; } }
+      }
+      tokens = outcome(env, item.q, resolved).tokens;
+    } catch (e) { tokens = new Set(['error:' + e.message]); }
     const ok = matches(tokens, item.ok);
     const g = groups[item.g] || (groups[item.g] = { n: 0, ok: 0 });
     g.n++; if (ok) g.ok++;
+    items.push({ q: item.q, ok: ok ? 1 : 0, semantic_score: semantic, suggest_score: suggestScore, suggest_ok: suggested ? (matches(suggested, item.ok) ? 1 : 0) : null });
     if (!ok) failures.push({ q: item.q, want: item.ok, got: [...tokens] });
   }
   const n = corpus.items.length, good = n - failures.length;
-  return { n, ok: good, rate: +(100 * good / n).toFixed(1), groups, failures };
+  return { n, ok: good, rate: +(100 * good / n).toFixed(1), groups, failures, items };
 }
 
 const pct = (xs, p) => { const s = [...xs].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.floor(p * (s.length - 1)))]; };
@@ -97,13 +125,25 @@ function timeAll(env, queries, rounds) {
   for (let k = 0; k < rounds; k++) for (const q of queries) { ctx.__q = q; const t0 = performance.now(); vm.runInContext('navigatorAnswer(__q)', ctx); times.push(performance.now() - t0); }
   return { n: times.length, p50: +pct(times, 0.5).toFixed(3), p95: +pct(times, 0.95).toFixed(3), max: +Math.max(...times).toFixed(3) };
 }
-function firstAnswer(courses, q) {
+function firstAnswer(courses, q, warm = false) {
   const env = contextFor(courses); env.ctx.__q = q;
-  const t0 = performance.now(); vm.runInContext('navigatorAnswer(__q)', env.ctx); return +(performance.now() - t0).toFixed(2);
+  // D221: navWarm's pieces as the page runs them in idle time (each timed), before the question.
+  const pieces = warm && vm.runInContext('typeof navWarmSteps', env.ctx) === 'function' ? vm.runInContext('navWarmSteps()', env.ctx).map((s) => { const t0 = performance.now(); s(); return +(performance.now() - t0).toFixed(1); }) : null;
+  const t0 = performance.now(); vm.runInContext('navigatorAnswer(__q)', env.ctx); const ms = +(performance.now() - t0).toFixed(2);
+  return pieces ? { pieces, first: ms } : ms;
 }
 
+(async () => {
 const env = contextFor(real.courses);
-const result = { web, ...score(env) };
+if (server) {
+  await vm.runInContext('navModelLoad()', env.ctx);
+  if (floor !== null) vm.runInContext(`for(const k of Object.keys(NM_FLOOR))NM_FLOOR[k]=${Number(floor)}`, env.ctx);
+}
+const result = { web, ...(await score(env)) };
+if (server) {
+  const st = (xs) => (xs.length ? { n: xs.length, p50: pct(xs, 0.5), p95: pct(xs, 0.95), max: Math.max(...xs) } : null);
+  result.model = vm.runInContext('nmState?.selected', env.ctx); result.targets_ms = st(modelMs.targets); result.rank_ms = st(modelMs.rank);
+}
 if (flag('--timing')) {
   const rounds = +option('--rounds', 20);
   result.corpus_time = timeAll(env, corpus.items.map((i) => i.q), rounds);
@@ -113,6 +153,7 @@ if (flag('--timing')) {
   const big = Array.from({ length: 2000 }, (_, i) => ({ id: 'ntua-ece:course:' + (90000 + i), title: (i % 2 ? 'Μάθημα ' : 'Course ') + i + ' Ανάλυση Συστημάτων', titles: [], semesters: [1 + (i % 10)] })).concat(real.courses);
   result.opt046_2300 = timeAll(contextFor(big), eight, 100);
   result.first_answer_ms = { c300: firstAnswer(real.courses, 'Γλώσσες Προγραμματισμού'), c2300: firstAnswer(big, 'Γλώσσες Προγραμματισμού') };
+  result.first_answer_after_idle = { c300: firstAnswer(real.courses, 'Γλώσσες Προγραμματισμού', true), c2300: firstAnswer(big, 'Γλώσσες Προγραμματισμού', true) };
   // OPT-045: random requests within the page's 500-character bound.
   let seed = 7; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
   const alphabet = 'αβγδεζηθικλμνξοπρστυφχψωάέήίόύώ abcdefghijklmnopqrstuvwxyz0123456789 ';
@@ -122,10 +163,11 @@ if (flag('--timing')) {
   const words = () => { let s = ''; while (s.length < 500) { const n = 3 + Math.floor(rnd() * 7); for (let i = 0; i < n; i++) s += alphabet[Math.floor(rnd() * 31)]; s += ' '; } return s.slice(0, 500); };
   result.opt045_500 = timeAll(env, Array.from({ length: 200 }, words), 1);
 }
-if (flag('--json')) console.log(JSON.stringify({ ...result, failures: result.failures.length }));
+if (flag('--json')) console.log(JSON.stringify({ ...result, failures: result.failures.length, items: flag('--items') ? result.items : undefined }));
 else {
   console.log(`${result.web}\n${result.ok} / ${result.n} = ${result.rate} %`);
   for (const [g, x] of Object.entries(result.groups)) console.log(`  ${g.padEnd(10)} ${x.ok} / ${x.n}`);
   if (flag('--verbose')) for (const f of result.failures) console.log(`  ✗ ${f.q}\n      want ${f.want.join(' | ')}\n      got  ${f.got.join(' ')}`);
-  for (const k of ['corpus_time', 'opt046_300', 'opt046_2300', 'first_answer_ms', 'opt045_random', 'opt045_500']) if (result[k]) console.log(`  ${k}: ${JSON.stringify(result[k])}`);
+  for (const k of ['corpus_time', 'opt046_300', 'opt046_2300', 'first_answer_ms', 'first_answer_after_idle', 'opt045_random', 'opt045_500']) if (result[k]) console.log(`  ${k}: ${JSON.stringify(result[k])}`);
 }
+})().catch((e) => { console.error(e); process.exit(1); });
