@@ -1,10 +1,10 @@
 """The chat through the internet: DesMou and the owner's Cloudflare Worker (USER D204, threat
 model D205, DESMOU_CHAT.md "Through the internet"). Started only when the person turns it on.
 
-The relay is `relay/desmou-chat/` deployed on the owner's account. Its address is built in as
-DEFAULT_URL once the owner has deployed it; until then (empty) the option is not offered. A
-developer can point DesMou at another deployment, or at the local stand-in of the tests, with
-DESMOU_CHAT_RELAY. HTTPS only (plain http is accepted for 127.0.0.1 only, for tests).
+The relay is `relay/desmou-chat/` deployed on the owner's account (D210, by
+`.github/workflows/relay-chat-deploy.yml`); its address is built in as DEFAULT_URL, so the option
+is offered with nothing to set up. A developer can point DesMou at another deployment, or at the
+local stand-in of the tests, with DESMOU_CHAT_RELAY (an empty DEFAULT_URL hides the option). HTTPS only (plain http is accepted for 127.0.0.1 only, for tests).
 
 Every round is `desmou.community.lan.exchange` with push: what this copy lacks is pulled and
 checked before it is stored; the person's signed events that the relay lacks are pushed. Nothing
@@ -23,7 +23,7 @@ from desmou import __version__
 from desmou.community.lan import MAX_RESPONSE, PeerError, exchange
 from desmou.portable import pairs, reject
 
-DEFAULT_URL = ''  # the owner's Worker, e.g. https://desmou-chat.<account>.workers.dev (D204)
+DEFAULT_URL = 'https://desmou-chat.desmou-ntua.workers.dev'  # the owner's Worker (D204, deployed D210)
 ENV = 'DESMOU_CHAT_RELAY'
 INTERVAL = 20.0
 TIMEOUT = 10.0

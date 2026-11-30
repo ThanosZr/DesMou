@@ -51,6 +51,16 @@ class Address(unittest.TestCase):
             with self.assertRaises(ValueError):
                 api.set_prefs({'relay': True})
 
+    def test_the_owners_relay_is_built_in_and_not_contacted_until_turned_on(self):
+        """D210: the deployed Worker's address; offered with nothing to set up, off by default."""
+        with mock.patch.dict(os.environ, {ENV: ''}):
+            self.assertEqual(relay_url(), 'https://desmou-chat.desmou-ntua.workers.dev')
+        with tempfile.TemporaryDirectory() as root, mock.patch.dict(os.environ, {ENV: ''}):
+            api = ChatAPI(root)
+            self.assertEqual(api.state()['relay'], {'mode': 'internet', 'on': False, 'available': True, 'host': 'desmou-chat.desmou-ntua.workers.dev'})
+            self.assertIsNone(api.relay)
+            api.shutdown()
+
 
 class Fixtures(unittest.TestCase):
     def test_worker_fixtures_are_desmou_events(self):
