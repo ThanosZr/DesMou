@@ -100,6 +100,22 @@ class EntryPoint(unittest.TestCase):
             self.assertEqual(package_check.web_files()['missing'], ['missing.js'])
 
 
+class ServerBind(unittest.TestCase):
+    def test_no_reverse_dns_lookup_at_start(self):
+        # D197: http.server's server_bind asked for socket.getfqdn('127.0.0.1'), 35 s on a macOS runner.
+        from desmou.api.server import Server
+        with tempfile.TemporaryDirectory() as root, patch('socket.getfqdn', side_effect=AssertionError('reverse lookup')), \
+                patch('socket.gethostbyaddr', side_effect=AssertionError('reverse lookup')):
+            server = Server(Path(root))
+            try:
+                self.assertEqual(server.server_name, '127.0.0.1')
+                self.assertEqual(server.server_port, server.socket.getsockname()[1])
+                self.assertEqual(server.origin, 'http://127.0.0.1:%d' % server.server_port)
+            finally:
+                server.server_close()
+                server.scheduler.close()
+
+
 class PdfInAPackage(unittest.TestCase):
     def test_renderer_missing_says_package(self):
         from desmou.api.pdf_preview import renderer_missing

@@ -3,6 +3,7 @@ import hmac
 import json
 import re
 import secrets
+import socketserver
 import sqlite3
 import threading
 import time
@@ -170,6 +171,14 @@ class Server(ThreadingHTTPServer):
         super().__init__(('127.0.0.1', 0), Handler)
         self.host = f'127.0.0.1:{self.server_port}'
         self.origin = 'http://' + self.host
+
+    def server_bind(self):
+        """Bind without http.server's `socket.getfqdn(host)`: that reverse DNS lookup of
+        127.0.0.1 took 35 s of every start on a macOS runner (D197, T014-A measurement), from
+        the source as from a package. DesMou never uses `server_name`."""
+        socketserver.TCPServer.server_bind(self)
+        host, port = self.server_address[:2]
+        self.server_name, self.server_port = host, port
 
     @property
     def search(self):
