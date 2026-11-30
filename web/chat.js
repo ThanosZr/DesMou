@@ -5,9 +5,10 @@
 // semester) and that people build: create, rename, describe, reorder (drag and drop or
 // Alt+↑/↓) and delete; messages grouped by author and day, Markdown and LaTeX, replies,
 // reactions, edits; a pseudonym made on first use (nothing to set up, D185). The log lives in
-// desmou/api/chat.py; nothing leaves this computer until a transport is approved (S004 P2).
+// desmou/api/chat.py. USER D200 / D202: peer-to-peer with DesMou copies on the same network, turned on
+// by the person (signed events, desmou/community/lan.py); otherwise nothing leaves this computer.
 const chatWords={en:{
-  title:'Chat',server:'ΣΗΜΜΥ · DesMou',local:'On this computer',localNote:'Local chat: for now your messages stay on this computer. Connecting with your fellow students comes once the way is decided (D185).',
+  title:'Chat',server:'ΣΗΜΜΥ · DesMou',local:'On this computer',localNote:'Local chat: your messages stay on this computer until you connect with fellow students on the same network (no server, no account).',
   localNoteDiscord:'Live with everyone now:',dismiss:'Got it',discord:'ΣΗΜΜΥ Discord',discordHint:'ΣΗΜΜΥ Discord (its own window, your Discord account)',discordOpened:'The Discord window is open.',discordBrowser:'Discord opened in your browser.',discordError:'Discord could not be opened.',
   home:'DesMou chat',browse:'Browse channels',createChannel:'Create channel',createCategory:'Create category',profile:'Your pseudonym',menu:'Server menu',
   cat_general:'General',semester:'Semester {n}',otherCourses:'Other courses',ch_general:'general',ch_questions:'questions',ch_offtopic:'off-topic',
@@ -27,7 +28,7 @@ const chatWords={en:{
   pseudonym:'Pseudonym',colour:'Colour',you:'you',tooLong:'At most {n} characters.',error:'That did not work.',conflict:'That changed meanwhile; the list is up to date now.',full:'The chat log is full.',
   moveUp:'Alt+↑ / Alt+↓ moves it',channels:'Channels',toggleSide:'Show or hide the channels',reactionBy:'{e} · {n}'},
 el:{
-  title:'Chat',server:'ΣΗΜΜΥ · DesMou',local:'Σε αυτόν τον υπολογιστή',localNote:'Τοπικό chat: προς το παρόν τα μηνύματά σου μένουν σε αυτόν τον υπολογιστή. Η σύνδεση με τους συμφοιτητές σου έρχεται όταν αποφασιστεί ο τρόπος (D185).',
+  title:'Chat',server:'ΣΗΜΜΥ · DesMou',local:'Σε αυτόν τον υπολογιστή',localNote:'Τοπικό chat: τα μηνύματά σου μένουν σε αυτόν τον υπολογιστή μέχρι να συνδεθείς με συμφοιτητές στο ίδιο δίκτυο (χωρίς server, χωρίς λογαριασμό).',
   localNoteDiscord:'Ζωντανά με όλους τώρα:',dismiss:'Εντάξει',discord:'Discord ΣΗΜΜΥ',discordHint:'Discord ΣΗΜΜΥ (δικό του παράθυρο, ο λογαριασμός σου στο Discord)',discordOpened:'Το παράθυρο Discord είναι ανοιχτό.',discordBrowser:'Το Discord άνοιξε στον browser σου.',discordError:'Δεν άνοιξε το Discord.',
   home:'Chat του DesMou',browse:'Περιήγηση στα κανάλια',createChannel:'Δημιουργία καναλιού',createCategory:'Δημιουργία κατηγορίας',profile:'Το ψευδώνυμό σου',menu:'Μενού του server',
   cat_general:'Γενικά',semester:'Εξάμηνο {n}',otherCourses:'Άλλα μαθήματα',ch_general:'γενικά',ch_questions:'ερωτήσεις',ch_offtopic:'εκτός-θέματος',
@@ -46,6 +47,19 @@ el:{
   profileText:'Χωρίς λογαριασμό και χωρίς ρυθμίσεις: αυτό το ψευδώνυμο φτιάχτηκε σε αυτόν τον υπολογιστή. Όταν το chat συνδεθεί με άλλους, ένα ψευδώνυμο δεν είναι ανωνυμία (D184).',
   pseudonym:'Ψευδώνυμο',colour:'Χρώμα',you:'εσύ',tooLong:'Έως {n} χαρακτήρες.',error:'Δεν έγινε.',conflict:'Κάτι άλλαξε στο μεταξύ· η λίστα είναι πια ενημερωμένη.',full:'Το αρχείο του chat γέμισε.',
   moveUp:'Alt+↑ / Alt+↓ για μετακίνηση',channels:'Κανάλια',toggleSide:'Εμφάνιση ή απόκρυψη των καναλιών',reactionBy:'{e} · {n}'}};
+// D202: the local-network chat, Block, the signing key.
+Object.assign(chatWords.en,{lanConnect:'📡 Connect on this network',lanOn:'Network · {n}',lanTitle:'Fellow students on this network',
+  lanAsk:'DesMou copies on this network (home, hotspot, lab) exchange the chat directly: no server, no account. Only your signed chat messages and your pseudonym are shared, nothing else of yours. Everyone on the network sees that this computer runs DesMou and its address, and whoever can see the network\'s traffic can read the chat. Windows may ask to allow DesMou on private networks: choose Allow. University Wi-Fi often blocks such connections.',
+  lanYes:'Connect',lanOff:'Disconnect',lanPeers:'Fellow students found now: {n}',lanSynced:'Last exchange: {t}',lanNever:'No exchange yet',lanReceived:'Messages and changes received: {n}',
+  lanError:'Finding others is blocked on this computer (the port is taken or a firewall blocks it); copies that find you still exchange with you.',lanSub:'On this network',
+  block:'Block',blockAsk:'Hide everything from {name} and stop exchanging it? You can undo this in your pseudonym\'s window.',blocked:'Blocked pseudonyms',unblock:'Unblock',noneBlocked:'None.',
+  fingerprint:'Your signing key',fingerprintNote:'It signs your messages: nobody can write, edit or delete in your name. Names are not unique; the tag and the key tell people apart.'});
+Object.assign(chatWords.el,{lanConnect:'📡 Σύνδεση στο δίκτυο',lanOn:'Δίκτυο · {n}',lanTitle:'Συμφοιτητές σε αυτό το δίκτυο',
+  lanAsk:'Τα αντίγραφα του DesMou σε αυτό το δίκτυο (σπίτι, hotspot, εργαστήριο) ανταλλάσσουν το chat απευθείας: χωρίς server, χωρίς λογαριασμό. Μοιράζονται μόνο τα υπογεγραμμένα μηνύματά σου στο chat και το ψευδώνυμό σου, τίποτε άλλο δικό σου. Όλοι στο δίκτυο βλέπουν ότι αυτός ο υπολογιστής τρέχει DesMou και τη διεύθυνσή του, και όποιος βλέπει την κίνηση του δικτύου μπορεί να διαβάσει το chat. Τα Windows μπορεί να ρωτήσουν αν επιτρέπεις το DesMou σε ιδιωτικά δίκτυα: διάλεξε «Αποδοχή». Το Wi-Fi του Πανεπιστημίου συχνά μπλοκάρει τέτοιες συνδέσεις.',
+  lanYes:'Σύνδεση',lanOff:'Αποσύνδεση',lanPeers:'Συμφοιτητές που βρέθηκαν τώρα: {n}',lanSynced:'Τελευταία ανταλλαγή: {t}',lanNever:'Καμία ανταλλαγή ακόμη',lanReceived:'Μηνύματα και αλλαγές που ήρθαν: {n}',
+  lanError:'Η αναζήτηση άλλων μπλοκάρεται σε αυτόν τον υπολογιστή (η θύρα είναι πιασμένη ή την κόβει firewall)· όσα αντίγραφα σε βρίσκουν ανταλλάσσουν κανονικά μαζί σου.',lanSub:'Στο δίκτυο',
+  block:'Αποκλεισμός',blockAsk:'Να κρυφτούν όλα από το {name} και να σταματήσει η ανταλλαγή τους; Αναιρείται από το παράθυρο του ψευδωνύμου σου.',blocked:'Αποκλεισμένα ψευδώνυμα',unblock:'Άρση αποκλεισμού',noneBlocked:'Κανένα.',
+  fingerprint:'Το κλειδί υπογραφής σου',fingerprintNote:'Υπογράφει τα μηνύματά σου: κανείς δεν μπορεί να γράψει, να διορθώσει ή να σβήσει στο όνομά σου. Τα ονόματα δεν είναι μοναδικά· το tag και το κλειδί ξεχωρίζουν τους ανθρώπους.'});
 const cw=(k,vars)=>{let s=chatWords[typeof lang==='string'&&lang==='el'?'el':'en'][k];if(s===undefined)s=k;if(vars)for(const [a,b] of Object.entries(vars))s=s.split('{'+a+'}').join(String(b));return s;};
 const CHAT_GROUP_MS=7*60*1000; // consecutive messages of one author within 7 minutes form a group (as Discord)
 const chat={noKatex:false,state:null,current:null,messages:new Map(),drafts:new Map(),readAtOpen:new Map(),reply:null,edit:null,confirm:null,picker:null,menu:false,side:false,notice:'',loading:false,failed:false};
@@ -150,7 +164,7 @@ async function chatLoad(){
     await chatLoadMessages(chat.current);
   }catch{chat.failed=true;}
   finally{chat.loading=false;}
-  chatDrawAll();chatMarkRead();
+  chatDrawAll();chatMarkRead();chatPollSchedule();
 }
 async function chatLoadMessages(ch,older=false){
   const entry=chat.messages.get(ch)||{items:[],more:false,loaded:false};
@@ -290,7 +304,7 @@ function chatDrawSide(v){
   parts.push(list);
   if(s){
     const me=chatEl('div','chat-me');
-    const who=chatEl('div','chat-me-who');who.append(chatEl('span','chat-me-name',s.me.name),chatEl('span','chat-me-sub','#'+s.me.tag+' · '+cw('local')));
+    const who=chatBtn('chat-me-who','',cw('profile'),chatProfileDialog);who.dataset.focus='me-who';who.append(chatEl('span','chat-me-name',s.me.name),chatEl('span','chat-me-sub','#'+s.me.tag+' · '+cw(s.transport?.on?'lanSub':'local')));
     const gear=chatBtn('chat-icon-btn visible','⚙',cw('profile'),chatProfileDialog);gear.dataset.focus='profile';gear.dataset.chatProfile='1';
     const av=chatAvatar(s.me.author);av.classList.add('me');
     me.append(av,who,gear);parts.push(me);
@@ -394,14 +408,18 @@ function chatDrawHead(v){
   const topic=chatBtn('chat-topic',chatChannelTopic(c),cw('channelSettings'),()=>c&&chatChannelDialog(c,c.cat));topic.dataset.focus='topic';
   const parts=[menu,h,topic];
   if(c?.kind==='course'&&c.course){const open=chatBtn('chat-head-action',cw('openCourse'),null,()=>workspaceOpen('course',c.course.id));open.dataset.focus='open-course';parts.push(open);}
+  const t=chat.state?.transport,on=!!t?.on;
+  const net=chatBtn('chat-head-action lan'+(on?' on':''),on?cw('lanOn',{n:t.peers}):cw('lanConnect'),cw('lanTitle'),chatLanDialog);net.dataset.focus='head-lan';net.dataset.chatLan=on?'on':'off';parts.push(net);
   const dc=chatBtn('chat-head-action discord','Discord',cw('discordHint'),chatDiscord);dc.dataset.focus='head-discord';parts.push(dc);
   v.head.replaceChildren(...parts);
 }
 function chatDrawBanner(v){
   const parts=[];let hidden=false;try{hidden=localStorage.getItem('desmou.chat.localNote')==='seen';}catch{}
+  if(chat.state?.transport?.on)hidden=true;  // connected: the note about a local chat no longer holds
   if(!hidden&&chat.state){
     const b=chatEl('div','chat-banner');b.setAttribute('role','note');
     b.append(chatEl('span','chat-banner-dot'),chatEl('span','chat-banner-text',cw('localNote')+' '+cw('localNoteDiscord')));
+    if(!chat.state.transport?.on){const net=chatBtn('chat-banner-btn lan',cw('lanConnect'),cw('lanTitle'),chatLanDialog);net.dataset.focus='banner-lan';b.append(net);}
     const dc=chatBtn('chat-banner-btn',cw('discord'),cw('discordHint'),chatDiscord);dc.dataset.focus='banner-discord';
     const ok=chatBtn('chat-banner-btn quiet',cw('dismiss'),null,()=>{try{localStorage.setItem('desmou.chat.localNote','seen');}catch{}chatDrawAll();});ok.dataset.focus='banner-ok';
     b.append(dc,ok);parts.push(b);
@@ -482,6 +500,7 @@ function chatMessage(m,head){
   const react=chatBtn('','☺',cw('react'),()=>{chat.picker=chat.picker===m.id?null:m.id;chatDrawAll();chatRefocus('.chat-picker .chat-pick');});react.dataset.focus='react-'+m.id;
   const reply=chatBtn('','↩',cw('reply'),()=>{chat.reply=m.id;chat.edit=null;chatDrawAll();chatFocusComposer();});reply.dataset.focus='reply-'+m.id;
   tools.append(react,reply);
+  if(!mine){const block=chatBtn('chat-tool-block','⊘',cw('block'),()=>chatBlockDialog(m.author));block.dataset.focus='block-'+m.id;tools.append(block);}
   if(mine){
     const edit=chatBtn('','✎',cw('edit'),()=>chatStartEdit(m));edit.dataset.focus='edit-'+m.id;
     const del=chatBtn('chat-danger-ink','🗑',cw('del'),()=>{chat.confirm=m.id;chatDrawAll();chatRefocus('[data-focus="confirm-'+m.id+'"]');});del.dataset.focus='del-'+m.id;
@@ -651,7 +670,13 @@ function chatProfileDialog(){
     const swatches=chatEl('div','chat-swatches');swatches.setAttribute('role','radiogroup');swatches.setAttribute('aria-label',cw('colour'));
     for(const c of s.colors){const b=chatBtn('chat-swatch','',c,()=>{color=c;for(const x of swatches.children)x.setAttribute('aria-checked',x.dataset.color===color?'true':'false');upd();});b.setAttribute('role','radio');b.dataset.color=c;b.style.setProperty('--c',c);b.setAttribute('aria-checked',c===color?'true':'false');swatches.append(b);}
     upd();
-    form.append(preview,chatField(cw('pseudonym'),name),chatField(cw('colour'),swatches),chatEl('p','chat-field-note',cw('profileText')));
+    const key=chatEl('div','chat-key');key.append(chatEl('code','chat-key-code',s.me.fingerprint||''),chatEl('span','chat-field-note',cw('fingerprintNote')));
+    const blocked=chatEl('div','chat-blocked');blocked.dataset.chatBlocked='1';
+    const drawBlocked=()=>{const list=chat.state?.prefs?.blocked||[];if(!list.length){blocked.replaceChildren(chatEl('span','chat-field-note',cw('noneBlocked')));return;}
+      blocked.replaceChildren(...list.map(a=>{const row=chatEl('div','chat-blocked-row'),pr=chatProfile(a);row.append(chatEl('span','chat-author',pr.name+' #'+(pr.tag||'')));
+        const un=chatBtn('chat-quiet',cw('unblock'),null,async()=>{if(await chatPrefs({blocked:(chat.state.prefs.blocked||[]).filter(x=>x!==a)})){await chatLoad();drawBlocked();}});row.append(un);return row;}));};
+    drawBlocked();
+    form.append(preview,chatField(cw('pseudonym'),name),chatField(cw('colour'),swatches),chatEl('p','chat-field-note',cw('profileText')),chatField(cw('fingerprint'),key),chatField(cw('blocked'),blocked));
     const status=chatEl('p','chat-form-status');status.setAttribute('role','status');
     const submit=chatBtn('chat-primary',cw('save'));submit.type='submit';
     form.append(status,chatDialogActions(chatBtn('chat-quiet',cw('cancel'),null,()=>d.close()),submit));
@@ -662,6 +687,51 @@ function chatProfileDialog(){
     };
     body.append(form);name.focus();name.select();
   });
+}
+// D202: the local-network connection (asked once with what it means), its state, and Block.
+function chatLanDialog(){
+  const s=chat.state;if(!s)return;const t=s.transport||{};
+  chatDialog(cw('lanTitle'),(body,d)=>{
+    const status=chatEl('p','chat-form-status');status.setAttribute('role','status');
+    if(!t.on){
+      const go=chatBtn('chat-primary',cw('lanYes'),null,async()=>{go.disabled=true;if(await chatPrefs({lan:true})){d.close();await chatLoad();}else{go.disabled=false;status.textContent=cw(chat.notice||'error');}});go.dataset.chatLanYes='1';
+      body.append(chatEl('p','chat-lan-ask',cw('lanAsk')),status,chatDialogActions(chatBtn('chat-quiet',cw('cancel'),null,()=>d.close()),go));go.focus();
+    }else{
+      const lines=[cw('lanPeers',{n:t.peers}),t.synced_at?cw('lanSynced',{t:chatDayLabel(t.synced_at)+' '+chatClock(t.synced_at)}):cw('lanNever'),cw('lanReceived',{n:t.received})];
+      for(const l of lines)body.append(chatEl('p','chat-lan-line',l));
+      if(t.error)body.append(chatEl('p','chat-field-note',cw('lanError')));
+      const off=chatBtn('chat-danger',cw('lanOff'),null,async()=>{if(await chatPrefs({lan:false})){d.close();await chatLoad();}else status.textContent=cw(chat.notice||'error');});off.dataset.chatLanOff='1';
+      body.append(status,chatDialogActions(chatBtn('chat-quiet',cw('cancel'),null,()=>d.close()),off));off.focus();
+    }
+  });
+}
+function chatBlockDialog(author){
+  const p=chatProfile(author);
+  chatDialog(cw('block'),(body,d)=>{
+    const yes=chatBtn('chat-danger',cw('block'),null,async()=>{const list=[...(chat.state?.prefs?.blocked||[]),author];if(await chatPrefs({blocked:[...new Set(list)]})){d.close();chat.messages.clear();await chatLoad();}});yes.dataset.chatBlockYes='1';
+    body.append(chatEl('p','',cw('blockAsk',{name:p.name+' #'+(p.tag||'')})),chatDialogActions(chatBtn('chat-quiet',cw('cancel'),null,()=>d.close()),yes));yes.focus();
+  });
+}
+// While the connection is on, the open chat looks for what peers brought every 3 s (one small
+// local request; the messages are read again only when the log changed).
+let chatPollTimer=null;
+function chatPollSchedule(){
+  const on=!!chat.state?.transport?.on;
+  if(on&&!chatPollTimer)chatPollTimer=setInterval(chatPoll,3000);
+  if(!on&&chatPollTimer){clearInterval(chatPollTimer);chatPollTimer=null;}
+}
+async function chatPoll(){
+  if(chat.loading||![...chatPanels].some(p=>p.isConnected))return;
+  try{
+    const before=chat.state;const s=await api('/api/chat/state',{});
+    const changed=!before||s.events!==before.events||s.seq!==before.seq;
+    const bt=before?.transport||{},st=s.transport||{};
+    const net=bt.on!==st.on||bt.peers!==st.peers||bt.error!==st.error;
+    chat.state=s;
+    if(changed&&chat.current){await chatLoadMessages(chat.current);chatDrawAll();chatMarkRead();}
+    else if(net)chatDrawAll();  // nothing new: no redraw under the person's typing
+    chatPollSchedule();
+  }catch{}
 }
 // The course page's button (app.js coursePanel): the course's channel, followed from then on.
 function chatCourseButton(c){const b=button(lang==='el'?'Chat μαθήματος':'Course chat',()=>chatOpen(c.id));b.className='course-chat';return b;}

@@ -143,6 +143,7 @@ class Server(ThreadingHTTPServer):
         # the pseudonym's key and the view preferences private; opened on first use, no network.
         self.chat_slot = threading.BoundedSemaphore(1)
         self.chat = chat_http.ChatAPI(workspace_root)
+        self.chat.lan_resume()  # D202: only if the person left the local-network connection on
         # T007 slice 2 (D105/D106): the local search index, in memory, built on first use.
         self.search_slot = threading.BoundedSemaphore(1)
         self._search = None

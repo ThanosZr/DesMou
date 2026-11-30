@@ -11,8 +11,11 @@ and its id is the SHA-256 of those bytes. Objects created by an event (a categor
 message) take the event's id. The fold applies events in (lamport, author, id) order and skips an
 event that does not apply to the state it meets (a channel deleted meanwhile, an edit of somebody
 else's message): a replica that receives events in another order still reaches the same state.
-Signatures are not here: the author is a random key id made on this computer and nothing leaves
-it; signing comes with the transport (DESMOU_CHAT.md).
+Version 1 events (the first local slice) have a random 32-hex author id and stay on this
+computer. Version 2 events (D202) are signed: the author is an Ed25519 public key (64 hex) and
+``sig`` (128 hex) signs the canonical bytes of the event without it; only they are exchanged with
+peers on the local network (desmou.community.lan), and the author-only rules of the fold then
+hold between copies.
 
 Some things exist without any event ("genesis"): the general category with three channels
 (D185: a general chat) and one channel per course of the catalogue (``course:<code>``, D186:
@@ -23,7 +26,10 @@ import json
 import re
 
 VERSION = 1
+SIGNED = 2
 HEX32 = re.compile(r'[0-9a-f]{32}')
+HEX64 = re.compile(r'[0-9a-f]{64}')
+SIG = re.compile(r'[0-9a-f]{128}')
 EVENT_ID = re.compile(r'[0-9a-f]{64}')
 COURSE_CHANNEL = re.compile(r'course:[0-9]{1,12}')
 GENERAL = 'cat:general'
@@ -139,7 +145,7 @@ def canonical(event):
 
 
 def make_event(kind, author, lamport, at, body):
-    """(id, canonical bytes) of a new event; raises ValueError for an invalid one."""
+    """(id, canonical bytes) of a new v1 (unsigned, local) event; raises ValueError for an invalid one."""
     event = {'v': VERSION, 'kind': kind, 'author': author, 'lamport': lamport, 'at': at, 'body': body}
     validate_event(event)
     raw = canonical(event)
@@ -147,23 +153,55 @@ def make_event(kind, author, lamport, at, body):
     return hashlib.sha256(raw).hexdigest(), raw
 
 
+def unsigned(event):
+    """The canonical bytes that a v2 event's signature signs (the event without `sig`)."""
+    return canonical({k: v for k, v in event.items() if k != 'sig'})
+
+
+def make_signed_event(kind, seed, author, lamport, at, body):
+    """(id, canonical bytes) of a new v2 event signed by the Ed25519 `seed` of `author`."""
+    from desmou.community import ed25519
+    event = {'v': SIGNED, 'kind': kind, 'author': author, 'lamport': lamport, 'at': at, 'body': body}
+    event['sig'] = ed25519.sign(seed, unsigned(event), bytes.fromhex(author)).hex()
+    validate_event(event)
+    raw = canonical(event)
+    require(len(raw) <= MAX['event_bytes'], 'chat event too large')
+    return hashlib.sha256(raw).hexdigest(), raw
+
+
 def validate_event(event):
-    require(type(event) is dict and set(event) == {'v', 'kind', 'author', 'lamport', 'at', 'body'} and event['v'] == VERSION)
-    require(type(event['author']) is str and HEX32.fullmatch(event['author']) is not None)
+    require(type(event) is dict and event.get('v') in (VERSION, SIGNED))
+    if event['v'] == VERSION:
+        require(set(event) == {'v', 'kind', 'author', 'lamport', 'at', 'body'})
+        require(type(event['author']) is str and HEX32.fullmatch(event['author']) is not None)
+    else:
+        require(set(event) == {'v', 'kind', 'author', 'lamport', 'at', 'body', 'sig'})
+        require(type(event['author']) is str and HEX64.fullmatch(event['author']) is not None)
+        require(type(event['sig']) is str and SIG.fullmatch(event['sig']) is not None)
     require(type(event['lamport']) is int and 1 <= event['lamport'] < 2 ** 53)
     require(type(event['at']) is int and 0 <= event['at'] < 2 ** 53)
     validate_body(event['kind'], event['body'])
 
 
-def parse(event_id, raw):
-    """The event of stored bytes, or None when the bytes are not that event (id = SHA-256 of
-    the canonical bytes) or not a valid event: a damaged row is skipped, never trusted."""
+def signature_valid(event):
+    """True for a v2 event whose signature its author made (a v1 event is never valid here)."""
+    from desmou.community import ed25519
+    return (event.get('v') == SIGNED
+            and ed25519.verify(bytes.fromhex(event['author']), unsigned(event), bytes.fromhex(event['sig'])))
+
+
+def parse(event_id, raw, verify=False):
+    """The event of stored or received bytes, or None when the bytes are not that event (id =
+    SHA-256 of the canonical bytes) or not a valid event: a damaged row is skipped, never trusted.
+    `verify` (bytes from a peer): also a v2 event with a valid signature."""
     try:
-        if hashlib.sha256(raw).hexdigest() != event_id:
+        if len(raw) > MAX['event_bytes'] or hashlib.sha256(raw).hexdigest() != event_id:
             return None
         event = json.loads(raw.decode('utf-8'))
         validate_event(event)
         if canonical(event) != raw:
+            return None
+        if verify and not signature_valid(event):
             return None
         return event
     except (ValueError, TypeError, UnicodeDecodeError, RecursionError):
@@ -192,6 +230,7 @@ class Chat:
         self.lamport = 0
         self.count = 0
         self.seq = 0
+        self.hidden = set()  # authors the person blocked: their messages are not shown (D202)
 
     # ------------------------------------------------------------------ helpers
     def _channel(self, ch, create_course=False):
@@ -357,7 +396,7 @@ class Chat:
         `unread` counts other authors' messages after the person's last read one (`read`)."""
         out, read = {}, read or {}
         for ch, items in self.messages.items():
-            live = [m for m in items if not m['deleted']]
+            live = [m for m in items if not m['deleted'] and m['author'] not in self.hidden]
             if live and self._channel(ch) is not None:
                 last, seen = live[-1], read.get(ch, 0)
                 out[ch] = {'count': len(live), 'last_seq': last['seq'], 'last_at': last['at'],
@@ -368,7 +407,7 @@ class Chat:
         """The live messages of `ch` (oldest first), at most `limit` before the message `before`."""
         if self._channel(ch) is None and not (COURSE_CHANNEL.fullmatch(ch) and ch not in self.channels):
             raise Inapplicable('no such channel')  # a course channel exists before its first message
-        live = [m for m in self.messages.get(ch, []) if not m['deleted']]
+        live = [m for m in self.messages.get(ch, []) if not m['deleted'] and m['author'] not in self.hidden]
         end = len(live)
         if before is not None:
             ids = [m['id'] for m in live]

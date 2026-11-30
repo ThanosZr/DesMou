@@ -3,12 +3,15 @@
 The log is community data: ``<root>/community/chat.sqlite3`` holds the events, nothing else; it
 is the part that a later transport would replicate (DESMOU_CHAT.md). The person's own side is
 private: ``<root>/private/chat.json`` keeps the author key of the pseudonym and the view
-preferences (followed courses, last read message per channel, collapsed categories). Nothing is
-sent anywhere: there is no network code here (S004 P2).
+preferences (followed courses, last read message per channel, collapsed categories) and, since
+D202, the Ed25519 seed of the person's signing key, the blocked pseudonyms and whether the chat
+connects with peers on the local network (`lan`, off until the person turns it on). The network
+code is in desmou.community.lan; this module only stores, folds and serves events to it.
 
 Every route needs the session header and DesMou's exact Origin (checked by the server like every
 private API), takes strict JSON (no floats, no duplicate keys) and exact fields.
 """
+import hashlib
 import json
 import os
 import re
@@ -26,11 +29,20 @@ POSTS = ('/api/chat/state', '/api/chat/messages', '/api/chat/op', '/api/chat/pre
 LIMIT = 32768
 COURSE = re.compile(r'ntua-ece:course:[0-9]{1,12}')
 SEMESTER = re.compile(r'sem:[0-9]{1,2}')
-PREF_LIMITS = {'follow': 500, 'unfollow': 500, 'read': 2000, 'collapsed': 120}
+PREF_LIMITS = {'follow': 500, 'unfollow': 500, 'read': 2000, 'collapsed': 120, 'blocked': 500}
+PREF_KEYS = set(PREF_LIMITS) | {'lan'}
+PRIVATE_KEYS = {'v', 'author', 'key', 'legacy'}
 
 
 def _valid_prefs(prefs):
-    model.require(type(prefs) is dict and set(prefs) <= set(PREF_LIMITS), 'invalid chat preferences')
+    model.require(type(prefs) is dict and set(prefs) <= PREF_KEYS, 'invalid chat preferences')
+    if 'lan' in prefs:
+        model.require(type(prefs['lan']) is bool, 'invalid chat preferences')
+    if 'blocked' in prefs:
+        v = prefs['blocked']
+        model.require(type(v) is list and len(v) <= PREF_LIMITS['blocked'] and len(set(v)) == len(v)
+                      and all(type(a) is str and (model.HEX64.fullmatch(a) or model.HEX32.fullmatch(a)) for a in v),
+                      'invalid chat preferences')
     for key in ('follow', 'unfollow'):
         if key in prefs:
             v = prefs[key]
@@ -46,6 +58,17 @@ def _valid_prefs(prefs):
                       and all(type(c) is str and (model.category_id(c) or SEMESTER.fullmatch(c)) for c in v), 'invalid chat preferences')
 
 
+def event_v2(raw):
+    """Whether canonical bytes are a v2 event ("v" is the last key of sorted canonical JSON)."""
+    return raw.endswith(b',"v":2}')
+
+
+def _new_key():
+    from desmou.community import ed25519
+    seed = secrets.token_bytes(32)
+    return seed.hex(), ed25519.public_key(seed).hex()
+
+
 class ChatAPI:
     def __init__(self, root=None):
         self.paths = WorkspacePaths(default_root() if root is None else Path(root))
@@ -53,6 +76,9 @@ class ChatAPI:
         self._chat = None
         self._prefs = None
         self.skipped = 0  # stored events that were damaged or did not apply on load
+        self._shared = None  # (seq, {id: author}, bucket digests) of the signed events, for peers
+        self.lan = None  # desmou.community.lan.LanNode while the person has it on (D202)
+        self.lan_options = {}  # tests: discovery port and beacon targets
 
     # ------------------------------------------------------------------ storage
     @property
@@ -97,27 +123,46 @@ class ChatAPI:
                     chat.apply(eid, event, seq)
                 except model.Inapplicable:
                     skipped += 1
+            chat.hidden = set(self._prefs['blocked']) if self._prefs else set()
             self._chat, self.skipped = chat, skipped
+            self._shared = None
+            self._authors = {eid: event['author'] for _, _, eid, event in events if event['v'] == model.SIGNED}
         return self._chat
 
     def prefs(self):
+        """The private preferences; on first use a new signed pseudonym, nothing to set up (D185).
+        A v1 file (random author id, before D202) gets a signing key; its id becomes `legacy`,
+        whose name and colour the new key takes over."""
         if self._prefs is None:
-            value = None
+            value, raw = None, None
             try:
                 raw = self.prefs_path.read_bytes() if self.prefs_path.is_file() and not self.prefs_path.is_symlink() else None
                 if raw is not None:
                     value = json.loads(raw, object_pairs_hook=pairs, parse_float=reject, parse_constant=reject)
-                    if not (type(value) is dict and set(value) == {'v', 'author', *PREF_LIMITS} and value['v'] == 1
+                    old = {'follow', 'unfollow', 'read', 'collapsed'}
+                    if (type(value) is dict and set(value) == {'v', 'author', *old} and value['v'] == 1
                             and type(value['author']) is str and model.HEX32.fullmatch(value['author'])):
-                        value = None
+                        _valid_prefs({k: value[k] for k in old})
+                        key, author = _new_key()
+                        value = {**value, 'v': 2, 'author': author, 'key': key, 'legacy': value['author'], 'blocked': [], 'lan': False}
+                        self._write_prefs(value)
+                    elif (type(value) is dict and set(value) == PRIVATE_KEYS | PREF_KEYS and value['v'] == 2
+                            and type(value['key']) is str and model.HEX64.fullmatch(value['key'])
+                            and type(value['author']) is str and model.HEX64.fullmatch(value['author'])
+                            and (value['legacy'] is None or type(value['legacy']) is str and model.HEX32.fullmatch(value['legacy']))):
+                        _valid_prefs({k: value[k] for k in PREF_KEYS})
                     else:
-                        _valid_prefs({k: value[k] for k in PREF_LIMITS})
+                        value = None
             except (OSError, ValueError, UnicodeDecodeError, RecursionError):
                 value = None
-            if value is None:  # first use (or an unreadable file): a new pseudonym, nothing to set up (D185)
-                value = {'v': 1, 'author': secrets.token_hex(16), 'follow': [], 'unfollow': [], 'read': {}, 'collapsed': []}
+            if value is None:
+                key, author = _new_key()
+                value = {'v': 2, 'author': author, 'key': key, 'legacy': None, 'follow': [], 'unfollow': [], 'read': {},
+                         'collapsed': [], 'blocked': [], 'lan': False}
                 self._write_prefs(value)
             self._prefs = value
+            if self._chat is not None:
+                self._chat.hidden = set(value['blocked'])
         return self._prefs
 
     def _write_prefs(self, value):
@@ -143,7 +188,11 @@ class ChatAPI:
         chat = self.chat()
         if chat.count >= model.MAX['events']:
             raise OverflowError('the chat log is full')
-        eid, raw = model.make_event(kind, author, chat.lamport + 1, int(time.time() * 1000), body)
+        prefs = self.prefs()
+        if author == prefs['author']:  # the person's events are signed (D202)
+            eid, raw = model.make_signed_event(kind, bytes.fromhex(prefs['key']), author, chat.lamport + 1, int(time.time() * 1000), body)
+        else:  # tests write another author's v1 event as before
+            eid, raw = model.make_event(kind, author, chat.lamport + 1, int(time.time() * 1000), body)
         db = self._open()
         try:
             with transaction(db):
@@ -156,7 +205,95 @@ class ChatAPI:
             raise
         finally:
             db.close()
+        if event_v2(raw):
+            self._authors[eid] = author
+            self._shared = None
         return eid, seq
+
+    # ------------------------------------------------------------------ peers (desmou.community.lan)
+    def merge(self, events):
+        """Store events received from peers, already checked by `model.parse(.., verify=True)`
+        ([(id, raw)]), then fold again so that every copy reaches the same state. Returns the
+        number of new events."""
+        with self.lock:
+            chat = self.chat()
+            blocked = set(self.prefs()['blocked'])
+            room = max(0, model.MAX['events'] - chat.count)
+            fresh = [(eid, raw) for eid, raw in events if eid not in self._authors][:room]
+            if not fresh:
+                return 0
+            db = self._open()
+            try:
+                with transaction(db):
+                    added = 0
+                    for eid, raw in fresh:
+                        event = model.parse(eid, raw)
+                        if event is None or event['v'] != model.SIGNED or event['author'] in blocked:
+                            continue
+                        added += db.execute('INSERT OR IGNORE INTO events (id, raw) VALUES (?, ?)', (eid, raw)).rowcount
+            finally:
+                db.close()
+            self._chat = None  # fold again from the disk: arrival order must not matter
+            self.chat()
+            return added
+
+    def shared(self):
+        """(ids of the signed events peers may have, {bucket: digest}): blocked authors left out."""
+        with self.lock:
+            chat = self.chat()
+            if self._shared is None or self._shared[0] != (chat.seq, chat.count, tuple(sorted(chat.hidden))):
+                ids = {eid: a for eid, a in self._authors.items() if a not in chat.hidden}
+                buckets = {}
+                for eid in sorted(ids):
+                    buckets.setdefault(eid[:2], []).append(eid)
+                digests = {b: hashlib.sha256(''.join(v).encode()).hexdigest()[:16] for b, v in buckets.items()}
+                self._shared = ((chat.seq, chat.count, tuple(sorted(chat.hidden))), ids, buckets, digests)
+            return self._shared[1:]
+
+    def digest(self):
+        """16 hex of all shared ids, for the beacon (equal digests: nothing to exchange)."""
+        ids, _, digests = self.shared()
+        return len(ids), hashlib.sha256(''.join('%s%s' % kv for kv in sorted(digests.items())).encode()).hexdigest()[:16]
+
+    def raw_events(self, ids):
+        """{id: raw bytes} of shared signed events among `ids`."""
+        shared, _, _ = self.shared()
+        wanted = [i for i in ids if i in shared]
+        if not wanted:
+            return {}
+        db = self._open()
+        try:
+            rows = db.execute('SELECT id, raw FROM events WHERE id IN (%s)' % ','.join('?' * len(wanted)), wanted).fetchall()
+        finally:
+            db.close()
+        return {eid: bytes(raw) for eid, raw in rows}
+
+    def known(self, eid):
+        with self.lock:
+            self.chat()
+            return eid in self._authors
+
+    def lan_resume(self):
+        """At startup: the local-network connection again, if the person left it on."""
+        try:
+            if self.prefs_path.is_file() and self.prefs().get('lan'):
+                self._lan_set(True)
+        except (OSError, ValueError):
+            pass
+
+    def _lan_set(self, on):
+        from desmou.community.lan import LanNode
+        if on and self.lan is None:
+            node = LanNode(self, **self.lan_options)
+            node.start()
+            self.lan = node
+        elif not on and self.lan is not None:
+            node, self.lan = self.lan, None
+            node.stop()
+
+    def shutdown(self):
+        if self.lan is not None:
+            self._lan_set(False)
 
     def op(self, request):
         """{kind, body}: one event by the person; the new state."""
@@ -165,20 +302,34 @@ class ChatAPI:
             author = self.prefs()['author']
             model.validate_body(request['kind'], request['body'])
             if request['kind'] == 'msg.post' and author not in self.chat().profiles:
-                p = model.default_profile(author)  # the pseudonym goes with the first message
+                p = self._profile(author)  # the pseudonym goes with the first message
                 self._append('profile.set', {'name': p['name'], 'color': p['color']}, author)
             eid, seq = self._append(request['kind'], request['body'], author)
             return {'id': eid, 'seq': seq, 'state': self.state()}
 
+    def _profile(self, author):
+        """The name and colour `author` has, else those of the person's legacy (v1) id, else the default."""
+        chat, prefs = self.chat(), self.prefs()
+        mine = chat.profiles.get(author)
+        if mine is None and author == prefs['author'] and prefs['legacy']:
+            mine = chat.profiles.get(prefs['legacy'])
+        return mine or model.default_profile(author)
+
     def set_prefs(self, request):
-        """Some of {follow, unfollow, read, collapsed}, each replaced as a whole."""
+        """Some of {follow, unfollow, read, collapsed, blocked, lan}, each replaced as a whole."""
         _valid_prefs(request)
         model.require(len(request) > 0, 'invalid chat preferences')
         with self.lock:
-            value = {**self.prefs(), **request}
+            prefs = self.prefs()
+            model.require(prefs['author'] not in request.get('blocked', ()), 'one does not block oneself')
+            value = {**prefs, **request}
             self._write_prefs(value)
             self._prefs = value
-            return {'prefs': {k: value[k] for k in PREF_LIMITS}}
+            if self._chat is not None:
+                self._chat.hidden = set(value['blocked'])
+            if 'lan' in request:
+                self._lan_set(request['lan'])
+            return {'prefs': {k: value[k] for k in PREF_KEYS}}
 
     def messages(self, request):
         model.require(type(request) is dict and set(request) == {'ch', 'before', 'limit'} and model.channel_id(request['ch'])
@@ -192,17 +343,17 @@ class ChatAPI:
             chat, prefs = self.chat(), self.prefs()
             author = prefs['author']
             mine = chat.profiles.get(author)
-            default = model.default_profile(author)
-            return {'me': {'author': author, 'name': (mine or default)['name'], 'color': (mine or default)['color'], 'tag': default['tag'],
-                           'logged': mine is not None},
+            shown = self._profile(author)
+            return {'me': {'author': author, 'name': shown['name'], 'color': shown['color'], 'tag': model.default_profile(author)['tag'],
+                           'logged': mine is not None, 'fingerprint': ' '.join(author[i:i + 4] for i in range(0, 16, 4))},
                     **chat.structure(),
                     'stats': chat.stats(author, prefs['read']),
                     'profiles': {a: {**p, 'tag': model.default_profile(a)['tag']} for a, p in chat.profiles.items()},
-                    'prefs': {k: prefs[k] for k in PREF_LIMITS},
+                    'prefs': {k: prefs[k] for k in PREF_KEYS},
                     'seq': chat.seq, 'events': chat.count, 'skipped': self.skipped,
                     'reactions': list(model.REACTIONS), 'colors': list(model.COLORS),
                     'limits': {k: model.MAX[k] for k in ('channel_name', 'category_name', 'topic', 'text', 'profile_name', 'categories', 'channels')},
-                    'transport': None}  # nothing leaves this computer (D186)
+                    'transport': self.lan.status() if self.lan is not None else {'mode': 'lan', 'on': False}}
 
 
 def _body(handler):

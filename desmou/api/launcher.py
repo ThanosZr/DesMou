@@ -211,6 +211,7 @@ def launch(tab=False, lang='en', smoke=False):
         s.forum_window.shutdown()
         s.github_window.shutdown()
         s.discord_window.shutdown()
+        s.chat.shutdown()  # D202: the local-network chat stops with DesMou
         s.server_close()
         s.scheduler.close()
         phase('server_shutdown_ms')

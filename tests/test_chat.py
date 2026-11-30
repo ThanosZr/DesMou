@@ -195,12 +195,13 @@ class Store(unittest.TestCase):
         """D185: no setting before the first message; the pseudonym goes with it."""
         api = ChatAPI(self.root)
         s = api.state()
-        self.assertRegex(s['me']['author'], r'^[0-9a-f]{32}$')
+        self.assertRegex(s['me']['author'], r'^[0-9a-f]{64}$')  # D202: an Ed25519 public key
         self.assertFalse(s['me']['logged'])
-        self.assertIsNone(s['transport'])
+        self.assertEqual(s['transport'], {'mode': 'lan', 'on': False})  # off until the person turns it on
         self.assertEqual(s['events'], 0)
         prefs = json.loads((self.root / 'private' / 'chat.json').read_text())
-        self.assertEqual(set(prefs), {'v', 'author', 'follow', 'unfollow', 'read', 'collapsed'})
+        self.assertEqual(set(prefs), {'v', 'author', 'key', 'legacy', 'follow', 'unfollow', 'read', 'collapsed', 'blocked', 'lan'})
+        self.assertEqual((prefs['v'], prefs['lan'], prefs['legacy']), (2, False, None))
         if hasattr(__import__('os'), 'getuid'):
             self.assertEqual((self.root / 'private' / 'chat.json').stat().st_mode & 0o777, 0o600)
         r = api.op({'kind': 'msg.post', 'body': {'ch': 'ch:general', 'text': 'Γεια σας', 'reply': None}})
@@ -271,7 +272,7 @@ class Store(unittest.TestCase):
                 api.set_prefs(bad)
         # An unreadable preferences file is replaced by a new pseudonym (never a crash).
         (self.root / 'private' / 'chat.json').write_text('{"v": 1, "author": "zz"}')
-        self.assertRegex(ChatAPI(self.root).state()['me']['author'], r'^[0-9a-f]{32}$')
+        self.assertRegex(ChatAPI(self.root).state()['me']['author'], r'^[0-9a-f]{64}$')
 
     def test_limits(self):
         api = ChatAPI(self.root)

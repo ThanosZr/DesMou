@@ -1,6 +1,7 @@
 """Developer-only Chromium acceptance of the DesMou chat (USER D186), fully offline, on the synthetic
-seeded snapshot (headless; no OS window identity claimed). Local only: the chat has no network
-code, and this checks that the page makes no request outside DesMou's own origin.
+seeded snapshot (headless; no OS window identity claimed). The local-network connection stays off
+here (tools/chat_lan_e2e.py tests it, D202), and this checks that the page makes no request
+outside DesMou's own origin.
 
 Checks: the chat opens with its general category and rooms and nothing to set up; the local note;
 categories and channels created from the server menu and a category's "+" (the typed name becomes
@@ -225,7 +226,7 @@ def run(browser, root, out):
             expect(chat.locator('.chat-ch-name', has_text='γραμμική-άλγεβρα')).to_have_count(1)
             require(not errors, 'browser errors after restart %r' % errors[:3])
             stats = page.evaluate('() => ({events: chat.state.events, skipped: chat.state.skipped, transport: chat.state.transport})')
-            require(stats['skipped'] == 0 and stats['transport'] is None, 'restart state %r' % stats)
+            require(stats['skipped'] == 0 and stats['transport'] == {'mode': 'lan', 'on': False}, 'restart state %r' % stats)  # D202: off until turned on
             out['session_2'] = {'language': 'el', **stats}
         finally:
             context.close()
