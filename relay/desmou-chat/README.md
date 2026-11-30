@@ -2,7 +2,18 @@
 
 A Cloudflare Worker with one Durable Object (SQLite storage) that keeps the DesMou chat's **signed** event log, so that students anywhere can talk (USER D204; threat model D205 in `docs/DESMOU_CHAT.md`). It lives in the DesMou repository under `relay/desmou-chat/`. DesMou connects to it only when a person turns on "Through the internet" in the chat, and only after its address is built into DesMou (`desmou/community/relay.py`, `DEFAULT_URL`).
 
-## Ελληνικά: deploy στον λογαριασμό σου (μία φορά, δωρεάν)
+## Ελληνικά: deploy από το GitHub, χωρίς τερματικό (προτεινόμενο, D209)
+Το token του Cloudflare μένει μόνο στο Cloudflare και στα secrets του GitHub. Δεν μπαίνει σε chat ή σε αρχείο.
+1. Λογαριασμός Cloudflare: https://dash.cloudflare.com/sign-up (το δωρεάν πλάνο αρκεί). Άνοιξε μία φορά το **Workers & Pages** και διάλεξε ένα subdomain `<όνομα>.workers.dev`, αν σου ζητηθεί.
+2. **Account ID**: στο Workers & Pages φαίνεται δεξιά ως «Account ID» (είναι και το μακρύ κομμάτι στη διεύθυνση `dash.cloudflare.com/<account id>`). Αντέγραψέ το.
+3. **Token**: πάνω δεξιά, εικονίδιο προφίλ → **My Profile** → **API Tokens** → **Create Token** → στο πρότυπο **Edit Cloudflare Workers** πάτα **Use template**. Στο «Account Resources» διάλεξε τον λογαριασμό σου, στο «Zone Resources» άφησε **All zones**. Μετά **Continue to summary** → **Create Token** και αντέγραψε το token (φαίνεται μία φορά).
+4. **GitHub**: στο repository → **Settings** → **Secrets and variables** → **Actions** → **New repository secret**. Name `CLOUDFLARE_API_TOKEN`, Secret το token, **Add secret**. Ξανά για `CLOUDFLARE_ACCOUNT_ID` με το Account ID.
+5. **Actions** → **DesMou chat relay deploy (owner, manual)** → **Run workflow** (branch `main`) → **Run workflow**. Σε 1–2 λεπτά η σελίδα του run γράφει «DesMou chat relay deployed» και τη διεύθυνση `https://desmou-chat.<όνομα>.workers.dev`. Το workflow ελέγχει μόνο του ότι απαντά το `/v1/summary`.
+6. Στείλε τη διεύθυνση (δεν είναι μυστική). Μπαίνει στο `DEFAULT_URL`.
+
+Για ξανά deploy (π.χ. μετά από αλλαγή στο `BLOCKED_AUTHORS`), αρκεί το βήμα 5. Για να ακυρώσεις την πρόσβαση, σβήσε το token στο Cloudflare (API Tokens → Delete) ή το secret στο GitHub.
+
+## Ελληνικά: deploy από τερματικό
 1. Λογαριασμός Cloudflare: https://dash.cloudflare.com/sign-up (το δωρεάν πλάνο αρκεί). Στο Workers & Pages διάλεξε ένα subdomain `<όνομα>.workers.dev`, αν σου ζητηθεί.
 2. Εγκατάσταση του Node.js LTS: https://nodejs.org
 3. Σε τερματικό, στον φάκελο του DesMou:
@@ -17,7 +28,16 @@ A Cloudflare Worker with one Durable Object (SQLite storage) that keeps the DesM
 
 Συντήρηση: για να αποκλείσεις ψευδώνυμο σε όλους, βάλε το κλειδί του (64 hex, το «κλειδί υπογραφής» στο προφίλ του, ολόκληρο) στο `BLOCKED_AUTHORS` του `wrangler.json`, χωρισμένα με κόμμα, και ξανατρέξε `npx wrangler deploy`. Τα γεγονότα του σβήνονται από το relay. Για να αδειάσεις όλο το log, διάγραψε το Worker από το dashboard και ξανακάνε deploy.
 
-## English: deploy on your account (once, free plan)
+## English: deploy from GitHub, no terminal (recommended, D209)
+The Cloudflare token stays in Cloudflare and in GitHub's secrets, never in a chat or a file.
+1. A Cloudflare account (free plan); open **Workers & Pages** once and pick a `<name>.workers.dev` subdomain if asked.
+2. **Account ID**: shown on Workers & Pages ("Account ID"; also the long part of `dash.cloudflare.com/<account id>`).
+3. **Token**: profile icon → **My Profile** → **API Tokens** → **Create Token** → template **Edit Cloudflare Workers** → **Use template**; Account Resources: your account; Zone Resources: **All zones**; **Continue to summary** → **Create Token**; copy it (shown once).
+4. **GitHub**: repository → **Settings** → **Secrets and variables** → **Actions** → **New repository secret**: `CLOUDFLARE_API_TOKEN` (the token) and `CLOUDFLARE_ACCOUNT_ID` (the Account ID).
+5. **Actions** → **DesMou chat relay deploy (owner, manual)** → **Run workflow** on `main`. The run's summary shows the address and the workflow checks that `/v1/summary` answers. A run with "dry_run" ticked only checks the configuration and the bundle.
+6. Send the address (not a secret): it goes into `DEFAULT_URL`. To revoke: delete the token in Cloudflare or the secret in GitHub.
+
+## English: deploy from a terminal
 1. A Cloudflare account: https://dash.cloudflare.com/sign-up (the free plan is enough); pick a `<name>.workers.dev` subdomain under Workers & Pages if asked.
 2. Node.js LTS: https://nodejs.org
 3. In a terminal, in the DesMou folder: `cd relay/desmou-chat`, `npx wrangler login` (opens the browser to authorize), `npx wrangler deploy` (prints the address, e.g. `https://desmou-chat.<name>.workers.dev`).

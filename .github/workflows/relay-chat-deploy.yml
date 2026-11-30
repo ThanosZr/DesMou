@@ -1,0 +1,89 @@
+name: DesMou chat relay deploy (owner, manual)
+
+# D209: the owner deploys relay/desmou-chat to his own Cloudflare account from GitHub, so that the
+# Cloudflare token never passes through a chat or a file. It runs only when someone with write
+# access presses "Run workflow"; never on a push or a pull request.
+# Secrets (Settings > Secrets and variables > Actions): CLOUDFLARE_API_TOKEN (template
+# "Edit Cloudflare Workers") and CLOUDFLARE_ACCOUNT_ID.
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Only check the configuration and the bundle, deploy nothing'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: relay-chat-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: relay/desmou-chat
+    env:
+      WRANGLER: wrangler@4.169.1
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Worker tests (the same checks as the CI)
+        run: node --test
+      - name: Configuration and bundle (dry run)
+        run: npx --yes "$WRANGLER" deploy --dry-run --outdir "$RUNNER_TEMP/bundle"
+      - name: Secrets are set
+        if: ${{ !inputs.dry_run }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          missing=''
+          [ -n "$CLOUDFLARE_API_TOKEN" ] || missing="$missing CLOUDFLARE_API_TOKEN"
+          [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || missing="$missing CLOUDFLARE_ACCOUNT_ID"
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository secrets:$missing (Settings > Secrets and variables > Actions). See relay/desmou-chat/README.md."
+            exit 1
+          fi
+      - name: Deploy to the owner's Cloudflare account
+        if: ${{ !inputs.dry_run }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          npx --yes "$WRANGLER" deploy 2>&1 | tee "$RUNNER_TEMP/deploy.log"
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            if grep -qi 'workers.dev subdomain' "$RUNNER_TEMP/deploy.log"; then
+              echo "::error::The account has no workers.dev subdomain yet: open Workers & Pages in the Cloudflare dashboard once, choose one, then run this again."
+            fi
+            exit "$status"
+          fi
+          url=$(grep -oE 'https://desmou-chat\.[a-z0-9-]+\.workers\.dev' "$RUNNER_TEMP/deploy.log" | head -n 1)
+          [ -n "$url" ] || { echo "::error::Deployed, but the workers.dev address was not found in the output."; exit 1; }
+          echo "RELAY_URL=$url" >> "$GITHUB_ENV"
+      - name: The relay answers
+        if: ${{ !inputs.dry_run }}
+        run: |
+          for i in 1 2 3 4 5 6; do
+            code=$(curl -s -o "$RUNNER_TEMP/summary.json" -w '%{http_code}' "$RELAY_URL/v1/summary" || true)
+            [ "$code" = 200 ] && break
+            sleep 5
+          done
+          [ "$code" = 200 ] || { echo "::error::$RELAY_URL/v1/summary answered $code"; exit 1; }
+          node -e 'const s=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")); if(typeof s!=="object"||s===null||Array.isArray(s)) process.exit(1); console.log("summary ok:", Object.keys(s).join(", "))' "$RUNNER_TEMP/summary.json"
+          {
+            echo "### DesMou chat relay deployed"
+            echo ""
+            echo "Address: \`$RELAY_URL\`"
+            echo ""
+            echo "Next: this address goes into \`DEFAULT_URL\` in \`desmou/community/relay.py\`, so that DesMou offers \"Connect through the internet\"."
+          } >> "$GITHUB_STEP_SUMMARY"
