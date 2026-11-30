@@ -39,7 +39,7 @@ class Address(unittest.TestCase):
         self.assertEqual(relay_url({ENV: 'https://desmou-chat.example.workers.dev/'}), 'https://desmou-chat.example.workers.dev')
         self.assertEqual(relay_url({ENV: 'http://127.0.0.1:8787'}), 'http://127.0.0.1:8787')
         for bad in ('http://desmou-chat.example.workers.dev', 'http://localhost:8787', 'http://127.0.0.1', 'ftp://x.org',
-                    'https://x.org/path', 'https://x.org/?a=1', 'https://user:pw@x.org', 'https://', 'javascript:alert(1)', ' '):
+                    'https://x.org/path', 'https://x.org/?a=1', 'https://user:pw' + chr(64) + 'x.org', 'https://', 'javascript:alert(1)', ' '):
             self.assertIsNone(relay_url({ENV: bad}), bad)
         with mock.patch('desmou.community.relay.DEFAULT_URL', ''):
             self.assertIsNone(relay_url({}))
