@@ -195,12 +195,20 @@ def run(browser, server, root, headed=False):
         viewer.locator('[data-pdf=prev]').click()
         expect(viewer).to_have_attribute('data-pdf-ready', '2:100')
         expect(viewer.locator('.pt-stroke')).to_have_count(0)
+        viewer.locator('[data-pdf=next]').click()
+        expect(viewer).to_have_attribute('data-pdf-ready', '3:100')
+        page.wait_for_timeout(600)  # the layout's debounced save
+        page.goto('about:blank')  # a real new page load (the same URL with a fragment would not reload)
         page.goto(server.origin + '/#' + server.secret + ':el')
         wait_js(page, '() => settingsLoaded === true && orgLoaded === true && !!data?.snapshot')
         tab = page.locator('.dock-tab', has_text='notes.pdf')
         viewer = page.locator('.panel', has=page.locator('h2', has_text='notes.pdf')).last if tab.count() else open_pdf('notes.pdf')
         if tab.count():
             tab.first.click()
+            # Restored by the layout on the page it was left on, drawn while hidden: shown now.
+            expect(viewer).to_have_attribute('data-pdf-ready', '3:100')
+            expect(viewer.locator('.pt-stroke')).to_have_count(2)
+            expect(viewer.locator('.pt-text span')).to_have_count(2)
         viewer.locator('[data-pdf=page]').fill('3')
         viewer.locator('[data-pdf=page]').press('Enter')
         expect(viewer).to_have_attribute('data-pdf-ready', '3:100')

@@ -152,6 +152,16 @@ function ptMount(panel,t,ctx){
     doc().addEventListener?.('keydown',loose);
     const say=(text)=>{ctx.status.textContent=text;};
     setMode('select');
+    // A view drawn while hidden (an inactive tab, a restored layout) has no size: when the page
+    // image gets one, or another, draw the text layer and the drawings again.
+    let shown='';
+    const observer=typeof ResizeObserver==='function'?new ResizeObserver(()=>{
+        const s=size(),k=s?Math.round(s.w)+'x'+Math.round(s.h):'';
+        if(k===shown||state.disposed)return;shown=k;
+        if(!s||ctx.image.hidden)return;
+        drawInk();const v=pages.get(t.page);if(v)buildText(v);
+    }):null;
+    observer?.observe(ctx.image);
 
     function setMode(m){
         state.mode=m;for(const b of modes)b.setAttribute('aria-pressed',String(b.dataset.ptMode===m));
@@ -324,7 +334,7 @@ function ptMount(panel,t,ctx){
             catch{textLayer.replaceChildren();}
         },
         clear(){textLayer.replaceChildren();hitLayer.replaceChildren();svg.replaceChildren();notes.replaceChildren();},
-        cleanup(){state.disposed=true;clearTimeout(timer);panel.removeEventListener('keydown',keys);doc().removeEventListener?.('keydown',loose);if(store)store.views.delete(view);closeEditor(true);},
+        cleanup(){state.disposed=true;observer?.disconnect();clearTimeout(timer);panel.removeEventListener('keydown',keys);doc().removeEventListener?.('keydown',loose);if(store)store.views.delete(view);closeEditor(true);},
         state,ptRuns,ptRects
     };
 }
