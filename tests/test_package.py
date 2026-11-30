@@ -63,6 +63,19 @@ class EntryPoint(unittest.TestCase):
             self.assertEqual(target.read_text(encoding='utf-8').splitlines(),
                              ['DesMou browser readiness confirmed', '{"launch_phases_ms": {}}'])
 
+    def test_programs_started_by_a_package_get_the_persons_library_path(self):
+        from desmou.__main__ import child_environment
+        sys._MEIPASS = os.path.join(tempfile.gettempdir(), 'bundle')
+        try:
+            env = {'LD_LIBRARY_PATH': sys._MEIPASS, 'LD_LIBRARY_PATH_ORIG': '/opt/mine', 'PATH': 'x'}
+            self.assertEqual(child_environment(env), {'LD_LIBRARY_PATH': '/opt/mine', 'PATH': 'x'})
+            env = {'LD_LIBRARY_PATH': sys._MEIPASS + os.pathsep + '/opt/other'}
+            self.assertEqual(child_environment(env), {})
+            env = {'LD_LIBRARY_PATH': '/opt/mine'}  # not the bundle's: left as it is
+            self.assertEqual(child_environment(env), {'LD_LIBRARY_PATH': '/opt/mine'})
+        finally:
+            del sys._MEIPASS
+
     def test_package_check_in_the_source_checkout(self):
         from desmou.__main__ import main
         out = io.StringIO()
@@ -70,7 +83,7 @@ class EntryPoint(unittest.TestCase):
             code = main(['--package-check'])
         result = json.loads(out.getvalue())
         self.assertEqual(set(result), {'desmou', 'packaged', 'platform', 'machine', 'python', 'web', 'sqlite', 'tls',
-                                       'pdf_renderer_missing', 'modules', 'runtime', 'ok'})
+                                       'pdf_renderer_missing', 'modules', 'runtime', 'child_library_path_is_bundle', 'ok'})
         self.assertTrue(result['runtime']['ssl'] and result['runtime']['sqlite3'])
         self.assertFalse(result['packaged'])
         self.assertEqual(result['web']['missing'], [])

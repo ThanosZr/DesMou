@@ -467,12 +467,18 @@ def start_once(command, scratch, packaged):
         if process.poll() is None:
             process.kill()
             process.wait()
-    phases = None
+    phases, profile, lines = None, {}, []
     for line in report.read_text(encoding='utf-8', errors='replace').splitlines():
         if line.startswith('{"launch_phases_ms"'):
-            phases = json.loads(line)['launch_phases_ms']
+            profile = json.loads(line)
+            phases = profile['launch_phases_ms']
+        elif line.strip():
+            lines.append(line[:200])
     if ready is None or code != 0:
-        return {'ok': False, 'exit': code}
+        # DesMou's own lines only (a fresh, empty data root): the launcher's message and the
+        # redacted failure category of its startup profile.
+        return {'ok': False, 'exit': code, 'ready_seen': ready is not None, 'failure': profile.get('failure'),
+                'bootstrap': profile.get('bootstrap'), 'lines': lines[-5:], 'phases_ms': phases}
     return {'ok': True, 'ready_ms': round((ready-start)*1000, 1), 'lifetime_ms': round((end-start)*1000, 1),
             'phases_ms': phases}
 
@@ -486,12 +492,17 @@ def summary(samples):
 
 
 def measure_start(exe, samples, scratch):
-    """Alternating source and package starts on this computer, same browser, fresh data roots."""
+    """Alternating package and source starts on this computer, same browser, fresh data roots.
+
+    One source start comes first and is not counted: the browser's first start on a machine
+    (its own caches) took 8.7 s on the Linux runner and would fall on whichever came first."""
+    warmup = start_once([sys.executable, '-u', 'run.py'], scratch / 'warmup', False)
     package, source = [], []
     for i in range(samples):
         package.append(start_once([str(exe)], scratch / ('package-%d' % i), True))
         source.append(start_once([sys.executable, '-u', 'run.py'], scratch / ('source-%d' % i), False))
-    return {'package': summary(package), 'source': summary(source), 'package_samples': package, 'source_samples': source}
+    return {'package': summary(package), 'source': summary(source), 'package_samples': package, 'source_samples': source,
+            'warmup_ms': warmup.get('ready_ms')}
 
 
 def package_check(exe, scratch):
@@ -652,8 +663,12 @@ def build(dist, measure=False, do_archive=False, samples=5):
     if measure:
         with tempfile.TemporaryDirectory(prefix='desmou-package-start-') as scratch:
             info['startup'] = measure_start(exe, samples, Path(scratch))
-        if info['startup']['package']['ok'] != samples:
-            raise BuildError('the packaged DesMou did not start every time: ' + json.dumps(info['startup']['package']))
+        failed = [x for x in info['startup']['package_samples'] if not x['ok']]
+        if failed:
+            info['failure'] = 'start-up'
+            (dist / 'build-report.json').write_text(json.dumps(info, indent=1, sort_keys=True) + '\n', encoding='utf-8')
+            raise BuildError('the packaged DesMou did not start every time (%d of %d failed); first failure: %s; source: %s'
+                             % (len(failed), samples, json.dumps(failed[0], sort_keys=True), json.dumps(info['startup']['source'])))
     (target / 'BUILD-INFO.json').write_text(json.dumps(info, indent=1, sort_keys=True) + '\n', encoding='utf-8')
     info['app'] = size(target)  # with the files written above
     if do_archive:
@@ -694,8 +709,10 @@ def main(argv=None):
     for key in ('archive', 'codesign'):
         if key in info:
             short[key] = info[key]
+    short['licence_texts'] = info['licence_texts']
     if 'startup' in info:
-        short['startup'] = {k: info['startup'][k] for k in ('package', 'source')}
+        short['startup'] = {k: info['startup'][k] for k in ('package', 'source', 'warmup_ms')}
+        short['startup']['ready_ms'] = {k: [x.get('ready_ms') for x in info['startup'][k + '_samples']] for k in ('package', 'source')}
     print(json.dumps(short, indent=1, sort_keys=True))
     print('Built %s' % executable(Path(args.dist).resolve() / NAME, system()))
     return 0

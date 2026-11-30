@@ -83,12 +83,21 @@ def modules():
     return {'count': len(names), 'server_and_launcher_import': True}
 
 
+def bundle_library_path():
+    """Whether programs DesMou starts would get the bundle's libraries (must be False)."""
+    import os
+    bundle = getattr(sys, '_MEIPASS', None)
+    return bool(bundle) and any(os.environ.get(n, '').split(os.pathsep)[0] == bundle for n in ('LD_LIBRARY_PATH', 'DYLD_LIBRARY_PATH'))
+
+
 def report():
     from desmou.api.pdf_preview import renderer_missing
     out = {'desmou': __version__, 'packaged': packaged(), 'platform': sys.platform, 'machine': platform.machine(),
            'python': platform.python_version(), 'web': web_files(), 'sqlite': sqlite_state(), 'tls': tls_state(),
-           'pdf_renderer_missing': renderer_missing(), 'modules': modules(), 'runtime': runtime()}
+           'pdf_renderer_missing': renderer_missing(), 'modules': modules(), 'runtime': runtime(),
+           'child_library_path_is_bundle': bundle_library_path()}
     out['ok'] = (out['web']['root_present'] and not out['web']['missing'] and out['tls']['usable']
+                 and not out['child_library_path_is_bundle']
                  and (out['pdf_renderer_missing'] == 'package' or not out['packaged']))
     return out
 

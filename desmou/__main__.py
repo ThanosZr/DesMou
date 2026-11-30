@@ -32,8 +32,26 @@ def report_stream(env):
     return stream
 
 
+def child_environment(env=None):
+    """PyInstaller points LD_LIBRARY_PATH (Linux) at the bundle for DesMou's own process and keeps
+    the person's value in LD_LIBRARY_PATH_ORIG. Programs that DesMou starts (the browser, TeX, the
+    file manager) get the person's value back, never the bundle's libraries. DesMou itself has
+    loaded its libraries by then (the loader reads the variable at process start)."""
+    env = os.environ if env is None else env
+    bundle = getattr(sys, '_MEIPASS', None)
+    for name in ('LD_LIBRARY_PATH', 'DYLD_LIBRARY_PATH'):
+        original = env.pop(name + '_ORIG', None)
+        if original is not None:
+            env[name] = original
+        elif bundle and env.get(name, '').split(os.pathsep)[0] == bundle:
+            del env[name]
+    return env
+
+
 def main(argv=None):
     quiet_streams()
+    if packaged():
+        child_environment()
     parser = argparse.ArgumentParser(prog='DesMou' if packaged() else None, description='DesMou — Open Engineering Workspace')
     parser.add_argument('--version', action='version', version=__version__)
     parser.add_argument('--lang', choices=('en', 'el'), default='en')
