@@ -51,6 +51,20 @@ class LayoutV4(unittest.TestCase):
         maximized.update(maximized='float-1', active_view='course-1')
         self.assertIs(validate(maximized), maximized)
 
+    def test_documents_view_of_one_course(self):
+        # USER D249: Documents · Editor of one course (its id as the ref) or of all (None).
+        for ref in (None, 'ntua-ece:course:3008', 'unresolved:994ded63-82d9-5f26-a371-3507f0457680'):
+            value = example()
+            value['views'].append(view('docs-1', 'docs', ref))
+            value['groups'][0]['tabs'].append('docs-1')
+            self.assertIs(validate(value), value)
+        for ref in ('', 'bad id', '../x', 7, {'course': 'x'}, ['x']):
+            value = example()
+            value['views'].append(view('docs-1', 'docs', ref))
+            value['groups'][0]['tabs'].append('docs-1')
+            with self.assertRaises(ValueError, msg=repr(ref)):
+                validate(value)
+
     def test_sidebar_width_is_optional_and_bounded(self):
         # USER D173 (D175): the course sidebar is dragged wider or narrower; old layouts have no width.
         for width in (180, 270, 560):

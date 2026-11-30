@@ -27,6 +27,7 @@ for (const file of ['docking.js', 'windows.js', 'settings.js', 'forum.js', 'navi
 vm.runInContext(source.slice(0, source.indexOf("document.addEventListener('keydown'")), context);
 const run = (code) => vm.runInContext(code, context);
 run('render=()=>{};connected=true;dockChanged=()=>{};dockStatus=()=>{};plannerMayClose=()=>true;docsMayClose=()=>true;');
+run('dockGroupingReady=true'); // the settings were read (USER D249: nothing is re-arranged before)
 run("dockOpen('home')"); // the application starts from the default layout (a home view)
 
 const hex = (n) => Array.from({ length: n }, () => '0123456789abcdef'[int(0, 15)]).join('');
@@ -38,6 +39,7 @@ const refs = {
     { doc: 'doc-' + 'd'.repeat(32), pdf: 'e'.repeat(64), name: 'λύση.pdf' },
   ],
   editor: ['doc-' + '1'.repeat(32), 'doc-' + '2'.repeat(32)],
+  docs: [null, null, 'x:1', 'x:2'], // USER D249: Documents · Editor of all, or of one course
 };
 const SINGLE = ['home', 'help', 'planner', 'navigator', 'forum', 'inbox', 'docs', 'coursemap', 'organize', 'github', 'chat', 'features'];
 const tabs = () => run('dockTabs()');
@@ -107,6 +109,16 @@ const actions = {
     const [w, h] = pick([[320, 480], [1200, 844], [1920, 1040], [3840, 2100], [7680, 4200], [20480, 11000]]);
     context.innerWidth = w; context.innerHeight = h;
   },
+  // USER D249: grouping by course, by kind or by hand, folds, gathering, a course's views closed.
+  grouping() {
+    run('var __prev=settingsCopy()');
+    context.__a = [pick(['course', 'course', 'kind', 'manual']), rnd() < 0.7];
+    run('settingsValue.workspace.grouping=__a[0];settingsValue.workspace.collapse_others=__a[1];dockGroupingApplied(__prev)');
+  },
+  gather() { run('dockGather()'); },
+  fold() { const t = anyTab(); context.__t = t; run('(k=>{if(k!==null)dockFold(k,!dockFolded(k))})(dockKeyOf(__t))'); },
+  closeKey() { const t = anyTab(); context.__t = t; run('(k=>{if(k!==null&&dockGrouping()!=="manual")dockCloseKey(k)})(dockKeyOf(__t))'); },
+  show() { const t = anyTab(); context.__t = t; run('dockShowView(__t.id)'); },
   roundtrip() { const s = run('dockSnapshot()'), copy = JSON.parse(JSON.stringify(s)); run('dockRestore')(copy); assert.deepEqual(JSON.parse(JSON.stringify(run('dockSnapshot()'))), JSON.parse(JSON.stringify(s)), 'restore -> snapshot lossless'); },
 };
 const names = Object.keys(actions);

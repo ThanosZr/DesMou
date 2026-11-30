@@ -138,6 +138,10 @@ def run_docking(browser, server, expected=None):
             assert not errors and not foreign
             return {'restart': 'passed'}
         wait_state(page, '() => !dockTabs().some(t=>t.planner?.pending)')
+        # This walk checks the placement model as it was before USER D249 ("by hand": a course
+        # opened twice gives two views); grouping by course is tools/grouping_e2e.py.
+        page.locator('#dock-grouping').select_option('manual')
+        wait_state(page, "() => settingsValue.workspace.grouping === 'manual'")
         confirm_click(page, '#reset-layout')
         assert_clean(page)
         page.locator('#view-menu summary').click()

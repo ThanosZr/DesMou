@@ -83,6 +83,9 @@ def _view(view, version):
     require(integer(view['page'], 1, 100000) and integer(view['zoom'], 10, 1000))
     if kind == 'course':
         require(match(ID, ref))
+    elif kind == 'docs':
+        # USER D249: Documents · Editor of one course (its documents, its own form), or of all.
+        require(ref is None or match(ID, ref))
     elif kind == 'document':
         document_ref(ref)
     elif kind == 'editor':

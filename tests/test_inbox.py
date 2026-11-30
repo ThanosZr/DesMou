@@ -473,7 +473,10 @@ class SettingsUpgrade(unittest.TestCase):
                            (json.dumps(value),))
                 db.execute("INSERT INTO heads VALUES ('settings','current','11111111-1111-4111-8111-111111111111')")
             read = SettingsAPI(root).read()
-            self.assertEqual((read['status'], read['value']['course_list']['group'], read['value']['forum']['window']), ('saved', 'semester', 'browser'))
+            # USER D249: a value saved before D249 (no `workspace`) reads with the Forum window,
+            # the new default, and the workspace's defaults.
+            self.assertEqual((read['status'], read['value']['course_list']['group'], read['value']['forum']['window']), ('saved', 'semester', 'app'))
+            self.assertEqual(read['value']['workspace'], {'grouping': 'course', 'collapse_others': True, 'font': 'system', 'menu': []})
 
 
 class Layout(unittest.TestCase):

@@ -279,7 +279,7 @@ navigatorRegister({id:'favorites',score:q=>navHas(q,NAV_CUE.fav)&&!q.courses.len
 navigatorRegister({id:'language',score:q=>navHas(q,NAV_CUE.change)&&(navHas(q,NAV_CUE.lang)||navHas(q,['στα αγγλικα','στα ελληνικα','σε αγγλικα','σε ελληνικα','to english','to greek','in english','in greek']))||!q.titled&&navHas(q,['βαλε αγγλικα','βαλε ελληνικα','set english','set greek'])?0.86:0,answer:q=>{
     const to=navHas(q,['αγγλικ','english'])?'en':navHas(q,['ελληνικ','greek'])?'el':(lang==='el'?'en':'el');
     return {text:nw('lang_set',to==='el'?'Ελληνικά':'English'),items:[],actions:[navAction(nw('lang_set',to==='el'?'Ελληνικά':'English'),()=>{$('lang').value=to;lang=to;translate();},true)]};}});
-navigatorRegister({id:'group',score:q=>navHas(q,NAV_CUE.group)&&!(navHas(q,NAV_CUE.exams)&&navHas(q,['περιοδ','period']))?0.8:0,answer:q=>{
+navigatorRegister({id:'group',score:q=>navHas(q,NAV_CUE.group)&&!(navHas(q,NAV_CUE.exams)&&navHas(q,['περιοδ','period']))&&!navHas(q,['καρτελ','παραθυρ','ανοιχτ','tabs','windows','open views'])?0.8:0,answer:q=>{ // not the open views (USER D249: features.js grouping)
     const semester=navHas(q,['εξαμην','semester']),none=navHas(q,['χωρισ','καμια','none','no group','ungroup']),exam=navHas(q,['ακαδημ','εξετασ','exam year','academic','προσφατ','recent']);
     const v={group:none?'none':semester?'semester':'year',year_basis:exam?'exam':'study'};
     const label=nw(v.group==='none'?'g_none':v.group==='semester'?'g_semester':v.year_basis==='exam'?'g_year_exam':'g_year_study');

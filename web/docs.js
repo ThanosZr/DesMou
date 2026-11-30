@@ -68,6 +68,14 @@ const DOCS_LINUX=[['Debian / Ubuntu','sudo apt install texlive-xetex texlive-lan
 const docsPanels=new Set(),docsCourseBoxes=new Set(),docsEditors=new Map();
 let docsList=null,docsTex=null,docsLoading=null,docsMessage='',docsConfirm=null,docsInstallTimer=0;
 const docsForm={title:'',course:'',exam:'',problem:''};
+// USER D249: Documents · Editor of one course has its own form and lists that course's
+// documents, so using it for course B never changes what course A's shows.
+const docsForms=new Map();
+const docsOwnForms=new WeakSet([docsForm]);
+function docsFormOf(course){if(!course)return docsForm;let f=docsForms.get(course);if(!f){f={title:'',course,exam:'',problem:''};docsForms.set(course,f);docsOwnForms.add(f);}return f;}
+const docsOwnForm=f=>docsOwnForms.has(f);
+Object.assign(docsWords.en,{ofCourse:'Documents · {n}',allDocs:'All documents',courseOnly:'Only this course’s documents. Its form keeps its own choices.',courseView:'🗂 Documents · Editor of this course'});
+Object.assign(docsWords.el,{ofCourse:'Έγγραφα · {n}',allDocs:'Όλα τα έγγραφα',courseOnly:'Μόνο τα έγγραφα αυτού του μαθήματος. Η φόρμα του κρατά τις δικές της επιλογές.',courseView:'🗂 Έγγραφα · Editor του μαθήματος'});
 // T007 slice 2: search in the person's documents (POST /api/search, private scope).
 const docsFind={q:'',result:null,timer:0,seq:0};
 
@@ -89,6 +97,7 @@ async function docsRefresh(){
         finally{docsLoading=null;}
         docsDrawAll();
         if(dockTabs().some(t=>t.kind==='editor'))render(); // tab titles of editors not loaded yet
+        if(typeof dockGroupingRefresh==='function')dockGroupingRefresh(); // USER D249: an editor's course is known now
     })();
     return docsLoading;
 }
@@ -99,7 +108,7 @@ function docsDrawAll(){
 }
 
 // ------------------------------------------------------------------ Documents view
-function docsPanel(panel){docsPanels.add(panel);docsDraw(panel);if(!docsList)docsRefresh();}
+function docsPanel(panel,t){panel._course=t?.course||null;docsPanels.add(panel);docsDraw(panel);if(!docsList)docsRefresh();}
 function docsExamOptions(courseId){
     const rows=[...(data?.exams||[]),...(data?.artifacts||[])].filter(r=>r.course_id===courseId);
     const seen=new Map();
@@ -114,7 +123,7 @@ async function docsCreate(format,template,fields=docsForm){
     try{
         const doc=await api('/api/documents/create',{title,format,template,course_id:course,course_title:courseTitle,year:exam?.year||'',period:exam?.period||'',
             exam_label:exam?.label||'',problem:(fields.problem||'').trim(),lang:lang==='el'?'el':'en'});
-        if(fields===docsForm){docsForm.title='';docsForm.problem='';}
+        if(docsOwnForm(fields)){fields.title='';fields.problem='';}
         docsMessage='';await docsRefresh();docsOpenEditor(doc.id);return doc;
     }catch(e){docsSay(e.status===404&&template==='thesis'?'thesisMissing':e.status===429?'busy':'error');docsDrawAll();return null;}
 }
@@ -125,7 +134,10 @@ function docsOpenEditor(id){
 }
 function docsDraw(panel){
     const fresh=panel.ownerDocument.createDocumentFragment(),el=(tag,text,cls)=>{const e=node(tag,text);if(cls)e.className=cls;return e;};
-    const head=el('div','','docs-head');head.append(el('h2',dsw('title')),el('p',dsw('intro'),'docs-intro'));fresh.append(head);
+    const only=panel._course||null,docsForm=docsFormOf(only); // USER D249: this panel's form
+    const head=el('div','','docs-head');head.append(el('h2',only?dsw('ofCourse',docsCourseTitle(only)||only):dsw('title')),el('p',dsw('intro'),'docs-intro'));
+    if(only){const p=el('p',dsw('courseOnly')+' ','docs-intro');const all=button(dsw('allDocs'),()=>workspaceOpen('docs'));all.dataset.docsAll='1';p.append(all);head.append(p);}
+    fresh.append(head);
     if(docsMessage)fresh.append(el('p',docsMessage,'docs-message'));
     // New document
     const form=el('div','','docs-card docs-new');form.append(el('h3',dsw('newTitle')));
@@ -141,13 +153,13 @@ function docsDraw(panel){
     const grid=el('div','','docs-form');grid.append(lt,lc,le,lp);form.append(grid);
     const actions=el('div','','docs-actions');
     const thesisReady=!!docsTex?.assets?.thesis?.installed;
-    const bMd=button(dsw('newMd'),()=>docsCreate('markdown','solution')),bTex=button(dsw('newTex'),()=>docsCreate('latex','solution')),bTh=button(dsw('newThesis'),()=>docsCreate('latex','thesis'));
+    const bMd=button(dsw('newMd'),()=>docsCreate('markdown','solution',docsForm)),bTex=button(dsw('newTex'),()=>docsCreate('latex','solution',docsForm)),bTh=button(dsw('newThesis'),()=>docsCreate('latex','thesis',docsForm));
     bMd.dataset.docsNew='markdown';bTex.dataset.docsNew='latex';bTh.dataset.docsNew='thesis';bTh.disabled=!thesisReady;if(!thesisReady)bTh.title=dsw('thesisMissing');
     for(const b of [bMd,bTex,bTh])b.disabled=b.disabled||!connected;
     actions.append(bMd,bTex,bTh);form.append(actions);fresh.append(form);
     // List
     const list=el('div','','docs-card');list.append(el('h3',dsw('yours')));
-    const docs=(docsList?.documents||[]).slice().sort((a,b)=>(b.updated||0)-(a.updated||0));
+    const docs=(docsList?.documents||[]).filter(d=>!only||d.course_id===only).sort((a,b)=>(b.updated||0)-(a.updated||0));
     if(!docsList)list.append(el('p',dsw('loading')));else if(!docs.length)list.append(el('p',dsw('empty'),'docs-empty'));
     const ul=el('ul','','docs-list');
     for(const d of docs){
@@ -294,7 +306,8 @@ function docsCourseDraw(box){
     const fields={title:'',course:c.id,exam:exam?exam.year+'\n'+exam.period:'',problem:''};
     const md=button(dsw('courseMd'),()=>docsCreate('markdown','solution',fields)),tex=button(dsw('courseTex'),()=>docsCreate('latex','solution',fields));
     md.dataset.courseNew='markdown';tex.dataset.courseNew='latex';md.disabled=tex.disabled=!connected;
-    const row=node('div');row.className='docs-row';row.append(md,tex);box.append(row);
+    const view=button(dsw('courseView'),()=>workspaceOpen('docs',c.id));view.dataset.courseDocs=c.id; // USER D249
+    const row=node('div');row.className='docs-row';row.append(md,tex,view);box.append(row);
 }
 
 // ------------------------------------------------------------------- editor view

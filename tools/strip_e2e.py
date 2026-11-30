@@ -16,6 +16,7 @@ from urllib.parse import urlsplit
 
 from tools.browser_e2e import list_view, require, running_server
 from tools.docking_e2e import assert_clean, state
+from tools.e2e_wait import wait_js
 
 
 def drag(page, source, target):
@@ -39,6 +40,11 @@ def run(browser, server, out, reload_expected=None):
         page.goto(server.origin + '/#' + server.secret + ':en')
         expect(page.locator('#state')).to_have_text('Local cache loaded')
         list_view(page)
+        # The strip's own tab groups (D188) are the "by hand" grouping since USER D249; by course
+        # the strip groups itself (tools/grouping_e2e.py).
+        if reload_expected is None:
+            page.evaluate("dockSetGrouping({grouping: 'manual'})")
+            wait_js(page, "() => settingsValue.workspace.grouping === 'manual'")
         strip = page.locator('#strip')
         if reload_expected is not None:
             expect(strip.locator('.strip-chip')).to_have_text('Exams')

@@ -173,6 +173,13 @@ const FEATURES = [
     open: { view: 'organize' }, cues: ['οργανων', 'οργανωσ', 'μετονομ', 'rename', 'organiz'], keys: [['οργανωσ', 'αρχει'], ['μετονομ', 'αρχει']],
     ask: { en: 'how do I organize the files of a course?', el: 'πώς οργανώνω τα αρχεία ενός μαθήματος;' }, next: ['folders'],
     tour: [FS('#organize', null, 'Organize: your names and places of the exam files.', 'Οργάνωση: τα δικά σου ονόματα και θέσεις των αρχείων θεμάτων.')] },
+  // USER D247/D249: the open views grouped by course, under the course in the sidebar.
+  { id: 'grouping', section: 'courses', icon: '🧺', title: { en: 'Open views by course', el: 'Ανοιχτά ανά μάθημα' },
+    text: { en: 'What you open for a course (its page, PDFs, solutions, Documents · Editor) stays together: a coloured chip in the tabs and the “Open” list under the course in the sidebar, and the other courses fold away. View ▸ group by course, by kind or by hand; “Gather every window here”.', el: 'Ό,τι ανοίγεις για ένα μάθημα (σελίδα, PDF, λύσεις, Έγγραφα · Editor) μένει μαζί: χρωματιστό chip στις καρτέλες και η λίστα «Ανοιχτά» κάτω από το μάθημα στην πλαϊνή στήλη, και τα άλλα μαθήματα συμπτύσσονται. Προβολή ▸ ομαδοποίηση ανά μάθημα, ανά είδος ή χειροκίνητα· «Μάζεμα όλων των παραθύρων εδώ».' },
+    open: { call: 'dockGroupingMenu' }, cues: ['ομαδοποι', 'ομαδοπ', 'χαοσ', 'μαζεψ', 'μαζεμα', 'τακτοποι', 'group', 'gather'],
+    keys: ['ομαδοποιησ', ['ομαδοποι', 'ανοιχτ'], ['ομαδ', 'καρτελ'], ['ομαδ', 'παραθυρ'], ['πολλα', 'παραθυρα'], ['ανοιχτ', 'ανα μαθημα'], ['group', 'views'], ['group', 'tabs'], ['group', 'windows'], 'gather the windows', 'open views by course'],
+    ask: { en: 'group the open views by course', el: 'ομαδοποίηση των ανοιχτών ανά μάθημα' }, next: ['catalogue'],
+    tour: [FS('#view-menu', null, 'View: group the open views by course, by kind or by hand, and gather every window into the main one.', 'Προβολή: ομαδοποίηση των ανοιχτών ανά μάθημα, ανά είδος ή χειροκίνητα, και μάζεμα όλων των παραθύρων στο κύριο.')] },
   // ---------------------------------------------------------------- planner
   { id: 'planner', section: 'planner', icon: '📅', title: { en: 'Personal planner', el: 'Προσωπικός planner' },
     text: { en: 'Exam schedule, study plans, tasks, notes and favourites, on this device only.', el: 'Πρόγραμμα εξετάσεων, πλάνα μελέτης, εργασίες, σημειώσεις και αγαπημένα, μόνο σε αυτή τη συσκευή.' },

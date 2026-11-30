@@ -328,6 +328,7 @@ function auxAttach(host) {
   if (!root) return;
   clearTimeout(host.timer);
   host.doc = doc;
+  if (doc.documentElement?.dataset) doc.documentElement.dataset.font = document.documentElement?.dataset?.font || "system"; // USER D250
   host.state = "open";
   host.readyMs = Math.round(performance.now() - host.started);
   const section = doc.createElement("section");

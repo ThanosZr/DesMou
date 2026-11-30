@@ -18,6 +18,9 @@ eq(context.open,nativeOpen,'workspace must not shadow browser window.open');
 eq(run("norm('Συνθέσεις')"),'συνθεσεισ');
 eq(run("tr('courses')"),'Μαθήματα');
 run("lang='en'");eq(run("tr('courses')"),'Courses');
+// This contract covers the placement model as it was before USER D249: "by hand", where a course
+// opened twice gives two independent views. Grouping by course or kind: tests/test_grouping_js.js.
+run("settingsValue.workspace.grouping='manual'");
 run("render=()=>{};connected=true;workspaceOpen('home');workspaceOpen('course','synthetic');workspaceOpen('course','synthetic');");
 eq(run('groups.map(g=>g.id)'),['left','right','bottom'],'three docked areas are always groups 0-2');
 eq(run('groups[0].tabs.length'),3);

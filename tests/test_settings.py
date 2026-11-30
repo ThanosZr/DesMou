@@ -37,7 +37,26 @@ class SettingsContract(unittest.TestCase):
         self.assertEqual(value['experimental'], {'attach_render': 'full', 'static_cache': False, 'native_omnibox': False})
         self.assertEqual(value['contribution'], {'route': 'maintainer', 'relay_url': '', 'license': 'CC-BY-SA-4.0'})
         self.assertTrue(value['planner']['crash_safe_drafts'])
-        self.assertEqual(value['forum'], {'url': 'https://shmmy.ntua.gr/forum/', 'search': '', 'courses': {}, 'window': 'browser', 'keep_signin': False})  # USER 28/11/2026; R56 iteration 11
+        self.assertEqual(value['forum'], {'url': 'https://shmmy.ntua.gr/forum/', 'search': '', 'courses': {}, 'window': 'app', 'keep_signin': False})  # USER 28/11/2026; R56 iteration 11; the window by default: USER D249
+        self.assertEqual(value['workspace'], {'grouping': 'course', 'collapse_others': True, 'font': 'system', 'menu': []})  # USER D247/D249
+
+    def test_a_value_saved_before_d249_moves_to_the_forum_window_once(self):
+        from desmou.core.settings import upgrade
+        old = default_settings()
+        del old['workspace']
+        old['forum']['window'] = 'browser'  # the old default, or a choice: it cannot tell
+        with self.assertRaises(ValueError):
+            validate(old)
+        new = validate(upgrade(old))
+        self.assertEqual((new['forum']['window'], new['workspace']), ('app', {'grouping': 'course', 'collapse_others': True, 'font': 'system', 'menu': []}))
+        self.assertEqual(old['forum']['window'], 'browser')  # upgrade works on a copy
+        # Saved after D249 (it has `workspace`), the person's choice of the browser stays.
+        chosen = changed(forum__window='browser', workspace__grouping='manual')
+        self.assertEqual(upgrade(chosen), chosen)
+        # A value from before iteration 11 (no window at all) also reads with the window.
+        older = default_settings()
+        del older['workspace'], older['forum']['window'], older['forum']['keep_signin']
+        self.assertEqual(validate(upgrade(older))['forum']['window'], 'app')
 
     def test_a_value_saved_before_slice_4_reads_with_the_map_view(self):
         from desmou.core.settings import upgrade
@@ -65,6 +84,13 @@ class SettingsContract(unittest.TestCase):
                         forum__courses={'ntua-ece:course:3008': 'https://forum.example.org/viewtopic.php?t=12#p3'})
         validate(forum)
         validate(changed(forum__url='https://forum.example.org:8443/ece/'))
+        for grouping in ('course', 'kind', 'manual'):
+            for other in (True, False):
+                validate(changed(workspace__grouping=grouping, workspace__collapse_others=other))
+        for font in ('system', 'classic', 'legible'):  # USER D250
+            validate(changed(workspace__font=font))
+        validate(changed(workspace__menu=['navigator', 'forum']))  # USER D250: the left menu's order
+        validate(changed(workspace__menu=list(reversed(('home', 'help', 'features', 'reload', 'sync', 'cancel', 'planner', 'navigator', 'forum', 'discord', 'chat', 'inbox', 'docs', 'organize', 'github')))))
 
     def test_invalid_values_are_rejected(self):
         bad = [changed(course_list__group='alphabet'), changed(course_list__year_basis='calendar'),
@@ -75,7 +101,10 @@ class SettingsContract(unittest.TestCase):
                changed(planner__crash_safe_drafts=1), changed(experimental__attach_render='none'),
                changed(experimental__static_cache='yes'), changed(contribution__license='MIT'),
                changed(contribution__route='relay'),  # the relay route needs an address
-               changed(contribution__route='forum')]
+               changed(contribution__route='forum'),
+               changed(workspace__grouping='semester'), changed(workspace__grouping=None), changed(workspace__collapse_others=1),
+               changed(workspace__font='Comic Sans'), changed(workspace__font=''),
+               changed(workspace__menu=['forum', 'forum']), changed(workspace__menu=['settings']), changed(workspace__menu='forum'), changed(workspace__menu=[1])]
         for url in ('http://relay.example.org', 'https://user:pw' + AT + 'relay.example.org', 'https://user' + AT + 'relay.example.org', 'https://relay.example.org/?q=1',
                     'https://relay.example.org/#x', 'https://localhost', 'https://relay.example.org:0',
                     'https://relay.example.org:99999', 'javascript:alert(1)', 'https://' + 'a' * 300 + '.org'):
@@ -94,6 +123,8 @@ class SettingsContract(unittest.TestCase):
             bad.append(changed(**value))
         extra = default_settings(); extra['course_list']['sort'] = 'title'; bad.append(extra)
         missing = default_settings(); del missing['contribution']; bad.append(missing)
+        no_workspace = default_settings(); del no_workspace['workspace']; bad.append(no_workspace)
+        extra_w = default_settings(); extra_w['workspace']['focus'] = True; bad.append(extra_w)
         newer = default_settings(); newer['schema_version'] = 2; bad.append(newer)
         for value in bad:
             with self.assertRaises(ValueError, msg=json.dumps(value)[:200]):
@@ -103,6 +134,13 @@ class SettingsContract(unittest.TestCase):
         source = (Path(__file__).resolve().parents[1] / 'web' / 'settings.js').read_text(encoding='utf-8')
         line = next(x for x in source.splitlines() if x.startswith('const SETTINGS_DEFAULTS='))
         self.assertEqual(json.loads(line.split('=', 1)[1].split('; //', 1)[0]), default_settings())
+        from desmou.core.settings import MENU_IDS  # USER D250: the menu's buttons, here and in the page
+        ids = next(x for x in source.splitlines() if x.startswith('const SETTINGS_MENU_IDS='))
+        self.assertEqual(tuple(json.loads(ids.split('=', 1)[1].split('; //', 1)[0].replace("'", '"'))), MENU_IDS)
+        page = (Path(__file__).resolve().parents[1] / 'web' / 'index.html').read_text(encoding='utf-8')
+        nav = page.split('<nav', 1)[1].split('</nav>', 1)[0]
+        import re
+        self.assertEqual(tuple(re.findall(r'<button id="([a-z]+)"', nav)), MENU_IDS)
 
     def test_only_the_current_record_is_stored(self):
         with tempfile.TemporaryDirectory() as root:

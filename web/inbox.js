@@ -61,6 +61,7 @@ async function inboxRefresh(){
         catch(e){inboxSay(e.status===429?'busy':'error');}
         finally{inboxLoading=null;}
         inboxDrawAll();
+        if(typeof dockGroupingRefresh==='function')dockGroupingRefresh(); // USER D249: a private file's course
         if(job.again)return inboxRefresh();
         inboxSchedule();
     })();

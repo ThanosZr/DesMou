@@ -300,3 +300,6 @@ Modules: `desmou.workflow.github.Client`, `desmou.api.workflow.WorkflowAPI.pulls
 - Invariants: the text crosses the sandbox only as checked JSON (fields, types, bounds, no lone surrogates, four integers 0–10000 per character); the same text and boxes from both workers; boxes follow `/Rotate` as the raster does.
 - Status: implemented and measured here; the WASM text cost is a candidate, not yet changed. Not measured on the owner's computers.
 
+
+## Part 2
+New entries from OPT-053 are in `DESMOU_OPTIMIZATION_02.md` (USER D248 (11): this part reached the size limit of rule 11).

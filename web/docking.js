@@ -154,6 +154,21 @@ Object.assign(dockWords.el, {
   collapseGroup: "Σύμπτυξη ή ανάπτυξη της ομάδας", closeTab: "Κλείσιμο", groupColor: "Χρώμα",
   c_grey: "Γκρι", c_blue: "Μπλε", c_red: "Κόκκινο", c_yellow: "Κίτρινο", c_green: "Πράσινο", c_pink: "Ροζ", c_purple: "Μωβ", c_cyan: "Κυανό", c_orange: "Πορτοκαλί",
 });
+// USER D247/D249: the open views grouped by course (or by kind), and gathered.
+Object.assign(dockWords.en, {
+  duplicate: "A second view of it", grouping: "Group the open views", g_course: "By course", g_kind: "By kind", g_manual: "By hand (tab groups)",
+  foldOthers: "Fold the other courses’ tabs", gather: "⤓ Gather every window here", gathered: "Every window is back in the main window",
+  nothingToGather: "No separate or in-app window is open", openViews: "Open", viewsCount: "{n} open views", closeKey: "Close all of these",
+  coursePage: "The course’s page", expand: "Show the tabs", collapse: "Fold the tabs", chipHint: "click: fold or show the tabs · right click: more",
+  k_courses: "Courses", k_files: "Files", k_writing: "Writing", k_community: "Community", k_tools: "Tools",
+});
+Object.assign(dockWords.el, {
+  duplicate: "Δεύτερη προβολή του", grouping: "Ομαδοποίηση ανοιχτών προβολών", g_course: "Ανά μάθημα", g_kind: "Ανά είδος", g_manual: "Χειροκίνητα (ομάδες καρτελών)",
+  foldOthers: "Σύμπτυξη των καρτελών των άλλων μαθημάτων", gather: "⤓ Μάζεμα όλων των παραθύρων εδώ", gathered: "Όλα τα παράθυρα γύρισαν στο κύριο παράθυρο",
+  nothingToGather: "Δεν υπάρχει ανοιχτό ξεχωριστό ή εσωτερικό παράθυρο", openViews: "Ανοιχτά", viewsCount: "{n} ανοιχτές προβολές", closeKey: "Κλείσιμο όλων αυτών",
+  coursePage: "Η σελίδα του μαθήματος", expand: "Εμφάνιση των καρτελών", collapse: "Σύμπτυξη των καρτελών", chipHint: "κλικ: σύμπτυξη ή εμφάνιση των καρτελών · δεξί κλικ: περισσότερα",
+  k_courses: "Μαθήματα", k_files: "Αρχεία", k_writing: "Γραφή", k_community: "Κοινότητα", k_tools: "Εργαλεία",
+});
 const STRIP_ID = "strip";
 const STRIP_COLORS = ["grey", "blue", "red", "yellow", "green", "pink", "purple", "cyan", "orange"]; // desmou.core.docking.STRIP_COLORS
 const dockStrip = { shown: false, groups: [] }; // shown: a strip tab (not the workspace) fills the main area
@@ -204,7 +219,7 @@ function dockNew(kind, ref = null) {
   return {
     id,
     kind,
-    course: kind === "course" ? ref : null,
+    course: kind === "course" || kind === "docs" ? ref : null, // docs: USER D249, one per course (or of all)
     ref: kind === "document" || kind === "editor" ? ref : null,
     visible: true,
     year: "",
@@ -215,6 +230,8 @@ function dockNew(kind, ref = null) {
   };
 }
 function dockNormalize() {
+  const mode = dockGrouping();
+  dockGroupingNormalize(mode); // USER D249: by course or by kind, the tabs of one key side by side
   for (const g of groups) {
     const tabs = dockVisible(g);
     if (!tabs.some((t) => t.id === g.active)) g.active = tabs.at(-1)?.id ?? null;
@@ -241,13 +258,19 @@ function dockNormalize() {
   if (dockStrip.shown) dockFocus = dockGroup(STRIP_ID).active;
   else if (maximized !== null) dockFocus = max.active;
   else if (dockFocus === null || !groups.some((g) => g.active === dockFocus)) dockFocus = groups.find((g) => g.active !== null).active;
+  dockGroupingFocus(mode);
 }
 function dockOpen(kind, ref = null, selection = null) {
-  let t = ["home", "planner", "help", "navigator", "forum", "inbox", "docs", "coursemap", "organize", "github", "chat", "features"].includes(kind)
+  const mode = dockGrouping();
+  let t = ["home", "planner", "help", "navigator", "forum", "inbox", "coursemap", "organize", "github", "chat", "features"].includes(kind)
     ? dockTabs().find((v) => v.kind === kind)
-    : kind === "editor"
-      ? dockTabs().find((v) => v.kind === kind && v.ref === ref)
-      : null;
+    : kind === "docs"
+      ? dockTabs().find((v) => v.kind === kind && (v.course || null) === (ref || null))
+      : kind === "editor"
+        ? dockTabs().find((v) => v.kind === kind && v.ref === ref)
+        : mode !== "manual" && (kind === "course" || kind === "document")
+          ? dockReusable(kind, ref) // USER D249: the open view again, not a copy
+          : null;
   if (t) {
     t.visible = true;
     dockGroupOf(t.id).active = t.id;
@@ -259,7 +282,9 @@ function dockOpen(kind, ref = null, selection = null) {
     }
     t = dockNew(kind, ref);
     const strip = dockStrip.shown && dockGroup(STRIP_ID);
-    if (strip) {
+    if (mode !== "manual" && dockPlaceNew(t, mode)) {
+      // USER D249: beside the views of its course (or kind), wherever they are.
+    } else if (strip) {
       // D188: while a strip tab is shown, a new view opens as the next tab at the top.
       strip.tabs.splice(strip.tabs.findIndex((v) => v.id === strip.active) + 1, 0, t);
       strip.active = t.id;
@@ -286,8 +311,9 @@ function dockMove(id, target, before = null) {
   if (!from || !to || before === id) return false;
   const t = from.tabs.find((t) => t.id === id);
   if (t.visible === false || t.detached) return false;
+  const at = from.tabs.indexOf(t);
   from.tabs = from.tabs.filter((v) => v !== t);
-  if (from.active === id) from.active = null;
+  if (from.active === id) from.active = dockSuccessor(from, t, at);
   const index = before === null ? -1 : to.tabs.findIndex((v) => v.id === before);
   to.tabs.splice(index < 0 ? to.tabs.length : index, 0, t);
   to.active = id;
@@ -325,8 +351,10 @@ function dockClose(group, t) {
   if (t.kind === "editor" && !docsMayClose(t)) return; // saves first, then closes itself
   const g = dockGroupOf(t.id);
   if (!g) return;
+  const at = g.tabs.indexOf(t),
+    was = g.active;
   g.tabs = g.tabs.filter((v) => v !== t);
-  g.active = null;
+  g.active = dockGrouping() === "manual" ? null : was === t.id ? dockSuccessor(g, t, at) : was; // by hand: as before
   maximized = null;
   dockUnmount(t.id);
   dockNormalize();
@@ -458,7 +486,7 @@ function dockSnapshot(name = "Current") {
     views: dockTabs().map((t) => ({
       id: t.id,
       kind: t.kind,
-      ref: t.kind === "course" ? t.course : t.kind === "document" || t.kind === "editor" ? t.ref : null,
+      ref: t.kind === "course" || t.kind === "docs" ? (t.course ?? null) : t.kind === "document" || t.kind === "editor" ? t.ref : null,
       visible: t.visible !== false,
       year: t.year,
       period: t.period,
@@ -516,7 +544,7 @@ function dockRestore(value) {
       {
         id: x.id,
         kind: x.kind,
-        course: x.kind === "course" ? x.ref : null,
+        course: x.kind === "course" || x.kind === "docs" ? x.ref : null,
         ref: x.kind === "document" || x.kind === "editor" ? x.ref : null,
         visible: x.visible,
         year: x.year,
@@ -758,12 +786,30 @@ function dockToolbar() {
     ["toggle-planner", "planner", () => dockToggle("planner")],
     ["toggle-help", "help", () => dockToggle("help")],
     ["reset-positions", "resetPositions", dockResetPositions],
+    ["gather-views", "gather", dockGather],
   ]) {
     const b = button("", fn);
     b.id = id;
     b.dataset.dockLabel = label;
     body.append(b);
   }
+  // USER D249: how the open views are grouped (also in Settings).
+  const glabel = node("label");
+  glabel.htmlFor = "dock-grouping";
+  glabel.dataset.dockLabel = "grouping";
+  const grouping = node("select");
+  grouping.id = "dock-grouping";
+  grouping.onchange = () => dockSetGrouping({ grouping: grouping.value });
+  const flabel = node("label");
+  flabel.className = "dock-fold-label";
+  const fold = node("input");
+  fold.type = "checkbox";
+  fold.id = "dock-fold";
+  fold.onchange = () => dockSetGrouping({ collapse_others: fold.checked });
+  const ftext = node("span");
+  ftext.dataset.dockLabel = "foldOthers";
+  flabel.append(fold, ftext);
+  body.append(glabel, grouping, flabel);
   const label = node("label");
   label.htmlFor = "layout-presets";
   label.dataset.dockLabel = "presets";
@@ -917,6 +963,19 @@ function dockToolbarUpdate() {
     $(id).disabled = !dockReady || dockBlocked || dockPresetBusy;
   $("reset-layout").disabled = !dockReady || dockPresetBusy || (dockBlocked && dockMessage === "conflict");
   $("reload-layout").disabled = dockPresetBusy;
+  const grouping = $("dock-grouping");
+  if (grouping) {
+    const mode = dockGrouping();
+    grouping.replaceChildren(...["course", "kind", "manual"].map((v) => {
+      const o = node("option", dw("g_" + v));
+      o.value = v;
+      return o;
+    }));
+    grouping.value = mode;
+    grouping.disabled = typeof settingsLoaded === "undefined" || !settingsLoaded;
+    $("dock-fold").checked = dockFoldOthers();
+    $("dock-fold").disabled = grouping.disabled || mode !== "course";
+  }
   for (const [id, on] of [
     ["toggle-sidebar", dockSidebar],
     ["toggle-planner", dockTabs().some((t) => t.kind === "planner" && t.visible !== false)],
@@ -947,7 +1006,9 @@ function dockTitle(t) {
       ? dw("document") + " · " + (t.ref.path || t.ref.name).split("/").at(-1)
       : t.kind === "editor"
         ? "✎ " + docsTitle(t.ref)
-        : tr(t.kind);
+        : t.kind === "docs" && t.course
+          ? tr(t.kind) + " · " + dockCourseTitle(t.course)
+          : tr(t.kind);
 }
 function dockPlaceName(g) {
   if (DOCK_AREAS.includes(g.place)) return dw("area_" + g.place);
@@ -1060,10 +1121,18 @@ function dockHead(g, t) {
     title.className = "dock-strip-title";
     tabs.append(title);
   }
+  const mode = dockGrouping();
+  let lastKey;
   for (const v of g.place === STRIP_ID ? [] : dockVisible(g)) {
-    const b = button(dockTitle(v), () => dockActivate(g.id, v.id));
+    // USER D249: a chip before the tabs of each course (or kind); a folded run shows only its shown tab.
+    const key = dockKeyOf(v, mode);
+    if (key !== null && key !== lastKey) tabs.append(dockChip(g, key));
+    lastKey = key;
+    if (dockFolded(key) && v !== t) continue;
+    const b = button(dockTabTitle(v, key), () => dockActivate(g.id, v.id));
     b.dataset.view = v.id;
-    b.className = "dock-tab";
+    b.title = dockTitle(v);
+    b.className = "dock-tab" + (key === null ? "" : " keyed tg-" + dockKeyColor(key));
     b.setAttribute("aria-pressed", String(v === t));
     dockDragSource(b, v.id, g.id);
     // USER D113: right click (or the context-menu key) on a tab opens its menu with the close options.
@@ -1196,6 +1265,7 @@ function dockRender() {
   const sideResize = $("sidebar-resize");
   if (sideResize) sideResize.hidden = !dockSidebar;
   document.querySelector(".layout").classList.toggle("sidebar-hidden", !dockSidebar);
+  dockOpenList();
   windowsRenderTitles();
   dockToolbarUpdate();
   windowMenuUpdate();
@@ -1375,6 +1445,17 @@ function dockMenuOpen(gid, id, anchor, how = {}) {
   closeMany("closeRight", right);
   closeMany("closeAll", dockVisible(g));
   if (g.place === STRIP_ID) dockStripMenuItems(menu, t);
+  if (t.kind === "course" || t.kind === "document") {
+    // USER D249: a course or a PDF opened again shows the open view; a second one is asked for here.
+    const b = button("⊕ " + dw("duplicate"), () => {
+      dockMenuClose();
+      dockDuplicate(id);
+    });
+    b.setAttribute("role", "menuitem");
+    b.dataset.place = "duplicate";
+    b.disabled = dockTabs().length >= DOCK_LIMIT.views;
+    menu.append(b);
+  }
   if (how.tab) menu.dataset.menuTab = "1";
   doc.body.append(menu);
   const r = anchor.getBoundingClientRect(),
@@ -1674,6 +1755,11 @@ function dockStripNormalize() {
     .map((tg) => ({ ...tg, views: tg.views.filter((id) => ids.has(id) && !seen.has(id) && seen.add(id)) }))
     .filter((tg) => tg.views.length)
     .slice(0, 16);
+  if (dockGrouping() !== "manual") {
+    // USER D249: by course or kind the strip is ordered by its keys; its own groups are kept for "by hand".
+    if (dockStrip.shown && !dockVisible(g).some((t) => t.id === g.active)) dockStrip.shown = false;
+    return;
+  }
   // The tabs of a group side by side, where its first tab is.
   const of = new Map();
   for (const tg of dockStrip.groups) for (const id of tg.views) of.set(id, tg);
@@ -1732,7 +1818,7 @@ function dockStripDrop(t, zone) {
     i = s.tabs.findIndex((v) => v.id === t.id),
     prev = s.tabs[i - 1] && dockStripGroupOf(s.tabs[i - 1].id),
     next = s.tabs[i + 1] && dockStripGroupOf(s.tabs[i + 1].id);
-  const join = target || (prev && prev === next ? prev : null);
+  const join = dockGrouping() !== "manual" ? null : target || (prev && prev === next ? prev : null);
   if (join) {
     join.views.push(t.id);
     dockNormalize();
@@ -1816,6 +1902,7 @@ function dockStripMenuItems(menu, t) {
     b.dataset.place = key;
     menu.append(b);
   };
+  if (dockGrouping() !== "manual") return; // USER D249: grouped by course or kind instead
   const own = dockStripGroupOf(t.id);
   if (dockStrip.groups.length < 16) add("＋ " + dw("newGroup"), () => dockStripNewGroup(t.id), "strip-new-group");
   for (const tg of dockStrip.groups) if (tg !== own) add(dw("toGroup") + ": " + dockStripGroupLabel(tg), () => dockStripJoin(t.id, tg.id), "strip-join:" + tg.id);
@@ -1917,7 +2004,17 @@ function dockStripRender() {
   home.append(node("span", "⌂"), node("span", dw("stripWorkspace")));
   items.push(home);
   let last = null;
+  const mode = dockGrouping();
   for (const v of g ? dockVisible(g) : []) {
+    if (mode !== "manual") {
+      // USER D249: the strip groups by course or kind too; its own tab groups wait for "by hand".
+      const key = dockKeyOf(v, mode);
+      if (key !== null && key !== last) items.push(dockChip(g, key, true));
+      last = key;
+      if (dockFolded(key) && v.id !== current) continue;
+      items.push(dockStripItem(g, v, current, key));
+      continue;
+    }
     const tg = dockStripGroupOf(v.id);
     if (tg && tg !== last) {
       const chip = button(dockStripGroupLabel(tg), () => dockStripSetGroup(tg.id, { collapsed: !tg.collapsed }));
@@ -1940,31 +2037,7 @@ function dockStripRender() {
     }
     last = tg;
     if (tg?.collapsed) continue;
-    const item = node("div");
-    item.className = "strip-item" + (tg ? " grouped tg-" + tg.color : "") + (v.id === current ? " current" : "");
-    item.dataset.view = v.id;
-    if (tg) item.dataset.tgroup = tg.id;
-    const tab = button(dockTitle(v), () => dockStripShow(v.id));
-    tab.className = "strip-tab";
-    tab.dataset.view = v.id;
-    tab.setAttribute("role", "tab");
-    tab.setAttribute("aria-selected", String(v.id === current));
-    tab.title = dockTitle(v);
-    dockDragSource(tab, v.id, STRIP_ID);
-    tab.addEventListener("contextmenu", (e) => {
-      e.preventDefault();
-      dockMenuOpen(STRIP_ID, v.id, tab, { tab: true });
-    });
-    tab.addEventListener("auxclick", (e) => {
-      if (e.button === 1) dockClose(g, v);
-    });
-    const x = button("✕", () => dockClose(g, v));
-    x.className = "strip-x";
-    x.title = dw("closeTab");
-    x.setAttribute("aria-label", dw("closeTab") + " · " + dockTitle(v));
-    x.dataset.stripClose = v.id;
-    item.append(tab, x);
-    items.push(item);
+    items.push(dockStripItem(g, v, current, null, tg));
   }
   if (!g) {
     const hint = node("span", dw("stripHint"));
@@ -1974,14 +2047,458 @@ function dockStripRender() {
   bar.setAttribute("aria-label", dw("stripLabel"));
   bar.replaceChildren(...items);
 }
+function dockStripItem(g, v, current, key, tg = null) {
+  const color = tg ? tg.color : key !== null ? dockKeyColor(key) : null;
+  const item = node("div");
+  item.className = "strip-item" + (color ? " grouped tg-" + color : "") + (v.id === current ? " current" : "");
+  item.dataset.view = v.id;
+  if (tg) item.dataset.tgroup = tg.id;
+  const tab = button(dockTabTitle(v, key), () => dockStripShow(v.id));
+  tab.className = "strip-tab";
+  tab.dataset.view = v.id;
+  tab.setAttribute("role", "tab");
+  tab.setAttribute("aria-selected", String(v.id === current));
+  tab.title = dockTitle(v);
+  dockDragSource(tab, v.id, STRIP_ID);
+  tab.addEventListener("contextmenu", (e) => {
+    e.preventDefault();
+    dockMenuOpen(STRIP_ID, v.id, tab, { tab: true });
+  });
+  tab.addEventListener("auxclick", (e) => {
+    if (e.button === 1) dockClose(g, v);
+  });
+  const x = button("✕", () => dockClose(g, v));
+  x.className = "strip-x";
+  x.title = dw("closeTab");
+  x.setAttribute("aria-label", dw("closeTab") + " · " + dockTitle(v));
+  x.dataset.stripClose = v.id;
+  item.append(tab, x);
+  return item;
+}
 // Ctrl+PageUp / Ctrl+PageDown: the previous or next page of the strip (the workspace first).
 function dockStripCycle(dir) {
   const g = dockGroup(STRIP_ID);
   if (!g) return false;
-  const pages = [null, ...dockVisible(g).filter((t) => !dockStripGroupOf(t.id)?.collapsed).map((t) => t.id)],
+  const folded = dockGrouping() === "manual" ? (t) => dockStripGroupOf(t.id)?.collapsed : (t) => dockFolded(dockKeyOf(t)) && t.id !== g.active;
+  const pages = [null, ...dockVisible(g).filter((t) => !folded(t)).map((t) => t.id)],
     at = pages.indexOf(dockStrip.shown ? g.active : null);
   dockStripShow(pages[(at + dir + pages.length) % pages.length]);
   return true;
+}
+// ---------------------------------------------------------------- grouping (USER D247/D249)
+// The open views are grouped in every tab bar by course (the default), by kind, or by hand
+// (the earlier behaviour, with the strip's own tab groups of D188). By course or by kind, the
+// tabs of one key sit together behind a coloured chip that folds them away; a new view of a
+// course opens where that course already is; opening a course, a document or a course's
+// Documents · Editor again shows the open view instead of a copy; the sidebar lists the open
+// views under their course; and (an option) the other courses fold away while one is in use,
+// so the editor of course A stays as it was while course B is used. Nothing of this is
+// stored beyond the order of the tabs in the layout; the folds live in this session only (no browser
+// storage: a separate window's storage stays empty, tools/windows_e2e.py).
+const DOCK_KIND_KEYS = { course: "k_courses", document: "k_files", docs: "k_writing", editor: "k_writing", forum: "k_community", chat: "k_community", github: "k_community" };
+const DOCK_KIND_COLORS = { k_courses: "blue", k_files: "orange", k_writing: "green", k_community: "purple", k_tools: "cyan" };
+const dockCollapsed = new Map(); // key -> folded (this session only)
+const dockLastOf = new Map(); // key -> the view last in use under it
+let dockFocusKey = null,
+  dockKeysSeen = "",
+  dockGroupingReady = false; // until the settings are read nothing is re-arranged (a layout kept by hand stays)
+function dockGrouping() {
+  if (!dockGroupingReady) return "manual";
+  const w = typeof settingsValue === "object" && settingsValue ? settingsValue.workspace : null;
+  return w && ["course", "kind", "manual"].includes(w.grouping) ? w.grouping : "course";
+}
+function dockFoldOthers() {
+  const w = typeof settingsValue === "object" && settingsValue ? settingsValue.workspace : null;
+  return !w || w.collapse_others !== false;
+}
+// The course a view belongs to, from what the layout keeps and the catalogue, documents and
+// attachments already loaded (never from where it was opened, so a restored layout groups alike).
+function dockCourseOf(t) {
+  if (!t) return null;
+  if (t.kind === "course" || t.kind === "docs") return t.course || null;
+  const meta = (id) => (typeof docsMeta === "function" ? docsMeta(id)?.course_id || null : null);
+  if (t.kind === "editor") return meta(t.ref);
+  if (t.kind !== "document" || !t.ref) return null;
+  if (t.ref.doc) return meta(t.ref.doc);
+  if (t.ref.file) {
+    const rows = (typeof inboxFiles === "object" && inboxFiles?.attachments) || [];
+    const ids = new Set(rows.filter((a) => a.sha256 === t.ref.file).map((a) => a.course_id));
+    return ids.size === 1 ? [...ids][0] : null;
+  }
+  const rows = typeof data === "object" && data?.artifacts;
+  return rows ? dockArtifactIndex(rows).get(t.ref.path) || null : null;
+}
+// OPT-053: the catalogue's path -> course, built once per catalogue array (a new catalogue is a
+// new array), instead of a scan of every file for every view at every arrangement.
+const dockArtifactIndexes = new WeakMap();
+function dockArtifactIndex(rows) {
+  let index = dockArtifactIndexes.get(rows);
+  if (!index || index.rows !== rows.length) {
+    index = new Map();
+    for (const a of rows) if (a && typeof a.path === "string" && !index.has(a.path)) index.set(a.path, a.course_id || null);
+    index.rows = rows.length; // an array changed in place (push/pop) is indexed again
+    dockArtifactIndexes.set(rows, index);
+  }
+  return index;
+}
+function dockKeyOf(t, mode = dockGrouping()) {
+  if (mode === "course") {
+    const c = dockCourseOf(t);
+    return c ? "c:" + c : null;
+  }
+  if (mode === "kind") return t.kind === "home" ? null : DOCK_KIND_KEYS[t.kind] || "k_tools";
+  return null;
+}
+function dockCourseTitle(id) {
+  return (typeof data === "object" && data?.courses?.find((c) => c.id === id)?.title) || id;
+}
+const dockKeyLabel = (key) => (key.startsWith("c:") ? dockCourseTitle(key.slice(2)) : dw(key));
+function dockKeyColor(key) {
+  if (!key.startsWith("c:")) return DOCK_KIND_COLORS[key] || "grey";
+  let h = 0;
+  for (const ch of key) h = (h * 31 + ch.codePointAt(0)) >>> 0;
+  const colors = STRIP_COLORS.filter((c) => c !== "grey");
+  return colors[h % colors.length];
+}
+// A tab's text inside a course's run: the chip before it names the course, so the course is not
+// repeated (the full title stays the tooltip and the window title).
+function dockTabTitle(v, key) {
+  if (!key?.startsWith("c:") || v.kind === "course") return dockTitle(v);
+  const course = dockCourseTitle(key.slice(2));
+  if (v.kind === "docs") return tr("docs");
+  if (v.kind === "editor") {
+    const title = typeof docsTitle === "function" ? docsTitle(v.ref) : "";
+    const rest = course && title.startsWith(course + " — ") ? title.slice(course.length + 3) : title;
+    return "✎ " + (rest || title);
+  }
+  return dockTitle(v);
+}
+// The tabs of one key side by side, the views of no key first; otherwise the order is kept.
+function dockArrange(tabs, mode) {
+  if (mode === "manual") return tabs;
+  const runs = new Map([[null, []]]);
+  for (const t of tabs) {
+    const k = dockKeyOf(t, mode);
+    if (!runs.has(k)) runs.set(k, []);
+    runs.get(k).push(t);
+  }
+  return [...runs.values()].flat();
+}
+function dockCollapsedLoad() {}
+function dockCollapsedSave() {
+  if (dockCollapsed.size > 500) for (const [k] of [...dockCollapsed].slice(0, dockCollapsed.size - 500)) dockCollapsed.delete(k);
+}
+const dockFolded = (k) => k !== null && dockCollapsed.get(k) === true;
+// Called by dockNormalize: the order of every bar, the view last in use per key, and the
+// folding of the other courses when the focus moves to another course.
+function dockGroupingNormalize(mode) {
+  dockCollapsedLoad();
+  if (mode !== "manual") for (const g of groups) g.tabs = dockArrange(g.tabs, mode);
+}
+const dockShownOf = new Map(); // group id -> its shown tab at the last normalization
+function dockGroupingFocus(mode) {
+  for (const g of groups) {
+    const was = dockShownOf.get(g.id);
+    if (was !== g.active) {
+      if (was && g.tabs.some((t) => t.id === was)) dockPrevOf.set(g.id, was);
+      dockShownOf.set(g.id, g.active);
+    }
+  }
+  if (mode === "manual") return;
+  const ft = dockTabs().find((v) => v.id === dockFocus),
+    fk = ft ? dockKeyOf(ft, mode) : null;
+  if (fk === null) return;
+  dockLastOf.set(fk, ft.id);
+  if (fk === dockFocusKey) return;
+  dockFocusKey = fk;
+  if (mode !== "course" || !dockFoldOthers()) {
+    if (dockFolded(fk)) dockCollapsed.set(fk, false), dockCollapsedSave();
+    return;
+  }
+  for (const t of dockTabs()) {
+    const k = dockKeyOf(t, mode);
+    if (k !== null) dockCollapsed.set(k, k !== fk);
+  }
+  dockCollapsedSave();
+}
+// Where a new view of `key` goes: beside the view last in use under it, or where it already is.
+function dockHomeOf(key, mode) {
+  const last = dockLastOf.get(key),
+    ok = (g) => g && !(g.place === "window" && windowsState(g) === "opening") && (g.place !== STRIP_ID || dockStrip.shown);
+  let g = last && dockGroupOf(last);
+  if (!ok(g) || !g.tabs.some((t) => t.id === last && !t.detached)) g = groups.find((x) => ok(x) && x.tabs.some((t) => !t.detached && dockKeyOf(t, mode) === key));
+  return ok(g) ? g : null;
+}
+function dockPlaceNew(t, mode) {
+  const key = dockKeyOf(t, mode),
+    g = key === null ? null : dockHomeOf(key, mode);
+  if (!g) return false;
+  let at = -1;
+  g.tabs.forEach((v, i) => {
+    if (dockKeyOf(v, mode) === key) at = i;
+  });
+  g.tabs.splice(at + 1, 0, t);
+  g.active = t.id;
+  return true;
+}
+// USER D249: a tab that leaves its group (closed or moved) gives its place to the tab shown
+// there before it (back where the person was), else to the nearest tab of the same course (or
+// kind); by hand the group shows its last tab, as before.
+const dockPrevOf = new Map(); // group id -> the tab shown there before the current one
+function dockSuccessor(g, t, at) {
+  const mode = dockGrouping();
+  if (mode === "manual") return null;
+  const shown = dockVisible(g),
+    prev = dockPrevOf.get(g.id);
+  if (prev && prev !== t.id && shown.some((v) => v.id === prev)) return prev;
+  const key = dockKeyOf(t, mode),
+    near = shown.filter((v) => dockKeyOf(v, mode) === key);
+  return near.length ? (near.find((v) => g.tabs.indexOf(v) >= at) || near.at(-1)).id : null;
+}
+const dockSameRef = (a, b) => !!a && !!b && JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort());
+// The open view to show again instead of a copy (USER D249), by course or by kind only.
+function dockReusable(kind, ref) {
+  return dockTabs().find(
+    (v) =>
+      !v.detached &&
+      v.kind === kind &&
+      ((kind === "course" && v.course === ref) || (kind === "document" && dockSameRef(v.ref, ref))),
+  );
+}
+// A second, independent view of a course or a PDF (its own year, period, page and zoom), beside it.
+function dockDuplicate(id) {
+  const t = dockTabs().find((v) => v.id === id),
+    g = t && dockGroupOf(id);
+  if (!t || !g || t.detached || !["course", "document"].includes(t.kind) || dockTabs().length >= DOCK_LIMIT.views) return null;
+  const copy = { ...dockNew(t.kind, t.kind === "course" ? t.course : JSON.parse(JSON.stringify(t.ref))), year: t.year, period: t.period, page: t.page, zoom: t.zoom, anchor: t.anchor };
+  g.tabs.splice(g.tabs.indexOf(t) + 1, 0, copy);
+  g.active = copy.id;
+  dockFocus = copy.id;
+  dockNormalize();
+  render();
+  dockChanged();
+  return copy.id;
+}
+// Shows one view wherever it is (an area, the strip, an in-app or a separate window).
+function dockShowView(id) {
+  const g = dockGroupOf(id),
+    t = g?.tabs.find((v) => v.id === id);
+  if (!t || t.detached) return;
+  t.visible = true;
+  g.active = id;
+  dockStripFollow(g);
+  if (maximized !== null && maximized !== g.id) maximized = null;
+  dockFocus = id;
+  dockNormalize();
+  render();
+  dockChanged();
+  windowsReveal(g);
+}
+function dockFold(key, on) {
+  dockCollapsed.set(key, on);
+  dockCollapsedSave();
+  render();
+}
+function dockCloseKey(key) {
+  const mode = key.startsWith("c:") ? "course" : "kind";
+  for (const t of dockTabs().filter((v) => !v.detached && dockKeyOf(v, mode) === key)) {
+    const g = dockGroupOf(t.id);
+    if (g) dockClose(g, t);
+  }
+}
+function dockChip(g, key, strip = false) {
+  const n = dockVisible(g).filter((v) => dockKeyOf(v) === key).length,
+    folded = dockFolded(key),
+    label = dockKeyLabel(key);
+  const b = button(label + (folded ? " · " + n : ""), () => dockFold(key, !folded));
+  b.className = (strip ? "strip-chip auto-chip" : "dock-chip") + " tg-" + dockKeyColor(key);
+  b.dataset.chip = key;
+  b.title = label + " · " + dw("chipHint");
+  b.setAttribute("aria-expanded", String(!folded));
+  const menu = (e) => {
+    e.preventDefault();
+    dockChipMenu(key, b);
+  };
+  b.addEventListener("contextmenu", menu);
+  b.addEventListener("keydown", (e) => {
+    if (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")) menu(e);
+  });
+  return b;
+}
+function dockChipMenu(key, anchor) {
+  dockMenuClose();
+  const doc = anchor.ownerDocument,
+    menu = node("div");
+  menu.className = "dock-menu";
+  menu.setAttribute("role", "menu");
+  menu.setAttribute("aria-label", dockKeyLabel(key));
+  const add = (label, fn, name) => {
+    const b = button(label, () => {
+      dockMenuClose();
+      fn();
+    });
+    b.setAttribute("role", "menuitem");
+    b.dataset.chipAction = name;
+    menu.append(b);
+  };
+  if (key.startsWith("c:")) add("🏛 " + dw("coursePage"), () => workspaceOpen("course", key.slice(2)), "page");
+  add(dockFolded(key) ? dw("expand") : dw("collapse"), () => dockFold(key, !dockFolded(key)), "fold");
+  add("✕ " + dw("closeKey"), () => dockCloseKey(key), "close");
+  doc.body.append(menu);
+  const r = anchor.getBoundingClientRect();
+  menu.style.left = Math.round(dockClamp(r.left, 4, Math.max(4, doc.defaultView.innerWidth - menu.offsetWidth - 4))) + "px";
+  menu.style.top = Math.round(r.bottom + 4) + "px";
+  const outside = (e) => {
+    if (!menu.contains(e.target) && e.target !== anchor) dockMenuClose();
+  };
+  menu.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      dockMenuClose();
+      anchor.focus();
+    }
+  });
+  doc.addEventListener("pointerdown", outside, true);
+  dockMenuState = { menu, view: null, off: () => doc.removeEventListener("pointerdown", outside, true) };
+  menu.querySelector("button")?.focus();
+}
+// Every separate or in-app window back into the main window (the areas), in one action.
+function dockGather() {
+  let moved = 0;
+  for (const g of [...groups]) {
+    if (g.place !== "float" && g.place !== "window") continue;
+    if (g.place === "window" && windowsState(g) === "opening") continue;
+    for (const t of [...g.tabs]) {
+      if (t.detached) continue;
+      const target = dockGroup(t.anchor || "left");
+      g.tabs = g.tabs.filter((v) => v !== t);
+      target.tabs.push(t);
+      if (t.visible !== false) target.active = t.id;
+      moved++;
+    }
+    g.active = null;
+  }
+  maximized = null;
+  dockNormalize();
+  render();
+  dockChanged();
+  dockMessage = moved ? "gathered" : "nothingToGather";
+  dockStatus();
+  return moved;
+}
+// The layout changes when keys appear later (the catalogue, the documents or the attachments
+// loaded after the layout): arranged again and saved once.
+function dockGroupingRefresh() {
+  const mode = dockGrouping();
+  if (mode === "manual") return;
+  const seen = dockTabs()
+    .map((t) => t.id + "=" + dockKeyOf(t, mode))
+    .join(",");
+  if (seen === dockKeysSeen) return;
+  dockKeysSeen = seen;
+  const before = groups.map((g) => g.tabs.map((t) => t.id).join(",")).join("|");
+  dockNormalize();
+  render();
+  if (groups.map((g) => g.tabs.map((t) => t.id).join(",")).join("|") !== before) dockChanged();
+}
+// "What DesMou does" → Open: the View menu with the grouping choice focused.
+function dockGroupingMenu() {
+  const menu = $("view-menu");
+  if (!menu) return;
+  menu.open = true;
+  $("dock-grouping")?.focus();
+}
+// The person's choice from the View menu (also in Settings): saved with the settings.
+async function dockSetGrouping(changes) {
+  if (typeof settingsSave !== "function" || !settingsLoaded) return false;
+  const next = settingsCopy();
+  Object.assign(next.workspace, changes);
+  const ok = await settingsSave(next);
+  if (!ok) dockToolbarUpdate();
+  return ok;
+}
+function dockGroupingApplied(previous) {
+  const a = previous?.workspace,
+    b = typeof settingsValue === "object" ? settingsValue?.workspace : null,
+    first = !dockGroupingReady;
+  dockGroupingReady = true;
+  if (!first && a && b && a.grouping === b.grouping && a.collapse_others === b.collapse_others) return;
+  dockFocusKey = null;
+  dockKeysSeen = "";
+  const before = groups.map((g) => g.tabs.map((t) => t.id).join(",")).join("|");
+  dockNormalize();
+  render();
+  if (groups.map((g) => g.tabs.map((t) => t.id).join(",")).join("|") !== before) dockChanged();
+}
+// The sidebar's «Open» list: every course with open views, and its views under it (USER D249).
+function dockOpenList() {
+  const box = $("open-views");
+  if (!box) return;
+  const mode = dockGrouping();
+  const courses = new Map();
+  if (mode !== "manual")
+    for (const g of groups)
+      for (const t of g.tabs) {
+        if (t.detached || t.visible === false) continue;
+        const c = dockCourseOf(t);
+        if (!c) continue;
+        if (!courses.has(c)) courses.set(c, []);
+        courses.get(c).push(t);
+      }
+  box.hidden = !courses.size;
+  if (!courses.size) {
+    box.replaceChildren();
+    return;
+  }
+  const head = node("h2", dw("openViews"));
+  const list = node("ul");
+  list.className = "ov-list";
+  const short = (v) =>
+    v.kind === "course"
+      ? "🏛 " + dw("coursePage")
+      : v.kind === "document"
+        ? "📄 " + (v.ref.path || v.ref.name || "").split("/").at(-1)
+        : v.kind === "docs"
+          ? "🗂 " + tr("docs")
+          : dockTabTitle(v, "c:" + dockCourseOf(v));
+  for (const [c, views] of courses) {
+    const key = "c:" + c,
+      title = dockCourseTitle(c);
+    const li = node("li");
+    li.className = "ov-course tg-" + dockKeyColor(key);
+    li.dataset.ovCourse = c;
+    const row = node("div");
+    row.className = "ov-row";
+    const last = dockLastOf.get(key),
+      target = views.some((v) => v.id === last) ? last : views[0].id;
+    const go = button(title, () => dockShowView(target));
+    go.className = "ov-title";
+    go.title = title;
+    if (views.some((v) => v.id === dockFocus)) go.setAttribute("aria-current", "true");
+    const count = node("span", String(views.length));
+    count.className = "ov-count";
+    count.setAttribute("aria-label", dw("viewsCount").replace("{n}", String(views.length)));
+    const close = button("✕", () => dockCloseKey(key));
+    close.className = "ov-close";
+    close.title = dw("closeKey") + " · " + title;
+    close.setAttribute("aria-label", dw("closeKey") + " · " + title);
+    row.append(go, count, close);
+    const sub = node("ul");
+    for (const v of views) {
+      const item = node("li"),
+        b = button(short(v), () => dockShowView(v.id));
+      b.dataset.ovView = v.id;
+      b.title = dockTitle(v);
+      if (v.id === dockFocus) b.setAttribute("aria-current", "true");
+      item.append(b);
+      sub.append(item);
+    }
+    li.append(row, sub);
+    list.append(li);
+  }
+  box.setAttribute("aria-label", dw("openViews"));
+  box.replaceChildren(head, list);
 }
 // ---------------------------------------------------------------- boot
 function dockNativeDropTarget(section, gid) {

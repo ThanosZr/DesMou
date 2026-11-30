@@ -23,6 +23,15 @@ implementation:
   ``window`` and ``keep_signin`` (R56, USER choice of iteration 11): links may instead open in
   the DesMou Forum window, an isolated Chromium app window with its own profile whose downloads
   go to the private Inbox; that profile is temporary unless the user keeps the sign-in.
+  Since USER D247/D249 the DesMou Forum window is the default (``window`` = ``app``); a value
+  saved before (it has no ``workspace`` section) that still says ``browser`` reads as ``app``
+  once, and the person's later choice is kept.
+- ``workspace`` (USER D247/D249): how open views are grouped in every tab bar and under each
+  course in the sidebar: by course (the default), by kind, or by hand (the earlier behaviour,
+  with the strip's own tab groups), and whether the other courses' tabs fold away while one
+  course is in use; and (USER D250) the font of the whole interface: the system's own UI font
+  (Segoe UI on Windows; the default), Calibri as before, or the wide, legible Verdana; and the
+  order of the left menu's buttons, as the person drags them.
 """
 import copy
 import re
@@ -38,6 +47,11 @@ ATTACH_RENDER = ('full', 'targeted')
 ROUTES = ('maintainer', 'relay')
 LICENSES = ('CC-BY-SA-4.0', 'CC-BY-4.0', 'CC0-1.0')
 FORUM_WINDOWS = ('browser', 'app')
+GROUPINGS = ('course', 'kind', 'manual')  # USER D247/D249
+FONTS = ('system', 'classic', 'legible')  # USER D250: the system's UI font, Calibri as before, Verdana
+# USER D250: the buttons of the left menu (web/index.html), in the order the person put them;
+# empty = DesMou's own order. Buttons not listed follow in DesMou's order.
+MENU_IDS = ('home', 'help', 'features', 'reload', 'sync', 'cancel', 'planner', 'navigator', 'forum', 'discord', 'chat', 'inbox', 'docs', 'organize', 'github')
 MAX_FAVORITES = 1000
 MAX_FORUM_LINKS = 500
 HOST = re.compile(r'(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}')
@@ -55,12 +69,18 @@ DEFAULTS = {
     # The ΣΗΜΜΥ Forum (USER, 28/11/2026). Its robots.txt disallows automated fetching, so only
     # links: no search address is guessed (the user may add one), nothing is read or indexed.
     # R56: 'browser' = the system browser (the iteration 10 behaviour); 'app' = the DesMou Forum
-    # window. keep_signin false = a temporary Forum profile, removed when the window closes.
-    'forum': {'url': 'https://shmmy.ntua.gr/forum/', 'search': '', 'courses': {}, 'window': 'browser', 'keep_signin': False},
+    # window, the default since USER D247/D249. keep_signin false = a temporary Forum profile,
+    # removed when the window closes.
+    'forum': {'url': 'https://shmmy.ntua.gr/forum/', 'search': '', 'courses': {}, 'window': 'app', 'keep_signin': False},
+    # USER D247/D249: views grouped by course in the tab bars and under each course.
+    'workspace': {'grouping': 'course', 'collapse_others': True, 'font': 'system', 'menu': []},  # font, menu: USER D250
 }
 # Keys added to v1 after a value could have been saved (iteration 10 -> 11): filled with
 # their defaults when read, so a saved iteration 10 value stays valid instead of unsupported.
 ADDED = {'forum': ('window', 'keep_signin'), 'course_list': ('view',)}  # view: slice 4
+# Sections added to v1 after a value could have been saved (USER D249): filled with their
+# defaults when read. Their absence also marks a value saved before D249 (see upgrade).
+ADDED_SECTIONS = ('workspace',)
 
 
 def require(condition):
@@ -82,6 +102,13 @@ def upgrade(value):
     if type(value) is not dict or value.get('schema_version') != SCHEMA_VERSION:
         return value
     value = copy.deepcopy(value)
+    if 'workspace' not in value and type(value.get('forum')) is dict and value['forum'].get('window', 'browser') == 'browser':
+        # USER D249: the Forum opens in DesMou's own window by default. A value saved before
+        # cannot tell the old default from a choice, so it moves once; saved again, it keeps
+        # whatever the person chooses afterwards.
+        value['forum']['window'] = 'app'
+    for section in ADDED_SECTIONS:
+        value.setdefault(section, copy.deepcopy(DEFAULTS[section]))
     for section, names in ADDED.items():
         part = value.get(section)
         if type(part) is dict:
@@ -92,7 +119,7 @@ def upgrade(value):
 
 def validate(value):
     """Return `value` if it is a complete, valid v1 settings object, else raise ValueError."""
-    fields(value, 'schema_version course_list planner experimental contribution forum')
+    fields(value, 'schema_version course_list planner experimental contribution forum workspace')
     require(type(value['schema_version']) is int and value['schema_version'] == SCHEMA_VERSION)
     c = value['course_list']
     fields(c, 'group year_basis filter favorites view')
@@ -124,6 +151,11 @@ def validate(value):
     require(type(links) is dict and len(links) <= MAX_FORUM_LINKS and (not links or host is not None))
     for course, link in links.items():
         require(ID.fullmatch(course) is not None and forum_host(link) == host)
+    w = value['workspace']
+    fields(w, 'grouping collapse_others font menu')
+    require(w['grouping'] in GROUPINGS and type(w['collapse_others']) is bool and w['font'] in FONTS)
+    menu = w['menu']
+    require(type(menu) is list and len(menu) <= len(MENU_IDS) and all(type(x) is str and x in MENU_IDS for x in menu) and len(set(menu)) == len(menu))
     return value
 
 
