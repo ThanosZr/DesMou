@@ -84,6 +84,12 @@ class Audit(unittest.TestCase):
 
 
 class Licences(unittest.TestCase):
+    def test_runtime_libraries_per_system(self):
+        present = {'ssl': True, 'sqlite3': True, '_uuid': True, 'lzma': False, 'other': True}
+        self.assertEqual(b.runtime_libraries(present, 'linux'), ['libuuid', 'openssl', 'sqlite'])
+        for os_name in ('windows', 'macos'):
+            self.assertEqual(b.runtime_libraries(present, os_name), ['openssl', 'sqlite'])
+
     def test_texts_found_by_their_words(self):
         texts = {'Python-LICENSE.txt': 'PYTHON SOFTWARE FOUNDATION LICENSE VERSION 2', 'a.txt': 'OpenSSL License ...'}
         self.assertEqual(b.missing_texts(['cpython', 'openssl', 'sqlite', 'zlib'], texts), ['sqlite', 'zlib'])
