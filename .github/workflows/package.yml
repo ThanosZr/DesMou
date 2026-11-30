@@ -36,7 +36,7 @@ jobs:
       - name: Privacy gate
         run: python tools/privacy_check.py --tracked
       - name: Pinned build tool (pip checks every hash)
-        run: python -m pip install --only-binary=:all: --require-hashes -r tools/requirements-build.txt
+        run: python -m pip install --only-binary ':all:' --require-hashes -r tools/requirements-build.txt
       - name: Build unit tests (no PyInstaller run)
         run: python -m unittest tests.test_build_app tests.test_package -v
       - name: Display for the start-up measurement (Linux)
