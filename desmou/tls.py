@@ -29,17 +29,18 @@ BEGIN = b'-----BEGIN CERTIFICATE-----'
 
 
 def default_usable(context=None, paths=None, isdir=os.path.isdir, listdir=os.listdir):
-    """Whether OpenSSL's defaults already give certificate authorities: certificates loaded
-    from the default file (or, on Windows, the system store), or a non-empty default directory
-    (OpenSSL reads that one lazily, so it does not show in the loaded count)."""
-    context = context or ssl.create_default_context()
-    if context.cert_store_stats()['x509_ca'] > 0:
-        return True
+    """Whether OpenSSL's defaults already give certificate authorities. A default file that
+    exists (`get_default_verify_paths` names it only then) or a non-empty default directory is
+    enough, without loading anything; otherwise a default context is made and its loaded roots
+    counted (OPT-048: loading the roots only to count them cost ~150 ms on Windows)."""
     paths = paths or ssl.get_default_verify_paths()
     try:
-        return bool(paths.capath and isdir(paths.capath) and listdir(paths.capath))
+        if paths.cafile or (paths.capath and isdir(paths.capath) and listdir(paths.capath)):
+            return True
     except OSError:
-        return False
+        pass
+    context = context or ssl.create_default_context()
+    return context.cert_store_stats()['x509_ca'] > 0
 
 
 def macos_roots(run=subprocess.run):

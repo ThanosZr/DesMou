@@ -138,14 +138,15 @@ class CertificateAuthorities(unittest.TestCase):
         def cert_store_stats(self): return {'x509_ca': self.count}
 
     class Paths:
-        def __init__(self, capath): self.capath = capath
+        def __init__(self, capath, cafile=None): self.capath, self.cafile = capath, cafile
 
     def test_default_usable(self):
         none = self.Paths(None)
         self.assertTrue(tls.default_usable(self.Context(3), none))
         self.assertFalse(tls.default_usable(self.Context(0), none))
+        self.assertTrue(tls.default_usable(None, self.Paths(None, '/etc/ssl/cert.pem')))  # nothing loaded
         directory = self.Paths('/etc/ssl/certs')
-        self.assertTrue(tls.default_usable(self.Context(0), directory, isdir=lambda p: True, listdir=lambda p: ['a.0']))
+        self.assertTrue(tls.default_usable(None, directory, isdir=lambda p: True, listdir=lambda p: ['a.0']))
         self.assertFalse(tls.default_usable(self.Context(0), directory, isdir=lambda p: True, listdir=lambda p: []))
         self.assertFalse(tls.default_usable(self.Context(0), directory, isdir=lambda p: False, listdir=lambda p: ['a.0']))
 
@@ -218,6 +219,9 @@ class CertificateAuthorities(unittest.TestCase):
             with Frozen():
                 self.assertEqual(packaged_tls(Path(directory), 'darwin'), {'source': None})
             ensure.assert_called_once_with(Path(directory) / 'cache', 'darwin')
+            with Frozen():
+                self.assertIsNone(packaged_tls(Path(directory), 'win32'))  # the system store, by Python
+            ensure.assert_called_once()
             ensure.side_effect = OSError('read-only')
             with Frozen():
                 self.assertIsNone(packaged_tls(Path(directory)))
