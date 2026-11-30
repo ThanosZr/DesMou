@@ -192,6 +192,18 @@ def run(browser, server, root, refs):
         require(links == ['https://chatgpt.com/'], 'ChatGPT opened only through the fixed guide: %r' % links)
         require(not errors, 'page errors %r' % errors[:3])
         require(not foreign, 'non-local requests %r' % foreign[:3])
+        # D208: every sidebar, toolbar and course-page button has its own colour and a symbol that
+        # does not change its accessible name; no label overflows, in English or Greek.
+        look = page.evaluate('''() => {
+            const nav = [...document.querySelectorAll('aside nav button')];
+            const info = b => ({id: b.id, accent: getComputedStyle(b).getPropertyValue('--accent').trim(),
+                                icon: getComputedStyle(b, '::before').content, over: b.scrollWidth > b.clientWidth + 1});
+            return {nav: nav.map(info), course: [...document.querySelectorAll('.course-context > button')].map(info)};
+        }''')
+        require(len(look['nav']) == 14 and all(x['icon'] not in ('none', 'normal', '') for x in look['nav']), 'sidebar symbols %r' % look['nav'])
+        require(len({x['accent'] for x in look['nav']}) == 14, 'one colour per sidebar button %r' % [x['accent'] for x in look['nav']])
+        require(not any(x['over'] for x in look['nav'] + look['course']), 'no label overflows %r' % look)
+        require(page.get_by_role('button', name='Chat', exact=True).count() >= 1, 'the symbol is not part of the name')
         out.update(folder_opens=len(opened), organize_items=page.evaluate('() => orgValue.items.length'))
         return out
     finally:

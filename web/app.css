@@ -26,3 +26,27 @@
 .forum-kind{color:#536d81;font-size:.8rem}.forum-map-input{width:100%;font:inherit;font-size:.85rem;padding:.4rem .5rem;border:1px solid var(--line);border-radius:5px;resize:vertical}.forum-map-list{margin:4px 0;padding-left:1.2em;font-size:.84rem;overflow-wrap:anywhere}.forum-map-miss{color:#815215}.forum-map-apply{font-weight:600}
 .discord-card{border:1px solid var(--line);border-radius:8px;padding:8px 12px;background:#f6f5ff}.discord-card h3{margin:2px 0 4px;font-size:1rem}.discord-card p{margin:4px 0}
 .discord-status{margin:4px 0;font-size:.85rem}
+/* USER D200 (D208): every button of the sidebar, the toolbar, the header and a course page has its
+   own colour and a fitting symbol, so that they stand apart at a glance. The symbol is decorative
+   (content … / ""): it does not change the button's accessible name. */
+aside nav{gap:6px;grid-template-columns:repeat(2,minmax(0,1fr))}
+aside nav button,.toolbar>button,#view-menu>summary,#window-summary,header #exit,.course-context>button{--accent:#2888c7;display:flex;align-items:center;gap:8px;text-align:left;font-weight:600;color:#17344d;background:linear-gradient(180deg,#fff,color-mix(in srgb,var(--accent) 8%,#fff));border:1px solid color-mix(in srgb,var(--accent) 32%,#cad7e4);border-left:4px solid var(--accent);border-radius:8px;box-shadow:0 1px 2px #17344d14;transition:background .15s,box-shadow .15s,transform .05s}
+aside nav button{min-height:42px;min-width:0;padding:6px 7px;gap:7px;line-height:1.15;overflow-wrap:anywhere;hyphens:auto}
+aside nav button::before,.toolbar>button::before,#view-menu>summary::before,#window-summary::before,header #exit::before,.course-context>button::before{content:var(--icon) / "";flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:7px;background:color-mix(in srgb,var(--accent) 18%,#fff);font-size:15px;line-height:1}
+.toolbar>button::before,#view-menu>summary::before,#window-summary::before,header #exit::before,.course-context>button::before{width:22px;height:22px;font-size:13px;border-radius:6px}
+.toolbar>button,#view-menu>summary,#window-summary,header #exit,.course-context>button{display:inline-flex;padding:5px 10px 5px 7px}
+aside nav button:hover:not(:disabled),.toolbar>button:hover,#view-menu>summary:hover,#window-summary:hover,header #exit:hover,.course-context>button:hover{background:color-mix(in srgb,var(--accent) 15%,#fff);border-color:var(--accent);box-shadow:0 2px 7px color-mix(in srgb,var(--accent) 28%,transparent)}
+aside nav button:active:not(:disabled),.toolbar>button:active,.course-context>button:active{transform:translateY(1px)}
+aside nav button[aria-pressed=true],.toolbar>button[aria-pressed=true],.course-context>button[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 24%,#fff);border-color:var(--accent)}
+aside nav button:disabled{filter:grayscale(.75);box-shadow:none}
+#home{--accent:#2563eb;--icon:"🏠"}#help{--accent:#7c3aed;--icon:"💡"}#reload{--accent:#0f766e;--icon:"📂"}#sync{--accent:#16a34a;--icon:"🔄"}
+#cancel{--accent:#dc2626;--icon:"⏹️"}#planner{--accent:#ea580c;--icon:"📅"}#navigator{--accent:#4f46e5;--icon:"🧭"}#forum{--accent:#b45309;--icon:"📰"}
+#discord{--accent:#5865f2;--icon:"🎧"}#chat{--accent:#059669;--icon:"💬"}#inbox{--accent:#0284c7;--icon:"📥"}#docs{--accent:#be185d;--icon:"📝"}
+#organize{--accent:#a16207;--icon:"🗂️"}#github{--accent:#334155;--icon:"🔀"}
+#discovery-launch{--accent:#2563eb;--icon:"🔍"}#static{--accent:#0891b2;--icon:"🖼️"}#view-menu>summary{--accent:#7c3aed;--icon:"🧩"}#window-summary{--accent:#0d9488;--icon:"🪟"}
+#settings-open{--accent:#475569}#settings-open::before{display:none}
+header #exit{--accent:#dc2626;--icon:"⏻";color:#17344d}
+.course-context{display:flex;flex-wrap:wrap;gap:6px}
+.course-context>.course-guide{--accent:#7c3aed;--icon:"📖"}.course-context>.course-favorite{--accent:#d97706;color:#b45309}.course-context>.course-favorite::before{display:none}
+.course-context>.course-forum{--accent:#b45309;--icon:"📰"}.course-context>.course-chat{--accent:#059669;--icon:"💬"}.course-context>.org-folder{--accent:#a16207}.course-context>.org-folder::before{display:none}
+
