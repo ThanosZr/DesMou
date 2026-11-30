@@ -53,6 +53,16 @@ jobs:
             echo "::error::Missing repository secrets:$missing (Settings > Secrets and variables > Actions). See relay/desmou-chat/README.md."
             exit 1
           fi
+          # D210: the first real run failed with "invalid header value": the token secret held two lines.
+          case "$CLOUDFLARE_API_TOKEN" in
+            *[[:space:]]*)
+              echo "::error::CLOUDFLARE_API_TOKEN must be the token alone, on one line: no spaces, no \"Bearer\", no second line. In Cloudflare: API Tokens > ... > Roll, copy it with the copy button, then update the secret."
+              exit 1;;
+          esac
+          if ! printf '%s' "$CLOUDFLARE_ACCOUNT_ID" | grep -Eq '^[0-9a-f]{32}$'; then
+            echo "::error::CLOUDFLARE_ACCOUNT_ID must be the 32-character Account ID alone (Cloudflare: profile menu > Copy account ID)."
+            exit 1
+          fi
       - name: Deploy to the owner's Cloudflare account
         if: ${{ !inputs.dry_run }}
         env:
@@ -73,10 +83,11 @@ jobs:
       - name: The relay answers
         if: ${{ !inputs.dry_run }}
         run: |
-          for i in 1 2 3 4 5 6; do
+          # A new or renamed workers.dev subdomain can take a few minutes to answer.
+          for i in $(seq 1 24); do
             code=$(curl -s -o "$RUNNER_TEMP/summary.json" -w '%{http_code}' "$RELAY_URL/v1/summary" || true)
             [ "$code" = 200 ] && break
-            sleep 5
+            sleep 10
           done
           [ "$code" = 200 ] || { echo "::error::$RELAY_URL/v1/summary answered $code"; exit 1; }
           node -e 'const s=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")); if(typeof s!=="object"||s===null||Array.isArray(s)) process.exit(1); console.log("summary ok:", Object.keys(s).join(", "))' "$RUNNER_TEMP/summary.json"
