@@ -51,6 +51,28 @@ jobs:
       - name: Extracted archive with every Python hidden (Linux, mount namespace, test-only no-sandbox browser wrapper)
         if: runner.os == 'Linux'
         run: xvfb-run -a sudo -E env "PATH=$PATH" python tools/build_app.py --isolated dist/DesMou-*-linux-x64.tar.gz
+      # D197: on macOS a start with a fresh, resolved data root spent ~35 s in the server's
+      # construction, from the source as from the package; the profile says where.
+      - name: Where the server's construction waits (informational, macOS)
+        if: runner.os == 'macOS'
+        continue-on-error: true
+        run: |
+          python - <<'EOF'
+          import cProfile, pstats, tempfile, time
+          from pathlib import Path
+          from desmou.api.server import Server
+          for label, root in (('resolved', Path(tempfile.mkdtemp(prefix='desmou-prof-')).resolve()),
+                              ('as given', Path(tempfile.mkdtemp(prefix='desmou-prof-')))):
+              profile = cProfile.Profile()
+              start = time.perf_counter()
+              profile.enable()
+              server = Server(root)
+              profile.disable()
+              print(label, 'Server():', round((time.perf_counter() - start) * 1000), 'ms')
+              server.server_close()
+              server.scheduler.close()
+              pstats.Stats(profile).sort_stats('cumulative').print_stats(18)
+          EOF
       - name: Signature state (informational; the build is unsigned)
         if: runner.os == 'Windows'
         shell: pwsh
