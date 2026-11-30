@@ -50,3 +50,44 @@ header #exit{--accent:#dc2626;--icon:"⏻";color:#17344d}
 .course-context>.course-guide{--accent:#7c3aed;--icon:"📖"}.course-context>.course-favorite{--accent:#d97706;color:#b45309}.course-context>.course-favorite::before{display:none}
 .course-context>.course-forum{--accent:#b45309;--icon:"📰"}.course-context>.course-chat{--accent:#059669;--icon:"💬"}.course-context>.org-folder{--accent:#a16207}.course-context>.org-folder::before{display:none}
 
+/* USER D212: a DesMou logo instead of "Open Engineering Workspace"; the tabs (and their groups) sit in
+   the top bar like Chrome's; the toolbar is a row of small icon buttons on its right. The words stay
+   in the buttons (their accessible names and tooltips); only their size changes. The bar is a quiet
+   light blue ("πιο διακριτικό προς γαλάζιο"), the active tab the colour of the page below it. */
+header{gap:10px;padding:0 10px 0 12px;color:#17344d;background:linear-gradient(180deg,#e6f4fd,#d3e9f8);border-bottom:1px solid #c2dcee}
+header .brand{display:flex;align-items:center;gap:8px;flex:none;font-size:1.5rem;font-weight:800;letter-spacing:-.04em;color:#17344d;line-height:1}
+header .brand-mark{width:36px;height:36px;flex:none;filter:drop-shadow(0 3px 4px #9d174d40)}
+header .brand-word{text-shadow:0 1px 0 #fff}
+header .brand-word span{color:#db2777}
+header .strip{align-self:stretch;flex:1 1 auto;min-width:96px;min-height:0;margin:0 4px -1px 6px;padding:0 4px;gap:1px;align-items:flex-end;scrollbar-color:#17344d40 transparent}
+header .strip-item,header .strip-home{height:36px;flex-basis:200px;background:transparent;border:0;border-radius:10px 10px 0 0;color:#2b4a63}
+header .strip-home.strip-tab{background:transparent!important;border:0!important;color:#2b4a63;font-weight:600}
+header .strip-item:hover,header .strip-home.strip-tab:hover{background:#ffffff8c!important}
+header .strip-item.current,header .strip-home.strip-tab[aria-selected=true]{background:#eaf0f6!important;color:#17344d;box-shadow:0 -1px 0 #c2dcee,1px 0 0 #c2dcee,-1px 0 0 #c2dcee}
+header .strip-item:not(.current):not(:hover)+.strip-item:not(.current):not(:hover)>.strip-tab{box-shadow:inset 1px 0 0 #17344d26}
+header .strip-tab{color:inherit}
+header .strip-x{color:inherit}
+header .strip-x:hover,header .strip-x:focus-visible{background:#ffffffc0!important}
+header .strip-item.current .strip-x:hover,header .strip-item.current .strip-x:focus-visible{background:#cad7e4!important}
+header .strip-chip{margin-bottom:6px}
+header .strip-hint{margin:0 0 10px 10px;color:#5b7b94;overflow:hidden;text-overflow:ellipsis}
+header .toolbar{flex:none;flex-wrap:nowrap;gap:6px;font-size:.78rem}
+header .toolbar>span[data-label],header .toolbar>label[for=split]{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+header #split{width:74px;accent-color:#0ea5e9;background:transparent;border:0}
+header .toolbar>button,header #view-menu>summary,header #window-menu>#window-summary,header #exit{width:34px;height:34px;min-width:34px;padding:0;justify-content:center;gap:0;font-size:0;border:1px solid #b9d4e8;border-radius:8px;background:#ffffffa6;color:#17344d;box-shadow:none}
+header .toolbar>button::before,header #view-menu>summary::before,header #window-summary::before,header #exit::before{width:26px;height:26px;font-size:15px;background:transparent}
+header .toolbar>button:hover,header #view-menu>summary:hover,header #window-menu>#window-summary:hover,header #exit:hover,header #view-menu[open]>summary,header #window-menu[open]>#window-summary{background:color-mix(in srgb,var(--accent) 16%,#fff);border-color:var(--accent);box-shadow:0 1px 4px color-mix(in srgb,var(--accent) 30%,transparent)}
+header .toolbar>button[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 24%,#fff);border-color:var(--accent)}
+header #view-menu>summary{width:44px}
+header #view-menu>summary::after{font-size:10px;color:#50718d;margin-left:-2px}
+header #window-menu>#window-summary{width:auto;min-width:48px;padding:0 9px 0 4px;gap:2px}
+header #window-summary::after{content:attr(data-count);font-size:12px;font-weight:700;color:#17344d}
+header #settings-open{--accent:#64748b;--icon:"⚙️"}header #settings-open::before{display:grid}
+header #dock-status{max-width:9rem;color:#5b7b94;font-size:.72rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header #lang{flex:none;padding:5px 6px;font-size:.8rem;border:1px solid #b9d4e8;border-radius:8px;background:#ffffffa6;color:#17344d}
+header #exit{--accent:#ef4444}
+header .view-menu-body{color:#20364a;font-size:.85rem;top:calc(100% + 9px)}
+header #window-menu .view-menu-body{right:0;left:auto}
+@media(max-width:1500px){header #dock-status{display:none}}
+@media(max-width:1100px){header .brand-word{display:none}}
+@media(max-width:900px){header .toolbar{margin-left:auto}header{height:auto;flex-wrap:wrap;row-gap:0;padding-top:6px}header .strip{order:9;flex-basis:100%;margin:4px 0 -1px}.layout{height:calc(100dvh - 92px)}}

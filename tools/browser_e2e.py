@@ -4,6 +4,8 @@ The live accountless public read is a separate check (tools/live_sync.py); a Git
 outage or rate limit must not mask UI regressions, and UI acceptance must not need it.
 """
 import json
+from pathlib import Path
+import re
 import tempfile
 import threading
 import time
@@ -112,6 +114,26 @@ def run_session(browser, server, first):
             panel.get_by_role('button', name='Save', exact=True).click()
             expect(panel.locator('.planner-status')).to_have_text('Saved locally')
             expect(note).to_have_value('Synthetic browser acceptance note')
+            # USER D213: the plan as one inert HTML file for a phone, opened offline on a phone-sized page.
+            with page.expect_download() as info:
+                panel.get_by_role('button', name='📱 HTML for your phone').click()
+            download = info.value
+            require(re.fullmatch(r'desmou-planner-\d{4}-\d{2}-\d{2}\.html', download.suggested_filename), 'phone file name')
+            saved = Path(tempfile.mkdtemp(prefix='desmou-phone-')) / download.suggested_filename
+            download.save_as(saved)
+            html = saved.read_text(encoding='utf-8')
+            require('Synthetic browser acceptance note' in html and evidence['date'][-2:].lstrip('0') in html, 'phone file content')
+            require('<script' not in html.lower() and "default-src 'none'" in html and 'http' not in html.replace('http-equiv', ''), 'phone file is inert')
+            expect(panel.locator('.planner-status')).to_contain_text('Downloads')
+            phone = context.new_page()
+            phone.set_viewport_size({'width': 390, 'height': 844})
+            outside = []
+            phone.on('request', lambda r: outside.append(r.url) if not r.url.startswith('file:') else None)
+            phone.goto(saved.resolve().as_uri())
+            expect(phone.get_by_role('heading', name='My plan')).to_be_visible()
+            expect(phone.locator('.exam')).to_have_count(1)
+            require(phone.evaluate('() => document.documentElement.scrollWidth <= innerWidth') and not outside, 'phone page fits and loads nothing')
+            phone.close()
         else:
             panel.locator('.planner-card select').first.select_option(label='Synthetic browser acceptance note')
             expect(note).to_have_value('Synthetic browser acceptance note')

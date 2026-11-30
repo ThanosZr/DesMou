@@ -533,7 +533,9 @@ function windowsPlaceLabel(g) {
 function windowMenuUpdate() {
   const list = $("window-list");
   if (!list) return;
-  $("window-summary").textContent = ww("menu") + " (" + dockTabs().length + ")";
+  const views = dockTabs().length;
+  $("window-summary").textContent = ww("menu") + " (" + views + ")";
+  $("window-summary").dataset.count = String(views); // D212: the count beside the icon in the header
   const old = document.activeElement?.dataset?.windowAction,
     oldId = document.activeElement?.dataset?.windowId;
   list.replaceChildren();
