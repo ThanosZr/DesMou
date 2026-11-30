@@ -10,7 +10,7 @@ Run it in the source folder, on each operating system for that system: PyInstall
 cross-build. Windows builds for Windows x64, macOS for the Mac's own architecture, Linux for
 Linux x86_64 with the glibc of the build machine or newer. The result is one folder ("onedir":
 nothing is unpacked at each start): dist/DesMou/ holds DesMou.exe (Windows), DesMou (Linux) or
-DesMou.app (macOS), next to README.txt, THIRD_PARTY_NOTICES.txt, licenses/ and BUILD-INFO.json.
+DesMou.app (macOS), next to README.txt, LICENSE.txt (DesMou's MIT licence), THIRD_PARTY_NOTICES.txt, licenses/ and BUILD-INFO.json.
 
 In the package: DesMou's code (desmou/), its interface files (web/), and the Python of the build
 machine with the standard-library modules DesMou uses. Not in it: the PDF renderer (no PDF WASM
@@ -370,8 +370,8 @@ def missing_texts(components, texts):
 
 def notices(components, runtime, texts, missing):
     lines = ['DesMou %s - notices for the software in this package' % version(), '=' * 60, '',
-             'DesMou itself: no licence for redistribution has been chosen yet (readme.md of the',
-             'source repository). This build is for testing and is not a release.', '',
+             'DesMou itself: the MIT licence (LICENSE.txt in this folder; USER D215). This build is',
+             'for testing and is not a release (unsigned).', '',
              'Native files in this package, by component, with their licences:', '']
     for key, names in components.items():
         name, spdx, _ = COMPONENTS[key]
@@ -660,6 +660,7 @@ def build(dist, measure=False, do_archive=False, samples=5):
     (target / 'THIRD_PARTY_NOTICES.txt').write_text(notices(components, runtime, texts, missing), encoding='utf-8', newline='\n')
     commit, dirty = git_state()
     (target / 'README.txt').write_text(readme(os_name, commit), encoding='utf-8', newline='\n')
+    (target / 'LICENSE.txt').write_text((ROOT / 'LICENSE').read_text(encoding='utf-8'), encoding='utf-8', newline='\n')  # USER D215: MIT
     info = {'desmou': version(), 'commit': commit, 'dirty': dirty, 'os': os_name, 'arch': arch(),
             'python': platform.python_version(), 'pyinstaller': PYINSTALLER, 'built_for': built_for(os_name),
             'built_at': datetime.now(timezone.utc).isoformat(timespec='seconds'), 'build_s': build_s,

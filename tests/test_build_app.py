@@ -127,7 +127,7 @@ class Licences(unittest.TestCase):
     def test_notices_name_every_component(self):
         text = b.notices({'cpython': ['python312.dll'], 'openssl': ['libssl-3-x64.dll']}, ['sqlite'],
                          {'Python-LICENSE.txt': 'x'}, ['sqlite'])
-        for words in ('no licence for redistribution has been chosen yet', 'OpenSSL: Apache-2.0', 'libssl-3-x64.dll',
+        for words in ('DesMou itself: the MIT licence (LICENSE.txt in this folder', 'OpenSSL: Apache-2.0', 'libssl-3-x64.dll',
                       'SQLite: blessing (public domain) (Python module sqlite3)', 'No licence text was found on the build machine for: SQLite',
                       'docs.python.org/%d.%d/license.html' % sys.version_info[:2], 'Not in this package: the PDF renderer'):
             self.assertIn(words, text)
