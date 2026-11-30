@@ -215,14 +215,17 @@ class PathTests(unittest.TestCase):
             self.assertEqual(pdf_runtime.worker_path('linux', empty, distribution, {system.resolve()}), [])
 
     def test_workers_put_the_named_folders_after_their_own(self):
-        for worker in ('pdf_worker.py', 'pdf_wasm_worker.py'):
+        base = Path(tempfile.gettempdir()).resolve()
+        own, stdlib, a, b = (str(base / name) for name in ('own', 'stdlib', 'a', 'b'))
+        # The Linux worker imports `resource` (Linux only) and never runs elsewhere.
+        for worker in ('pdf_worker.py', 'pdf_wasm_worker.py') if sys.platform == 'linux' else ('pdf_wasm_worker.py',):
             with self.subTest(worker):
                 code = runpy.run_path(str(ROOT / 'desmou/api' / worker), run_name='not_main')
-                path = ['/own', '/stdlib']
-                with patch.dict(os.environ, {'DESMOU_PDF_PATH': os.pathsep.join(['/a', 'relative', '/b'])}), \
+                path = [own, stdlib]
+                with patch.dict(os.environ, {'DESMOU_PDF_PATH': os.pathsep.join([a, 'relative', b])}), \
                         patch.object(sys, 'path', path):
                     code['use_path']()
-                self.assertEqual(path, ['/own', '/a', '/b', '/stdlib'])  # absolute folders only
+                self.assertEqual(path, [own, a, b, stdlib])  # absolute folders only
 
     def test_renderer_missing_counts_the_folder(self):
         from desmou.api.pdf_preview import renderer_missing
