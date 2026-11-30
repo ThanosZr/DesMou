@@ -160,6 +160,15 @@ run(`dockShowView(dockTabs().find(t=>t.course==='B'&&t.kind==='course').id)`);
 run('dockOpen("document",JSON.parse(JSON.stringify(__pdfB)))');
 eq(run("dockGroupOf(dockTabs().find(t=>t.kind==='document'&&t.ref.path===__pdfB.path).id).id"), 'right', "course B's PDF opens beside course B");
 
+// ...unless it is opened from a view of that course elsewhere (a click inside course B's page on
+// the left): then beside that view, where the person clicked.
+run("dockMove(dockTabs().find(t=>t.kind==='document'&&t.ref.path===__pdfB.path).id,'left');dockMove(dockTabs().find(t=>t.course==='B'&&t.kind==='course').id,'bottom')");
+run("dockOpen('course','B');dockMove(dockTabs().find(t=>t.kind==='document'&&t.ref.path===__pdfB.path).id,'right')");
+eq(run("dockGroupOf(dockFocus).id"), 'right', 'course B last used on the right');
+run("var __page=dockTabs().find(t=>t.course==='B'&&t.kind==='course');document.activeElement={closest:s=>s==='.panel'?{dataset:{panelView:__page.id}}:null}");
+run("dockOpen('document',{snapshot:'s'.repeat(64),path:'2o/B/2023/jun.pdf',blob:'d'.repeat(40)})");
+eq(run("dockGroupOf(dockFocus).id"), run("dockGroupOf(__page.id).id"), 'opened beside the page it was clicked in');
+run("document.activeElement=undefined");
 // 9. The strip: grouped by course too; its own tab groups only by hand.
 run("dockStripPlace(dockTabs().find(t=>t.kind==='docs'&&t.course==='A').id)");
 eq(run("(()=>{const m={append(){}};dockStripMenuItems(m,dockTabs().find(t=>t.kind==='docs'&&t.course==='A'));return 'ok'})()"), 'ok');

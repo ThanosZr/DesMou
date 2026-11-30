@@ -302,6 +302,12 @@ class Session:
 def open_views(s, refs, count, kinds='mixed'):
     """Open `count` views in the main window: alternating pinned PDF documents and courses
     (mixed, the default), only courses, or only documents (alternating the cached PDFs)."""
+    # USER D249: by course or kind a PDF opened again shows the open view; this soak measures N
+    # independent views and windows (OPT-030), so it groups by hand, as before D249.
+    s.page.evaluate('''async ()=>{
+        for (let i = 0; i < 200 && !(typeof settingsLoaded !== "undefined" && settingsLoaded); i++) await new Promise(r=>setTimeout(r,50));
+        if (dockGrouping() !== "manual" && !(await dockSetGrouping({grouping: "manual"}))) throw Error("grouping by hand not saved");
+    }''')
     ids = s.page.evaluate('''([n, paths, kinds])=>{
         const docs = data.artifacts.filter(a=>paths.includes(a.path)), courses = data.courses.slice(0, n);
         for (let i = 0; i < n; i++) {

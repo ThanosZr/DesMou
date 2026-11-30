@@ -2229,9 +2229,25 @@ function dockHomeOf(key, mode) {
   if (!ok(g) || !g.tabs.some((t) => t.id === last && !t.detached)) g = groups.find((x) => ok(x) && x.tabs.some((t) => !t.detached && dockKeyOf(t, mode) === key));
   return ok(g) ? g : null;
 }
+// The view whose panel holds the focused element (the button just clicked), in any DesMou window.
+function dockSourceView() {
+  for (const doc of typeof windowsDocs === "function" ? windowsDocs() : [document]) {
+    if (doc !== document && doc.hasFocus && !doc.hasFocus()) continue;
+    const id = doc?.activeElement?.closest?.(".panel")?.dataset?.panelView;
+    if (id) return id;
+  }
+  return null;
+}
+// A new view of a course opens beside the view it was opened from when that is of the same
+// course (where the person clicked), else beside the course's view last in use.
 function dockPlaceNew(t, mode) {
-  const key = dockKeyOf(t, mode),
-    g = key === null ? null : dockHomeOf(key, mode);
+  const key = dockKeyOf(t, mode);
+  if (key === null) return false;
+  const src = dockSourceView(),
+    sg = src && dockGroupOf(src),
+    sv = sg?.tabs.find((v) => v.id === src);
+  const same = sv && !sv.detached && dockKeyOf(sv, mode) === key && !(sg.place === "window" && windowsState(sg) === "opening") && (sg.place !== STRIP_ID || dockStrip.shown);
+  const g = same ? sg : dockHomeOf(key, mode);
   if (!g) return false;
   let at = -1;
   g.tabs.forEach((v, i) => {
