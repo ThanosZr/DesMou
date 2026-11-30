@@ -89,7 +89,7 @@ def run_session(browser, server, first):
         assert page.evaluate("() => dockTabs().some(t=>t.kind==='course' && t.year && t.period)")
         page.locator('#left').get_by_role('button', name='Forum · guide').click()
         expect(page.locator('#guide-forum')).to_be_visible()
-        expect(page.locator('#guide-forum + p')).to_contain_text('not enabled yet')
+        expect(page.locator('#guide-forum + p')).to_contain_text('DesMou reads and posts nothing there')  # D216: the registry's sentence
         page.locator('#planner').click()
         panel = page.locator('.planner-root')
         course_card = panel.locator('.planner-card').filter(has=page.get_by_role('heading', name='Select course', exact=True))

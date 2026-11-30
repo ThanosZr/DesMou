@@ -200,8 +200,8 @@ def run(browser, server, root, refs):
                                 icon: getComputedStyle(b, '::before').content, over: b.scrollWidth > b.clientWidth + 1});
             return {nav: nav.map(info), course: [...document.querySelectorAll('.course-context > button')].map(info)};
         }''')
-        require(len(look['nav']) == 14 and all(x['icon'] not in ('none', 'normal', '') for x in look['nav']), 'sidebar symbols %r' % look['nav'])
-        require(len({x['accent'] for x in look['nav']}) == 14, 'one colour per sidebar button %r' % [x['accent'] for x in look['nav']])
+        require(len(look['nav']) == 15 and all(x['icon'] not in ('none', 'normal', '') for x in look['nav']), 'sidebar symbols %r' % look['nav'])  # 15: D216 ✨
+        require(len({x['accent'] for x in look['nav']}) == 15, 'one colour per sidebar button %r' % [x['accent'] for x in look['nav']])
         require(not any(x['over'] for x in look['nav'] + look['course']), 'no label overflows %r' % look)
         # The accessible name as Chromium computes it (its accessibility tree, not the test library's own
         # name algorithm, which differs between Playwright versions): the symbol is not part of it.
@@ -213,7 +213,8 @@ def run(browser, server, root, refs):
             ax = cdp.send('Accessibility.getPartialAXTree', {'nodeId': node, 'fetchRelatives': False})['nodes']
             names[b['id']] = next((n.get('name', {}).get('value') for n in ax if n.get('role', {}).get('value') == 'button'), None)
         text = page.evaluate('() => Object.fromEntries([...document.querySelectorAll("aside nav button")].map(b => [b.id, b.textContent.trim()]))')
-        require(names == text and names.get('chat') == 'Chat', 'the symbol is not part of the name %r %r' % (names, text))
+        require(names == text and names.get('chat') == 'Chat' and names.get('features') in ('What DesMou does', 'Τι κάνει το DesMou'), 'the symbol is not part of the name %r %r' % (names, text))
+        require(page.evaluate('() => document.getElementById("features").title') == text['features'], 'the features button has its words as tooltip')
         cdp.detach()
         # D212: the logo, the tabs and the toolbar share the dark bar; the toolbar's buttons show a symbol,
         # keep their words as accessible name and tooltip, and nothing in the bar overflows or wraps.

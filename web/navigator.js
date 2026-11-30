@@ -120,7 +120,10 @@ function navParse(raw){
     return q;
 }
 Object.assign(NAV_WORDS.en,{ask_view:'open {n}',v_github:'the GitHub workflow',v_chat:'the chat'});
+// USER D216: a solution with no course named; corrections; the next steps.
+Object.assign(NAV_WORDS.en,{doc_new_any:'New solution draft (Markdown), no course yet',doc_new_tex_any:'New LaTeX solution, no course yet',corrected:'Did you mean “{n}”? This is the answer to it.',as_typed:'No, as I wrote it: “{n}”',next_step:'Next step:'});
 Object.assign(NAV_WORDS.el,{ask_view:'άνοιξε {n}',v_github:'τη Ροή GitHub',v_chat:'το chat'});
+Object.assign(NAV_WORDS.el,{doc_new_any:'Νέο πρόχειρο λύσης (Markdown), χωρίς μάθημα ακόμη',doc_new_tex_any:'Νέα λύση LaTeX, χωρίς μάθημα ακόμη',corrected:'Μήπως εννοείς «{n}»; Απαντώ σε αυτό.',as_typed:'Όχι, όπως το έγραψα: «{n}»',next_step:'Επόμενο βήμα:'});
 // D174: the key of a word without its Greek ending, on the Latin skeleton, so that a title
 // matches in any case and in greeklish ("γλωσσών"/"glwsses" ~ "Γλώσσες"; "Σημάτων" ~
 // "Σήματα"), while a command verb does not ("μεταγλώττισε" is not "Μεταγλωττιστές").
@@ -206,7 +209,9 @@ function navCourses(words,norm){
     const stems=[...new Set(words.map(navStem))];
     // Greeklish words compare by skeleton ("kuklwmata" ~ Κυκλώματα).
     const skels=[...new Set(words.filter(w=>navLetters(w)&&w.length>=3).flatMap(navLatinVariants).map(navStem))];
-    const near=(list,s)=>list.some(w=>w.startsWith(s)||s.startsWith(w)&&w.length>=4);
+    // D216: a course word of one letter ("ΙΙ" is "i" on the skeleton) is not a prefix of every
+    // word that starts with that letter ("html", "internet" gave Ηλεκτρονική ΙΙ).
+    const near=(list,s)=>s.length>=2&&list.some(w=>w.startsWith(s)||s.startsWith(w)&&w.length>=4);
     const normSkel=skels.length?' '+norm.split(' ').map(navLatin).join(' ')+' ':'';
     const out=[];
     for(const e of navCourseIndex()){
@@ -252,12 +257,12 @@ const NAV_CUE={
     group:['ομαδοπ','group','ανα ετ','ανα εξαμ','κατα ετ','κατα εξαμ','by year','by semester'],search:['ψαξ','βρ','find','search','αναζητ'],
     hello:['γεια','καλημερ','hello','hi ','τι μπορεισ','what can','βοηθεια','help'],
 };
-const NAV_VIEWS=[['planner',['planner','προγραμματισμ','πλανο','ημερολογ','calendar']],['help',['βοηθει','help']],['home',['αρχικ','home']],['settings',['ρυθμισ','setting','επιλογ']],['inbox',['inbox','εισερχομεν','ληψει','downloads']],['forum',['forum','φορουμ']],['navigator',['navigator','bot']],['docs',['εγγραφ','προχειρ','latex','markdown','διπλωματικ','documents','drafts','thesis']],['coursemap',['χαρτ','map']],['organize',['οργανωσ','organize','φακελ','folder']],['github',['github','γκιτχαμπ','pull request','ροη git','ελεγκτ','συντονιστ','κλειδι επιβεβαιωσ','confirmation key']],['chat',['chat','τσατ','καναλι','καναλια','channel']]]; // coursemap, organize: T007 slice 4; github: T008/T009 (D135); chat: D186
+const NAV_VIEWS=[['planner',['planner','προγραμματισμ','πλανο','ημερολογ','calendar']],['help',['βοηθει','help']],['home',['αρχικ','home']],['settings',['ρυθμισ','setting','επιλογ']],['inbox',['inbox','εισερχομ','ληψει','downloads']],['forum',['forum','φορουμ']],['navigator',['navigator','bot']],['docs',['εγγραφ','προχειρ','latex','markdown','διπλωματικ','documents','drafts','thesis']],['coursemap',['χαρτ','map']],['organize',['οργανωσ','organize','φακελ','folder']],['github',['github','γκιτχαμπ','pull request','ροη git','ελεγκτ','συντονιστ','κλειδι επιβεβαιωσ','confirmation key']],['chat',['chat','τσατ','καναλι','καναλια','channel']]]; // coursemap, organize: T007 slice 4; github: T008/T009 (D135); chat: D186
 function navView(q){for(const [kind,cues] of NAV_VIEWS)if(navHas(q,cues))return kind;return null;}
 function navOpenView(kind){if(kind==='settings'){settingsOpen();return;}workspaceOpen(kind);}
 
 // How-to questions come first: "πώς βάζω αγαπημένο" is a guide, not an action.
-navigatorRegister({id:'howto',score:q=>navHas(q,NAV_CUE.how)&&navGuideFor(q)?0.95:0,answer:q=>{const g=navGuideFor(q);return {text:navText(g.title),guide:g,items:[],actions:[navAction(nw('show'),()=>navSpotlight(g,0)),...(g.action?[navAction(navText(g.action.label),g.action.run,!!g.action.change)]:[])]};}});
+navigatorRegister({id:'howto',score:q=>navHas(q,NAV_CUE.how)&&navGuideFor(q)?0.95:0,answer:q=>{const g=navGuideFor(q);return {text:navText(g.title),guide:g,feature:g.feature,items:[],actions:[navAction(nw('show'),()=>navSpotlight(g,0)),...(g.action?[navAction(navText(g.action.label),g.action.run,!!g.action.change)]:[])]};}});
 navigatorRegister({id:'favorite_remove',score:q=>navHas(q,NAV_CUE.fav)&&navHas(q,NAV_CUE.remove)&&q.courses.length?0.9:0,answer:q=>{
     const cands=navBest(q);const make=c=>settingsIsFavorite(c.id)?[navAction(nw('fav_remove',c.title),()=>settingsToggleFavorite(c.id),true)]:[];
     if(cands.length>1)return navWhich(cands,make);const c=cands[0];
@@ -271,16 +276,17 @@ navigatorRegister({id:'favorites',score:q=>navHas(q,NAV_CUE.fav)&&!q.courses.len
     if(!courses.length)return {text:nw('fav_empty'),items:[]};
     const only=settingsValue.course_list.filter==='favorites'?[]:[navAction(nw('fav_only'),()=>settingsSet(v=>{v.course_list.filter='favorites';}),true)];
     return {text:nw('fav_list'),items:courses.map(c=>navCourseItem(c)),actions:only};}});
-navigatorRegister({id:'language',score:q=>navHas(q,NAV_CUE.change)&&(navHas(q,NAV_CUE.lang)||navHas(q,['στα αγγλικα','στα ελληνικα','to english','to greek','in english','in greek']))?0.86:0,answer:q=>{
+navigatorRegister({id:'language',score:q=>navHas(q,NAV_CUE.change)&&(navHas(q,NAV_CUE.lang)||navHas(q,['στα αγγλικα','στα ελληνικα','σε αγγλικα','σε ελληνικα','to english','to greek','in english','in greek']))||!q.titled&&navHas(q,['βαλε αγγλικα','βαλε ελληνικα','set english','set greek'])?0.86:0,answer:q=>{
     const to=navHas(q,['αγγλικ','english'])?'en':navHas(q,['ελληνικ','greek'])?'el':(lang==='el'?'en':'el');
     return {text:nw('lang_set',to==='el'?'Ελληνικά':'English'),items:[],actions:[navAction(nw('lang_set',to==='el'?'Ελληνικά':'English'),()=>{$('lang').value=to;lang=to;translate();},true)]};}});
-navigatorRegister({id:'group',score:q=>navHas(q,NAV_CUE.group)?0.8:0,answer:q=>{
+navigatorRegister({id:'group',score:q=>navHas(q,NAV_CUE.group)&&!(navHas(q,NAV_CUE.exams)&&navHas(q,['περιοδ','period']))?0.8:0,answer:q=>{
     const semester=navHas(q,['εξαμην','semester']),none=navHas(q,['χωρισ','καμια','none','no group','ungroup']),exam=navHas(q,['ακαδημ','εξετασ','exam year','academic','προσφατ','recent']);
     const v={group:none?'none':semester?'semester':'year',year_basis:exam?'exam':'study'};
     const label=nw(v.group==='none'?'g_none':v.group==='semester'?'g_semester':v.year_basis==='exam'?'g_year_exam':'g_year_study');
     return {text:nw('group_set',label),items:[],actions:[navAction(nw('group_set',label),()=>settingsSet(s=>{s.course_list.group=v.group;s.course_list.year_basis=v.year_basis;}),true)]};}});
 navigatorRegister({id:'close_windows',score:q=>navHas(q,NAV_CUE.close)&&(navHas(q,NAV_CUE.window)||navHas(q,['ολα','all','everything']))&&!q.courses.length?0.84:0,answer:()=>({text:nw('windows_back'),items:[],actions:[navAction(nw('windows_back'),()=>dockResetPositions(),true)]})});
-navigatorRegister({id:'detach',score:q=>navHas(q,NAV_CUE.detach)&&(q.courses.length||navView(q))?0.87:0,answer:q=>{
+navigatorRegister({id:'detach',score:q=>navHas(q,NAV_CUE.detach)?(q.courses.length||navView(q)?0.87:0.72):0,answer:q=>{
+    if(!q.courses.length&&!navView(q)){const g=NAV_GUIDES.find(x=>x.id==='windows');return {text:navText(g.title),guide:g,items:[],actions:[navAction(nw('show'),()=>navSpotlight(g,0))]};} // D216
     const make=c=>[navAction(nw('detach',c.title),()=>navDetach('course',c.id),true)];
     const cands=navBest(q);if(cands.length>1)return navWhich(cands,make);
     if(cands.length)return {text:nw('detach',cands[0].title),items:[],actions:make(cands[0]),why:navWhy(q)};
@@ -293,7 +299,7 @@ navigatorRegister({id:'close_view',score:q=>navHas(q,NAV_CUE.close)&&q.courses.l
 Object.assign(NAV_WORDS.en,{discord_open:'Open the ΣΗΜΜΥ Discord (sign in there with your Discord account)'});
 Object.assign(NAV_WORDS.el,{discord_open:'Άνοιγμα του Discord της ΣΗΜΜΥ (συνδέεσαι εκεί με τον λογαριασμό σου)'});
 navigatorRegister({id:'discord',score:q=>navHas(q,['discord','ντισκορ','dc σημμυ'])?0.84:0,answer:()=>({text:nw('discord_open'),items:[],actions:[navAction(nw('discord_open'),()=>discordOpen())]})});
-navigatorRegister({id:'forum',score:q=>navHas(q,NAV_CUE.forum)?0.83:0,answer:q=>{
+navigatorRegister({id:'forum',score:q=>navHas(q,NAV_CUE.forum)&&!navHas(q,['κατεβασ','κατεβηκ','downloaded'])?0.83:0,answer:q=>{
     if(!settingsValue.forum.url)return {text:nw('forum_none'),items:[],actions:[navAction(nw('view_open',nw('v_settings')),()=>settingsOpen())]};
     const cands=navBest(q);
     if(!cands.length)return {text:nw('forum_open'),items:[],actions:[navAction(nw('forum_open'),()=>forumOpen(settingsValue.forum.url)),navAction(nw('view_open',nw('v_forum')),()=>workspaceOpen('forum'))]};
@@ -311,11 +317,13 @@ navigatorRegister({id:'files',score:q=>navHas(q,NAV_CUE.files)&&q.courses.length
     const c=cands[0],docs=(data?.artifacts||[]).filter(a=>a.course_id===c.id&&(!q.year||a.year===q.year)).slice(0,20);
     if(!docs.length)return {text:nw('files_none',c.title,q.year?nw('year',q.year):''),items:[navCourseItem(c)],why:navWhy(q)};
     return {text:nw('files',c.title),items:docs.map(navDocItem),why:navWhy(q)};}});
-navigatorRegister({id:'mine',score:q=>navHas(q,NAV_CUE.mine)&&(navHas(q,NAV_CUE.search)||navHas(q,['σημειωσ','note','εργασι','task']))?0.79:0,answer:q=>({text:nw('notes'),items:[],pending:navMine(q),why:navWhy(q)})});
+navigatorRegister({id:'mine',score:q=>navHas(q,NAV_CUE.mine)&&(navHas(q,NAV_CUE.search)||navHas(q,['σημειωσ','note','εργασι','task'])&&!navHas(q,['κραταω','κρατησ','keep','φτιαξ','pdf']))?0.79:0,answer:q=>({text:nw('notes'),items:[],pending:navMine(q),why:navWhy(q)})});
 // T007 (D099): a new private solution draft for a course, proposed; it is created only on "Do it".
 NAV_CUE.draft=['προχειρ','draft','latex','markdown'];NAV_CUE.create=['νεο','νεα','new','φτιαξ','create','ξεκιν','start','γραψ','write'];
-navigatorRegister({id:'doc_new',score:q=>q.courses.length&&navHas(q,NAV_CUE.create)&&(navHas(q,NAV_CUE.draft)||navHas(q,['λυσ','solution']))?0.9:0,answer:q=>{
+navigatorRegister({id:'doc_new',score:q=>navHas(q,NAV_CUE.create)&&(navHas(q,NAV_CUE.draft)||navHas(q,['λυσ','solution']))?(q.courses.length?0.9:navHas(q,['λυσ','solution'])&&!navHas(q,NAV_CUE.how)?0.86:0):0,answer:q=>{
     const tex=navHas(q,['latex']),cands=navBest(q),key=tex?'doc_new_tex':'doc_new';
+    // D216: no course named: the solution is made without one (Documents can add it), only on "Do it".
+    if(!cands.length)return {text:nw(tex?'doc_new_tex_any':'doc_new_any'),items:[],actions:[navAction(nw(tex?'doc_new_tex_any':'doc_new_any'),()=>docsCreate(tex?'latex':'markdown','solution',{title:'',course:'',exam:'',problem:''}),true),navAction(nw('view_open',nw('v_docs')),()=>workspaceOpen('docs'))],why:navWhy(q)};
     const make=c=>{const ex=q.year&&typeof docsExamOptions==='function'?docsExamOptions(c.id).find(e=>e.year===String(q.year)):null;
         return [navAction(nw(key,c.title),()=>docsCreate(tex?'latex':'markdown','solution',{title:'',course:c.id,exam:ex?ex.year+'\n'+ex.period:'',problem:''}),true)];};
     if(cands.length>1)return navWhich(cands,make);const c=cands[0];
@@ -326,7 +334,7 @@ navigatorRegister({id:'doc_new',score:q=>q.courses.length&&navHas(q,NAV_CUE.crea
 NAV_CUE.docs=['λυσ','solution','προχειρ','draft','εγγραφ','document','latex','markdown','διπλωματικ','thesis'];
 NAV_CUE.my=['μου','my','δικ','mine'];
 NAV_CUE.inbox=['εισερχομ','inbox','ληψ','download','κατεβασ','κατεβηκ'];
-NAV_CUE.recent=['τελευται','προσφατ','latest','recent','last','τι κατεβασ','what did i download','κατεβηκ'];
+NAV_CUE.recent=['τελευται','προσφατ','latest','recent','last','τι κατεβασ','what did i download','κατεβηκ','κατεβασα'];
 NAV_CUE.statement=['εκφωνησ','statement'];
 NAV_CUE.use=['βαλ','κανε','χρησιμοπ','ορισ','use','set','make'];
 NAV_CUE.compile=['μεταγλωττ','compile','build pdf','βγαλε pdf','φτιαξε pdf','κανε pdf'];
@@ -346,7 +354,7 @@ const NAV_FLOWS='ΥΛΗΔΤΣΖΕΟΙ';
 const NAV_FLOW_WORDS=[['λογισμικ','Λ'],['software','Λ'],['υπολογιστικ','Υ'],['hardware','Υ'],['computer systems','Υ'],['ηλεκτρονικ','Η'],['κυκλωματ','Η'],['υλικ','Η'],['electronics','Η'],
     ['δικτυ','Δ'],['επικοινων','Δ'],['networks','Δ'],['τηλεπικοινων','Τ'],['κυματ','Τ'],['telecom','Τ'],['ελεγχ','Σ'],['ρομποτ','Σ'],['control','Σ'],['robotic','Σ'],['σηματ','Σ'],
     ['ηλεκτρομηχαν','Ζ'],['υψηλ','Ζ'],['high voltage','Ζ'],['ενεργει','Ε'],['power','Ε'],['energy','Ε'],['διοικησ','Ο'],['αποφασ','Ο'],['management','Ο'],['βιοιατρ','Ι'],['biomedical','Ι'],
-    ['φυσικ','Φ'],['physics','Φ'],['μαθηματικ','Μ'],['math','Μ'],['ανθρωπιστ','Α'],['humanities','Α'],['κορμ','Κ'],['core','Κ']];
+    ['φυσικ','Φ'],['physics','Φ'],['μαθηματικ','Μ'],['mathemat','Μ'],['math ','Μ'],['maths ','Μ'],/* D216: not greeklish "mathimata" */['ανθρωπιστ','Α'],['humanities','Α'],['κορμ','Κ'],['core','Κ']];
 NAV_CUE.flow=['ροη','ροεσ','flow','κατευθυνσ','roh','roi'];NAV_CUE.list=['μαθηματα','μαθηματων','courses','ποια','ποιο','which','λιστα','list','δειξ','show','εχει','has'];
 function navFlowName(id){return (typeof data!=='undefined'&&data?.flows?.[id])||NAV_FLOW_NAMES[id]||id;}
 function navFacets(q){
@@ -367,7 +375,7 @@ function navFacets(q){
     if(!sems.size&&navHas(q,['εαριν','spring']))[2,4,6,8,10].forEach(n=>sems.add(n)),f.label.push(nw('spring'));
     if(sems.size){f.semesters=[...sems].sort((a,b)=>a-b);if(!f.label.length)f.label.push(f.semesters.length===1?nw('sem',f.semesters[0]):nw('sems',f.semesters.join(', ')));}
     // The flow: a letter next to "ροή/flow", or a flow's words.
-    t.forEach((w,k)=>{if(f.flow)return;const near=[t[k-1],t[k+1]];if(!near.some(x=>x&&(x.startsWith('ροη')||x.startsWith('ροε')||x==='flow'||/^ro[ih]s?$/.test(x))))return;
+    t.forEach((w,k)=>{if(f.flow)return;const near=[t[k-1]];/* D216: the letter after the flow word; "η ροή …" is an article */if(!near.some(x=>x&&(x.startsWith('ροη')||x.startsWith('ροε')||x==='flow'||/^ro[ih]s?$/.test(x))))return;
         const up=w.length===1?(navIsGreek(w)?w.toUpperCase():NAV_FLOW_LATIN[w]):null;if(up&&NAV_FLOW_NAMES[up])f.flow=up;});
     if(!f.flow&&(flowCue||navHas(q,NAV_CUE.list)||sems.size)){const hit=NAV_FLOW_WORDS.find(([w,id])=>(flowCue||!['σηματ','υλικ','power','core'].includes(w))&&navHas(q,[w]));if(hit)f.flow=hit[1];}
     if(f.flow)f.label.push(nw('flow_named',f.flow,navFlowName(f.flow)));
@@ -422,8 +430,8 @@ navigatorRegister({id:'compile',score:q=>navHas(q,NAV_CUE.compile)?0.87:0,answer
     if(!st)return {text:nw('compile_none'),items:[],actions:[navAction(nw('view_open',nw('v_docs')),()=>workspaceOpen('docs'))]};
     return {text:nw('compile_do',st.meta.title),items:[],actions:[navAction(nw('compile_do',st.meta.title),async()=>{await docsCompile(st,false);return true;},true)]};}});
 navigatorRegister({id:'docs_mine',score:q=>navHas(q,NAV_CUE.docs)&&navHas(q,NAV_CUE.my)&&!navHas(q,NAV_CUE.create)&&!navHas(q,NAV_CUE.find)?0.86:0,answer:q=>({text:nw('docs_mine'),items:[],pending:navDocsMine(q),why:navWhy(q)})});
-navigatorRegister({id:'inbox_list',score:q=>navHas(q,NAV_CUE.inbox)&&(!navHas(q,NAV_CUE.open)||navHas(q,NAV_CUE.recent))&&!navHas(q,NAV_CUE.find)?0.8:0,answer:q=>({text:nw('inbox_list'),items:[],pending:navInboxList(q),why:navWhy(q)})});
-navigatorRegister({id:'search',score:q=>navHas(q,NAV_CUE.find)&&(q.content.length||q.year)&&!(navHas(q,NAV_CUE.notes)&&navHas(q,NAV_CUE.mine))?(navUnexplained(q).length?0.92:0.76):0,answer:q=>({text:nw('searching'),items:[],pending:navSearch(q),why:navWhy(q)})});
+navigatorRegister({id:'inbox_list',score:q=>navHas(q,NAV_CUE.inbox)&&(!navHas(q,NAV_CUE.open)||navHas(q,NAV_CUE.recent))&&(!navHas(q,NAV_CUE.find)||!q.content.length)?0.8:0,answer:q=>({text:nw('inbox_list'),items:[],pending:navInboxList(q),why:navWhy(q)})});
+navigatorRegister({id:'search',score:q=>navHas(q,NAV_CUE.find)&&(q.content.length||q.year)&&!(navHas(q,NAV_CUE.notes)&&navHas(q,NAV_CUE.mine))&&!navHas(q,['replace','αντικατασ','find and'])/* D216: find and replace */?(navUnexplained(q).length?0.92:0.76):0,answer:q=>({text:nw('searching'),items:[],pending:navSearch(q),why:navWhy(q)})});
 // Content words of a request that no matched course title explains ("fourier" in "find fourier in my solutions").
 function navUnexplained(q){const titles=navBest(q).flatMap(c=>navCourseIndex().find(e=>e.c===c)?.stems||[]);return q.content.filter(w=>!q.titleWords?.has(w)&&!titles.some(s=>navStem(w).startsWith(s)||s.startsWith(navStem(w))));}
 function navCurrentEditor(format){
@@ -571,7 +579,7 @@ async function navComments(q){
         actions:[navAction(img(s)?nw('open'):nw('c_open',s.pages[0]),()=>typeof annOpenAt==='function'?annOpenAt(s,s.pages[0],null):workspaceOpen('document',s.ref))]}))};
 }
 navigatorRegister({id:'open_view',score:q=>navView(q)&&!q.courses.length?(navHas(q,NAV_CUE.open)?0.78:0.5):0,answer:q=>{const kind=navView(q);return {text:nw('view_open',nw('v_'+kind)),items:[],actions:[navAction(nw('view_open',nw('v_'+kind)),()=>navOpenView(kind))]};}});
-navigatorRegister({id:'hello',score:q=>navHas(q,NAV_CUE.hello)&&!q.courses.length?0.6:0,answer:()=>({text:nw('cap'),items:[],chips:navChips()})});
+navigatorRegister({id:'hello',score:q=>navHas(q,NAV_CUE.hello)&&!q.courses.length?0.6:0,answer:()=>({text:nw('cap'),items:[],chips:navChips(),actions:typeof featuresOpen==='function'?[navAction(nw('view_open',nw('v_features')),()=>featuresOpen())]:[]})}); // D216: the features view
 // A course or topic alone: suggest it with its next steps (open, exams, favourite, forum).
 navigatorRegister({id:'course',score:q=>q.courses.length?0.7:0,answer:q=>{
     const cands=q.courses.filter(x=>x.score>=q.courses[0].score-0.3).slice(0,5).map(x=>x.course),best=navBest(q);
@@ -617,12 +625,13 @@ function navPlannerShow(kind,id){
 // guide, not the statement guide's generic "βαζ"); ties keep the earlier guide.
 function navGuideFor(q){let best=null,score=0;for(const g of NAV_GUIDES){const s=g.cues.filter(c=>navHas(q,[c])).reduce((n,c)=>n+c.length,0);if(s>score){best=g;score=s;}}return best;}
 const NAV_STEP=(en,el,target,prepare)=>({en,el,target,prepare});
-navigatorGuide({id:'upload',cues:['ανεβ','υποβολ','υποβαλ','upload','submit','στειλ','send','συνεισφ','contribut'],title:{en:'Submitting a solution',el:'Υποβολή λύσης'},steps:[
-    NAV_STEP('Sending a solution from DesMou is not active yet (it comes with T006-D/T008, with a preview of exactly what is sent and your consent).','Η αποστολή λύσης από το DesMou δεν είναι ακόμη ενεργή (έρχεται στο T006-D/T008, με προεπισκόπηση του τι ακριβώς αποστέλλεται και τη συναίνεσή σου).'),
-    NAV_STEP('Meanwhile keep your solution in the private planner: Planner → Notes. It stays on this device.','Μέχρι τότε κράτα τη λύση σου στον ιδιωτικό planner: Planner → Σημειώσεις. Μένει μόνο σε αυτή τη συσκευή.','#planner'),
+navigatorGuide({id:'upload',cues:['ανεβ','υποβολ','υποβαλ','upload','submit','στειλ','send','συνεισφ','contribut','στελν'],title:{en:'Submitting a solution',el:'Υποβολή λύσης'},steps:[
+    // USER D216: the GitHub workflow is there (T008/T009 slice 1), a test (MOCK) until the owner's sandbox.
+    NAV_STEP('The GitHub workflow (solver, two reviewers, coordinator, Forum post with a confirmation key) is in DesMou, but it is a test (MOCK) until the owner’s sandbox repository is ready: it sends no real solution yet.','Η ροή GitHub (λύτης, δύο ελεγκτές, συντονιστής, ανάρτηση στο Forum με κλειδί επιβεβαίωσης) υπάρχει στο DesMou, αλλά είναι δοκιμαστική (MOCK) μέχρι να ετοιμαστεί το sandbox του ιδιοκτήτη: δεν στέλνει ακόμη πραγματική λύση.','#github'),
+    NAV_STEP('Meanwhile write the solution in Documents (Markdown or LaTeX); it stays on this device.','Μέχρι τότε γράψε τη λύση στα Έγγραφα (Markdown ή LaTeX)· μένει μόνο σε αυτή τη συσκευή.','#docs'),
     NAV_STEP('Choose the route your solution will take later: Settings → Contribution (an approved maintainer, or the relay without a GitHub account).','Διάλεξε από τώρα τη διαδρομή που θα πάρει: Ρυθμίσεις → Συνεισφορά (εγκεκριμένος maintainer ή relay χωρίς λογαριασμό GitHub).','#settings-open'),
     NAV_STEP('The Git workflow for solutions (branch, review, two independent checks) is explained in Search → guide “Contribute a solution through Git”.','Η ροή Git για λύσεις (branch, έλεγχος, δύο ανεξάρτητοι έλεγχοι) εξηγείται στην Αναζήτηση → οδηγός «Συνεισφορά λύσης μέσω Git».','#discovery-launch')],
-    action:{label:{en:'Open the planner notes',el:'Άνοιγμα σημειώσεων planner'},run:()=>navPlannerShow('note','')}});
+    action:{label:{en:'Open the GitHub workflow',el:'Άνοιγμα της Ροής GitHub'},run:()=>workspaceOpen('github')}});
 navigatorGuide({id:'favorites',cues:['αγαπημ','favo','αστερ','star'],title:{en:'Favourite courses',el:'Αγαπημένα μαθήματα'},steps:[
     NAV_STEP('Open the course from the list on the left (or ask me: “open linear algebra”).','Άνοιξε το μάθημα από τη λίστα αριστερά (ή πες μου: «άνοιξε τη γραμμική άλγεβρα»).','#courses'),
     NAV_STEP('On the course page press ☆; it becomes ★ and the course gets ★ in the list.','Στη σελίδα του μαθήματος πάτα ☆· γίνεται ★ και το μάθημα παίρνει ★ στη λίστα.','.course-favorite'),
@@ -660,10 +669,128 @@ navigatorGuide({id:'statement',cues:['εκφωνησ','statement','ορισ','ο
     NAV_STEP('A PDF in the Inbox: “Statement of a solution…”, choose the solution, “Use as statement”. DesMou keeps a private copy, so the statement stays even after you discard the Inbox file.','Ένα PDF στα Εισερχόμενα: «Εκφώνηση λύσης…», διάλεξε τη λύση, «Ορισμός ως εκφώνηση». Το DesMou κρατά ιδιωτικό αντίγραφο, οπότε η εκφώνηση μένει ακόμη κι αν απορρίψεις το αρχείο από τα Εισερχόμενα.','#inbox'),
     NAV_STEP('Or ask me “use the latest pdf as the statement” while the solution is open.','Ή πες μου «βάλε το τελευταίο pdf ως εκφώνηση» ενώ η λύση είναι ανοιχτή.','#navigator-input')]});
 
+// ---------------------------------------------------------------- corrections (USER D216)
+// A word of the request is read as a word of the real vocabulary: the commands and features
+// below, the words of the course titles and the stop words ("Μήπως εννοείς …;"). Words are
+// compared on the Latin skeleton (D174), so accents, ι/η/υ/ει/οι, ο/ω, ε/αι, double letters and
+// greeklish are not errors: a word with the whole skeleton of a command or stop word is that word
+// ("βοηθία", "κε"); a word nothing understands is the nearest one by edits (a missing, extra,
+// wrong or swapped letter; two in a word of 8 or more letters). A course title's word is never
+// changed, so D174's title-first reading is the same. The corrected request is answered when its
+// intent scores at least as high as the request as written, and the answer says so (greeklish
+// read as its Greek word is not reported).
+const NAV_VOCAB=('άνοιξε άνοιγμα κλείσε δείξε θέματα θέμα εξετάσεις εξέταση εξεταστική εξετάσεων αγαπημένα αγαπημένο εισερχόμενα έγγραφα έγγραφο ρυθμίσεις βοήθεια '
+    +'πρόγραμμα προγράμματος χάρτης χάρτη μαθήματα μαθημάτων μάθημα οργάνωση μεταγλώττισε μεταγλώττιση μετατροπή εκτύπωση διπλωματική εξίσωση εξισώσεις πίνακα '
+    +'πίνακας αντικατάσταση εύρεση κινητό αρχεία αρχείο λύση λύσεις σημειώσεις παλιά επόμενες ανεβάζω ανέβασμα κατέβασα εκφώνηση εξώφυλλο παράθυρα παράθυρο '
+    +'αναζήτηση ψάξε βρες γλώσσα αγγλικά ελληνικά φάκελος φάκελο επισύναψη σχόλια εικόνες εκτελέσιμο πρότυπο αρχική ροή ροές εξάμηνο εξαμήνου ψευδώνυμο '
+    +'planner markdown latex pdf chat discord forum github navigator html docx word synctex inbox settings help open close exams favourites favorites '
+    +'documents print thesis equation table replace find search phone mobile compile convert files solution upload download window windows language '
+    +'folder comments executable template').split(' ');
+const NAV_VOCAB_EXTRA=[],NAV_CUES_EXTRA=[];
+// Modules add their own words (feature names, read as corrections) and cues (understood words).
+function navigatorVocabulary(words,cues=[]){for(const w of words)if(typeof w==='string'&&w)NAV_VOCAB_EXTRA.push(w);for(const c of cues)if(typeof c==='string'&&c)NAV_CUES_EXTRA.push(c);navVocabCache=null;}
+const navKeysOf=t=>navIsGreek(t)?[navLemma(navSkelOf(t))]:navLetters(t)?[...new Set(navLatinVariants(t).map(navLemma))]:[t];
+const navFullOf=t=>navIsGreek(t)?[navSkelOf(t)]:navLetters(t)?navLatinVariants(t):[t];
+let navVocabCache=null;
+function navVocabIndex(){
+    const courses=(typeof data!=='undefined'&&data?.courses)||[];
+    if(navVocabCache?.courses===courses&&navVocabCache.guides===NAV_GUIDES.length)return navVocabCache;
+    const byKey=new Map(),byFirst=new Map(),titleKeys=new Set();
+    // A command word wins a key over a title word; the first word of a kind keeps its key.
+    const fulls=new Map();
+    const add=(surface,kind)=>{const t=navNorm(surface);if(!t||t.includes(' '))return;for(const k of navKeysOf(t))if(k&&(!byKey.has(k)||kind==='cmd'&&byKey.get(k).kind!=='cmd'))byKey.set(k,{word:surface,kind,key:k});
+        for(const f of navFullOf(t))if(f.length>=3&&(!fulls.has(f)||kind==='cmd'&&fulls.get(f).kind!=='cmd'))fulls.set(f,{word:surface,kind,full:f});};
+    for(const w of [...NAV_VOCAB,...NAV_VOCAB_EXTRA])add(w.toLowerCase(),'cmd');
+    for(const c of courses)for(const name of new Set([c.title,...(c.titles||[])]))for(const w of String(name).split(/[\s()\-–,.:;/&]+/)){
+        const t=navNorm(w);if(!t||navWordKind(t,true).kind!=='word')continue;for(const k of navKeysOf(t))titleKeys.add(k);for(const f of navFullOf(t))titleKeys.add('='+f);add(w.toLowerCase(),'title');}
+    // Edit distance is measured on whole skeletons ("θεμτα"/"θέματα": one letter), by first letter.
+    for(const e of fulls.values()){let list=byFirst.get(e.full[0]);if(!list)byFirst.set(e.full[0],list=[]);list.push(e);}
+    // The whole skeleton of a command or stop word: the same sound written otherwise ("βοηθία",
+    // "άνιξε", "κε", "markdwon") is that word; another ending ("φακέλους") is not this.
+    const byFull=new Map(),full=(w,kind)=>{const t=navNorm(w);if(!t||t.includes(' '))return;for(const f of navIsGreek(t)?[navSkelOf(t)]:navLetters(t)?navLatinVariants(t):[t])if(!byFull.has(f))byFull.set(f,{word:w,kind});};
+    for(const w of [...NAV_VOCAB,...NAV_VOCAB_EXTRA])full(w.toLowerCase(),'cmd');for(const w of NAV_STOP)if(navIsGreek(w))full(w,'stop');
+    // Every cue of the Navigator, its guides and its modules: a word that starts with one is understood.
+    const cues=new Set();const cue=c=>{for(const p of navCue(String(c)).split(' '))if(p.length>=2)cues.add(p);};
+    for(const list of Object.values(NAV_CUE))list.forEach(cue);for(const [,list] of NAV_VIEWS)list.forEach(cue);NAV_FUNCTION_WORDS.forEach(cue);
+    for(const [from] of NAV_TOPICS)cue(from);for(const g of NAV_GUIDES)(g.cues||[]).forEach(cue);NAV_CUES_EXTRA.forEach(cue);
+    const cueList=[...cues],cueSkels=cueList.filter(navIsGreek).map(navSkelOf);
+    return navVocabCache={courses,guides:NAV_GUIDES.length,byKey,byFirst,byFull,titleKeys,cueList,cueSkels};
+}
+function navKnown(t,v){
+    if(t.length<2||/^[0-9]/.test(t)||NAV_MARKS[t]||navStopAny(t))return true;
+    if(v.cueList.some(c=>t.startsWith(c)))return true;
+    if(navLetters(t)){const vs=navLatinVariants(t);if(v.cueSkels.some(s=>s.length>=4?vs.some(x=>x.startsWith(s)):s.length===3&&vs.includes(s)))return true;}
+    return navKeysOf(t).some(k=>v.titleKeys.has(k));
+}
+// Damerau–Levenshtein (optimal string alignment) with a bound; Infinity past it.
+function navEdits(a,b,max){
+    if(Math.abs(a.length-b.length)>max)return Infinity;
+    let p2=null,p=Array.from({length:b.length+1},(_,j)=>j);
+    for(let i=1;i<=a.length;i++){const c=[i];let low=i;
+        for(let j=1;j<=b.length;j++){let d=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));
+            if(p2&&i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])d=Math.min(d,p2[j-2]+1);c[j]=d;if(d<low)low=d;}
+        if(low>max)return Infinity;p2=p;p=c;}
+    return p[b.length]<=max?p[b.length]:Infinity;
+}
+// The nearest vocabulary word of a word nothing understands, or null: the same key (another
+// ending of a command word), else the fewest edits of its whole skeleton (1 up to 7 letters, 2
+// from 8; a word of 3 letters only by two swapped letters, "pfd" → "pdf").
+function navNearest(t,v){
+    const keys=navKeysOf(t);
+    for(const k of keys){const hit=v.byKey.get(k);if(hit&&hit.kind==='cmd')return {...hit,edits:0};}
+    let best=null;
+    for(const f of navFullOf(t)){
+        if(f.length<3)continue;
+        const max=f.length>=8?2:1;
+        for(const e of v.byFirst.get(f[0])||[]){
+            const d=f.length===3||e.full.length===3?(f.length===e.full.length&&navEdits(f,e.full,1)===1&&[...f].sort().join('')===[...e.full].sort().join('')?1:Infinity):navEdits(f,e.full,max);
+            if(d===Infinity)continue;
+            // Fewest edits, then a command word before a title word, then the closest length.
+            const rank=[d,e.kind==='cmd'?0:1,Math.abs(e.full.length-f.length)];
+            if(!best||(rank[0]-best.rank[0]||rank[1]-best.rank[1]||rank[2]-best.rank[2])<0)best={...e,edits:d,rank};
+        }
+    }
+    return best;
+}
+// The request with every word nothing understands replaced by its nearest word; null if none.
+function navCorrect(raw){
+    const v=navVocabIndex(),fix=new Map(),words=[];
+    for(const t of new Set(navTokens(raw).slice(0,40))){
+        if(fix.size>=8)break;
+        if(t.length<2||/^[0-9]/.test(t)||NAV_MARKS[t]||navStopAny(t))continue;
+        // D174: a title word is read as it is (its whole skeleton, or its key when that is 4+ letters).
+        const keys=navKeysOf(t);if(keys.some(k=>k.length>=4&&v.titleKeys.has(k))||navFullOf(t).some(f=>v.titleKeys.has('='+f)))continue;
+        const same=(navIsGreek(t)?[navSkelOf(t)]:navLetters(t)?navLatinVariants(t):[t]).map(f=>v.byFull.get(f)).find(Boolean);
+        const near=same?{...same,edits:0}:navKnown(t,v)?null:navNearest(t,v);if(!near||navNorm(near.word)===t)continue;
+        // A Latin word read as its Greek word with no edit is greeklish, not an error: no "Did you mean".
+        fix.set(t,near.word);words.push([t,near.word,near.edits,near.edits===0&&navLetters(t)&&navIsGreek(navNorm(near.word))]);
+    }
+    if(!fix.size)return null;
+    const text=String(raw).slice(0,500).replace(/[\p{L}\p{N}]+/gu,m=>fix.get(navNorm(m))??m);
+    return {text,words};
+}
+// Next steps after an answer (D216): modules register (q, intent, answer, view) -> [{label, ask}].
+const NAV_NEXT=[];
+function navigatorNext(fn){NAV_NEXT.push(fn);}
+function navCurrentView(){
+    const tabs=typeof dockTabs==='function'?dockTabs():[];
+    const t=tabs.find(v=>v.id===dockFocus&&v.kind!=='navigator')||groups.map(g=>tabs.find(v=>v.id===g.active&&v.kind!=='navigator')).find(Boolean);
+    return t?.kind||null;
+}
+
 // ---------------------------------------------------------------- answering
 function navChips(){return lang==='el'?['Βάλε τη γραμμική άλγεβρα στα αγαπημένα','Δείξε τα αγαπημένα μου','Παλιά θέματα σήματα και συστήματα','Οι λύσεις μου','Τι κατέβασα;','Πώς ανεβάζω μια λύση;','Κλείσε όλα τα παράθυρα','Ψάξε στις σημειώσεις μου']:['Add linear algebra to my favourites','Show my favourites','Past exams of signals and systems','My solutions','What did I download?','How do I upload a solution?','Close all windows','Search my notes'];}
 // The best intent for a request; ties keep registry order. Returns {intent, q, answer}.
-function navigatorAnswer(raw){
+// USER D216: the request as written, then, if a word was not understood, the corrected request
+// when its intent scores higher; then the next steps. `exact` answers the words as written.
+function navigatorAnswer(raw,exact=false){
+    let r=navAnswerAs(raw);
+    if(!exact){const fix=navCorrect(raw);if(fix){const c=navAnswerAs(fix.text);if(c.score>0&&c.score>=r.score){if(fix.words.some(w=>!w[3]))c.answer={...c.answer,corrected:{from:String(raw).slice(0,500),to:fix.text,words:fix.words}};r=c;}}}
+    if(NAV_NEXT.length){const view=navCurrentView(),next=[];for(const fn of NAV_NEXT)try{next.push(...fn(r.q,r.intent,r.answer,view));}catch{}
+        if(next.length)r.answer={...r.answer,next:next.slice(0,3)};}
+    return r;
+}
+function navAnswerAs(raw){
     const q=navParse(raw);
     let best=null,score=0;for(const i of NAV_INTENTS){const s=i.score(q);if(s>score){best=i;score=s;}}
     if(!best){
@@ -671,11 +798,11 @@ function navigatorAnswer(raw){
         const lexical=hits.length?{text:nw('none'),items:hits.map(h=>({label:h.title,detail:h.detail||'',actions:[navAction(nw('open'),()=>discoveryRoute(h))]}))}:{text:nw('nothing'),items:[],chips:navChips()};
         // T007 slice 2: words that no intent understood are searched in the local index
         // (documents, files, notes, public catalogue); the lexical answer stays the fallback.
-        if(!q.content.length&&!q.year)return {intent:'fallback',q,answer:lexical};
+        if(!q.content.length&&!q.year)return {intent:'fallback',q,answer:lexical,score:0};
         const pending=navSearch(q).then(a=>a.items?.length?a:{...lexical,chips:a.chips?.length&&a.chips[0].ask?a.chips:lexical.chips},()=>lexical);
-        return {intent:'fallback',q,answer:{text:nw('searching'),items:[],pending}};
+        return {intent:'fallback',q,answer:{text:nw('searching'),items:[],pending},score:0};
     }
-    return {intent:best.id,q,answer:best.answer(q)};
+    return {intent:best.id,q,answer:best.answer(q),score};
 }
 function discoveryRoute(h){if(h.kind==='course')workspaceOpen('course',h.id);else if(h.kind==='exam'){const e=data.exams.find(x=>x.observation_id===h.id);if(e)dockOpen('course',e.course_id,{year:String(e.year),period:e.period||''});}else if(h.kind==='artifact'){const a=data.artifacts.find(x=>x.artifact_id===h.id);if(a)workspaceOpen('document',{snapshot:data.snapshot,path:a.path,blob:a.blob});}else if(h.kind==='guide')workspaceOpen('help');}
 
@@ -691,12 +818,13 @@ function navAsk(text){
     if(t?.navigator?.panel?.isConnected){workspaceOpen('navigator');navAskIn(t.navigator,text);return;}
     navPendingAsk=text;workspaceOpen('navigator');
 }
-function navAskIn(s,text){
+function navAskIn(s,text,exact=false){
     const raw=String(text||'').trim().slice(0,500);if(!raw)return;
-    const r=navigatorAnswer(raw);
+    const r=navigatorAnswer(raw,exact);
     const entry={q:raw,intent:r.intent,answer:r.answer,status:''};
     s.log.push(entry);if(s.log.length>40)s.log.splice(0,s.log.length-40);
-    if(r.answer.pending)r.answer.pending.then(a=>{entry.answer={...a,why:a.why||r.answer.why};navigatorDraw(s);},()=>{entry.answer={text:nw('failed'),items:[]};navigatorDraw(s);});
+    const keep={why:r.answer.why,corrected:r.answer.corrected,next:r.answer.next};
+    if(r.answer.pending)r.answer.pending.then(a=>{entry.answer={...a,why:a.why||keep.why,corrected:a.corrected||keep.corrected,next:a.next||keep.next};navigatorDraw(s);},()=>{entry.answer={text:nw('failed'),items:[]};navigatorDraw(s);});
     s.draft='';navigatorDraw(s,true);
 }
 function navigatorDraw(s,focusAnswer=false){
@@ -727,9 +855,12 @@ function navigatorDraw(s,focusAnswer=false){
     const first=focusAnswer&&log.lastElementChild?.querySelector('button.navigator-primary');
     (first||input).focus({preventScroll:true});
 }
-function navChipsNode(s,chips){const box=node('div');box.className='navigator-chips';for(const c of chips){const label=typeof c==='string'?c:c.label,ask=typeof c==='string'?c:c.ask;box.append(button(label,()=>navAskIn(s,ask)));}return box;}
+function navChipsNode(s,chips,cls=''){const box=node('div');box.className='navigator-chips'+(cls?' '+cls:'');for(const c of chips){const label=typeof c==='string'?c:c.label,ask=typeof c==='string'?c:c.ask;const b=button(label,()=>navAskIn(s,ask,!!c.exact));if(c.feature)b.dataset.navNext=c.feature;box.append(b);}return box;}
 function navAnswerNode(s,e){
     const a=e.answer,box=node('div');box.className='navigator-a';box.dataset.intent=e.intent;
+    if(a.feature)box.dataset.feature=a.feature;
+    // D216: "Did you mean …?" — the answer is to the corrected request; one chip asks it as written.
+    if(a.corrected){const c=node('p',nw('corrected',a.corrected.to));c.className='navigator-corrected';c.dataset.navCorrected='1';box.append(c,navChipsNode(s,[{label:nw('as_typed',a.corrected.from),ask:a.corrected.from,exact:true}],'navigator-as-typed'));}
     box.append(node('p',a.text||''));
     if(a.guide){const ol=node('ol');for(const st of a.guide.steps)ol.append(node('li',navText(st)));box.append(ol);}
     if(a.items?.length){const list=node('div');list.className='navigator-items';
@@ -737,6 +868,8 @@ function navAnswerNode(s,e){
         box.append(list);}
     if(a.actions?.length){const acts=node('div');acts.className='navigator-actions';a.actions.forEach((x,i)=>acts.append(navButton(s,e,x,i===0)));box.append(acts);}
     if(a.chips)box.append(navChipsNode(s,a.chips));
+    // D216: the next logical steps, from the request and the view in front of the person; they ask again.
+    if(a.next?.length){const nx=node('div');nx.className='navigator-next';nx.append(node('small',nw('next_step')),navChipsNode(s,a.next));box.append(nx);}
     if(a.why){const why=node('small',a.why);why.className='navigator-why';box.append(why);}
     if(e.status){const st=node('p',e.status);st.className='navigator-status';st.setAttribute('role','status');box.append(st);}
     return box;
@@ -760,21 +893,27 @@ function navButton(s,e,x,primary=false){
 }
 
 // ---------------------------------------------------------------- "Show me" spotlight
+// USER D216: a guide lights up its steps one by one. A step may open its view first (`prepare`);
+// its element is then waited for (a view can draw a moment later). Keyboard: the buttons of the
+// bubble take the focus (Tab and Shift+Tab stay inside it), → / ← go to the next or previous
+// step, Esc closes it and the focus returns to where it was. It never clicks anything itself.
 let navSpot=null;
-function navSpotlight(guide,index){
-    navSpotClose();
+function navSpotlight(guide,index,opener){
+    const back=navSpot?.opener||opener||(typeof document!=='undefined'?document.activeElement:null);
+    navSpotClose(false);
     const step=guide.steps[index];if(!step)return;
     if(step.prepare)try{step.prepare();}catch{}
-    const target=step.target?document.querySelector(step.target):null;
-    const box=node('div');box.id='navigator-spot';box.setAttribute('role','dialog');box.setAttribute('aria-label',navText(guide.title));
-    const ring=node('div');ring.className='navigator-ring';
+    const box=node('div');box.id='navigator-spot';box.setAttribute('role','dialog');box.setAttribute('aria-modal','false');box.setAttribute('aria-label',navText(guide.title));box.dataset.guide=guide.id;box.dataset.step=String(index+1);
+    const ring=node('div');ring.className='navigator-ring';ring.hidden=true;
     const bubble=node('div');bubble.className='navigator-bubble';
-    bubble.append(node('strong',nw('step',index+1)+' / '+guide.steps.length),node('p',navText(step)+(step.target&&!target?' '+nw('missing'):'')));
+    const count=node('strong',nw('step',index+1)+' / '+guide.steps.length),text=node('p',navText(step));text.setAttribute('aria-live','polite');
+    bubble.append(count,text);
     const nav=node('div');nav.className='navigator-actions';
-    if(index>0)nav.append(button(nw('back'),()=>navSpotlight(guide,index-1)));
-    if(index<guide.steps.length-1)nav.append(button(nw('next'),()=>navSpotlight(guide,index+1)));
-    nav.append(button(nw('close'),navSpotClose));bubble.append(nav);
+    if(index>0)nav.append(button(nw('back'),()=>navSpotlight(guide,index-1,back)));
+    const next=index<guide.steps.length-1?button(nw('next'),()=>navSpotlight(guide,index+1,back)):null;if(next)nav.append(next);
+    const close=button(nw('close'),()=>navSpotClose());nav.append(close);bubble.append(nav);
     box.append(ring,bubble);document.body.append(box);
+    let target=null;
     const place=()=>{
         const r=target?.isConnected?target.getBoundingClientRect():null;
         ring.hidden=!r;
@@ -782,11 +921,31 @@ function navSpotlight(guide,index){
         const top=r?Math.min(innerHeight-180,r.bottom+14):innerHeight/3,left=r?Math.max(8,Math.min(innerWidth-340,r.left)):innerWidth/2-160;
         Object.assign(bubble.style,{left:left+'px',top:Math.max(8,top)+'px'});
     };
-    if(target)target.scrollIntoView({block:'nearest',inline:'nearest'});
-    place();
-    const key=ev=>{if(ev.key==='Escape'){ev.preventDefault();navSpotClose();}};
+    const find=()=>step.target?[...document.querySelectorAll(step.target)].find(e=>e.getClientRects().length)||document.querySelector(step.target):null;
+    let tries=0;
+    const look=()=>{
+        if(navSpot?.box!==box)return;
+        target=find();
+        if(target){target.scrollIntoView({block:'nearest',inline:'nearest'});place();box.dataset.found='1';return;}
+        if(step.target&&++tries<12){navSpot.timer=setTimeout(look,80);return;}
+        if(step.target){text.textContent=navText(step)+' '+nw('missing');box.dataset.found='0';}
+        place();
+    };
+    const key=ev=>{
+        if(navSpot?.box!==box)return;
+        if(ev.key==='Escape'){ev.preventDefault();ev.stopPropagation();navSpotClose();return;}
+        if(ev.key==='ArrowRight'&&index<guide.steps.length-1){ev.preventDefault();navSpotlight(guide,index+1,back);return;}
+        if(ev.key==='ArrowLeft'&&index>0){ev.preventDefault();navSpotlight(guide,index-1,back);return;}
+        if(ev.key==='Tab'){const bs=[...bubble.querySelectorAll('button')];const k=bs.indexOf(document.activeElement);ev.preventDefault();bs[(k<0?0:k+(ev.shiftKey?bs.length-1:1))%bs.length].focus();}
+    };
     addEventListener('resize',place);addEventListener('keydown',key,true);
-    navSpot={box,place,key};
-    bubble.querySelector('button')?.focus({preventScroll:true});
+    navSpot={box,place,key,opener:back,timer:null};
+    place();look();
+    (next||close).focus({preventScroll:true});
 }
-function navSpotClose(){if(!navSpot)return;removeEventListener('resize',navSpot.place);removeEventListener('keydown',navSpot.key,true);navSpot.box.remove();navSpot=null;}
+// The focus goes back to the button that started the tour, or to the same button drawn again
+// (a view redraws its buttons); not to an element that is gone or hidden.
+function navSpotClose(restore=true){if(!navSpot)return;const s=navSpot;navSpot=null;clearTimeout(s.timer);removeEventListener('resize',s.place);removeEventListener('keydown',s.key,true);s.box.remove();
+    if(!restore)return;const o=s.opener,shown=e=>e?.isConnected&&e.getClientRects().length;
+    const again=o?.dataset?.featShow?[...document.querySelectorAll('[data-feat-show]')].find(e=>e.dataset.featShow===o.dataset.featShow&&shown(e)):null;
+    (shown(o)?o:again)?.focus?.({preventScroll:true});}

@@ -27,6 +27,7 @@ from desmou.api.native_windows import NativeWindows
 from desmou.api.inbox import MAX_FILE as MAX_IMPORT, Inbox
 from desmou.api.forum_window import DiscordWindow, ForumWindow, GitHubWindow
 from desmou.api.pdf_preview import renderer_missing
+from desmou.api.features import state as features_state
 from desmou.api.pdf_wasm_install import install_job
 from desmou.api import documents as documents_http
 from desmou.api import organize as organize_http
@@ -58,6 +59,8 @@ ASSETS = {'/': ('index.html', 'text/html; charset=utf-8'), '/app.js': ('app.js',
           '/annotations.js': ('annotations.js', 'text/javascript; charset=utf-8'),
           # USER D186: the chat with Discord-like channels (desmou.api.chat).
           '/chat.js': ('chat.js', 'text/javascript; charset=utf-8'), '/chat.css': ('chat.css', 'text/css; charset=utf-8'),
+          # USER D216: "What DesMou does" (one registry for the view and the Navigator).
+          '/features.js': ('features.js', 'text/javascript; charset=utf-8'), '/features.css': ('features.css', 'text/css; charset=utf-8'),
           '/workflow.js': ('workflow.js', 'text/javascript; charset=utf-8'), '/workflow.css': ('workflow.css', 'text/css; charset=utf-8'),
           '/navigator.js': ('navigator.js', 'text/javascript; charset=utf-8'),
           '/inbox.js': ('inbox.js', 'text/javascript; charset=utf-8'),
@@ -382,6 +385,10 @@ class Handler(BaseHTTPRequestHandler):
             except KeyError: return self.deny()
         if self.path == '/api/status':
             return self.reply(200, {'version': __version__, 'offline': True})
+        if self.path == '/api/features':  # USER D216: what works on this computer, for "What DesMou does"
+            if getattr(self, 'window_context', None) is not None:
+                return self.deny()
+            return self.reply(200, features_state(self.server))
         if self.path == '/api/layout':
             if not self.server.layout_slot.acquire(timeout=2):
                 return self.deny(429)

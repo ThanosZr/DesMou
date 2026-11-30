@@ -1,0 +1,35 @@
+/* USER D216: "✨ What DesMou does" (web/features.js), in the colours of D208/D212. */
+.feat-root{display:grid;gap:12px;max-width:1100px;margin:auto;color:#20364a}
+.feat-head .feat-link{margin:0 6px 0 0}
+.feat-checking{margin:0;color:#365a78;font-size:.85rem}
+.feat-section{padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:#f8fbfd;min-width:0}
+.feat-section>h3{margin:0 0 .6rem;font-size:1.05rem}
+.feat-list{list-style:none;margin:0;padding:0;display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(280px,1fr))}
+.feat-item{display:flex;flex-direction:column;gap:4px;padding:10px 11px;background:#fff;border:1px solid color-mix(in srgb,#c026d3 18%,#cad7e4);border-left:4px solid #c026d3;border-radius:8px;min-width:0}
+.feat-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.feat-name{font-size:.95rem;overflow-wrap:anywhere}
+.feat-text{margin:0;font-size:.86rem;line-height:1.4}
+.feat-note{margin:0;font-size:.8rem;color:#536d81;line-height:1.35}
+.feat-limits{color:#815215}
+.feat-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto;padding-top:4px}
+.feat-actions button{padding:.3rem .6rem;font-size:.85rem}
+.feat-open{background:linear-gradient(180deg,#fff,#f1ecfd);border-color:#c4b5fd}
+.feat-show{background:linear-gradient(180deg,#fff,#fef6e4);border-color:#f0c96b}
+.feat-badge{flex:none;font-size:.72rem;font-weight:700;padding:2px 7px;border-radius:999px;border:1px solid;white-space:nowrap}
+.feat-ready{color:#166534;background:#dcfce7;border-color:#86efac}
+.feat-setup{color:#92400e;background:#fef3c7;border-color:#fcd34d}
+.feat-partial{color:#1e40af;background:#dbeafe;border-color:#93c5fd}
+.feat-mock{color:#6b21a8;background:#f3e8ff;border-color:#d8b4fe}
+.feat-absent{color:#475569;background:#f1f5f9;border-color:#cbd5e1}
+.feat-info,.feat-checking{color:#365a78;background:#eef7fd;border-color:#c6d8e7}
+.feat-formats{margin-top:10px}
+.feat-formats h4{margin:0 0 .4rem;font-size:.92rem}
+.feat-formats table{font-size:.84rem;background:#fff}
+.feat-formats th{white-space:normal;width:38%;font-weight:600}
+/* The Navigator's corrections and next steps. */
+.navigator-corrected{margin:0 0 4px;font-size:.86rem;color:#6b21a8}
+.navigator-as-typed button{font-size:.78rem;opacity:.85}
+.navigator-next{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px}
+.navigator-next>small{color:#536d81;font-weight:600}
+.navigator-next .navigator-chips{margin:0}
+@media(max-width:720px){.feat-list{grid-template-columns:1fr}}

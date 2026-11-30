@@ -743,9 +743,9 @@ if(typeof navigatorRegister==='function'){
   const DT_VERB=['βαλ','βαζ','προσθ','φτιαξ','εισαγ','γραψ','ανοιξ','add','insert','make','create','open','write'];
   const which=(q)=>Object.keys(DT_NAV).find(k=>navHas(q,DT_NAV[k]));
   navigatorRegister({id:'doctools',score:q=>which(q)&&navHas(q,DT_VERB)&&!navHas(q,NAV_CUE.how)?0.88:0,answer:q=>{
-    const kind=which(q),st=navCurrentEditor();
-    if(!st||(kind==='cover'&&st.meta.template==='thesis'))return {text:dtw('navNone'),items:[],actions:[navAction(nw('view_open',nw('v_docs')),()=>workspaceOpen('docs'))]};
+    const kind=which(q),st=navCurrentEditor(),feature=({eq:'equation',table:'table'})[kind]; // D216: the feature of web/features.js
+    if(!st||(kind==='cover'&&st.meta.template==='thesis'))return {text:dtw('navNone'),feature,items:[],actions:[navAction(nw('view_open',nw('v_docs')),()=>workspaceOpen('docs'))]};
     const label=dtw(kind).replace(/^\S+\s/,'')+' · '+st.meta.title;
-    return {text:label,items:[],actions:[navAction(label,()=>{const t=dockTabs().find(v=>v.kind==='editor'&&v.ref===st.id);if(t){t.visible=true;dockActivate(dockGroupOf(t.id).id,t.id);}
+    return {text:label,feature,items:[],actions:[navAction(label,()=>{const t=dockTabs().find(v=>v.kind==='editor'&&v.ref===st.id);if(t){t.visible=true;dockActivate(dockGroupOf(t.id).id,t.id);}
       if(st.dt?.open!==kind)dtToggle(st,kind);return true;})]};}});
 }

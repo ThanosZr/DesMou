@@ -62,6 +62,7 @@ jobs:
           node --check web/mdtex.js
           node --check web/srcsync.js
           node --check web/chat.js
+          node --check web/features.js
           node tests/test_discovery_js.js
           node tests/test_settings_js.js
           node tests/test_navigator_js.js
@@ -77,6 +78,7 @@ jobs:
           node tests/test_mdtex_js.js
           node tests/test_chat_js.js
           node tests/test_planner_phone_js.js
+          node tests/test_features_js.js
       - name: Portable contract parity fixtures
         run: node tests/test_portable_js.js
       - name: Contribution relay unit tests (R58; no network, no Cloudflare account, no npm install)
