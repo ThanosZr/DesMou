@@ -21,25 +21,36 @@ const NM_WORDS = {
 };
 const nmEl = () => typeof lang === 'string' && lang === 'el';
 const nmw = (k, n, y) => { const s = NM_WORDS[nmEl() ? 'el' : 'en'][k] ?? k; return s.replace('{n}', n === undefined ? '' : String(n)).replace('{y}', y === undefined ? '' : String(y)); };
-// A model answers only above this similarity (measured on the corpora, DESMOU_OPTIMIZATION.md OPT-051).
-const NM_FLOOR = { 'e5-small': 0.80, 'e5-base': 0.80, 'e5-large': 0.80, 'test-fake': 0.30 };
+// A model answers only above this similarity and this distance from the request's other scores
+// (z, in standard deviations), chosen per model on the development sets (DESMOU_OPTIMIZATION.md OPT-051).
+const NM_FLOOR = { 'e5-small': { score: 0.88, z: 0 }, 'e5-base': { score: 0.86, z: 0 }, 'e5-large': { score: 0.86, z: 0 }, 'test-fake': { score: 0.30, z: 0 } };
+const nmAbove = (x, model) => { const f = NM_FLOOR[model] || { score: 0.9, z: 0 }; return x.score >= f.score && (x.z ?? Infinity) >= f.z; };
 let nmState = null, nmSent = new Map(), nmPoll = null;
 
 function navModelLoad() {
-  return api('/api/navigator-model').then((s) => { nmState = s; return s; }, () => { nmState = null; return null; });
+  return api('/api/navigator-model').then((s) => { nmState = s; navModelPrepare(); return s; }, () => { nmState = null; return null; });
+}
+// With a model chosen, its targets are embedded in idle time after the catalogue, not at the first question.
+function navModelPrepare() {
+  if (!navModelOn() || !(typeof data !== 'undefined' && data?.courses?.length)) return;
+  const go = () => { const targets = navModelTargets(), hash = navModelHash(targets), model = nmState?.selected;
+    if (navModelOn() && nmSent.get(model) !== hash) api('/api/navigator-model/targets', { hash, targets }).then(() => nmSent.set(model, hash), () => {}); };
+  if (typeof requestIdleCallback === 'function') requestIdleCallback(go, { timeout: 3000 }); else setTimeout(go, 0);
 }
 function navModelOn() { return !!nmState && nmState.selected && nmState.selected !== 'rules'; }
 
 // ---------------------------------------------------------------- the targets: what a model may propose
+// Each target is sent as a few short passages ('id@n'): its title, its sentence and its sample
+// question, in Greek and in English, apart; the service scores a target by its best passage.
 function navModelTargets() {
-  const el = (x) => (x ? [x.el, x.en].filter(Boolean).join('. ') : '');
-  const out = [];
-  if (typeof FEATURES !== 'undefined') for (const f of FEATURES) out.push({ id: 'f:' + f.id, text: [el(f.title), el(f.text), el(f.ask)].join(' ').slice(0, 400) });
-  if (typeof NAV_GUIDES !== 'undefined') for (const g of NAV_GUIDES) if (!g.feature) out.push({ id: 'g:' + g.id, text: [el(g.title), el(g.steps?.[0])].join(' ').slice(0, 400) });
-  if (typeof NAV_VIEWS !== 'undefined') for (const [kind] of NAV_VIEWS) { const en = NAV_WORDS.en['v_' + kind], gr = NAV_WORDS.el['v_' + kind]; if (en || gr) out.push({ id: 'v:' + kind, text: [gr, en].filter(Boolean).join('. ').slice(0, 400) }); }
-  for (const c of (typeof data !== 'undefined' && data?.courses) || []) out.push({ id: 'c:' + c.id, text: [...new Set([c.title, ...(c.titles || [])])].join('. ').slice(0, 400) });
+  const out = [], add = (id, texts) => { let n = 0; for (const t of new Set(texts.filter(Boolean).map((x) => String(x).trim()).filter(Boolean))) out.push({ id: id + '@' + n++, text: t.slice(0, 400) }); };
+  const both = (x) => (x ? [x.el, x.en] : []);
+  if (typeof FEATURES !== 'undefined') for (const f of FEATURES) add('f:' + f.id, [...both(f.title), ...both(f.text), ...both(f.ask)]);
+  if (typeof NAV_GUIDES !== 'undefined') for (const g of NAV_GUIDES) if (!g.feature) add('g:' + g.id, [...both(g.title), ...both(g.steps?.[0])]);
+  if (typeof NAV_VIEWS !== 'undefined') for (const [kind] of NAV_VIEWS) add('v:' + kind, [NAV_WORDS.el['v_' + kind], NAV_WORDS.en['v_' + kind]]);
+  for (const c of (typeof data !== 'undefined' && data?.courses) || []) add('c:' + c.id, [c.title, ...(c.titles || [])].slice(0, 3));
   const seen = new Set();
-  return out.filter((t) => t.text && /^[a-z0-9][a-z0-9:_.-]{0,99}$/.test(t.id) && !seen.has(t.id) && seen.add(t.id)).slice(0, 800);
+  return out.filter((t) => /^[a-z0-9][a-z0-9:_.-]{0,99}@[0-9]{1,2}$/.test(t.id) && !seen.has(t.id) && seen.add(t.id)).slice(0, 800);
 }
 // FNV-1a, 64 bits, of the targets: the service keeps their vectors under it.
 function navModelHash(targets) {
@@ -72,11 +83,11 @@ function navModelItem(id) {
 async function navModelAnswer(q) {
   let r;
   try { r = await navModelRank(q.raw); } catch (e) { return e.status === 429 ? { text: nmw('busy'), items: [] } : null; }
-  const floor = NM_FLOOR[r.model] ?? 0.8, hits = (r.results || []).filter((x) => x.score >= floor).map((x) => ({ ...x, item: navModelItem(x.id) })).filter((x) => x.item);
+  const hits = (r.results || []).filter((x) => nmAbove(x, r.model)).map((x) => ({ ...x, item: navModelItem(x.id) })).filter((x) => x.item);
   if (!hits.length) return null;
   const top = hits[0].item, title = (nmState?.models || []).find((m) => m.id === r.model);
   const answer = { text: nmw('maybe') + ' ' + top.label, items: hits.slice(0, 3).map((x) => ({ label: x.item.label, detail: x.item.detail, actions: x.item.actions })),
-    actions: top.actions, semantic: { model: r.model, score: hits[0].score, ms: r.ms }, why: nmw('why', title ? (nmEl() ? title.title.el : title.title.en) : r.model, hits[0].score.toFixed(2)) };
+    actions: top.actions, semantic: { model: r.model, score: hits[0].score, z: hits[0].z ?? null, ms: r.ms }, why: nmw('why', title ? (nmEl() ? title.title.el : title.title.en) : r.model, hits[0].score.toFixed(2)) };
   if (top.feature) answer.feature = top.feature;
   if (top.guide) answer.guide = top.guide;
   if (top.course) answer.course = top.course;
@@ -114,7 +125,7 @@ function navModelBar(s) {
   };
   pick.onchange = async () => {
     const m = st.models.find((x) => x.id === pick.value);
-    if (pick.value === 'rules' || m?.installed) { try { nmState = await api('/api/navigator-model/select', { model: pick.value }); } catch { /* the list says why */ } navigatorDraw(s); return; }
+    if (pick.value === 'rules' || m?.installed) { try { nmState = await api('/api/navigator-model/select', { model: pick.value }); navModelPrepare(); } catch { /* the list says why */ } navigatorDraw(s); return; }
     draw();
   };
   // USER D223: GPU acceleration is in the plan, shown greyed out; this version runs the models on the CPU.
@@ -132,7 +143,7 @@ function navModelWatch(s) {
     const st = await navModelLoad();
     if (!st || !st.job || st.job.state !== 'running') {
       clearInterval(nmPoll); nmPoll = null;
-      if (st?.job?.state === 'succeeded') nmState = await api('/api/navigator-model/select', { model: st.job.model }).catch(() => st);
+      if (st?.job?.state === 'succeeded') { nmState = await api('/api/navigator-model/select', { model: st.job.model }).catch(() => st); navModelPrepare(); }
     }
     if (s.panel?.isConnected) navigatorDraw(s);
   }, 1000);

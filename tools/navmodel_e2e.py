@@ -4,8 +4,8 @@ offline, on the synthetic seeded snapshot, with the service's MOCK model
 the wiring of the page and the service, not the quality of a real model, which
 tools/navigator_model_eval.py measures in the navigator-model CI workflow).
 
-The Navigator's head shows the model choice: the rules by default, the three E5 models (not
-installable while their files are not pinned; never downloaded here) and the MOCK model; GPU
+The Navigator's head shows the model choice: the rules by default, the three E5 models (pinned;
+offered for download only where the runtime is installed; never downloaded here) and the MOCK model; GPU
 acceleration is shown greyed out, as planned (D223). A request the rules understand is answered
 as before; with the MOCK model chosen, a request the rules do not understand is answered by
 meaning, says so, and opens only on a click; back to the rules, the fallback returns. The choice
@@ -54,10 +54,17 @@ def run(browser, server, root):
         expect(bar.locator('.nm-device')).to_have_text('Εκτέλεση στον επεξεργαστή (CPU)')
         if os.environ.get('DESMOU_E2E_SHOT'):
             page.locator('[data-nm-bar]').screenshot(path=os.environ['DESMOU_E2E_SHOT'])
-        # The E5 models: not pinned yet here, so not offered for download.
+        # The E5 models: pinned; offered for download only with the runtime (never clicked here).
         pick.select_option('e5-small')
-        expect(bar.locator('.nm-status')).to_contain_text('δεν διατίθεται ακόμη')
-        expect(bar.locator('[data-nm-install]')).to_have_count(0)
+        from desmou.navigator_model import runtime_missing
+        if runtime_missing():
+            expect(bar.locator('.nm-status')).to_contain_text('runtime')
+            expect(bar.locator('[data-nm-install]')).to_have_count(0)
+            out['e5_small'] = 'needs the runtime'
+        else:
+            expect(bar.locator('[data-nm-install=e5-small]')).to_contain_text('MB')
+            expect(bar.locator('.nm-status')).to_contain_text('SHA-256')
+            out['e5_small'] = 'offered for download, not clicked'
         pick.select_option('rules')
         # The rules: a request they do not understand stays the fallback, no model request.
         answer = ask(page, 'ζζζζ ξξξξ')

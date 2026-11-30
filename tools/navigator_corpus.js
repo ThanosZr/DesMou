@@ -96,22 +96,22 @@ const matches = (tokens, ok) => ok.some((alt) => alt.split('&').every((t) => tok
 async function score(env) {
   const groups = {}, failures = [], items = [];
   for (const item of corpus.items) {
-    let tokens, semantic = null, suggested = null, suggestScore = null;
+    let tokens, semantic = null, semanticZ = null, suggested = null, suggestScore = null, suggestZ = null;
     try {
       let resolved = null;
       if (server) { // the model's answer arrives later (pending); measure what the person finally sees
         env.ctx.__q = item.q;
         const r = vm.runInContext('navigatorAnswer(__q)', env.ctx);
         resolved = r; // answered once: a second call would ask the model again
-        if (r.answer.pending) { const a = await r.answer.pending; resolved = { ...r, answer: a }; semantic = a.semantic?.score ?? null; }
-        if (r.answer.suggest) { const m = await r.answer.suggest; if (m) { suggested = outcome(env, item.q, { ...r, intent: 'semantic', answer: m }).tokens; suggestScore = m.semantic?.score ?? null; } }
+        if (r.answer.pending) { const a = await r.answer.pending; resolved = { ...r, answer: a }; semantic = a.semantic?.score ?? null; semanticZ = a.semantic?.z ?? null; }
+        if (r.answer.suggest) { const m = await r.answer.suggest; if (m) { suggested = outcome(env, item.q, { ...r, intent: 'semantic', answer: m }).tokens; suggestScore = m.semantic?.score ?? null; suggestZ = m.semantic?.z ?? null; } }
       }
       tokens = outcome(env, item.q, resolved).tokens;
     } catch (e) { tokens = new Set(['error:' + e.message]); }
     const ok = matches(tokens, item.ok);
     const g = groups[item.g] || (groups[item.g] = { n: 0, ok: 0 });
     g.n++; if (ok) g.ok++;
-    items.push({ q: item.q, ok: ok ? 1 : 0, semantic_score: semantic, suggest_score: suggestScore, suggest_ok: suggested ? (matches(suggested, item.ok) ? 1 : 0) : null });
+    items.push({ q: item.q, ok: ok ? 1 : 0, semantic_score: semantic, semantic_z: semanticZ, suggest_score: suggestScore, suggest_z: suggestZ, suggest_ok: suggested ? (matches(suggested, item.ok) ? 1 : 0) : null });
     if (!ok) failures.push({ q: item.q, want: item.ok, got: [...tokens] });
   }
   const n = corpus.items.length, good = n - failures.length;
@@ -137,7 +137,7 @@ function firstAnswer(courses, q, warm = false) {
 const env = contextFor(real.courses);
 if (server) {
   await vm.runInContext('navModelLoad()', env.ctx);
-  if (floor !== null) vm.runInContext(`for(const k of Object.keys(NM_FLOOR))NM_FLOOR[k]=${Number(floor)}`, env.ctx);
+  if (floor !== null) vm.runInContext(`for(const k of Object.keys(NM_FLOOR))NM_FLOOR[k]={score:${Number(floor)},z:-1e9}`, env.ctx);
 }
 const result = { web, ...(await score(env)) };
 if (server) {

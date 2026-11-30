@@ -42,19 +42,23 @@ const W = run('NM_WORDS');
 eq(Object.keys(W.en).sort(), Object.keys(W.el).sort(), 'the same words in EN and EL');
 for (const k of Object.keys(W.en)) ok(W.en[k].trim() && W.el[k].trim() && (W.en[k] !== W.el[k] || k === 'mock' || k === 'size'), 'word ' + k);
 const floors = run('NM_FLOOR');
-for (const m of ['e5-small', 'e5-base', 'e5-large', 'test-fake']) ok(typeof floors[m] === 'number' && floors[m] > 0 && floors[m] < 1, 'a floor for ' + m);
+for (const m of ['e5-small', 'e5-base', 'e5-large', 'test-fake']) ok(floors[m].score > 0 && floors[m].score < 1 && typeof floors[m].z === 'number', 'a floor for ' + m);
 const py = fs.readFileSync(path.join(ROOT, 'desmou/navigator_model.py'), 'utf8');
 for (const m of ['e5-small', 'e5-base', 'e5-large']) ok(py.includes(`'${m}': {'repo':`), m + ' is a model of the service');
 
 // The targets: everything the Navigator can open, once, bounded.
 const targets = run('navModelTargets()');
-const ids = targets.map((t) => t.id);
-eq(ids.length, new Set(ids).size, 'unique targets');
-ok(targets.length <= 800 && targets.every((t) => /^[a-z0-9][a-z0-9:_.-]{0,99}$/.test(t.id) && t.text.length >= 1 && t.text.length <= 400), 'valid targets');
-for (const f of run('FEATURES')) ok(ids.includes('f:' + f.id), 'feature ' + f.id + ' is a target');
-ok(run('NAV_GUIDES').filter((g) => !g.feature).every((g) => ids.includes('g:' + g.id)), 'every guide without a feature is a target');
-ok(ids.includes('v:chat') && ids.includes('v:inbox'), 'views are targets');
-eq(ids.filter((i) => i.startsWith('c:')).length, new Set(real.courses.map((c) => c.id)).size, 'every course is a target');
+const ids = targets.map((t) => t.id), bases = new Set(ids.map((i) => i.split('@')[0]));
+eq(ids.length, new Set(ids).size, 'unique passages');
+ok(targets.length <= 800 && targets.every((t) => /^[a-z0-9][a-z0-9:_.-]{0,99}@[0-9]{1,2}$/.test(t.id) && t.text.length >= 1 && t.text.length <= 400), 'valid passages');
+for (const f of run('FEATURES')) {
+  const own = targets.filter((t) => t.id.startsWith('f:' + f.id + '@')).map((t) => t.text);
+  ok(own.includes(f.title.el) && own.includes(f.text.en) && own.includes(f.ask.el), 'feature ' + f.id + ': its title, sentence and question, apart');
+  eq(own.length, new Set(own).size, 'no passage twice: ' + f.id);
+}
+ok(run('NAV_GUIDES').filter((g) => !g.feature).every((g) => bases.has('g:' + g.id)), 'every guide without a feature is a target');
+ok(bases.has('v:chat') && bases.has('v:inbox'), 'views are targets');
+eq([...bases].filter((i) => i.startsWith('c:')).length, new Set(real.courses.map((c) => c.id)).size, 'every course is a target');
 const hash = run('navModelHash(navModelTargets())');
 ok(/^[0-9a-f]{16}$/.test(hash) && hash === run('navModelHash(navModelTargets())'), 'a stable hash');
 ok(hash !== run('navModelHash(navModelTargets().slice(1))'), 'other targets, another hash');
@@ -95,6 +99,15 @@ const ask = async (q) => { ctx.__q = q; const r = run('navigatorAnswer(__q)'); c
   r = await ask('ζζζζ ξξξξ');
   calls.length = 0; r.a.actions[0].run(); eq(calls, [['open', 'chat']], 'a view, opened only by its button');
   // A weak answer of the rules (a search, or a score under 0.78) stays; the model adds "maybe you mean" under it.
+  // A floor on z too: an answer close to the request's other scores is not given.
+  run("NM_FLOOR['test-fake']={score:0.3,z:2}");
+  rankAnswer = { model: 'test-fake', ms: 2, results: [{ id: 'f:md2tex', score: 0.9, z: 1.2 }] };
+  r = await ask('ζζζζ ξξξξ');
+  ok(!r.a.semantic, 'under the z floor: the fallback');
+  rankAnswer = { model: 'test-fake', ms: 2, results: [{ id: 'f:md2tex', score: 0.9, z: 3.1 }] };
+  r = await ask('ζζζζ ξξξξ');
+  eq([r.a.feature, r.a.semantic.z], ['md2tex', 3.1], 'above both floors');
+  run("NM_FLOOR['test-fake']={score:0.3,z:0}");
   rankAnswer = { model: 'test-fake', ms: 2, results: [{ id: 'f:md2tex', score: 0.9 }] };
   ctx.__q = 'ψάξε για μετασχηματισμό laplace';
   let w = run('navigatorAnswer(__q)');

@@ -41,6 +41,9 @@ def pins(model):
     revision = info['sha']
     licence = (info.get('cardData') or {}).get('license')
     out = {'repo': repo, 'revision': revision, 'license': licence, 'files': {}}
+    if spec.get('origin'):  # the repository of the weights the conversion was made from
+        origin = get_json(HF + 'api/models/' + spec['origin'])
+        out['origin'] = {'repo': spec['origin'], 'revision': origin.get('sha'), 'license': (origin.get('cardData') or {}).get('license')}
     for name, (path, _, _) in spec['files'].items():
         folder = path.rsplit('/', 1)[0] if '/' in path else ''
         listing = get_json(HF + 'api/models/' + repo + '/tree/' + revision + ('/' + quote(folder) if folder else ''))

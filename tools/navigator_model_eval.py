@@ -7,7 +7,7 @@ a real DesMou server is started on a temporary data root with that model chosen,
 tools/navigator_corpus.js answers the corpora through it (the page's own code, the model's
 answers from the server). Reported per model: download size, install time, the first targets'
 embedding time, the ranking time p50/p95/max, the server process's peak RSS, and the success
-rate of each corpus with the rules only and with the model at every floor of FLOORS; the floor is
+rate of each corpus with the rules only and with the model at every floor of FLOORS × Z_FLOORS (the similarity, and how far it stands above the request's other scores); the floor is
 chosen on the development corpora (the main corpus, held-out set 1 and the semantic development
 set of paraphrases and requests outside DesMou) and held-out set 2 is reported at that floor only.
 At a floor, an answer by meaning replaces the rules' fallback; under a weak answer of the rules
@@ -28,7 +28,13 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 DEV = ['fixtures/navigator_greek_corpus.json', 'fixtures/navigator_greek_heldout.json', 'fixtures/navigator_semantic_dev.json']
 HELDOUT = ['fixtures/navigator_greek_heldout_2.json']
-FLOORS = [0.0, 0.70, 0.75, 0.78, 0.80, 0.82, 0.84, 0.86, 0.88, 0.90]
+FLOORS = [0.0, 0.70, 0.75, 0.78, 0.80, 0.82, 0.84, 0.86, 0.88, 0.90, 0.92, 0.94]
+Z_FLOORS = [-1e9, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 5.0]  # D225: how far above the request's other scores (standard deviations)
+PAIRS = [(f, z) for f in FLOORS for z in Z_FLOORS]
+
+
+def above(score, z, floor):
+    return score is not None and score >= floor[0] and (z if z is not None else 1e9) >= floor[1]
 
 
 def rss_peak_mb():
@@ -53,7 +59,7 @@ def at_floor(rules, model, floor):
     """Per item: the model's answer when it answered at or above the floor, else the rules'."""
     good = 0
     for r, m in zip(rules['items'], model['items']):
-        use_model = m.get('semantic_score') is not None and m['semantic_score'] >= floor
+        use_model = above(m.get('semantic_score'), m.get('semantic_z'), floor)
         good += (m['ok'] if use_model else r['ok'])
     return good
 
@@ -62,7 +68,7 @@ def suggestions(rules, model, floor):
     """The model's "maybe you mean" under weak answers of the rules, at a floor."""
     shown = helped = noise = 0
     for r, m in zip(rules['items'], model['items']):
-        if m.get('suggest_score') is None or m['suggest_score'] < floor:
+        if not above(m.get('suggest_score'), m.get('suggest_z'), floor):
             continue
         shown += 1
         helped += bool(m['suggest_ok'] and not r['ok'])
@@ -111,17 +117,19 @@ def measure(model, root, pins):
             with_model = harness(server, corpus, True)
             corpora[corpus] = {'n': rules['n'], 'rules': rules['ok'], 'rules_items': rules, 'model_items': with_model,
                                'targets_ms': with_model.get('targets_ms'), 'rank_ms': with_model.get('rank_ms')}
-        dev = {f: objective(corpora, DEV, f) for f in FLOORS}
-        floor = max(FLOORS, key=lambda f: (dev[f], f))
-        out['floor_chosen_on_dev'] = floor
-        out['dev_objective_by_floor'] = {str(f): dev[f] for f in FLOORS}
-        out['semantic_dev_by_floor'] = {str(f): at_floor(corpora[DEV[2]]['rules_items'], corpora[DEV[2]]['model_items'], f) for f in FLOORS}
+        dev = {f: objective(corpora, DEV, f) for f in PAIRS}
+        floor = max(PAIRS, key=lambda f: (dev[f], f[1], f[0]))  # ties: the stricter floor
+        out['floor_chosen_on_dev'] = {'score': floor[0], 'z': None if floor[1] < -1e8 else floor[1]}
+        out['dev_objective_by_floor'] = {'%s/%s' % (f, 'any' if z < -1e8 else z): dev[(f, z)] for f, z in PAIRS if dev[(f, z)] >= dev[floor] - 4}
+        out['semantic_dev_by_floor'] = {'%s/%s' % (f, 'any' if z < -1e8 else z): at_floor(corpora[DEV[2]]['rules_items'], corpora[DEV[2]]['model_items'], (f, z))
+                                        for f, z in PAIRS if z in (-1e9, floor[1])}
         out['corpora'] = {c: {'n': v['n'], 'rules': v['rules'], 'with_model_at_floor': at_floor(v['rules_items'], v['model_items'], floor),
-                              'answered_by_model': sum(1 for m in v['model_items']['items'] if (m.get('semantic_score') or -1) >= floor),
+                              'answered_by_model': sum(1 for m in v['model_items']['items'] if above(m.get('semantic_score'), m.get('semantic_z'), floor)),
                               'suggestions': suggestions(v['rules_items'], v['model_items'], floor),
                               'rank_ms': v['rank_ms'], 'targets_ms': v['targets_ms']} for c, v in corpora.items()}
         # The development set's answers in full (it is development data); held-out set 2 only in numbers.
-        out['semantic_dev_items'] = [{'q': m['q'], 'rules_ok': r['ok'], 'ok': m['ok'], 'score': m['semantic_score'], 'suggest': m['suggest_score']}
+        out['semantic_dev_items'] = [{'q': m['q'], 'rules_ok': r['ok'], 'ok': m['ok'], 'score': m['semantic_score'], 'z': m.get('semantic_z'),
+                                      'suggest': m['suggest_score'], 'suggest_z': m.get('suggest_z'), 'suggest_ok': m.get('suggest_ok')}
                                      for r, m in zip(corpora[DEV[2]]['rules_items']['items'], corpora[DEV[2]]['model_items']['items'])]
         out['rss_peak_mb'] = rss_peak_mb()
     finally:

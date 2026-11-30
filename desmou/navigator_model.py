@@ -41,23 +41,33 @@ MAX_TARGETS = 800
 MAX_TEXT = 400
 MAX_QUERY = 500
 CHUNK = 1024 * 1024
-ID = re.compile(r'[a-z0-9][a-z0-9:_.-]{0,99}')
+ID = re.compile(r'[a-z0-9][a-z0-9:_.-]{0,99}(@[0-9]{1,2})?')  # D225: '@n', the n-th passage of one target
 HASH = re.compile(r'[0-9a-f]{16,64}')
 # Every file of a model: name in the model folder -> (path in the repository, size, sha256).
 # `revision` is the repository commit; None (and None sizes/digests) until it is recorded from a
 # real download (tools/navigator_model_pin.py on CI): such a model cannot be installed.
+# Pins read from the Hub's own metadata by tools/navigator_model_pin.py in the navigator-model
+# workflow (run 46382703510, 30/11/2026): the repository commit, each file's size and SHA-256.
 MODELS = {
-    'e5-small': {'repo': 'Xenova/multilingual-e5-small', 'revision': None, 'params': '118M', 'dims': 384, 'recommended': True,
+    'e5-small': {'repo': 'Xenova/multilingual-e5-small', 'origin': 'intfloat/multilingual-e5-small',
+                 'revision': '761b726dd34fb83930e26aab4e9ac3899aa1fa78', 'params': '118M', 'dims': 384, 'recommended': True,
                  'title': {'en': 'E5 small (recommended)', 'el': 'E5 small (προτεινόμενο)'},
-                 'files': {'model.onnx': ('onnx/model_quantized.onnx', None, None), 'tokenizer.json': ('tokenizer.json', None, None)}},
-    'e5-base': {'repo': 'Xenova/multilingual-e5-base', 'revision': None, 'params': '278M', 'dims': 768, 'recommended': False,
+                 'files': {'model.onnx': ('onnx/model_quantized.onnx', 118308185, 'f80102d3f2a1229f387d3c81909990d8945513e347b0eab049f7de3c6f98c193'),
+                           'tokenizer.json': ('tokenizer.json', 17082730, '0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39')}},
+    'e5-base': {'repo': 'Xenova/multilingual-e5-base', 'origin': 'intfloat/multilingual-e5-base',
+                'revision': '1ec9243030a27d1a115d5c340572074c125b58b2', 'params': '278M', 'dims': 768, 'recommended': False,
                 'title': {'en': 'E5 base (heavier)', 'el': 'E5 base (βαρύτερο)'},
-                'files': {'model.onnx': ('onnx/model_quantized.onnx', None, None), 'tokenizer.json': ('tokenizer.json', None, None)}},
-    'e5-large': {'repo': 'Xenova/multilingual-e5-large', 'revision': None, 'params': '560M', 'dims': 1024, 'recommended': False,
+                'files': {'model.onnx': ('onnx/model_quantized.onnx', 278647662, 'df7a9a29309e3ad491e1783adf8baee710262cc06079c7cbab63c630277fac94'),
+                          'tokenizer.json': ('tokenizer.json', 17082660, '62c24cdc13d4c9952d63718d6c9fa4c287974249e16b7ade6d5a85e7bbb75626')}},
+    'e5-large': {'repo': 'Xenova/multilingual-e5-large', 'origin': 'intfloat/multilingual-e5-large',
+                 'revision': '00fc3aeb3dbb95842de2ac1961d33c6319acf57b', 'params': '560M', 'dims': 1024, 'recommended': False,
                  'title': {'en': 'E5 large (heaviest)', 'el': 'E5 large (το βαρύτερο)'},
-                 'files': {'model.onnx': ('onnx/model_quantized.onnx', None, None), 'tokenizer.json': ('tokenizer.json', None, None)}},
+                 'files': {'model.onnx': ('onnx/model_quantized.onnx', 561768762, '0a8d65db9a36f810ba5da15249f13145fcdc7890e6656f1fd38cd8b7c4db1fca'),
+                           'tokenizer.json': ('tokenizer.json', 17082660, '62c24cdc13d4c9952d63718d6c9fa4c287974249e16b7ade6d5a85e7bbb75626')}},
 }
-LICENCE = 'MIT (intfloat/multilingual-e5-*; ONNX conversions by Xenova on Hugging Face)'
+# The weights are intfloat's (their model cards declare MIT); the ONNX conversions by Xenova declare
+# no licence of their own on the Hub (tools/navigator_model_pin.py reads both).
+LICENCE = 'MIT (intfloat/multilingual-e5-*); ONNX conversion by Xenova on Hugging Face, no licence of its own declared'
 RUNTIME = ('onnxruntime', 'tokenizers', 'numpy')
 FAKE = 'test-fake'
 
@@ -421,5 +431,17 @@ class NavigatorModels:
             ids, vectors = known
             np = getattr(self.engine, 'np', None)
             scores = (vectors @ np.array(q, dtype=np.float32)).tolist() if np is not None else [_dot(q, v) for v in vectors]
-            scored = sorted(((round(float(x), 4), i) for x, i in zip(scores, ids)), key=lambda x: (-x[0], x[1]))[:k]
-            return {'model': model, 'results': [{'id': i, 'score': s} for s, i in scored], 'ms': round((time.perf_counter() - start) * 1000, 1)}
+            # D225: a target may have several passages ('id@n'); it scores its best one. Each result
+            # also says how far it stands above this request's scores over all targets (z), which
+            # separates a request about DesMou from one that is not better than the bare similarity.
+            best = {}
+            for x, i in zip(scores, ids):
+                base = i.split('@', 1)[0]
+                if x > best.get(base, -2.0):
+                    best[base] = float(x)
+            values = list(best.values())
+            mean = sum(values) / len(values)
+            std = (sum((v - mean) ** 2 for v in values) / len(values)) ** 0.5 or 1e-9
+            scored = sorted(((round(v, 4), i) for i, v in best.items()), key=lambda x: (-x[0], x[1]))[:k]
+            return {'model': model, 'results': [{'id': i, 'score': s, 'z': round((s - mean) / std, 2)} for s, i in scored],
+                    'targets': len(values), 'ms': round((time.perf_counter() - start) * 1000, 1)}

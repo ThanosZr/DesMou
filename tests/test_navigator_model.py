@@ -73,8 +73,9 @@ class Installer(unittest.TestCase):
                 self.assertFalse(nm.installed('tiny', self.root, table=table))
 
     def test_unpinned_unknown_and_mock_models_are_not_installed(self):
+        unpinned = {'u': {'repo': 'Example/u', 'revision': None, 'files': {'model.onnx': ('x/model.onnx', None, None)}}}
         with self.assertRaises(PermissionError):
-            nm.install('e5-small', self.root, get=getter(PAYLOAD))  # its pins are recorded from a real download first
+            nm.install('u', self.root, get=getter(PAYLOAD), table=unpinned)  # pins first, from the Hub's metadata
         with self.assertRaises(KeyError):
             nm.install('nothing', self.root, get=getter(PAYLOAD))
         with mock.patch.dict(os.environ, {'DESMOU_NAVIGATOR_FAKE_MODEL': '1'}):
@@ -84,6 +85,15 @@ class Installer(unittest.TestCase):
 
     def test_the_offered_models(self):
         self.assertEqual(list(nm.MODELS), ['e5-small', 'e5-base', 'e5-large'])
+        for spec in nm.MODELS.values():  # pinned: a commit, and each file's size and SHA-256
+            self.assertTrue(nm.pinned(spec))
+            self.assertRegex(spec['revision'], r'^[0-9a-f]{40}$')
+            for path, size, digest in spec['files'].values():
+                self.assertTrue(type(size) is int and size > 0)
+                self.assertRegex(digest, r'^[0-9a-f]{64}$')
+            self.assertTrue(spec['origin'].startswith('intfloat/multilingual-e5-'))
+        self.assertLess(nm.download_bytes(nm.MODELS['e5-small']), nm.download_bytes(nm.MODELS['e5-base']))
+        self.assertLess(nm.download_bytes(nm.MODELS['e5-base']), nm.download_bytes(nm.MODELS['e5-large']))
         self.assertEqual([m for m, s in nm.MODELS.items() if s['recommended']], ['e5-small'], 'the recommended one is not the biggest')
         for spec in nm.MODELS.values():
             self.assertEqual(set(spec['files']), {'model.onnx', 'tokenizer.json'})
@@ -123,6 +133,19 @@ class Service(unittest.TestCase):
         self.assertEqual(len(r['results']), 2)
         self.assertEqual(r['model'], nm.FAKE)
         self.assertEqual(s.rank('b' * 16, 'γραμμική αλγεβρα', 1)['results'][0]['id'], 'c:ntua-ece:course:1', 'accents do not matter')
+        # D225: passages of one target ('id@n'): it scores its best passage; z over the targets.
+        passages = [{'id': 'f:table@0', 'text': 'Βοηθός πινάκων'}, {'id': 'f:table@1', 'text': 'Table builder'},
+                    {'id': 'f:phone@0', 'text': 'HTML για το κινητό'}, {'id': 'c:ntua-ece:course:1@0', 'text': 'Γραμμική Άλγεβρα'}]
+        self.assertEqual(s.put_targets('d' * 16, passages)['count'], 4)
+        r = s.rank('d' * 16, 'table builder', 3)
+        self.assertEqual([x['id'] for x in r['results']][0], 'f:table', 'the base id, scored by its best passage')
+        self.assertEqual(len({x['id'] for x in r['results']}), len(r['results']), 'one result per target')
+        self.assertEqual(r['targets'], 3)
+        self.assertGreater(r['results'][0]['z'], r['results'][-1]['z'])
+        with self.assertRaises(ValueError):
+            s.put_targets('e' * 16, [{'id': 'f:table@0', 'text': 'a'}, {'id': 'f:table@0', 'text': 'b'}])
+        with self.assertRaises(ValueError):
+            s.put_targets('e' * 16, [{'id': 'f:table@100', 'text': 'a'}])
         self.assertEqual(s.select('rules')['selected'], 'rules')
         self.assertIsNone(s.engine_model, 'leaving the model unloads it')
         # USER D223: the CPU only; GPU acceleration is planned, not available.
@@ -177,7 +200,9 @@ class Service(unittest.TestCase):
         with mock.patch.object(nm, 'runtime_missing', lambda: ['onnxruntime']):
             self.assertEqual(s.can_install('e5-small'), 'runtime')
         with mock.patch.object(nm, 'runtime_missing', lambda: []):
-            self.assertEqual(s.can_install('e5-small'), 'unpinned')
+            self.assertIsNone(s.can_install('e5-small'), 'pinned and the runtime present')
+            with mock.patch.dict(nm.MODELS, {'e5-small': {**nm.MODELS['e5-small'], 'revision': None}}):
+                self.assertEqual(s.can_install('e5-small'), 'unpinned')
             with mock.patch.object(nm, 'packaged', lambda: True):
                 self.assertEqual(s.can_install('e5-small'), 'package')
         self.assertEqual(s.can_install(nm.FAKE), 'unknown')
@@ -223,7 +248,26 @@ class Routes(unittest.TestCase):
         self.assertEqual(state['selected'], 'rules')
         self.assertEqual([m['id'] for m in state['models']], ['e5-small', 'e5-base', 'e5-large', nm.FAKE])
         self.assertTrue(all(m['host'] == 'huggingface.co' for m in state['models'] if not m['mock']))
-        self.assertEqual(self.call('POST', '/api/navigator-model/install', {'model': 'e5-small'})[0], 409, 'not pinned yet, or no runtime')
+        # An install asks for the pinned files only (no network here: the fetch is a stub that fails).
+        asked = []
+
+        def offline(repo, revision, path, size):
+            asked.append((repo, revision, path, size))
+            raise OSError('offline test')
+        self.server.navigator_models.fetch = offline
+        with mock.patch.object(nm, 'runtime_missing', lambda: []):
+            status, job = self.call('POST', '/api/navigator-model/install', {'model': 'e5-small'})
+        self.assertEqual((status, job['model'], job['state']), (200, 'e5-small', 'running'))
+        for _ in range(100):
+            if self.server.navigator_models.job_state()['state'] != 'running':
+                break
+            time.sleep(0.02)
+        self.assertEqual(self.server.navigator_models.job_state()['state'], 'failed')
+        spec = nm.MODELS['e5-small']
+        self.assertEqual(asked, [(spec['repo'], spec['revision'], spec['files']['model.onnx'][0], spec['files']['model.onnx'][1])])
+        self.assertFalse(nm.installed('e5-small', self.temp.name), 'nothing installed')
+        with mock.patch.object(nm, 'runtime_missing', lambda: ['onnxruntime']):
+            self.assertEqual(self.call('POST', '/api/navigator-model/install', {'model': 'e5-small'})[0], 409, 'no runtime')
         self.assertEqual(self.call('POST', '/api/navigator-model/select', {'model': 'e5-small'})[0], 409, 'not installed')
         self.assertEqual(self.call('POST', '/api/navigator-model/rank', {'hash': 'a' * 16, 'q': 'x', 'k': 1})[0], 409, 'no model chosen')
         self.assertEqual(self.call('POST', '/api/navigator-model/select', {'model': nm.FAKE})[1]['selected'], nm.FAKE)
