@@ -19,6 +19,10 @@ python run.py --smoke-browser
 
 The default opens a local application-mode window with a temporary isolated profile. If detection fails, set DESMOU_BROWSER to a trusted executable or explicitly select `python run.py --browser` for a system-browser tab (not an isolated profile). A failed authenticated readiness handshake exits with a nonzero status; no silent fallback. Exit via the application button or Ctrl+C; the temporary session ends. No user workspace or educational source is loaded yet by the launcher. Reload after the one-time fragment is cleared requires a new launch.
 
+## Executable (T014-A test build) / Εκτελέσιμο (δοκιμαστικό)
+
+`python tools/build_app.py --archive` builds DesMou for the system it runs on (PyInstaller, pinned with hashes in `tools/requirements-build.txt`); CI builds it on Ubuntu 22.04, Windows and macOS (`package.yml`, 14-day artifacts). The executable needs no Python or Git, only a Chromium-family browser. It is an unsigned test build, not a release: no PDF renderer inside (the PDF viewer says so), and no licence for redistributing DesMou has been chosen. Steps in Greek and English, including the SmartScreen/Gatekeeper warnings: [build and run](docs/DESMOU_BUILD_APP.md); design and measurements: [T014-A](docs/DESMOU_T014_A_PACKAGE.md).
+
 ## Development / Ανάπτυξη
 
 ```sh
