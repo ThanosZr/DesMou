@@ -222,7 +222,7 @@ def run(browser, server, root, assets_from):
 
         # Greek labels; the Navigator proposes a draft and creates it only on "Do it".
         page.locator('#lang').select_option('el')
-        expect(page.locator('#docs')).to_have_text('Έγγραφα')
+        expect(page.locator('#docs')).to_have_text('Έγγραφα · Editor')  # USER D230 (4): where the editor is
         before = len(server.documents.list()['documents'])
         page.locator('#navigator').click()
         nav = page.locator('.panel', has=page.locator('.nav-input, input[type=search], textarea')).last

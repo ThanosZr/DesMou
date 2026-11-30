@@ -123,12 +123,12 @@ for operation in (lambda: os.open('/dev/null', os.O_RDONLY), lambda: socket.sock
             for found, present, expected in (('51.0.0', True, None), ('51.0.0', False, 'asset'), (None, True, 'runtime'),
                                              ('50.0.0', True, 'runtime'), (None, False, 'runtime_asset')):
                 with self.subTest(platform=platform, found=found, present=present):
-                    self.assertEqual(renderer_missing(platform, version=version(found), asset=File(present)), expected)
+                    self.assertEqual(renderer_missing(platform, version=version(found), asset=File(present), runtime=lambda: False), expected)
         spec = lambda missing: (lambda name: None if name in missing else object())
-        self.assertIsNone(renderer_missing('linux', find=spec(()), library=lambda name: 'libseccomp.so.2'))
-        self.assertEqual(renderer_missing('linux', find=spec(('pypdfium2',)), library=lambda name: 'x'), 'runtime')
-        self.assertEqual(renderer_missing('linux', find=spec(('PIL',)), library=lambda name: 'x'), 'runtime')
-        self.assertEqual(renderer_missing('linux', find=spec(()), library=lambda name: None), 'seccomp')
+        self.assertIsNone(renderer_missing('linux', find=spec(()), library=lambda name: 'libseccomp.so.2', runtime=lambda: False))
+        self.assertEqual(renderer_missing('linux', find=spec(('pypdfium2',)), library=lambda name: 'x', runtime=lambda: False), 'runtime')
+        self.assertEqual(renderer_missing('linux', find=spec(('PIL',)), library=lambda name: 'x', runtime=lambda: False), 'runtime')
+        self.assertEqual(renderer_missing('linux', find=spec(()), library=lambda name: None, runtime=lambda: False), 'seccomp')
         self.assertEqual(renderer_missing('freebsd'), 'platform')
 
 

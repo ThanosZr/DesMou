@@ -178,3 +178,82 @@ def render_candidate(wasm, data, page, zoom, profile=None, trusted_compiled=None
     png = png_rgba(raw, width, height)
     if profile is not None: profile['png_encode_ms'] = (time.perf_counter()-started)*1000
     return {'pages': count, 'page': actual, 'png': png}
+
+
+# USER D231 (4): the text of a page with a box per character, or the text of a range of pages;
+# the same output as pdf_worker.main_text (checked by pdf_preview.check_text).
+MAX_CHARS = 100_000
+MAX_RANGE = 25
+MAX_RANGE_CHARS = 400_000
+
+
+def text_char(code):
+    return '\ufffd' if code == 0 or 0xD800 <= code <= 0xDFFF or code > 0xFFFF or code in (0xFFFE, 0xFFFF) else chr(code)
+
+
+def text_candidate(wasm, data, first, last, boxes, profile=None, trusted_compiled=None):
+    if (type(first) is not int or type(last) is not int or not 1 <= first <= last <= 100000 or last - first >= MAX_RANGE
+            or (boxes and first != last) or not isinstance(data, bytes) or not 1 <= len(data) <= MAX_PDF):
+        raise ValueError('invalid preview parameters')
+    started = time.perf_counter()
+    check_artifact(wasm)
+    if profile is not None: profile['artifact_check_ms'] = (time.perf_counter()-started)*1000
+    store, exports = instantiate(wasm, profile=profile, trusted_compiled=trusted_compiled)
+    started = time.perf_counter()
+    def call(name, *args): return exports[name](store, *args)
+    memory = exports['memory']
+    call('emscripten_stack_init'); call('__wasm_call_ctors'); call('PDFium_Init')
+    ptr = call('malloc', len(data))
+    if ptr <= 0 or ptr + len(data) > memory.data_len(store): raise ValueError('allocation failed')
+    memory.write(store, data, ptr)
+    document = call('FPDF_LoadMemDocument', ptr, len(data), 0)
+    if not document: raise ValueError('PDF rejected')
+    count = call('FPDF_GetPageCount', document)
+    if not 1 <= count <= 100000: raise ValueError('page count limit')
+    scratch = call('malloc', 64)
+    if scratch <= 0 or scratch + 64 > memory.data_len(store): raise ValueError('allocation failed')
+
+    def one(index, with_boxes):
+        page = call('FPDF_LoadPage', document, index)
+        if not page: raise ValueError('page rejected')
+        textpage = call('FPDFText_LoadPage', page)
+        if not textpage: raise ValueError('page rejected')
+        n = call('FPDFText_CountChars', textpage)
+        if not 0 <= n <= MAX_CHARS: raise ValueError('text limit')
+        text = ''.join(text_char(call('FPDFText_GetUnicode', textpage, i) & 0xFFFFFFFF) for i in range(n))
+        out = None
+        if with_boxes:
+            def device(x, y):
+                call('FPDF_PageToDevice', page, 0, 0, 1_000_000, 1_000_000, 0, float(x), float(y), scratch + 32, scratch + 36)
+                return struct.unpack('<ii', bytes(memory.read(store, scratch + 32, scratch + 40)))
+            o, ex, ey = device(0, 0), device(1000, 0), device(0, 1000)
+            out = []
+            for i in range(n):
+                if not call('FPDFText_GetCharBox', textpage, i, scratch, scratch + 8, scratch + 16, scratch + 24):
+                    out += (0, 0, 0, 0)
+                    continue
+                left, right, bottom, top = struct.unpack('<dddd', bytes(memory.read(store, scratch, scratch + 32)))
+                if not all(math.isfinite(v) for v in (left, right, bottom, top)): raise ValueError('nonfinite dimensions')
+                xs, ys = [], []
+                for x, y in ((left, bottom), (right, top)):
+                    xs.append(o[0] + (ex[0] - o[0]) * x / 1000 + (ey[0] - o[0]) * y / 1000)
+                    ys.append(o[1] + (ex[1] - o[1]) * x / 1000 + (ey[1] - o[1]) * y / 1000)
+                out += [max(0, min(10000, round(v / 100))) for v in (min(xs), min(ys), max(xs), max(ys))]
+        call('FPDFText_ClosePage', textpage); call('FPDF_ClosePage', page)
+        return text, out
+    if boxes:
+        actual = min(first, count)
+        text, out = one(actual - 1, True)
+        result = {'pages': count, 'page': actual, 'text': text, 'boxes': out}
+    else:
+        texts, total = [], 0
+        for index in range(first - 1, min(last, count)):
+            text, _ = one(index, False)
+            total += len(text)
+            if total > MAX_RANGE_CHARS: break
+            texts.append(text)
+        result = {'pages': count, 'first': first, 'texts': texts}
+    call('free', scratch); call('FPDF_CloseDocument', document); call('free', ptr); call('FPDF_DestroyLibrary')
+    if profile is not None: profile['guest_render_ms'] = (time.perf_counter()-started)*1000
+    if profile is not None: profile['png_encode_ms'] = 0.0
+    return result

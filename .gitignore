@@ -33,3 +33,6 @@ desmou/api/pdfium-notices/
 node_modules/
 .wrangler/
 .dev.vars*
+
+# USER D230: the PDF renderer's packages, installed by the PDF viewer's button (pip --target).
+desmou/api/pdf-runtime/

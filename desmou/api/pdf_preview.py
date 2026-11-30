@@ -74,7 +74,7 @@ def describe_failure(error):
     return {'category': 'other'}
 
 
-def renderer_missing(platform=None, version=None, find=None, library=None, asset=None, frozen=None):
+def renderer_missing(platform=None, version=None, find=None, library=None, asset=None, frozen=None, runtime=None):
     """What must be installed before PDFs render on this computer, or None (USER D173, D176).
 
     'package' in an executable built by tools/build_app.py (T014-A): it has no renderer and no
@@ -83,25 +83,29 @@ def renderer_missing(platform=None, version=None, find=None, library=None, asset
     macOS: 'runtime' (wasmtime 51.0.0, `pip install ".[pdf]"`), 'asset' (the pinned
     pdfium.wasm, `python -m tools.install_pdf_wasm`) or 'runtime_asset'. Linux: 'runtime'
     (pypdfium2 and Pillow) or 'seccomp' (the system libseccomp). Elsewhere: 'platform'.
-    A render that fails with everything installed is the document's or the renderer's limit."""
+    A render that fails with everything installed is the document's or the renderer's limit.
+    `runtime` (USER D230): whether DesMou's own folder holds the pinned packages, installed by the
+    viewer's button (desmou.api.pdf_runtime); either place counts."""
     import importlib.metadata
     import importlib.util
     from desmou import packaged
+    from desmou.api import pdf_runtime
     if packaged() if frozen is None else frozen:
         return 'package'
     platform = sys.platform if platform is None else platform
+    runtime = runtime or (lambda: pdf_runtime.ready(platform))
     if platform in ('win32', 'darwin'):
         def installed():
             try:
                 return (version or importlib.metadata.version)('wasmtime') == '51.0.0'
             except importlib.metadata.PackageNotFoundError:
                 return False
-        runtime = installed()
+        runtime = installed() or runtime()
         present = (asset or Path(__file__).with_name('pdfium.wasm')).is_file()
         return None if runtime and present else 'asset' if runtime else 'runtime' if present else 'runtime_asset'
     if platform == 'linux':
         find = find or importlib.util.find_spec
-        if find('pypdfium2') is None or find('PIL') is None:
+        if (find('pypdfium2') is None or find('PIL') is None) and not runtime():
             return 'runtime'
         if library is None:
             import ctypes.util
@@ -150,6 +154,71 @@ def render(data, page, zoom, cancelled=lambda: False, compiled_cache=None, diagn
     `portable=True` is a developer override that runs the portable worker on Linux for
     local reproduction; production callers never pass it."""
     validate_parameters(data, page, zoom)
+    out = _run_worker([str(page), str(zoom)], data, cancelled, compiled_cache, diagnostics, portable, MAX_PNG + 9)
+    if not 16 <= len(out) <= MAX_PNG + 8 or out[8:16] != PNG:
+        raise RenderFailure('PDF renderer unavailable or rejected document', {'category': 'invalid_output', 'returncode': 0,
+                                                                              'output_bytes': len(out)})
+    count, actual = struct.unpack('>II', out[:8])
+    if not 1 <= actual <= count <= 100000 or actual != min(page, count):
+        raise RenderFailure('invalid PDF renderer response', {'category': 'invalid_output', 'returncode': 0,
+                                                              'output_bytes': len(out)})
+    return {'pages': count, 'page': actual, 'png': out[8:]}
+
+
+MAX_TEXT_OUTPUT = 8 * 1024 * 1024
+TEXT_RANGE = 25
+
+
+def extract_text(data, first, last=None, cancelled=lambda: False, compiled_cache=None, diagnostics=None, portable=None):
+    """USER D231 (4): with `last` None, page `first`'s text and a box per character
+    ({pages, page, text, boxes}: 4 integers per character, left/top/right/bottom in 1/10000 of the
+    shown page, 0 0 0 0 for a character without a box); otherwise the texts of pages
+    first..last, at most 25 ({pages, first, texts}). The same sandboxed workers as the raster;
+    only checked JSON crosses back."""
+    boxes = last is None
+    last = first if boxes else last
+    if (type(first) is not int or type(last) is not int or not 1 <= first <= last <= 100000
+            or last - first >= TEXT_RANGE or not isinstance(data, bytes) or len(data) > MAX_PDF):
+        raise ValueError('invalid text parameters')
+    args = ['text', str(first)] if boxes else ['texts', str(first), str(last)]
+    out = _run_worker(args, data, cancelled, compiled_cache, diagnostics, portable, MAX_TEXT_OUTPUT + 1)
+    try:
+        return check_text(json.loads(out.decode('ascii')), first, last, boxes)
+    except (UnicodeDecodeError, ValueError, TypeError, KeyError):
+        raise RenderFailure('invalid PDF text response', {'category': 'invalid_output', 'returncode': 0,
+                                                          'output_bytes': len(out)}) from None
+
+
+def _clean(text):
+    return isinstance(text, str) and len(text) <= 100_000 and not any(0xD800 <= ord(c) <= 0xDFFF for c in text)
+
+
+def check_text(value, first, last, boxes):
+    """The worker's JSON, checked field by field (a renderer bug or a hostile PDF cannot
+    put anything else on the page)."""
+    if type(value) is not dict:
+        raise ValueError('text response')
+    count = value.get('pages')
+    if type(count) is not int or not 1 <= count <= 100000:
+        raise ValueError('text response')
+    if boxes:
+        if set(value) != {'pages', 'page', 'text', 'boxes'} or value['page'] != min(first, count) or not _clean(value['text']):
+            raise ValueError('text response')
+        numbers = value['boxes']
+        if (type(numbers) is not list or len(numbers) != 4 * len(value['text'])
+                or not all(type(n) is int and 0 <= n <= 10000 for n in numbers)):
+            raise ValueError('text response')
+        return value
+    texts = value.get('texts')
+    if (set(value) != {'pages', 'first', 'texts'} or value['first'] != first or type(texts) is not list
+            or len(texts) > max(0, min(last, count) - first + 1) or not all(_clean(t) for t in texts)
+            or sum(len(t) for t in texts) > 400_000):
+        raise ValueError('text response')
+    return value
+
+
+def _run_worker(args, data, cancelled, compiled_cache, diagnostics, portable, limit):
+    """Run one sandboxed worker with `args` on `data`; its stdout (at most `limit` bytes)."""
     from desmou import packaged
     if packaged():
         # sys.executable is DesMou itself there: never spawn it as a worker (T014-A).
@@ -167,11 +236,14 @@ def render(data, page, zoom, cancelled=lambda: False, compiled_cache=None, diagn
         raise OSError('pinned WASM renderer asset unavailable')
     env = {k: os.environ[k] for k in ('SYSTEMROOT', 'WINDIR', 'LANG', 'LC_ALL') if k in os.environ}
     env['PYTHONUTF8'] = '1'
+    # USER D230: the worker runs with -I; tell it where the renderer's packages are.
+    from desmou.api.pdf_runtime import worker_env
+    worker_env(env)
     if diagnostics and portable:
         env[DIAGNOSTICS] = '1'  # the portable worker then writes one redacted record on failure
     # WASM output is bounded by trusted host code; Linux also has RLIMIT_FSIZE.
     with tempfile.TemporaryFile() as output, (tempfile.TemporaryFile() if diagnostics and portable else nullcontext()) as errors:
-        command = [sys.executable, '-I', str(worker), str(page), str(zoom)]
+        command = [sys.executable, '-I', str(worker), *args]
         if portable:
             deadline = time.monotonic() + 25
             if compiled_cache is not None:
@@ -183,14 +255,9 @@ def render(data, page, zoom, cancelled=lambda: False, compiled_cache=None, diagn
         else:
             returncode = supervise(command, data, output, env, cancelled)
         output.seek(0)
-        out = output.read(MAX_PNG + 9)
+        out = output.read(limit)
         record = read_record(errors) if returncode else None
-    if returncode or not 16 <= len(out) <= MAX_PNG + 8 or out[8:16] != PNG:
-        diagnostic = ({'category': 'worker_exit', 'returncode': returncode, 'worker': record} if returncode
-                      else {'category': 'invalid_output', 'returncode': 0, 'output_bytes': len(out)})
-        raise RenderFailure('PDF renderer unavailable or rejected document', diagnostic)
-    count, actual = struct.unpack('>II', out[:8])
-    if not 1 <= actual <= count <= 100000 or actual != min(page, count):
-        raise RenderFailure('invalid PDF renderer response', {'category': 'invalid_output', 'returncode': 0,
-                                                              'output_bytes': len(out)})
-    return {'pages': count, 'page': actual, 'png': out[8:]}
+    if returncode:
+        raise RenderFailure('PDF renderer unavailable or rejected document',
+                            {'category': 'worker_exit', 'returncode': returncode, 'worker': record})
+    return out

@@ -26,7 +26,7 @@ REASONS = {
     'nonfinite dimensions': 'dimensions', 'pixel limit': 'pixel_limit', 'allocation failed': 'guest_allocation',
     'bitmap allocation failed': 'bitmap_allocation', 'bitmap rejected': 'bitmap_rejected',
     'guest aborted': 'guest_abort', 'invalid guest pointer': 'guest_pointer', 'invalid bitmap': 'bitmap_invalid',
-    'PNG output limit': 'png_limit',
+    'PNG output limit': 'png_limit', 'text limit': 'text_limit',
 }
 ERRORS = frozenset('Trap WasmtimeError ExitTrap ValueError MemoryError OSError TypeError KeyError IndexError '
                    'OverflowError RecursionError ImportError error'.split())
@@ -45,7 +45,16 @@ class Progress:
         return next((name for key, name in PHASES if key not in self.profile), 'output')
 
 
+def use_path():
+    # USER D230: `python -I` ignores the user's site-packages; the host names the folders of the
+    # renderer's packages (DesMou's own pdf-runtime folder or a user install) in DESMOU_PDF_PATH.
+    for entry in reversed([p for p in os.environ.get('DESMOU_PDF_PATH', '').split(os.pathsep) if p and os.path.isabs(p)]):
+        if entry not in sys.path:
+            sys.path.insert(1, entry)
+
+
 def main(progress):
+    use_path()
     if importlib.metadata.version('wasmtime') != '51.0.0':
         raise ValueError('unsupported WASM runtime')
     progress.stage = 'artifact'
@@ -62,9 +71,15 @@ def main(progress):
         sys.stdout.buffer.write(compiled)
         return
     progress.stage = 'arguments'
-    page, zoom = map(int, sys.argv[1:3])
+    # USER D231 (4): `text PAGE` (a page's text and boxes) and `texts FIRST LAST` (texts only).
+    mode = sys.argv[1] if sys.argv[1:2] in (['text'], ['texts']) else None
+    numbers = sys.argv[2:4] if mode == 'texts' else sys.argv[2:3] if mode else sys.argv[1:3]
+    rest = sys.argv[1 + (mode is not None) + len(numbers):]
+    if len(numbers) != (2 if mode != 'text' else 1) or rest not in ([], ['compiled']):
+        raise ValueError('invalid worker arguments')
+    page, zoom = (int(numbers[0]), int(numbers[-1])) if mode != 'text' else (int(numbers[0]), int(numbers[0]))
     compiled = None
-    if sys.argv[3:] == ['compiled']:
+    if rest == ['compiled']:
         progress.stage = 'compiled_input'
         header = sys.stdin.buffer.read(4)
         size, = struct.unpack('>I', header)
@@ -73,11 +88,15 @@ def main(progress):
         compiled = sys.stdin.buffer.read(size)
         if len(compiled) != size:
             raise ValueError('truncated compiled artifact')
-    elif len(sys.argv) != 3:
-        raise ValueError('invalid worker arguments')
     progress.stage = 'input'
     data = sys.stdin.buffer.read(module['MAX_PDF'] + 1)
     progress.profile = {}
+    if mode is not None:
+        result = module['text_candidate'](wasm, data, page, zoom, mode == 'text', profile=progress.profile, trusted_compiled=compiled)
+        progress.profile = None
+        progress.stage = 'output'
+        sys.stdout.buffer.write(json.dumps(result, ensure_ascii=True, separators=(',', ':')).encode('ascii'))
+        return
     result = module['render_candidate'](wasm, data, page, zoom, profile=progress.profile, trusted_compiled=compiled)
     progress.profile = None
     progress.stage = 'output'

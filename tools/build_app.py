@@ -52,7 +52,7 @@ EXCLUDES = ('tkinter', '_tkinter', 'turtle', 'turtledemo', 'idlelib', 'readline'
             'dbm', '_dbm', '_gdbm', 'crypt', '_crypt', 'nis', '_nis', 'spwd', 'ossaudiodev', 'unittest', 'test',
             'pydoc_data', 'ensurepip', 'venv', 'lib2to3', 'wasmtime', 'pypdfium2', 'PIL', 'pip', 'setuptools',
             'pkg_resources', 'PyInstaller')
-FORBIDDEN = (re.compile(r'(^|/)pdfium\.wasm$'), re.compile(r'(^|/)pdfium-notices(/|$)'), re.compile(r'\.(sqlite3?|db|pem|key|pfx)$'),
+FORBIDDEN = (re.compile(r'(^|/)pdfium\.wasm$'), re.compile(r'(^|/)pdfium-notices(/|$)'), re.compile(r'(^|/)pdf-runtime(/|$)'), re.compile(r'\.(sqlite3?|db|pem|key|pfx)$'),
              re.compile(r'(^|/)(private|outbox|backups|browser-profile|fixtures|tests|\.git)(/|$)'),
              re.compile(r'(^|/)(wasmtime|pypdfium2|PIL)(/|$)'))
 # component: (name, licence, words that its licence text contains)

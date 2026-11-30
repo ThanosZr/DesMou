@@ -1,5 +1,6 @@
 """Loopback-only HTTP/JSON boundary; fixed bundled assets and no CORS."""
 import hmac
+from collections import OrderedDict
 import json
 import re
 import secrets
@@ -19,7 +20,8 @@ from desmou.api.planner import PlannerAPI
 from desmou.api.layout import LayoutAPI
 from desmou.api.settings import DraftStore, SettingsAPI
 from desmou.core.settings import forum_host
-from desmou.api.pdf_http import cancel_pdf, serve_pdf
+from desmou.api.pdf_external import ExternalPdfs
+from desmou.api.pdf_http import cancel_pdf, external_pdf, serve_external, serve_pdf, serve_text
 from desmou.api.pdf_requests import PDFRequests
 from desmou.api.pdf_raster_cache import RasterCache
 from desmou.api.pdf_compile_cache import CompiledPDF
@@ -30,10 +32,11 @@ from desmou.api.pdf_preview import renderer_missing
 from desmou.api.features import state as features_state
 from desmou.api import navigator_model_http
 from desmou.navigator_model import NavigatorModels
-from desmou.api.pdf_wasm_install import install_job
+from desmou.api.pdf_runtime import install_job
 from desmou.api import documents as documents_http
 from desmou.api import organize as organize_http
 from desmou.api import annotations as annotations_http
+from desmou.api import ink as ink_http
 from desmou.api import chat as chat_http
 from desmou.api import workflow as workflow_http
 from desmou.api import search as search_http
@@ -59,6 +62,7 @@ ASSETS = {'/': ('index.html', 'text/html; charset=utf-8'), '/app.js': ('app.js',
           '/coursemap.js': ('coursemap.js', 'text/javascript; charset=utf-8'), '/coursemap.css': ('coursemap.css', 'text/css; charset=utf-8'),
           '/organize.js': ('organize.js', 'text/javascript; charset=utf-8'), '/organize.css': ('organize.css', 'text/css; charset=utf-8'),
           '/annotations.js': ('annotations.js', 'text/javascript; charset=utf-8'),
+          '/pdftools.js': ('pdftools.js', 'text/javascript; charset=utf-8'),  # USER D231 (4)
           # USER D186: the chat with Discord-like channels (desmou.api.chat).
           '/chat.js': ('chat.js', 'text/javascript; charset=utf-8'), '/chat.css': ('chat.css', 'text/css; charset=utf-8'),
           # USER D216: "What DesMou does" (one registry for the view and the Navigator).
@@ -136,6 +140,7 @@ class Server(ThreadingHTTPServer):
         # T007 slice 5 (D127): private comments on PDF pages, also copied into the course folders.
         self.annotations_slot = threading.BoundedSemaphore(1)
         self.annotations = annotations_http.AnnotationsAPI(workspace_root)
+        self.ink = ink_http.InkAPI(workspace_root)  # USER D231 (4): drawings on PDF pages
         self.folders.annotations = self.annotations
         # T008/T009 (USER D135): the Mplas GitHub workflow (sign-in, submissions, reviews, key,
         # Forum post); GitHub is called from the backend only, after the person's action.
@@ -174,6 +179,8 @@ class Server(ThreadingHTTPServer):
         self.launch_replayed = False
         self.ready, self.stop = threading.Event(), threading.Event()
         # D179: the PDF viewer's "Install the PDF renderer" button (pinned, checked; on the person's click only).
+        self.pdf_texts, self.pdf_text_lock = OrderedDict(), threading.Lock()  # USER D231 (4): page texts by PDF hash
+        self.pdf_external = ExternalPdfs()  # USER D231 (3): Chromium's viewer, on a click, while the renderer is missing
         self.scheduler = Scheduler({'demo': demo, **public_handlers(workspace_root), 'pdf-renderer-install': install_job})
         self.assets = {p: ((ROOT / name).read_bytes(), mime) for p, (name, mime) in ASSETS.items()}
         super().__init__(('127.0.0.1', 0), Handler)
@@ -314,7 +321,7 @@ class Handler(BaseHTTPRequestHandler):
         values = self.headers.get_all(name, [])
         return values[0] if len(values) == 1 else None
 
-    def reply(self, status, data, mime='application/json; charset=utf-8', pdf_meta=None, cache='no-store'):
+    def reply(self, status, data, mime='application/json; charset=utf-8', pdf_meta=None, cache='no-store', headers=None):
         if not isinstance(data, bytes):
             data = json.dumps(data, ensure_ascii=False).encode('utf-8')
         self.send_response(status)
@@ -322,6 +329,8 @@ class Handler(BaseHTTPRequestHandler):
                      'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; img-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
                      'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer',
                      'X-Frame-Options': 'DENY', 'Cross-Origin-Resource-Policy': 'same-origin', 'Connection': 'close'}.items():
+            self.send_header(k, v)
+        for k, v in (headers or {}).items():
             self.send_header(k, v)
         if pdf_meta is not None:
             self.send_header('X-DesMou-Page', str(pdf_meta[0]))
@@ -348,7 +357,7 @@ class Handler(BaseHTTPRequestHandler):
             if post and self.path == '/api/session-claim': return self.local_peer()
             if post and self.path == '/api/window-claim': return self.local_peer() and s.native_windows.can_claim(token)
             self.window_context = s.native_windows.auth(token)
-            return self.window_context is not None and (self.path in (('/api/window-state','/api/window-return','/api/window-open','/api/pdf-preview','/api/pdf-cancel','/api/file-info','/api/file-bytes') if post else ('/api/catalogue','/api/window-self')))
+            return self.window_context is not None and (self.path in (('/api/window-state','/api/window-return','/api/window-open','/api/pdf-preview','/api/pdf-cancel','/api/pdf-external','/api/pdf-text','/api/file-info','/api/file-bytes') if post else ('/api/catalogue','/api/window-self')))
         return True
 
     def local_peer(self):
@@ -379,6 +388,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200, data, mime, cache=cache)
         if self.path.startswith('/vendor/katex/'):
             return documents_http.katex_asset(self)
+        if self.path.startswith('/pdf-external/'):  # USER D231 (3): a navigation, so a ticket, not the session
+            return serve_external(self, self.path[len('/pdf-external/'):])
         if not self.allowed(api=True):
             return self.deny()
         if self.path == '/api/windows': return self.reply(200, self.server.native_windows.list())
@@ -538,6 +549,8 @@ class Handler(BaseHTTPRequestHandler):
             return
         if organize_http.handle(self, 'POST'):
             return
+        if ink_http.handle(self, 'POST'):
+            return
         if annotations_http.handle(self, 'POST'):
             return
         if workflow_http.handle(self, 'POST'):
@@ -560,7 +573,7 @@ class Handler(BaseHTTPRequestHandler):
             raw = self.rfile.read(int(length))
             if len(raw) != int(length):
                 raise ValueError()
-            data = json.loads(raw, object_pairs_hook=pairs, parse_float=reject, parse_constant=reject) if private_request or self.path in ('/api/pdf-preview', '/api/pdf-cancel', *INBOX_POSTS) else json.loads(raw)
+            data = json.loads(raw, object_pairs_hook=pairs, parse_float=reject, parse_constant=reject) if private_request or self.path in ('/api/pdf-preview', '/api/pdf-cancel', '/api/pdf-external', '/api/pdf-text', *INBOX_POSTS) else json.loads(raw)
             if not isinstance(data, dict):
                 raise ValueError()
             s = self.server
@@ -588,6 +601,10 @@ class Handler(BaseHTTPRequestHandler):
                 return serve_pdf(self, data)
             if self.path == '/api/pdf-cancel':
                 return cancel_pdf(self, data)
+            if self.path == '/api/pdf-external':
+                return external_pdf(self, data)
+            if self.path == '/api/pdf-text':
+                return serve_text(self, data)
             if self.path == '/api/layout':
                 if not s.layout_slot.acquire(timeout=2):
                     return self.deny(429)
@@ -649,10 +666,12 @@ class Handler(BaseHTTPRequestHandler):
                 key = s.scheduler.submit('public-sync', 'public-catalogue', data['revision'], {}, priority=2, timeout=60)
                 return self.reply(202, {'id': key})
             if self.path == '/api/pdf-renderer/install':
-                # D179: only where the pinned asset is what is missing (Windows/macOS).
-                if data or renderer_missing() not in ('asset', 'runtime_asset'):
+                # D179, USER D230: the pinned asset (Windows/macOS) and the renderer's pinned
+                # packages (every platform); never in a package, never libseccomp.
+                missing = renderer_missing()
+                if data or missing not in ('asset', 'runtime_asset', 'runtime'):
                     return self.deny(409 if not data else 400)
-                key = s.scheduler.submit('pdf-renderer-install', 'pdf-renderer', 0, {}, priority=2, timeout=60)
+                key = s.scheduler.submit('pdf-renderer-install', 'pdf-renderer', 0, {'missing': missing}, priority=2, timeout=60)
                 return self.reply(202, {'id': key})
             if self.path == '/api/public-download':
                 if set(data) != {'snapshot', 'path'} or not isinstance(data['snapshot'], str) or not re.fullmatch('[0-9a-f]{64}', data['snapshot']):

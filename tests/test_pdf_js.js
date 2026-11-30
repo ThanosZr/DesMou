@@ -50,13 +50,32 @@ const flush=()=>new Promise(resolve=>setImmediate(resolve));
     requests.at(-1).resolve(response(1));for(let i=0;i<4;i++)await flush();
     assert.equal(pd.dataset.pdfReady,undefined);assert.equal(tries,2);assert.match(statusOf(pd),/^Preview unavailable/);
     // USER D173 (D176): a renderer that is not installed is named, with what to run; other 503s stay generic.
-    for(const [missing,expected] of [['runtime_asset',/pip install "\.\[pdf\]", then press “Install the PDF renderer”/],['asset',/^The PDF renderer \(pdfium\.wasm\) is not installed/],['seccomp',/libseccomp/],['package',/^This packaged DesMou has no PDF renderer yet: .*run DesMou from its source folder/],['bogus',/^Preview unavailable/],[null,/^Preview unavailable/]]){
+    // USER D230: the button installs the packages too (pip with pinned hashes); the manual command names requirements-pdf.txt.
+    for(const [missing,expected] of [['runtime_asset',/^The PDF renderer is not installed on this computer\. Press “Install the PDF renderer”.*pip install -r requirements-pdf\.txt and python -m tools\.install_pdf_wasm/],['runtime',/^The PDF renderer’s package is not installed for the Python that runs DesMou\. Press “Install the PDF renderer”.*requirements-pdf\.txt/],['asset',/^The PDF renderer \(pdfium\.wasm\) is not installed/],['seccomp',/libseccomp/],['package',/^This packaged DesMou has no PDF renderer yet: .*run DesMou from its source folder/],['bogus',/^Preview unavailable/],[null,/^Preview unavailable/]]){
         const e=view('e-'+missing),pe=new Element('div');context.pdfPanel(pe,e);
         requests.at(-1).resolve({ok:false,status:503,headers:{get:()=>null},json:async()=>missing===null?{error:'request rejected'}:{error:'request rejected',renderer:missing}});for(let i=0;i<4;i++)await flush();
-        assert.match(statusOf(pe),expected,String(missing));assert.equal(pe.dataset.pdfError,['runtime_asset','asset','seccomp','package'].includes(missing)?'renderer:'+missing:'status:503');
-        const installButton=pe.children.find(x=>x.className==='pdf-controls').children.find(x=>x.dataset.pdf==='install');
-        assert.equal(installButton.hidden,!['runtime_asset','asset'].includes(missing),'install button only where the asset is missing: '+missing);
-        if(missing==='asset'){const jobs=[];context.runJob=async(p,b)=>{jobs.push([p,b]);};await installButton.onclick();assert.equal(JSON.stringify(jobs),JSON.stringify([['/api/pdf-renderer/install',{}]]));assert.equal(installButton.hidden,true,'a new preview request hides it');context.runJob=async()=>{};}
+        assert.match(statusOf(pe),expected,String(missing));const named=['runtime_asset','runtime','asset','seccomp','package'].includes(missing);assert.equal(pe.dataset.pdfError,named?'renderer:'+missing:'status:503');
+        const controlsOf=pe.children.find(x=>x.className==='pdf-controls').children,installButton=controlsOf.find(x=>x.dataset.pdf==='install'),externalButton=controlsOf.find(x=>x.dataset.pdf==='external');
+        assert.equal(installButton.hidden,!['runtime_asset','runtime','asset'].includes(missing),'install button where the packages or the asset are missing: '+missing);
+        // USER D231 (3): Chromium's viewer is offered only while DesMou's renderer is missing (a package included).
+        assert.equal(externalButton.hidden,!named,'Chromium viewer only when the renderer is missing: '+missing);
+        if(missing==='asset'){const jobs=[];context.runJob=async(p,b)=>{jobs.push([p,b]);return {state:'succeeded',result:{sha256:'a'.repeat(64)}};};await installButton.onclick();assert.equal(JSON.stringify(jobs),JSON.stringify([['/api/pdf-renderer/install',{}]]));assert.equal(installButton.hidden,true,'a new preview request hides it');context.runJob=async()=>{};}
+        if(missing==='runtime'){
+            // A pip failure is a result category: the page says what to do and does not retry by itself.
+            for(const [result,state,text] of [[{error:'network'},'succeeded',/^The download failed/],[{error:'pip'},'succeeded',/no pip/],[{error:'weird'},'succeeded',/^The installation did not finish/],[null,'timed_out',/^The installation did not finish/]]){
+                const before=requests.length;context.runJob=async()=>({state,result});await installButton.onclick();
+                assert.match(statusOf(pe),text,JSON.stringify(result)+state);assert.equal(requests.length,before,'no preview request after a failed install');assert.match(pe.dataset.pdfError,/^install:/);}
+            context.runJob=async()=>{};
+            // The Chromium window: opened during the click, cut from its opener, sent to the ticket only.
+            const opened=[];context.window={open:(url,name,features)=>{const w={opener:'x',closed:false,location:{replace:u=>w.url=u},close:()=>{w.closed=true;}};opened.push([url,name,features,w]);return w;}};
+            const ticket='/pdf-external/'+'A'.repeat(43);let asked=null;context.api=async(p,b)=>{asked=[p,b];return {url:ticket};};
+            await externalButton.onclick();
+            assert.equal(opened.length,1);assert.equal(opened[0][0],'about:blank');assert.match(opened[0][2],/popup/);assert.equal(opened[0][3].opener,null);assert.equal(opened[0][3].url,ticket);
+            assert.equal(asked[0],'/api/pdf-external');assert.equal(JSON.stringify(asked[1]),JSON.stringify({ref:e.ref}));
+            context.api=async()=>({url:'https://evil.example/x.pdf'});await externalButton.onclick();
+            assert.equal(opened[1][3].closed,true,'a URL that is not a ticket closes the window');assert.equal(opened[1][3].url,undefined);assert.match(statusOf(pe),/could not be handed/);
+            context.window={open:()=>null};await externalButton.onclick();assert.match(statusOf(pe),/not opened/);
+            delete context.window;delete context.api;}
         pe.cleanup();
     }
     context.lang='el';{const e=view('e-el'),pe=new Element('div');context.pdfPanel(pe,e);

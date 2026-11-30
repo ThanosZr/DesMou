@@ -65,7 +65,7 @@ function check(page) {
 check('index.html');
 check('viewhost.html');
 // The order that index.html uses must still include every application script.
-assert.deepEqual(scriptsOf('index.html'), ['/planner.js', '/docking.js', '/pdf-viewer.js', '/file-viewer.js', '/windows.js', '/sky.js', '/discovery.js', '/settings.js', '/forum.js', '/coursemap.js', '/organize.js', '/annotations.js', '/workflow.js', '/navigator.js', '/inbox.js', '/markdown.js', '/docs.js', '/doctools.js', '/findbar.js', '/mdtex.js', '/srcsync.js', '/chat.js', '/features.js', '/navmodel.js', '/app.js']); // features.js: USER D216; navmodel.js: D222
+assert.deepEqual(scriptsOf('index.html'), ['/planner.js', '/docking.js', '/pdf-viewer.js', '/file-viewer.js', '/windows.js', '/sky.js', '/discovery.js', '/settings.js', '/forum.js', '/coursemap.js', '/organize.js', '/annotations.js', '/pdftools.js', '/workflow.js', '/navigator.js', '/inbox.js', '/markdown.js', '/docs.js', '/doctools.js', '/findbar.js', '/mdtex.js', '/srcsync.js', '/chat.js', '/features.js', '/navmodel.js', '/app.js']); // features.js: USER D216; navmodel.js: D222; pdftools.js: D231
 assert.deepEqual(scriptsOf('viewhost.html'), ['/viewhost.js']);
 // The removed child-realm protocol must not come back in any served script.
 for (const file of fs.readdirSync(WEB).filter((f) => f.endsWith('.js')))

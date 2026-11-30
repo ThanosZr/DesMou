@@ -1,1 +1,11 @@
-# DESMOU-T001: Python standard library only.
+# DesMou itself needs only the Python standard library (3.11 or newer): python run.py
+#
+# The PDF renderer is optional and pinned (USER D230): pypdfium2 and Pillow on Linux, wasmtime
+# on Windows and macOS, each wheel checked by its SHA-256 (requirements-pdf.txt). The PDF
+# viewer's "Install the PDF renderer" button installs it from inside DesMou; by hand, in
+# DesMou's folder, with the Python that runs DesMou:
+#     python -m pip install -r requirements.txt
+# Windows and macOS also need the pinned pdfium.wasm (the same button, or
+# python -m tools.install_pdf_wasm).
+# The Navigator's optional local models: python -m pip install ".[navigator]"
+-r requirements-pdf.txt

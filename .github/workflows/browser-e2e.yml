@@ -68,6 +68,10 @@ jobs:
         run: python -m tools.coursemap_e2e
       - name: T007 slice 5 comments on PDF pages (D127), real local renderer, offline
         run: python -m tools.annotations_e2e
+      # USER D230, D231: find, select and copy, drawings and a solution beside in the PDF view; the
+      # renderer missing (simulated): its install button (pip replaced) and Chromium's viewer.
+      - name: PDF tools and the renderer install button (headless)
+        run: python -m tools.pdftools_e2e
       - name: T007 slice 6 search with the person's names and places of exam files and their PDF comments (D131), offline
         run: python -m tools.search_organized_e2e
       - name: T008/T009 GitHub workflow view against a FAKE GitHub (mock, D135), offline
