@@ -80,7 +80,10 @@ def main(argv=None):
     for model, pin in pins.items():
         spec = dict(ocr_model.MODELS[model], revision=pin['revision'], files={k: tuple(v) for k, v in pin['files'].items()})
         table = {model: spec}
+        committed = ocr_model.MODELS[model]
         out = {'revision': pin['revision'], 'license': pin.get('license'), 'complete': ocr_model.complete(spec),
+               # the pins recorded in MODELS are those of the Hub now (the files DesMou would install)
+               'pins_match': committed['revision'] == pin['revision'] and all(tuple(pin['files'].get(k, ())) == tuple(v) for k, v in committed['files'].items()),
                'download_mb': round(store.download_bytes(spec) / 1e6, 1)}
         started = time.perf_counter()
         store.install(model, args.root, table=table)
@@ -95,9 +98,11 @@ def main(argv=None):
             started = time.perf_counter()
             got = engine.recognize(pixels, engine.size, engine.size)
             times.append((time.perf_counter() - started) * 1000)
-            rows.append({'id': item['id'], 'expected': item['latex'], 'got': got['latex'], 'tokens': got['tokens'],
-                         'exact': squeeze(got['latex']) == squeeze(item['latex']), 'cer': cer(item['latex'], got['latex'])})
-        out.update({'formulas': rows, 'exact': sum(r['exact'] for r in rows), 'of': len(rows),
+            rows.append({'id': item['id'], 'expected': item['latex'], 'got': got['latex'], 'raw': got.get('raw'), 'tokens': got['tokens'],
+                         'exact': squeeze(got['latex']) == squeeze(item['latex']), 'cer': cer(item['latex'], got['latex']),
+                         # the same LaTeX up to spacing and the braces of one character (ocr_model.tidy on both sides)
+                         'equivalent': squeeze(ocr_model.tidy(got['latex'])) == squeeze(ocr_model.tidy(item['latex']))})
+        out.update({'formulas': rows, 'exact': sum(r['exact'] for r in rows), 'equivalent': sum(r['equivalent'] for r in rows), 'of': len(rows),
                     'cer_mean': round(statistics.mean(r['cer'] for r in rows), 3),
                     'ms_p50': round(statistics.median(times), 1), 'ms_max': round(max(times), 1), 'peak_rss_mb': rss_mb()})
         report[model] = out

@@ -26,11 +26,18 @@ from desmou import navigator_model as store
 from desmou.library import default_root
 
 MODELS = {
-    'p2t-mfr': {'repo': 'breezedeus/pix2text-mfr', 'revision': '', 'params': 'TrOCR',
+    'p2t-mfr': {'repo': 'breezedeus/pix2text-mfr', 'revision': 'bea257edb2653f2ae413b084f2ac0e8299d08df0', 'params': 'TrOCR',
                 'licence': 'MIT (breezedeus/pix2text-mfr; TrOCR architecture by Microsoft)',
                 'title': {'en': 'Pix2Text-MFR (formulas)', 'el': 'Pix2Text-MFR (τύποι)'},
                 # Filled from tools/ocr_model_pin.py: (path in the repository, size, SHA-256).
-                'files': {}},
+                # From tools/ocr_model_pin.py, ocr-model workflow run 46414829561 (the Hub's own metadata;
+                # the card declares MIT): (path in the repository, size, SHA-256).
+                'files': {'encoder_model.onnx': ('encoder_model.onnx', 87496990, 'bd8d5c322792e9ec45793af5569e9748f82a3d728a9e00213dbfc56c1486f37d'),
+                          'decoder_model.onnx': ('decoder_model.onnx', 30114937, 'fd0f92d7a012f3dae41e1ac79421aea0ea888b5a66cb3f9a004e424f82f3daed'),
+                          'config.json': ('config.json', 4556, '9f3812441d397c871b9b2a74e8d956b939aec5f4f45745bba9214e968d56449d'),
+                          'generation_config.json': ('generation_config.json', 210, 'cbea88288d5576a9655ad04e2456768544be22273a1c5ca160e0d16384639b4f'),
+                          'preprocessor_config.json': ('preprocessor_config.json', 450, '36a945a7cc645688b9ef64dabae16979cf5f7c1c448569cc306694edc0598b9b'),
+                          'tokenizer.json': ('tokenizer.json', 39161, '3e2ab757277d22639bec28c9d7972e352d3d1dba223051fa674002dc5ab64df3')}},
 }
 NEEDED = ('encoder_model.onnx', 'decoder_model.onnx', 'config.json')
 TOKENIZER = (('tokenizer.json',), ('vocab.json', 'merges.txt'))
@@ -58,6 +65,28 @@ def complete(spec):
         return True
     names = set(spec['files'])
     return store.pinned(spec) and set(NEEDED) <= names and any(set(t) <= names for t in TOKENIZER)
+
+
+OPERATORS = ('lim', 'sin', 'cos', 'tan', 'cot', 'sec', 'csc', 'log', 'ln', 'exp', 'max', 'min', 'sup', 'inf', 'det', 'arg',
+             'sinh', 'cosh', 'tanh', 'arcsin', 'arccos', 'arctan', 'deg', 'dim', 'gcd', 'ker', 'Pr')
+
+
+def tidy(raw):
+    """The model writes one token per word ("x ^ { 2 }"); the same LaTeX, as a person writes it:
+    no space except after a command before a letter ("\\sin x"), a single character not braced
+    after ^ or _, and the operators it spells out (\\operatorname*{l i m}) as their commands.
+    Only spacing, braces and spelling change: what it renders does not."""
+    import re
+    tokens = str(raw).split()
+    out = ''
+    for token in tokens:
+        if out and re.search(r'\\[A-Za-z]+$', out) and re.match(r'[A-Za-z0-9]', token):
+            out += ' '
+        out += token
+    for name in OPERATORS:
+        out = re.sub(r'\\operatorname\*?\{' + name + r'\}', lambda m: '\\' + name, out)
+    out = re.sub(r'([\^_])\{([A-Za-z0-9])\}', r'\1\2', out)
+    return re.sub(r'\\(' + '|'.join(OPERATORS) + r')([A-Za-z])', r'\\\1 \2', out)
 
 
 def runtime_missing():
@@ -153,7 +182,8 @@ class OnnxEngine:
                 break
             ids.append(token)
         body = [t for t in ids[1:] if t not in (cfg['eos'], cfg['pad'], cfg['start'], 0)]
-        return {'latex': self.tokenizer.decode(body).strip(), 'tokens': len(body)}
+        raw = self.tokenizer.decode(body).strip()
+        return {'latex': tidy(raw), 'raw': raw, 'tokens': len(body)}
 
 
 class OcrModels:

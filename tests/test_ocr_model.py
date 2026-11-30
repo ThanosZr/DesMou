@@ -49,6 +49,7 @@ class Server:
 class RoutesTests(unittest.TestCase):
     def test_not_pinned_yet_cannot_be_installed(self):
         server = Server(self)
+        self.enterContext(patch.dict(ocr_model.MODELS, {'p2t-mfr': dict(ocr_model.MODELS['p2t-mfr'], revision='', files={})}))
         status, state = server.req('/api/ocr-model')
         self.assertEqual(status, 200)
         self.assertEqual(state['model'], 'p2t-mfr')
@@ -111,7 +112,6 @@ class RoutesTests(unittest.TestCase):
         bpe['files'].update({'vocab.json': ('vocab.json', 1, 'c' * 64), 'merges.txt': ('merges.txt', 1, 'd' * 64)})
         self.assertTrue(ocr_model.complete(bpe))
         self.assertFalse(ocr_model.complete(dict(PINNED, revision='')))
-        self.assertFalse(ocr_model.complete(ocr_model.MODELS['p2t-mfr']) and not ocr_model.MODELS['p2t-mfr']['revision'])
 
     def test_config_reading(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -123,6 +123,21 @@ class RoutesTests(unittest.TestCase):
             (folder / 'preprocessor_config.json').write_text(json.dumps({'size': {'height': 256, 'width': 256}, 'image_mean': [0.4, 0.4, 0.4]}))
             cfg = ocr_model._config(folder)
             self.assertEqual((cfg['start'], cfg['size'], cfg['max'], cfg['mean']), (0, 256, ocr_model.MAX_TOKENS, [0.4, 0.4, 0.4]))
+
+
+class TidyTests(unittest.TestCase):
+    def test_spacing_braces_and_operators_only(self):
+        for raw, tidy in (('x ^ { 2 } + y ^ { 2 } = z ^ { 2 }', 'x^2+y^2=z^2'), ('\\frac { a + b } { c }', '\\frac{a+b}{c}'),
+                          ('\\operatorname* { l i m } _ { x \\to 0 } \\frac { \\operatorname { s i n } x } { x }', '\\lim_{x\\to 0}\\frac{\\sin x}{x}'),
+                          ('Z = R + j \\omega L', 'Z=R+j\\omega L'), ('\\cdot 2', '\\cdot 2'), ('x ^ { \\prime }', 'x^{\\prime}'),
+                          ('\\operatorname { a r g m a x } x', '\\operatorname{argmax}x')):
+            self.assertEqual(ocr_model.tidy(raw), tidy)
+
+    def test_the_model_is_pinned_and_complete(self):
+        spec = ocr_model.MODELS['p2t-mfr']
+        self.assertRegex(spec['revision'], '^[0-9a-f]{40}$')
+        self.assertTrue(ocr_model.complete(spec))
+        self.assertEqual(round(sum(size for _, size, _ in spec['files'].values()) / 1e6, 1), 117.7)
 
 
 class RuntimeTests(unittest.TestCase):
