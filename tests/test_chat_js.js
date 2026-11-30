@@ -72,6 +72,14 @@ const layout = run(`chatLayout(${JSON.stringify(state)}, ${JSON.stringify(course
 eq(layout.map((c) => [c.id, c.channels.map((x) => x.id)]), [['cat:general', ['ch:general']], ['u1', ['x1']], ['sem:1', ['course:2', 'course:1']], ['sem:0', ['course:3']]], 'layout');
 eq(layout[2].channels[0].topic, 'Θέμα', 'a course channel keeps its topic');
 eq(run(`chatLayout(null, [], new Set())`), [], 'no state');
+// D211: tools only on one's own channels and categories; the per-pseudonym limits.
+const mineState = { ...state, categories: [state.categories[0], { ...state.categories[1], mine: true }] };
+eq(run(`chatLayout(${JSON.stringify(mineState)}, [], new Set()).map((c) => c.mine)`), [false, true], 'a category keeps `mine`');
+eq(run(`[chatMine({mine: true}), chatMine({mine: false}), chatMine({}), chatMine(null), chatMine({mine: 'yes'})]`), [true, false, false, false, false], 'mine');
+const lim = { limits: { channels_per_author: 10, categories_per_author: 3 } };
+eq(run(`[chatRoom(${JSON.stringify({ ...lim, owned: { channels: 9, categories: 3 } })}, 'channel'), chatRoom(${JSON.stringify({ ...lim, owned: { channels: 9, categories: 3 } })}, 'category'),
+  chatRoom(${JSON.stringify({ ...lim, owned: { channels: 10, categories: 0 } })}, 'channel'), chatRoom(null, 'channel')]`), [true, false, false, true], 'room left');
+eq(run(`cw('limitChannels', {n: 10})`), 'Ένα ψευδώνυμο έχει έως 10 κανάλια. Διάγραψε ένα δικό σου για να φτιάξεις άλλο.', 'limit (el)');
 // Names of channels and categories in both languages.
 eq(run(`[chatChannelName({key: 'general'}), chatChannelName({name: 'λογική', key: null}), chatChannelName({id: 'course:9', course: {title: 'Σήματα και Συστήματα'}})]`),
   ['γενικά', 'λογική', 'σήματα-και-συστήματα'], 'channel names (el)');

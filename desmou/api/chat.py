@@ -108,9 +108,12 @@ class ChatAPI:
             self._chat = None
 
     def chat(self):
-        """The folded state, built on first use (lazy: nothing at startup)."""
+        """The folded state, built on first use (lazy: nothing at startup). The person's v1 id
+        from before signing folds as the person's key (D211 (4): their old channels stay theirs)."""
         if self._chat is None:
-            db, chat, skipped, events = self._open(), model.Chat(), 0, []
+            prefs = self.prefs()
+            aliases = {prefs['legacy']: prefs['author']} if prefs.get('legacy') else {}
+            db, chat, skipped, events = self._open(), model.Chat(aliases), 0, []
             try:
                 rows = db.execute('SELECT seq, id, raw FROM events ORDER BY seq').fetchall()
             finally:
@@ -126,7 +129,7 @@ class ChatAPI:
                     chat.apply(eid, event, seq)
                 except model.Inapplicable:
                     skipped += 1
-            chat.hidden = set(self._prefs['blocked']) if self._prefs else set()
+            chat.hidden = set(prefs['blocked'])
             self._chat, self.skipped = chat, skipped
             self._shared = None
             self._authors = {eid: event['author'] for _, _, eid, event in events if event['v'] == model.SIGNED}
@@ -381,13 +384,15 @@ class ChatAPI:
             shown = self._profile(author)
             return {'me': {'author': author, 'name': shown['name'], 'color': shown['color'], 'tag': model.default_profile(author)['tag'],
                            'logged': mine is not None, 'fingerprint': ' '.join(author[i:i + 4] for i in range(0, 16, 4))},
-                    **chat.structure(),
+                    **chat.structure(author),
+                    'owned': chat.owned(author),
                     'stats': chat.stats(author, prefs['read']),
                     'profiles': {a: {**p, 'tag': model.default_profile(a)['tag']} for a, p in chat.profiles.items()},
                     'prefs': {k: prefs[k] for k in PREF_KEYS},
                     'seq': chat.seq, 'events': chat.count, 'skipped': self.skipped,
                     'reactions': list(model.REACTIONS), 'colors': list(model.COLORS),
-                    'limits': {k: model.MAX[k] for k in ('channel_name', 'category_name', 'topic', 'text', 'profile_name', 'categories', 'channels')},
+                    'limits': {k: model.MAX[k] for k in ('channel_name', 'category_name', 'topic', 'text', 'profile_name', 'categories', 'channels',
+                                                         'channels_per_author', 'categories_per_author')},
                     'transport': self.lan.status() if self.lan is not None else {'mode': 'lan', 'on': False},
                     'relay': ({**self.relay.status(), 'available': True} if self.relay is not None
                               else self._relay_off())}

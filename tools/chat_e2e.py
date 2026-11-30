@@ -6,7 +6,9 @@ outside DesMou's own origin.
 Checks: the chat opens with its general category and rooms and nothing to set up; the local note;
 categories and channels created from the server menu and a category's "+" (the typed name becomes
 a Discord-style name), renamed, described, moved with Alt+↑/↓ and by drag and drop, deleted; the
-general room cannot be deleted; messages with Markdown, grouping, a reply, a reaction, an edit with
+general rooms and the general category have no tools (D211), and somebody else's channel (written
+into the log as a transport would) has none either, names its creator, and goes away with Block;
+messages with Markdown, grouping, a reply, a reaction, an edit with
 ↑ and a deletion; the pseudonym and its colour; courses followed from "Browse channels" and from a
 course page, under their semester; collapsed categories, channels and messages after a reload and
 after a restart of the server on the same folder; the Navigator; the ΣΗΜΜΥ Discord beside the chat
@@ -111,36 +113,48 @@ def run(browser, root, out):
             expect(second.locator('.chat-confirm')).to_contain_text('Delete this message?')
             second.locator('.chat-confirm .chat-danger').click()
             expect(chat.locator('.chat-msg')).to_have_count(2)
-            # Move with the keyboard: Alt+↑ takes the channel to the end of the category above.
+            # Move with the keyboard (one's own channel): Alt+↑ takes it to the end of the category above.
             chat.locator('[data-ch] .chat-ch', has_text='digital-circuits-2025').focus()
             page.keyboard.press('Alt+ArrowUp')
             expect(chat.locator('.chat-cat').first.locator('.chat-ch-name')).to_have_text(['general', 'questions', 'off-topic', 'digital-circuits-2025'])
             expect(chat.locator('.chat-ch', has_text='digital-circuits-2025')).to_be_focused()
             page.keyboard.press('Alt+ArrowUp')
             expect(chat.locator('.chat-cat').first.locator('.chat-ch-name')).to_have_text(['general', 'questions', 'digital-circuits-2025', 'off-topic'])
-            # Drag and drop: "off-topic" onto the Labs category (the browser's own drag events).
-            chat.locator('[data-ch="ch:offtopic"]').drag_to(labs.locator('.chat-cat-head'))
-            expect(labs.locator('.chat-ch-name')).to_have_text(['off-topic'])
-            # Rename and delete from the channel's settings; the general room stays.
-            chat.locator('[data-ch="ch:offtopic"]').hover()
-            chat.locator('[data-ch="ch:offtopic"] .chat-gear').click()
+            # Drag and drop (the browser's own drag events): one's own channel back onto Labs.
+            chat.locator('.chat-ch-row', has_text='digital-circuits-2025').drag_to(labs.locator('.chat-cat-head'))
+            expect(labs.locator('.chat-ch-name')).to_have_text(['digital-circuits-2025'])
+            chat.locator('.chat-ch', has_text='digital-circuits-2025').focus()
+            page.keyboard.press('Alt+ArrowUp')
+            expect(chat.locator('.chat-cat').first.locator('.chat-ch-name')).to_have_text(['general', 'questions', 'off-topic', 'digital-circuits-2025'])
+            # D211: the general rooms and the general category belong to nobody: no gear, no drag, a plain topic.
+            for ch in ('ch:general', 'ch:questions', 'ch:offtopic'):
+                expect(chat.locator('[data-ch="%s"] .chat-gear' % ch)).to_have_count(0)
+                expect(chat.locator('[data-ch="%s"]' % ch)).not_to_have_attribute('draggable', 'true')
+            expect(chat.locator('.chat-cat').first.locator('[data-chat-cat-edit]')).to_have_count(0)
+            expect(labs.locator('[data-chat-cat-edit]')).to_have_count(1)
+            chat.locator('[data-ch="ch:general"] .chat-ch').click()
+            expect(chat.locator('p.chat-topic.static')).to_have_text('Everything: introductions, ideas, whatever is on your mind.')
+            # Rename and delete one's own channel from its settings.
+            labs.locator('[data-chat-add]').click()
+            dialog = page.locator('dialog.chat-dialog[open]')
+            dialog.locator('[data-chat-field="name"]').fill('Scratch')
+            dialog.locator('.chat-primary').click()
+            expect(labs.locator('.chat-ch-name')).to_have_text(['scratch'])
+            expect(chat.locator('button.chat-topic')).to_have_count(1)  # one's own channel: its topic opens the settings
+            row = labs.locator('.chat-ch-row', has_text='scratch')
+            row.hover()
+            row.locator('.chat-gear').click()
             dialog = page.locator('dialog.chat-dialog[open]')
             dialog.locator('[data-chat-field="name"]').fill('Random Stuff')
             dialog.locator('.chat-primary').click()
             expect(labs.locator('.chat-ch-name')).to_have_text(['random-stuff'])
-            chat.locator('[data-ch="ch:offtopic"]').hover()
-            chat.locator('[data-ch="ch:offtopic"] .chat-gear').click()
+            row = labs.locator('.chat-ch-row', has_text='random-stuff')
+            row.hover()
+            row.locator('.chat-gear').click()
             dialog = page.locator('dialog.chat-dialog[open]')
             dialog.locator('[data-chat-delete]').click()
             dialog.locator('.chat-danger').click()
             expect(labs.locator('.chat-ch-name')).to_have_count(0)
-            chat.locator('[data-ch="ch:general"]').hover()
-            chat.locator('[data-ch="ch:general"] .chat-gear').click()
-            dialog = page.locator('dialog.chat-dialog[open]')
-            expect(dialog.locator('[data-chat-delete]')).to_have_count(0)
-            expect(dialog).to_contain_text('The general channel stays (D185).')
-            page.keyboard.press('Escape')
-            expect(dialog).to_have_count(0)
             # The pseudonym and its colour.
             chat.locator('[data-chat-profile]').click()
             dialog = page.locator('dialog.chat-dialog[open]')
@@ -150,6 +164,27 @@ def run(browser, root, out):
             expect(chat.locator('.chat-me-name')).to_have_text('Lab Rat')
             chat.locator('[data-ch] .chat-ch', has_text='digital-circuits-2025').click()
             expect(chat.locator('.chat-msg.head .chat-author').first).to_have_text('Lab Rat')
+            # D211: somebody else's channel (written into the log as a transport would bring it): no
+            # tools here, its creator named on its topic; Block hides it.
+            other = 'b' * 32
+            with server.chat.lock:
+                server.chat._append('profile.set', {'name': 'Nyquist', 'color': '#1f9d74'}, other)
+                theirs, _ = server.chat._append('channel.create', {'cat': 'cat:general', 'name': 'their-room', 'topic': 'Theirs'}, other)
+                server.chat._append('msg.post', {'ch': theirs, 'text': 'Hello from Nyquist', 'reply': None}, other)
+            page.evaluate('() => chatLoad()')
+            row = chat.locator('[data-ch="%s"]' % theirs)
+            expect(row.locator('.chat-ch-name')).to_have_text('their-room')
+            expect(row.locator('.chat-gear')).to_have_count(0)
+            expect(row).not_to_have_attribute('draggable', 'true')
+            row.locator('.chat-ch').click()
+            expect(chat.locator('p.chat-topic.static')).to_have_attribute('title', 'Made by Nyquist; only they change this channel.')
+            msg = chat.locator('.chat-msg').first
+            expect(msg.locator('.chat-body')).to_have_text('Hello from Nyquist')
+            msg.hover()
+            msg.locator('.chat-tool-block').click()
+            page.locator('[data-chat-block-yes]').click()
+            expect(chat.locator('[data-ch="%s"]' % theirs)).to_have_count(0)
+            expect(chat.locator('.chat-title-name')).to_have_text('general')
             # Courses: followed from "Browse channels", shown under their semester; a course page's button.
             ids = page.evaluate('''() => Object.fromEntries(['Γραμμική Άλγεβρα', 'Σήματα και Συστήματα'].map(t => [t, data.courses.find(c => c.title === t).id]))''')
             chat.locator('[data-chat-browse]').click()
@@ -195,7 +230,8 @@ def run(browser, root, out):
             expect(answer).to_have_attribute('data-intent', 'open_view')
             answer.locator('button.navigator-primary').click()
             expect(page.locator('.chat-root')).to_be_visible()
-            out['session_1'] = {'messages': 4, 'categories_created': 1, 'channels_created': 1, 'moves': 3, 'courses_followed': 2, 'discord': 'invite via backend opener'}
+            out['session_1'] = {'messages': 4, 'categories_created': 1, 'channels_created': 2, 'moves': 4, 'courses_followed': 2, 'others_channel': 'no tools, blocked',
+                                'discord': 'invite via backend opener'}
             require(not errors, 'browser errors %r' % errors[:3])
             require(not foreign, 'non-local requests %r' % foreign[:3])
         finally:

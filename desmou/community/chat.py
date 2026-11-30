@@ -19,7 +19,13 @@ hold between copies.
 
 Some things exist without any event ("genesis"): the general category with three channels
 (D185: a general chat) and one channel per course of the catalogue (``course:<code>``, D186:
-"να υπάρχουν"). The client names them in the person's language until someone renames them.
+"να υπάρχουν"). The client names and describes them in the person's language.
+
+Moderation (D211): a category or a channel belongs to the author of its create event (``by``);
+only that author renames, describes, moves or deletes it. Genesis and course channels belong to
+nobody, so nobody changes them. One author has at most ``channels_per_author`` live channels and
+``categories_per_author`` live categories. These rules are part of the fold, so every copy applies
+them to the same events; what they refuse is Inapplicable, skipped, and stays in the log.
 """
 import hashlib
 import json
@@ -38,7 +44,8 @@ FIXED_CHANNELS = ('ch:general',)  # D185: there is always a general chat
 REACTIONS = ('👍', '❤️', '😂', '🎉', '🤔', '✅', '👀', '🙏')
 COLORS = ('#2888c7', '#1f9d74', '#c2410c', '#9333ea', '#d97706', '#db2777', '#0f766e', '#4f46e5', '#65a30d', '#be123c')
 MAX = {'channel_name': 50, 'category_name': 40, 'topic': 300, 'text': 4000, 'profile_name': 32,
-       'categories': 50, 'channels': 200, 'events': 100000, 'event_bytes': 16384}
+       'categories': 50, 'channels': 200, 'events': 100000, 'event_bytes': 16384,
+       'channels_per_author': 10, 'categories_per_author': 3}  # D211: one pseudonym cannot fill the totals
 KINDS = {
     'category.create': {'name'},
     'category.rename': {'cat', 'name'},
@@ -214,9 +221,14 @@ def order_key(event_id, event):
 
 class Chat:
     """The folded state. `apply` raises Inapplicable for an event that does not apply (the log
-    keeps only events that applied when they were written; a replica's fold skips them)."""
+    keeps only events that applied when they were written; a replica's fold skips them).
 
-    def __init__(self):
+    `aliases` ({id: key}, D211 (4)): the person's v1 id from before signing counts as the
+    person's key, so their local channels from then stay theirs. v1 events never leave the
+    computer, so this changes nothing for other copies."""
+
+    def __init__(self, aliases=None):
+        self.aliases = dict(aliases or {})
         self.categories = {GENERAL: {'id': GENERAL, 'name': None, 'key': 'general', 'kind': 'general', 'by': None, 'at': 0}}
         self.category_order = []  # user categories, in order (general is always first)
         self.channels = {}
@@ -233,6 +245,21 @@ class Chat:
         self.hidden = set()  # authors the person blocked: their messages are not shown (D202)
 
     # ------------------------------------------------------------------ helpers
+    def _who(self, author):
+        return self.aliases.get(author, author)
+
+    def _owns(self, obj, author):
+        """D211 (1)-(2): `author` made `obj` (genesis and course objects belong to nobody)."""
+        return obj['by'] is not None and self._who(obj['by']) == self._who(author)
+
+    def _made_by(self, author, items):
+        who = self._who(author)
+        return sum(1 for c in items if c['by'] is not None and self._who(c['by']) == who)
+
+    def _shown(self, obj):
+        """Not made by a pseudonym the person blocked (D211 (7), a view-only rule)."""
+        return obj['by'] is None or obj['by'] not in self.hidden
+
     def _channel(self, ch, create_course=False):
         """The live channel `ch`; a course channel exists as soon as something refers to it."""
         if ch in self.channels:
@@ -274,25 +301,30 @@ class Chat:
     def _category_create(self, eid, b, author, e, seq):
         if len(self._live_categories()) >= MAX['categories'] or eid in self.categories:
             raise Inapplicable('too many categories')
+        if self._made_by(author, (self.categories[c] for c in self._live_categories())) >= MAX['categories_per_author']:
+            raise Inapplicable('too many categories of this pseudonym')
         self.categories[eid] = {'id': eid, 'name': b['name'], 'key': None, 'kind': 'user', 'by': author, 'at': e['at']}
         self.category_order.append(eid)
         self.channel_order[eid] = []
 
     def _category_rename(self, eid, b, author, e, seq):
         c = self._category(b['cat'])
-        if c is None:
-            raise Inapplicable('no such category')
+        if c is None or not self._owns(c, author):
+            raise Inapplicable('no such category of this author')
         c['name'] = b['name']
 
     def _category_move(self, eid, b, author, e, seq):
-        if self._category(b['cat']) is None or b['cat'] == GENERAL or (b['before'] is not None and (b['before'] == GENERAL or self._category(b['before']) is None)):
+        c = self._category(b['cat'])
+        if c is None or b['cat'] == GENERAL or (b['before'] is not None and (b['before'] == GENERAL or self._category(b['before']) is None)):
             raise Inapplicable('the general category stays first')
+        if not self._owns(c, author):
+            raise Inapplicable('only the creator moves a category')
         self.category_order = self._place(self.category_order, b['cat'], b['before'])
 
     def _category_delete(self, eid, b, author, e, seq):
         c = self._category(b['cat'])
-        if c is None or b['cat'] == GENERAL:
-            raise Inapplicable('the general category stays')
+        if c is None or b['cat'] == GENERAL or not self._owns(c, author):
+            raise Inapplicable('the general category stays; only the creator deletes a category')
         c['deleted'] = True
         for ch in self.channel_order.pop(b['cat'], []):  # its channels go to the end of the general category
             self.channels[ch]['cat'] = GENERAL
@@ -304,25 +336,27 @@ class Chat:
             raise Inapplicable('no such category')
         if len(self._live_channels()) - len(GENESIS_CHANNELS) >= MAX['channels'] or eid in self.channels:
             raise Inapplicable('too many channels')
+        if self._made_by(author, self._live_channels()) >= MAX['channels_per_author']:
+            raise Inapplicable('too many channels of this pseudonym')
         self.channels[eid] = {'id': eid, 'cat': b['cat'], 'name': b['name'], 'key': None, 'topic': b['topic'], 'kind': 'text', 'by': author, 'at': e['at']}
         self.channel_order.setdefault(b['cat'], []).append(eid)
 
     def _channel_rename(self, eid, b, author, e, seq):
         c = self._channel(b['ch'])
-        if c is None:
-            raise Inapplicable('no such channel')
+        if c is None or not self._owns(c, author):
+            raise Inapplicable('no such channel of this author')
         c['name'] = b['name']
 
     def _channel_topic(self, eid, b, author, e, seq):
-        c = self._channel(b['ch'], create_course=True)
-        if c is None:
-            raise Inapplicable('no such channel')
+        c = self._channel(b['ch'])  # D211 (2): a course channel has no creator, so no event describes it
+        if c is None or not self._owns(c, author):
+            raise Inapplicable('no such channel of this author')
         c['topic'] = b['topic']
 
     def _channel_move(self, eid, b, author, e, seq):
         c = self._channel(b['ch'])
-        if c is None or self._category(b['cat']) is None:
-            raise Inapplicable('no such channel or category')
+        if c is None or self._category(b['cat']) is None or not self._owns(c, author):
+            raise Inapplicable('no such channel of this author or no such category')
         if b['before'] is not None and (b['before'] == b['ch'] or b['before'] not in self.channel_order.get(b['cat'], [])):
             raise Inapplicable('no such place')
         self.channel_order[c['cat']] = [x for x in self.channel_order.get(c['cat'], []) if x != b['ch']]
@@ -331,8 +365,8 @@ class Chat:
 
     def _channel_delete(self, eid, b, author, e, seq):
         c = self._channel(b['ch'])
-        if c is None or b['ch'] in FIXED_CHANNELS:
-            raise Inapplicable('this channel stays')
+        if c is None or b['ch'] in FIXED_CHANNELS or not self._owns(c, author):
+            raise Inapplicable('this channel stays; only the creator deletes a channel')
         c['deleted'] = True
         self.channel_order[c['cat']] = [x for x in self.channel_order.get(c['cat'], []) if x != b['ch']]
 
@@ -380,16 +414,38 @@ class Chat:
         self.profiles[author] = {'name': b['name'], 'color': b['color']}
 
     # ------------------------------------------------------------------ views
-    def structure(self):
-        cats = [self.categories[GENERAL]] + [self.categories[c] for c in self._live_categories()]
-        out_cats = [{k: c[k] for k in ('id', 'name', 'key', 'kind')} for c in cats]
-        channels = []
-        for cat in [GENERAL] + self._live_categories():
+    def structure(self, me=None):
+        """Categories and channels as the person sees them: `mine` where `me` made them (D211 (8));
+        what a blocked pseudonym made is left out, and other people's channels in a category
+        left out show at the end of General (D211 (7))."""
+        live = self._live_categories()
+        cats = [self.categories[GENERAL]] + [self.categories[c] for c in live if self._shown(self.categories[c])]
+        out_cats = [{**{k: c[k] for k in ('id', 'name', 'key', 'kind')}, 'mine': me is not None and self._owns(c, me)} for c in cats]
+        placed, moved = [], []
+        for cat in [GENERAL] + live:
             for ch in self.channel_order.get(cat, []):
                 c = self.channels[ch]
-                channels.append({k: c[k] for k in ('id', 'cat', 'name', 'key', 'topic', 'kind', 'by', 'at')})
+                if not self._shown(c):
+                    continue
+                item = {**{k: c[k] for k in ('id', 'cat', 'name', 'key', 'topic', 'kind', 'by', 'at')}, 'mine': me is not None and self._owns(c, me)}
+                if cat != GENERAL and not self._shown(self.categories[cat]):
+                    moved.append({**item, 'cat': GENERAL})
+                else:
+                    placed.append(item)
+        general = [c for c in placed if c['cat'] == GENERAL]
+        channels = general + moved + [c for c in placed if c['cat'] != GENERAL]
         courses = [{k: c[k] for k in ('id', 'topic')} for c in self.channels.values() if c['kind'] == 'course' and not c.get('deleted')]
         return {'categories': out_cats, 'channels': channels, 'courses': sorted(courses, key=lambda c: c['id'])}
+
+    def owned(self, me):
+        """{channels, categories}: how many live ones `me` made (D211 (6))."""
+        return {'channels': self._made_by(me, self._live_channels()),
+                'categories': self._made_by(me, (self.categories[c] for c in self._live_categories()))}
+
+    def _visible(self, ch):
+        """The live channel `ch` unless a blocked pseudonym made it."""
+        c = self._channel(ch)
+        return c if c is not None and self._shown(c) else None
 
     def stats(self, me=None, read=None):
         """{channel: {count, last_seq, last_at, unread}} of the channels with live messages;
@@ -397,7 +453,7 @@ class Chat:
         out, read = {}, read or {}
         for ch, items in self.messages.items():
             live = [m for m in items if not m['deleted'] and m['author'] not in self.hidden]
-            if live and self._channel(ch) is not None:
+            if live and self._visible(ch) is not None:
                 last, seen = live[-1], read.get(ch, 0)
                 out[ch] = {'count': len(live), 'last_seq': last['seq'], 'last_at': last['at'],
                            'unread': sum(1 for m in live if m['seq'] > seen and m['author'] != me)}
@@ -405,7 +461,7 @@ class Chat:
 
     def page(self, ch, before=None, limit=50):
         """The live messages of `ch` (oldest first), at most `limit` before the message `before`."""
-        if self._channel(ch) is None and not (COURSE_CHANNEL.fullmatch(ch) and ch not in self.channels):
+        if self._visible(ch) is None and not (COURSE_CHANNEL.fullmatch(ch) and ch not in self.channels):
             raise Inapplicable('no such channel')  # a course channel exists before its first message
         live = [m for m in self.messages.get(ch, []) if not m['deleted'] and m['author'] not in self.hidden]
         end = len(live)

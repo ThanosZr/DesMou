@@ -4,8 +4,9 @@ store (relay/desmou-chat/dev/local.js), on 127.0.0.1.
 
 Two DesMou copies with their own data roots and no local-network connection: each person turns
 "Through the internet" on from the chat (the dialog says what it means); a message written in one
-copy appears in the other without a reload, and so does a pseudonym change; Disconnect stops the
-client. The pages make no request outside their own DesMou (the relay is called by DesMou's
+copy appears in the other without a reload, and so does a pseudonym change; a channel made in one
+copy reaches the other without its tools there, and the other copy cannot rename it (D211);
+Disconnect stops the client. The pages make no request outside their own DesMou (the relay is called by DesMou's
 backend, never by the page).
 """
 import json
@@ -67,6 +68,25 @@ def run(browser, roots, url, out):
         dialog.locator('[data-chat-field="pseudonym"]').fill('Remote Alpha')
         dialog.locator('.chat-primary').click()
         expect(chat_b.locator('.chat-msg .chat-author', has_text='Remote Alpha')).to_have_count(1, timeout=20000)
+        # D211: A's channel reaches B with no tools there; B's own signed rename of it is refused.
+        chat_a.locator('[data-chat-menu]').click()
+        chat_a.locator('[data-chat-action="create-channel"]').click()
+        dialog = page_a.locator('dialog.chat-dialog[open]')
+        dialog.locator('[data-chat-field="name"]').fill('From Alpha')
+        dialog.locator('.chat-primary').click()
+        mine = chat_a.locator('.chat-ch-row', has_text='from-alpha')
+        expect(mine.locator('.chat-gear')).to_have_count(1)
+        theirs = chat_b.locator('.chat-ch-row', has_text='from-alpha')
+        expect(theirs).to_have_count(1, timeout=20000)
+        expect(theirs.locator('.chat-gear')).to_have_count(0)
+        expect(theirs).not_to_have_attribute('draggable', 'true')
+        ch = theirs.get_attribute('data-ch')
+        try:
+            servers[1].chat.op({'kind': 'channel.rename', 'body': {'ch': ch, 'name': 'taken'}})
+            require(False, "B renamed A's channel")
+        except ValueError as e:
+            require(type(e).__name__ == 'Inapplicable', 'refused as inapplicable: %r' % e)
+        out['channel_from_a'] = 'reached B without tools; B rename refused'
         chat_b.locator('[data-chat-relay]').click()
         page_b.locator('dialog.chat-dialog[open] [data-chat-relay-off]').click()
         expect(chat_b.locator('[data-chat-relay]')).to_have_attribute('data-chat-relay', 'off')

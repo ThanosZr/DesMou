@@ -7,6 +7,8 @@
 // reactions, edits; a pseudonym made on first use (nothing to set up, D185). The log lives in
 // desmou/api/chat.py. USER D200 / D202: peer-to-peer with DesMou copies on the same network, turned on
 // by the person (signed events, desmou/community/lan.py); otherwise nothing leaves this computer.
+// D211: a channel or a category is changed (rename, topic, move, delete) only by the pseudonym that
+// made it, so its tools appear only there; the general rooms and course channels belong to nobody.
 const chatWords={en:{
   title:'Chat',server:'ΣΗΜΜΥ · DesMou',local:'On this computer',localNote:'Local chat: your messages stay on this computer until you connect with fellow students on the same network (no server, no account).',
   localNoteDiscord:'Live with everyone now:',dismiss:'Got it',discord:'ΣΗΜΜΥ Discord',discordHint:'ΣΗΜΜΥ Discord (its own window, your Discord account)',discordOpened:'The Discord window is open.',discordBrowser:'Discord opened in your browser.',discordError:'Discord could not be opened.',
@@ -21,7 +23,7 @@ const chatWords={en:{
   deleteAsk:'Delete this message?',yes:'Delete',no:'Keep',replyDeleted:'The original message was deleted.',jump:'Jump to the message',
   name:'Channel name',category:'Category',topic:'Topic (optional)',topicPh:'What is this channel about?',create:'Create',save:'Save',close:'Close',
   categoryName:'Category name',deleteChannel:'Delete channel',deleteChannelAsk:'Delete #{n}? Its messages are no longer shown.',deleteCategory:'Delete category',
-  deleteCategoryAsk:'Delete the category {n}? Its channels move to {g}.',confirmDelete:'Yes, delete',fixedChannel:'The general channel stays (D185).',courseNamed:'A course channel is named after the course.',
+  deleteCategoryAsk:'Delete the category {n}? Its channels move to {g}.',confirmDelete:'Yes, delete',limitChannels:'One pseudonym may have up to {n} channels. Delete one of yours to make another.',limitCategories:'One pseudonym may have up to {n} categories. Delete one of yours to make another.',madeBy:'Made by {n}; only they change this channel.',
   slugHint:'Channel names are lower case, with dashes: #{n}',search:'Search courses',follow:'Follow',following:'Following',favourite:'favourite',
   browseText:'One channel per course. Followed courses show in your list, under their semester; your favourite courses are followed by themselves.',noMatch:'No course matches.',
   profileText:'No account and nothing to set up: this pseudonym was made on this computer. When the chat connects to others, a pseudonym is not anonymity (D184).',
@@ -41,7 +43,7 @@ el:{
   deleteAsk:'Διαγραφή αυτού του μηνύματος;',yes:'Διαγραφή',no:'Όχι',replyDeleted:'Το αρχικό μήνυμα διαγράφηκε.',jump:'Μετάβαση στο μήνυμα',
   name:'Όνομα καναλιού',category:'Κατηγορία',topic:'Θέμα (προαιρετικό)',topicPh:'Τι αφορά αυτό το κανάλι;',create:'Δημιουργία',save:'Αποθήκευση',close:'Κλείσιμο',
   categoryName:'Όνομα κατηγορίας',deleteChannel:'Διαγραφή καναλιού',deleteChannelAsk:'Διαγραφή του #{n}; Τα μηνύματά του δεν θα εμφανίζονται πια.',deleteCategory:'Διαγραφή κατηγορίας',
-  deleteCategoryAsk:'Διαγραφή της κατηγορίας {n}; Τα κανάλια της πηγαίνουν στα {g}.',confirmDelete:'Ναι, διαγραφή',fixedChannel:'Το γενικό κανάλι μένει (D185).',courseNamed:'Ένα κανάλι μαθήματος παίρνει το όνομα του μαθήματος.',
+  deleteCategoryAsk:'Διαγραφή της κατηγορίας {n}; Τα κανάλια της πηγαίνουν στα {g}.',confirmDelete:'Ναι, διαγραφή',limitChannels:'Ένα ψευδώνυμο έχει έως {n} κανάλια. Διάγραψε ένα δικό σου για να φτιάξεις άλλο.',limitCategories:'Ένα ψευδώνυμο έχει έως {n} κατηγορίες. Διάγραψε μία δική σου για να φτιάξεις άλλη.',madeBy:'Το έφτιαξε το {n}· μόνο εκείνο το αλλάζει.',
   slugHint:'Τα ονόματα καναλιών είναι πεζά, με παύλες: #{n}',search:'Αναζήτηση μαθήματος',follow:'Ακολούθησε',following:'Ακολουθείς',favourite:'αγαπημένο',
   browseText:'Ένα κανάλι ανά μάθημα. Τα μαθήματα που ακολουθείς εμφανίζονται στη λίστα σου, κάτω από το εξάμηνό τους· τα αγαπημένα σου μαθήματα τα ακολουθείς αυτόματα.',noMatch:'Κανένα μάθημα δεν ταιριάζει.',
   profileText:'Χωρίς λογαριασμό και χωρίς ρυθμίσεις: αυτό το ψευδώνυμο φτιάχτηκε σε αυτόν τον υπολογιστή. Όταν το chat συνδεθεί με άλλους, ένα ψευδώνυμο δεν είναι ανωνυμία (D184).',
@@ -120,13 +122,20 @@ function chatBreaks(text){
 }
 // One line of a message for a reply's preview: Markdown marks and line breaks out.
 function chatExcerpt(text,max=140){const s=String(text||'').replace(/```[\s\S]*?```/g,' ⌨ ').replace(/[*_~`>#|]+/g,'').replace(/\s+/g,' ').trim();return [...s].length>max?[...s].slice(0,max-1).join('')+'…':s;}
+// D211: only the creator of a channel or a category changes it (`mine` in the state); genesis and
+// course channels belong to nobody. One pseudonym has at most limits.*_per_author live ones.
+function chatMine(x){return !!x&&x.mine===true;}
+function chatRoom(state,what){
+  if(!state?.owned||!state?.limits)return true;
+  return what==='category'?state.owned.categories<state.limits.categories_per_author:state.owned.channels<state.limits.channels_per_author;
+}
 // Followed courses: the favourites (settings), plus those followed here, minus those unfollowed.
 function chatFollowedSet(prefs,favourites){const s=new Set([...(favourites||[]),...(prefs?.follow||[])]);for(const c of prefs?.unfollow||[])s.delete(c);return s;}
 // The sidebar: the state's categories with their channels, then one category per semester
 // with the followed course channels (titles in the catalogue's order of letters).
 function chatLayout(state,courses,followed){
   if(!state)return [];
-  const out=state.categories.map(c=>({id:c.id,kind:c.kind,name:c.name,key:c.key,channels:state.channels.filter(ch=>ch.cat===c.id)}));
+  const out=state.categories.map(c=>({id:c.id,kind:c.kind,name:c.name,key:c.key,mine:!!c.mine,channels:state.channels.filter(ch=>ch.cat===c.id)}));
   const topics=new Map((state.courses||[]).map(c=>[c.id,c.topic]));
   const sems=new Map();
   for(const c of courses||[]){
@@ -330,11 +339,11 @@ function chatCategory(cat,isCollapsed){
   head.append(toggle);
   if(cat.kind!=='semester'){
     const add=chatBtn('chat-icon-btn','＋',cw('addChannel',{n:name}),()=>chatChannelDialog(null,cat.id));add.dataset.focus='add-'+cat.id;add.dataset.chatAdd=cat.id;
-    const edit=chatBtn('chat-icon-btn','⚙',cw('categorySettings'),()=>chatCategoryDialog(cat));edit.dataset.focus='catset-'+cat.id;
-    head.append(add,edit);
+    head.append(add);
+    if(cat.kind==='user'&&chatMine(cat)){const edit=chatBtn('chat-icon-btn','⚙',cw('categorySettings'),()=>chatCategoryDialog(cat));edit.dataset.focus='catset-'+cat.id;edit.dataset.chatCatEdit=cat.id;head.append(edit);}
     chatDropTarget(head,cat.id,null);
   }
-  if(cat.kind==='user'){
+  if(cat.kind==='user'&&chatMine(cat)){
     head.draggable=true;head.ondragstart=e=>{e.dataTransfer.setData('application/x-desmou-chat',JSON.stringify({type:'cat',id:cat.id}));e.dataTransfer.effectAllowed='move';box.classList.add('dragging');};
     head.ondragend=()=>box.classList.remove('dragging');
     toggle.addEventListener('keydown',e=>{if(e.altKey&&(e.key==='ArrowUp'||e.key==='ArrowDown')){e.preventDefault();chatKeyMoveCategory(cat.id,e.key==='ArrowUp'?-1:1);}});
@@ -357,15 +366,16 @@ function chatChannelRow(c,cat){
   if(c.id===chat.current)b.setAttribute('aria-current','page');
   b.append(chatEl('span','chat-hash',c.kind==='course'?'§':'#'),chatEl('span','chat-ch-name',chatChannelName(c)));
   if(unread){const badge=chatEl('span','chat-badge',unread>99?'99+':String(unread));b.append(badge);}
-  b.title=chatChannelTopic(c)+(c.kind==='text'?' · '+cw('moveUp'):'');
-  const gear=chatBtn('chat-icon-btn chat-gear','⚙',cw('channelSettings'),()=>chatChannelDialog(c,c.cat||cat.id));gear.dataset.focus='chset-'+c.id;
-  row.append(b,gear);
-  if(c.kind==='text'){
+  const mine=c.kind==='text'&&chatMine(c);
+  b.title=chatChannelTopic(c)+(mine?' · '+cw('moveUp'):'');
+  row.append(b);
+  if(mine){const gear=chatBtn('chat-icon-btn chat-gear','⚙',cw('channelSettings'),()=>chatChannelDialog(c,c.cat||cat.id));gear.dataset.focus='chset-'+c.id;row.append(gear);}
+  if(c.kind==='text')chatDropTarget(row,c.cat,c.id);  // others' rows are places to put one's own channel
+  if(mine){
     row.draggable=true;
     row.ondragstart=e=>{e.dataTransfer.setData('application/x-desmou-chat',JSON.stringify({type:'ch',id:c.id}));e.dataTransfer.effectAllowed='move';row.classList.add('dragging');};
     row.ondragend=()=>row.classList.remove('dragging');
     b.addEventListener('keydown',e=>{if(e.altKey&&(e.key==='ArrowUp'||e.key==='ArrowDown')){e.preventDefault();chatKeyMoveChannel(c.id,e.key==='ArrowUp'?-1:1);}});
-    chatDropTarget(row,c.cat,c.id);
   }
   return row;
 }
@@ -414,7 +424,9 @@ function chatDrawHead(v){
   const c=chatChannel(chat.current);
   const menu=chatBtn('chat-icon-btn visible chat-side-toggle','☰',cw('toggleSide'),()=>{chat.side=!chat.side;chatDrawAll();});menu.dataset.focus='side-toggle';
   const h=chatEl('h2','chat-title');h.append(chatEl('span','chat-hash big',c?.kind==='course'?'§':'#'),chatEl('span','chat-title-name',chatChannelName(c)));
-  const topic=chatBtn('chat-topic',chatChannelTopic(c),cw('channelSettings'),()=>c&&chatChannelDialog(c,c.cat));topic.dataset.focus='topic';
+  let topic;
+  if(c?.kind==='text'&&chatMine(c)){topic=chatBtn('chat-topic',chatChannelTopic(c),cw('channelSettings'),()=>chatChannelDialog(c,c.cat));topic.dataset.focus='topic';}
+  else{topic=chatEl('p','chat-topic static',chatChannelTopic(c));if(c?.by)topic.title=cw('madeBy',{n:chatProfile(c.by).name});}
   const parts=[menu,h,topic];
   if(c?.kind==='course'&&c.course){const open=chatBtn('chat-head-action',cw('openCourse'),null,()=>workspaceOpen('course',c.course.id));open.dataset.focus='open-course';parts.push(open);}
   const t=chat.state?.transport,on=!!t?.on;
@@ -571,7 +583,8 @@ function chatCategoryOptions(selected){const sel=chatEl('select','chat-select');
 function chatDialogActions(...buttons){const a=chatEl('div','chat-dialog-actions');a.append(...buttons);return a;}
 function chatChannelDialog(c,cat){
   const s=chat.state;if(!s)return;
-  const editing=!!c,course=c?.kind==='course';
+  const editing=!!c;
+  if(editing&&!(c.kind==='text'&&chatMine(c)))return;  // D211: only its creator changes a channel
   chatDialog(editing?cw('channelSettings'):cw('createChannel'),(body,d)=>{
     const form=chatEl('form','chat-form');form.noValidate=true;
     const name=chatEl('input','chat-input-line');name.maxLength=60;name.value=editing?chatChannelName(c):'';name.autocomplete='off';name.dataset.chatField='name';
@@ -580,35 +593,34 @@ function chatChannelDialog(c,cat){
     const upd=()=>{const slug=chatSlug(name.value);preview.textContent=cw('slugHint',{n:slug||'…'});};upd();name.oninput=upd;
     const topic=chatEl('textarea','chat-input-line');topic.rows=2;topic.maxLength=s.limits.topic;topic.placeholder=cw('topicPh');topic.value=c?.topic||'';topic.dataset.chatField='topic';
     const sel=chatCategoryOptions(c?.cat||cat);sel.dataset.chatField='category';
-    if(course){form.append(chatField(cw('name'),chatEl('p','chat-field-static','§ '+chatChannelName(c)),chatEl('small','chat-field-note',cw('courseNamed'))));}
-    else form.append(chatField(cw('name'),wrap,preview),chatField(cw('category'),sel));
+    form.append(chatField(cw('name'),wrap,preview),chatField(cw('category'),sel));
     form.append(chatField(cw('topic'),topic));
     const status=chatEl('p','chat-form-status');status.setAttribute('role','status');
     const submit=chatBtn('chat-primary',editing?cw('save'):cw('create'));submit.type='submit';
     const actions=chatDialogActions(chatBtn('chat-quiet',cw('cancel'),null,()=>d.close()),submit);
     form.append(status,actions);
-    if(editing&&!course){
+    if(!editing&&!chatRoom(s,'channel')){status.textContent=cw('limitChannels',{n:s.limits.channels_per_author});submit.disabled=true;}
+    if(editing){
       const zone=chatEl('div','chat-danger-zone');
-      if(c.id==='ch:general')zone.append(chatEl('small','chat-field-note',cw('fixedChannel')));
-      else{const del=chatBtn('chat-danger-ink',cw('deleteChannel'),null,()=>{zone.replaceChildren(chatEl('p','',cw('deleteChannelAsk',{n:chatChannelName(c)})),chatBtn('chat-danger',cw('confirmDelete'),null,async()=>{d.close();await chatStructureOp('channel.delete',{ch:c.id});}),chatBtn('chat-quiet',cw('cancel'),null,()=>d.close()));});del.dataset.chatDelete='1';zone.append(del);}
-      form.append(zone);
+      const del=chatBtn('chat-danger-ink',cw('deleteChannel'),null,()=>{zone.replaceChildren(chatEl('p','',cw('deleteChannelAsk',{n:chatChannelName(c)})),chatBtn('chat-danger',cw('confirmDelete'),null,async()=>{d.close();await chatStructureOp('channel.delete',{ch:c.id});}),chatBtn('chat-quiet',cw('cancel'),null,()=>d.close()));});
+      del.dataset.chatDelete='1';zone.append(del);form.append(zone);
     }
     form.onsubmit=async e=>{
       e.preventDefault();
       const t=topic.value.trim()?topic.value.trim():null;
-      if(course){if((t||null)!==(c.topic||null))await chatStructureOp('channel.topic',{ch:c.id,topic:t});d.close();return;}
       const slug=chatSlug(name.value);if(!slug){status.textContent=cw('slugHint',{n:'…'});name.focus();return;}
       if(!editing){const r=await chatStructureOp('channel.create',{cat:sel.value,name:slug,topic:t});if(r){d.close();chatSelect(r.id);}else status.textContent=cw(chat.notice||'error');return;}
-      if(slug!==chatChannelName(c)&&!(c.key&&!c.name&&slug===cw('ch_'+c.key)))await chatStructureOp('channel.rename',{ch:c.id,name:slug});
+      if(slug!==chatChannelName(c))await chatStructureOp('channel.rename',{ch:c.id,name:slug});
       if((t||null)!==(c.topic||null))await chatStructureOp('channel.topic',{ch:c.id,topic:t});
       if(sel.value!==c.cat)await chatMoveChannel(c.id,sel.value,null);
       d.close();
     };
-    body.append(form);(course?topic:name).focus();
+    body.append(form);name.focus();
   });
 }
 function chatCategoryDialog(cat){
   const s=chat.state;if(!s)return;
+  if(cat&&!(cat.kind==='user'&&chatMine(cat)))return;  // D211: only its creator changes a category
   chatDialog(cat?cw('categorySettings'):cw('createCategory'),(body,d)=>{
     const form=chatEl('form','chat-form');form.noValidate=true;
     const name=chatEl('input','chat-input-line');name.maxLength=s.limits.category_name;name.value=cat?chatCategoryName(cat):'';name.dataset.chatField='category-name';
@@ -616,7 +628,8 @@ function chatCategoryDialog(cat){
     const status=chatEl('p','chat-form-status');status.setAttribute('role','status');
     const submit=chatBtn('chat-primary',cat?cw('save'):cw('create'));submit.type='submit';
     form.append(status,chatDialogActions(chatBtn('chat-quiet',cw('cancel'),null,()=>d.close()),submit));
-    if(cat&&cat.kind==='user'){
+    if(!cat&&!chatRoom(s,'category')){status.textContent=cw('limitCategories',{n:s.limits.categories_per_author});submit.disabled=true;}
+    if(cat){
       const zone=chatEl('div','chat-danger-zone');
       const del=chatBtn('chat-danger-ink',cw('deleteCategory'),null,()=>{zone.replaceChildren(chatEl('p','',cw('deleteCategoryAsk',{n:chatCategoryName(cat),g:cw('cat_general')})),chatBtn('chat-danger',cw('confirmDelete'),null,async()=>{d.close();await chatStructureOp('category.delete',{cat:cat.id});}),chatBtn('chat-quiet',cw('cancel'),null,()=>d.close()));});
       zone.append(del);form.append(zone);

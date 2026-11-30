@@ -97,6 +97,8 @@
 .chat-hash.big { font-size: 1.4rem; opacity: .45; }
 .chat-topic { flex: 1; min-width: 0; padding: 2px 0 2px 12px; border: 0; border-left: 1px solid var(--line); border-radius: 0; background: none; color: var(--chat-soft) !important; font-size: .85rem; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chat-topic:hover { color: var(--chat-ink) !important; }
+.chat-topic.static { margin: 0; cursor: default; }
+.chat-topic.static:hover { color: var(--chat-soft) !important; }
 .chat-head-action { flex: none; padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px; background: #f4f8fb; font-size: .82rem; white-space: nowrap; }
 .chat-head-action:hover { background: #e6f0f8; }
 .chat-head-action.discord { border-color: #c9ccef; background: #eef0fd; color: #343a8a !important; }

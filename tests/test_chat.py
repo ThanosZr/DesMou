@@ -73,30 +73,39 @@ class Model(unittest.TestCase):
         c.apply(cat2, e)
         ch, e = ev('channel.create', {'cat': cat, 'name': 'λογικά-κυκλώματα', 'topic': 'Εργαστήριο'}, lamport=3)
         c.apply(ch, e)
-        c.apply(*ev('channel.move', {'ch': 'ch:offtopic', 'cat': cat, 'before': ch}, lamport=4))
-        c.apply(*ev('category.move', {'cat': cat2, 'before': cat}, lamport=5))
-        c.apply(*ev('channel.rename', {'ch': 'ch:questions', 'name': 'απορίες'}, lamport=6))
-        c.apply(*ev('channel.topic', {'ch': 'course:3008', 'topic': 'Αριθμητική'}, lamport=7))
-        s = c.structure()
+        ch2, e = ev('channel.create', {'cat': 'cat:general', 'name': 'ομάδα', 'topic': None}, lamport=4)
+        c.apply(ch2, e)
+        c.apply(*ev('channel.move', {'ch': ch2, 'cat': cat, 'before': ch}, lamport=5))
+        c.apply(*ev('category.move', {'cat': cat2, 'before': cat}, lamport=6))
+        c.apply(*ev('channel.rename', {'ch': ch2, 'name': 'απορίες'}, lamport=7))
+        c.apply(*ev('channel.topic', {'ch': ch2, 'topic': 'Αριθμητική'}, lamport=8))
+        s = c.structure(ME)
         self.assertEqual([x['id'] for x in s['categories']], ['cat:general', cat2, cat])
-        self.assertEqual([(x['id'], x['cat']) for x in s['channels']], [('ch:general', 'cat:general'), ('ch:questions', 'cat:general'), ('ch:offtopic', cat), (ch, cat)])
-        self.assertEqual(s['channels'][1]['name'], 'απορίες')
-        self.assertEqual(s['courses'], [{'id': 'course:3008', 'topic': 'Αριθμητική'}])
+        self.assertEqual([x['mine'] for x in s['categories']], [False, True, True])
+        self.assertEqual([(x['id'], x['cat']) for x in s['channels']], [('ch:general', 'cat:general'), ('ch:questions', 'cat:general'), ('ch:offtopic', 'cat:general'), (ch2, cat), (ch, cat)])
+        self.assertEqual([x['mine'] for x in s['channels']], [False, False, False, True, True])
+        self.assertEqual((s['channels'][3]['name'], s['channels'][3]['topic']), ('απορίες', 'Αριθμητική'))
+        self.assertEqual(s['courses'], [])
+        self.assertEqual(c.owned(ME), {'channels': 2, 'categories': 2})
         # Deleting a category moves its channels to the end of the general category.
-        c.apply(*ev('category.delete', {'cat': cat}, lamport=8))
-        self.assertEqual([(x['id'], x['cat']) for x in c.structure()['channels']][-2:], [('ch:offtopic', 'cat:general'), (ch, 'cat:general')])
-        # What does not apply is refused before anything changes.
+        c.apply(*ev('category.delete', {'cat': cat}, lamport=9))
+        self.assertEqual([(x['id'], x['cat']) for x in c.structure()['channels']][-2:], [(ch2, 'cat:general'), (ch, 'cat:general')])
+        # What does not apply is refused before anything changes. Genesis and course channels and
+        # the general category have no creator, so nobody renames, describes, moves or deletes them (D211).
         for kind, body in [('channel.delete', {'ch': 'ch:general'}), ('category.delete', {'cat': 'cat:general'}), ('category.move', {'cat': 'cat:general', 'before': None}),
                            ('category.move', {'cat': cat2, 'before': 'cat:general'}), ('channel.create', {'cat': cat, 'name': 'x', 'topic': None}),
-                           ('channel.move', {'ch': ch, 'cat': 'cat:general', 'before': 'ch:nonexistent' if False else 'f' * 64}), ('category.rename', {'cat': cat, 'name': 'x'})]:
-            before = json.dumps(c.structure(), sort_keys=True)
+                           ('channel.move', {'ch': ch, 'cat': 'cat:general', 'before': 'f' * 64}), ('category.rename', {'cat': cat, 'name': 'x'}),
+                           ('channel.rename', {'ch': 'ch:questions', 'name': 'απορίες'}), ('channel.topic', {'ch': 'ch:questions', 'topic': 'x'}),
+                           ('channel.move', {'ch': 'ch:offtopic', 'cat': cat2, 'before': None}), ('channel.delete', {'ch': 'ch:offtopic'}),
+                           ('channel.topic', {'ch': 'course:3008', 'topic': 'Αριθμητική'}), ('category.rename', {'cat': 'cat:general', 'name': 'x'})]:
+            before = json.dumps([c.structure(ME), c.owned(ME)], sort_keys=True)
             with self.assertRaises(model.Inapplicable, msg=kind):
-                c.apply(*ev(kind, body, lamport=9))
-            self.assertEqual(json.dumps(c.structure(), sort_keys=True), before, kind)
-        c.apply(*ev('channel.delete', {'ch': ch}, lamport=10))
+                c.apply(*ev(kind, body, lamport=10))
+            self.assertEqual(json.dumps([c.structure(ME), c.owned(ME)], sort_keys=True), before, kind)
+        c.apply(*ev('channel.delete', {'ch': ch}, lamport=11))
         self.assertNotIn(ch, [x['id'] for x in c.structure()['channels']])
         with self.assertRaises(model.Inapplicable):
-            c.apply(*ev('msg.post', {'ch': ch, 'text': 'x', 'reply': None}, lamport=11))
+            c.apply(*ev('msg.post', {'ch': ch, 'text': 'x', 'reply': None}, lamport=12))
 
     def test_messages_and_permissions(self):
         c = model.Chat()
@@ -339,6 +348,12 @@ class HTTP(unittest.TestCase):
                            ('/api/chat/prefs', {'nope': 1}), ('/api/chat/state', b'{"a":1,"a":2}'), ('/api/chat/op', b'[]')]:
             self.assertEqual(self.req(path, body)[0], 400, (path, body))
         self.assertEqual(self.req('/api/chat/op', {'kind': 'channel.delete', 'body': {'ch': 'ch:general'}})[0], 409)
+        # D211: a genesis channel has no creator, a course channel no editable topic.
+        self.assertEqual(self.req('/api/chat/op', {'kind': 'channel.rename', 'body': {'ch': 'ch:questions', 'name': 'x'}})[0], 409)
+        self.assertEqual(self.req('/api/chat/op', {'kind': 'channel.topic', 'body': {'ch': 'course:3008', 'topic': 'x'}})[0], 409)
+        status, state = self.req('/api/chat/state', {})
+        self.assertEqual((state['owned'], state['limits']['channels_per_author'], state['limits']['categories_per_author']), ({'channels': 0, 'categories': 0}, 10, 3))
+        self.assertEqual({c['mine'] for c in state['channels'] + state['categories']}, {False})
         self.assertEqual(self.req('/api/chat/messages', {'ch': 'f' * 64, 'before': None, 'limit': 5})[0], 409)
         # Session and Origin like every private route; GET is not a chat route.
         self.assertEqual(self.req('/api/chat/state', {}, {**self.write, 'Origin': 'https://discord.com'})[0], 403)
