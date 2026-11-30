@@ -721,6 +721,9 @@ def main(argv=None):
     if 'startup' in info:
         short['startup'] = {k: info['startup'][k] for k in ('package', 'source', 'warmup_ms')}
         short['startup']['ready_ms'] = {k: [x.get('ready_ms') for x in info['startup'][k + '_samples']] for k in ('package', 'source')}
+        short['startup']['lifetime_ms'] = {k: [x.get('lifetime_ms') for x in info['startup'][k + '_samples']] for k in ('package', 'source')}
+        # The launcher's own phases (redacted timings) of every sample, to see where time goes.
+        short['startup']['phases_ms'] = {k: [x.get('phases_ms') for x in info['startup'][k + '_samples']] for k in ('package', 'source')}
     print(json.dumps(short, indent=1, sort_keys=True))
     print('Built %s' % executable(Path(args.dist).resolve() / NAME, system()))
     return 0
