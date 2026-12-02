@@ -318,17 +318,38 @@ function settingsMenuMove(id,target){
 function settingsMenuBoot(){
     const nav=document.querySelector('aside nav');if(!nav||nav.dataset.menuBoot)return;
     nav.dataset.menuBoot='1';
-    let dragging=null;
+    // USER D257: dragged with pointer events, not the browser's drag and drop, which Firefox does
+    // not start on a <button>; the same in every engine, and with a pen or a finger.
     const mark=(b,on)=>b?.classList.toggle('menu-drop',on);
+    const over=(e)=>{const t=document.elementFromPoint(e.clientX,e.clientY)?.closest?.('aside nav > button');return t&&SETTINGS_MENU_IDS.includes(t.id)?t:null;};
+    let drag=null;
+    const end=(e,drop)=>{
+        const d=drag;if(!d)return;drag=null;
+        removeEventListener('pointermove',move,true);removeEventListener('pointerup',up,true);removeEventListener('pointercancel',cancel,true);
+        d.b.classList.remove('menu-dragging');nav.querySelectorAll('.menu-drop').forEach(x=>mark(x,false));
+        if(!d.live)return;
+        // A drag is not a click: the click that may follow it is not passed on.
+        const stop=(c)=>{c.preventDefault();c.stopImmediatePropagation();};
+        nav.addEventListener('click',stop,{capture:true,once:true});setTimeout(()=>nav.removeEventListener('click',stop,{capture:true}),0);
+        const t=drop?over(e):null;
+        if(t&&t!==d.b){const order=settingsMenuMove(d.b.id,t.id);if(order){settingsMenuShow(order);settingsMenuSave(order);}}
+    };
+    const move=(e)=>{
+        const d=drag;if(!d||e.pointerId!==d.pointer)return;
+        if(!d.live){if(Math.hypot(e.clientX-d.x,e.clientY-d.y)<6)return;d.live=true;d.b.classList.add('menu-dragging');}
+        e.preventDefault();
+        const t=over(e);nav.querySelectorAll('.menu-drop').forEach(x=>{if(x!==t)mark(x,false);});
+        if(t&&t!==d.b)mark(t,true);
+    };
+    const up=(e)=>{if(drag&&e.pointerId===drag.pointer)end(e,true);};
+    const cancel=(e)=>{if(drag&&e.pointerId===drag.pointer)end(e,false);};
     for(const b of nav.querySelectorAll(':scope > button')){
         if(!SETTINGS_MENU_IDS.includes(b.id))continue;
-        b.draggable=true;
-        b.addEventListener('dragstart',e=>{dragging=b.id;e.dataTransfer.effectAllowed='move';try{e.dataTransfer.setData('text/x-desmou-menu',b.id);}catch{}b.classList.add('menu-dragging');});
-        b.addEventListener('dragend',()=>{dragging=null;b.classList.remove('menu-dragging');nav.querySelectorAll('.menu-drop').forEach(x=>mark(x,false));});
-        b.addEventListener('dragover',e=>{if(!dragging||dragging===b.id)return;e.preventDefault();e.dataTransfer.dropEffect='move';mark(b,true);});
-        b.addEventListener('dragleave',()=>mark(b,false));
-        b.addEventListener('drop',e=>{if(!dragging||dragging===b.id)return;e.preventDefault();mark(b,false);
-            const order=settingsMenuMove(dragging,b.id);if(order){settingsMenuShow(order);settingsMenuSave(order);}});
+        b.addEventListener('pointerdown',e=>{
+            if(e.button!==0||drag)return;
+            drag={b,pointer:e.pointerId,x:e.clientX,y:e.clientY,live:false};
+            addEventListener('pointermove',move,true);addEventListener('pointerup',up,true);addEventListener('pointercancel',cancel,true);
+        });
         b.addEventListener('keydown',e=>{
             if(!e.altKey||e.ctrlKey||e.metaKey||(e.key!=='ArrowUp'&&e.key!=='ArrowDown'))return;
             e.preventDefault();

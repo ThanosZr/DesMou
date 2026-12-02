@@ -6,7 +6,7 @@ import subprocess
 import threading
 import time
 from urllib.parse import urlsplit
-from tools.browser_e2e import list_view
+from tools.browser_e2e import foreign_request, list_view
 
 
 def distribution(values):
@@ -131,7 +131,7 @@ def run_docking(browser, server, expected=None):
     errors, foreign = [], []
     origin = urlsplit(server.origin)
     page.on('pageerror', lambda _: errors.append(True))
-    page.on('request', lambda req: foreign.append(True) if urlsplit(req.url).netloc != origin.netloc else None)
+    page.on('request', lambda req: foreign.append(True) if foreign_request(req.url, origin) else None)
     try:
         page.goto(server.origin + '/#' + server.secret + ':en')
         expect(page.locator('#state')).to_have_text('Local cache loaded')

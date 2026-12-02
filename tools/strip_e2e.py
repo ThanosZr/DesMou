@@ -15,7 +15,7 @@ import json
 import tempfile
 from urllib.parse import urlsplit
 
-from tools.browser_e2e import list_view, require, running_server
+from tools.browser_e2e import foreign_request, list_view, require, running_server
 from tools.docking_e2e import assert_clean, state
 from tools.e2e_wait import wait_js
 
@@ -36,7 +36,7 @@ def run(browser, server, out, reload_expected=None):
     errors, foreign = [], []
     origin = urlsplit(server.origin)
     page.on('pageerror', lambda e: errors.append(str(e)))
-    page.on('request', lambda r: foreign.append(r.url[:60]) if urlsplit(r.url).netloc != origin.netloc else None)
+    page.on('request', lambda r: foreign.append(r.url[:60]) if foreign_request(r.url, origin) else None)
     try:
         page.goto(server.origin + '/#' + server.secret + ':en')
         expect(page.locator('#state')).to_have_text('Local cache loaded')

@@ -78,7 +78,8 @@ def headless(browser, server, root):
         t0 = time.perf_counter()
         entry.get_by_role('button', name='Preview').click()
         viewer = page.locator('.panel[data-pdf-ready]').first
-        expect(viewer).to_have_attribute('data-pdf-ready', '1:100')
+        # A first render may compile the portable renderer (macOS in the CI): the viewer's own 35 s (USER D257).
+        expect(viewer).to_have_attribute('data-pdf-ready', '1:100', timeout=35000)
         out['inbox_preview_ms'] = round((time.perf_counter() - t0) * 1000)
         expect(page.locator('.panel', has_text='Private file (Inbox or attached)').first).to_be_visible()
         # Attach to the first course of the list (favourites and open courses come first).

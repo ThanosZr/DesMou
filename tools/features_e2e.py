@@ -15,7 +15,7 @@ import json
 import tempfile
 from urllib.parse import urlsplit
 
-from tools.browser_e2e import require, running_server, list_view
+from tools.browser_e2e import foreign_request, require, running_server, list_view
 from tools.e2e_wait import wait_js
 
 
@@ -35,7 +35,7 @@ def run(browser, server):
     page.set_default_timeout(15000)
     errors, foreign = [], []
     origin = urlsplit(server.origin)
-    page.on('request', lambda r: foreign.append(r.url[:40]) if (urlsplit(r.url).scheme, urlsplit(r.url).netloc) != (origin.scheme, origin.netloc) else None)
+    page.on('request', lambda r: foreign.append(r.url[:40]) if foreign_request(r.url, origin) else None)
     page.on('pageerror', lambda e: errors.append(str(e)))
     server.opener = lambda url: None
     out = {}

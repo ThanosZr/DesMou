@@ -18,7 +18,7 @@ import time
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from tools.browser_e2e import require, running_server
+from tools.browser_e2e import foreign_request, require, running_server
 from tools.e2e_wait import wait_js  # D130: no eval in the page (strict CSP)
 
 FLOW = ('const RAW = `\n#Λ|Λογισμικό Η/Υ\n3.4.3901.8|Συνθετικοί Μεταγλωττιστές\n3.4.3904.8|Συνθετική Ανάλυση Κώδικα\n3.4.3905.6|Συνθετικές Βάσεις\n'
@@ -57,7 +57,7 @@ def run(browser, server, root, refs):
     page.set_default_timeout(15000)
     errors, foreign = [], []
     origin = urlsplit(server.origin)
-    page.on('request', lambda r: foreign.append(r.url[:40]) if (urlsplit(r.url).scheme, urlsplit(r.url).netloc) != (origin.scheme, origin.netloc) else None)
+    page.on('request', lambda r: foreign.append(r.url[:40]) if foreign_request(r.url, origin) else None)
     page.on('pageerror', lambda e: errors.append(str(e)))
     opened, links = [], []
     server.inbox.revealer = opened.append

@@ -18,7 +18,7 @@ import re
 import tempfile
 from urllib.parse import urlsplit
 
-from tools.browser_e2e import list_view, require, running_server
+from tools.browser_e2e import foreign_request, list_view, require, running_server
 from tools.e2e_wait import wait_js
 
 
@@ -30,7 +30,7 @@ def run(browser, server, out):
     errors, foreign = [], []
     origin = urlsplit(server.origin)
     page.on('pageerror', lambda e: errors.append(str(e)))
-    page.on('request', lambda r: foreign.append(r.url[:60]) if urlsplit(r.url).netloc != origin.netloc else None)
+    page.on('request', lambda r: foreign.append(r.url[:60]) if foreign_request(r.url, origin) else None)
     url = server.origin + '/#' + server.secret + ':el'
     course_tab = lambda title: page.locator('#left .dock-tab').filter(has_text=re.compile('^' + re.escape(title) + '$'))
     page.goto(url)

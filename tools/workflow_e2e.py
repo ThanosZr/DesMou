@@ -15,7 +15,7 @@ import os
 import tempfile
 from urllib.parse import urlsplit
 
-from tools.browser_e2e import require, running_server
+from tools.browser_e2e import foreign_request, require, running_server
 from tools.e2e_wait import wait_js
 from tools.fake_github import FakeGitHub
 
@@ -44,7 +44,7 @@ def run(browser, server, fake, root):
     page.set_default_timeout(15000)
     errors, foreign = [], []
     origin = urlsplit(server.origin)
-    page.on('request', lambda r: foreign.append(r.url) if (urlsplit(r.url).scheme, urlsplit(r.url).netloc) != (origin.scheme, origin.netloc) else None)
+    page.on('request', lambda r: foreign.append(r.url) if foreign_request(r.url, origin) else None)
     page.on('pageerror', lambda e: errors.append(str(e)))
     out = {}
     try:

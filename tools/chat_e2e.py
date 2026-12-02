@@ -19,7 +19,7 @@ import json
 import tempfile
 from urllib.parse import urlsplit
 
-from tools.browser_e2e import list_view, require, running_server
+from tools.browser_e2e import foreign_request, list_view, require, running_server
 from tools.e2e_wait import wait_js  # D130: no eval in the page (strict CSP)
 
 INVITE = 'https://discord.com/invite/semmu-947623366276284497'
@@ -33,7 +33,7 @@ def run(browser, root, out):
         page.set_default_timeout(15000)
         errors, foreign = [], []
         origin = urlsplit(server.origin)
-        page.on('request', lambda r: foreign.append(r.url[:60]) if (urlsplit(r.url).scheme, urlsplit(r.url).netloc) != (origin.scheme, origin.netloc) else None)
+        page.on('request', lambda r: foreign.append(r.url[:60]) if foreign_request(r.url, origin) else None)
         page.on('pageerror', lambda e: errors.append(str(e)))
         opened = []
         server.opener = opened.append

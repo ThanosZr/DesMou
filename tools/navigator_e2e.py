@@ -14,7 +14,7 @@ import tempfile
 import time
 from urllib.parse import urlsplit
 
-from tools.browser_e2e import require, running_server, list_view
+from tools.browser_e2e import foreign_request, require, running_server, list_view
 from tools.e2e_wait import wait_js  # D130: no eval in the page (strict CSP)
 
 FORUM = 'https://shmmy.ntua.gr/forum'  # the default Forum address (links only; nothing is fetched here)
@@ -36,7 +36,7 @@ def run(browser, server, root):
     page.set_default_timeout(15000)
     errors, foreign = [], []
     origin = urlsplit(server.origin)
-    page.on('request', lambda r: foreign.append(r.url[:40]) if (urlsplit(r.url).scheme, urlsplit(r.url).netloc) != (origin.scheme, origin.netloc) else None)
+    page.on('request', lambda r: foreign.append(r.url[:40]) if foreign_request(r.url, origin) else None)
     page.on('pageerror', lambda e: errors.append(str(e)))
     opened = []
     server.opener = opened.append

@@ -18,7 +18,7 @@ import tempfile
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from tools.browser_e2e import require, running_server, list_view
+from tools.browser_e2e import foreign_request, require, running_server, list_view
 from tools.e2e_wait import wait_js
 from tools.features_e2e import ask
 
@@ -30,7 +30,7 @@ def run(browser, server, root):
     page.set_default_timeout(15000)
     errors, foreign, model_posts = [], [], []
     origin = urlsplit(server.origin)
-    page.on('request', lambda r: foreign.append(r.url[:40]) if (urlsplit(r.url).scheme, urlsplit(r.url).netloc) != (origin.scheme, origin.netloc) else None)
+    page.on('request', lambda r: foreign.append(r.url[:40]) if foreign_request(r.url, origin) else None)
     page.on('request', lambda r: model_posts.append(urlsplit(r.url).path) if urlsplit(r.url).path in ('/api/navigator-model/targets', '/api/navigator-model/rank') else None)
     page.on('pageerror', lambda e: errors.append(str(e)))
     server.opener = lambda url: None

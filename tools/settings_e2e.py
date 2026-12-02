@@ -16,7 +16,7 @@ import time
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from tools.browser_e2e import require, running_server, list_view
+from tools.browser_e2e import foreign_request, require, running_server, list_view
 from tools.e2e_wait import wait_js  # D130: no eval in the page (strict CSP)
 
 NOTE = 'Μισή λύση · unsaved draft'
@@ -48,7 +48,7 @@ def session(browser, server, root, first):
     page.set_default_timeout(15000)
     errors, foreign = [], []
     origin = urlsplit(server.origin)
-    page.on('request', lambda r: foreign.append(True) if (urlsplit(r.url).scheme, urlsplit(r.url).netloc) != (origin.scheme, origin.netloc) else None)
+    page.on('request', lambda r: foreign.append(True) if foreign_request(r.url, origin) else None)
     page.on('pageerror', lambda e: errors.append(str(e)))
     drafts = Path(root) / 'private' / 'planner-drafts.json'
     out = {}

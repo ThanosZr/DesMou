@@ -16,7 +16,7 @@ import time
 from contextlib import ExitStack
 from urllib.parse import urlsplit
 
-from tools.browser_e2e import require, running_server
+from tools.browser_e2e import foreign_request, require, running_server
 
 
 def free_udp_port():
@@ -31,7 +31,7 @@ def open_page(browser, server, foreign, errors):
     page = context.new_page()
     page.set_default_timeout(15000)
     origin = urlsplit(server.origin)
-    page.on('request', lambda r: foreign.append(r.url[:40]) if (urlsplit(r.url).scheme, urlsplit(r.url).netloc) != (origin.scheme, origin.netloc) else None)
+    page.on('request', lambda r: foreign.append(r.url[:40]) if foreign_request(r.url, origin) else None)
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.goto(server.origin + '/#' + server.secret + ':en')
     expect(page.locator('#state')).to_have_text('Local cache loaded')

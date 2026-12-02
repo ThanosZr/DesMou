@@ -29,6 +29,16 @@ def list_view(page):
     wait_js(page, "() => settingsValue.course_list.view === 'list'")
 
 
+
+def foreign_request(url, origin):
+    """True for a request that leaves DesMou's own origin (`origin`: urlsplit of the server's).
+    A data: URL and a blob: URL of DesMou's own origin are not requests to anyone; WebKit
+    reports them as requests, Chromium does not (USER D257)."""
+    if url.startswith('data:'):
+        return False
+    target = urlsplit(url[5:] if url.startswith('blob:') else url)
+    return (target.scheme, target.netloc) != (origin.scheme, origin.netloc)
+
 @contextmanager
 def running_server(root):
     from desmou.api.server import Server
