@@ -346,7 +346,9 @@ function featureGuide(id) {
   const f = FEATURE_BY_ID.get(id); if (!f || typeof NAV_GUIDES === 'undefined') return null;
   return NAV_GUIDES.find((g) => g.id === (f.guide || f.id)) || null;
 }
-function featuresShow(id) { const g = featureGuide(id); if (g && typeof navSpotlight === 'function') { navSpotlight(g, 0); return true; } return false; }
+// USER D257: the button that asked is handed to the tour, so Esc returns the focus to it even where a
+// click does not focus a button (WebKit on macOS, as Safari).
+function featuresShow(id, opener) { const g = featureGuide(id); if (g && typeof navSpotlight === 'function') { navSpotlight(g, 0, opener); return true; } return false; }
 
 // ---------------------------------------------------------------- the view
 function featuresPanel(panel) {
@@ -386,7 +388,7 @@ function featRow(f, el) {
   const acts = el('div', '', 'feat-actions');
   const open = button(featw('open'), () => featureOpen(f.id)); open.className = 'feat-open'; open.dataset.featOpen = f.id;
   open.setAttribute('aria-label', featw('openTitle', title)); open.title = featw('openTitle', title); acts.append(open);
-  if (f.tour || f.guide) { const show = button(featw('show'), () => featuresShow(f.id)); show.className = 'feat-show'; show.dataset.featShow = f.id;
+  if (f.tour || f.guide) { const show = button(featw('show'), () => featuresShow(f.id, show)); show.className = 'feat-show'; show.dataset.featShow = f.id;
     show.setAttribute('aria-label', featw('showTitle', title)); show.title = featw('showTitle', title); acts.append(show); }
   li.append(acts);
   return li;
@@ -445,7 +447,7 @@ if (typeof navigatorRegister === 'function') {
     if (st.note) out.text += ' ' + st.note;
     if (f.limits) out.items.push({ label: featText(f.limits), detail: '', actions: [] });
     if (f.id === 'formats') for (const r of FEATURE_FORMATS) out.items.push({ label: r.ext.map((x) => '.' + x).join(' '), detail: featEl() ? r.el : r.en, actions: [] });
-    out.actions = [navAction(nw('f_open', title), () => featureOpen(f.id)), ...(featureGuide(f.id) ? [navAction(nw('f_show', title), () => featuresShow(f.id))] : [])];
+    out.actions = [navAction(nw('f_open', title), () => featureOpen(f.id)), ...(featureGuide(f.id) ? [navAction(nw('f_show', title), (b) => featuresShow(f.id, b))] : [])];
     return out;
   };
   // "What does DesMou do?", "where do I start?": the areas, with the view and the first steps.

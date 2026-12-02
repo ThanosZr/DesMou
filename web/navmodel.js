@@ -73,7 +73,7 @@ function navModelItem(id) {
   if (kind === 'f' && typeof FEATURE_BY_ID !== 'undefined' && FEATURE_BY_ID.has(ref)) {
     const f = FEATURE_BY_ID.get(ref), title = nmEl() ? f.title.el : f.title.en;
     return { label: f.icon + ' ' + title, detail: nmEl() ? f.text.el : f.text.en, feature: ref,
-      actions: [navAction(nw('f_open', title), () => featureOpen(ref)), ...(featureGuide(ref) ? [navAction(nw('f_show', title), () => featuresShow(ref))] : [])] };
+      actions: [navAction(nw('f_open', title), () => featureOpen(ref)), ...(featureGuide(ref) ? [navAction(nw('f_show', title), (b) => featuresShow(ref, b))] : [])] };
   }
   if (kind === 'g') { const g = NAV_GUIDES.find((x) => x.id === ref); if (g) return { label: navText(g.title), detail: navText(g.steps[0] || ''), guide: g, actions: [navAction(nw('show'), () => navSpotlight(g, 0))] }; }
   if (kind === 'v') return { label: nw('view_open', nw('v_' + ref)), detail: '', view: ref, actions: [navAction(nw('view_open', nw('v_' + ref)), () => navOpenView(ref))] };

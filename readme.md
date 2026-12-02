@@ -7,7 +7,7 @@ Offline-first engineering workspace for exam solutions, documents, tools and mat
 
 ## Run / Εκτέλεση
 
-Python 3.11+ and an installed Chromium-family browser. No Python runtime dependencies or Git/GitHub CLI required to launch from a source checkout.
+Python 3.11+ and any web browser (Chromium-family, Firefox or Safari engines). No Python runtime dependencies or Git/GitHub CLI required to launch from a source checkout. Optional: DesMou's own window with the system web view, `python -m pip install --no-deps --require-hashes -r requirements-window.txt` (pywebview; on Linux also the system packages `python3-gi gir1.2-webkit2-4.1`).
 
 ```sh
 python run.py
@@ -15,9 +15,11 @@ python run.py --lang el
 python run.py --status
 python run.py --version
 python run.py --smoke-browser
+python run.py --window      # DesMou's own window (system web view), even with Chromium installed
+python run.py --browser     # a tab of the default browser
 ```
 
-The default opens a local application-mode window with a temporary isolated profile. If detection fails, set DESMOU_BROWSER to a trusted executable or explicitly select `python run.py --browser` for a system-browser tab (not an isolated profile). A failed authenticated readiness handshake exits with a nonzero status; no silent fallback. Exit via the application button or Ctrl+C; the temporary session ends. No user workspace or educational source is loaded yet by the launcher. Reload after the one-time fragment is cleared requires a new launch.
+DesMou chooses where it opens (USER D256): a Chromium-family browser (Chrome, Edge, Chromium, Brave) as an application-mode window with a temporary isolated profile; without one, DesMou's own window with the system web view (WebView2 on Windows, WKWebView on macOS, WebKitGTK on Linux) if `requirements-window.txt` is installed; otherwise a tab of the default browser (Firefox, Safari, …). The launcher says which. `--window` and `--browser` choose explicitly; DESMOU_BROWSER names a trusted Chromium executable, and a name that matches nothing is an error. In the own window, separate DesMou windows are not offered (everything stays in tabs and panels); in the own window and in a tab, the Forum opens in the system browser. A failed authenticated readiness handshake exits with a nonzero status; no silent fallback. Exit via the application button or Ctrl+C; the temporary session ends. No user workspace or educational source is loaded yet by the launcher. Reload after the one-time fragment is cleared requires a new launch.
 
 ## Executable (T014-A test build) / Εκτελέσιμο (δοκιμαστικό)
 

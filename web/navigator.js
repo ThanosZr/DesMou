@@ -262,7 +262,7 @@ function navView(q){for(const [kind,cues] of NAV_VIEWS)if(navHas(q,cues))return 
 function navOpenView(kind){if(kind==='settings'){settingsOpen();return;}workspaceOpen(kind);}
 
 // How-to questions come first: "πώς βάζω αγαπημένο" is a guide, not an action.
-navigatorRegister({id:'howto',score:q=>navHas(q,NAV_CUE.how)&&navGuideFor(q)?0.95:0,answer:q=>{const g=navGuideFor(q);return {text:navText(g.title),guide:g,feature:g.feature,items:[],actions:[navAction(nw('show'),()=>navSpotlight(g,0)),...(g.action?[navAction(navText(g.action.label),g.action.run,!!g.action.change)]:[])]};}});
+navigatorRegister({id:'howto',score:q=>navHas(q,NAV_CUE.how)&&navGuideFor(q)?0.95:0,answer:q=>{const g=navGuideFor(q);return {text:navText(g.title),guide:g,feature:g.feature,items:[],actions:[navAction(nw('show'),(b)=>navSpotlight(g,0,b)),...(g.action?[navAction(navText(g.action.label),g.action.run,!!g.action.change)]:[])]};}});
 navigatorRegister({id:'favorite_remove',score:q=>navHas(q,NAV_CUE.fav)&&navHas(q,NAV_CUE.remove)&&q.courses.length?0.9:0,answer:q=>{
     const cands=navBest(q);const make=c=>settingsIsFavorite(c.id)?[navAction(nw('fav_remove',c.title),()=>settingsToggleFavorite(c.id),true)]:[];
     if(cands.length>1)return navWhich(cands,make);const c=cands[0];
@@ -286,7 +286,7 @@ navigatorRegister({id:'group',score:q=>navHas(q,NAV_CUE.group)&&!(navHas(q,NAV_C
     return {text:nw('group_set',label),items:[],actions:[navAction(nw('group_set',label),()=>settingsSet(s=>{s.course_list.group=v.group;s.course_list.year_basis=v.year_basis;}),true)]};}});
 navigatorRegister({id:'close_windows',score:q=>navHas(q,NAV_CUE.close)&&(navHas(q,NAV_CUE.window)||navHas(q,['ολα','all','everything']))&&!q.courses.length?0.84:0,answer:()=>({text:nw('windows_back'),items:[],actions:[navAction(nw('windows_back'),()=>dockResetPositions(),true)]})});
 navigatorRegister({id:'detach',score:q=>navHas(q,NAV_CUE.detach)?(q.courses.length||navView(q)?0.87:0.72):0,answer:q=>{
-    if(!q.courses.length&&!navView(q)){const g=NAV_GUIDES.find(x=>x.id==='windows');return {text:navText(g.title),guide:g,items:[],actions:[navAction(nw('show'),()=>navSpotlight(g,0))]};} // D216
+    if(!q.courses.length&&!navView(q)){const g=NAV_GUIDES.find(x=>x.id==='windows');return {text:navText(g.title),guide:g,items:[],actions:[navAction(nw('show'),(b)=>navSpotlight(g,0,b))]};} // D216
     const make=c=>[navAction(nw('detach',c.title),()=>navDetach('course',c.id),true)];
     const cands=navBest(q);if(cands.length>1)return navWhich(cands,make);
     if(cands.length)return {text:nw('detach',cands[0].title),items:[],actions:make(cands[0]),why:navWhy(q)};
@@ -919,8 +919,9 @@ function navSnippet(text,marks){
 }
 function navButton(s,e,x,primary=false){
     // A change is only proposed: it runs on this click (or Enter on the focused button).
+    // The run gets the button itself, for a tour to return the focus to (USER D257).
     const b=button(x.change?nw('doIt')+': '+x.label:x.label,async()=>{
-        try{const r=await x.run();e.status=r===false?nw('failed'):x.change?nw('done'):'';}catch{e.status=nw('failed');}
+        try{const r=await x.run(b);e.status=r===false?nw('failed'):x.change?nw('done'):'';}catch{e.status=nw('failed');}
         if(e.status)navigatorDraw(s);
     });
     b.className=(x.change?'navigator-do':'navigator-go')+(primary?' navigator-primary':'');

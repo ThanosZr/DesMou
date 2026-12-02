@@ -5,7 +5,7 @@
 ## Ελληνικά
 
 ### Τι είναι
-Ένα εκτελέσιμο του DesMou για Windows, macOS ή Linux, φτιαγμένο με PyInstaller. Δεν χρειάζεται εγκατεστημένη Python ούτε Git για να τρέξει. Χρειάζεται έναν Chromium browser που υπάρχει ήδη στον υπολογιστή (Google Chrome, Microsoft Edge, Chromium ή Brave): το DesMou ανοίγει σε αυτόν ως παράθυρο εφαρμογής, με νέο προσωρινό profile σε κάθε εκκίνηση.
+Ένα εκτελέσιμο του DesMou για Windows, macOS ή Linux, φτιαγμένο με PyInstaller. Δεν χρειάζεται εγκατεστημένη Python ούτε Git για να τρέξει. Με έναν Chromium browser στον υπολογιστή (Google Chrome, Microsoft Edge, Chromium ή Brave) το DesMou ανοίγει σε αυτόν ως παράθυρο εφαρμογής, με νέο προσωρινό profile σε κάθε εκκίνηση. Χωρίς Chromium ανοίγει σε καρτέλα του προεπιλεγμένου browser (Firefox, Safari κ.ά.) και το λέει (USER D256). Το δικό του παράθυρο του DesMou (pywebview) δεν είναι ακόμη μέσα στο εκτελέσιμο· υπάρχει από τον πηγαίο κώδικα με `requirements-window.txt` και `--window`.
 
 Είναι **δοκιμαστικό build, όχι έκδοση**: δεν είναι υπογεγραμμένο, δεν έχει ακόμη renderer PDF (μένει εκτός μέχρι τον έλεγχο της άδειάς του) και το ίδιο το DesMou διανέμεται με την άδεια MIT (`LICENSE.txt` δίπλα στο εκτελέσιμο, USER D215).
 
@@ -43,7 +43,7 @@
 ## English
 
 ### What it is
-A DesMou executable for Windows, macOS or Linux, built with PyInstaller. It needs no installed Python and no Git. It needs a Chromium browser that is already on the computer (Google Chrome, Microsoft Edge, Chromium or Brave): DesMou opens in it as an app window, with a new temporary profile at every start.
+A DesMou executable for Windows, macOS or Linux, built with PyInstaller. It needs no installed Python and no Git. With a Chromium browser on the computer (Google Chrome, Microsoft Edge, Chromium or Brave), DesMou opens in it as an app window, with a new temporary profile at every start. Without one, it opens in a tab of the default browser (Firefox, Safari, …) and says so (USER D256). DesMou's own window (pywebview) is not inside the executable yet; it is available from a source checkout with `requirements-window.txt` and `--window`.
 
 It is **a test build, not a release**: unsigned, without a PDF renderer yet (left out until its licence check), and DesMou itself is under the MIT licence (`LICENSE.txt` beside the executable, USER D215).
 

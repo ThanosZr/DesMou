@@ -15,7 +15,7 @@ main.tex as a titlepage, the document compiles (2 pages) and the cover is remove
 for byte. The table builder works in a separate window too; the Navigator explains the tools
 and opens one on "Do it"; Greek labels; no page errors.
 """
-from tools.e2e_engine import launch as launch_engine  # USER D257: chromium, firefox or webkit
+from tools.e2e_engine import keyboard_undo, launch as launch_engine, script_paste_carries, undo  # USER D257: chromium, firefox or webkit
 import argparse
 import json
 import re
@@ -93,6 +93,7 @@ def pdf_pages(data):
 
 def run(browser, server, root):
     from playwright.sync_api import expect
+    keys = keyboard_undo(browser)  # USER D257: Ctrl+Z where the engine's test build binds it (probed on a page of its own)
     course, md, tex = seed_documents(server)
     context = browser.new_context(viewport={'width': 1600, 'height': 1000}, service_workers='block')
     page = context.new_page()
@@ -141,10 +142,13 @@ def run(browser, server, root):
         panel.locator('[data-dt-eq-code]').press('Control+Enter')
         replaced = source(page, ed)
         require(replaced.count(r'\int') == 1 and replaced.endswith('$$\n' + r'\int_{0}^{1} x\,\mathrm{d}x = \frac{1}{2}' + '\n$$'), 'replaced in place: %r' % replaced[-80:])
-        ed.locator('.docs-source').press('Control+z')
-        require(source(page, ed) == after, 'one undo step gives back the inserted block')
-        ed.locator('.docs-source').press('Control+Shift+z')
-        require(source(page, ed) == replaced, 'and redo the replacement')
+        out['undo'] = 'Ctrl+Z' if keys else "the engine's undo command (no Ctrl+Z binding in its test build)"
+        undo(ed.locator('.docs-source'), keys)
+        seen = source(page, ed)
+        require(seen == after, 'one undo step gives back the inserted block: %r' % seen[-90:])
+        undo(ed.locator('.docs-source'), keys, redo=True)
+        seen = source(page, ed)
+        require(seen == replaced, 'and redo the replacement: %r' % seen[-90:])
         # A symbol and a structure around the selection of the code.
         code = panel.locator('[data-dt-eq-code]')
         code.fill('x')
@@ -191,8 +195,21 @@ def run(browser, server, root):
         tpanel.locator('input[data-r="0"][data-c="2"]').fill('Μονάδα')
         tpanel.locator('input[data-r="1"][data-c="0"]').press('Enter')  # Enter goes down, adding a row
         expect(tpanel.locator('input[data-r="2"][data-c="0"]')).to_be_focused()
-        tpanel.locator('input[data-r="2"][data-c="0"]').evaluate('''i => { const dt = new DataTransfer(); dt.setData('text/plain', 'Ρεύμα\\t5\\tA\\r\\nΙσχύς\\t500\\tW\\r\\n');
-            i.dispatchEvent(new ClipboardEvent('paste', {clipboardData: dt, bubbles: true, cancelable: true})); }''')
+        # USER D257: a paste made by a script carries its data in Chromium. Where the engine gives
+        # such an event no data (Firefox in the CI, run 46913839829: the rows stayed 3), the same
+        # rows are typed instead, and the report says which was measured.
+        if script_paste_carries(page):
+            tpanel.locator('input[data-r="2"][data-c="0"]').evaluate('''i => { const dt = new DataTransfer(); dt.setData('text/plain', 'Ρεύμα\\t5\\tA\\r\\nΙσχύς\\t500\\tW\\r\\n');
+                i.dispatchEvent(new ClipboardEvent('paste', {clipboardData: dt, bubbles: true, cancelable: true})); }''')
+            out['cell_paste'] = 'a pasted range (script-made paste event)'
+        else:
+            for r, values in ((2, ('Ρεύμα', '5', 'A')), (3, ('Ισχύς', '500', 'W'))):
+                for c, v in enumerate(values):
+                    tpanel.locator('input[data-r="%d"][data-c="%d"]' % (r, c)).fill(v)
+                if r == 2:
+                    tpanel.locator('input[data-r="2"][data-c="0"]').press('Enter')
+                    expect(tpanel.locator('input[data-r="3"][data-c="0"]')).to_be_focused()
+            out['cell_paste'] = 'not measurable in this engine (a script-made paste carries no data); the rows typed'
         expect(tpanel.locator('[data-dt-rows]')).to_have_value('4')
         expect(tpanel.locator('input[data-r="3"][data-c="2"]')).to_have_value('W')
         expect(tpanel.locator('[data-dt-table-preview] tbody tr')).to_have_count(3)

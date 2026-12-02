@@ -10,7 +10,7 @@ and a double click in the preview puts the cursor at its line; "⇢ LaTeX" makes
 document. With real TeX installed: that document compiles, "⇢ PDF" (Ctrl+J) marks the line's
 place in the PDF, and a double click on the mark puts the cursor back on that line.
 """
-from tools.e2e_engine import launch as launch_engine  # USER D257: chromium, firefox or webkit
+from tools.e2e_engine import keyboard_undo, launch as launch_engine, script_paste_carries, undo  # USER D257: chromium, firefox or webkit
 import argparse
 import json
 import tempfile
@@ -38,6 +38,7 @@ def seed(server):
 
 def run(browser, server):
     from playwright.sync_api import expect
+    keys = keyboard_undo(browser)  # USER D257: Ctrl+Z where the engine's test build binds it (probed on a page of its own)
     md = seed(server)
     context = browser.new_context(viewport={'width': 1600, 'height': 1000}, service_workers='block')
     page = context.new_page()
@@ -134,8 +135,9 @@ def run(browser, server):
         now = src(ed)
         require(now.count('V_x') == 5 and 'τάση' not in now and 'ΤΑΣΗ' not in now and 'Τάση' not in now, 'every match replaced')
         expect(count).to_have_text('Κανένα αποτέλεσμα')
+        out['undo'] = 'Ctrl+Z' if keys else "the engine's undo command (no Ctrl+Z binding in its test build)"
         ta.focus()
-        ta.press('Control+z')
+        undo(ta, keys)
         require(src(ed) == MD, 'one undo step gives the text back')
         q.fill('ρεύμα')
         bar.locator('[data-fb="r"]').fill('Ι')
@@ -145,7 +147,7 @@ def run(browser, server):
         expect(bar.locator('[data-fb="r"]')).to_be_focused()
         require(src(ed).lower().count('ρεύμα') == 1, 'one replaced')
         ta.focus()
-        ta.press('Control+z')
+        undo(ta, keys)
         require(src(ed) == MD, 'undo again')
         q.fill('I(\\d) = (\\d) A')
         bar.locator('[data-fb-opt="regex"]').click()
@@ -157,7 +159,7 @@ def run(browser, server):
         expect(count).to_contain_text('Μη έγκυρη έκφραση')
         bar.locator('[data-fb-action="close"]').click()
         expect(bar).to_have_count(0)
-        ta.press('Control+z')
+        undo(ta, keys)
         require(src(ed) == MD, 'and back')
         expect(ed.locator('.docs-status')).to_have_attribute('data-state', 'saved', timeout=10000)
 
@@ -193,10 +195,14 @@ def run(browser, server):
         expect(eqp.locator('[data-dt-image-chat]')).to_be_visible()
         code = eqp.locator('[data-dt-eq-code]')
         code.fill('')
-        code.evaluate('''c => { const dt = new DataTransfer(); dt.setData('text/plain', '```latex\\n\\\\oint_C \\\\vec{E}\\\\cdot d\\\\vec{l} = 0\\n```');
-            c.dispatchEvent(new ClipboardEvent('paste', {clipboardData: dt, bubbles: true, cancelable: true})); }''')
-        expect(code).to_have_value('\\oint_C \\vec{E}\\cdot d\\vec{l} = 0')
-        expect(eqp.locator('.dt-status').last).to_contain_text('Αφαιρέθηκαν')
+        if script_paste_carries(page):  # USER D257: where the engine gives a script-made paste its data
+            code.evaluate('''c => { const dt = new DataTransfer(); dt.setData('text/plain', '```latex\\n\\\\oint_C \\\\vec{E}\\\\cdot d\\\\vec{l} = 0\\n```');
+                c.dispatchEvent(new ClipboardEvent('paste', {clipboardData: dt, bubbles: true, cancelable: true})); }''')
+            expect(code).to_have_value('\\oint_C \\vec{E}\\cdot d\\vec{l} = 0')
+            expect(eqp.locator('.dt-status').last).to_contain_text('Αφαιρέθηκαν')
+            out['fenced_paste'] = 'cleaned'
+        else:
+            out['fenced_paste'] = 'not measurable in this engine (a script-made paste carries no data)'
         eqp.press('Escape')
         expect(eqp).to_have_count(0)
         require(src(ed) == MD, 'nothing was inserted')
