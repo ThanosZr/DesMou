@@ -1528,6 +1528,10 @@ function dockDragBegin(e, el, id, gid, frameOnly) {
     pointer: e.pointerId,
     sx: e.screenX,
     sy: e.screenY,
+    // USER D257: distances and positions inside this window from the event's own client
+    // coordinates, which every engine reports alike; screen coordinates only between windows.
+    cx: e.clientX,
+    cy: e.clientY,
     live: false,
     zone: null,
     ghost: null,
@@ -1563,7 +1567,7 @@ function dockDragMove(d, ev) {
   if (ev.pointerId !== d.pointer || d.done) return;
   windowsCalibrate(d.win, ev);
   if (!d.live) {
-    if (Math.hypot(ev.screenX - d.sx, ev.screenY - d.sy) < 9) return;
+    if (Math.hypot(ev.clientX - d.cx, ev.clientY - d.cy) < 9) return;
     d.live = true;
     d.el.dataset.suppressClick = "1";
     dockMenuClose();
@@ -1580,8 +1584,8 @@ function dockDragMove(d, ev) {
     const r = d.rect,
       { width: W, height: H } = dockViewport();
     dockFrameApply(d.g, d.frame, {
-      x: dockClamp(r.x + ev.screenX - d.sx, 0, Math.max(0, W - r.width)),
-      y: dockClamp(r.y + ev.screenY - d.sy, 0, Math.max(0, H - 40)),
+      x: dockClamp(r.x + ev.clientX - d.cx, 0, Math.max(0, W - r.width)),
+      y: dockClamp(r.y + ev.clientY - d.cy, 0, Math.max(0, H - 40)),
       width: r.width,
       height: r.height,
     });
@@ -1595,12 +1599,16 @@ function dockDragMove(d, ev) {
 // Screen point -> drop zone. Edges dock, the centre returns to the default position, a
 // title bar adds a tab, elsewhere in the app floats, outside every window opens one.
 function dockZoneAt(d, sx, sy, ev) {
-  for (const host of windowsHosts(d.win)) {
+  // USER D257: the window the pointer is in is the drag's own window when the event's client
+  // point lies inside it (exact in every engine); other windows are found by screen position.
+  const own = !!ev && ev.clientX >= 0 && ev.clientY >= 0 && ev.clientX < d.win.innerWidth && ev.clientY < d.win.innerHeight;
+  const hosts = windowsHosts(d.win);
+  for (const host of own ? hosts.filter((h) => h.win === d.win) : hosts) {
     const w = host.win;
-    if (sx < w.screenX || sx >= w.screenX + w.outerWidth || sy < w.screenY || sy >= w.screenY + w.outerHeight) continue;
+    if (!(own && w === d.win) && (sx < w.screenX || sx >= w.screenX + w.outerWidth || sy < w.screenY || sy >= w.screenY + w.outerHeight)) continue;
     const o = w === d.win && ev ? { x: ev.screenX - ev.clientX, y: ev.screenY - ev.clientY } : windowsOrigin(w);
-    const cx = sx - o.x,
-      cy = sy - o.y;
+    const cx = w === d.win && ev ? ev.clientX : sx - o.x,
+      cy = w === d.win && ev ? ev.clientY : sy - o.y;
     if (cx < 0 || cy < 0 || cx >= w.innerWidth || cy >= w.innerHeight) return { type: "none", label: "zoneNone" };
     const hit = host.doc
       .elementsFromPoint(cx, cy)

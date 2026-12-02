@@ -32,7 +32,7 @@ def list_view(page):
 @contextmanager
 def running_server(root):
     from desmou.api.server import Server
-    server = Server(root)
+    server = Server(Path(root).resolve(strict=True))  # macOS: the real path of the temporary folder (USER D257)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:

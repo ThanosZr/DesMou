@@ -72,8 +72,19 @@ def run(browser, server, root):
         expect(answer).to_have_attribute('data-intent', 'fallback')
         require(not model_posts, 'no model request with the rules: %r' % model_posts)
         # The MOCK model chosen: the choice is kept privately.
-        page.locator('[data-nm-select]').select_option('test-fake')
-        wait_js(page, '() => nmState && nmState.selected === "test-fake"')
+        # The Navigator may redraw its bar right after the previous answer; a choice made on the
+        # bar it replaces is lost, so the choice is made again on the current bar (at most 3 times).
+        for attempt in range(3):
+            page.locator('[data-nm-select]').select_option('test-fake')
+            try:
+                wait_js(page, '() => nmState && nmState.selected === "test-fake"', timeout=10000 if attempt < 2 else 30000,
+                        debug='() => ({selected: nmState && nmState.selected, value: document.querySelector("[data-nm-select]")?.value, bars: document.querySelectorAll("[data-nm-select]").length, models: nmState && nmState.models.map(m => [m.id, m.installed])})')
+                break
+            except TimeoutError as error:
+                print('model choice not kept, attempt %d: %s' % (attempt + 1, error), flush=True)  # recorded, not hidden
+                out['choice_retries'] = attempt + 1
+                if attempt == 2:
+                    raise
         prefs = json.loads((Path(root) / 'private' / 'navigator.json').read_text(encoding='utf-8'))
         require(prefs == {'v': 1, 'model': 'test-fake'}, 'prefs %r' % prefs)
         expect(page.locator('[data-nm-select]')).to_have_value('test-fake')

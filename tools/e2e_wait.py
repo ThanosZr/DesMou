@@ -14,14 +14,21 @@ import time
 POLL_MS = 50
 
 
-def wait_js(page, expression, arg=None, timeout=30000):
+def wait_js(page, expression, arg=None, timeout=30000, debug=None):
     """Return the first truthy value of `expression` (a JS function, as for page.evaluate)
-    evaluated in `page` with `arg`; TimeoutError after `timeout` milliseconds."""
+    evaluated in `page` with `arg`; TimeoutError after `timeout` milliseconds, with the value
+    of the `debug` expression (what the page showed then) when one is given."""
     deadline = time.monotonic() + timeout / 1000
     while True:
         value = page.evaluate(expression, arg)
         if value:
             return value
         if time.monotonic() >= deadline:
-            raise TimeoutError('condition not met within %d ms: %s' % (timeout, expression[:200]))
+            seen = ''
+            if debug:
+                try:
+                    seen = ' · the page: %r' % (page.evaluate(debug),)
+                except Exception as error:  # the page itself may be what failed
+                    seen = ' · the page could not be read: %s' % error
+            raise TimeoutError('condition not met within %d ms: %s%s' % (timeout, expression[:200], seen))
         page.wait_for_timeout(POLL_MS)

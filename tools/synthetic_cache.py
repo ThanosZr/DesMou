@@ -9,6 +9,7 @@ accountless read stays a separate check (tools/live_sync.py) that prints its rea
 Synthetic data only: no upstream bytes, no personal data, no network.
 """
 from contextlib import contextmanager
+from pathlib import Path
 from unittest.mock import patch
 
 from desmou.sync import SOURCES, PublicCache, PublicTransport, Unavailable, git_hash
@@ -45,6 +46,9 @@ def seed_catalogue(root):
 def seed(root):
     """Synthetic catalogue plus the pinned synthetic PDFs used by viewer tests."""
     from tools.pdf_e2e import seed_pdf
+    # macOS: the temporary folder is reached through a link (/var -> /private/var), which
+    # DesMou's cache refuses; the folder's real path is the same folder (USER D257, WebKit on macOS).
+    root = Path(root).resolve(strict=True)
     seed_catalogue(root)
     return seed_pdf(root)
 

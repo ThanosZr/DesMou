@@ -159,64 +159,64 @@ jobs:
         run: |
           python -m pip install --only-binary=:all: wasmtime==51.0.0
           python -m tools.install_pdf_wasm
-      - name: Offline UI acceptance (planner, docking, PDF) ({{ matrix.engine }})
+      - name: Offline UI acceptance (planner, docking, PDF) (${{ matrix.engine }})
         if: runner.os == 'Linux'
         run: python -m tools.browser_e2e
-      - name: Private settings across a restart ({{ matrix.engine }})
+      - name: Private settings across a restart (${{ matrix.engine }})
         if: runner.os == 'Linux'
         run: python -m tools.settings_e2e
-      - name: Local Navigator and Forum links ({{ matrix.engine }})
+      - name: Local Navigator and Forum links (${{ matrix.engine }})
         if: runner.os == 'Linux'
         run: python -m tools.navigator_e2e
-      - name: What DesMou does and the Navigator in Greek ({{ matrix.engine }})
+      - name: What DesMou does and the Navigator in Greek (${{ matrix.engine }})
         if: runner.os == 'Linux'
         run: python -m tools.features_e2e
-      - name: The Navigator's optional model (MOCK) ({{ matrix.engine }})
+      - name: The Navigator's optional model (MOCK) (${{ matrix.engine }})
         if: runner.os == 'Linux'
         run: python -m tools.navmodel_e2e
-      - name: Local search, greeklish, Inbox to documents ({{ matrix.engine }})
+      - name: Local search, greeklish, Inbox to documents (${{ matrix.engine }})
         if: runner.os == 'Linux'
         run: python -m tools.search_e2e
-      - name: Editor tools, cover page and print ({{ matrix.engine }})
+      - name: Editor tools, cover page and print (${{ matrix.engine }})
         if: runner.os == 'Linux'
         run: python -m tools.doctools_e2e
-      - name: Course map, file organization, ChatGPT handoff ({{ matrix.engine }})
+      - name: Course map, file organization, ChatGPT handoff (${{ matrix.engine }})
         if: runner.os == 'Linux'
         run: python -m tools.coursemap_e2e
-      - name: Comments on PDF pages ({{ matrix.engine }})
+      - name: Comments on PDF pages (${{ matrix.engine }})
         if: runner.os == 'Linux'
         run: python -m tools.annotations_e2e
-      - name: PDF tools and the renderer install button ({{ matrix.engine }})
+      - name: PDF tools and the renderer install button (${{ matrix.engine }})
         if: runner.os == 'Linux'
         run: python -m tools.pdftools_e2e
-      - name: Search with names and places of exam files ({{ matrix.engine }})
+      - name: Search with names and places of exam files (${{ matrix.engine }})
         if: runner.os == 'Linux'
         run: python -m tools.search_organized_e2e
-      - name: GitHub workflow view against a FAKE GitHub ({{ matrix.engine }})
+      - name: GitHub workflow view against a FAKE GitHub (${{ matrix.engine }})
         if: runner.os == 'Linux'
         run: python -m tools.workflow_e2e
-      - name: Chat with channels, local ({{ matrix.engine }})
+      - name: Chat with channels, local (${{ matrix.engine }})
         if: runner.os == 'Linux'
         run: python -m tools.chat_e2e
-      - name: Tab strip and tab groups ({{ matrix.engine }})
+      - name: Tab strip and tab groups (${{ matrix.engine }})
         if: runner.os == 'Linux'
         run: python -m tools.strip_e2e
-      - name: Grouping by course, font, left menu order ({{ matrix.engine }})
+      - name: Grouping by course, font, left menu order (${{ matrix.engine }})
         if: runner.os == 'Linux'
         run: python -m tools.grouping_e2e
-      - name: Find/replace, source and preview, Markdown to LaTeX ({{ matrix.engine }})
+      - name: Find/replace, source and preview, Markdown to LaTeX (${{ matrix.engine }})
         if: runner.os == 'Linux'
         run: python -m tools.edittools_e2e
-      - name: Inbox (headless) ({{ matrix.engine }})
+      - name: Inbox (headless) (${{ matrix.engine }})
         if: runner.os == 'Linux'
         run: python -m tools.inbox_e2e
-      - name: Documents view and editor ({{ matrix.engine }})
+      - name: Documents view and editor (${{ matrix.engine }})
         if: runner.os == 'Linux'
         run: python -m tools.docs_e2e
-      - name: Sky rendering and reduced motion ({{ matrix.engine }})
+      - name: Sky rendering and reduced motion (${{ matrix.engine }})
         if: runner.os == 'Linux'
         run: python -m tools.sky_e2e
-      - name: Placement and separate windows (headless) ({{ matrix.engine }})
+      - name: Placement and separate windows (headless) (${{ matrix.engine }})
         if: runner.os == 'Linux'
         run: python -m tools.windows_e2e
       - name: Private settings across a restart (webkit, macOS)

@@ -275,6 +275,7 @@ def run(browser, server, root):
         expect(lt.locator('[data-dt-format]')).to_have_value('tabular')
         lt.locator('.dt-stack input[type=text]').fill('Μετρήσεις & τιμές 50%')
         lt.locator('[data-dt-table-insert]').click()
+        expect(led.locator('.docs-source')).to_have_value(re.compile(r'\\begin\{table\}\[htbp\]'))  # inserted before it is read
         with_table = led.locator('.docs-source').input_value()
         require('\\begin{table}[htbp]' in with_table and '\\caption{Μετρήσεις \\& τιμές 50\\%}' in with_table and '$V$ &' in with_table, 'tabular float with caption')
         led.locator('[data-dt-open="cover"]').click()
