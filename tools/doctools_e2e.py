@@ -15,7 +15,7 @@ main.tex as a titlepage, the document compiles (2 pages) and the cover is remove
 for byte. The table builder works in a separate window too; the Navigator explains the tools
 and opens one on "Do it"; Greek labels; no page errors.
 """
-from tools.e2e_engine import keyboard_undo, launch as launch_engine, script_paste_carries, undo  # USER D257: chromium, firefox or webkit
+from tools.e2e_engine import chromium, keyboard_undo, launch as launch_engine, script_paste_carries, undo  # USER D257: chromium, firefox or webkit
 import argparse
 import json
 import re
@@ -264,10 +264,11 @@ def run(browser, server, root):
         ed.locator('.docs-toolbar button', has_text='Print / PDF').click()
         require(page.evaluate('window.__printed') == 1, 'the print dialog was asked for once')
         expect(page.locator('#docs-print-root .dt-cover')).to_have_count(1)
-        pages = pdf_pages(page.pdf(format='A4', print_background=True))
+        # Printing the page to a PDF is the test library's Chromium-only instrument (USER D257).
+        pages = pdf_pages(page.pdf(format='A4', print_background=True)) if chromium() else None
         page.evaluate('() => dispatchEvent(new Event("afterprint"))')
         expect(page.locator('#docs-print-root')).to_have_count(0)
-        out['print_pages'] = len(pages) if pages is not None else 'not read (no pypdfium2 or pdftotext)'
+        out['print_pages'] = len(pages) if pages is not None else 'not read (no pypdfium2 or pdftotext)' if chromium() else 'not measurable in this engine (print to PDF is Chromium-only in the test library)'
         flat = lambda t: ' '.join(t.split())
         require(pages is None or len(pages) >= 3 and 'Β. Ελεγκτής' in pages[0] and course['title'] in pages[0] and 'Τέλος' not in pages[0], 'cover alone on page 1: %r' % pages[:1])
         require(pages is None or 'Κυκλώματα — Θέμα 1' in flat(pages[1]) and 'Ισχύς' in pages[1], 'the solution from page 2: %r' % (pages or [])[1:2])

@@ -121,7 +121,9 @@ def run(browser, server, root):
         expect(primary).to_have_text('Do it: Use “Θέματα Φεβ 2024.pdf” as the statement of “Γραμμική — Θέμα 1”')
         require(server.documents.files(tex['id'])['statement'] is None, 'a proposal changes nothing')
         primary.click()
-        expect(page.locator('.panel[data-pdf-ready]').first).to_have_attribute('data-pdf-ready', '1:100')  # the statement beside
+        # The statement beside; a first render may compile the portable renderer (macOS in the CI),
+        # so the same 35 s as the PDF viewer's own check (tools/pdf_e2e.py), USER D257.
+        expect(page.locator('.panel[data-pdf-ready]').first).to_have_attribute('data-pdf-ready', '1:100', timeout=35000)
         page.locator('#navigator').click()
         expect(page.locator('.navigator-a[data-intent=statement]').last.locator('.navigator-status')).to_have_text('Done.')
         statement = server.documents.files(tex['id'])['statement']
