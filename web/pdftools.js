@@ -165,12 +165,18 @@ function ptMount(panel,t,ctx){
     setMode('select');
     // A view drawn while hidden (an inactive tab, a restored layout) has no size: when the page
     // image gets one, or another, draw the text layer and the drawings again.
-    let shown='';
+    // USER D257: drawn in the next frame, not inside the observer's callback, so drawing never
+    // resizes what is observed while its notifications are delivered (WebKit reported the loop).
+    let shown='',frame=0;
     const observer=typeof ResizeObserver==='function'?new ResizeObserver(()=>{
-        const s=size(),k=s?Math.round(s.w)+'x'+Math.round(s.h):'';
-        if(k===shown||state.disposed)return;shown=k;
-        if(!s||ctx.image.hidden)return;
-        drawInk();const v=pages.get(t.page);if(v)buildText(v);
+        if(frame||state.disposed)return;
+        const w=ctx.image.ownerDocument.defaultView||window;
+        frame=w.requestAnimationFrame(()=>{frame=0;
+            const s=size(),k=s?Math.round(s.w)+'x'+Math.round(s.h):'';
+            if(k===shown||state.disposed)return;shown=k;
+            if(!s||ctx.image.hidden)return;
+            drawInk();const v=pages.get(t.page);if(v)buildText(v);
+        });
     }):null;
     observer?.observe(ctx.image);
 
