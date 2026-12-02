@@ -13,6 +13,7 @@ page (instead of the Forum, which this check never contacts) that offers a PDF a
 the file must land in the Inbox without a prompt, be listed with the host it came from, and the
 temporary profile must be gone after the window closes. Not a physical-desktop result.
 """
+from tools.e2e_engine import launch as launch_engine  # USER D257: chromium, firefox or webkit
 import argparse
 import hashlib
 import http.server
@@ -242,7 +243,7 @@ def main():
         from tools.synthetic_cache import offline_public_sources, seed
         with tempfile.TemporaryDirectory(prefix='desmou-inbox-e2e-') as root, sync_playwright() as playwright, offline_public_sources():
             seed(root)
-            browser = playwright.chromium.launch(headless=True)
+            browser = launch_engine(playwright)
             try:
                 with running_server(root) as server:
                     report['headless'] = headless(browser, server, root)

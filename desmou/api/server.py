@@ -126,6 +126,7 @@ class Server(ThreadingHTTPServer):
         self.forum_window = ForumWindow(workspace_root)
         self.discord_window = DiscordWindow(workspace_root)  # D180
         self.browser_exe = None
+        self.app_host = 'app'  # USER D257: 'app' (a Chromium app window), 'window' (DesMou's own, embedded.py) or 'tab'
         # T007 slice 1 (D099): private study documents, the LaTeX adapter and pinned assets.
         self.documents_slot = threading.BoundedSemaphore(1)
         self.doc_assets = Assets(workspace_root)
@@ -376,7 +377,7 @@ class Handler(BaseHTTPRequestHandler):
         if s.startup_profile is not None:
             s.startup_profile.mark('ready')
         s.ready.set()
-        return {'ready': True, 'profile_startup': s.startup_profile is not None, 'native_windows': s.native_windows.launch is not None}
+        return {'ready': True, 'profile_startup': s.startup_profile is not None, 'native_windows': s.native_windows.launch is not None, 'host': s.app_host}
 
     def do_GET(self):
         if not self.allowed():

@@ -1,4 +1,5 @@
 """Offline real Chromium + authenticated production PDF route on Windows/macOS."""
+from tools.e2e_engine import launch as launch_engine  # USER D257: chromium, firefox or webkit
 import json
 import platform
 import tempfile
@@ -19,7 +20,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix='desmou-portable-e2e-') as root, sync_playwright() as pw:
         root = Path(root).resolve(strict=True)  # canonicalize trusted OS temporary directory
         refs = seed(root)
-        browser = pw.chromium.launch(headless=True, chromium_sandbox=True)
+        browser = launch_engine(pw, chromium_sandbox=True)
         try:
             with running_server(root) as server:
                 result = run_pdf(browser, server, refs)

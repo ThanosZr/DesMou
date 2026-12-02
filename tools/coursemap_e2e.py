@@ -11,6 +11,7 @@ backend (recorded, no file manager); ChatGPT: the folder of the file, the instru
 the pasted answer as a Markdown solution with the exam file as its statement; course -> Forum links
 pasted as lines and saved only after the preview (D126). No page errors, no foreign requests.
 """
+from tools.e2e_engine import chromium, clipboard_permissions, launch as launch_engine  # USER D257: chromium, firefox or webkit
 import json
 import tempfile
 import time
@@ -51,7 +52,7 @@ def seed(root):
 
 def run(browser, server, root, refs):
     from playwright.sync_api import expect
-    context = browser.new_context(viewport={'width': 1440, 'height': 900}, service_workers='block', permissions=['clipboard-read', 'clipboard-write'])
+    context = browser.new_context(viewport={'width': 1440, 'height': 900}, service_workers='block', permissions=clipboard_permissions())
     page = context.new_page()
     page.set_default_timeout(15000)
     errors, foreign = [], []
@@ -146,7 +147,8 @@ def run(browser, server, root, refs):
         page.locator('#organize').click()
         expect(page.locator('#org-proposal')).to_contain_text("git mv '%s' '1o_Εξάμηνο/DesMou_Synthetic_PDF/2026/KΑΝ/Θέμα Φεβρουάριος.pdf'" % refs[0]['path'])
         page.locator('#org-copy').click()
-        require('git mv' in page.evaluate('navigator.clipboard.readText()'), 'proposal copied')
+        if chromium():  # USER D257: the clipboard is read back only where the test library may
+            require('git mv' in page.evaluate('navigator.clipboard.readText()'), 'proposal copied')
         page.locator('#org-open-all').click()
         expect(page.locator('#org-message')).to_contain_text('Άνοιξε:')
         base = Path(root) / 'Μαθήματα'
@@ -165,7 +167,8 @@ def run(browser, server, root, refs):
         gpt.get_by_role('button', name='↗ Άνοιγμα ChatGPT').click()
         gpt.get_by_role('button', name='📋 Αντιγραφή οδηγιών').click()
         expect(gpt.locator('.org-msg')).to_have_text('Αντιγράφηκε')
-        require('Μετάτρεψε το συνημμένο αρχείο' in page.evaluate('navigator.clipboard.readText()'), 'instructions copied')
+        if chromium():  # USER D257: the clipboard is read back only where the test library may
+            require('Μετάτρεψε το συνημμένο αρχείο' in page.evaluate('navigator.clipboard.readText()'), 'instructions copied')
         gpt.locator('textarea').fill(ANSWER)
         gpt.get_by_role('button', name='Δημιουργία λύσης Markdown').click()
         expect(page.locator('.dock-tab', has_text='✎ beta')).to_have_count(1)
@@ -185,7 +188,8 @@ def run(browser, server, root, refs):
         wait_js(page, '() => Object.values(settingsValue.forum.courses).includes("https://shmmy.ntua.gr/forum/viewforum.php?f=901")')
         expect(card.locator('.forum-course', has_text='Συνθετικοί Μεταγλωττιστές')).to_be_visible()
         card.get_by_role('button', name='📋 Αντιγραφή αντιστοίχισης').click()
-        require('Συνθετικοί Μεταγλωττιστές | https://shmmy.ntua.gr/forum/viewforum.php?f=901' in page.evaluate('navigator.clipboard.readText()'), 'mapping copied')
+        if chromium():  # USER D257: the clipboard is read back only where the test library may
+            require('Συνθετικοί Μεταγλωττιστές | https://shmmy.ntua.gr/forum/viewforum.php?f=901' in page.evaluate('navigator.clipboard.readText()'), 'mapping copied')
         deadline = time.monotonic() + 5
         while not links and time.monotonic() < deadline:
             time.sleep(0.05)
@@ -205,17 +209,20 @@ def run(browser, server, root, refs):
         require(not any(x['over'] for x in look['nav'] + look['course']), 'no label overflows %r' % look)
         # The accessible name as Chromium computes it (its accessibility tree, not the test library's own
         # name algorithm, which differs between Playwright versions): the symbol is not part of it.
-        cdp = page.context.new_cdp_session(page)
-        root = cdp.send('DOM.getDocument', {'depth': 0})['root']['nodeId']
-        names = {}
-        for b in look['nav']:
-            node = cdp.send('DOM.querySelector', {'nodeId': root, 'selector': '#' + b['id']})['nodeId']
-            ax = cdp.send('Accessibility.getPartialAXTree', {'nodeId': node, 'fetchRelatives': False})['nodes']
-            names[b['id']] = next((n.get('name', {}).get('value') for n in ax if n.get('role', {}).get('value') == 'button'), None)
         text = page.evaluate('() => Object.fromEntries([...document.querySelectorAll("aside nav button")].map(b => [b.id, b.textContent.trim()]))')
+        names = dict(text)
+        cdp = None
+        if chromium():  # USER D257: Chromium's own accessibility tree (DevTools protocol), Chromium only
+            cdp = page.context.new_cdp_session(page)
+            root = cdp.send('DOM.getDocument', {'depth': 0})['root']['nodeId']
+            for b in look['nav']:
+                node = cdp.send('DOM.querySelector', {'nodeId': root, 'selector': '#' + b['id']})['nodeId']
+                ax = cdp.send('Accessibility.getPartialAXTree', {'nodeId': node, 'fetchRelatives': False})['nodes']
+                names[b['id']] = next((n.get('name', {}).get('value') for n in ax if n.get('role', {}).get('value') == 'button'), None)
         require(names == text and names.get('chat') == 'Chat' and names.get('features') in ('What DesMou does', 'Τι κάνει το DesMou'), 'the symbol is not part of the name %r %r' % (names, text))
         require(page.evaluate('() => document.getElementById("features").title') == text['features'], 'the features button has its words as tooltip')
-        cdp.detach()
+        if cdp:
+            cdp.detach()
         # D212: the logo, the tabs and the toolbar share the dark bar; the toolbar's buttons show a symbol,
         # keep their words as accessible name and tooltip, and nothing in the bar overflows or wraps.
         bar = page.evaluate('''() => {
@@ -240,7 +247,7 @@ def main():
     from tools.synthetic_cache import offline_public_sources
     with tempfile.TemporaryDirectory(prefix='desmou-coursemap-e2e-') as root, sync_playwright() as playwright, offline_public_sources():
         refs = seed(root)
-        browser = playwright.chromium.launch(headless=True)
+        browser = launch_engine(playwright)
         try:
             with running_server(root) as server:
                 result = run(browser, server, root, refs)

@@ -14,6 +14,7 @@ course page, under their semester; collapsed categories, channels and messages a
 after a restart of the server on the same folder; the Navigator; the ΣΗΜΜΥ Discord beside the chat
 (its invite opened through the backend opener, recorded here); the narrow layout; Greek.
 """
+from tools.e2e_engine import launch as launch_engine  # USER D257: chromium, firefox or webkit
 import json
 import tempfile
 from urllib.parse import urlsplit
@@ -274,7 +275,7 @@ def main():
     out = {}
     with tempfile.TemporaryDirectory(prefix='desmou-chat-e2e-') as root, sync_playwright() as playwright, offline_public_sources():
         seed(root)
-        browser = playwright.chromium.launch(headless=True)
+        browser = launch_engine(playwright)
         try:
             run(browser, root, out)
         finally:

@@ -84,16 +84,21 @@ def confirm_click(page, selector):
 
 
 def lifecycle(page, course_index):
-    cdp = page.context.new_cdp_session(page)
+    from tools.e2e_engine import chromium
+    # USER D257: the heap and DOM counters come from Chromium's DevTools protocol; other engines
+    # run the same 100 cycles and report those counters as not measured.
+    cdp = page.context.new_cdp_session(page) if chromium() else None
+    send = (lambda method: cdp.send(method)) if cdp else (lambda method: None)
     try:
-        cdp.send('HeapProfiler.collectGarbage')
-        heap_before = cdp.send('Runtime.getHeapUsage')['usedSize']
-        dom_before = cdp.send('Memory.getDOMCounters')
+        send('HeapProfiler.collectGarbage')
+        heap_before = (send('Runtime.getHeapUsage') or {}).get('usedSize')
+        dom_before = send('Memory.getDOMCounters')
         with BrowserRSS() as rss:
             samples = page.evaluate('''async (index) => {
                 const results=[], longTasks=[];
                 const observer=new PerformanceObserver(list=>longTasks.push(...list.getEntries().map(e=>e.duration)));
-                observer.observe({entryTypes:['longtask']});
+                const timed=PerformanceObserver.supportedEntryTypes.includes('longtask'); // Chromium only (USER D257)
+                if(timed)observer.observe({entryTypes:['longtask']});
                 const paint=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
                 for(let i=0;i<100;i++){
                     const t=performance.now();
@@ -102,19 +107,20 @@ def lifecycle(page, course_index):
                     document.querySelector('#left [data-dock-action="close"]').click();
                     await paint();
                 }
-                observer.disconnect();return {results,longTasks};
+                observer.disconnect();return {results,longTasks:timed?longTasks:null};
             }''', course_index)
         assert_clean(page)
-        cdp.send('HeapProfiler.collectGarbage')
-        heap_after = cdp.send('Runtime.getHeapUsage')['usedSize']
-        dom_after = cdp.send('Memory.getDOMCounters')
+        send('HeapProfiler.collectGarbage')
+        heap_after = (send('Runtime.getHeapUsage') or {}).get('usedSize')
+        dom_after = send('Memory.getDOMCounters')
         return {'course_open_to_double_raf': distribution(samples['results']),
-                'cycles': 100, 'long_tasks': len(samples['longTasks']),
+                'cycles': 100, 'long_tasks': None if samples['longTasks'] is None else len(samples['longTasks']),
                 'js_heap_before_bytes': heap_before, 'js_heap_after_bytes': heap_after,
                 'dom_before': dom_before, 'dom_after': dom_after,
                 'sampled_chromium_peak_aggregate_rss_kib': max(rss.values, default=None)}
     finally:
-        cdp.detach()
+        if cdp:
+            cdp.detach()
 
 
 def run_docking(browser, server, expected=None):

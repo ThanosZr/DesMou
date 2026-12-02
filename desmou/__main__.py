@@ -59,9 +59,13 @@ def main(argv=None):
     modes.add_argument('--status', action='store_true')
     modes.add_argument('--browser', action='store_true', help='explicit system browser fallback')
     modes.add_argument('--smoke-browser', action='store_true', help='launch, await authenticated UI, close')
+    parser.add_argument('--window', action='store_true',
+                        help="DesMou's own window with the system web view (pywebview), even if a Chromium browser exists")
     modes.add_argument('--package-check', action='store_true',
                        help='check what this build needs to start (offline, no window); prints JSON')
     args = parser.parse_args(argv)
+    if args.window and (args.browser or args.status or args.package_check):
+        parser.error('--window goes alone or with --smoke-browser')
     if args.smoke_browser or args.package_check:
         try:
             report_stream(os.environ)
@@ -76,7 +80,7 @@ def main(argv=None):
         from .package_check import main as check
         return check()
     from .api.launcher import launch
-    return launch(args.browser, args.lang, args.smoke_browser)
+    return launch(args.browser, args.lang, args.smoke_browser, window=args.window)
 
 
 if __name__ == '__main__':

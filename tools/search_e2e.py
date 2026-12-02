@@ -12,6 +12,7 @@ figures/ and turns the note into a new Markdown solution; the Documents view sea
 documents and offers a spelling suggestion; Greek labels; no page errors, no foreign
 requests. Reports the search latency in this workspace.
 """
+from tools.e2e_engine import launch as launch_engine  # USER D257: chromium, firefox or webkit
 import argparse
 import hashlib
 import io
@@ -268,7 +269,7 @@ def main():
     report = {'search_e2e': 'passed', 'source': 'synthetic seeded snapshot', 'network': 'controlled offline'}
     with tempfile.TemporaryDirectory(prefix='desmou-search-e2e-') as root, sync_playwright() as playwright, offline_public_sources():
         seed(root)
-        browser = playwright.chromium.launch(headless=True)
+        browser = launch_engine(playwright)
         try:
             with running_server(root) as server:
                 report.update(run(browser, server, root))

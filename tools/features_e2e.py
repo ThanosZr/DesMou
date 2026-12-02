@@ -10,6 +10,7 @@ returns. In Greek: the view and the button; the Navigator corrects a typo and sa
 εννοείς…;"), answers as written on request, names a feature, proposes the next steps, which ask
 again; nothing changes before a click. No request leaves DesMou's origin, no page error.
 """
+from tools.e2e_engine import launch as launch_engine  # USER D257: chromium, firefox or webkit
 import json
 import tempfile
 from urllib.parse import urlsplit
@@ -47,13 +48,15 @@ def run(browser, server):
         # Playwright 1.51.0 counts a decorative ::before in its own name algorithm, D208), its words as tooltip.
         button = page.locator('aside nav #features')
         expect(button).to_have_count(1)
-        cdp = page.context.new_cdp_session(page)
-        root = cdp.send('DOM.getDocument', {'depth': 0})['root']['nodeId']
-        node = cdp.send('DOM.querySelector', {'nodeId': root, 'selector': '#features'})['nodeId']
-        ax = cdp.send('Accessibility.getPartialAXTree', {'nodeId': node, 'fetchRelatives': False})['nodes']
-        name = next((n.get('name', {}).get('value') for n in ax if n.get('role', {}).get('value') == 'button'), None)
-        cdp.detach()
-        require(name == 'What DesMou does', 'accessible name %r' % name)
+        from tools.e2e_engine import chromium
+        if chromium():  # USER D257: Chromium's own accessibility tree (DevTools protocol), Chromium only
+            cdp = page.context.new_cdp_session(page)
+            root = cdp.send('DOM.getDocument', {'depth': 0})['root']['nodeId']
+            node = cdp.send('DOM.querySelector', {'nodeId': root, 'selector': '#features'})['nodeId']
+            ax = cdp.send('Accessibility.getPartialAXTree', {'nodeId': node, 'fetchRelatives': False})['nodes']
+            name = next((n.get('name', {}).get('value') for n in ax if n.get('role', {}).get('value') == 'button'), None)
+            cdp.detach()
+            require(name == 'What DesMou does', 'accessible name %r' % name)
         require(page.evaluate('() => document.getElementById("features").title') == 'What DesMou does', 'tooltip')
         require(page.evaluate('() => getComputedStyle(document.getElementById("features"), "::before").content').startswith('"✨"'), 'the symbol')
         button.click()
@@ -155,7 +158,7 @@ def main():
     from tools.synthetic_cache import offline_public_sources, seed
     with tempfile.TemporaryDirectory(prefix='desmou-features-e2e-') as root, sync_playwright() as playwright, offline_public_sources():
         seed(root)
-        browser = playwright.chromium.launch(headless=True)
+        browser = launch_engine(playwright)
         try:
             with running_server(root) as server:
                 result = run(browser, server)

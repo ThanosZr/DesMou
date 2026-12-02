@@ -8,6 +8,7 @@ positions, saved layouts with a separate window restored as an explicit reopen a
 popup denial fallback and no credential in the auxiliary page. Real OS windows, drag-out
 and X11 identity are tools/aux_windows_e2e.py (headed Linux).
 """
+from tools.e2e_engine import launch as launch_engine  # USER D257: chromium, firefox or webkit
 import json
 import platform
 import tempfile
@@ -26,7 +27,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix='desmou-window-e2e-') as directory, sync_playwright() as pw, offline_public_sources():
         root = Path(directory).resolve(strict=True)
         refs = seed(root)
-        browser = pw.chromium.launch(headless=True)
+        browser = launch_engine(pw)
         try:
             errors, foreign = [], []
 

@@ -1,5 +1,6 @@
 """Write requirements-pdf.txt (the `pdf` extra of pyproject.toml, USER D230, D231) and
-requirements-models.txt (the models' runtime, USER D240), every wheel pinned by its SHA-256.
+requirements-models.txt (the models' runtime, USER D240) and requirements-window.txt (DesMou's own
+window, USER D257), every wheel pinned by its SHA-256.
 
 Developer tool, needs the network (pypi.org); DesMou never runs it. Wheels only (no sdist), so
 installing builds and runs nothing; the files are listed as PyPI reports them. Run:
@@ -34,6 +35,29 @@ MODELS_HEADER = '''# The runtime of DesMou's optional local models (USER D240): 
 --only-binary :all:
 --require-hashes
 '''
+# USER D256/D257: DesMou's own window with the system's web view (desmou/api/embedded.py): pywebview
+# and what it needs per platform; proxy_tools (sdist only) is replaced by DesMou itself, so these
+# install with --no-deps. Linux uses the system's PyGObject and WebKitGTK (or Qt WebEngine).
+WINDOW_OUT = ROOT / 'requirements-window.txt'
+WINDOW = [('pywebview', '6.2.1', None), ('bottle', '0.13.5', None), ('typing_extensions', '4.16.0', None),
+          ('pythonnet', '3.2.1', 'sys_platform == "win32"'), ('clr_loader', '0.3.1', 'sys_platform == "win32"'),
+          ('cffi', '2.1.1', 'sys_platform == "win32"'), ('pycparser', '3.12', 'sys_platform == "win32"'),
+          ('pyobjc-core', '13.1', 'sys_platform == "darwin"'), ('pyobjc-framework-Cocoa', '13.1', 'sys_platform == "darwin"'),
+          ('pyobjc-framework-Quartz', '13.1', 'sys_platform == "darwin"'), ('pyobjc-framework-WebKit', '13.1', 'sys_platform == "darwin"'),
+          ('pyobjc-framework-Security', '13.1', 'sys_platform == "darwin"'),
+          ('pyobjc-framework-UniformTypeIdentifiers', '13.1', 'sys_platform == "darwin"')]
+WINDOW_HEADER = '''# DesMou's own window with the system's web view (USER D256, D257; desmou/api/embedded.py):
+# used when no Chromium-family browser is found, or with `--window`. Optional. Every wheel PyPI
+# serves for the marker's platforms is pinned by its SHA-256 (python -m tools.pdf_runtime_pin).
+# Wheels only and --no-deps: installing builds and runs nothing (pywebview's proxy_tools exists
+# only as a source archive; DesMou replaces it). With the Python that runs DesMou:
+#     python -m pip install --no-deps -r requirements-window.txt
+# Windows uses WebView2 (part of Windows 10 and 11); macOS uses WKWebView; Linux also needs the
+# system's PyGObject and WebKitGTK (e.g. apt install python3-gi gir1.2-webkit2-4.1), so on Linux
+# DesMou runs with the system's Python or a venv created with --system-site-packages.
+--only-binary :all:
+--require-hashes
+'''
 HEADER = '''# The PDF renderer's packages: the `pdf` extra of pyproject.toml (USER D230, D231).
 # Every wheel PyPI serves for the marker's platforms is pinned by its SHA-256
 # (python -m tools.pdf_runtime_pin). Wheels only: installing builds and runs nothing.
@@ -60,18 +84,25 @@ def extra(pyproject=ROOT / 'pyproject.toml'):
     return out
 
 
-def wanted(filename, marker):
+def wanted(filename, marker, pure=False):
     """A wheel for one of the marker's platforms (CPython 3.11+ where the wheel is per version)."""
     if not filename.endswith('.whl'):
         return False
     tags = filename[:-4].split('-')
     python, abi, platform = tags[-3], tags[-2], tags[-1]
+    if pure and '.' in python:  # a wheel for several Pythons, e.g. pythonnet's cp311.cp312...cp315
+        ok = [t for t in python.split('.') if t == 'py3' or (t.startswith('cp3') and t[3:].isdigit() and int(t[3:]) >= 11)]
+        return bool(ok) and (platform == 'any' or wanted(filename.replace(python, ok[0]), marker, pure))
     if python.startswith('cp'):
         # A stable-ABI wheel (abi3) built for an older CPython works on every later one.
         if not python[2:].isdigit() or (abi != 'abi3' and int(python[3:]) < 11):
             return False
-    elif python != 'py3':
+    elif python != 'py3' and not (pure and 'py3' in python.split('.')):
         return False
+    if platform == 'any':
+        # A pure-Python wheel: only for packages that are pure Python (USER D257, the window's
+        # pins); wasmtime's `any` wheel, for one, has no engine inside, so the PDF pins skip it.
+        return pure
     if marker is None or 'sys_platform' not in marker:  # every platform
         return any(t in platform for t in ('manylinux', 'musllinux', 'macosx')) or platform.startswith('win')
     linux = 'linux' in marker
@@ -81,11 +112,11 @@ def wanted(filename, marker):
     return windows_mac and (platform.startswith('win') or platform.startswith('macosx'))
 
 
-def render(pins, metadata, header=HEADER):
+def render(pins, metadata, header=HEADER, pure=False):
     lines = [header]
     for name, version, marker in pins:
         files = sorted((u['filename'], u['digests']['sha256']) for u in metadata[(name, version)]['urls']
-                       if u['packagetype'] == 'bdist_wheel' and not u.get('yanked') and wanted(u['filename'], marker))
+                       if u['packagetype'] == 'bdist_wheel' and not u.get('yanked') and wanted(u['filename'], marker, pure))
         if not files:
             raise ValueError('no wheel for ' + name)
         lines.append(f'{name}=={version} ; {marker.replace(chr(39), chr(34))} \\\n' if marker else f'{name}=={version} \\\n')
@@ -107,8 +138,8 @@ def main(argv=None):
     parser.add_argument('--check', action='store_true', help='compare with requirements-pdf.txt instead of writing it')
     args = parser.parse_args(argv)
     status = 0
-    for out, pins, header in ((OUT, extra(), HEADER), (MODELS_OUT, MODELS, MODELS_HEADER)):
-        text = render(pins, {(name, version): fetch(name, version) for name, version, _ in pins}, header)
+    for out, pins, header, pure in ((OUT, extra(), HEADER, False), (MODELS_OUT, MODELS, MODELS_HEADER, False), (WINDOW_OUT, WINDOW, WINDOW_HEADER, True)):
+        text = render(pins, {(name, version): fetch(name, version) for name, version, _ in pins}, header, pure)
         if args.check:
             same = out.read_text(encoding='utf-8') == text
             print(out.name + (' matches PyPI' if same else ' DIFFERS from PyPI'))

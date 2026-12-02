@@ -179,23 +179,26 @@ def run_pdf(browser, server, refs, expected=None):
         }''', refs)
         assert denied == [403, 400, 404], denied
         cancellation = prove_backend_cancellation(page, server, refs[0], ready)
-        cdp = context.new_cdp_session(page)
+        from tools.e2e_engine import chromium
+        # USER D257: heap and DOM counters from Chromium's DevTools protocol only; elsewhere not measured.
+        cdp = context.new_cdp_session(page) if chromium() else None
+        send = (lambda method: cdp.send(method)) if cdp else (lambda method: None)
         try:
-            cdp.send('HeapProfiler.collectGarbage'); heap_before = cdp.send('Runtime.getHeapUsage')['usedSize']; dom_before = cdp.send('Memory.getDOMCounters')
+            send('HeapProfiler.collectGarbage'); heap_before = (send('Runtime.getHeapUsage') or {}).get('usedSize'); dom_before = send('Memory.getDOMCounters')
             mixed_start = time.monotonic()
             job = page.evaluate("api('/api/jobs',{revision:1,steps:80})")['id']
             with BrowserRSS() as rss:
                 results = page.evaluate('''async()=>{
-                    const samples=[],longTasks=[];const observer=new PerformanceObserver(list=>longTasks.push(...list.getEntries().map(e=>e.duration)));observer.observe({entryTypes:['longtask']});
+                    const samples=[],longTasks=[];const observer=new PerformanceObserver(list=>longTasks.push(...list.getEntries().map(e=>e.duration)));const timed=PerformanceObserver.supportedEntryTypes.includes('longtask');if(timed)observer.observe({entryTypes:['longtask']});
                     const panel=document.querySelector('#left .panel'),paint=()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
                     for(let i=0;i<12;i++){
                         const p=i%2?1:2,start=performance.now();panel.querySelector('[data-pdf="'+(p===2?'next':'prev')+'"]').click();
                         while(panel.dataset.pdfReady!==p+':150'){if(performance.now()-start>35000)throw Error('PDF render timeout');await new Promise(r=>setTimeout(r,20));}
                         await paint();samples.push(performance.now()-start);
                     }
-                    observer.disconnect();return {samples,longTasks};
+                    observer.disconnect();return {samples,longTasks:timed?longTasks:null};
                 }''')
-            assert_clean(page); cdp.send('HeapProfiler.collectGarbage'); heap_after = cdp.send('Runtime.getHeapUsage')['usedSize']; dom_after = cdp.send('Memory.getDOMCounters')
+            assert_clean(page); send('HeapProfiler.collectGarbage'); heap_after = (send('Runtime.getHeapUsage') or {}).get('usedSize'); dom_after = send('Memory.getDOMCounters')
             # Raster optimization can finish the twelve frames before the concurrent
             # job completes. Observe its real terminal state, bounded by its own deadline.
             deadline = mixed_start+10
@@ -206,8 +209,9 @@ def run_pdf(browser, server, refs, expected=None):
             assert job_state == 'succeeded', job_state
             assert ready('left', 1, 150) == [480, 360] and ready('right', 2, 125) == [400, 300]
             saved = state(page); assert not errors and not foreign, (errors, foreign)
-            return {'layout': saved, 'backend_cancellation': cancellation, 'discovery_pdf_route_to_paint_ms':discovery_route_ms, 'page_to_decoded_double_raf': distribution(results['samples']), 'long_tasks':len(results['longTasks']), 'heap_before_bytes':heap_before, 'heap_after_bytes':heap_after, 'dom_before':dom_before, 'dom_after':dom_after, 'peak_chromium_rss_kib':max(rss.values,default=None),'mixed_job':job_state}
+            return {'layout': saved, 'backend_cancellation': cancellation, 'discovery_pdf_route_to_paint_ms':discovery_route_ms, 'page_to_decoded_double_raf': distribution(results['samples']), 'long_tasks':(None if results['longTasks'] is None else len(results['longTasks'])), 'heap_before_bytes':heap_before, 'heap_after_bytes':heap_after, 'dom_before':dom_before, 'dom_after':dom_after, 'peak_chromium_rss_kib':max(rss.values,default=None),'mixed_job':job_state}
         finally:
-            cdp.detach()
+            if cdp:
+                cdp.detach()
     finally:
         context.close()

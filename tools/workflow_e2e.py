@@ -9,6 +9,7 @@ confirmation key; the publication (merge); the Forum post text with the key; the
 (valid, and invalid after a change of one character). No page errors, and the page makes no
 request to anywhere but DesMou (GitHub is called only by the backend).
 """
+from tools.e2e_engine import launch as launch_engine  # USER D257: chromium, firefox or webkit
 import json
 import os
 import tempfile
@@ -196,7 +197,7 @@ def main():
     try:
         with tempfile.TemporaryDirectory(prefix='desmou-workflow-e2e-') as root, sync_playwright() as playwright, offline_public_sources():
             seed(root)
-            browser = playwright.chromium.launch(headless=True)
+            browser = launch_engine(playwright)
             try:
                 with running_server(root) as server:
                     opened = []

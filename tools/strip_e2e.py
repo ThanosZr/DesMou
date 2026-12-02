@@ -10,6 +10,7 @@ chip's menu, collapse and expand; Ctrl+PageDown/PageUp; "⇲" back to the view's
 ✕; the layout (strip, groups, the shown page) after a reload; no browser error, no request
 outside DesMou.
 """
+from tools.e2e_engine import launch as launch_engine  # USER D257: chromium, firefox or webkit
 import json
 import tempfile
 from urllib.parse import urlsplit
@@ -153,7 +154,7 @@ def main():
     out = {}
     with tempfile.TemporaryDirectory(prefix='desmou-strip-e2e-') as root, sync_playwright() as playwright, offline_public_sources():
         seed(root)
-        browser = playwright.chromium.launch(headless=True)
+        browser = launch_engine(playwright)
         try:
             with running_server(root) as server:
                 snap = run(browser, server, out)

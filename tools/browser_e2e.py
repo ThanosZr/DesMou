@@ -3,6 +3,7 @@
 The live accountless public read is a separate check (tools/live_sync.py); a GitHub API
 outage or rate limit must not mask UI regressions, and UI acceptance must not need it.
 """
+from tools.e2e_engine import launch as launch_engine  # USER D257: chromium, firefox or webkit
 import json
 from pathlib import Path
 import re
@@ -156,7 +157,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix='desmou-e2e-') as root, sync_playwright() as playwright, offline_public_sources() as offline:
         refs = seed(root)
         start = time.perf_counter()
-        browser = playwright.chromium.launch(headless=True)
+        browser = launch_engine(playwright)
         launch_ms = (time.perf_counter() - start) * 1000
         try:
             with running_server(root) as server:

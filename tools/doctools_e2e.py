@@ -15,6 +15,7 @@ main.tex as a titlepage, the document compiles (2 pages) and the cover is remove
 for byte. The table builder works in a separate window too; the Navigator explains the tools
 and opens one on "Do it"; Greek labels; no page errors.
 """
+from tools.e2e_engine import launch as launch_engine  # USER D257: chromium, firefox or webkit
 import argparse
 import json
 import re
@@ -363,7 +364,7 @@ def main():
         require(Assets(root).status()['katex']['installed'], 'KaTeX installed and verified')
         with sync_playwright() as playwright, offline_public_sources():
             seed(root)
-            browser = playwright.chromium.launch(headless=True)
+            browser = launch_engine(playwright)
             try:
                 with running_server(root) as server:
                     report.update(run(browser, server, root))

@@ -8,6 +8,7 @@ dialog says what it means); a message written in one copy appears in the other w
 a pseudonym change and a deletion travel too; Block in the second copy hides the first person's
 messages and Unblock brings them back. The pages make no request outside their own DesMou.
 """
+from tools.e2e_engine import launch as launch_engine  # USER D257: chromium, firefox or webkit
 import json
 import socket
 import tempfile
@@ -134,7 +135,7 @@ def main():
             sync_playwright() as playwright, offline_public_sources():
         seed(a)
         seed(b)
-        browser = playwright.chromium.launch(headless=True)
+        browser = launch_engine(playwright)
         try:
             run(browser, (a, b), out)
         finally:

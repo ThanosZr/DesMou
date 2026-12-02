@@ -10,6 +10,7 @@ search opening a closed image view with the comment marked, the image view in a 
 window; the comments after a new page
 load; no page errors, no foreign requests.
 """
+from tools.e2e_engine import launch as launch_engine  # USER D257: chromium, firefox or webkit
 import json
 import struct
 import tempfile
@@ -246,7 +247,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix='desmou-annotations-e2e-') as root, sync_playwright() as playwright, offline_public_sources():
         refs = seed(root)
         refs.append(seed_image(root))  # D133
-        browser = playwright.chromium.launch(headless=True)
+        browser = launch_engine(playwright)
         try:
             with running_server(root) as server:
                 result = run(browser, server, root, refs)

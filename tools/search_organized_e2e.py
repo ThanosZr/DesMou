@@ -9,6 +9,7 @@ is found by the Navigator ("… in my comments") under the file's new name and "
 opens the PDF at page 2 with the comment marked, also when the PDF view is already open on
 another page; no page errors, no foreign requests.
 """
+from tools.e2e_engine import launch as launch_engine  # USER D257: chromium, firefox or webkit
 import json
 import tempfile
 from urllib.parse import urlsplit
@@ -126,7 +127,7 @@ def main():
     from tools.synthetic_cache import offline_public_sources, seed
     with tempfile.TemporaryDirectory(prefix='desmou-search-organized-e2e-') as root, sync_playwright() as playwright, offline_public_sources():
         refs = seed(root)
-        browser = playwright.chromium.launch(headless=True)
+        browser = launch_engine(playwright)
         try:
             with running_server(root) as server:
                 result = run(browser, server, root, refs)

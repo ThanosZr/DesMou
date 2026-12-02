@@ -27,6 +27,9 @@ let windowClosing = false,
   childTimer = null,
   childLast = null,
   childReturning = false;
+// USER D257: where DesMou runs ('app': a Chromium app window, 'window': DesMou's own window with the
+// system web view, which opens no other windows, 'tab': a browser tab), from the ready reply.
+let appHost = "app";
 let windowNative = false,
   nativePolling = false,
   nativeDrag = null,
@@ -89,7 +92,7 @@ const windowWords = {
 const ww = (k) => windowWords[lang][k] || k;
 const boundedInt = (v, min, max, fallback) => (Number.isSafeInteger(v) ? Math.max(min, Math.min(max, v)) : fallback);
 const windowsCanOpen = (t) =>
-  connected && !nativeChild && t.visible !== false && !t.detached && (!windowNative || ["course", "document"].includes(t.kind));
+  connected && !nativeChild && appHost !== "window" && t.visible !== false && !t.detached && (!windowNative || ["course", "document"].includes(t.kind));
 const windowCanDetach = windowsCanOpen;
 function windowGeometry(w = window) {
   return {

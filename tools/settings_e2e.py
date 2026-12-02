@@ -8,6 +8,7 @@ the favourite and the draft (R-18) came back, discards the draft, checks the R58
 address rule and measures the real list refresh (browse(), DOM included) at 200 and 2000
 synthetic courses. Synthetic data only, no network; not a physical-desktop result.
 """
+from tools.e2e_engine import launch as launch_engine  # USER D257: chromium, firefox or webkit
 import json
 import sys
 import tempfile
@@ -170,7 +171,7 @@ def main():
     from tools.synthetic_cache import offline_public_sources, seed
     with tempfile.TemporaryDirectory(prefix='desmou-settings-e2e-') as root, sync_playwright() as playwright, offline_public_sources():
         seed(root)
-        browser = playwright.chromium.launch(headless=True)
+        browser = launch_engine(playwright)
         try:
             with running_server(root) as server:
                 first = session(browser, server, root, True)

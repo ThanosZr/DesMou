@@ -118,4 +118,10 @@ eq(run('auxProbe({get closed(){throw Error("cross-origin")}})').page,'inaccessib
 // Clamping: saved geometry on an unplugged monitor returns to the current screen.
 eq(run("windowsClamp({x:-3000,y:5000,width:9000,height:400})"),{x:0,y:680,width:1920,height:400});
 eq(run("windowsClamp({x:-1500,y:40,width:800,height:600},{availLeft:-1920,availTop:0,availWidth:1920,availHeight:1080})"),{x:-1500,y:40,width:800,height:600});
+// USER D257: DesMou's own window (pywebview) opens no other windows; an app window and a tab may.
+for (const [host, can] of [['app', true], ['tab', true], ['window', false]]) {
+  run(`appHost=${JSON.stringify(host)}`);
+  assert.equal(run("windowsCanOpen(dockTabs().find(t=>t.kind==='course'))"), can, 'separate windows in host ' + host);
+}
+run("appHost='app'");
 console.log(checks+' workspace JS contract assertions passed');

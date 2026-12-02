@@ -120,6 +120,190 @@ jobs:
       - name: Live accountless public read (informational; prints the unavailable reason)
         run: python -m tools.live_sync --annotate-unavailable
 
+  # USER D256/D257: every browser is one of three engines (Chromium; Firefox's Gecko; WebKit:
+  # Safari, and the system web view that DesMou's own window uses on macOS and Linux), so the
+  # same acceptance runs in Firefox and WebKit, WebKit also on macOS with the portable PDF
+  # renderer. Chromium-only instruments (DevTools heap/DOM counters and accessibility tree,
+  # long tasks, the test library's clipboard grant) are skipped there, never faked
+  # (tools/e2e_engine.py).
+  engines:
+    name: engine ${{ matrix.engine }} (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - engine: firefox
+            os: ubuntu-24.04
+          - engine: webkit
+            os: ubuntu-24.04
+          - engine: webkit
+            os: macos-latest
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    env:
+      PYTHONUTF8: '1'
+      DESMOU_E2E_ENGINE: ${{ matrix.engine }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install browser test dependencies
+        run: |
+          python -m pip install playwright==1.51.0 pypdfium2==5.8.0 Pillow==12.3.0 psutil==7.0.0
+          python -m playwright install --with-deps ${{ matrix.engine }}
+      - name: The portable PDF renderer (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          python -m pip install --only-binary=:all: wasmtime==51.0.0
+          python -m tools.install_pdf_wasm
+      - name: Offline UI acceptance (planner, docking, PDF) ({{ matrix.engine }})
+        if: runner.os == 'Linux'
+        run: python -m tools.browser_e2e
+      - name: Private settings across a restart ({{ matrix.engine }})
+        if: runner.os == 'Linux'
+        run: python -m tools.settings_e2e
+      - name: Local Navigator and Forum links ({{ matrix.engine }})
+        if: runner.os == 'Linux'
+        run: python -m tools.navigator_e2e
+      - name: What DesMou does and the Navigator in Greek ({{ matrix.engine }})
+        if: runner.os == 'Linux'
+        run: python -m tools.features_e2e
+      - name: The Navigator's optional model (MOCK) ({{ matrix.engine }})
+        if: runner.os == 'Linux'
+        run: python -m tools.navmodel_e2e
+      - name: Local search, greeklish, Inbox to documents ({{ matrix.engine }})
+        if: runner.os == 'Linux'
+        run: python -m tools.search_e2e
+      - name: Editor tools, cover page and print ({{ matrix.engine }})
+        if: runner.os == 'Linux'
+        run: python -m tools.doctools_e2e
+      - name: Course map, file organization, ChatGPT handoff ({{ matrix.engine }})
+        if: runner.os == 'Linux'
+        run: python -m tools.coursemap_e2e
+      - name: Comments on PDF pages ({{ matrix.engine }})
+        if: runner.os == 'Linux'
+        run: python -m tools.annotations_e2e
+      - name: PDF tools and the renderer install button ({{ matrix.engine }})
+        if: runner.os == 'Linux'
+        run: python -m tools.pdftools_e2e
+      - name: Search with names and places of exam files ({{ matrix.engine }})
+        if: runner.os == 'Linux'
+        run: python -m tools.search_organized_e2e
+      - name: GitHub workflow view against a FAKE GitHub ({{ matrix.engine }})
+        if: runner.os == 'Linux'
+        run: python -m tools.workflow_e2e
+      - name: Chat with channels, local ({{ matrix.engine }})
+        if: runner.os == 'Linux'
+        run: python -m tools.chat_e2e
+      - name: Tab strip and tab groups ({{ matrix.engine }})
+        if: runner.os == 'Linux'
+        run: python -m tools.strip_e2e
+      - name: Grouping by course, font, left menu order ({{ matrix.engine }})
+        if: runner.os == 'Linux'
+        run: python -m tools.grouping_e2e
+      - name: Find/replace, source and preview, Markdown to LaTeX ({{ matrix.engine }})
+        if: runner.os == 'Linux'
+        run: python -m tools.edittools_e2e
+      - name: Inbox (headless) ({{ matrix.engine }})
+        if: runner.os == 'Linux'
+        run: python -m tools.inbox_e2e
+      - name: Documents view and editor ({{ matrix.engine }})
+        if: runner.os == 'Linux'
+        run: python -m tools.docs_e2e
+      - name: Sky rendering and reduced motion ({{ matrix.engine }})
+        if: runner.os == 'Linux'
+        run: python -m tools.sky_e2e
+      - name: Placement and separate windows (headless) ({{ matrix.engine }})
+        if: runner.os == 'Linux'
+        run: python -m tools.windows_e2e
+      - name: Private settings across a restart (webkit, macOS)
+        if: runner.os == 'macOS'
+        run: python -m tools.settings_e2e
+      - name: Local Navigator and Forum links (webkit, macOS)
+        if: runner.os == 'macOS'
+        run: python -m tools.navigator_e2e
+      - name: What DesMou does and the Navigator in Greek (webkit, macOS)
+        if: runner.os == 'macOS'
+        run: python -m tools.features_e2e
+      - name: Local search, greeklish, Inbox to documents (webkit, macOS)
+        if: runner.os == 'macOS'
+        run: python -m tools.search_e2e
+      - name: Grouping by course, font, left menu order (webkit, macOS)
+        if: runner.os == 'macOS'
+        run: python -m tools.grouping_e2e
+      - name: Tab strip and tab groups (webkit, macOS)
+        if: runner.os == 'macOS'
+        run: python -m tools.strip_e2e
+      - name: Chat with channels, local (webkit, macOS)
+        if: runner.os == 'macOS'
+        run: python -m tools.chat_e2e
+      - name: Placement and separate windows (headless) (webkit, macOS)
+        if: runner.os == 'macOS'
+        run: python -m tools.windows_e2e
+      - name: Inbox (headless) (webkit, macOS)
+        if: runner.os == 'macOS'
+        run: python -m tools.inbox_e2e
+      - name: Real portable PDF backend and browser acceptance (webkit, macOS)
+        if: runner.os == 'macOS'
+        run: python -m tools.pdf_portable_e2e
+
+  # USER D256/D257: DesMou's own window with the system's web view (pywebview, optional,
+  # requirements-window.txt): WebView2 on Windows, WKWebView on macOS, WebKitGTK on Linux. A
+  # real start to a usable workspace (the bootstrap profile), then closed; and on Linux the
+  # automatic choice with no Chromium on the PATH.
+  own-window:
+    name: own window (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    env:
+      PYTHONUTF8: '1'
+      DESMOU_STARTUP_PROFILE: '1'
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        if: runner.os != 'Linux'
+        with:
+          python-version: '3.12'
+      - name: The window's packages (pinned wheels, --no-deps)
+        if: runner.os != 'Linux'
+        run: |
+          python -m pip install --no-deps -r requirements-window.txt
+          echo "DESMOU_PY=python" >> "$GITHUB_ENV"
+      - name: The window's packages on Linux (the system's PyGObject and WebKitGTK, pinned wheels)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y --no-install-recommends python3-gi gir1.2-webkit2-4.1 gir1.2-gtk-3.0 xvfb
+          /usr/bin/python3 -m venv --system-site-packages "$RUNNER_TEMP/wv"
+          "$RUNNER_TEMP/wv/bin/python" -m pip install --no-deps -r requirements-window.txt
+          echo "DESMOU_PY=$RUNNER_TEMP/wv/bin/python" >> "$GITHUB_ENV"
+      - name: DesMou in its own window, to a usable workspace
+        run: |
+          mkdir -p "$RUNNER_TEMP/smoke"
+          run() { if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s "-screen 0 1600x1000x24" "$@"; else "$@"; fi; }
+          DESMOU_SMOKE_DATA_ROOT="$RUNNER_TEMP/smoke" run "$DESMOU_PY" -m desmou --window --smoke-browser --lang el | tee window.txt
+          grep -q "readiness confirmed (own window" window.txt
+          grep -q '"spawn_to_usable_ms"' window.txt
+      - name: No Chromium on the PATH, the automatic choice (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          mkdir -p "$RUNNER_TEMP/smoke2"
+          xvfb-run -a -s "-screen 0 1600x1000x24" env PATH="$RUNNER_TEMP/wv/bin" DESMOU_SMOKE_DATA_ROOT="$RUNNER_TEMP/smoke2" "$DESMOU_PY" -m desmou --smoke-browser 2>&1 | tee auto.txt
+          grep -q "No Chromium-family browser found: DesMou opens in its own window" auto.txt
+          grep -q "readiness confirmed (own window: gtk)" auto.txt
+
   # OPT-030 long session: 100 detach/return cycles per cell of 1/2/4 separate windows x
   # 1/4/8 views, production --app window (headed). Linux and Windows run every feasible
   # cell; macOS (billed at a higher rate) runs one cell per window count.

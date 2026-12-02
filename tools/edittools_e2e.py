@@ -10,6 +10,7 @@ and a double click in the preview puts the cursor at its line; "⇢ LaTeX" makes
 document. With real TeX installed: that document compiles, "⇢ PDF" (Ctrl+J) marks the line's
 place in the PDF, and a double click on the mark puts the cursor back on that line.
 """
+from tools.e2e_engine import launch as launch_engine  # USER D257: chromium, firefox or webkit
 import argparse
 import json
 import tempfile
@@ -267,7 +268,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix='desmou-edittools-e2e-') as root:
         with sync_playwright() as playwright, offline_public_sources():
             seed_cache(root)
-            browser = playwright.chromium.launch(headless=True)
+            browser = launch_engine(playwright)
             try:
                 with running_server(root) as server:
                     report.update(run(browser, server))

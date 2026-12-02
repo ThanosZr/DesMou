@@ -12,6 +12,7 @@ in-app window; the font chosen in Settings, also in a separate window; the left 
 dragging and by Alt+↑, kept after a reload, and its own order again from Settings; the layout and
 the grouping after a reload; no page error, no request outside DesMou.
 """
+from tools.e2e_engine import launch as launch_engine  # USER D257: chromium, firefox or webkit
 import json
 import re
 import tempfile
@@ -177,7 +178,7 @@ def main():
     from tools.synthetic_cache import offline_public_sources, seed
     with tempfile.TemporaryDirectory(prefix='desmou-grouping-') as root, sync_playwright() as playwright, offline_public_sources():
         seed(root)
-        browser = playwright.chromium.launch(headless=True)
+        browser = launch_engine(playwright)
         try:
             out = {}
             with running_server(root) as server:

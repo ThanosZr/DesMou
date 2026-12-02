@@ -9,6 +9,7 @@ copy reaches the other without its tools there, and the other copy cannot rename
 Disconnect stops the client. The pages make no request outside their own DesMou (the relay is called by DesMou's
 backend, never by the page).
 """
+from tools.e2e_engine import launch as launch_engine  # USER D257: chromium, firefox or webkit
 import json
 import os
 from pathlib import Path
@@ -111,7 +112,7 @@ def main():
                 sync_playwright() as playwright, offline_public_sources():
             seed(a)
             seed(b)
-            browser = playwright.chromium.launch(headless=True)
+            browser = launch_engine(playwright)
             try:
                 run(browser, (a, b), url, out)
             finally:

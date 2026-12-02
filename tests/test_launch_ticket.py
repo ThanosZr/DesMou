@@ -52,7 +52,7 @@ class LaunchTicketHTTP(unittest.TestCase):
             status, row = call(server, '/api/session-claim', ticket)
             self.assertEqual(status, 200)
             # The claim also stands for /api/ready (one round trip at startup).
-            self.assertEqual(row, {'session': server.secret, 'ready': True, 'profile_startup': False, 'native_windows': False})
+            self.assertEqual(row, {'session': server.secret, 'ready': True, 'profile_startup': False, 'native_windows': False, 'host': 'app'})  # host: USER D257
             self.assertTrue(server.ready.is_set())
             self.assertEqual(call(server, '/api/status', row['session'], method='GET')[0], 200)
             self.assertFalse(server.launch_replayed)

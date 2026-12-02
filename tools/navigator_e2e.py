@@ -8,6 +8,7 @@ the private-notes search, ambiguity, the fallback, the language switch, and the 
 open only through the backend opener (recorded here, never a real browser), only on the
 configured host, from the Navigator, the Forum view and the course page.
 """
+from tools.e2e_engine import launch as launch_engine  # USER D257: chromium, firefox or webkit
 import json
 import tempfile
 import time
@@ -206,7 +207,7 @@ def main():
     from tools.synthetic_cache import offline_public_sources, seed
     with tempfile.TemporaryDirectory(prefix='desmou-navigator-e2e-') as root, sync_playwright() as playwright, offline_public_sources():
         seed(root)
-        browser = playwright.chromium.launch(headless=True)
+        browser = launch_engine(playwright)
         try:
             with running_server(root) as server:
                 result = run(browser, server, root)

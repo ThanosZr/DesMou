@@ -11,6 +11,7 @@ message, "Install the PDF renderer" (pip replaced by a fake) and "Open in Chromi
 PDF served once to a window of its own as application/pdf); after the install the page renders.
 No page errors, no foreign requests.
 """
+from tools.e2e_engine import clipboard_permissions, launch as launch_engine  # USER D257: chromium, firefox or webkit
 import io
 import json
 import os
@@ -71,7 +72,8 @@ def run(browser, server, root, headed=False):
     from playwright.sync_api import expect
     from unittest.mock import patch
     context = browser.new_context(viewport={'width': 1500, 'height': 1000}, service_workers='block')
-    context.grant_permissions(['clipboard-read', 'clipboard-write'], origin=server.origin)
+    if clipboard_permissions():  # USER D257: Chromium only in the test library
+        context.grant_permissions(clipboard_permissions(), origin=server.origin)
     page = context.new_page()
     page.set_default_timeout(20000)
     errors, foreign, served = [], [], []
@@ -140,9 +142,10 @@ def run(browser, server, root, headed=False):
         require('currents' in selected, 'the text layer selects the page text: %r' % selected)
         bar.locator('[data-pt=copyPage]').click()
         expect(viewer.locator('.pdf-status')).to_have_text('Το κείμενο της σελίδας αντιγράφηκε.')
-        copied = page.evaluate('() => navigator.clipboard.readText()')
-        require(copied == 'Kirchhoff current law\nSum of currents is zero', 'copied page text: %r' % copied)
-        out['copied_chars'] = len(copied)
+        if clipboard_permissions():  # USER D257: read back only where the test library may
+            copied = page.evaluate('() => navigator.clipboard.readText()')
+            require(copied == 'Kirchhoff current law\nSum of currents is zero', 'copied page text: %r' % copied)
+            out['copied_chars'] = len(copied)
         # Drawings: pen, highlighter, a text box; saved privately.
         key = page.evaluate("() => annKey(dockTabs().find(t => t.kind === 'document' && String(t.ref.path).endsWith('notes.pdf')).ref)")
         img = viewer.locator('.ann-stage img')
@@ -308,7 +311,7 @@ def main(argv=None):
     with tempfile.TemporaryDirectory(prefix='desmou-pdftools-e2e-') as root, sync_playwright() as playwright, offline_public_sources():
         seed(root)
         seed_text(root)
-        browser = playwright.chromium.launch(executable_path=args.chrome, headless=False) if args.chrome else playwright.chromium.launch(headless=True)
+        browser = playwright.chromium.launch(executable_path=args.chrome, headless=False) if args.chrome else launch_engine(playwright)
         try:
             with running_server(root) as server:
                 server.inbox.revealer = lambda folder: None

@@ -13,6 +13,7 @@ its line, and the jump to that line; the thesis template project, a stopped comp
 compile, switching files; restart restores the editor views; Greek labels; the Navigator
 proposes a new draft and creates it only on "Do it". No page errors, no foreign requests.
 """
+from tools.e2e_engine import launch as launch_engine  # USER D257: chromium, firefox or webkit
 import argparse
 import json
 import re
@@ -255,7 +256,7 @@ def main():
     report = {'docs_e2e': 'passed', 'source': 'synthetic seeded snapshot'}
     with tempfile.TemporaryDirectory(prefix='desmou-docs-e2e-') as root, sync_playwright() as playwright, offline_public_sources():
         seed(root)
-        browser = playwright.chromium.launch(headless=True)
+        browser = launch_engine(playwright)
         try:
             with running_server(root) as server:
                 report.update(run(browser, server, root, args.assets_from))
