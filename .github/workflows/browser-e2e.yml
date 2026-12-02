@@ -296,6 +296,15 @@ jobs:
           DESMOU_SMOKE_DATA_ROOT="$RUNNER_TEMP/smoke" run "$DESMOU_PY" -m desmou --window --smoke-browser --lang el | tee window.txt
           grep -q "readiness confirmed (own window" window.txt
           grep -q '"spawn_to_usable_ms"' window.txt
+      # USER D257: the first start above pays the system web view's first start on a fresh
+      # runner (WebView2/.NET, WKWebView, WebKitGTK); a second start shows the usual cost.
+      - name: A second start in its own window (warm)
+        run: |
+          mkdir -p "$RUNNER_TEMP/smoke-warm"
+          run() { if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s "-screen 0 1600x1000x24" "$@"; else "$@"; fi; }
+          DESMOU_SMOKE_DATA_ROOT="$RUNNER_TEMP/smoke-warm" run "$DESMOU_PY" -m desmou --window --smoke-browser --lang el | tee warm.txt
+          grep -q "readiness confirmed (own window" warm.txt
+          grep -q '"spawn_to_usable_ms"' warm.txt
       - name: No Chromium on the PATH, the automatic choice (Linux)
         if: runner.os == 'Linux'
         run: |

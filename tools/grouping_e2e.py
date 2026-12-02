@@ -51,12 +51,14 @@ def run(browser, server, out):
     course_tab(a_title).click()
     page.locator('[data-course-new="markdown"]').click()
     expect(page.locator('#left textarea.docs-source')).to_be_visible()
-    page.locator('#left textarea.docs-source').press('Control+End')
+    # The caret to the end (Ctrl+End is not that key on macOS; USER D257, WebKit on macOS).
+    page.locator('#left textarea.docs-source').evaluate('t => { t.focus(); t.setSelectionRange(t.value.length, t.value.length); }')
     page.locator('#left textarea.docs-source').type('\nΣημείωση του Α')
     page.locator('#courses button', has_text=b_title).first.click()
     page.locator('[data-course-new="markdown"]').click()
     expect(page.locator('#left textarea.docs-source')).to_be_visible()
-    page.locator('#left textarea.docs-source').press('Control+End')
+    # The caret to the end (Ctrl+End is not that key on macOS; USER D257, WebKit on macOS).
+    page.locator('#left textarea.docs-source').evaluate('t => { t.focus(); t.setSelectionRange(t.value.length, t.value.length); }')
     page.locator('#left textarea.docs-source').type('\nΣημείωση του Β')
     # One chip per course; course A folded while B is in use.
     chips = page.locator('#left .dock-chip')

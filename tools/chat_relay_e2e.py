@@ -90,7 +90,9 @@ def run(browser, roots, url, out):
         out['channel_from_a'] = 'reached B without tools; B rename refused'
         chat_b.locator('[data-chat-relay]').click()
         page_b.locator('dialog.chat-dialog[open] [data-chat-relay-off]').click()
-        expect(chat_b.locator('[data-chat-relay]')).to_have_attribute('data-chat-relay', 'off')
+        # Turning it off waits for a round in progress (RelayClient.stop: at most TIMEOUT + 2 = 12 s);
+        # once in the CI (run 46920237784) that took longer than the default 5 s.
+        expect(chat_b.locator('[data-chat-relay]')).to_have_attribute('data-chat-relay', 'off', timeout=15000)
         require(servers[1].chat.relay is None, 'the client stopped')
         require(servers[0].chat.lan is None and servers[1].chat.lan is None, 'no local-network connection was used')
         require(not foreign, 'no request outside DesMou: %r' % foreign[:3])

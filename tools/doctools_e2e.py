@@ -15,7 +15,7 @@ main.tex as a titlepage, the document compiles (2 pages) and the cover is remove
 for byte. The table builder works in a separate window too; the Navigator explains the tools
 and opens one on "Do it"; Greek labels; no page errors.
 """
-from tools.e2e_engine import chromium, keyboard_undo, launch as launch_engine, script_paste_carries, undo  # USER D257: chromium, firefox or webkit
+from tools.e2e_engine import UNDO_SAID, chromium, launch as launch_engine, script_paste_carries, undo, undo_method  # USER D257: chromium, firefox or webkit
 import argparse
 import json
 import re
@@ -93,7 +93,7 @@ def pdf_pages(data):
 
 def run(browser, server, root):
     from playwright.sync_api import expect
-    keys = keyboard_undo(browser)  # USER D257: Ctrl+Z where the engine's test build binds it (probed on a page of its own)
+    keys = undo_method(browser)  # USER D257: how this engine's test build undoes (probed on a page of its own)
     course, md, tex = seed_documents(server)
     context = browser.new_context(viewport={'width': 1600, 'height': 1000}, service_workers='block')
     page = context.new_page()
@@ -142,13 +142,14 @@ def run(browser, server, root):
         panel.locator('[data-dt-eq-code]').press('Control+Enter')
         replaced = source(page, ed)
         require(replaced.count(r'\int') == 1 and replaced.endswith('$$\n' + r'\int_{0}^{1} x\,\mathrm{d}x = \frac{1}{2}' + '\n$$'), 'replaced in place: %r' % replaced[-80:])
-        out['undo'] = 'Ctrl+Z' if keys else "the engine's undo command (no Ctrl+Z binding in its test build)"
-        undo(ed.locator('.docs-source'), keys)
-        seen = source(page, ed)
-        require(seen == after, 'one undo step gives back the inserted block: %r' % seen[-90:])
-        undo(ed.locator('.docs-source'), keys, redo=True)
-        seen = source(page, ed)
-        require(seen == replaced, 'and redo the replacement: %r' % seen[-90:])
+        out['undo'] = UNDO_SAID[keys]
+        if keys:
+            undo(ed.locator('.docs-source'), keys)
+            seen = source(page, ed)
+            require(seen == after, 'one undo step gives back the inserted block (%s): %r' % (keys, seen[-90:]))
+            undo(ed.locator('.docs-source'), keys, redo=True)
+            seen = source(page, ed)
+            require(seen == replaced, 'and redo the replacement: %r' % seen[-90:])
         # A symbol and a structure around the selection of the code.
         code = panel.locator('[data-dt-eq-code]')
         code.fill('x')
@@ -270,7 +271,7 @@ def run(browser, server, root):
         expect(page.locator('#docs-print-root')).to_have_count(0)
         out['print_pages'] = len(pages) if pages is not None else 'not read (no pypdfium2 or pdftotext)' if chromium() else 'not measurable in this engine (print to PDF is Chromium-only in the test library)'
         flat = lambda t: ' '.join(t.split())
-        require(pages is None or len(pages) >= 3 and 'Β. Ελεγκτής' in pages[0] and course['title'] in pages[0] and 'Τέλος' not in pages[0], 'cover alone on page 1: %r' % pages[:1])
+        require(pages is None or len(pages) >= 3 and 'Β. Ελεγκτής' in pages[0] and course['title'] in pages[0] and 'Τέλος' not in pages[0], 'cover alone on page 1: %r' % (pages or [])[:1])
         require(pages is None or 'Κυκλώματα — Θέμα 1' in flat(pages[1]) and 'Ισχύς' in pages[1], 'the solution from page 2: %r' % (pages or [])[1:2])
         require(pages is None or 'ΤΕΛΟΣ ΛΥΣΗΣ' in pages[-1] and all(('Παράγραφος %d:' % k) in flat(''.join(pages)) for k in range(1, 41)), 'the whole solution is printed, not one clipped page')
 

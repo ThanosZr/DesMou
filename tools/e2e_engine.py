@@ -53,28 +53,42 @@ def script_paste_carries(page):
         return got === 'x\\ty'; }''')
 
 
-def keyboard_undo(browser):
-    """Whether Ctrl+Z and Ctrl+Shift+Z undo and redo a script-made insert in this engine's test
-    browser (on a blank page of its own, so no test's history is touched). Where they do not
-    (a test build without those key bindings), a test undoes with the engine's own undo
-    command, the same history, and says so."""
+
+def undo_method(browser):
+    """How this engine's test browser undoes a script-made insert, probed on a blank page of
+    its own (no test's history touched): 'keys' (Ctrl+Z, Ctrl+Shift+Z), 'command' (the
+    engine's undo command, where its test build binds no keys), or None where neither undoes
+    even there; then a test cannot measure undo in that engine and says so (USER D257)."""
     page = browser.new_page()
     try:
         page.set_content('<textarea></textarea>')
-        page.focus('textarea')
-        page.evaluate("() => document.execCommand('insertText', false, 'ab')")
+        value = lambda: page.eval_on_selector('textarea', 't => t.value')
+        insert = "() => { const t = document.querySelector('textarea'); t.focus(); t.value = ''; return document.execCommand('insertText', false, 'ab'); }"
+        if not page.evaluate(insert) or value() != 'ab':
+            return None
         page.keyboard.press('Control+z')
-        undone = page.eval_on_selector('textarea', 't => t.value') == ''
-        page.keyboard.press('Control+Shift+z')
-        return undone and page.eval_on_selector('textarea', 't => t.value') == 'ab'
+        if value() == '':
+            page.keyboard.press('Control+Shift+z')
+            if value() == 'ab':
+                return 'keys'
+        page.evaluate(insert)
+        page.evaluate("() => { document.querySelector('textarea').focus(); document.execCommand('undo'); }")
+        if value() == '':
+            page.evaluate("() => { document.querySelector('textarea').focus(); document.execCommand('redo'); }")
+            if value() == 'ab':
+                return 'command'
+        return None
     finally:
         page.close()
 
 
-def undo(locator, keys, redo=False):
-    """Undo (or redo) in the editable `locator`: by the keys where they work (`keyboard_undo`),
-    else by the engine's undo command."""
-    if keys:
+UNDO_SAID = {'keys': 'Ctrl+Z', 'command': "the engine's undo command (its test build binds no Ctrl+Z)",
+             None: "not measurable in this engine's test build (it undoes nothing, even on a blank page)"}
+
+
+def undo(locator, method, redo=False):
+    """Undo (or redo) in the editable `locator` by the probed method (`undo_method`)."""
+    if method == 'keys':
         locator.press('Control+Shift+z' if redo else 'Control+z')
     else:
         locator.evaluate("(e, redo) => { e.focus(); document.execCommand(redo ? 'redo' : 'undo'); }", redo)
