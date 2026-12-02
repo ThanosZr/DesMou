@@ -183,10 +183,14 @@ def main():
                     page.locator('#left [data-dock-action="detach"]').click()
                 aux = popup.value
                 expect(aux.locator(f'.panel[data-panel-view="{doc}"]')).to_have_attribute('data-pdf-ready', '2:125', timeout=40000)
-                page.evaluate('''id=>{const original=HTMLImageElement.prototype.decode;
+                # The same patch in both windows: Firefox gives an adopted image the prototype of
+                # its new window, Chromium and WebKit keep the first one (USER D257).
+                patch = '''([id,main])=>{const w=main?window:window.opener;const original=HTMLImageElement.prototype.decode;
                   HTMLImageElement.prototype.decode=function(){const p=original.call(this);
-                    if(this.closest(".panel")?.dataset.panelView===id&&!window.__moved){window.__moved=true;dockPlace(id,"default");}
-                    return p;}}''', doc)
+                    if(this.closest(".panel")?.dataset.panelView===id&&!w.__moved){w.__moved=true;w.dockPlace(id,"default");}
+                    return p;}}'''
+                page.evaluate(patch, [doc, True])
+                aux.evaluate(patch, [doc, False])
                 aux.locator('[data-pdf="in"]').click()
                 expect(page.locator(f'#left .panel[data-panel-view="{doc}"]')).to_have_attribute('data-pdf-ready', '2:150', timeout=40000)
                 assert page.evaluate('window.__moved') is True

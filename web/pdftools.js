@@ -165,20 +165,26 @@ function ptMount(panel,t,ctx){
     setMode('select');
     // A view drawn while hidden (an inactive tab, a restored layout) has no size: when the page
     // image gets one, or another, draw the text layer and the drawings again.
-    // USER D257: drawn in the next frame, not inside the observer's callback, so drawing never
-    // resizes what is observed while its notifications are delivered (WebKit reported the loop).
-    let shown='',frame=0;
-    const observer=typeof ResizeObserver==='function'?new ResizeObserver(()=>{
-        if(frame||state.disposed)return;
-        const w=ctx.image.ownerDocument.defaultView||window;
-        frame=w.requestAnimationFrame(()=>{frame=0;
+    // USER D257: drawn after the observer's callback (a task of this window, which is never
+    // closed under the view), so drawing never resizes what is observed while its notifications
+    // are delivered; and observed by the observer of the window the image is in now (a view moves
+    // between windows, D064), made again after a move (`watch`, also from `draw`).
+    let shown='',later=0,observer=null,watched=null;
+    const resized=()=>{
+        if(later||state.disposed)return;
+        later=setTimeout(()=>{later=0;
             const s=size(),k=s?Math.round(s.w)+'x'+Math.round(s.h):'';
             if(k===shown||state.disposed)return;shown=k;
             if(!s||ctx.image.hidden)return;
             drawInk();const v=pages.get(t.page);if(v)buildText(v);
-        });
-    }):null;
-    observer?.observe(ctx.image);
+        },0);
+    };
+    const watch=()=>{
+        const d=ctx.image.ownerDocument,RO=d?.defaultView?.ResizeObserver;
+        if(state.disposed||d===watched||typeof RO!=='function')return;
+        observer?.disconnect();watched=d;observer=new RO(resized);observer.observe(ctx.image);
+    };
+    watch();
 
     function setMode(m){
         state.mode=m;for(const b of modes)b.setAttribute('aria-pressed',String(b.dataset.ptMode===m));
@@ -402,7 +408,7 @@ function ptMount(panel,t,ctx){
         element:bar,
         // After each raster (pdf_viewer.js): the page's text layer, the matches, the drawings.
         async draw(){
-            drawInk();
+            watch();drawInk();
             if(ctx.image.hidden){textLayer.replaceChildren();hitLayer.replaceChildren();return;}
             const page=t.page;
             try{const v=await pageText(page);if(state.disposed||page!==t.page)return;buildText(v);
@@ -410,7 +416,7 @@ function ptMount(panel,t,ctx){
             catch{textLayer.replaceChildren();}
         },
         clear(){textLayer.replaceChildren();hitLayer.replaceChildren();svg.replaceChildren();notes.replaceChildren();},
-        cleanup(){state.disposed=true;observer?.disconnect();clearTimeout(timer);panel.removeEventListener('keydown',keys);doc().removeEventListener?.('keydown',loose);if(store)store.views.delete(view);closeEditor(true);},
+        cleanup(){state.disposed=true;observer?.disconnect();clearTimeout(later);clearTimeout(timer);panel.removeEventListener('keydown',keys);doc().removeEventListener?.('keydown',loose);if(store)store.views.delete(view);closeEditor(true);},
         state,ptRuns,ptRects
     };
 }

@@ -98,6 +98,16 @@ jobs:
       # local test page, never the Forum. D155 ran it as informational until its first results
       # were read: passed at 0a56f8a (46228937077, 2.1 s) and locally as an unprivileged
       # account, so it gates now (D162).
+      # The first start of the system Chrome in this job (the steps above use Playwright's own
+      # Chromium): on a fresh runner its first read is slow (OPT-001), which took this step past
+      # its 30 s at 0ae20a4 (USER D257, D260). Paid and printed here, as in ci.yml.
+      - name: Read the system Chrome's files once (runner disk, OPT-001)
+        run: |
+          exe=$(python -c 'from desmou.api.launcher import find_browser; print(find_browser() or "")')
+          dir=$(dirname "$(readlink -f "$exe")")
+          start=$(date +%s%N)
+          bytes=$(find "$dir" -type f -exec cat {} + | wc -c)
+          echo "first read of $dir: $((bytes / 1048576)) MiB in $(( ($(date +%s%N) - start) / 1000000 )) ms"
       - name: R56 Forum window download into the Inbox, headed Linux X11
         timeout-minutes: 3
         run: xvfb-run -a python -m tools.inbox_e2e --part forum-window
