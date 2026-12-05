@@ -440,7 +440,7 @@ function chatDrawHead(v){
   v.head.replaceChildren(...parts);
 }
 function chatDrawBanner(v){
-  const parts=[];const hidden=chatStored('chat.localNote')==='seen';
+  const parts=[];let hidden=chatStored('chat.localNote')==='seen';
   if(chat.state?.transport?.on||chat.state?.relay?.on)hidden=true;  // connected: the note about a local chat no longer holds
   if(!hidden&&chat.state){
     const b=chatEl('div','chat-banner');b.setAttribute('role','note');
