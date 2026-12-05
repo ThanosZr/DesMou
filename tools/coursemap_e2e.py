@@ -314,11 +314,12 @@ def run(browser, server, root, refs):
             const h = document.querySelector('header'), r = h.getBoundingClientRect();
             const kids = [...h.querySelectorAll('.toolbar>button, .toolbar summary, #exit')];
             return {strip: !!h.querySelector('#strip'), toolbar: !!h.querySelector('.toolbar'), height: r.height,
-                    text: h.querySelector('.brand').textContent, words: h.textContent.includes('Open Engineering Workspace'),
+                    text: h.querySelector('.brand .brand-word').textContent, words: h.textContent.includes('Open Engineering Workspace'),
+                    desmou: getComputedStyle(h.querySelector('.brand .brand-k')).display,  // D3: shown only in «Νέα»
                     tips: kids.map(b => [b.id, b.title, b.textContent.trim()]),
                     outside: kids.filter(b => { const k = b.getBoundingClientRect(); return k.right > r.right + 1 || k.bottom > r.bottom + 1; }).map(b => b.id)};
         }''')
-        require(bar['strip'] and bar['toolbar'] and bar['height'] == 60 and bar['text'] == 'DesMou' and not bar['words'], 'header %r' % bar)
+        require(bar['strip'] and bar['toolbar'] and bar['height'] == 60 and bar['text'] == 'DesMou' and bar['desmou'] == 'none' and not bar['words'], 'header %r' % bar)
         require(all(t and t == w for _, t, w in bar['tips']) and len(bar['tips']) >= 6 and not bar['outside'], 'header buttons %r' % bar)
         require(page.locator('header #discovery-launch').is_visible() and page.locator('#strip [data-strip="workspace"]').is_visible(), 'header controls visible')
         out.update(folder_opens=len(opened), organize_items=page.evaluate('() => orgValue.items.length'))

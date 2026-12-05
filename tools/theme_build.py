@@ -119,6 +119,10 @@ def to_hex(L, C, H):
 
 
 NAVY = 245  # the hue of the mockup's dark surfaces (#132b40, #0f2335, #21405b)
+# The D1 mockup's own pairs, approved by the owner (D290, D305, D308 (2)): the new shell's rail, sidebar
+# and selection, and the small name's gradient (blue, light blue, blond, chestnut), light -> dark, as drawn.
+FIXED = {'d3e6f5': '0a1824', 'eaf4fc': '0f2335', 'cfe3f5': '234a6d', '56b4e9': 'bfe6fd', '1d5ea8': '6cb8ee',
+         'd6a066': 'f2c891', '8b4a2b': 'd9a072', '1f86c7': '9fd6f8'}
 
 
 def lightness(L):
@@ -138,6 +142,8 @@ def lightness(L):
 def dark(hex8):
     """The dark theme's value of a light-theme colour (#rrggbb or #rrggbbaa)."""
     hex6, alpha = hex8[:6], hex8[6:]
+    if hex6 in FIXED:
+        return FIXED[hex6] + alpha
     L, C, H = oklch(hex6)
     if alpha and alpha != 'ff' and L < 0.5:
         return hex8  # a shadow or a dim overlay stays dark

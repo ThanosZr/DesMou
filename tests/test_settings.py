@@ -39,7 +39,7 @@ class SettingsContract(unittest.TestCase):
         self.assertTrue(value['planner']['crash_safe_drafts'])
         self.assertEqual(value['forum'], {'url': 'https://shmmy.ntua.gr/forum/', 'search': '', 'courses': {}, 'window': 'app', 'keep_signin': False})  # USER 28/11/2026; R56 iteration 11; the window by default: USER D249
         self.assertEqual(value['workspace'], {'grouping': 'course', 'collapse_others': True, 'font': 'system', 'menu': [], 'menu_hidden': [], 'menu_only': False,
-                                              'theme': 'system'})  # USER D247/D249; D2: the system's theme by default (USER D285 (2))
+                                              'theme': 'system', 'shell': 'classic'})  # USER D247/D249; D2: the system's theme by default (USER D285 (2)); D3: DesMou's own layout
 
     def test_a_value_saved_before_d249_moves_to_the_forum_window_once(self):
         from desmou.core.settings import upgrade
@@ -49,7 +49,7 @@ class SettingsContract(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate(old)
         new = validate(upgrade(old))
-        self.assertEqual((new['forum']['window'], new['workspace']), ('app', {'grouping': 'course', 'collapse_others': True, 'font': 'system', 'menu': [], 'menu_hidden': [], 'menu_only': False, 'theme': 'system'}))
+        self.assertEqual((new['forum']['window'], new['workspace']), ('app', {'grouping': 'course', 'collapse_others': True, 'font': 'system', 'menu': [], 'menu_hidden': [], 'menu_only': False, 'theme': 'system', 'shell': 'classic'}))
         self.assertEqual(old['forum']['window'], 'browser')  # upgrade works on a copy
         # Saved after D249 (it has `workspace`), the person's choice of the browser stays.
         chosen = changed(forum__window='browser', workspace__grouping='manual')
@@ -81,16 +81,18 @@ class SettingsContract(unittest.TestCase):
     def test_a_value_saved_before_d2_reads_with_the_systems_theme(self):
         from desmou.core.settings import upgrade
         old = changed(workspace__font='legible')
-        del old['workspace']['theme']
+        del old['workspace']['theme'], old['workspace']['shell']
         with self.assertRaises(ValueError):
             validate(old)
         new = validate(upgrade(old))
-        self.assertEqual((new['workspace']['theme'], new['workspace']['font']), ('system', 'legible'))
+        self.assertEqual((new['workspace']['theme'], new['workspace']['shell'], new['workspace']['font']), ('system', 'classic', 'legible'))
         self.assertNotIn('theme', old['workspace'])  # upgrade works on a copy
 
     def test_every_alternative_is_accepted(self):
         for theme in ('system', 'light', 'dark'):  # D2
             validate(changed(workspace__theme=theme))
+        for shell in ('classic', 'new'):  # D3
+            validate(changed(workspace__shell=shell))
         for group in ('none', 'semester', 'year'):
             for basis in ('study', 'exam'):
                 for kind in ('all', 'favorites', 'material'):
@@ -137,7 +139,9 @@ class SettingsContract(unittest.TestCase):
                changed(workspace__menu_hidden=['sync', 'sync']), changed(workspace__menu_hidden=['settings']), changed(workspace__menu_hidden='sync'),
                changed(workspace__menu_hidden=[None]), changed(workspace__menu_only=1), changed(workspace__menu_only='true'),
                # D2: only the three themes
-               changed(workspace__theme='navy'), changed(workspace__theme=''), changed(workspace__theme=None), changed(workspace__theme=['dark'])]
+               changed(workspace__theme='navy'), changed(workspace__theme=''), changed(workspace__theme=None), changed(workspace__theme=['dark']),
+               # D3: only the two layouts
+               changed(workspace__shell='discord'), changed(workspace__shell=''), changed(workspace__shell=True)]
         for url in ('http://relay.example.org', 'https://user:pw' + AT + 'relay.example.org', 'https://user' + AT + 'relay.example.org', 'https://relay.example.org/?q=1',
                     'https://relay.example.org/#x', 'https://localhost', 'https://relay.example.org:0',
                     'https://relay.example.org:99999', 'javascript:alert(1)', 'https://' + 'a' * 300 + '.org'):

@@ -80,12 +80,14 @@ class ThemeTests(unittest.TestCase):
     def test_every_page_loads_the_theme_first_and_the_server_serves_it(self):
         from desmou.api.server import ASSETS
         self.assertEqual(ASSETS['/theme.css'], ('theme.css', 'text/css; charset=utf-8'))
+        self.assertEqual(ASSETS['/shell.css'], ('shell.css', 'text/css; charset=utf-8'))  # D3
         for page in ('index.html', 'viewhost.html'):
             with self.subTest(page=page):
                 html = (ROOT / 'web' / page).read_text(encoding='utf-8')
                 links = re.findall(r'<link rel="stylesheet" href="(/[^"]+)"', html)
                 self.assertEqual(links[0], '/theme.css')
                 self.assertIn('/app.css', links)
+                self.assertGreater(links.index('/shell.css'), links.index('/app.css'))  # D3: after DesMou's own, over it
 
     def test_the_check_mode_reports_a_stale_sheet(self):
         import contextlib

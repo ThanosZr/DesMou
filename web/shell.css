@@ -1,0 +1,54 @@
+/* D3 (USER D274, D285 (2), D290, D299–D305, D308): the new DesMou shell of the approved D1 mockup, over the
+   same views and the same page: nothing moves in the DOM, every button, list and view is the one DesMou has.
+   Shown with html[data-shell=new] (Settings → «Διάταξη» → «Νέα»); DesMou's own layout stays the default
+   until the owner approves «Νέα» and its checks pass. The colours are written here as literals and turned
+   into variables of web/theme.css by tools/theme_build.py, so the dark theme follows. */
+
+/* The mark: DesMou's in «Κλασική», DesMou's (the M ribbon on the sky-blue tile, the name, who it is for) in «Νέα». */
+.brand-k{display:none}
+html[data-shell=new] header .brand-mark,html[data-shell=new] header .brand-word{display:none}
+html[data-shell=new] header .brand-k{display:flex;align-items:center;gap:9px}
+.brand-k .mk{width:38px;height:38px;flex:none;display:block}
+.kword{display:flex;flex-direction:column;justify-content:center;font-weight:800;letter-spacing:-.02em;white-space:nowrap;line-height:1.02}
+.kword .kgrad{--g1:var(--k-56b4e9);--g2:var(--k-1d5ea8);--g3:var(--k-d6a066);--g4:var(--k-8b4a2b);font-size:1.45rem;font-style:italic;background:linear-gradient(90deg,var(--g1),var(--g2) 36%,var(--g3) 68%,var(--g4));-webkit-background-clip:text;background-clip:text;color:transparent}
+.kword .k3{color:var(--k-1f86c7);font-weight:700;font-size:.66rem;letter-spacing:.02em;font-style:normal}
+/* On hover the mark «takes current» (D299): a sheen across the tile, the traces light up, the circle turns. */
+.mk .sheen{opacity:0}
+.mk .traces{transition:stroke-opacity .25s}
+.mk .orbit{transform-origin:24px 24.5px}
+html[data-shell=new] header .brand:hover .mk .sheen{opacity:1;animation:mk-sheen 1.7s ease-in-out infinite}
+html[data-shell=new] header .brand:hover .mk .traces{stroke-opacity:.8}
+html[data-shell=new] header .brand:hover .mk .orbit{animation:mk-spin 7s linear infinite}
+@keyframes mk-sheen{from{transform:translateX(0)}to{transform:translateX(90px)}}
+@keyframes mk-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){html[data-shell=new] header .brand:hover .mk .sheen{animation:none;transform:translateX(45px)}html[data-shell=new] header .brand:hover .mk .orbit{animation:none}}
+@media (max-width:1100px){html[data-shell=new] header .kword .k3{display:none}}
+
+/* The top bar in sky blue (D296, D297 (3)); the sidebar in the mockup's own light blue. */
+html[data-shell=new] header{background:linear-gradient(180deg,var(--k-e3f3fd),var(--k-c6e4f8));border-bottom-color:var(--k-b3d6ee)}
+html[data-shell=new] aside{background:var(--k-eaf4fc);border-right-color:var(--k-d2e0ec)}
+
+/* The rail (D290 (3)): the left menu's buttons as 3D tiles in a column of their own, at the left edge, the
+   symbol alone (its words stay its accessible name and its tooltip). Wide windows only: under 900 px the
+   header wraps and the menu keeps its usual place. The sidebar's container query only spread the menu in
+   two columns, so it is not needed here; without it the rail can be fixed to the window. */
+@media (min-width:901px){
+  html[data-shell=new] aside{container-type:normal}
+  html[data-shell=new] .layout{padding-left:70px}
+  html[data-shell=new] .layout.sidebar-hidden,html[data-shell=new] .detached-workspace .layout{padding-left:0}
+  html[data-shell=new] aside>nav{position:fixed;left:0;top:60px;bottom:38px;z-index:30;width:70px;margin:0;padding:12px 0 10px;display:flex;flex-direction:column;align-items:center;gap:9px;overflow-y:auto;scrollbar-width:none;background:var(--k-d3e6f5);border-right:1px solid var(--k-c2dcee)}
+  html[data-shell=new] aside>nav::-webkit-scrollbar{display:none}
+  html[data-shell=new] aside>nav>button{position:relative;flex:none;width:46px;height:46px;min-height:0;min-width:0;padding:0;gap:0;justify-content:center;font-size:0;line-height:0;border-radius:14px;border:1px solid var(--k-c2dcee);background:linear-gradient(180deg,var(--k-ffffff),var(--k-e6f2fb));box-shadow:0 3px 0 var(--k-b9d4e8),0 5px 12px var(--k-17344d1f);transition:transform .12s,box-shadow .12s}
+  html[data-shell=new] aside>nav>button::before{width:30px;height:30px;font-size:17px;border-radius:9px;margin:0}
+  html[data-shell=new] aside>nav>button:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 4px 0 var(--k-b9d4e8),0 7px 14px var(--k-17344d29);background:linear-gradient(180deg,var(--k-ffffff),var(--k-d9ecfa))}
+  html[data-shell=new] aside>nav>button:active:not(:disabled){transform:translateY(2px);box-shadow:0 1px 0 var(--k-b9d4e8),0 2px 6px var(--k-17344d1f)}
+  html[data-shell=new] aside>nav>button:focus-visible{outline:2px solid var(--k-1f86c7);outline-offset:2px}
+  /* DesMou's pink for «active» (D290 (2)), with the mockup's mark at the left. */
+  html[data-shell=new] aside>nav>button[aria-pressed=true]{background:linear-gradient(180deg,var(--k-fdf2f8),var(--k-fbcfe8));border-color:var(--k-db2777)}
+  html[data-shell=new] aside>nav>button[aria-pressed=true]::after{content:"";position:absolute;left:-12px;top:10px;bottom:10px;width:4px;border-radius:0 4px 4px 0;background:var(--k-db2777)}
+  html[data-shell=new] aside>nav>button.menu-peek{outline-offset:3px}
+  /* U2's ▾ at the foot of the rail; its menu opens upwards, beside the rail. */
+  html[data-shell=new] aside>.menu-more-wrap{position:fixed;left:0;bottom:0;z-index:31;width:70px;height:38px;margin:0;justify-content:center;align-items:center;background:var(--k-d3e6f5);border-right:1px solid var(--k-c2dcee);border-top:1px solid var(--k-c2dcee)}
+  html[data-shell=new] aside>.menu-more-wrap #menu-more{font-size:.72rem;padding:3px 6px}
+  html[data-shell=new] aside>.menu-more-wrap #menu-more-pop{top:auto;bottom:4px;left:calc(100% + 6px);right:auto}
+}

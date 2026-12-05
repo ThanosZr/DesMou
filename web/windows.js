@@ -333,6 +333,7 @@ function auxAttach(host) {
   host.doc = doc;
   if (doc.documentElement?.dataset) doc.documentElement.dataset.font = document.documentElement?.dataset?.font || "system"; // USER D250
   if (doc.documentElement?.dataset) doc.documentElement.dataset.theme = document.documentElement?.dataset?.theme || "system"; // D2
+  if (doc.documentElement?.dataset) doc.documentElement.dataset.shell = document.documentElement?.dataset?.shell || "classic"; // D3
   host.state = "open";
   host.readyMs = Math.round(performance.now() - host.started);
   const section = doc.createElement("section");
@@ -511,7 +512,7 @@ function windowsRenderTitles() {
     if (h.state !== "open" || !h.doc) continue;
     const g = dockGroup(h.g),
       t = g && dockTabs().find((v) => v.id === g.active);
-    h.doc.title = "DesMou — " + (t ? dockTitle(t) : ww("floating"));
+    h.doc.title = (typeof appName === "function" ? appName() : "DesMou") + " — " + (t ? dockTitle(t) : ww("floating"));
     h.doc.documentElement.lang = lang;
   }
 }
@@ -863,7 +864,7 @@ function childChanged() {
 }
 function childRender() {
   if (!childView) return;
-  document.title = "DesMou — " + dockTitle(childView);
+  document.title = (typeof appName === "function" ? appName() : "DesMou") + " — " + dockTitle(childView);
   $("exit").textContent = ww("dock");
   const target = $("left"),
     t = childView,

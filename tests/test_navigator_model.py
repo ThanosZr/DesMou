@@ -250,14 +250,19 @@ class Routes(unittest.TestCase):
         self.assertTrue(all(m['host'] == 'huggingface.co' for m in state['models'] if not m['mock']))
         # An install asks for the pinned files only (no network here: the fetch is a stub that fails).
         asked = []
+        # The stub waits until the answer has been read, so 'running' is not lost to a fast failure on a
+        # busy machine (D315: seen once with the browser tools running beside the unit tests).
+        gate = threading.Event()
 
         def offline(repo, revision, path, size):
             asked.append((repo, revision, path, size))
+            gate.wait(5)
             raise OSError('offline test')
         self.server.navigator_models.fetch = offline
         with mock.patch.object(nm, 'runtime_missing', lambda: []):
             status, job = self.call('POST', '/api/navigator-model/install', {'model': 'e5-small'})
         self.assertEqual((status, job['model'], job['state']), (200, 'e5-small', 'running'))
+        gate.set()
         for _ in range(100):
             if self.server.navigator_models.job_state()['state'] != 'running':
                 break

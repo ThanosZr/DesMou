@@ -133,7 +133,7 @@ eq(run(`settingsMenuHiddenNow({menu_only: true, menu_hidden: ['sync', 'forum']},
 eq(run(`settingsMenuHiddenNow({menu_only: true, menu_hidden: ['home', 'help', 'sync', 'cancel']}, ${present})`), [], 'never an empty menu');
 eq(run(`settingsMenuHiddenNow(null, ${present})`), [], 'no settings yet: all shown');
 eq(run(`[settingsMenuFold('Βοήθεια'), settingsMenuFold('  ΑΝΑΝΈΩΣΗ '), settingsMenuFold('Documents · Editor')]`), ['βοηθεια', 'ανανεωση', 'documents · editor'], 'folded for matching');
-eq(run(`SETTINGS_DEFAULTS.workspace`), { grouping: 'course', collapse_others: true, font: 'system', menu: [], menu_hidden: [], menu_only: false, theme: 'system' }, 'the defaults carry the two U2 fields and the theme (D2)');
+eq(run(`SETTINGS_DEFAULTS.workspace`), { grouping: 'course', collapse_others: true, font: 'system', menu: [], menu_hidden: [], menu_only: false, theme: 'system', shell: 'classic' }, 'the defaults carry the two U2 fields, the theme (D2) and the shell (D3)');
 // D2: the three themes, applied to the page as data-theme; anything else reads as the system's.
 context.document = { documentElement: { dataset: {} } };
 eq(run(`SETTINGS_THEMES`), ['system', 'light', 'dark'], 'the three themes');
@@ -141,6 +141,13 @@ for (const [t, want] of [['dark', 'dark'], ['light', 'light'], ['system', 'syste
   eq(run(`(()=>{settingsValue={workspace:{theme:${JSON.stringify(t)}}};settingsThemeApply();return document.documentElement.dataset.theme;})()`), want, 'theme ' + t);
 }
 for (const l of ['en', 'el']) { context.lang = l; eq(run(`['theme','th_system','th_light','th_dark'].every(k=>sw(k)&&sw(k)!==k)`), true, 'theme words in ' + l); }
+context.lang = 'en';
+// D3: the two layouts, applied as data-shell; anything else reads as DesMou's own.
+eq(run(`SETTINGS_SHELLS`), ['classic', 'new'], 'the two layouts');
+for (const [v, want] of [['new', 'new'], ['classic', 'classic'], ['discord', 'classic'], [undefined, 'classic']]) {
+  eq(run(`(()=>{settingsValue={workspace:{shell:${JSON.stringify(v)}}};settingsShellApply();return [settingsShell(),document.documentElement.dataset.shell];})()`), [want, want], 'shell ' + v);
+}
+for (const l of ['en', 'el']) { context.lang = l; eq(run(`['shell','sh_classic','sh_new'].every(k=>sw(k)&&sw(k)!==k)`), true, 'shell words in ' + l); }
 context.lang = 'en';
 run(`settingsValue=JSON.parse(JSON.stringify(SETTINGS_DEFAULTS))`);
 delete context.document;
