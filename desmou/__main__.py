@@ -79,6 +79,8 @@ def main(argv=None):
     if args.package_check:
         from .package_check import main as check
         return check()
+    from .legacy import migrate, report
+    report(migrate(), sys.stderr)
     from .api.launcher import launch
     return launch(args.browser, args.lang, args.smoke_browser, window=args.window)
 

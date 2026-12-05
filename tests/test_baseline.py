@@ -27,6 +27,12 @@ class BaselineTests(unittest.TestCase):
         self.assertIn("Βάση εφαρμογής", p.stdout)
         self.assertIn("T002", p.stdout)
 
+    def test_package_renamed(self):
+        # R1 (D311): the code lives in desmou/.
+        self.assertTrue((ROOT / "desmou" / "__init__.py").is_file())
+        metadata = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+        self.assertEqual(metadata["project"]["name"], "desmou")
+
     def test_invalid_language(self):
         p = subprocess.run([sys.executable, "run.py", "--lang", "invalid"], cwd=ROOT, capture_output=True, timeout=10)
         self.assertEqual(p.returncode, 2)
