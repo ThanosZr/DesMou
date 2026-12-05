@@ -5,7 +5,7 @@ name: DesMou foundation CI
 # A newer push to the same branch cancels the older run of this workflow.
 on:
   push:
-    branches: ['lab-desmou-*']
+    branches: ['lab-desmou-*', 'lab-desmou-*']  # USER D302: the branches renamed to DesMou
   workflow_dispatch:
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}

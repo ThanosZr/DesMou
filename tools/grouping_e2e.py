@@ -170,9 +170,105 @@ def run(browser, server, out):
     wait_js(page, "() => settingsValue.workspace.font === 'system'")
     page.locator('#settings-close').click()
     require(ids() == before, 'DesMou’s own order again')
+    out.update(u2_menu_buttons(page, url, ids, before))  # U2 (D272)
     require(not errors and not foreign, 'errors %r / requests %r' % (errors[:2], foreign[:2]))
     out.update({'courses': 2, 'chips': 2, 'menu_moves': 2, 'reload': 'passed'})
     context.close()
+
+
+def u2_menu_buttons(page, url, ids, before):
+    """U2 (USER D271, D272): the left menu's buttons shown or hidden one by one from a discreet ▾:
+    «Όλα τα κουμπιά», «Μόνο τα επιλεγμένα», «Επιλογή κουμπιών…», «↺ Αρχική σειρά»; a hidden button keeps
+    its place, is found by Ctrl+K and shown by the Navigator; one button always stays; kept after a reload."""
+    from playwright.sync_api import expect
+    shown = lambda: page.evaluate("[...document.querySelectorAll('aside nav > button')].filter(b => !b.hidden).map(b => b.id)")
+    ws = lambda: page.evaluate('() => settingsValue.workspace')
+    more = page.locator('#menu-more')
+    expect(more).to_have_text('▾')
+    expect(more).to_have_attribute('aria-expanded', 'false')
+    require(page.evaluate("document.querySelector('aside nav').nextElementSibling.contains(document.getElementById('menu-more'))"), 'the ▾ right under the menu')
+    # Keyboard: Enter opens the menu on its checked item, the arrows move, Escape closes back to the ▾.
+    more.focus()
+    page.keyboard.press('Enter')
+    pop = page.locator('#menu-more-pop')
+    expect(pop).to_have_attribute('role', 'menu')
+    require(page.evaluate("document.activeElement.getAttribute('aria-checked')") == 'true', 'the focus on the checked choice')
+    require(page.evaluate("document.activeElement.textContent") == 'Όλα τα κουμπιά', 'all buttons is the default')
+    page.keyboard.press('ArrowDown')
+    require(page.evaluate("document.activeElement.textContent") == 'Μόνο τα επιλεγμένα', 'ArrowDown moves')
+    page.keyboard.press('Escape')
+    expect(pop).to_have_count(0)
+    require(page.evaluate("document.activeElement.id") == 'menu-more', 'Escape back to the ▾')
+    # «Choose buttons…»: a checklist in the menu's order; Help and Cancel hidden.
+    more.click()
+    pop.get_by_role('menuitem', name='Επιλογή κουμπιών…').click()
+    dialog = page.locator('#menu-pick')
+    expect(dialog).to_be_visible()
+    boxes = dialog.locator('input[type=checkbox]')
+    require(boxes.evaluate_all('xs => xs.map(x => x.dataset.menuPick)') == ids(), 'the checklist in the menu order')
+    require(boxes.evaluate_all('xs => xs.every(x => x.checked)'), 'all ticked at first')
+    dialog.locator('[data-menu-pick="help"]').uncheck()
+    wait_js(page, "() => settingsValue.workspace.menu_hidden.join() === 'help' && settingsValue.workspace.menu_only === true")
+    dialog.locator('[data-menu-pick="cancel"]').uncheck()
+    wait_js(page, "() => settingsValue.workspace.menu_hidden.join() === 'help,cancel'")
+    expect(page.locator('#help')).to_be_hidden()
+    expect(page.locator('#cancel')).to_be_hidden()
+    require(shown() == [x for x in before if x not in ('help', 'cancel')], 'the others in place: %r' % shown())
+    dialog.locator('#menu-pick-done').click()
+    expect(dialog).to_be_hidden()
+    require(page.evaluate("document.activeElement.id") == 'menu-more', 'the focus back on the ▾')
+    expect(more).to_have_text('▾ 2 κρυμμένα')
+    # Alt+↓ moves past a hidden neighbour: Features goes below Reload… past nothing hidden; Reload goes below Sync.
+    page.locator('#features').focus()
+    page.keyboard.press('Alt+ArrowUp')  # above Help, which is hidden: past it, above Home
+    wait_js(page, "() => settingsValue.workspace.menu.length > 0")
+    require(shown()[0] == 'features', 'Alt+↑ past the hidden Help: %r' % shown())
+    page.evaluate("settingsMenuSave([])")
+    wait_js(page, "() => settingsValue.workspace.menu.length === 0")
+    # Ctrl+K finds a hidden button and does what it does.
+    page.keyboard.press('Control+k')
+    page.locator('#discovery-query').fill('βοηθ')
+    hit = page.locator('#discovery-results [data-kind="menu"][data-menu-id="help"]')
+    expect(hit).to_contain_text('Βοήθεια')
+    expect(page.locator('#discovery-results [data-menu-id="cancel"]')).to_have_count(0)  # it does not match the words
+    hit.click()
+    wait_js(page, "() => dockTabs().some(t => t.kind === 'help')")
+    # The Navigator shows a hidden button for its tour, marked, and hides it again when the tour closes.
+    page.evaluate("navSpotlight({id: 'u2', title: {en: 'u2', el: 'u2'}, steps: [NAV_STEP('Help', 'Βοήθεια', '#help')]}, 0, null)")
+    wait_js(page, "() => document.querySelector('.navigator-bubble')?.parentElement?.dataset.found === '1'", timeout=5000)
+    expect(page.locator('#help')).to_be_visible()
+    expect(page.locator('#help')).to_have_class('menu-peek')
+    page.keyboard.press('Escape')
+    expect(page.locator('#help')).to_be_hidden()
+    # «All buttons» shows them all and keeps the choice; «Only the chosen» hides them again.
+    more.click()
+    pop.get_by_role('menuitemradio', name='Όλα τα κουμπιά').click()
+    wait_js(page, "() => settingsValue.workspace.menu_only === false")
+    require(shown() == before and ws()['menu_hidden'] == ['help', 'cancel'], 'all shown, the choice kept')
+    expect(more).to_have_text('▾')
+    more.click()
+    pop.get_by_role('menuitemradio', name='Μόνο τα επιλεγμένα (2 κρυμμένα)').click()
+    wait_js(page, "() => settingsValue.workspace.menu_only === true")
+    expect(page.locator('#help')).to_be_hidden()
+    # Kept after a reload.
+    page.goto('about:blank')
+    page.goto(url)
+    wait_js(page, "() => settingsLoaded === true")
+    expect(page.locator('#help')).to_be_hidden()
+    expect(page.locator('#menu-more')).to_have_text('▾ 2 κρυμμένα')
+    # One button always stays: with all but Home hidden, Home's box cannot be unticked.
+    page.evaluate("settingsWorkspaceSave({menu_hidden: SETTINGS_MENU_IDS.filter(x => x !== 'home'), menu_only: true})")
+    wait_js(page, "() => settingsValue.workspace.menu_hidden.length === SETTINGS_MENU_IDS.length - 1")
+    require(shown() == ['home'], 'only Home: %r' % shown())
+    page.locator('#menu-more').click()
+    page.locator('#menu-more-pop').get_by_role('menuitem', name='Επιλογή κουμπιών…').click()
+    expect(page.locator('#menu-pick [data-menu-pick="home"]')).to_be_disabled()
+    page.locator('#menu-pick-done').click()
+    # Back to every button.
+    page.evaluate("settingsWorkspaceSave({menu_hidden: [], menu_only: false})")
+    wait_js(page, "() => settingsValue.workspace.menu_hidden.length === 0 && settingsValue.workspace.menu_only === false")
+    require(shown() == before, 'every button again')
+    return {'u2_hidden': 2, 'u2_reload': 'passed'}
 
 
 def main():

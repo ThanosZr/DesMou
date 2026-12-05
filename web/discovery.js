@@ -81,7 +81,13 @@ function discoveryOpen(){const dialog=$('discovery-dialog');if(!dialog)return;if
 function discoveryRender(){
     const el=lang==='el',target=$('discovery-results');if(!target)return;
     const rows=Discovery.search(data,$('discovery-query').value,lang,$('discovery-filter').value);target.replaceChildren();
-    if(!rows.length)target.append(node('p',el?'Δεν βρέθηκε αποτέλεσμα':'No matching result'));
+    // U2 (D272): a menu button the person hid stays reachable here, and does what its button does.
+    const hiddenMenu=typeof settingsMenuHiddenButtons==='function'?settingsMenuHiddenButtons($('discovery-query').value):[];
+    if(hiddenMenu.length){const section=node('section');section.className='discovery-group';section.append(node('h3',el?'Κρυμμένα κουμπιά του μενού':'Hidden menu buttons'));
+        for(const m of hiddenMenu){const b=button('',()=>{$('discovery-dialog').close();$(m.id)?.click();});b.className='discovery-result';b.dataset.kind='menu';b.dataset.menuId=m.id;
+            b.append(node('strong',m.label),node('span',el?'Κρυμμένο από το μενού · κάνει ό,τι και το κουμπί του':'Hidden from the menu · does what its button does'));section.append(b);}
+        target.append(section);}
+    if(!rows.length&&!hiddenMenu.length)target.append(node('p',el?'Δεν βρέθηκε αποτέλεσμα':'No matching result'));
     const labels={course:el?'Μάθημα':'Course',exam:el?'Πρόγραμμα εξέτασης (όχι αρχείο θέματος)':'Schedule observation (not an exam paper)',artifact:el?'Καταχωρισμένο αρχείο (όχι επαληθευμένη λύση)':'Listed file (not a verified solution)',guide:el?'Οδηγός':'Guide'};
     const matches={exact:el?'ακριβής τίτλος':'exact title',prefix:el?'αρχή τίτλου':'title prefix',title:el?'μέρος τίτλου':'title match',keywords:el?'λέξεις-κλειδιά':'keywords'};
     if(rows.length)target.append(node('p',el?`Εμφανίζονται ${rows.length} αποτελέσματα (έως 60)`:`Showing ${rows.length} results (up to 60)`));

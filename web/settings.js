@@ -4,10 +4,10 @@
 // R-18 crash-safe planner drafts, the PROPOSED D087/D081/D076 switches (defaults: current
 // behaviour) and the R58 contribution route. Only the authenticated local API is called;
 // nothing here sends data anywhere else.
-const SETTINGS_DEFAULTS={"schema_version":1,"course_list":{"group":"none","year_basis":"study","filter":"all","favorites":[],"view":"map"},"planner":{"crash_safe_drafts":true},"experimental":{"attach_render":"full","static_cache":false,"native_omnibox":false},"contribution":{"route":"maintainer","relay_url":"","license":"CC-BY-SA-4.0"},"forum":{"url":"https://shmmy.ntua.gr/forum/","search":"","courses":{},"window":"app","keep_signin":false},"workspace":{"grouping":"course","collapse_others":true,"font":"system","menu":[]}}; // = desmou.core.settings.DEFAULTS (tests/test_settings.py)
+const SETTINGS_DEFAULTS={"schema_version":1,"course_list":{"group":"none","year_basis":"study","filter":"all","favorites":[],"view":"map"},"planner":{"crash_safe_drafts":true},"experimental":{"attach_render":"full","static_cache":false,"native_omnibox":false},"contribution":{"route":"maintainer","relay_url":"","license":"CC-BY-SA-4.0"},"forum":{"url":"https://shmmy.ntua.gr/forum/","search":"","courses":{},"window":"app","keep_signin":false},"workspace":{"grouping":"course","collapse_others":true,"font":"system","menu":[],"menu_hidden":[],"menu_only":false}}; // = desmou.core.settings.DEFAULTS (tests/test_settings.py)
 const SETTINGS_LICENSES=['CC-BY-SA-4.0','CC-BY-4.0','CC0-1.0'];
 const SETTINGS_RELAY=/^https:\/\/(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}(?::[0-9]{1,5})?(?:\/[A-Za-z0-9._~-]+)*\/?$/;
-const settingsWords={en:{open:'Settings',title:'Workspace settings',local:'Private · stored only on this device',courses:'Course list (R57)',group:'Grouping',g_none:'None',g_semester:'By semester',g_year:'By year',basis:'“Year” means',b_study:'Year of study (semesters 1–2 → year 1)',b_exam:'Academic year / exam year (as recorded by the source)',filter:'Show',f_all:'All courses',f_favorites:'Favourites only',f_material:'Courses with exams or files',favHint:'Mark a favourite with ☆ beside a course in the list or the map, or on its page; «★ Favourites» above the list shows only them.',planner:'Planner (R-18)',drafts:'Keep unsaved planner changes after a crash or restart (this device only)',experimental:'Experimental (PROPOSED, without the Windows/macOS CI before/after)',attach:'Separate window attach (D087)',a_full:'Full render (current)',a_targeted:'Render only the new window',cache:'Cacheable static files (D081, next start)',omnibox:'Native omnibox popup in Chromium (D076, next start)',contribution:'Contribution (R58)',route:'Route of a reviewed package',r_maintainer:'Approved maintainer (R37)',r_relay:'Relay without a GitHub account (D088)',relay:'Relay address (https, after deployment)',license:'License you offer for submissions',contribHint:'Nothing is sent from here; the submit action comes with T006-D/T009, with a preview and consent.',forum:'Forum (links only)',forumUrl:'Forum address (https)',forumSearch:'Search address with {q} for the words (optional, same host)',forumHint:'DesMou does not read, index or post to the Forum. Course discussion links are set in the Forum view.',forumWindow:'Forum links open in (R56)',w_browser:'Your browser',w_app:'The DesMou Forum window (default): its own profile, downloads go to the Inbox',forumKeep:'Keep the Forum sign-in in the Forum window (stored on this device; otherwise a temporary profile, removed when the window closes)',forumInvalid:'The Forum address must be https without credentials; the search address must contain {q} once and be on the same host.',forumDropped:'Saved; {n} course link(s) on another host were removed.',save:'Save',defaults:'Defaults',close:'Close',saved:'Saved locally',conflict:'Settings changed elsewhere; reloaded. Review and save again.',error:'Settings could not be saved.',invalid:'The relay route needs an https address.',unsupported:'Stored settings are from a newer version; defaults shown.',favorite:'Favourite course',favoriteOf:'Favourite: {n}',favoriteAdd:'Add to favourites',favoriteRemove:'Remove from favourites',group_unknown:'Unknown',year_n:'Year {n}',semester_n:'Semester {n}',exam_year:'Latest exams {n}',recovered:'{n} unsaved planner change(s) recovered after a restart.',discard:'Discard recovered'},el:{open:'Ρυθμίσεις',title:'Ρυθμίσεις χώρου εργασίας',local:'Ιδιωτικό · αποθήκευση μόνο στη συσκευή',courses:'Λίστα μαθημάτων (R57)',group:'Ομαδοποίηση',g_none:'Καμία',g_semester:'Ανά εξάμηνο',g_year:'Ανά έτος',basis:'Το «έτος» σημαίνει',b_study:'Έτος σπουδών (εξάμηνα 1–2 → 1ο έτος)',b_exam:'Ακαδημαϊκό έτος / έτος εξέτασης (όπως το καταγράφει η πηγή)',filter:'Εμφάνιση',f_all:'Όλα τα μαθήματα',f_favorites:'Μόνο αγαπημένα',f_material:'Μαθήματα με εξετάσεις ή αρχεία',favHint:'Ορίστε αγαπημένο με το ☆ δίπλα σε ένα μάθημα στη λίστα ή στον χάρτη, ή στη σελίδα του· το «★ Αγαπημένα» πάνω από τη λίστα δείχνει μόνο αυτά.',planner:'Planner (R-18)',drafts:'Διατήρηση μη αποθηκευμένων αλλαγών του planner μετά από κατάρρευση ή επανεκκίνηση (μόνο σε αυτή τη συσκευή)',experimental:'Πειραματικά (PROPOSED, χωρίς το CI before/after σε Windows/macOS)',attach:'Σύνδεση ξεχωριστού παραθύρου (D087)',a_full:'Πλήρης απόδοση (τρέχουσα)',a_targeted:'Απόδοση μόνο του νέου παραθύρου',cache:'Cacheable στατικά αρχεία (D081, από την επόμενη εκκίνηση)',omnibox:'Native omnibox popup του Chromium (D076, από την επόμενη εκκίνηση)',contribution:'Συνεισφορά (R58)',route:'Διαδρομή ελεγμένου πακέτου',r_maintainer:'Εγκεκριμένος maintainer (R37)',r_relay:'Relay χωρίς λογαριασμό GitHub (D088)',relay:'Διεύθυνση relay (https, μετά το deploy)',license:'Άδεια που προσφέρετε για τις υποβολές',contribHint:'Τίποτα δεν αποστέλλεται από εδώ· η υποβολή έρχεται με το T006-D/T009, με προεπισκόπηση και συναίνεση.',forum:'Forum (μόνο σύνδεσμοι)',forumUrl:'Διεύθυνση Forum (https)',forumSearch:'Διεύθυνση αναζήτησης με {q} για τις λέξεις (προαιρετικά, ίδιο host)',forumHint:'Το DesMou δεν διαβάζει, δεν ευρετηριάζει και δεν δημοσιεύει στο Forum. Οι σύνδεσμοι συζήτησης ανά μάθημα ορίζονται στο view Forum.',forumWindow:'Οι σύνδεσμοι του Forum ανοίγουν (R56)',w_browser:'Στον browser σου',w_app:'Στο παράθυρο Forum του DesMou (προεπιλογή): δικό του profile, οι λήψεις πηγαίνουν στα Εισερχόμενα',forumKeep:'Διατήρηση της σύνδεσης στο Forum στο παράθυρο Forum (αποθηκεύεται σε αυτή τη συσκευή· αλλιώς προσωρινό profile που διαγράφεται όταν κλείσει το παράθυρο)',forumInvalid:'Η διεύθυνση Forum πρέπει να είναι https χωρίς διαπιστευτήρια· η διεύθυνση αναζήτησης πρέπει να έχει μία φορά το {q} και να είναι στο ίδιο host.',forumDropped:'Αποθηκεύτηκε· αφαιρέθηκαν {n} σύνδεσμοι μαθημάτων άλλου host.',save:'Αποθήκευση',defaults:'Προεπιλογές',close:'Κλείσιμο',saved:'Αποθηκεύτηκε τοπικά',conflict:'Οι ρυθμίσεις άλλαξαν αλλού· επαναφορτώθηκαν. Ελέγξτε και αποθηκεύστε ξανά.',error:'Οι ρυθμίσεις δεν αποθηκεύτηκαν.',invalid:'Η διαδρομή relay χρειάζεται διεύθυνση https.',unsupported:'Οι αποθηκευμένες ρυθμίσεις είναι νεότερης έκδοσης· εμφανίζονται οι προεπιλογές.',favorite:'Αγαπημένο μάθημα',favoriteOf:'Αγαπημένο: {n}',favoriteAdd:'Προσθήκη στα αγαπημένα',favoriteRemove:'Αφαίρεση από τα αγαπημένα',group_unknown:'Άγνωστο',year_n:'{n}ο έτος',semester_n:'{n}ο εξάμηνο',exam_year:'Τελευταία εξέταση {n}',recovered:'Ανακτήθηκαν {n} μη αποθηκευμένες αλλαγές του planner μετά από επανεκκίνηση.',discard:'Απόρριψη ανακτημένων'}};
+const settingsWords={en:{open:'Settings',title:'Workspace settings',local:'Private · stored only on this device',courses:'Course list (R57)',group:'Grouping',g_none:'None',g_semester:'By semester',g_year:'By year',basis:'“Year” means',b_study:'Year of study (semesters 1–2 → year 1)',b_exam:'Academic year / exam year (as recorded by the source)',filter:'Show',f_all:'All courses',f_favorites:'Favourites only',f_material:'Courses with exams or files',favHint:'Mark a favourite with ☆ beside a course in the list or the map, or on its page; «★ Favourites» above the list shows only them.',planner:'Planner (R-18)',drafts:'Keep unsaved planner changes after a crash or restart (this device only)',experimental:'Experimental (PROPOSED, without the Windows/macOS CI before/after)',attach:'Separate window attach (D087)',a_full:'Full render (current)',a_targeted:'Render only the new window',cache:'Cacheable static files (D081, next start)',omnibox:'Native omnibox popup in Chromium (D076, next start)',contribution:'Contribution (R58)',route:'Route of a reviewed package',r_maintainer:'Approved maintainer (R37)',r_relay:'Relay without a GitHub account (D088)',relay:'Relay address (https, after deployment)',license:'License you offer for submissions',contribHint:'Nothing is sent from here; the submit action comes with T006-D/T009, with a preview and consent.',forum:'Forum (links only)',forumUrl:'Forum address (https)',forumSearch:'Search address with {q} for the words (optional, same host)',forumHint:'DesMou does not read, index or post to the Forum. Course discussion links are set in the Forum view.',forumWindow:'Forum links open in (R56)',w_browser:'Your browser',w_app:'The DesMou Forum window (default): its own profile, downloads go to the Inbox',forumKeep:'Keep the Forum sign-in in the Forum window (stored on this device; otherwise a temporary profile, removed when the window closes)',forumInvalid:'The Forum address must be https without credentials; the search address must contain {q} once and be on the same host.',forumDropped:'Saved; {n} course link(s) on another host were removed.',save:'Save',defaults:'Defaults',close:'Close',saved:'Saved locally',conflict:'Settings changed elsewhere; reloaded. Review and save again.',error:'Settings could not be saved.',invalid:'The relay route needs an https address.',unsupported:'Stored settings are from a newer version; defaults shown.',favorite:'Favourite course',favoriteOf:'Favourite: {n}',favoriteAdd:'Add to favourites',favoriteRemove:'Remove from favourites',menuMore:'Menu buttons',menuHiddenN:'{n} hidden',menuMoreN:'▾ {n} hidden',menuAll:'All buttons',menuOnly:'Only the chosen',menuOnlyN:'Only the chosen ({n} hidden)',menuPick:'Choose buttons…',menuOrder:'↺ Original order',menuPickTitle:'Buttons of the menu',menuPickHint:'Tick the buttons to show. A hidden button stays reachable from Ctrl+K and the Navigator; at least one button stays.',menuPickDone:'Done',group_unknown:'Unknown',year_n:'Year {n}',semester_n:'Semester {n}',exam_year:'Latest exams {n}',recovered:'{n} unsaved planner change(s) recovered after a restart.',discard:'Discard recovered'},el:{open:'Ρυθμίσεις',title:'Ρυθμίσεις χώρου εργασίας',local:'Ιδιωτικό · αποθήκευση μόνο στη συσκευή',courses:'Λίστα μαθημάτων (R57)',group:'Ομαδοποίηση',g_none:'Καμία',g_semester:'Ανά εξάμηνο',g_year:'Ανά έτος',basis:'Το «έτος» σημαίνει',b_study:'Έτος σπουδών (εξάμηνα 1–2 → 1ο έτος)',b_exam:'Ακαδημαϊκό έτος / έτος εξέτασης (όπως το καταγράφει η πηγή)',filter:'Εμφάνιση',f_all:'Όλα τα μαθήματα',f_favorites:'Μόνο αγαπημένα',f_material:'Μαθήματα με εξετάσεις ή αρχεία',favHint:'Ορίστε αγαπημένο με το ☆ δίπλα σε ένα μάθημα στη λίστα ή στον χάρτη, ή στη σελίδα του· το «★ Αγαπημένα» πάνω από τη λίστα δείχνει μόνο αυτά.',planner:'Planner (R-18)',drafts:'Διατήρηση μη αποθηκευμένων αλλαγών του planner μετά από κατάρρευση ή επανεκκίνηση (μόνο σε αυτή τη συσκευή)',experimental:'Πειραματικά (PROPOSED, χωρίς το CI before/after σε Windows/macOS)',attach:'Σύνδεση ξεχωριστού παραθύρου (D087)',a_full:'Πλήρης απόδοση (τρέχουσα)',a_targeted:'Απόδοση μόνο του νέου παραθύρου',cache:'Cacheable στατικά αρχεία (D081, από την επόμενη εκκίνηση)',omnibox:'Native omnibox popup του Chromium (D076, από την επόμενη εκκίνηση)',contribution:'Συνεισφορά (R58)',route:'Διαδρομή ελεγμένου πακέτου',r_maintainer:'Εγκεκριμένος maintainer (R37)',r_relay:'Relay χωρίς λογαριασμό GitHub (D088)',relay:'Διεύθυνση relay (https, μετά το deploy)',license:'Άδεια που προσφέρετε για τις υποβολές',contribHint:'Τίποτα δεν αποστέλλεται από εδώ· η υποβολή έρχεται με το T006-D/T009, με προεπισκόπηση και συναίνεση.',forum:'Forum (μόνο σύνδεσμοι)',forumUrl:'Διεύθυνση Forum (https)',forumSearch:'Διεύθυνση αναζήτησης με {q} για τις λέξεις (προαιρετικά, ίδιο host)',forumHint:'Το DesMou δεν διαβάζει, δεν ευρετηριάζει και δεν δημοσιεύει στο Forum. Οι σύνδεσμοι συζήτησης ανά μάθημα ορίζονται στο view Forum.',forumWindow:'Οι σύνδεσμοι του Forum ανοίγουν (R56)',w_browser:'Στον browser σου',w_app:'Στο παράθυρο Forum του DesMou (προεπιλογή): δικό του profile, οι λήψεις πηγαίνουν στα Εισερχόμενα',forumKeep:'Διατήρηση της σύνδεσης στο Forum στο παράθυρο Forum (αποθηκεύεται σε αυτή τη συσκευή· αλλιώς προσωρινό profile που διαγράφεται όταν κλείσει το παράθυρο)',forumInvalid:'Η διεύθυνση Forum πρέπει να είναι https χωρίς διαπιστευτήρια· η διεύθυνση αναζήτησης πρέπει να έχει μία φορά το {q} και να είναι στο ίδιο host.',forumDropped:'Αποθηκεύτηκε· αφαιρέθηκαν {n} σύνδεσμοι μαθημάτων άλλου host.',save:'Αποθήκευση',defaults:'Προεπιλογές',close:'Κλείσιμο',saved:'Αποθηκεύτηκε τοπικά',conflict:'Οι ρυθμίσεις άλλαξαν αλλού· επαναφορτώθηκαν. Ελέγξτε και αποθηκεύστε ξανά.',error:'Οι ρυθμίσεις δεν αποθηκεύτηκαν.',invalid:'Η διαδρομή relay χρειάζεται διεύθυνση https.',unsupported:'Οι αποθηκευμένες ρυθμίσεις είναι νεότερης έκδοσης· εμφανίζονται οι προεπιλογές.',favorite:'Αγαπημένο μάθημα',favoriteOf:'Αγαπημένο: {n}',favoriteAdd:'Προσθήκη στα αγαπημένα',favoriteRemove:'Αφαίρεση από τα αγαπημένα',menuMore:'Κουμπιά του μενού',menuHiddenN:'{n} κρυμμένα',menuMoreN:'▾ {n} κρυμμένα',menuAll:'Όλα τα κουμπιά',menuOnly:'Μόνο τα επιλεγμένα',menuOnlyN:'Μόνο τα επιλεγμένα ({n} κρυμμένα)',menuPick:'Επιλογή κουμπιών…',menuOrder:'↺ Αρχική σειρά',menuPickTitle:'Κουμπιά του μενού',menuPickHint:'Τσέκαρε τα κουμπιά που θα φαίνονται. Ένα κρυμμένο κουμπί μένει διαθέσιμο από το Ctrl+K και τον Navigator· ένα κουμπί μένει πάντα.',menuPickDone:'Τέλος',group_unknown:'Άγνωστο',year_n:'{n}ο έτος',semester_n:'{n}ο εξάμηνο',exam_year:'Τελευταία εξέταση {n}',recovered:'Ανακτήθηκαν {n} μη αποθηκευμένες αλλαγές του planner μετά από επανεκκίνηση.',discard:'Απόρριψη ανακτημένων'}};
 const sw=(k,n)=>{const s=(settingsWords[typeof lang==='string'&&lang==='el'?'el':'en'][k])||k;return n===undefined?s:s.replace('{n}',()=>String(n));};
 // USER D247/D249: how the open views are grouped (the same choice as in the View menu).
 Object.assign(settingsWords.en,{workspace:'Open views',grouping:'Group the open views',gr_course:'By course: each course’s views together, under the course in the sidebar',gr_kind:'By kind: courses, files, writing, community, tools',gr_manual:'By hand: as before, with your own tab groups at the top',fold:'Fold the other courses’ tabs while one course is in use',font:'Font of DesMou',ft_system:'The system’s own (Segoe UI on Windows)',ft_classic:'Calibri (as before)',ft_legible:'Verdana: wide and very legible',menu:'Left menu: drag a button to another place, or Alt+↑ / Alt+↓ on it.',menuReset:'↺ Its own order',menuMoved:'Menu order saved.'});
@@ -188,6 +188,8 @@ function settingsLabels(){
     $('settings-save').textContent=sw('save');$('settings-defaults').textContent=sw('defaults');$('settings-close').textContent=sw('close');
     settingsFill($('settings-dialog').open?settingsRead():settingsValue);
     settingsStatusDraw();
+    settingsMenuMoreDraw(); // U2
+    if($('menu-pick')?.open)settingsMenuPickDraw();
 }
 function settingsFill(v=settingsValue){
     if(!$('settings-dialog'))return;
@@ -309,7 +311,7 @@ function settingsMenuShow(order){
     for(const id of order){const b=$(id);if(b&&b.parentElement===nav)nav.append(b);}
     if(focused&&nav.contains(focused)&&document.activeElement!==focused)focused.focus(); // moving a node drops its focus
 }
-function settingsMenuApply(){settingsMenuShow(settingsMenuOrder(settingsValue?.workspace?.menu));}
+function settingsMenuApply(){settingsMenuShow(settingsMenuOrder(settingsValue?.workspace?.menu));settingsMenuVisibility();}
 // The order on the screen (it runs ahead of the save, and goes back if the save fails).
 function settingsMenuShown(){const nav=document.querySelector('aside nav');return nav?[...nav.querySelectorAll(':scope > button')].map(b=>b.id).filter(id=>SETTINGS_MENU_IDS.includes(id)):[];}
 let settingsMenuPending=null,settingsMenuSaving=false;
@@ -336,9 +338,132 @@ function settingsMenuMove(id,target){
     order.splice(from,1);order.splice(to,0,id);
     return order;
 }
+// ---------------------------------------------------------------- USER D271, U2 (D272): the left menu's buttons shown or hidden
+// A discreet ▾ under the menu: «All buttons», «Only the chosen», «Choose buttons…» (a checklist in
+// the menu's order) and «↺ Original order». The choice is private, like the order; a hidden button
+// keeps its place and its action, is listed by Ctrl+K and is shown for a moment by the Navigator;
+// at least one button always stays.
+function settingsMenuHiddenNow(w,present){
+    if(!w||!w.menu_only)return [];
+    const hide=(Array.isArray(w.menu_hidden)?w.menu_hidden:[]).filter(id=>present.includes(id));
+    return hide.length>=present.length?[]:hide; // never an empty menu
+}
+function settingsMenuPresent(){return SETTINGS_MENU_IDS.filter(id=>$(id));}
+function settingsMenuVisibility(){
+    const present=settingsMenuPresent(),hide=new Set(settingsMenuHiddenNow(settingsValue?.workspace,present));
+    for(const id of present){
+        const b=$(id),off=hide.has(id);
+        b.classList.remove('menu-peek');
+        if(off){if(document.activeElement===b)$('menu-more')?.focus();b.hidden=true;b.dataset.menuHidden='1';}
+        else{b.hidden=false;delete b.dataset.menuHidden;}
+    }
+    settingsMenuMoreDraw();
+}
+// The Navigator's «show me» on a hidden button: shown, marked, until the tour closes.
+function settingsMenuPeek(selector){
+    if(!selector)return;
+    let list;try{list=document.querySelectorAll(selector);}catch{return;}
+    for(const b of list)if(b.dataset?.menuHidden&&b.hidden){b.hidden=false;b.classList.add('menu-peek');}
+}
+function settingsMenuFold(text){return String(text||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().trim();}
+// The hidden buttons whose words contain the query (all of them for an empty one), for Ctrl+K.
+function settingsMenuHiddenButtons(query){
+    const q=settingsMenuFold(query);
+    return settingsMenuHiddenNow(settingsValue?.workspace,settingsMenuPresent()).map(id=>({id,label:settingsMenuLabel(id)})).filter(m=>!q||settingsMenuFold(m.label).includes(q));
+}
+function settingsMenuLabel(id){return ($(id)?.textContent||id).trim();}
+function settingsMenuMoreBoot(nav){
+    if($('menu-more'))return;
+    const wrap=node('div');wrap.className='menu-more-wrap';
+    const more=button('',()=>settingsMenuPop(!$('menu-more-pop')));more.id='menu-more';more.type='button';
+    more.setAttribute('aria-haspopup','menu');more.setAttribute('aria-expanded','false');
+    more.addEventListener('keydown',e=>{if(e.key==='ArrowDown'&&!$('menu-more-pop')){e.preventDefault();settingsMenuPop(true);}});
+    wrap.append(more);nav.after(wrap);settingsMenuMoreDraw();
+}
+function settingsMenuMoreDraw(){
+    const more=$('menu-more');if(!more)return;
+    const n=settingsMenuHiddenNow(settingsValue?.workspace,settingsMenuPresent()).length,label=sw('menuMore')+(n?' · '+sw('menuHiddenN',n):'');
+    more.textContent=n?sw('menuMoreN',n):'▾';more.setAttribute('aria-label',label);more.title=label;
+}
+// Saves workspace fields; a change made while another save runs follows it.
+let settingsWorkspacePending=null;
+async function settingsWorkspaceSave(patch){
+    if(!settingsLoaded)return false;
+    if(settingsBusy||settingsMenuSaving){
+        const first=!settingsWorkspacePending;settingsWorkspacePending={...(settingsWorkspacePending||{}),...patch};
+        if(first)setTimeout(()=>{const p=settingsWorkspacePending;settingsWorkspacePending=null;if(p)settingsWorkspaceSave(p);},150);
+        return false;
+    }
+    const next=settingsCopy();Object.assign(next.workspace,patch);
+    if(next.workspace.menu_hidden.length>=SETTINGS_MENU_IDS.length)return false;
+    const ok=await settingsSave(next);
+    if(!ok)settingsMenuApply();
+    return ok;
+}
+function settingsMenuPop(open){
+    $('menu-more-pop')?.remove();removeEventListener('pointerdown',settingsMenuOutside,true);
+    const more=$('menu-more');if(!more)return;
+    more.setAttribute('aria-expanded',String(!!open));
+    if(!open)return;
+    const w=settingsValue.workspace,hiddenN=(w.menu_hidden||[]).length,pop=node('div');
+    pop.id='menu-more-pop';pop.setAttribute('role','menu');pop.setAttribute('aria-label',sw('menuMore'));
+    const item=(role,label,run,checked,disabled)=>{
+        const b=button(label,()=>{settingsMenuPop(false);more.focus();run();});b.type='button';b.setAttribute('role',role);b.tabIndex=-1;
+        if(checked!==undefined)b.setAttribute('aria-checked',String(!!checked));
+        if(disabled){b.disabled=true;b.setAttribute('aria-disabled','true');}
+        return b;
+    };
+    const line=node('hr');line.setAttribute('role','separator');
+    pop.append(
+        item('menuitemradio',sw('menuAll'),()=>settingsWorkspaceSave({menu_only:false}),!w.menu_only),
+        item('menuitemradio',hiddenN?sw('menuOnlyN',hiddenN):sw('menuOnly'),()=>hiddenN?settingsWorkspaceSave({menu_only:true}):settingsMenuPick(),!!w.menu_only),
+        line,
+        item('menuitem',sw('menuPick'),()=>settingsMenuPick()),
+        item('menuitem',sw('menuOrder'),()=>settingsMenuSave([]),undefined,!(w.menu||[]).length));
+    pop.addEventListener('keydown',e=>{
+        const items=[...pop.querySelectorAll('button:not(:disabled)')],k=items.indexOf(document.activeElement);
+        if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();items[(k+(e.key==='ArrowDown'?1:items.length-1))%items.length]?.focus();}
+        else if(e.key==='Home'||e.key==='End'){e.preventDefault();items[e.key==='Home'?0:items.length-1]?.focus();}
+        else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();settingsMenuPop(false);more.focus();}
+        else if(e.key==='Tab')settingsMenuPop(false);
+    });
+    more.parentElement.append(pop);
+    addEventListener('pointerdown',settingsMenuOutside,true);
+    (pop.querySelector('[aria-checked="true"]:not(:disabled)')||pop.querySelector('button:not(:disabled)'))?.focus();
+}
+function settingsMenuOutside(e){const wrap=$('menu-more')?.parentElement;if(wrap&&!wrap.contains(e.target))settingsMenuPop(false);}
+function settingsMenuPick(){
+    let d=$('menu-pick');
+    if(!d){d=node('dialog');d.id='menu-pick';d.setAttribute('aria-labelledby','menu-pick-title');d.addEventListener('close',()=>$('menu-more')?.focus());document.body.append(d);}
+    settingsMenuPickDraw();
+    if(!d.open)d.showModal();
+    d.querySelector('input:not(:disabled)')?.focus();
+}
+function settingsMenuPickDraw(){
+    const d=$('menu-pick');if(!d)return;
+    const w=settingsValue.workspace,order=settingsMenuShown(),hidden=new Set(w.menu_only?(w.menu_hidden||[]):[]),shownN=order.filter(id=>!hidden.has(id)).length;
+    const h=node('h2',sw('menuPickTitle'));h.id='menu-pick-title';
+    const hint=node('p',sw('menuPickHint'));hint.className='settings-hint';
+    const list=node('ul');list.className='menu-pick-list';
+    for(const id of order){
+        const li=node('li'),label=node('label'),c=node('input');c.type='checkbox';c.checked=!hidden.has(id);c.dataset.menuPick=id;
+        if(c.checked&&shownN===1)c.disabled=true; // the last button shown stays
+        c.addEventListener('change',async()=>{
+            const now=settingsValue.workspace,next=new Set(now.menu_only?(now.menu_hidden||[]):[]);
+            if(c.checked)next.delete(id);else next.add(id);
+            await settingsWorkspaceSave({menu_hidden:SETTINGS_MENU_IDS.filter(x=>next.has(x)),menu_only:true});
+            settingsMenuPickDraw();d.querySelector(`[data-menu-pick="${CSS.escape(id)}"]`)?.focus();
+        });
+        label.append(c,node('span',settingsMenuLabel(id)));li.append(label);list.append(li);
+    }
+    const done=button(sw('menuPickDone'),()=>d.close());done.type='button';done.id='menu-pick-done';
+    d.replaceChildren(h,hint,list,done);
+}
+
 function settingsMenuBoot(){
     const nav=document.querySelector('aside nav');if(!nav||nav.dataset.menuBoot)return;
     nav.dataset.menuBoot='1';
+    settingsMenuMoreBoot(nav); // U2 (D272)
     // USER D257: dragged with pointer events, not the browser's drag and drop, which Firefox does
     // not start on a <button>; the same in every engine, and with a pen or a finger.
     const mark=(b,on)=>b?.classList.toggle('menu-drop',on);
@@ -374,7 +499,7 @@ function settingsMenuBoot(){
         b.addEventListener('keydown',e=>{
             if(!e.altKey||e.ctrlKey||e.metaKey||(e.key!=='ArrowUp'&&e.key!=='ArrowDown'))return;
             e.preventDefault();
-            const order=settingsMenuShown(),i=order.indexOf(b.id),j=i+(e.key==='ArrowUp'?-1:1);
+            const order=settingsMenuShown().filter(id=>!$(id).hidden),i=order.indexOf(b.id),j=i+(e.key==='ArrowUp'?-1:1); // U2: past hidden buttons
             if(i<0||j<0||j>=order.length)return;
             const next=settingsMenuMove(b.id,order[j]);if(!next)return;
             settingsMenuShow(next);b.focus();settingsMenuSave(next);

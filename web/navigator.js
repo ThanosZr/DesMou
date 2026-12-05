@@ -961,6 +961,7 @@ function navSpotlight(guide,index,opener){
     let tries=0;
     const look=()=>{
         if(navSpot?.box!==box)return;
+        if(typeof settingsMenuPeek==='function')settingsMenuPeek(step.target); // U2: a hidden menu button, shown for the tour
         target=find();
         if(target){target.scrollIntoView({block:'nearest',inline:'nearest'});place();box.dataset.found='1';return;}
         if(step.target&&++tries<12){navSpot.timer=setTimeout(look,80);return;}
@@ -981,7 +982,7 @@ function navSpotlight(guide,index,opener){
 }
 // The focus goes back to the button that started the tour, or to the same button drawn again
 // (a view redraws its buttons); not to an element that is gone or hidden.
-function navSpotClose(restore=true){if(!navSpot)return;const s=navSpot;navSpot=null;clearTimeout(s.timer);removeEventListener('resize',s.place);removeEventListener('keydown',s.key,true);s.box.remove();
+function navSpotClose(restore=true){if(!navSpot)return;const s=navSpot;navSpot=null;clearTimeout(s.timer);removeEventListener('resize',s.place);removeEventListener('keydown',s.key,true);s.box.remove();if(typeof settingsMenuVisibility==='function')settingsMenuVisibility();
     if(!restore)return;const o=s.opener,shown=e=>e?.isConnected&&e.getClientRects().length;
     const again=o?.dataset?.featShow?[...document.querySelectorAll('[data-feat-show]')].find(e=>e.dataset.featShow===o.dataset.featShow&&shown(e)):null;
     (shown(o)?o:again)?.focus?.({preventScroll:true});}

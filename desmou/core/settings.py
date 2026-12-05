@@ -73,11 +73,13 @@ DEFAULTS = {
     # removed when the window closes.
     'forum': {'url': 'https://shmmy.ntua.gr/forum/', 'search': '', 'courses': {}, 'window': 'app', 'keep_signin': False},
     # USER D247/D249: views grouped by course in the tab bars and under each course.
-    'workspace': {'grouping': 'course', 'collapse_others': True, 'font': 'system', 'menu': []},  # font, menu: USER D250
+    # menu_hidden, menu_only: USER D271, U1/U2 (D272): the left menu's buttons the person hides, and
+    # whether only the chosen ones are shown (False: all, the selection kept for later).
+    'workspace': {'grouping': 'course', 'collapse_others': True, 'font': 'system', 'menu': [], 'menu_hidden': [], 'menu_only': False},  # font, menu: USER D250
 }
 # Keys added to v1 after a value could have been saved (iteration 10 -> 11): filled with
 # their defaults when read, so a saved iteration 10 value stays valid instead of unsupported.
-ADDED = {'forum': ('window', 'keep_signin'), 'course_list': ('view',)}  # view: slice 4
+ADDED = {'forum': ('window', 'keep_signin'), 'course_list': ('view',), 'workspace': ('menu_hidden', 'menu_only')}  # view: slice 4; workspace: U2 (D272)
 # Sections added to v1 after a value could have been saved (USER D249): filled with their
 # defaults when read. Their absence also marks a value saved before D249 (see upgrade).
 ADDED_SECTIONS = ('workspace',)
@@ -152,10 +154,13 @@ def validate(value):
     for course, link in links.items():
         require(ID.fullmatch(course) is not None and forum_host(link) == host)
     w = value['workspace']
-    fields(w, 'grouping collapse_others font menu')
+    fields(w, 'grouping collapse_others font menu menu_hidden menu_only')
     require(w['grouping'] in GROUPINGS and type(w['collapse_others']) is bool and w['font'] in FONTS)
     menu = w['menu']
     require(type(menu) is list and len(menu) <= len(MENU_IDS) and all(type(x) is str and x in MENU_IDS for x in menu) and len(set(menu)) == len(menu))
+    hidden = w['menu_hidden']  # U2 (D272): at least one button always stays
+    require(type(hidden) is list and len(hidden) < len(MENU_IDS) and all(type(x) is str and x in MENU_IDS for x in hidden) and len(set(hidden)) == len(hidden))
+    require(type(w['menu_only']) is bool)
     return value
 
 

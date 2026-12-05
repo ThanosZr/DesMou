@@ -125,6 +125,15 @@ for (const n of [200, 2000]) {
   eq(run(`forumParseMapping(${JSON.stringify(out)}, mapCourses, 'forum.example.org').matched.map(m => m.id)`), ['c1', 'c2'], 'the copied mapping reads back');
   run(`settingsValue.forum.courses = {}; settingsValue.forum.search = ''; delete FORUM_DEFAULTS.c2; delete FORUM_DEFAULTS.c3;`);
 }
+// U2 (D272): which menu buttons are hidden now; never all of them; accents ignored when Ctrl+K matches a hidden one.
+const present = JSON.stringify(['home', 'help', 'sync', 'cancel']);
+eq(run(`settingsMenuHiddenNow({menu_only: false, menu_hidden: ['sync']}, ${present})`), [], 'all buttons: nothing hidden, the choice kept');
+eq(run(`settingsMenuHiddenNow({menu_only: true, menu_hidden: ['sync', 'cancel']}, ${present})`), ['sync', 'cancel'], 'only the chosen');
+eq(run(`settingsMenuHiddenNow({menu_only: true, menu_hidden: ['sync', 'forum']}, ${present})`), ['sync'], 'a button not on this page is ignored');
+eq(run(`settingsMenuHiddenNow({menu_only: true, menu_hidden: ['home', 'help', 'sync', 'cancel']}, ${present})`), [], 'never an empty menu');
+eq(run(`settingsMenuHiddenNow(null, ${present})`), [], 'no settings yet: all shown');
+eq(run(`[settingsMenuFold('Βοήθεια'), settingsMenuFold('  ΑΝΑΝΈΩΣΗ '), settingsMenuFold('Documents · Editor')]`), ['βοηθεια', 'ανανεωση', 'documents · editor'], 'folded for matching');
+eq(run(`SETTINGS_DEFAULTS.workspace`), { grouping: 'course', collapse_others: true, font: 'system', menu: [], menu_hidden: [], menu_only: false }, 'the defaults carry the two U2 fields');
 // U1 (D272): a row's star names its course; the course page's star keeps its short name.
 context.lang = 'el';
 eq(run(`[settingsStarLabel('Σήματα και Συστήματα'), settingsStarLabel(), settingsStarLabel('')]`), ['Αγαπημένο: Σήματα και Συστήματα', 'Αγαπημένο μάθημα', 'Αγαπημένο μάθημα'], 'star labels (el)');
