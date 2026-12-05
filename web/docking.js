@@ -1075,7 +1075,9 @@ function dockClearSection(section) {
 }
 function dockRenderGroup(g, section, t) {
   const head = dockHead(g, t);
-  const key = [t, lang, data, t.year, t.period, connected, active, reading, staticHome];
+  // D3: the layout too («Κλασική» / «Νέα» draw a course page differently), so a view mounted before the settings
+  // arrived, or before the person changed the layout, is drawn again.
+  const key = [t, lang, data, t.year, t.period, connected, active, reading, staticHome, section.ownerDocument?.documentElement?.dataset?.shell || "classic"];
   let m = dockMounts.get(t.id);
   // Home owns a WebGL canvas and document-bound listeners: remount it in a new document.
   if (m && !(m.key.every((v, j) => v === key[j]) && (m.panel.ownerDocument === section.ownerDocument || t.kind !== "home"))) {

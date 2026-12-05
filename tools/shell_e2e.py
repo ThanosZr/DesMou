@@ -184,8 +184,15 @@ def run_d3(browser, server, out, infra_url, theme):
     page.goto(server.origin + '/#' + server.secret + ':el')
     expect(page.locator('#state')).to_have_text('Φορτώθηκε η τοπική cache')
     wait_js(page, '() => settingsLoaded === true')
+    # A course page drawn in «Κλασική» is drawn again as the mockup's when the layout becomes «Νέα» (and back).
+    first_id = page.evaluate("data.courses[0].id")
+    page.evaluate("(id) => workspaceOpen('course', id)", first_id)
+    shown = "(id) => [...document.querySelectorAll('.k-course')].some(e => e.dataset.course === id && e.getClientRects().length)"
+    wait_js(page, "() => [...document.querySelectorAll('.panel h2')].some(h => h.getClientRects().length)")
+    require(not page.evaluate(shown, first_id), 'DesMou’s own course page in «Κλασική»')
     page.evaluate("settingsWorkspaceSave({shell: 'new'})")
     wait_js(page, "() => document.documentElement.dataset.shell === 'new' && !!document.getElementById('k-me')")
+    wait_js(page, shown, first_id)
     # USER 20:21: the header's name is the mockup's wordmark; a faint current on its own, a strong one on hover, none with «reduce motion».
     kw = "header .kw-%s" % ('dark' if theme == 'dark' else 'light')
     require(page.locator(kw).is_visible() and page.locator('header .kgrad').text_content() == 'DesMou', 'the wordmark in the header, the name still read')
