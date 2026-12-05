@@ -145,6 +145,29 @@ def run_session(browser, server, first):
             expect(phone.locator('.exam')).to_have_count(1)
             require(phone.evaluate('() => document.documentElement.scrollWidth <= innerWidth') and not outside, 'phone page fits and loads nothing')
             phone.close()
+            # USER D293, D294 (P3 (a)): the same plan as a calendar file (.ics) for any calendar, and one exam on
+            # Google Calendar's own page, its address built by the backend and opened in the system browser.
+            with page.expect_download() as info:
+                panel.get_by_role('button', name='📅 Calendar file (.ics)').click()
+            calendar = info.value
+            require(re.fullmatch(r'desmou-calendar-\d{4}-\d{2}-\d{2}\.ics', calendar.suggested_filename), 'calendar file name')
+            saved_ics = Path(tempfile.mkdtemp(prefix='desmou-ics-')) / calendar.suggested_filename
+            calendar.save_as(saved_ics)
+            ics = saved_ics.read_bytes().decode('utf-8')
+            require(ics.startswith('BEGIN:VCALENDAR\r\n') and ics.endswith('END:VCALENDAR\r\n') and ics.count('BEGIN:VEVENT') == 1
+                    and evidence['date'].replace('-', '') in ics.replace('\r\n ', ''), 'calendar file content')
+            expect(panel.locator('.planner-status')).to_contain_text('calendar file')
+            opened = []
+            server.opener = opened.append
+            panel.get_by_role('button', name='Schedule', exact=True).click()
+            google = panel.locator('.planner-exam .planner-google')
+            expect(google).to_have_count(1)
+            require('Nothing else is sent' in (google.get_attribute('title') or ''), 'the Google button says what is sent')
+            google.click()
+            expect(panel.locator('.planner-status')).to_contain_text('Google Calendar opened')
+            require(len(opened) == 1 and opened[0].startswith('https://calendar.google.com/calendar/render?action=TEMPLATE&text=')
+                    and 'dates=' + evidence['date'].replace('-', '') in opened[0], 'Google Calendar page: %r' % opened)
+            panel.get_by_role('button', name='Notes', exact=True).click()
         else:
             panel.locator('.planner-card select').first.select_option(label='Synthetic browser acceptance note')
             expect(note).to_have_value('Synthetic browser acceptance note')

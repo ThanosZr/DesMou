@@ -47,6 +47,7 @@ from desmou.documents import Documents
 from desmou.documents.assets import Assets
 from desmou.documents.latex import LatexRunner
 from desmou.library import RevisionConflict
+from desmou.core.calendar import HOST as CALENDAR_HOST, calendar_link
 from desmou.portable import pairs, reject
 from desmou.sync import SyncService, public_handlers, valid_path
 from desmou.workers.scheduler import Busy, Scheduler, demo
@@ -630,6 +631,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self.settings_request(data)
             if self.path in INBOX_POSTS:
                 return self.inbox_request(data)
+            if self.path == '/api/open-calendar':
+                # USER D293, D294 (P3 (a)): Google Calendar's own page for one event of the planner, in the
+                # system browser; the address is built here from a title and a start, never taken from the page.
+                if not {'title', 'start'} <= set(data) <= {'title', 'start', 'hours'}:
+                    raise ValueError()
+                url = calendar_link(data['title'], data['start'], data.get('hours', 3))
+                threading.Thread(target=s.opener, args=(url,), daemon=True).start()
+                return self.reply(200, {'opened': True, 'where': 'browser', 'host': CALENDAR_HOST})
             if self.path == '/api/open-external':
                 if set(data) != {'url'} or type(data['url']) is not str:
                     raise ValueError()

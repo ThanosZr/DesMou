@@ -1,6 +1,16 @@
 'use strict';
 // Bundled private planner. No network destination other than the authenticated local API.
 const plannerWords={en:{title:'Personal planner',local:'Private · stored only on this device',schedule:'Schedule',study:'Study plan',notes:'Notes',favorites:'Favorites',refresh:'Reload planner',selectCourse:'Select course',selectExam:'Select exam',unselect:'Remove selection',save:'Save',remove:'Delete',new:'New',name:'Name',course:'Course',date:'Date',time:'Time',from:'From',to:'To',priority:'Priority',done:'Done',text:'Note',percent:'Progress (%)',topic:'Topic',item:'Item',category:'Collections',tags:'Tags',label:'Label',plans:'Study plans',tasks:'Tasks',progress:'Study progress',collections:'Collections',recommend:'Recommended source material',missing:'No items available',unknown:'Unknown',sourceChanged:'Source changed or missing',sameDay:'Same-day exams',consecutive:'Consecutive-day exams',privateEdit:'Personal override',sourceUnavailable:'Public cache unavailable; private records remain accessible.',conflict:'Data changed. Reload and review before retrying; draft preserved.',error:'Operation failed. No automatic retry or upload.',saved:'Saved locally',loading:'Loading private planner…',choose:'Choose…',all:'All',rating:'No rating evidence',create:'Create / update',topicProgress:'Topic progress',artifactProgress:'Problem progress',search:'Filter favorites',phone:'📱 HTML for your phone',phoneTitle:'My plan',phoneSaved:'Saved to your Downloads as an HTML file. Send it to your phone (e-mail, Viber, Telegram, Bluetooth) and open it: it works offline and has no scripts.',phoneMade:'Made with DesMou',readOnly:'A read-only copy: change it in DesMou and make a new one.',today:'today',tomorrow:'tomorrow',inDays:'in {n} days',past:'past',noExams:'No exams selected yet.',pri:'priority'},el:{title:'Προσωπικός προγραμματισμός',local:'Ιδιωτικό · αποθήκευση μόνο στη συσκευή',schedule:'Εξετάσεις',study:'Πλάνο μελέτης',notes:'Σημειώσεις',favorites:'Αγαπημένα',refresh:'Επαναφόρτωση planner',selectCourse:'Επιλογή μαθήματος',selectExam:'Επιλογή εξέτασης',unselect:'Αφαίρεση επιλογής',save:'Αποθήκευση',remove:'Διαγραφή',new:'Νέο',name:'Όνομα',course:'Μάθημα',date:'Ημερομηνία',time:'Ώρα',from:'Από',to:'Έως',priority:'Προτεραιότητα',done:'Ολοκληρώθηκε',text:'Σημείωση',percent:'Πρόοδος (%)',topic:'Θέμα',item:'Στοιχείο',category:'Συλλογές',tags:'Ετικέτες',label:'Όνομα',plans:'Πλάνα μελέτης',tasks:'Εργασίες',progress:'Πρόοδος μελέτης',collections:'Συλλογές',recommend:'Προτεινόμενο υλικό πηγών',missing:'Δεν υπάρχουν διαθέσιμες εγγραφές',unknown:'Άγνωστο',sourceChanged:'Η πηγή άλλαξε ή λείπει',sameDay:'Εξετάσεις ίδιας ημέρας',consecutive:'Εξετάσεις διαδοχικών ημερών',privateEdit:'Προσωπική διόρθωση',sourceUnavailable:'Μη διαθέσιμη δημόσια cache· τα ιδιωτικά δεδομένα παραμένουν προσβάσιμα.',conflict:'Τα δεδομένα άλλαξαν. Επαναφορτώστε και ελέγξτε πριν την επανάληψη· το προσχέδιο διατηρείται.',error:'Αποτυχία ενέργειας. Καμία αυτόματη επανάληψη ή αποστολή.',saved:'Αποθηκεύτηκε τοπικά',loading:'Φόρτωση προσωπικού planner…',choose:'Επιλογή…',all:'Όλα',rating:'Χωρίς τεκμηριωμένη αξιολόγηση',create:'Δημιουργία / ενημέρωση',topicProgress:'Πρόοδος θέματος',artifactProgress:'Πρόοδος προβλήματος',search:'Φίλτρο αγαπημένων',phone:'📱 HTML για το κινητό',phoneTitle:'Το πρόγραμμά μου',phoneSaved:'Αποθηκεύτηκε στις Λήψεις ως αρχείο HTML. Στείλ’ το στο κινητό σου (email, Viber, Telegram, Bluetooth) και άνοιξέ το: δουλεύει χωρίς internet και δεν έχει scripts.',phoneMade:'Φτιάχτηκε με το DesMou',readOnly:'Αντίγραφο μόνο για ανάγνωση: οι αλλαγές γίνονται στο DesMou, και μετά φτιάχνεις νέο.',today:'σήμερα',tomorrow:'αύριο',inDays:'σε {n} ημέρες',past:'πέρασε',noExams:'Δεν έχεις επιλέξει ακόμα εξετάσεις.',pri:'προτεραιότητα'}};
+// USER D293, D294 (P3 (a)): the plan in any calendar, with no account: a calendar file (.ics), and Google
+// Calendar's own page filled in for one exam (the address built by the backend, desmou/core/calendar.py).
+Object.assign(plannerWords.en,{ics:'📅 Calendar file (.ics)',icsSaved:'Saved to your Downloads as a calendar file (.ics): your exams, study plans and dated tasks. Import it in Google Calendar (Settings → Import & export), Apple Calendar or Outlook; importing it again updates the same events.',
+    icsExam:'Exam',icsStudy:'Study',icsTask:'Task',icsDuration:'The 3 hours are an estimate: change them in your calendar.',icsCalendar:'DesMou · My plan',
+    google:'＋ Google Calendar',googleWhat:'Opens Google Calendar’s own page in your browser with this exam’s title and time filled in. Nothing else is sent, and nothing is saved until you save it there.',
+    googleOpened:'Google Calendar opened in your browser: check the event and save it there.'});
+Object.assign(plannerWords.el,{ics:'📅 Αρχείο ημερολογίου (.ics)',icsSaved:'Αποθηκεύτηκε στις Λήψεις ως αρχείο ημερολογίου (.ics): οι εξετάσεις, τα πλάνα μελέτης και οι εργασίες με ημερομηνία. Φόρτωσέ το στο Google Calendar (Ρυθμίσεις → Εισαγωγή και εξαγωγή), στο Apple Calendar ή στο Outlook· αν το φορτώσεις ξανά, ενημερώνει τα ίδια γεγονότα.',
+    icsExam:'Εξέταση',icsStudy:'Μελέτη',icsTask:'Εργασία',icsDuration:'Οι 3 ώρες είναι εκτίμηση: άλλαξέ τες στο ημερολόγιό σου.',icsCalendar:'DesMou · Το πρόγραμμά μου',
+    google:'＋ Google Calendar',googleWhat:'Ανοίγει τη σελίδα του Google Calendar στον browser σου με τον τίτλο και την ώρα αυτής της εξέτασης. Τίποτα άλλο δεν στέλνεται, και τίποτα δεν αποθηκεύεται πριν το αποθηκεύσεις εκεί.',
+    googleOpened:'Το Google Calendar άνοιξε στον browser σου: έλεγξε το γεγονός και αποθήκευσέ το εκεί.'});
 const pw=k=>plannerWords[lang][k]||k;
 const plannerId=()=>crypto.randomUUID();
 function plannerPanel(panel,t){
@@ -78,6 +88,7 @@ function plannerSchedule(root,p){
         if(flags.length){const warn=node('p',flags.join(' · '));warn.className='planner-warning';box.append(warn);}
         const draft=plannerForm(p,'exam:'+r.id,{override_date:stored.value.override_date||'',override_time:stored.value.override_time||''});
         const fields=node('div');fields.className='planner-fields';plannerField(fields,pw('date'),plannerInput('date',draft.override_date,v=>draft.override_date=v));plannerField(fields,pw('time'),plannerInput('time',draft.override_time,v=>draft.override_time=v));box.append(fields);
+        if(r.date){const g=button(pw('google'),()=>plannerGoogle(p,courses.get(r.course_id)||r.course_id,r.date,r.time));g.className='planner-google';g.title=pw('googleWhat');g.setAttribute('aria-description',pw('googleWhat'));box.append(g);}
         box.append(button(pw('save'),()=>plannerWrite(p,{action:'save',kind:'exam',id:r.id,expected:stored.revision,value:{override_date:draft.override_date||null,override_time:draft.override_time||null}},()=>p.forms.delete('exam:'+r.id))),button(pw('unselect'),()=>plannerUnselect(p,'exam',stored)));sched.append(box);
     }
     const rec=plannerCard(root,pw('recommend'));
@@ -139,7 +150,7 @@ function plannerFavorites(root,p){
 function plannerDraw(p){
     const panel=p.panel;if(!panel?.isConnected)return;const scroll=panel.scrollTop;panel.replaceChildren();
     const root=node('div');root.className='planner-root';panel.append(root);
-    const head=node('div');head.className='planner-head';head.append(node('h2',pw('title')),node('p',pw('local')),button(pw('refresh'),()=>plannerLoad(p)));if(p.record){const phone=button(pw('phone'),()=>plannerPhoneExport(p));phone.className='planner-phone';head.append(phone);}root.append(head);
+    const head=node('div');head.className='planner-head';head.append(node('h2',pw('title')),node('p',pw('local')),button(pw('refresh'),()=>plannerLoad(p)));if(p.record){const phone=button(pw('phone'),()=>plannerPhoneExport(p));phone.className='planner-phone';const ics=button(pw('ics'),()=>plannerIcsExport(p));ics.className='planner-ics';head.append(phone,ics);}root.append(head);
     const message=node('p',p.message?pw(p.message):'');message.setAttribute('role','status');message.className='planner-status';root.append(message);plannerDraftsNotice(root,p);
     if(!p.record){if(p.pending)root.append(node('p',pw('loading')));return;}
     if(p.record.source_error)root.append(node('p',pw('sourceUnavailable')));
@@ -186,6 +197,49 @@ function plannerPhoneHtml({schedule=[],plans=[],tasks=[],notes=[],courses={},lan
         +'<header><div class="logo">M</div><div><h1>'+esc(title)+'</h1><p>DesMou · '+esc(stamp)+'</p></div></header>'
         +section('📅',w('schedule'),examHtml)+section('🗓️',w('plans'),planHtml)+section('✅',w('tasks'),taskHtml)+section('📝',w('notes'),noteHtml)
         +'<footer>'+esc(w('phoneMade'))+' · '+esc(w('readOnly'))+'</footer></main></body></html>\n';
+}
+// The calendar file (RFC 5545): one VEVENT per exam with a date (a floating local time, 3 hours long,
+// or the whole day when the time is unknown), per study plan (whole days, from and to) and per task with
+// a date that is not done. Each UID is the record's own id, so importing a newer file updates the same
+// events instead of adding copies. Lines end in CRLF and are folded at 75 octets; text is escaped.
+function plannerIcs({schedule=[],plans=[],tasks=[],courses={},language='el',now=new Date()}){
+    const w=k=>(plannerWords[language]||plannerWords.en)[k]||k;
+    const text=v=>String(v??'').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g,'').replace(/\\/g,'\\\\').replace(/;/g,'\;').replace(/,/g,'\\,').replace(/\r?\n/g,'\\n');
+    const valid=s=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||'');if(!m)return null;const d=new Date(Date.UTC(+m[1],+m[2]-1,+m[3]));return d.getUTCMonth()===+m[2]-1&&d.getUTCDate()===+m[3]?d:null;};
+    const ymd=d=>d.toISOString().slice(0,10).replace(/-/g,'');
+    const after=d=>new Date(d.getTime()+86400000);
+    const clock=s=>/^([01]\d|2[0-3]):([0-5]\d)$/.test(s||'')?s.replace(':','')+'00':null;
+    const uid=(kind,id)=>kind+'-'+String(id).replace(/[^A-Za-z0-9._-]/g,'_').slice(0,120)+'@desmou';
+    const stamp=now.toISOString().replace(/[-:]/g,'').replace(/\.\d+/,'');
+    const out=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//DesMou//Planner//'+(language==='el'?'EL':'EN'),'CALSCALE:GREGORIAN','METHOD:PUBLISH','X-WR-CALNAME:'+text(w('icsCalendar'))];
+    const add=(id,summary,start,end,description)=>{out.push('BEGIN:VEVENT','UID:'+id,'DTSTAMP:'+stamp,...start,...end,'SUMMARY:'+text(summary));if(description)out.push('DESCRIPTION:'+text(description));out.push('END:VEVENT');};
+    for(const r of schedule){const d=valid(r.date);if(!d||!r.id)continue;const t=clock(r.time),title=w('icsExam')+' · '+(courses[r.course_id]||r.course_id||'');
+        if(t)add(uid('exam',r.id),title,['DTSTART:'+ymd(d)+'T'+t],['DURATION:PT3H'],w('icsDuration'));
+        else add(uid('exam',r.id),title,['DTSTART;VALUE=DATE:'+ymd(d)],['DTEND;VALUE=DATE:'+ymd(after(d))]);}
+    for(const r of plans){const v=r.value||{},from=valid(v.date_from);if(!from||!r.entity_id)continue;let to=valid(v.date_to)||from;if(to<from)to=from;
+        add(uid('plan',r.entity_id),w('icsStudy')+' · '+(v.title||''),['DTSTART;VALUE=DATE:'+ymd(from)],['DTEND;VALUE=DATE:'+ymd(after(to))]);}
+    for(const r of tasks){const v=r.value||{},d=valid(v.date);if(!d||v.done||!r.entity_id)continue;const c=v.course_id?courses[v.course_id]||v.course_id:'';
+        add(uid('task',r.entity_id),w('icsTask')+' · '+(v.title||'')+(c?' ('+c+')':''),['DTSTART;VALUE=DATE:'+ymd(d)],['DTEND;VALUE=DATE:'+ymd(after(d))]);}
+    out.push('END:VCALENDAR');
+    const enc=new TextEncoder();
+    const fold=line=>{const parts=[];let cur='',size=0,limit=75;for(const ch of line){const n=enc.encode(ch).length;if(size+n>limit){parts.push(cur);cur=' ';size=1;limit=75;}cur+=ch;size+=n;}parts.push(cur);return parts.join('\r\n');};
+    return out.map(fold).join('\r\n')+'\r\n';
+}
+function plannerIcsExport(p){
+    if(!p.record)return;
+    const stored=new Set(plannerRecords(p,'exam').map(r=>r.entity_id));
+    const ics=plannerIcs({schedule:p.record.schedule.filter(r=>stored.has(r.id)),plans:plannerRecords(p,'plan'),tasks:plannerRecords(p,'task'),
+        courses:Object.fromEntries(plannerCourseOptions(p)),language:lang,now:new Date()});
+    const d=new Date(),pad=n=>String(n).padStart(2,'0');
+    const a=node('a');a.href=URL.createObjectURL(new Blob([ics],{type:'text/calendar'}));a.download=`desmou-calendar-${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}.ics`;
+    document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+    p.message='icsSaved';plannerDraw(p);
+}
+// One exam on Google Calendar's own page: the backend builds the address from the title and the start.
+async function plannerGoogle(p,course,date,time){
+    try{await api('/api/open-calendar',{title:pw('icsExam')+' · '+course,start:date+(/^([01]\d|2[0-3]):[0-5]\d$/.test(time||'')?'T'+time:''),hours:3});p.message='googleOpened';}
+    catch{p.message='error';}
+    plannerDraw(p);
 }
 function plannerPhoneExport(p){
     if(!p.record)return;
