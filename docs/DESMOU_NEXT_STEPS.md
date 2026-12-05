@@ -1,7 +1,7 @@
 # DesMou · Ενεργό πλάνο · v0.4 · 26/11/2026
 
-## Τρέχουσα κατάσταση (05/12/2026, active branch `lab-desmou-0.19.0-browsers`, D164–D266; `main` follows it fast-forward once its four CI runs pass, USER D216, D221, D231, D241, D249, D256)
-**Next (D262–D264, PLAN; USER 05/12 14:50):** contribution in one button, roles on request, solver stamps on the exams, images and equations from anywhere: slices S1–S5 of D264, with D263's corrections (no push without a role, the PDF inside the approved submission, the stamp computed from GitHub's approvals, no fork of Mplas's repository: the sandbox is the test repository). Implementation in the next chat, after its question card; first S0 (D266): on Windows a folder opened from DesMou («Open the course folders», the Inbox) comes up behind DesMou with its taskbar button flashing; it will open maximized and in front.
+## Τρέχουσα κατάσταση (05/12/2026, active branch `lab-desmou-0.19.0-browsers`, D164–D268; `main` follows it fast-forward once its four CI runs pass, USER D216, D221, D231, D241, D249, D256)
+**Roadmap (05/12/2026, D262–D268): see the last section «Roadmap: two tracks».** **Next (D262–D264, PLAN; USER 05/12 14:50):** contribution in one button, roles on request, solver stamps on the exams, images and equations from anywhere: slices S1–S5 of D264, with D263's corrections (no push without a role, the PDF inside the approved submission, the stamp computed from GitHub's approvals, no fork of Mplas's repository: the sandbox is the test repository). Implementation in the next chat, after its question card; first S0 (D266): on Windows a folder opened from DesMou («Open the course folders», the Inbox) comes up behind DesMou with its taskbar button flashing; it will open maximized and in front.
 **Latest (D256–D261, DesMou in every browser and in its own window; USER 02/12 16:39, 16:42, 17:48):** Mplas said DesMou opens only in Chromium. DesMou now chooses where it opens: a Chromium-family browser as an app window (as before); else its own window with the system's web view (pywebview: WebView2 on Windows, WKWebView on macOS, WebKitGTK on Linux), when `requirements-window.txt` is installed; else a tab of the default browser (Firefox, Safari, …); it says which, and `--window` / `--browser` choose (D258). Measured: the own window to a usable workspace on Windows, macOS and Linux in the CI, and chosen by itself on Linux with no Chromium (D259); the browser tests in Firefox and WebKit, with what they found fixed — tab dragging in WebKit, the tour's focus on macOS, the CI's first read of Chrome (D260). Not yet: one-click install of the own window, the window inside the executables, the real Safari/Firefox of a person's computer (D261).
 **Latest (D247–D255, the feel of the windows, the Forum, the font; USER 17:41–18:12):** the open views are grouped by course by default (View menu and Settings: by course, by kind, by hand as before): a coloured chip per course in every tab bar, the other courses folded while one is in use, the sidebar's «Ανοιχτά» with every view under its course, a course or a PDF opened again shown instead of copied, Documents · Editor per course with its own form, «Μάζεμα όλων των παραθύρων εδώ» (D251). The Forum opens in DesMou's own window by default (D252). The font of the interface is the system's own by default (Segoe UI on Windows), with Calibri and Verdana in Settings; the left menu is calmer and its buttons can be moved (drag, Alt+↑/↓) (D253). OPT-053 measured; the optimization register continues in `DESMOU_OPTIMIZATION_02.md` (D254).
 **Latest (D240–D244, image → LaTeX and what remains; USER 13:44):** DesMou is under the MIT licence (D242). Image → LaTeX in every PDF view with an optional local model, Pix2Text-MFR in ONNX without PyTorch, installed with one button together with its runtime (D243, D244); its pins and measurement come from the `ocr-model` workflow. The models' runtime (also the Navigator's) installs from inside DesMou (D244).
@@ -141,3 +141,34 @@ Base `e3f0856` (`main` = `lab-desmou-0.18.0-gaps`; CI success: Foundation 464681
 
 ## Plan: contribution in one button, roles, stamps, images (05/12/2026, D262–D264)
 Recorded on `lab-desmou-0.19.0-browsers` after `e66b050` (= `main`). D262: the owner's message (after a conversation with Mplas, kept only as its gist). D263: what exists (the GitHub workflow of D138/D139, MOCK only; image → LaTeX with a box on a PDF page) and the corrections. D264: slices S1 images and equations from anywhere, S2 images on a PDF page and export, S3 «📤 Δημοσίευση λύσης» as a timeline with the PDF built by DesMou, S4 role requests, S5 stamps on the exams; gates (MOCK, then the sandbox with real people); four decisions for the next chat's card; owner actions (sandbox steps 4–8, «Issues: Read and write» on the App, the people). D265–D266 (15:03): a folder opened from DesMou comes up behind it on Windows; plan S0, measured on a real Windows. **Next:** the next chat asks the card (branch, the four decisions, which slices), then S0 and S1.
+
+## Roadmap: two tracks (05/12/2026, D262–D268; organization only, USER D267 «τώρα θέλω οργάνωση»)
+Each slice is certified (local tests, CI on its final commit, docs) before the next; the next chat starts with one question card (branch and the decisions below).
+
+**Track A · contribution and stamps** (D262–D266; the owner's priority: «κυρίως git και σφραγίδες»)
+| Slice | What | Needs | Evidence |
+|---|---|---|---|
+| S0 | A folder opened from DesMou comes up maximized and in front on Windows (D266) | — | unit; the owner's Windows |
+| S1 | Images and equations from anywhere: paste/drop in the equation builder and the editors; images in the Markdown editor | — | unit, JS, e2e |
+| S3 | «📤 Δημοσίευση λύσης» as a timeline; the PDF built by DesMou (engine measured first); the submission waits for the role | decision: PDF always or optional | MOCK, then the sandbox |
+| S4 | «🙋 Ζήτα ρόλο λύτη» (a public issue) and the maintainer's «Αιτήματα ρόλων» | owner: «Issues: Read and write» on the App; decision: how a grant is merged | MOCK, then the sandbox |
+| S5 | Stamps on the exams (approved solutions with solver, reviewers, coordinator, key) | decision: the readers' index | MOCK, then the sandbox |
+| S2 | Images on a PDF page and export of a new PDF with drawings and images | — | unit, JS, e2e |
+
+**Track B · the chat** (D267–D268)
+| Slice | What | Needs | Evidence |
+|---|---|---|---|
+| C0 | The chat between two real computers (one network; the relay) | the owner and one more person | REAL |
+| C1 | Private messages 1:1, end to end, discreet lock, key verification | decisions; **permission to change and deploy the relay** | unit, two copies, then REAL |
+| C2 | Friends and invitations (link/QR), block | C1 | same |
+| C3 | Private groups (sender keys, re-keyed on leave) | C2; size bound | same |
+| C4 | Threads, mentions, pins, local notifications | — | unit, JS, e2e |
+| C5 | Search in the chat (local), in Ctrl+K and the Navigator | — | unit, e2e |
+| C6 | «@Navigator» in the chat: finds and proposes, answers only the person | C5 | unit, e2e |
+| C7 | WebSockets with hibernation instead of polling; cost measured; attachments later | relay permission | REAL |
+
+**Proposed order:** S0 → S1 → S3 → S4 → S5 (A's real evidence waits for the sandbox: owner steps 4–8) · C0 meanwhile (owner) · then C1 → C2 → C3 → C4 → C5 → C6 → C7 · S2 where it fits. The owner may reorder.
+
+**Decisions for the card** (proposed first): who submits (role first / anyone through a fork); a role grant (Mplas's admin bypass / the full approvals / an organization team); the PDF (always / optional); the readers' stamp index (an Action on its own branch / signed in only); private messages (friends only / anyone); cryptography (plain Python / the `cryptography` wheel); key backup (opt-in with a passphrase / none); mailbox retention (30 days / other); the relay (permission to change and deploy: yes / not yet); which slices this round.
+
+**Owner actions (not code):** sandbox steps 4–8 (Ροή GitHub → «Για τον ιδιοκτήτη»); «Issues: Read and write» on the App; the people for the sandbox run (a solver, two reviewers, one without a role) and for C0 (one more person); the relay permission; ask Mplas when his repository adopts the App, the rulesets and `roles.json`.
