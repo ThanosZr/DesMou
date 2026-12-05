@@ -4,14 +4,14 @@
 // R-18 crash-safe planner drafts, the PROPOSED D087/D081/D076 switches (defaults: current
 // behaviour) and the R58 contribution route. Only the authenticated local API is called;
 // nothing here sends data anywhere else.
-const SETTINGS_DEFAULTS={"schema_version":1,"course_list":{"group":"none","year_basis":"study","filter":"all","favorites":[],"view":"map"},"planner":{"crash_safe_drafts":true},"experimental":{"attach_render":"full","static_cache":false,"native_omnibox":false},"contribution":{"route":"maintainer","relay_url":"","license":"CC-BY-SA-4.0"},"forum":{"url":"https://shmmy.ntua.gr/forum/","search":"","courses":{},"window":"app","keep_signin":false},"workspace":{"grouping":"course","collapse_others":true,"font":"system","menu":[],"menu_hidden":[],"menu_only":false,"theme":"system","shell":"classic"}}; // = desmou.core.settings.DEFAULTS (tests/test_settings.py)
+const SETTINGS_DEFAULTS={"schema_version":1,"course_list":{"group":"none","year_basis":"study","filter":"all","favorites":[],"view":"map"},"planner":{"crash_safe_drafts":true},"experimental":{"attach_render":"full","static_cache":false,"native_omnibox":false},"contribution":{"route":"maintainer","relay_url":"","license":"CC-BY-SA-4.0"},"forum":{"url":"https://shmmy.ntua.gr/forum/","search":"","courses":{},"window":"app","keep_signin":false},"workspace":{"grouping":"course","collapse_others":true,"font":"system","menu":[],"menu_hidden":[],"menu_only":false,"theme":"system","shell":"classic"},"infra":{"url":""}}; // = desmou.core.settings.DEFAULTS (tests/test_settings.py)
 const SETTINGS_LICENSES=['CC-BY-SA-4.0','CC-BY-4.0','CC0-1.0'];
 const SETTINGS_RELAY=/^https:\/\/(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}(?::[0-9]{1,5})?(?:\/[A-Za-z0-9._~-]+)*\/?$/;
 const settingsWords={en:{open:'Settings',title:'Workspace settings',local:'Private · stored only on this device',courses:'Course list (R57)',group:'Grouping',g_none:'None',g_semester:'By semester',g_year:'By year',basis:'“Year” means',b_study:'Year of study (semesters 1–2 → year 1)',b_exam:'Academic year / exam year (as recorded by the source)',filter:'Show',f_all:'All courses',f_favorites:'Favourites only',f_material:'Courses with exams or files',favHint:'Mark a favourite with ☆ beside a course in the list or the map, or on its page; «★ Favourites» above the list shows only them.',planner:'Planner (R-18)',drafts:'Keep unsaved planner changes after a crash or restart (this device only)',experimental:'Experimental (PROPOSED, without the Windows/macOS CI before/after)',attach:'Separate window attach (D087)',a_full:'Full render (current)',a_targeted:'Render only the new window',cache:'Cacheable static files (D081, next start)',omnibox:'Native omnibox popup in Chromium (D076, next start)',contribution:'Contribution (R58)',route:'Route of a reviewed package',r_maintainer:'Approved maintainer (R37)',r_relay:'Relay without a GitHub account (D088)',relay:'Relay address (https, after deployment)',license:'License you offer for submissions',contribHint:'Nothing is sent from here; the submit action comes with T006-D/T009, with a preview and consent.',forum:'Forum (links only)',forumUrl:'Forum address (https)',forumSearch:'Search address with {q} for the words (optional, same host)',forumHint:'DesMou does not read, index or post to the Forum. Course discussion links are set in the Forum view.',forumWindow:'Forum links open in (R56)',w_browser:'Your browser',w_app:'The DesMou Forum window (default): its own profile, downloads go to the Inbox',forumKeep:'Keep the Forum sign-in in the Forum window (stored on this device; otherwise a temporary profile, removed when the window closes)',forumInvalid:'The Forum address must be https without credentials; the search address must contain {q} once and be on the same host.',forumDropped:'Saved; {n} course link(s) on another host were removed.',save:'Save',defaults:'Defaults',close:'Close',saved:'Saved locally',conflict:'Settings changed elsewhere; reloaded. Review and save again.',error:'Settings could not be saved.',invalid:'The relay route needs an https address.',unsupported:'Stored settings are from a newer version; defaults shown.',favorite:'Favourite course',favoriteOf:'Favourite: {n}',favoriteAdd:'Add to favourites',favoriteRemove:'Remove from favourites',menuMore:'Menu buttons',menuHiddenN:'{n} hidden',menuMoreN:'▾ {n} hidden',menuAll:'All buttons',menuOnly:'Only the chosen',menuOnlyN:'Only the chosen ({n} hidden)',menuPick:'Choose buttons…',menuOrder:'↺ Original order',menuPickTitle:'Buttons of the menu',menuPickHint:'Tick the buttons to show. A hidden button stays reachable from Ctrl+K and the Navigator; at least one button stays.',menuPickDone:'Done',group_unknown:'Unknown',year_n:'Year {n}',semester_n:'Semester {n}',exam_year:'Latest exams {n}',recovered:'{n} unsaved planner change(s) recovered after a restart.',discard:'Discard recovered'},el:{open:'Ρυθμίσεις',title:'Ρυθμίσεις χώρου εργασίας',local:'Ιδιωτικό · αποθήκευση μόνο στη συσκευή',courses:'Λίστα μαθημάτων (R57)',group:'Ομαδοποίηση',g_none:'Καμία',g_semester:'Ανά εξάμηνο',g_year:'Ανά έτος',basis:'Το «έτος» σημαίνει',b_study:'Έτος σπουδών (εξάμηνα 1–2 → 1ο έτος)',b_exam:'Ακαδημαϊκό έτος / έτος εξέτασης (όπως το καταγράφει η πηγή)',filter:'Εμφάνιση',f_all:'Όλα τα μαθήματα',f_favorites:'Μόνο αγαπημένα',f_material:'Μαθήματα με εξετάσεις ή αρχεία',favHint:'Ορίστε αγαπημένο με το ☆ δίπλα σε ένα μάθημα στη λίστα ή στον χάρτη, ή στη σελίδα του· το «★ Αγαπημένα» πάνω από τη λίστα δείχνει μόνο αυτά.',planner:'Planner (R-18)',drafts:'Διατήρηση μη αποθηκευμένων αλλαγών του planner μετά από κατάρρευση ή επανεκκίνηση (μόνο σε αυτή τη συσκευή)',experimental:'Πειραματικά (PROPOSED, χωρίς το CI before/after σε Windows/macOS)',attach:'Σύνδεση ξεχωριστού παραθύρου (D087)',a_full:'Πλήρης απόδοση (τρέχουσα)',a_targeted:'Απόδοση μόνο του νέου παραθύρου',cache:'Cacheable στατικά αρχεία (D081, από την επόμενη εκκίνηση)',omnibox:'Native omnibox popup του Chromium (D076, από την επόμενη εκκίνηση)',contribution:'Συνεισφορά (R58)',route:'Διαδρομή ελεγμένου πακέτου',r_maintainer:'Εγκεκριμένος maintainer (R37)',r_relay:'Relay χωρίς λογαριασμό GitHub (D088)',relay:'Διεύθυνση relay (https, μετά το deploy)',license:'Άδεια που προσφέρετε για τις υποβολές',contribHint:'Τίποτα δεν αποστέλλεται από εδώ· η υποβολή έρχεται με το T006-D/T009, με προεπισκόπηση και συναίνεση.',forum:'Forum (μόνο σύνδεσμοι)',forumUrl:'Διεύθυνση Forum (https)',forumSearch:'Διεύθυνση αναζήτησης με {q} για τις λέξεις (προαιρετικά, ίδιο host)',forumHint:'Το DesMou δεν διαβάζει, δεν ευρετηριάζει και δεν δημοσιεύει στο Forum. Οι σύνδεσμοι συζήτησης ανά μάθημα ορίζονται στο view Forum.',forumWindow:'Οι σύνδεσμοι του Forum ανοίγουν (R56)',w_browser:'Στον browser σου',w_app:'Στο παράθυρο Forum του DesMou (προεπιλογή): δικό του profile, οι λήψεις πηγαίνουν στα Εισερχόμενα',forumKeep:'Διατήρηση της σύνδεσης στο Forum στο παράθυρο Forum (αποθηκεύεται σε αυτή τη συσκευή· αλλιώς προσωρινό profile που διαγράφεται όταν κλείσει το παράθυρο)',forumInvalid:'Η διεύθυνση Forum πρέπει να είναι https χωρίς διαπιστευτήρια· η διεύθυνση αναζήτησης πρέπει να έχει μία φορά το {q} και να είναι στο ίδιο host.',forumDropped:'Αποθηκεύτηκε· αφαιρέθηκαν {n} σύνδεσμοι μαθημάτων άλλου host.',save:'Αποθήκευση',defaults:'Προεπιλογές',close:'Κλείσιμο',saved:'Αποθηκεύτηκε τοπικά',conflict:'Οι ρυθμίσεις άλλαξαν αλλού· επαναφορτώθηκαν. Ελέγξτε και αποθηκεύστε ξανά.',error:'Οι ρυθμίσεις δεν αποθηκεύτηκαν.',invalid:'Η διαδρομή relay χρειάζεται διεύθυνση https.',unsupported:'Οι αποθηκευμένες ρυθμίσεις είναι νεότερης έκδοσης· εμφανίζονται οι προεπιλογές.',favorite:'Αγαπημένο μάθημα',favoriteOf:'Αγαπημένο: {n}',favoriteAdd:'Προσθήκη στα αγαπημένα',favoriteRemove:'Αφαίρεση από τα αγαπημένα',menuMore:'Κουμπιά του μενού',menuHiddenN:'{n} κρυμμένα',menuMoreN:'▾ {n} κρυμμένα',menuAll:'Όλα τα κουμπιά',menuOnly:'Μόνο τα επιλεγμένα',menuOnlyN:'Μόνο τα επιλεγμένα ({n} κρυμμένα)',menuPick:'Επιλογή κουμπιών…',menuOrder:'↺ Αρχική σειρά',menuPickTitle:'Κουμπιά του μενού',menuPickHint:'Τσέκαρε τα κουμπιά που θα φαίνονται. Ένα κρυμμένο κουμπί μένει διαθέσιμο από το Ctrl+K και τον Navigator· ένα κουμπί μένει πάντα.',menuPickDone:'Τέλος',group_unknown:'Άγνωστο',year_n:'{n}ο έτος',semester_n:'{n}ο εξάμηνο',exam_year:'Τελευταία εξέταση {n}',recovered:'Ανακτήθηκαν {n} μη αποθηκευμένες αλλαγές του planner μετά από επανεκκίνηση.',discard:'Απόρριψη ανακτημένων'}};
 const sw=(k,n)=>{const s=(settingsWords[typeof lang==='string'&&lang==='el'?'el':'en'][k])||k;return n===undefined?s:s.replace('{n}',()=>String(n));};
 // USER D247/D249: how the open views are grouped (the same choice as in the View menu).
-Object.assign(settingsWords.en,{workspace:'Open views',grouping:'Group the open views',gr_course:'By course: each course’s views together, under the course in the sidebar',gr_kind:'By kind: courses, files, writing, community, tools',gr_manual:'By hand: as before, with your own tab groups at the top',fold:'Fold the other courses’ tabs while one course is in use',font:'Font of DesMou',ft_system:'The system’s own (Segoe UI on Windows)',ft_classic:'Calibri (as before)',ft_legible:'Verdana: wide and very legible',theme:'Theme',th_system:'The system’s (light or dark, as the computer is set)',th_light:'Light',th_dark:'Dark (navy)',shell:'Layout',sh_classic:'Classic: DesMou as it is',sh_new:'New: DesMou, a rail of tiles and the sidebar (trial)',menu:'Left menu: drag a button to another place, or Alt+↑ / Alt+↓ on it.',menuReset:'↺ Its own order',menuMoved:'Menu order saved.'});
-Object.assign(settingsWords.el,{workspace:'Ανοιχτές προβολές',grouping:'Ομαδοποίηση των ανοιχτών προβολών',gr_course:'Ανά μάθημα: οι προβολές κάθε μαθήματος μαζί, κάτω από το μάθημα στην πλαϊνή στήλη',gr_kind:'Ανά είδος: μαθήματα, αρχεία, γραφή, κοινότητα, εργαλεία',gr_manual:'Χειροκίνητα: όπως πριν, με τις δικές σου ομάδες καρτελών πάνω',fold:'Σύμπτυξη των καρτελών των άλλων μαθημάτων όσο δουλεύεις σε ένα',font:'Γραμματοσειρά του DesMou',ft_system:'Του συστήματος (Segoe UI στα Windows)',ft_classic:'Calibri (όπως πριν)',ft_legible:'Verdana: φαρδιά και πολύ ευανάγνωστη',theme:'Θέμα',th_system:'Του συστήματος (φωτεινό ή σκοτεινό, όπως ο υπολογιστής)',th_light:'Φωτεινό',th_dark:'Σκοτεινό (ναυτικό μπλε)',shell:'Διάταξη',sh_classic:'Κλασική: το DesMou όπως είναι',sh_new:'Νέα: DesMou, rail με πλακίδια και sidebar (δοκιμαστική)',menu:'Αριστερό μενού: σύρε ένα κουμπί σε άλλη θέση, ή Alt+↑ / Alt+↓ πάνω του.',menuReset:'↺ Αρχική σειρά',menuMoved:'Η σειρά του μενού αποθηκεύτηκε.'});
+Object.assign(settingsWords.en,{workspace:'Open views',grouping:'Group the open views',gr_course:'By course: each course’s views together, under the course in the sidebar',gr_kind:'By kind: courses, files, writing, community, tools',gr_manual:'By hand: as before, with your own tab groups at the top',fold:'Fold the other courses’ tabs while one course is in use',font:'Font of DesMou',ft_system:'The system’s own (Segoe UI on Windows)',ft_classic:'Calibri (as before)',ft_legible:'Verdana: wide and very legible',theme:'Theme',th_system:'The system’s (light or dark, as the computer is set)',th_light:'Light',th_dark:'Dark (navy)',shell:'Layout',sh_classic:'Classic: DesMou as it is',sh_new:'New: DesMou, a rail of tiles and the sidebar (trial)',menu:'Left menu: drag a button to another place, or Alt+↑ / Alt+↓ on it.',menuReset:'↺ Its own order',menuMoved:'Menu order saved.',infra:'DesMou’s infrastructure (the School’s machine)',infraUrl:'Address of the infrastructure (https; empty: none)',infraHint:'What needs a server (grade statistics first) runs on DesMou’s infrastructure at the School. Only this address is contacted, by DesMou itself, with nothing of yours; without it those features say «Infrastructure not found» and everything else works.',infraCheck:'Check',infraInvalid:'The infrastructure’s address must be https (or http to this computer), without credentials, a query or a fragment.',inf_none:'Infrastructure not found: no address set.',inf_bad:'Infrastructure not found: the address is not valid.',inf_unreachable:'Infrastructure not found at {u}: it does not answer.',inf_invalid:'Infrastructure not found at {u}: it does not answer as DesMou’s infrastructure.',inf_found:'Infrastructure found: {n} {v} · services: {s}',inf_checking:'Checking…'});
+Object.assign(settingsWords.el,{workspace:'Ανοιχτές προβολές',grouping:'Ομαδοποίηση των ανοιχτών προβολών',gr_course:'Ανά μάθημα: οι προβολές κάθε μαθήματος μαζί, κάτω από το μάθημα στην πλαϊνή στήλη',gr_kind:'Ανά είδος: μαθήματα, αρχεία, γραφή, κοινότητα, εργαλεία',gr_manual:'Χειροκίνητα: όπως πριν, με τις δικές σου ομάδες καρτελών πάνω',fold:'Σύμπτυξη των καρτελών των άλλων μαθημάτων όσο δουλεύεις σε ένα',font:'Γραμματοσειρά του DesMou',ft_system:'Του συστήματος (Segoe UI στα Windows)',ft_classic:'Calibri (όπως πριν)',ft_legible:'Verdana: φαρδιά και πολύ ευανάγνωστη',theme:'Θέμα',th_system:'Του συστήματος (φωτεινό ή σκοτεινό, όπως ο υπολογιστής)',th_light:'Φωτεινό',th_dark:'Σκοτεινό (ναυτικό μπλε)',shell:'Διάταξη',sh_classic:'Κλασική: το DesMou όπως είναι',sh_new:'Νέα: DesMou, rail με πλακίδια και sidebar (δοκιμαστική)',menu:'Αριστερό μενού: σύρε ένα κουμπί σε άλλη θέση, ή Alt+↑ / Alt+↓ πάνω του.',menuReset:'↺ Αρχική σειρά',menuMoved:'Η σειρά του μενού αποθηκεύτηκε.',infra:'Υποδομή του DesMou (μηχάνημα της Σχολής)',infraUrl:'Διεύθυνση της υποδομής (https· κενό: καμία)',infraHint:'Ό,τι χρειάζεται server (πρώτα τα στατιστικά βαθμολογιών) τρέχει στην υποδομή του DesMou στη Σχολή. Επικοινωνεί μόνο με αυτή τη διεύθυνση, το ίδιο το DesMou, χωρίς τίποτα δικό σου· χωρίς αυτήν οι λειτουργίες αυτές λένε «Δεν βρέθηκε υποδομή» και όλα τα άλλα δουλεύουν.',infraCheck:'Έλεγχος',infraInvalid:'Η διεύθυνση της υποδομής πρέπει να είναι https (ή http σε αυτόν τον υπολογιστή), χωρίς διαπιστευτήρια, query ή fragment.',inf_none:'Δεν βρέθηκε υποδομή: δεν έχει οριστεί διεύθυνση.',inf_bad:'Δεν βρέθηκε υποδομή: η διεύθυνση δεν είναι έγκυρη.',inf_unreachable:'Δεν βρέθηκε υποδομή στο {u}: δεν απαντά.',inf_invalid:'Δεν βρέθηκε υποδομή στο {u}: δεν απαντά ως υποδομή του DesMou.',inf_found:'Βρέθηκε υποδομή: {n} {v} · υπηρεσίες: {s}',inf_checking:'Έλεγχος…'});
 // USER D250: the font of the whole interface, in the main window and every DesMou window.
 // D2 (USER D285 (2), D308): the theme of every DesMou window: the system's light or dark (the
 // default; web/theme.css follows prefers-color-scheme), or light or dark chosen. Nothing is kept in
@@ -25,7 +25,8 @@ function settingsShell(){return SETTINGS_SHELLS.includes(settingsValue?.workspac
 function settingsShellApply(){const sh=settingsShell();for(const doc of (typeof windowsDocs==='function'?windowsDocs():[document]))if(doc?.documentElement)doc.documentElement.dataset.shell=sh;
     // The rail shows only each button's symbol: its words stay its accessible name and become its tooltip.
     document.querySelectorAll?.('aside nav>button').forEach(b=>{if(!b.title)b.title=b.textContent.trim();});
-    if(typeof appTitle==='function')document.title=appTitle();}
+    if(typeof appTitle==='function')document.title=appTitle();
+    if(typeof shellApply==='function')shellApply();} // D3b–D3e
 function settingsFontApply(){const f=settingsValue?.workspace?.font||'system';for(const doc of (typeof windowsDocs==='function'?windowsDocs():[document]))if(doc?.documentElement)doc.documentElement.dataset.font=f;}
 const settingsDroppedOf=new WeakMap();let settingsMessageN=0,settingsValue=JSON.parse(JSON.stringify(SETTINGS_DEFAULTS)),settingsRevision=null,settingsStatus='default',settingsLoaded=false,settingsBusy=false,settingsMessage='';
 
@@ -124,9 +125,21 @@ function settingsValid(v){
     const f=v.forum,host=f.url?forumHost(f.url):null;
     if(f.url&&!host)return false;
     if(f.search&&!(host&&f.search.split('{q}').length===2&&forumHost(f.search.replace('{q}','q'))===host))return false;
+    if(!settingsInfraValid(v.infra?.url??''))return false;
     return Object.values(f.courses).every(x=>host&&forumHost(x)===host);
 }
-function settingsInvalidKey(v){return v.forum.url&&!settingsValidForum(v)?'forumInvalid':'invalid';}
+// Track G (USER D322): an infrastructure's address as desmou.core.infra.valid_base accepts it: https to a named host
+// (or this computer), or http to this computer with a port; no credentials, query or fragment. '' = none.
+function settingsInfraValid(u){
+    if(u==='')return true;
+    if(typeof u!=='string'||u.length>300||/[\s?#@]/.test(u))return false;
+    let p;try{p=new URL(u);}catch{return false;}
+    const h=p.hostname.replace(/^\[|\]$/g,''),loop=['127.0.0.1','localhost','::1'].includes(h);
+    if(!/^(?:\/(?:[A-Za-z0-9._~-]+\/?)*)?$/.test(p.pathname)||/(^|\/)\.\.?(\/|$)/.test(u.slice(u.indexOf('//')+2)))return false;
+    if(p.protocol==='https:')return loop||/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(h);
+    return p.protocol==='http:'&&loop&&!!p.port;
+}
+function settingsInvalidKey(v){return !settingsInfraValid(v.infra?.url??'')?'infraInvalid':v.forum.url&&!settingsValidForum(v)?'forumInvalid':'invalid';}
 function settingsValidForum(v){const f=v.forum,host=forumHost(f.url);return !!host&&(!f.search||(f.search.split('{q}').length===2&&forumHost(f.search.replace('{q}','q'))===host));}
 function settingsApply(previous){
     if(typeof browse==='function'&&$('courses'))browse();
@@ -139,6 +152,7 @@ function settingsApply(previous){
     settingsThemeApply(); // D2
     settingsShellApply(); // D3
     settingsMenuApply(); // USER D250
+    if(previous&&(previous.infra?.url||'')!==(settingsValue.infra?.url||''))settingsInfraCheck(true); // track G (D322)
 }
 async function settingsLoad(){
     try{const r=await api('/api/settings');const previous=settingsValue;settingsValue=r.value;settingsRevision=r.revision;settingsStatus=r.status;settingsLoaded=true;settingsApply(previous);}
@@ -157,6 +171,31 @@ async function settingsSave(next){
         if(e.status===409){settingsBusy=false;await settingsLoad();settingsMessage='conflict';}
         return false;
     }finally{settingsBusy=false;settingsStatusDraw();}
+}
+
+// ---------------------------------------------------------------- track G (USER D322): the infrastructure, found or not
+let settingsInfraState=null,settingsInfraBusy=false;
+function settingsInfraRow(){
+    const row=node('div');row.className='settings-infra-row';
+    const check=button('',e=>{e.preventDefault();settingsInfraCheck(true);});check.id='settings-infra-check';check.type='button';
+    const state=node('p');state.id='settings-infra-state';state.setAttribute('role','status');
+    row.append(check,state);return row;
+}
+// The words for an infrastructure's state, shared with the pages that need it (shell.js: «Δεν βρέθηκε υποδομή»).
+function settingsInfraText(st){
+    if(!st)return '';
+    if(st.state==='found')return sw('inf_found').replace('{n}',st.name||'').replace('{v}',st.version||'').replace('{s}',Object.keys(st.services||{}).join(', ')||'—');
+    const key={'not-configured':'inf_none','invalid-address':'inf_bad',unreachable:'inf_unreachable',invalid:'inf_invalid'}[st.state]||'inf_unreachable';
+    return sw(key).replace('{u}',st.url||'');
+}
+function settingsInfraDraw(){const p=$('settings-infra-state');if(p)p.textContent=settingsInfraBusy?sw('inf_checking'):settingsInfraText(settingsInfraState);}
+async function settingsInfraCheck(fresh){
+    if(settingsInfraBusy||typeof api!=='function')return settingsInfraState;
+    settingsInfraBusy=true;settingsInfraDraw();
+    try{settingsInfraState=await (fresh?api('/api/infra/check',{}):api('/api/infra'));}catch{settingsInfraState={state:'unreachable',url:''};}
+    finally{settingsInfraBusy=false;settingsInfraDraw();}
+    if(typeof shellInfraChanged==='function')shellInfraChanged();
+    return settingsInfraState;
 }
 
 // ---------------------------------------------------------------- dialog
@@ -179,7 +218,8 @@ function settingsBoot(){
         fieldset('settings-planner',check('settings-drafts')),
         fieldset('settings-experimental',...choice('settings-attach'),check('settings-cache'),check('settings-omnibox')),
         fieldset('settings-contribution',...choice('settings-route'),relayLabel,relay,...choice('settings-license'),hint('settings-contrib-hint')),
-        fieldset('settings-forum',...text('settings-forum-url','url','https://forum.example.org'),...text('settings-forum-search','url','https://forum.example.org/search?q={q}'),...choice('settings-forum-window'),check('settings-forum-keep'),hint('settings-forum-hint')));
+        fieldset('settings-forum',...text('settings-forum-url','url','https://forum.example.org'),...text('settings-forum-search','url','https://forum.example.org/search?q={q}'),...choice('settings-forum-window'),check('settings-forum-keep'),hint('settings-forum-hint')),
+        fieldset('settings-infra',...text('settings-infra-url','url','https://desmou.example.org'),hint('settings-infra-hint'),settingsInfraRow()));
     const status=node('p');status.id='settings-status';status.setAttribute('role','status');
     const actions=node('div');actions.className='settings-actions';
     const save=button('',e=>{e.preventDefault();settingsSave(settingsRead());});save.id='settings-save';
@@ -196,10 +236,10 @@ function settingsLabels(){
     if(!$('settings-dialog'))return;
     $('settings-open').textContent='⚙ '+sw('open');
     $('settings-title').textContent=sw('title');$('settings-local').textContent=sw('local');
-    for(const [id,key] of [['settings-courses','courses'],['settings-planner','planner'],['settings-experimental','experimental'],['settings-contribution','contribution'],['settings-forum','forum'],['settings-workspace','workspace']])$(id).querySelector('legend').textContent=sw(key);
+    for(const [id,key] of [['settings-courses','courses'],['settings-planner','planner'],['settings-experimental','experimental'],['settings-contribution','contribution'],['settings-forum','forum'],['settings-workspace','workspace'],['settings-infra','infra']])$(id).querySelector('legend').textContent=sw(key);
     for(const [id,key] of [['settings-group','group'],['settings-basis','basis'],['settings-filter','filter'],['settings-attach','attach'],['settings-route','route'],['settings-license','license'],['settings-forum-window','forumWindow'],['settings-grouping','grouping'],['settings-font','font'],['settings-theme','theme'],['settings-shell','shell']])$(id+'-label').textContent=sw(key);
     for(const [id,key] of [['settings-drafts','drafts'],['settings-cache','cache'],['settings-omnibox','omnibox'],['settings-forum-keep','forumKeep'],['settings-fold','fold']])$(id+'-label').querySelector('span').textContent=' '+sw(key);
-    $('settings-relay-label').textContent=sw('relay');$('settings-forum-url-label').textContent=sw('forumUrl');$('settings-forum-search-label').textContent=sw('forumSearch');$('settings-forum-hint').textContent=sw('forumHint');$('settings-menu-hint').textContent=sw('menu');$('settings-menu-reset').textContent=sw('menuReset');$('settings-fav-hint').textContent=sw('favHint');$('settings-contrib-hint').textContent=sw('contribHint');
+    $('settings-relay-label').textContent=sw('relay');$('settings-forum-url-label').textContent=sw('forumUrl');$('settings-forum-search-label').textContent=sw('forumSearch');$('settings-forum-hint').textContent=sw('forumHint');$('settings-menu-hint').textContent=sw('menu');$('settings-menu-reset').textContent=sw('menuReset');$('settings-fav-hint').textContent=sw('favHint');$('settings-contrib-hint').textContent=sw('contribHint');$('settings-infra-url-label').textContent=sw('infraUrl');$('settings-infra-hint').textContent=sw('infraHint');$('settings-infra-check').textContent=sw('infraCheck');settingsInfraDraw();
     $('settings-save').textContent=sw('save');$('settings-defaults').textContent=sw('defaults');$('settings-close').textContent=sw('close');
     settingsFill($('settings-dialog').open?settingsRead():settingsValue);
     settingsStatusDraw();
@@ -223,6 +263,7 @@ function settingsFill(v=settingsValue){
     settingsOptions('settings-font',[['system',sw('ft_system')],['classic',sw('ft_classic')],['legible',sw('ft_legible')]],v.workspace.font);
     settingsOptions('settings-theme',[['system',sw('th_system')],['light',sw('th_light')],['dark',sw('th_dark')]],v.workspace.theme||'system');
     settingsOptions('settings-shell',[['classic',sw('sh_classic')],['new',sw('sh_new')]],v.workspace.shell||'classic');
+    $('settings-infra-url').value=v.infra?.url||'';
     settingsRelayState();
 }
 function settingsRelayState(){const on=$('settings-route')?.value==='relay';$('settings-relay').required=on;}
@@ -235,6 +276,7 @@ function settingsRead(){
     v.forum.url=$('settings-forum-url').value.trim();v.forum.search=$('settings-forum-search').value.trim();
     v.forum.window=$('settings-forum-window').value;v.forum.keep_signin=$('settings-forum-keep').checked;
     v.workspace.grouping=$('settings-grouping').value;v.workspace.collapse_others=$('settings-fold').checked;v.workspace.font=$('settings-font').value;v.workspace.theme=$('settings-theme').value;v.workspace.shell=$('settings-shell').value;
+    v.infra={url:$('settings-infra-url').value.trim()}; // track G (D322)
     // Course links on another host than the (new) Forum address are dropped, and said so.
     const host=forumHost(v.forum.url);let dropped=0;
     for(const [id,link] of Object.entries(v.forum.courses))if(!host||forumHost(link)!==host){delete v.forum.courses[id];dropped++;}

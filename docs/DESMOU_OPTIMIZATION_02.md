@@ -35,3 +35,10 @@ Part 1 reached the size limit of rule 11 (each document under 25 000 tokens); ne
 - To measure with S5: p50/p95 of opening a preview in place, workers alive during a scroll, peak memory with 500 solutions.
 - Status: PLANNED.
 
+
+## OPT-057 · «Νέα»'s sidebar, the explanations and the statistics (05/12/2026, D326, D327)
+- What could cost: the sidebar redraws the whole list on every filter or fold; a tooltip and a card listen to pointer events in every window; the statistics fetch a course file from the infrastructure.
+- Kept small by construction: a folded group builds no rows (with the default folding, the first semester's rows only, instead of every course); one tooltip element and one card per window, shown after a delay and never while the pointer moves on; the infrastructure's state kept 60 s; a course file asked with `If-None-Match` (304 reuses the kept copy) and read once per opening of the tab; the SVGs drawn only for the chosen exam and the trend.
+- Measured: not yet as a benchmark; `tools/shell_e2e.py` runs the whole flow (52 courses of the synthetic snapshot, 21 exams of a course) in Chromium in about 20 s with no slow step reported. To measure: `browse()` in «Νέα» and «Κλασική» with 500 synthetic courses; the statistics tab from click to histogram with 200 exams.
+- Invariants: no request from the page outside DesMou's own server; no distribution of a group under 10; the figures equal Python's `statistics` on the same grades (`tests/test_gradestats.py`).
+- Status: DESIGNED; no optimization claimed.

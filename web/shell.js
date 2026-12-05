@@ -1,0 +1,889 @@
+'use strict';
+// D3b–D3e (USER D318, D319): the approved D1 mockup's screens in «Νέα» (Settings → «Διάταξη»), light and dark,
+// with DesMou and an explanation on every symbol, over DesMou's own views and data. «Κλασική» is unchanged and stays
+// the default until the owner approves «Νέα» (D285 (2)). Every function there is stays reachable (D299): what the
+// drawing has no place for goes into a tab of the course page or the «⋯ Φίλτρα» of the sidebar.
+// G3 (track G, USER D320–D322): the course page's «Στατιστικά» from DesMou's infrastructure, «Δεν βρέθηκε υποδομή»
+// without one. web/shell.css draws all of it; its colours are literals turned into theme variables by tools/theme_build.py.
+
+const shellWords = {
+  en: {
+    findCourse: 'Find a course', moreFilters: '⋯ Filters', moreFiltersTitle: 'Year, type, semester and row',
+    withExams: 'With exams', withExamsTitle: 'Only courses with exams or files', favs: '★ Favourites', courses: 'Courses',
+    groupOpen: 'Fold {g}', groupClosed: 'Unfold {g}',
+    you: 'You', online: 'Local server connected', offline: 'Not connected', infraNone: 'Infrastructure: not found', infraFound: 'Infrastructure: {n}',
+    themeNow: 'Theme: {t}', th_system: 'the system’s', th_light: 'light', th_dark: 'dark',
+    searchField: 'Search or command', folder: 'Folder', newSolution: 'New solution', publish: 'Publish a solution',
+    tabExams: 'Exams and solutions', tabFiles: 'Files', tabForum: 'Forum', tabStats: 'Statistics', tabsLabel: 'Parts of the course page',
+    examsWithPapers: '{n} exam sessions with papers', examsWithPaper: '1 exam session with papers', noPapers: 'no exam papers yet',
+    semN: '{n}th semester', year: 'Year', pdf: 'PDF', yours: 'your solution', yoursTitle: 'Your document: {t}',
+    gridNote: 'Each cell is an exam session: its papers (📄) and your solutions (✎). Drop a file on a cell to file it there. Everyone’s solutions, with their three states (proposal, in review k/n, approved with the stamp), come with the solutions’ index (S5).',
+    dates: 'Exam dates', none: 'Nothing yet.',
+    channelP: 'The course’s channel in DesMou’s chat: questions, threads per exam and the solutions’ discussion.',
+    forumP: 'The ΣΗΜΜΥ Forum’s thread of the course opens in DesMou’s Forum window; DesMou never reads or posts there.',
+    statsTitle: 'Grade statistics', statsLoading: 'Asking the infrastructure…', statsMain: 'The statistics open in the main window.',
+    noInfra: 'Infrastructure not found', noInfraP: 'Grade statistics come from DesMou’s infrastructure at the School (official aggregates, no person’s grade). Set its address in Settings → «Infrastructure».',
+    toSettings: '⚙ Settings → Infrastructure', noData: 'No statistics for this course yet.', offlineAt: 'Offline: the figures read on {d}.',
+    allPeriods: 'All', p_regular: 'Regular', p_resit: 'Resit', p_degree: 'Degree', month: ['', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+    n: 'Took part', pass: 'Passed', mean: 'Mean', median: 'Median', sd: 'σ', est: '≈ estimated from ranges', few: 'few participants (<10): not shown',
+    histTitle: 'Distribution of grades · {e}', histNote: 'Bars: how many got each grade; the dashed line is the pass mark.', trendTitle: 'Over the exam sessions',
+    trendMean: 'Mean grade', trendPass: 'Pass rate', exam: 'Exam session', src_official: 'the School’s official figures', src_teacher: 'the teacher’s published figures',
+    src_contribution: 'a reviewed contribution', source: 'Source: {s}', xlsx: '⬇ Excel (.xlsx)', xlsxTitle: 'The figures of every exam session in a spreadsheet, made here; nothing is sent',
+    tableCaption: 'Every exam session of the course',
+    cardLabel: 'Connections of {t}', cardPapers: '📄 {n} papers', cardDocs: '✎ {n} of yours', cardDates: '📅 {n} dates', cardExams: '📄 Exams and solutions',
+    cardHint: '→ or a click: everything this course connects to, one click away.',
+  },
+  el: {
+    findCourse: 'Βρες μάθημα', moreFilters: '⋯ Φίλτρα', moreFiltersTitle: 'Έτος, τύπος, εξάμηνο και γραμμή',
+    withExams: 'Με θέματα', withExamsTitle: 'Μόνο μαθήματα με θέματα ή αρχεία', favs: '★ Αγαπημένα', courses: 'Μαθήματα',
+    groupOpen: 'Σύμπτυξη: {g}', groupClosed: 'Ανάπτυξη: {g}',
+    you: 'Εσύ', online: 'Τοπικός server συνδεδεμένος', offline: 'Χωρίς σύνδεση', infraNone: 'Υποδομή: δεν βρέθηκε', infraFound: 'Υποδομή: {n}',
+    themeNow: 'Θέμα: {t}', th_system: 'του συστήματος', th_light: 'φωτεινό', th_dark: 'σκοτεινό',
+    searchField: 'Αναζήτηση ή εντολή', folder: 'Φάκελος', newSolution: 'Νέα λύση', publish: 'Δημοσίευση λύσης',
+    tabExams: 'Θέματα και λύσεις', tabFiles: 'Αρχεία', tabForum: 'Forum', tabStats: 'Στατιστικά', tabsLabel: 'Μέρη της σελίδας του μαθήματος',
+    examsWithPapers: '{n} εξεταστικές με θέματα', examsWithPaper: '1 εξεταστική με θέματα', noPapers: 'χωρίς θέματα ακόμη',
+    semN: '{n}ο εξάμηνο', year: 'Έτος', pdf: 'PDF', yours: 'η λύση σου', yoursTitle: 'Δικό σου έγγραφο: {t}',
+    gridNote: 'Κάθε κελί είναι μια εξεταστική: τα θέματά της (📄) και οι λύσεις σου (✎). Ρίξε ένα αρχείο σε ένα κελί για να μπει εκεί. Οι λύσεις όλων, με τις τρεις καταστάσεις τους (πρόταση, υπό έλεγχο k/n, εγκεκριμένη με τη σφραγίδα), έρχονται με τον δείκτη των λύσεων (S5).',
+    dates: 'Ημερομηνίες εξετάσεων', none: 'Τίποτα ακόμη.',
+    channelP: 'Το κανάλι του μαθήματος στο chat του DesMou: απορίες, νήματα ανά εξεταστική και η συζήτηση των λύσεων.',
+    forumP: 'Το νήμα του μαθήματος στο Forum της ΣΗΜΜΥ ανοίγει στο παράθυρο Forum του DesMou· το DesMou δεν διαβάζει ούτε δημοσιεύει εκεί.',
+    statsTitle: 'Στατιστικά βαθμολογιών', statsLoading: 'Ρωτάω την υποδομή…', statsMain: 'Τα στατιστικά ανοίγουν στο κύριο παράθυρο.',
+    noInfra: 'Δεν βρέθηκε υποδομή', noInfraP: 'Τα στατιστικά βαθμολογιών έρχονται από την υποδομή του DesMou στη Σχολή (επίσημα συγκεντρωτικά, κανενός ο βαθμός). Όρισε τη διεύθυνσή της στις Ρυθμίσεις → «Υποδομή».',
+    toSettings: '⚙ Ρυθμίσεις → Υποδομή', noData: 'Δεν υπάρχουν ακόμη στατιστικά για αυτό το μάθημα.', offlineAt: 'Εκτός σύνδεσης: τα στοιχεία της {d}.',
+    allPeriods: 'Όλες', p_regular: 'Κανονική', p_resit: 'Επαναληπτική', p_degree: 'Επί πτυχίω', month: ['', 'Ιαν', 'Φεβ', 'Μαρ', 'Απρ', 'Μάι', 'Ιούν', 'Ιούλ', 'Αύγ', 'Σεπ', 'Οκτ', 'Νοέ', 'Δεκ'],
+    n: 'Συμμετείχαν', pass: 'Πέρασαν', mean: 'Μέσος όρος', median: 'Διάμεσος', sd: 'σ', est: '≈ εκτίμηση από διαστήματα', few: 'λίγοι συμμετέχοντες (<10): δεν εμφανίζεται',
+    histTitle: 'Κατανομή βαθμών · {e}', histNote: 'Οι μπάρες: πόσοι πήραν κάθε βαθμό· η διακεκομμένη γραμμή είναι η βάση.', trendTitle: 'Στις εξεταστικές',
+    trendMean: 'Μέσος όρος', trendPass: 'Ποσοστό επιτυχίας', exam: 'Εξεταστική', src_official: 'επίσημα στοιχεία της Σχολής', src_teacher: 'στοιχεία που δημοσίευσε ο διδάσκων',
+    src_contribution: 'ελεγμένη συνεισφορά', source: 'Πηγή: {s}', xlsx: '⬇ Excel (.xlsx)', xlsxTitle: 'Τα στοιχεία κάθε εξεταστικής σε υπολογιστικό φύλλο, φτιαγμένο εδώ· τίποτα δεν στέλνεται',
+    tableCaption: 'Όλες οι εξεταστικές του μαθήματος',
+    cardLabel: 'Συνδέσεις: {t}', cardPapers: '📄 {n} θέματα', cardDocs: '✎ {n} δικά σου', cardDates: '📅 {n} ημερομηνίες', cardExams: '📄 Θέματα και λύσεις',
+    cardHint: '→ ή ένα κλικ: ό,τι συνδέεται με το μάθημα, ένα κλικ μακριά.',
+  },
+};
+const shw = (k, vars) => {
+  let s = shellWords[typeof lang === 'string' && lang === 'el' ? 'el' : 'en'][k] ?? k;
+  if (typeof s === 'string') for (const [a, b] of Object.entries(vars || {})) s = s.replaceAll('{' + a + '}', String(b));
+  return s;
+};
+function shellNew(doc) { return (doc || document)?.documentElement?.dataset?.shell === 'new'; }
+const shellNum = (v, d = 2) => Number(v).toLocaleString(typeof lang === 'string' && lang === 'el' ? 'el-GR' : 'en-GB', { maximumFractionDigits: d });
+
+// ---------------------------------------------------------------- D3b: an explanation on every symbol
+// Each symbol's name and one line on what it does, in Greek and English (keys: the element's id, or data-tip).
+const SHELL_TIPS = {
+  home: [['Αρχική', 'Η αρχική σελίδα: τα πρόσφατα, τα αγαπημένα και από πού να ξεκινήσεις.'], ['Home', 'The home page: what is recent, your favourites and where to start.']],
+  help: [['Βοήθεια', 'Οδηγοί για κάθε μέρος του DesMou, και χωρίς σύνδεση.'], ['Help', 'Guides to every part of DesMou, offline too.']],
+  features: [['Τι κάνει το DesMou', 'Όλες οι λειτουργίες και τι δουλεύει σε αυτόν τον υπολογιστή.'], ['What DesMou does', 'Every feature and what works on this computer.']],
+  reload: [['Τοπική cache', 'Ξαναδιαβάζει τα θέματα και τα αρχεία που έχουν ήδη κατέβει.'], ['Local cache', 'Reads again the exams and files already downloaded.']],
+  sync: [['Ανανέωση πηγών', 'Φέρνει τα νέα θέματα από τις δημόσιες πηγές· τίποτα δικό σου δεν στέλνεται.'], ['Refresh sources', 'Fetches new exams from the public sources; nothing of yours is sent.']],
+  cancel: [['Ακύρωση', 'Σταματά την ανανέωση που τρέχει.'], ['Cancel', 'Stops the refresh that is running.']],
+  planner: [['Planner', 'Το πρόγραμμα διαβάσματος, οι εξετάσεις και οι εργασίες σου· και στο κινητό ή στο ημερολόγιο.'], ['Planner', 'Your study plan, exams and tasks; on the phone or in a calendar too.']],
+  navigator: [['Navigator', 'Ρώτα με δικά σου λόγια και σε πηγαίνει εκεί που χρειάζεσαι (Ctrl+K).'], ['Navigator', 'Ask in your own words and it takes you where you need (Ctrl+K).']],
+  forum: [['Forum', 'Το Forum της ΣΗΜΜΥ στο δικό του παράθυρο· οι λήψεις στα Εισερχόμενα.'], ['Forum', 'The ΣΗΜΜΥ Forum in its own window; downloads go to the Inbox.']],
+  discord: [['Discord', 'Το Discord της ΣΗΜΜΥ και τα φωνητικά του κανάλια.'], ['Discord', 'The ΣΗΜΜΥ Discord and its voice channels.']],
+  chat: [['Chat', 'Κανάλια ανά μάθημα και μηνύματα, μέσα στο DesMou.'], ['Chat', 'Channels per course and messages, inside DesMou.']],
+  inbox: [['Εισερχόμενα', 'Ό,τι κατέβασες ή έριξες εδώ, για να το βάλεις σε ένα μάθημα.'], ['Inbox', 'What you downloaded or dropped here, to file it under a course.']],
+  docs: [['Έγγραφα · Editor', 'Οι λύσεις και οι σημειώσεις σου σε Markdown ή LaTeX, με προεπισκόπηση.'], ['Documents · Editor', 'Your solutions and notes in Markdown or LaTeX, with a preview.']],
+  organize: [['Οργάνωση', 'Μετονομασίες και μετακινήσεις αρχείων ανάμεσα σε μαθήματα και εξεταστικές.'], ['Organize', 'Rename and move files between courses and exam sessions.']],
+  github: [['GitHub', 'Η ροή των λύσεων: υποβολή, έλεγχος και έγκριση στο αποθετήριο της κοινότητας.'], ['GitHub', 'The solutions’ workflow: submit, review and approve in the community repository.']],
+  'menu-more': [['Κουμπιά του μενού', 'Δείξε ή κρύψε κουμπιά του rail· ένα κρυμμένο μένει στο Ctrl+K.'], ['Menu buttons', 'Show or hide the rail’s buttons; a hidden one stays in Ctrl+K.']],
+  'cm-large': [['Χάρτης μαθημάτων', 'Όλα τα μαθήματα ανά ροή και εξάμηνο, σε δική του προβολή.'], ['Course map', 'Every course by row and semester, in a view of its own.']],
+  'settings-open': [['Ρυθμίσεις', 'Θέμα, διάταξη, μενού, Forum, υποδομή· ιδιωτικές, σε αυτή τη συσκευή.'], ['Settings', 'Theme, layout, menu, Forum, infrastructure; private, on this device.']],
+  lang: [['Γλώσσα', 'Ελληνικά ή English, σε όλη την εφαρμογή.'], ['Language', 'Greek or English, in the whole application.']],
+  exit: [['Έξοδος', 'Κλείνει το DesMou· ό,τι αποθήκευσες μένει.'], ['Exit', 'Closes DesMou; what you saved stays.']],
+  static: [['Στατική αρχική', 'Η αρχική χωρίς κινούμενα στοιχεία.'], ['Static home', 'The home page without moving parts.']],
+  split: [['Χώρισμα', 'Πόσο πλάτος παίρνει το αριστερό και το δεξί πάνελ.'], ['Panel split', 'How wide the left and right panels are.']],
+  'k-search': [['Αναζήτηση ή εντολή', 'Μαθήματα, θέματα, έγγραφα και εντολές, από οπουδήποτε (Ctrl+K).'], ['Search or command', 'Courses, exams, documents and commands, from anywhere (Ctrl+K).']],
+  'k-nav': [['Navigator', 'Ο βοηθός του DesMou: βρίσκει και προτείνει, ποτέ δεν πράττει μόνος του.'], ['Navigator', 'DesMou’s helper: it finds and suggests, never acts by itself.']],
+  'k-inbox': [['Εισερχόμενα', 'Τα αρχεία που περιμένουν να μπουν σε μάθημα.'], ['Inbox', 'The files waiting to be filed under a course.']],
+  'k-me-who': [['Εσύ', 'Το ψευδώνυμό σου στο chat· κλικ για τα κανάλια και τα μηνύματα.'], ['You', 'Your chat pseudonym; click for the channels and messages.']],
+  'k-me-theme': [['Θέμα', 'Γρήγορη αλλαγή: του συστήματος → φωτεινό → σκοτεινό.'], ['Theme', 'Quick switch: the system’s → light → dark.']],
+  'k-me-settings': [['Ρυθμίσεις', 'Όλες οι ρυθμίσεις, και η «Διάταξη»: Κλασική ή Νέα.'], ['Settings', 'Every setting, and the «Layout»: Classic or New.']],
+  'k-fav': [['Αγαπημένο', 'Το μάθημα στα αγαπημένα σου, πρώτο στη λίστα.'], ['Favourite', 'The course among your favourites, first in the list.']],
+  'k-folder': [['Φάκελος μαθήματος', 'Ανοίγει τον φάκελο του μαθήματος στον υπολογιστή, μπροστά και μεγιστοποιημένο.'], ['Course folder', 'Opens the course’s folder on this computer, in front and maximized.']],
+  'k-new': [['Νέα λύση', 'Ένα νέο έγγραφο λύσης για το μάθημα, στον Editor.'], ['New solution', 'A new solution document for the course, in the Editor.']],
+  'k-publish': [['Δημοσίευση λύσης', 'Η ροή GitHub: η λύση σου για έλεγχο από την κοινότητα, με προεπισκόπηση πριν σταλεί.'], ['Publish a solution', 'The GitHub workflow: your solution for the community’s review, with a preview before it is sent.']],
+  'k-chat': [['Το κανάλι του μαθήματος', 'Κατευθείαν στο chat του μαθήματος: απορίες και νήματα ανά εξεταστική.'], ['The course’s channel', 'Straight to the course’s chat: questions and threads per exam session.']],
+  'k-more': [['Περισσότερα', 'Χώρισμα, προβολές, παράθυρα, ρυθμίσεις, γλώσσα και έξοδος.'], ['More', 'Panel split, views, windows, settings, language and exit.']],
+  'k-xlsx': [['Excel (.xlsx)', 'Όλες οι εξεταστικές του μαθήματος σε φύλλο, για ανάλυση ή για ένα LLM· τίποτα δεν στέλνεται.'], ['Excel (.xlsx)', 'Every exam session of the course in a sheet, to analyse or give to an LLM; nothing is sent.']],
+};
+const SHELL_TIP_DELAY = 350;
+const shellTip = { timer: 0, armed: null, shown: null, dismissed: null };
+function shellTipWords(t) {
+  const w = SHELL_TIPS[t?.dataset?.tip || t?.id];
+  if (!w) return null;
+  const [name, line] = w[typeof lang === 'string' && lang === 'el' ? 0 : 1];
+  return { name: t.closest?.('aside>nav') ? (t.textContent.trim() || name) : name, line };
+}
+function shellTipTarget(el) {
+  const t = el?.closest?.('[data-tip],aside>nav>button,#menu-more,#cm-large,#settings-open,#lang,#exit,#static,#split');
+  return t && shellNew(t.ownerDocument) && shellTipWords(t) ? t : null;
+}
+function shellTipBox(doc) {
+  let b = doc.getElementById('k-tip');
+  if (!b) {
+    b = doc.createElement('div');
+    b.id = 'k-tip';
+    b.setAttribute('role', 'tooltip');
+    b.hidden = true;
+    b.append(doc.createElement('b'), doc.createElement('span'));
+    doc.body.append(b);
+  }
+  return b;
+}
+function shellTipShow(t) {
+  const doc = t.ownerDocument, w = shellTipWords(t);
+  if (!w || !t.isConnected) return;
+  const box = shellTipBox(doc);
+  box.firstChild.textContent = w.name;
+  box.lastChild.textContent = w.line;
+  box.hidden = false;
+  box.style.left = '0px'; box.style.top = '0px';
+  const r = t.getBoundingClientRect(), vw = doc.documentElement.clientWidth, vh = doc.documentElement.clientHeight, bw = box.offsetWidth, bh = box.offsetHeight;
+  let x, y;
+  if (t.closest('aside>nav') || t.id === 'menu-more') { x = r.right + 10; y = r.top + r.height / 2 - bh / 2; box.dataset.side = 'right'; }
+  else { x = r.left + r.width / 2 - bw / 2; y = r.bottom + 8; box.dataset.side = 'below'; if (y + bh > vh - 4) { y = r.top - bh - 8; box.dataset.side = 'above'; } }
+  box.style.left = Math.round(Math.max(4, Math.min(x, vw - bw - 4))) + 'px';
+  box.style.top = Math.round(Math.max(4, Math.min(y, vh - bh - 4))) + 'px';
+  const ids = (t.getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean);
+  if (!ids.includes('k-tip')) t.setAttribute('aria-describedby', [...ids, 'k-tip'].join(' '));
+  shellTip.shown = t;
+}
+function shellTipHide() {
+  clearTimeout(shellTip.timer);
+  shellTip.timer = 0;
+  for (const t of new Set([shellTip.armed, shellTip.shown])) {
+    if (!t) continue;
+    const ids = (t.getAttribute('aria-describedby') || '').split(/\s+/).filter((x) => x && x !== 'k-tip');
+    if (ids.length) t.setAttribute('aria-describedby', ids.join(' ')); else t.removeAttribute('aria-describedby');
+    // The browser's own tooltip was held back while ours could show: no double tooltip.
+    if (t.dataset.tipTitle !== undefined) { t.title = t.dataset.tipTitle; delete t.dataset.tipTitle; }
+    const box = t.ownerDocument.getElementById('k-tip');
+    if (box) box.hidden = true;
+  }
+  shellTip.armed = shellTip.shown = null;
+}
+function shellTipArm(t) {
+  if (shellTip.armed === t || shellTip.dismissed === t) return;
+  shellTipHide();
+  if (t.title) { t.dataset.tipTitle = t.title; t.removeAttribute('title'); }
+  shellTip.armed = t;
+  shellTip.timer = setTimeout(() => { shellTip.timer = 0; if (shellTip.armed === t) shellTipShow(t); }, SHELL_TIP_DELAY);
+}
+function shellTipsInstall(doc) {
+  if (!doc || doc.kTips) return;
+  doc.kTips = true;
+  doc.addEventListener('pointerover', (e) => {
+    if (e.pointerType === 'touch') return;
+    const t = shellTipTarget(e.target);
+    if (t) shellTipArm(t); else if (shellTip.armed && !shellTip.armed.contains(e.target)) shellTipHide();
+  });
+  doc.addEventListener('pointerout', (e) => {
+    const t = shellTipTarget(e.target);
+    if (t && !t.contains(e.relatedTarget)) { if (shellTip.dismissed === t) shellTip.dismissed = null; if (shellTip.armed === t) shellTipHide(); }
+  });
+  doc.addEventListener('focusin', (e) => {
+    const t = shellTipTarget(e.target);
+    if (t && t.matches(':focus-visible')) shellTipArm(t);
+  });
+  doc.addEventListener('focusout', (e) => {
+    const t = shellTipTarget(e.target);
+    if (t && shellTip.armed === t) { shellTipHide(); if (shellTip.dismissed === t) shellTip.dismissed = null; }
+  });
+  doc.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && shellTip.armed) { shellTip.dismissed = shellTip.armed; shellTipHide(); }
+  }, true);
+  doc.addEventListener('pointerdown', () => { if (shellTip.armed) shellTipHide(); }, true);
+  doc.defaultView?.addEventListener('scroll', () => { if (shellTip.shown) shellTipHide(); }, true);
+}
+
+// ---------------------------------------------------------------- D3c: the sidebar «Μαθήματα» as drawn
+const shellFold = new Map(); // a group's key → open (true) or folded (false), as the person left it in this session
+function shellGroupOpen(key, active, first) {
+  if (shellFold.has(key)) return shellFold.get(key);
+  return key === 'fav' || !!first || active; // favourites and the first semester open; the others folded until a filter or a search
+}
+function shellCourses(target, all, ctx) {
+  const map = $('cm-map');
+  if (map) { map.hidden = true; map.replaceChildren(); }
+  const f = cmState, query = $('query')?.value || '', active = cmActive(f, query);
+  const rows = all.filter((c) => cmPasses(c, f, ctx, false)), open = (c) => workspaceOpen('course', c.id), out = [];
+  const groups = [];
+  const favs = rows.filter((c) => ctx.favorites.has(c.id));
+  if (favs.length) groups.push({ key: 'fav', label: shw('favs'), courses: favs });
+  for (const g of cmBySemester(rows, f)) groups.push({ key: 'sem' + g.sem, label: g.sem ? cmw('semN', { n: g.sem }) : cmw('semNone'), courses: g.courses });
+  if (!rows.length) out.push(node('p', cmw('none')));
+  const firstSem = groups.find((g) => g.key !== 'fav')?.key;
+  for (const g of groups) {
+    const on = shellGroupOpen(g.key, active, g.key === firstSem);
+    const head = button('', () => {
+      shellFold.set(g.key, !on);
+      browse();
+      $('k-cat-' + g.key)?.focus();
+    });
+    head.className = 'k-cat';
+    head.id = 'k-cat-' + g.key;
+    head.setAttribute('aria-expanded', String(on));
+    head.setAttribute('aria-controls', 'k-list-' + g.key);
+    head.title = shw(on ? 'groupOpen' : 'groupClosed', { g: g.label });
+    const chev = node('span', on ? '▾' : '▸');
+    chev.className = 'k-chev';
+    chev.setAttribute('aria-hidden', 'true');
+    const count = node('span', String(g.courses.length));
+    count.className = 'k-count';
+    head.append(chev, node('span', g.label), count);
+    const list = node('div');
+    list.className = 'k-cat-list';
+    list.id = 'k-list-' + g.key;
+    list.hidden = !on;
+    if (on) list.append(...g.courses.map((c) => cmCourseItem(c, open))); // folded groups build no rows
+    out.push(head, list);
+  }
+  target.replaceChildren(...out);
+  return active ? rows.length : null;
+}
+// The person's panel at the sidebar's foot: the chat pseudonym, the connection and the infrastructure, ◐ and ⚙.
+function shellMe() {
+  const aside = document.querySelector('.layout>aside');
+  if (!aside) return;
+  let me = $('k-me');
+  if (!me) {
+    me = node('div');
+    me.id = 'k-me';
+    me.className = 'k-me';
+    const av = node('span');
+    av.className = 'k-av';
+    av.setAttribute('aria-hidden', 'true');
+    const who = button('', () => workspaceOpen('chat'));
+    who.className = 'k-who';
+    who.dataset.tip = 'k-me-who';
+    who.append(node('b'), node('span'));
+    const theme = button('◐', shellThemeNext);
+    theme.id = 'k-me-theme';
+    theme.dataset.tip = 'k-me-theme';
+    theme.className = 'k-icon';
+    const gear = button('⚙', () => settingsOpen());
+    gear.id = 'k-me-settings';
+    gear.dataset.tip = 'k-me-settings';
+    gear.className = 'k-icon';
+    me.append(av, who, theme, gear);
+    aside.append(me);
+  }
+  const name = (typeof chat === 'object' && chat?.state?.me?.name) || shw('you');
+  me.querySelector('.k-av').textContent = name.slice(0, 1).toUpperCase();
+  me.querySelector('.k-who b').textContent = name;
+  const inf = typeof settingsInfraState !== 'undefined' ? settingsInfraState : null;
+  const line = [shw(typeof connected !== 'undefined' && connected ? 'online' : 'offline')];
+  if (inf) line.push(inf.state === 'found' ? shw('infraFound', { n: inf.name }) : shw('infraNone'));
+  me.querySelector('.k-who span').textContent = line.join(' · ');
+  me.dataset.infra = inf?.state || '';
+  const t = typeof settingsValue === 'object' ? settingsValue?.workspace?.theme || 'system' : 'system';
+  me.querySelector('#k-me-theme').setAttribute('aria-label', shw('themeNow', { t: shw('th_' + t) }));
+  me.querySelector('#k-me-settings').setAttribute('aria-label', typeof sw === 'function' ? sw('open') : 'Settings');
+}
+async function shellThemeNext() {
+  if (typeof settingsLoaded === 'undefined' || !settingsLoaded) return;
+  const order = ['system', 'light', 'dark'], next = settingsCopy();
+  next.workspace.theme = order[(order.indexOf(next.workspace.theme) + 1) % order.length];
+  await settingsSave(next);
+  shellMe();
+}
+function shellInfraChanged() { shellMe(); }
+
+// ---------------------------------------------------------------- D3e: the header's search field and icons
+// The rail's home tile shows DesMou's own mark (the header's, copied without its ids) in «Νέα».
+function shellHomeMark() {
+  const home = $('home'), mark = document.querySelector('header .brand-k .mk');
+  if (!home || !mark || home.querySelector('.k-home-mark')) return;
+  const svg = mark.cloneNode(true);
+  const ids = new Map();
+  for (const el of svg.querySelectorAll('[id]')) { const id = el.id, fresh = 'h' + id; ids.set(id, fresh); el.id = fresh; }
+  for (const el of svg.querySelectorAll('*')) for (const a of ['fill', 'stroke', 'clip-path']) {
+    const v = el.getAttribute(a), m = v && /^url\(#(.+)\)$/.exec(v);
+    if (m && ids.has(m[1])) el.setAttribute(a, `url(#${ids.get(m[1])})`);
+  }
+  svg.setAttribute('class', 'k-home-mark');
+  svg.setAttribute('aria-hidden', 'true');
+  home.prepend(svg);
+}
+function shellHeader() {
+  shellHomeMark();
+  shellCardsInstall();
+  const head = document.querySelector('body>header');
+  if (!head || $('k-tools')) return;
+  const tools = node('div');
+  tools.id = 'k-tools';
+  tools.className = 'k-tools';
+  const search = button('', () => { if (typeof discoveryOpen === 'function') discoveryOpen(); });
+  search.id = 'k-search';
+  search.dataset.tip = 'k-search';
+  search.className = 'k-ask';
+  search.append(node('span', '🔍'), node('span'), node('kbd', 'Ctrl K'));
+  const nav = button('🧭', () => workspaceOpen('navigator'));
+  nav.id = 'k-nav'; nav.dataset.tip = 'k-nav'; nav.className = 'k-icon';
+  const inbox = button('📥', () => workspaceOpen('inbox'));
+  inbox.id = 'k-inbox'; inbox.dataset.tip = 'k-inbox'; inbox.className = 'k-icon';
+  tools.append(search, nav, inbox);
+  head.insertBefore(tools, $('lang'));
+}
+function shellLabels() {
+  const s = $('k-search');
+  if (s) { s.children[1].textContent = shw('searchField'); s.setAttribute('aria-label', shw('searchField') + ' (Ctrl+K)'); }
+  $('k-nav')?.setAttribute('aria-label', 'Navigator');
+  $('k-inbox')?.setAttribute('aria-label', SHELL_TIPS['k-inbox'][typeof lang === 'string' && lang === 'el' ? 0 : 1][0]);
+  const q = $('query');
+  if (q) q.placeholder = shellNew() ? '🔍 ' + shw('findCourse') : '';
+  shellMe();
+}
+// USER 19:55: in «Νέα» the header's tools (the split, the static home, the views and windows menus, ⚙, the language
+// and exit) sit in one «⋮» menu; the same elements, moved into it and back to their places in «Κλασική».
+function shellMoreToggle(open) {
+  const btn = $('k-more'), pop = $('k-more-pop');
+  if (!btn || !pop) return;
+  const on = open === undefined ? pop.hidden : !!open;
+  pop.hidden = !on;
+  btn.setAttribute('aria-expanded', String(on));
+  if (on) ([...pop.querySelectorAll('button:not(:disabled),select,input,summary')].find((el) => el.offsetParent !== null) || pop).focus();
+}
+function shellMoreMenu() {
+  const tools = $('k-tools');
+  if (!tools) return;
+  if (!$('k-more')) {
+    const btn = button('⋮', () => shellMoreToggle());
+    btn.id = 'k-more';
+    btn.className = 'k-icon k-more';
+    btn.dataset.tip = 'k-more';
+    btn.setAttribute('aria-haspopup', 'true');
+    btn.setAttribute('aria-expanded', 'false');
+    btn.setAttribute('aria-controls', 'k-more-pop');
+    const pop = node('div');
+    pop.id = 'k-more-pop';
+    pop.className = 'k-more-pop';
+    pop.hidden = true;
+    pop.tabIndex = -1;
+    pop.setAttribute('role', 'group');
+    tools.append(btn, pop);
+    document.addEventListener('pointerdown', (e) => { if (!pop.hidden && !pop.contains(e.target) && !btn.contains(e.target) && !e.target.closest?.('dialog,#view-menu,#window-menu')) shellMoreToggle(false); }, true);
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !pop.hidden && (pop.contains(document.activeElement) || document.activeElement === btn)) { shellMoreToggle(false); btn.focus(); } });
+  }
+  const pop = $('k-more-pop'), bar = document.querySelector('body>header .toolbar') || pop.querySelector('.toolbar'), lang_ = $('lang'), exit = $('exit');
+  if (shellNew()) {
+    for (const el of [bar, lang_, exit]) if (el && el.parentElement !== pop) pop.append(el);
+  } else if (bar?.parentElement === pop) {
+    shellMoreToggle(false);
+    tools.before(bar);
+    tools.after(lang_);
+    lang_.after(exit);
+  }
+  $('k-more').setAttribute('aria-label', SHELL_TIPS['k-more'][typeof lang === 'string' && lang === 'el' ? 0 : 1][0]);
+}
+let shellLast = null;
+// Called by settingsShellApply (D3) and on the first paint: the parts «Νέα» adds, its explanations in every DesMou
+// window, and a redraw of the list and the open course pages when the layout changed.
+function shellApply() {
+  if (typeof document === 'undefined' || !document.body) return;
+  shellHeader();
+  shellMoreMenu();
+  const docs = typeof windowsDocs === 'function' ? windowsDocs() : [document];
+  for (const doc of docs) shellTipsInstall(doc);
+  shellLabels();
+  const now = shellNew() ? 'new' : 'classic';
+  if ((shellLast ?? 'classic') !== now) { // a view drawn before the settings arrived was drawn in «Κλασική»
+    if (typeof browse === 'function' && $('courses')) browse();
+    if (typeof render === 'function') render();
+  }
+  if (now === 'classic') shellTipHide();
+  shellLast = now;
+}
+
+// ---------------------------------------------------------------- D3d: the course page as drawn
+const shellCourseTab = new Map(); // course id → the tab last open on its page (this session)
+const SHELL_TABS = ['exams', 'files', 'channel', 'forum', 'stats'];
+let shellSerial = 0;
+function shellSlug(title) { return String(title || '').toLocaleLowerCase('el').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 40); }
+function shellExamSessions(c) {
+  const rows = (data?.artifacts || []).filter((a) => a.course_id === c.id);
+  return new Set(rows.map((a) => String(a.year ?? '?') + '|' + (a.period || ''))).size;
+}
+function shellCourseLine(c) {
+  const parts = [cmRowName(cmRowOf(c), data?.flows)];
+  const sems = (c.semesters || []).filter(Number.isInteger);
+  if (sems.length) parts.push(sems.map((s) => shw('semN', { n: s })).join(' / '));
+  const n = shellExamSessions(c);
+  parts.push(n === 0 ? shw('noPapers') : n === 1 ? shw('examsWithPaper') : shw('examsWithPapers', { n }));
+  return parts.join(' · ');
+}
+function shellCoursePage(panel, t, c) {
+  const root = node('div');
+  root.className = 'k-course';
+  root.dataset.course = c.id;
+  const head = node('div');
+  head.className = 'k-course-h';
+  const titles = node('div');
+  const sub = node('p', shellCourseLine(c));
+  sub.className = 'k-sub';
+  titles.append(node('h2', c.title), sub);
+  head.append(titles);
+  if (!childNonce) {
+    const acts = node('div');
+    acts.className = 'k-acts';
+    const fav = settingsFavoriteButton(c.id, c.title);
+    fav.classList.add('k-btn', 'k-star');
+    fav.dataset.tip = 'k-fav';
+    const folder = orgFolderButton(c);
+    folder.textContent = '📁 ' + shw('folder');
+    folder.classList.add('k-btn');
+    folder.dataset.tip = 'k-folder';
+    const neu = button('✍️ ' + shw('newSolution'), () => docsCreate('markdown', 'solution', { title: '', course: c.id, exam: '', problem: '' }));
+    neu.className = 'k-btn';
+    neu.dataset.tip = 'k-new';
+    neu.dataset.courseNew = 'markdown';
+    neu.disabled = !connected;
+    const pub = button('📤 ' + shw('publish'), () => workspaceOpen('github'));
+    pub.className = 'k-btn k-primary';
+    pub.dataset.tip = 'k-publish';
+    const talk = button('💬 #' + shellSlug(c.title), () => chatOpen(c.id)); // USER 19:51: straight to the course's chat
+    talk.className = 'k-btn k-channel';
+    talk.dataset.tip = 'k-chat';
+    acts.append(fav, folder, talk, neu, pub);
+    head.append(acts);
+  }
+  root.append(head);
+  if (c.unresolved) root.append(node('p', tr('unresolved')));
+  const serial = ++shellSerial, tabs = node('div'), body = node('div');
+  tabs.className = 'k-subtabs';
+  tabs.setAttribute('role', 'tablist');
+  tabs.setAttribute('aria-label', shw('tabsLabel'));
+  body.className = 'k-tabpanel';
+  body.setAttribute('role', 'tabpanel');
+  body.tabIndex = 0;
+  const words = { exams: shw('tabExams'), files: shw('tabFiles'), channel: '💬 #' + shellSlug(c.title), forum: '📰 ' + shw('tabForum'), stats: '📊 ' + shw('tabStats') };
+  const select = (key, focus) => {
+    shellCourseTab.set(c.id, key);
+    for (const b of tabs.children) {
+      const on = b.dataset.tab === key;
+      b.setAttribute('aria-selected', String(on));
+      b.tabIndex = on ? 0 : -1;
+      if (on) { body.setAttribute('aria-labelledby', b.id); if (focus) b.focus(); }
+    }
+    body.dataset.tab = key;
+    body.replaceChildren();
+    shellTabDraw(body, key, c, t);
+  };
+  for (const key of SHELL_TABS) {
+    const b = button(words[key], () => select(key));
+    b.setAttribute('role', 'tab');
+    b.id = `k-tab-${serial}-${key}`;
+    b.dataset.tab = key;
+    b.setAttribute('aria-controls', `k-panel-${serial}`);
+    tabs.append(b);
+  }
+  body.id = `k-panel-${serial}`;
+  tabs.addEventListener('keydown', (e) => {
+    const i = SHELL_TABS.indexOf(shellCourseTab.get(c.id) || 'exams');
+    const j = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: SHELL_TABS.length - 1 }[e.key];
+    if (j === undefined) return;
+    e.preventDefault();
+    select(SHELL_TABS[(j + SHELL_TABS.length) % SHELL_TABS.length], true);
+  });
+  root.append(tabs, body);
+  panel.append(root);
+  select(SHELL_TABS.includes(shellCourseTab.get(c.id)) ? shellCourseTab.get(c.id) : 'exams');
+}
+function shellTabDraw(body, key, c, t) {
+  const exams = (data?.exams || []).filter((r) => r.course_id === c.id), folders = (data?.folders || []).filter((r) => r.course_id === c.id), artifacts = (data?.artifacts || []).filter((r) => r.course_id === c.id);
+  if (key === 'exams') {
+    shellGrid(body, c, exams, folders, artifacts);
+    body.append(node('h3', shw('dates')));
+    const table = node('table'), head = node('tr');
+    table.className = 'k-dates';
+    for (const k of ['year', 'period', 'date', 'status', 'source']) head.append(node('th', tr(k)));
+    const thead = node('thead');
+    thead.append(head);
+    const tbody = node('tbody');
+    for (const e of exams.slice().sort((a, b) => b.year - a.year || a.period.localeCompare(b.period) || (a.date || '').localeCompare(b.date || ''))) {
+      const row = node('tr');
+      for (const v of [e.year, e.raw_period, e.date ? [e.date, e.time || tr('unknown')].join(' ') : tr('unknown'), e.date_status, [e.published_source, e.source_page, e.source_cell].filter(Boolean).join(' / ')]) row.append(node('td', v));
+      tbody.append(row);
+    }
+    table.append(thead, tbody);
+    body.append(tbody.children.length ? table : node('p', shw('none')));
+  } else if (key === 'files') {
+    body.append(node('h3', tr('folders') + ' · ' + folders.length));
+    orgCourseFiles(body, c, () => true);
+    inboxCourseFiles(body, c);
+    docsCourseDocs(body, c, t);
+  } else if (key === 'channel') {
+    body.append(node('p', shw('channelP')), chatCourseButton(c));
+  } else if (key === 'forum') {
+    const guide = button(lang === 'el' ? 'Forum · οδηγός' : 'Forum · guide', () => { workspaceOpen('help'); $('guide-forum')?.focus(); });
+    guide.className = 'course-guide';
+    body.append(node('p', shw('forumP')), forumCourseButton(c), guide);
+  } else if (key === 'stats') {
+    shellStats(body, c);
+  }
+}
+// The grid of exam sessions: rows by year, columns by period; papers and the person's own solutions in each cell.
+function shellGrid(body, c, exams, folders, artifacts) {
+  const rows = [...exams, ...folders, ...artifacts];
+  const years = [...new Set(rows.map((r) => String(r.year ?? '?')))].sort().reverse();
+  const periods = [...new Set(rows.map((r) => r.period).filter(Boolean))].sort();
+  if (!years.length || !periods.length) { body.append(node('p', shw('none'))); return; }
+  const docs = (typeof docsList === 'object' && docsList?.documents || []).filter((d) => d.course_id === c.id);
+  const table = node('table'), head = node('tr');
+  table.className = 'k-grid';
+  head.append(node('th', shw('year')));
+  for (const p of periods) {
+    const raw = rows.find((r) => r.period === p && r.raw_period)?.raw_period || p;
+    const th = node('th', raw);
+    th.scope = 'col';
+    head.append(th);
+  }
+  const thead = node('thead');
+  thead.append(head);
+  const tbody = node('tbody');
+  for (const y of years) {
+    const tr_ = node('tr'), th = node('th', y === '?' ? tr('unknown') : y);
+    th.scope = 'row';
+    if (!childNonce) orgDropTarget(th, c.id, y === '?' ? null : +y, null);
+    tr_.append(th);
+    for (const p of periods) {
+      const match = (r) => String(r.year ?? '?') === y && r.period === p;
+      const td = node('td'), cell = node('div');
+      cell.className = 'k-cell';
+      for (const a of artifacts.filter(match)) {
+        const ref = { snapshot: data.snapshot, path: a.path, blob: a.blob, name: String(a.path).split('/').at(-1) };
+        const chip = button('📄 ' + shw('pdf'), () => viewerOpen(ref));
+        chip.className = 'k-pdf';
+        chip.title = String(a.path).split('/').at(-1);
+        cell.append(chip);
+      }
+      for (const d of docs.filter((d) => d.exam && d.exam === `${y}\n${p}`)) {
+        const s = button('✎ ' + shw('yours'), () => docsOpenEditor(d.id));
+        s.className = 'k-sol k-own';
+        s.title = shw('yoursTitle', { t: d.title });
+        cell.append(s);
+      }
+      if (!cell.children.length) { td.className = 'k-none'; td.textContent = '—'; } else td.append(cell);
+      if (!childNonce) orgDropTarget(td, c.id, y === '?' ? null : +y, p);
+      tr_.append(td);
+    }
+    tbody.append(tr_);
+  }
+  table.append(thead, tbody);
+  const note = node('p', shw('gridNote'));
+  note.className = 'k-note';
+  body.append(table, note);
+}
+
+// ---------------------------------------------------------------- G3: «Στατιστικά» from the infrastructure
+const SHELL_SVG = 'http://www.w3.org/2000/svg';
+function shellSvg(doc, tag, attrs, text) {
+  const e = doc.createElementNS(SHELL_SVG, tag);
+  for (const [k, v] of Object.entries(attrs || {})) e.setAttribute(k, String(v));
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+function shellExamName(e) {
+  const m = e.month ? shw('month')[e.month] + ' ' : '';
+  return `${m}${e.year} · ${shw('p_' + e.period)}`;
+}
+function shellStats(body, c, state) {
+  const box = node('div');
+  box.className = 'k-stats';
+  box.append(node('h3', shw('statsTitle')));
+  body.append(box);
+  const status = node('p', '');
+  status.className = 'k-stats-state';
+  status.setAttribute('role', 'status');
+  box.append(status);
+  if (childNonce) { status.textContent = shw('statsMain'); return; }
+  status.textContent = shw('statsLoading');
+  const draw = (r) => { if (box.isConnected || !body.isConnected) shellStatsDraw(box, status, r, c); };
+  if (state) return draw(state);
+  api('/api/infra/grades', { course: c.id }).then(draw, () => draw({ state: 'unreachable', exams: [] }));
+}
+function shellStatsDraw(box, status, r, c) {
+  const exams = r.exams || [];
+  box.dataset.state = r.state;
+  if (r.state !== 'found' && !exams.length) {
+    status.textContent = '';
+    const card = node('div');
+    card.className = 'k-noinfra';
+    const go = button(shw('toSettings'), () => settingsOpen('settings-infra-url'));
+    card.append(node('b', shw('noInfra')), node('p', typeof settingsInfraText === 'function' ? settingsInfraText({ state: r.state === 'no-service' ? 'invalid' : r.state, url: settingsInfraState?.url || '' }) : ''), node('p', shw('noInfraP')), go);
+    box.append(card);
+    return;
+  }
+  status.textContent = r.offline ? shw('offlineAt', { d: String(r.fetched || '').slice(0, 10) }) : '';
+  if (!exams.length) { box.append(node('p', shw('noData'))); return; }
+  const shown = exams.filter((e) => !e.suppressed);
+  let period = '', pick = shown[0] || null;
+  const chips = node('div'), hist = node('div'), table = node('table'), trend = node('div'), tools = node('div');
+  chips.className = 'k-chips'; hist.className = 'k-hist'; table.className = 'k-stats-table'; trend.className = 'k-trend'; tools.className = 'k-stats-tools';
+  const redraw = () => {
+    const list = exams.filter((e) => !period || e.period === period);
+    if (!pick || (period && pick.period !== period)) pick = list.find((e) => !e.suppressed) || null;
+    chips.replaceChildren(...[['', shw('allPeriods')], ...['regular', 'resit', 'degree'].filter((p) => exams.some((e) => e.period === p)).map((p) => [p, shw('p_' + p)])].map(([p, label]) => {
+      const b = button(label, () => { period = p; redraw(); });
+      b.className = 'k-chip';
+      b.setAttribute('aria-pressed', String(period === p));
+      return b;
+    }));
+    hist.replaceChildren();
+    if (pick) shellHistogram(hist, pick);
+    table.replaceChildren(shellStatsTable(table.ownerDocument, list, pick, (e) => { pick = e; redraw(); }));
+    trend.replaceChildren();
+    shellTrend(trend, list.filter((e) => !e.suppressed));
+  };
+  const xlsx = button(shw('xlsx'), () => shellXlsx(c, r));
+  xlsx.className = 'k-btn';
+  xlsx.dataset.tip = 'k-xlsx';
+  xlsx.title = shw('xlsxTitle');
+  tools.append(xlsx);
+  box.append(chips, hist, table, trend, tools);
+  redraw();
+}
+function shellFigures(e) {
+  return [[shw('n'), shellNum(e.participants, 0)], [shw('pass'), shellNum(e.pass_rate * 100, 1) + '%'], [shw('mean'), shellNum(e.mean)], [shw('median'), shellNum(e.median)], [shw('sd'), shellNum(e.sd)]];
+}
+function shellHistogram(host, e) {
+  const doc = host.ownerDocument, W = 520, H = 190, L = 34, B = 26, T = 10, R = 8;
+  const max = e.scale.max, pts = e.histogram ? e.histogram.map(([g, n]) => [g - e.scale.step / 2, g + e.scale.step / 2, n]) : e.bins;
+  const top = Math.max(1, ...pts.map((p) => p[2])), x = (v) => L + (v / max) * (W - L - R), y = (n) => H - B - (n / top) * (H - B - T);
+  host.append(node('h4', shw('histTitle', { e: shellExamName(e) })));
+  const dl = node('dl');
+  dl.className = 'k-figs';
+  for (const [k, v] of shellFigures(e)) dl.append(node('dt', k), node('dd', v));
+  if (!e.exact) dl.append(node('dd', shw('est')));
+  host.append(dl);
+  const svg = shellSvg(doc, 'svg', { viewBox: `0 0 ${W} ${H}`, class: 'k-hist-svg', role: 'img', 'aria-label': shw('histTitle', { e: shellExamName(e) }) + ' · ' + shellFigures(e).map(([k, v]) => k + ' ' + v).join(', ') });
+  svg.append(shellSvg(doc, 'line', { x1: L, y1: H - B, x2: W - R, y2: H - B, class: 'k-axis' }));
+  for (let g = 0; g <= max; g += max <= 10 ? 1 : max / 10) svg.append(shellSvg(doc, 'text', { x: x(g), y: H - 8, class: 'k-tick', 'text-anchor': 'middle' }, shellNum(g, 1)));
+  for (const n of [0, Math.round(top / 2), top]) svg.append(shellSvg(doc, 'text', { x: L - 6, y: y(n) + 4, class: 'k-tick', 'text-anchor': 'end' }, String(n)));
+  for (const [lo, hi, n] of pts) {
+    const r = shellSvg(doc, 'rect', { x: x(lo) + 1, y: y(n), width: Math.max(1, x(hi) - x(lo) - 2), height: Math.max(0, H - B - y(n)), rx: 2, class: lo >= e.scale.pass || (lo + hi) / 2 >= e.scale.pass ? 'k-bar k-bar-pass' : 'k-bar k-bar-fail' });
+    r.append(shellSvg(doc, 'title', {}, `${shellNum(lo, 1)}–${shellNum(hi, 1)}: ${n}`));
+    svg.append(r);
+  }
+  const passX = x(e.histogram ? e.scale.pass - e.scale.step / 2 : e.scale.pass); // the pass mark's own bar is on the passing side
+  svg.append(shellSvg(doc, 'line', { x1: passX, y1: T, x2: passX, y2: H - B, class: 'k-passline' }));
+  host.append(svg);
+  const note = node('p', shw('histNote') + ' ' + shw('source', { s: shw('src_' + e.source.kind) + (e.source.date ? ' · ' + e.source.date : '') + (e.source.licence ? ' · ' + e.source.licence : '') }));
+  note.className = 'k-note';
+  host.append(note);
+}
+function shellStatsTable(doc, list, pick, choose) {
+  const frag = doc.createDocumentFragment(), cap = node('caption', shw('tableCaption')), head = node('tr');
+  for (const k of [shw('exam'), shw('n'), shw('pass'), shw('mean'), shw('median'), shw('sd')]) head.append(node('th', k));
+  const thead = node('thead');
+  thead.append(head);
+  const tbody = node('tbody');
+  for (const e of list) {
+    const row = node('tr'), name = node('th');
+    name.scope = 'row';
+    if (e.suppressed) {
+      name.textContent = shellExamName(e);
+      const few = node('td', shw('few'));
+      few.colSpan = 5;
+      few.className = 'k-few';
+      row.append(name, few);
+    } else {
+      const b = button(shellExamName(e), () => choose(e));
+      b.className = 'k-exam';
+      b.setAttribute('aria-pressed', String(e === pick));
+      name.append(b);
+      row.append(name, ...shellFigures(e).map(([, v]) => node('td', v)));
+      if (!e.exact) row.lastChild.textContent += ' ≈';
+    }
+    tbody.append(row);
+  }
+  frag.append(cap, thead, tbody);
+  return frag;
+}
+function shellTrend(host, list) {
+  if (list.length < 2) return;
+  const doc = host.ownerDocument, pts = list.slice().reverse(), W = 520, H = 150, L = 34, R = 34, T = 12, B = 26;
+  const x = (i) => L + (pts.length === 1 ? 0 : (i / (pts.length - 1)) * (W - L - R)), ym = (v) => H - B - (v / (pts[0].scale.max || 10)) * (H - B - T), yp = (v) => H - B - v * (H - B - T);
+  host.append(node('h4', shw('trendTitle')));
+  const svg = shellSvg(doc, 'svg', { viewBox: `0 0 ${W} ${H}`, class: 'k-trend-svg', role: 'img', 'aria-label': shw('trendTitle') + ': ' + pts.map((e) => `${shellExamName(e)} ${shw('trendMean')} ${shellNum(e.mean)}, ${shw('trendPass')} ${shellNum(e.pass_rate * 100, 0)}%`).join('; ') });
+  svg.append(shellSvg(doc, 'line', { x1: L, y1: H - B, x2: W - R, y2: H - B, class: 'k-axis' }));
+  svg.append(shellSvg(doc, 'polyline', { points: pts.map((e, i) => `${x(i)},${ym(e.mean)}`).join(' '), class: 'k-line-mean' }));
+  svg.append(shellSvg(doc, 'polyline', { points: pts.map((e, i) => `${x(i)},${yp(e.pass_rate)}`).join(' '), class: 'k-line-pass' }));
+  pts.forEach((e, i) => {
+    svg.append(shellSvg(doc, 'circle', { cx: x(i), cy: ym(e.mean), r: 3.5, class: 'k-dot-mean' }));
+    svg.append(shellSvg(doc, 'rect', { x: x(i) - 3.5, y: yp(e.pass_rate) - 3.5, width: 7, height: 7, class: 'k-dot-pass' }));
+    if (pts.length <= 12) svg.append(shellSvg(doc, 'text', { x: x(i), y: H - 8, class: 'k-tick', 'text-anchor': 'middle' }, (e.month ? shw('month')[e.month] + ' ' : '') + String(e.year).slice(2)));
+  });
+  svg.append(shellSvg(doc, 'text', { x: L - 6, y: T + 4, class: 'k-tick', 'text-anchor': 'end' }, shellNum(pts[0].scale.max || 10, 0)));
+  svg.append(shellSvg(doc, 'text', { x: W - R + 6, y: T + 4, class: 'k-tick' }, '100%'));
+  host.append(svg);
+  const legend = node('p');
+  legend.className = 'k-legend';
+  const a = node('span', '● ' + shw('trendMean')), b = node('span', '■ ' + shw('trendPass'));
+  a.className = 'k-lg-mean'; b.className = 'k-lg-pass';
+  legend.append(a, ' ', b);
+  host.append(legend);
+}
+
+// D324 (USER 19:39): the figures of a course in an .xlsx made here (a minimal Office Open XML workbook, one sheet),
+// to analyse or to hand to any LLM the person chooses; nothing is sent anywhere.
+function shellXlsxCell(ref, v) {
+  if (typeof v === 'number' && Number.isFinite(v)) return `<c r="${ref}"><v>${v}</v></c>`;
+  const s = String(v ?? '').replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch])).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '');
+  return `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${s}</t></is></c>`;
+}
+function shellXlsxRows(c, r) {
+  const head = ['course', 'title', 'year', 'period', 'month', 'participants', 'passed', 'pass_rate', 'mean', 'median', 'sd', 'exact', 'source', 'source_date', 'licence', 'distribution'];
+  const rows = [head];
+  for (const e of r.exams || []) {
+    const dist = e.histogram ? e.histogram.map(([g, n]) => `${g}:${n}`).join(' ') : e.bins ? e.bins.map(([a, b, n]) => `${a}-${b}:${n}`).join(' ') : '';
+    rows.push([r.course || '', c.title, e.year, e.period, e.month || '', e.suppressed ? '<10' : e.participants, e.suppressed ? '' : e.passed, e.suppressed ? '' : Math.round(e.pass_rate * 1000) / 1000,
+      e.suppressed ? '' : e.mean, e.suppressed ? '' : e.median, e.suppressed ? '' : e.sd, e.suppressed ? '' : (e.exact ? 'yes' : 'estimated'), e.source?.kind || '', e.source?.date || '', e.source?.licence || '', dist]);
+  }
+  return rows;
+}
+function shellXlsxSheet(rows) {
+  const col = (i) => { let s = ''; for (i += 1; i; i = Math.floor((i - 1) / 26)) s = String.fromCharCode(65 + ((i - 1) % 26)) + s; return s; };
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>'
+    + rows.map((row, i) => `<row r="${i + 1}">` + row.map((v, j) => shellXlsxCell(col(j) + (i + 1), v)).join('') + '</row>').join('') + '</sheetData></worksheet>';
+}
+const SHELL_CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function shellCrc(bytes) { let c = 0xffffffff; for (const b of bytes) c = SHELL_CRC[(c ^ b) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
+// A stored (uncompressed) ZIP of the given files: [[name, string], ...] → Uint8Array.
+function shellZip(files) {
+  const enc = new TextEncoder(), parts = [], central = [];
+  let offset = 0;
+  const u16 = (v) => [v & 0xff, (v >>> 8) & 0xff], u32 = (v) => [v & 0xff, (v >>> 8) & 0xff, (v >>> 16) & 0xff, (v >>> 24) & 0xff];
+  for (const [name, text] of files) {
+    const nameB = enc.encode(name), data = enc.encode(text), crc = shellCrc(data);
+    const local = Uint8Array.from([...u32(0x04034b50), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(nameB.length), ...u16(0)]);
+    parts.push(local, nameB, data);
+    central.push(Uint8Array.from([...u32(0x02014b50), ...u16(20), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(nameB.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(offset)]), nameB);
+    offset += local.length + nameB.length + data.length;
+  }
+  const size = central.reduce((n, p) => n + p.length, 0);
+  const end = Uint8Array.from([...u32(0x06054b50), ...u16(0), ...u16(0), ...u16(files.length), ...u16(files.length), ...u32(size), ...u32(offset), ...u16(0)]);
+  const all = [...parts, ...central, end], out = new Uint8Array(all.reduce((n, p) => n + p.length, 0));
+  let at = 0;
+  for (const p of all) { out.set(p, at); at += p.length; }
+  return out;
+}
+function shellXlsxBytes(c, r) {
+  const ns = 'http://schemas.openxmlformats.org';
+  return shellZip([
+    ['[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="${ns}/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>`],
+    ['_rels/.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${ns}/package/2006/relationships"><Relationship Id="rId1" Type="${ns}/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+    ['xl/workbook.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="${ns}/spreadsheetml/2006/main" xmlns:r="${ns}/officeDocument/2006/relationships"><sheets><sheet name="grades" sheetId="1" r:id="rId1"/></sheets></workbook>`],
+    ['xl/_rels/workbook.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${ns}/package/2006/relationships"><Relationship Id="rId1" Type="${ns}/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`],
+    ['xl/worksheets/sheet1.xml', shellXlsxSheet(shellXlsxRows(c, r))],
+  ]);
+}
+function shellXlsx(c, r) {
+  const blob = new Blob([shellXlsxBytes(c, r)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `desmou-grades-${r.course || 'course'}.xlsx`;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+// ---------------------------------------------------------------- D324 (USER 19:39, 19:40, 19:51): the Navigator takes you
+// to a course's statistics in DesMou (not to another application) and to its chat channel.
+function shellOpenCourse(id, tab) {
+  if (SHELL_TABS.includes(tab)) shellCourseTab.set(id, tab);
+  workspaceOpen('course', id);
+  // An open course page is not drawn again: its tab is chosen in place.
+  setTimeout(() => {
+    for (const doc of (typeof windowsDocs === 'function' ? windowsDocs() : [document]))
+      for (const b of doc.querySelectorAll(`.k-course[data-course="${CSS.escape(id)}"] [role=tab][data-tab="${tab}"]`))
+        if (b.getAttribute('aria-selected') !== 'true') b.click();
+  }, 0);
+}
+if (typeof navigatorRegister === 'function' && typeof NAV_WORDS === 'object') {
+  Object.assign(NAV_WORDS.en, { stats_open: 'Grade statistics · {n}', stats_short: 'Statistics', chat_course: 'The course’s chat · {n}' });
+  Object.assign(NAV_WORDS.el, { stats_open: 'Στατιστικά βαθμολογιών · {n}', stats_short: 'Στατιστικά', chat_course: 'Το chat του μαθήματος · {n}' });
+  const STATS = ['στατιστ', 'ποσοστ', 'βαθμολογ', 'βαθμοι', 'βαθμων', 'μεσος ορος', 'περασαν', 'statist', 'grades', 'pass rate', 'passed', 'average'];
+  const CHAT = ['chat', 'τσατ', 'καναλ', 'channel', 'συζητ'];
+  const pick = (q, make, text) => {
+    const cands = navBest(q);
+    if (cands.length > 1) return navWhich(cands, make);
+    const c = cands[0];
+    return { text: nw(text, c.title), items: [navCourseItem(c)], actions: make(c), why: navWhy(q) };
+  };
+  navigatorRegister({ id: 'course_stats', score: (q) => (navHas(q, STATS) && q.courses.length ? 0.93 : 0),
+    answer: (q) => pick(q, (c) => [navAction(nw('stats_open', c.title), () => shellOpenCourse(c.id, 'stats'))], 'stats_open') });
+  navigatorRegister({ id: 'course_chat', score: (q) => (navHas(q, CHAT) && q.courses.length ? 0.9 : 0),
+    answer: (q) => pick(q, (c) => [navAction(nw('chat_course', c.title), () => chatOpen(c.id))], 'chat_course') });
+}
+
+// ---------------------------------------------------------------- D325 (USER 20:01): connections in pop-up cards, as if the
+// application mapped itself. A course of the sidebar shows, on hover (or → on its row), a card of what it connects to: its
+// papers, the person's documents and dates, and one click to its exams, its chat, its statistics and its Forum thread.
+const shellCard = { timer: 0, hide: 0, row: null };
+function shellCardBox() {
+  let b = $('k-card');
+  if (!b) {
+    b = node('div');
+    b.id = 'k-card';
+    b.className = 'k-card';
+    b.setAttribute('role', 'group');
+    b.hidden = true;
+    b.addEventListener('pointerenter', () => clearTimeout(shellCard.hide));
+    b.addEventListener('pointerleave', () => shellCardLater());
+    b.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' || e.key === 'ArrowLeft') { e.preventDefault(); const row = shellCard.row; shellCardHide(); row?.querySelector('[data-cm-course]')?.focus(); }
+    });
+    document.body.append(b);
+  }
+  return b;
+}
+function shellCardHide() { clearTimeout(shellCard.timer); clearTimeout(shellCard.hide); const b = $('k-card'); if (b) b.hidden = true; shellCard.row = null; }
+function shellCardLater() { clearTimeout(shellCard.hide); shellCard.hide = setTimeout(shellCardHide, 250); }
+function shellCardShow(row, focus) {
+  const id = row?.querySelector('[data-cm-course]')?.dataset.cmCourse, c = (data?.courses || []).find((x) => x.id === id);
+  if (!c || !shellNew()) return;
+  const box = shellCardBox(), papers = (data?.artifacts || []).filter((a) => a.course_id === c.id).length;
+  const docs = (typeof docsList === 'object' && docsList?.documents || []).filter((d) => d.course_id === c.id).length;
+  const dates = (data?.exams || []).filter((e) => e.course_id === c.id).length;
+  box.setAttribute('aria-label', shw('cardLabel', { t: c.title }));
+  const h = node('b', c.title), line = node('p', shellCourseLine(c)), facts = node('p'), links = node('div'), hint = node('p', shw('cardHint'));
+  line.className = 'k-card-line'; facts.className = 'k-card-facts'; links.className = 'k-card-links'; hint.className = 'k-card-hint';
+  for (const t of [shw('cardPapers', { n: papers }), shw('cardDocs', { n: docs }), shw('cardDates', { n: dates })]) facts.append(node('span', t));
+  const go = (label, run) => { const b = button(label, () => { shellCardHide(); run(); }); b.className = 'k-card-go'; return b; };
+  links.append(go(shw('cardExams'), () => shellOpenCourse(c.id, 'exams')), go('💬 #' + shellSlug(c.title), () => chatOpen(c.id)),
+    go('📊 ' + shw('tabStats'), () => shellOpenCourse(c.id, 'stats')), go('📰 ' + shw('tabForum'), () => shellOpenCourse(c.id, 'forum')));
+  box.replaceChildren(h, line, facts, links, hint);
+  box.hidden = false;
+  const r = row.getBoundingClientRect(), aside = document.querySelector('.layout>aside')?.getBoundingClientRect(), vh = document.documentElement.clientHeight;
+  box.style.left = Math.round((aside ? aside.right : r.right) + 8) + 'px';
+  box.style.top = Math.round(Math.max(8, Math.min(r.top - 8, vh - box.offsetHeight - 8))) + 'px';
+  shellCard.row = row;
+  if (focus) links.firstChild.focus();
+}
+function shellCardsInstall() {
+  if (document.kCards) return;
+  document.kCards = true;
+  document.addEventListener('pointerover', (e) => {
+    if (e.pointerType === 'touch' || !shellNew()) return;
+    const row = e.target.closest?.('#courses .course-row');
+    if (!row) return;
+    clearTimeout(shellCard.hide);
+    if (shellCard.row === row) return;
+    clearTimeout(shellCard.timer);
+    shellCard.timer = setTimeout(() => shellCardShow(row), 450);
+  });
+  document.addEventListener('pointerout', (e) => {
+    const row = e.target.closest?.('#courses .course-row');
+    if (row && !row.contains(e.relatedTarget)) { clearTimeout(shellCard.timer); if (shellCard.row) shellCardLater(); }
+  });
+  document.addEventListener('keydown', (e) => {
+    if (!shellNew()) return;
+    const row = e.target.closest?.('#courses .course-row');
+    if (row && e.key === 'ArrowRight' && e.target.matches('[data-cm-course]')) { e.preventDefault(); shellCardShow(row, true); }
+    else if (e.key === 'Escape' && shellCard.row) shellCardHide();
+  });
+  document.addEventListener('scroll', (e) => { if (shellCard.row && !$('k-card')?.contains(e.target)) shellCardHide(); }, true);
+}

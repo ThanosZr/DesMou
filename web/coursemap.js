@@ -47,7 +47,7 @@ const cmw = (k, vars) => {
 };
 const cmState = { years: new Set(), types: new Set(), sems: new Set(), rows: new Set(), fav: false, material: false, taught: false };
 const cmPanels = new Set();
-let cmViewLocal = null, cmFocusKey = null;
+let cmViewLocal = null, cmFocusKey = null, cmMoreOpen = false; // cmMoreOpen: D3c's «⋯ Φίλτρα»
 
 // ---------------------------------------------------------------- pure helpers
 function cmType(row) { return CM_TYPE_OF[row] || 'flow'; }
@@ -172,6 +172,10 @@ function cmBrowse() {
   target.dataset.starHome = ''; // U1: a star's focus stays in this list when it is redrawn
   cmHead();
   const all = data?.courses || [], ctx = cmContext(), view = cmView();
+  if (typeof shellNew === 'function' && shellNew()) { // D3c (USER D318): the mockup's sidebar «Μαθήματα» in «Νέα»
+    cmFilters($('cm-filters'), true);
+    return shellCourses(target, all, ctx);
+  }
   cmFilters($('cm-filters'), view === 'list');
   const map = $('cm-map');
   if (view === 'list') {
@@ -250,6 +254,34 @@ function cmFilters(target, withAxes, compact = target?.id === 'cm-filters') {
     group(cmw('semester'), [1, 2, 3, 4, 5, 6, 7, 8, 9].map((s) => cmPill(String(s), f.sems.has(s), () => cmToggleSet(f.sems, s))));
     const present = new Set((data?.courses || []).map(cmRowOf));
     group(cmw('flow'), CM_ROWS.filter((r) => present.has(r)).map((r) => cmPill(r, f.rows.has(r), () => cmToggleSet(f.rows, r), cmRowName(r, data?.flows))));
+  }
+  if (compact && typeof shellNew === 'function' && shellNew()) {
+    // D3c (USER D318): as drawn, «★ Αγαπημένα · n», «Με θέματα», «Διδάσκεται φέτος» as chips; year, type, semester
+    // and row under «⋯ Φίλτρα» (open while any of them is chosen).
+    const material = cmPill(shw('withExams'), f.material, () => { f.material = !f.material; cmChanged(); }, shw('withExamsTitle'));
+    const taught = cmPill(cmw('taught'), f.taught, () => { f.taught = !f.taught; cmChanged(); }, cmw('taught'));
+    material.id = 'cm-material'; taught.id = 'cm-taught';
+    const groups = rows.splice(1), box = node('div');
+    box.id = 'cm-more';
+    box.className = 'cm-more';
+    box.append(...groups);
+    const chosen = !!(f.years.size || f.types.size || f.sems.size || f.rows.size);
+    box.hidden = !(cmMoreOpen || chosen);
+    const more = button(shw('moreFilters') + (chosen ? ' · ' + (f.years.size + f.types.size + f.sems.size + f.rows.size) : ''), () => { cmMoreOpen = box.hidden; box.hidden = !box.hidden; more.setAttribute('aria-expanded', String(!box.hidden)); });
+    more.id = 'cm-more-toggle';
+    more.className = 'cm-pill cm-more-toggle';
+    more.title = shw('moreFiltersTitle');
+    more.setAttribute('aria-expanded', String(!box.hidden));
+    more.setAttribute('aria-controls', 'cm-more');
+    rows.push(material, taught, more, box);
+    if (cmActive(f, $('query')?.value || '')) {
+      const clear = button(cmw('clear'), cmClear);
+      clear.className = 'cm-clear';
+      clear.id = 'cm-clear';
+      rows.push(clear);
+    }
+    target.replaceChildren(...rows);
+    return;
   }
   group(cmw('show'), [
     cmPill(short('material', 'materialShort'), f.material, () => { f.material = !f.material; cmChanged(); }, cmw('material')),

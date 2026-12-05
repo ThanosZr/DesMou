@@ -52,3 +52,195 @@ html[data-shell=new] aside{background:var(--k-eaf4fc);border-right-color:var(--k
   html[data-shell=new] aside>.menu-more-wrap #menu-more{font-size:.72rem;padding:3px 6px}
   html[data-shell=new] aside>.menu-more-wrap #menu-more-pop{top:auto;bottom:4px;left:calc(100% + 6px);right:auto}
 }
+
+/* ---------------------------------------------------------------- D3b (USER D318): an explanation on every symbol.
+   One tooltip per window (#k-tip, role=tooltip, aria-describedby while shown), after a short delay, on hover and on
+   keyboard focus; Escape hides it; the browser's own title waits meanwhile (web/shell.js). */
+#k-tip{position:fixed;z-index:1000;max-width:280px;padding:7px 10px;border-radius:8px;background:var(--k-0e2233);color:var(--k-ffffff);font-size:.8rem;line-height:1.35;box-shadow:0 8px 22px var(--k-0e223359);pointer-events:none;transition:opacity .12s}
+#k-tip[hidden]{display:none}
+#k-tip b{display:block;font-weight:700;margin-bottom:1px}
+#k-tip span{color:var(--k-cfe3f5)}
+@media (prefers-reduced-motion:reduce){#k-tip{transition:none}}
+
+/* ---------------------------------------------------------------- D3c: the sidebar «Μαθήματα» as drawn */
+.k-me,.k-tools{display:none}
+html[data-shell=new] .cm-title{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 2px 4px}
+html[data-shell=new] .cm-title h2{font-size:1rem;font-weight:700;color:var(--k-17344d);margin:0}
+html[data-shell=new] #cm-head .cm-toggle{display:none}
+html[data-shell=new] #cm-large{width:30px;height:30px;min-height:0;padding:0;justify-content:center;font-size:0;border:0;border-radius:7px;background:transparent;box-shadow:none}
+html[data-shell=new] #cm-large::before{content:"▦";font-size:16px;color:var(--k-4c677c)}
+html[data-shell=new] #cm-large:hover{background:var(--k-e0edf8)}
+html[data-shell=new] label[for=query]{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+html[data-shell=new] #query{width:100%;margin:2px 0 8px;padding:7px 10px;border-radius:8px;border:1px solid var(--k-d2e0ec);background:var(--k-ffffff);color:var(--k-17344d);font-size:.85rem}
+html[data-shell=new] #query::placeholder{color:var(--k-6f889c)}
+html[data-shell=new] #cm-filters{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 6px}
+html[data-shell=new] #cm-filters>.cm-pill{padding:3px 10px;font-size:.78rem;border:1px solid var(--k-d2e0ec);background:var(--k-ffffff);color:var(--k-4c677c);box-shadow:none}
+html[data-shell=new] #cm-filters>.cm-pill[aria-pressed=true]{background:var(--k-fff4e2);border-color:var(--k-d97706);color:var(--k-a85b05);font-weight:650}
+html[data-shell=new] #cm-filters>.cm-more-toggle{border-style:dashed}
+html[data-shell=new] .cm-more{flex-basis:100%;display:flex;flex-direction:column;gap:4px;padding:6px 8px;border:1px solid var(--k-d2e0ec);border-radius:9px;background:var(--k-ffffff)}
+html[data-shell=new] .cm-more[hidden]{display:none}
+html[data-shell=new] #counts,html[data-shell=new] #courses>.cm-note{font-size:.72rem;color:var(--k-6f889c);margin:2px 4px}
+html[data-shell=new] .k-cat{display:flex;align-items:center;gap:6px;width:100%;min-height:0;margin:10px 0 3px;padding:3px 6px;border:0;border-radius:6px;background:transparent;box-shadow:none;color:var(--k-4c677c);font-size:.8rem;font-weight:650;text-align:left}
+html[data-shell=new] .k-cat:hover{background:var(--k-e0edf8);color:var(--k-17344d)}
+html[data-shell=new] .k-cat:focus-visible{outline:2px solid var(--k-1f86c7);outline-offset:1px}
+html[data-shell=new] .k-chev{width:12px;font-size:.7rem;opacity:.8}
+html[data-shell=new] .k-count{margin-left:auto;font-weight:500;color:var(--k-6f889c)}
+html[data-shell=new] .k-cat-list[hidden]{display:none}
+html[data-shell=new] #courses .course-row{border-radius:7px}
+html[data-shell=new] #courses .course-row:hover{background:var(--k-e0edf8)}
+html[data-shell=new] #courses .cm-course{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:20px;justify-content:flex-start;gap:8px;min-height:0;padding:5px 8px;border:0;border-radius:7px;background:transparent;box-shadow:none;color:var(--k-4c677c);font-weight:500;font-size:.85rem;text-align:left}
+html[data-shell=new] #courses .cm-course:hover{color:var(--k-17344d)}
+html[data-shell=new] #courses .cm-badge{float:left;margin-right:8px;min-width:22px;height:20px;display:grid;place-items:center;border-radius:5px;font-size:.72rem;font-weight:750;line-height:1}
+html[data-shell=new] #courses .course-row.k-current .cm-course,html[data-shell=new] #courses .cm-course[aria-current=page]{background:var(--k-cfe3f5);color:var(--k-17344d);font-weight:600}
+/* The person's panel at the sidebar's foot (D290 (1)): pseudonym, connection and infrastructure, ◐, ⚙. */
+@media (min-width:901px){html[data-shell=new] .layout>aside{display:flex;flex-direction:column;overflow-x:hidden}html[data-shell=new] .layout>aside>*{min-width:0;max-width:100%}html[data-shell=new] #courses{flex:1 0 auto;width:100%;grid-template-columns:minmax(0,1fr)}}
+html[data-shell=new] .k-me{display:flex;align-items:center;gap:8px;position:sticky;bottom:-12px;z-index:2;margin:10px -12px -12px;padding:8px 12px;background:var(--k-dfecf8);border-top:1px solid var(--k-d2e0ec)}
+html[data-shell=new] .k-av{width:32px;height:32px;flex:none;border-radius:50%;display:grid;place-items:center;font-weight:700;color:var(--k-ffffff);background:linear-gradient(135deg,var(--k-2888c7),var(--k-17344d))}
+html[data-shell=new] .k-who{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:2px 4px;border:0;border-radius:6px;background:transparent;box-shadow:none;text-align:left;line-height:1.2}
+html[data-shell=new] .k-who b{font-size:.85rem;color:var(--k-17344d);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+html[data-shell=new] .k-who span{font-size:.7rem;color:var(--k-6f889c);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+html[data-shell=new] .k-me[data-infra=found] .k-who span{color:var(--k-15803d)}
+html[data-shell=new] .k-icon{width:30px;height:30px;min-height:0;min-width:0;padding:0;display:grid;place-items:center;border:0;border-radius:7px;background:transparent;box-shadow:none;font-size:15px;color:var(--k-4c677c)}
+html[data-shell=new] .k-icon:hover,html[data-shell=new] .k-who:hover{background:var(--k-e0edf8);color:var(--k-17344d)}
+
+/* ---------------------------------------------------------------- D3e: the header's search field and icons; tabs with dots */
+html[data-shell=new] .k-tools{display:flex;align-items:center;gap:4px;flex:none}
+html[data-shell=new] #discovery-launch{display:none}
+html[data-shell=new] .k-ask{display:flex;align-items:center;gap:8px;width:240px;white-space:nowrap;min-height:0;padding:6px 10px;border-radius:8px;background:var(--k-ffffff);border:1px solid var(--k-c2dcee);box-shadow:none;color:var(--k-6f889c);font-size:.8rem;font-weight:500;text-align:left}
+html[data-shell=new] .k-ask kbd{margin-left:auto;font:.68rem inherit;border:1px solid var(--k-d2e0ec);border-bottom-width:2px;border-radius:4px;padding:0 4px;color:var(--k-4c677c)}
+html[data-shell=new] .k-ask:hover{border-color:var(--k-1f86c7);color:var(--k-17344d)}
+@media (max-width:1200px){html[data-shell=new] .k-ask{width:auto}html[data-shell=new] .k-ask>span:nth-child(2){display:none}}
+html[data-shell=new] header .strip-tab::before{content:"";display:inline-block;width:8px;height:8px;margin-right:7px;border-radius:3px;background:var(--k-94a3b8);vertical-align:.05em}
+html[data-shell=new] header .strip-home.strip-tab::before{display:none}
+html[data-shell=new] header .strip-item.tg-blue .strip-tab::before{background:var(--k-2f6f9f)}
+html[data-shell=new] header .strip-item.tg-red .strip-tab::before{background:var(--k-dc2626)}
+html[data-shell=new] header .strip-item.tg-yellow .strip-tab::before{background:var(--k-ca8a04)}
+html[data-shell=new] header .strip-item.tg-green .strip-tab::before{background:var(--k-2e8b6a)}
+html[data-shell=new] header .strip-item.tg-pink .strip-tab::before{background:var(--k-db2777)}
+html[data-shell=new] header .strip-item.tg-purple .strip-tab::before{background:var(--k-7c3aed)}
+html[data-shell=new] header .strip-item.tg-cyan .strip-tab::before{background:var(--k-0891b2)}
+html[data-shell=new] header .strip-item.tg-orange .strip-tab::before{background:var(--k-ea580c)}
+
+/* ---------------------------------------------------------------- D3d: the course page as drawn */
+.k-course{color:var(--k-17344d)}
+.k-course-h{display:flex;align-items:flex-start;gap:14px;flex-wrap:wrap;margin:2px 0 10px}
+.k-course-h h2{font-size:1.4rem;margin:0;letter-spacing:-.015em;line-height:1.2}
+.k-sub{color:var(--k-4c677c);font-size:.85rem;margin:4px 0 0}
+.k-acts{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.k-btn{display:inline-flex;align-items:center;gap:6px;min-height:0;padding:6px 11px;border:1px solid var(--k-d2e0ec);border-radius:9px;background:var(--k-ffffff);box-shadow:none;color:var(--k-17344d);font-size:.82rem;font-weight:600}
+.k-btn::before{display:none!important}
+.k-btn:hover:not(:disabled){background:var(--k-e0edf8)}
+.k-btn.k-primary{background:var(--k-db2777);border-color:var(--k-db2777);color:var(--k-ffffff)}
+.k-btn.k-primary:hover{background:var(--k-be185d)}
+.k-btn.k-star{min-width:2.4em;justify-content:center;font-size:1rem}
+.k-btn.k-star[aria-pressed=true]{color:var(--k-c2700a);border-color:var(--k-e9b25d)}
+.k-subtabs{display:flex;gap:18px;flex-wrap:wrap;border-bottom:1px solid var(--k-d2e0ec);margin:4px 0 14px}
+.k-subtabs>[role=tab]{min-height:0;padding:8px 0;border:0;border-radius:0;background:transparent;box-shadow:none;color:var(--k-4c677c);font-size:.86rem;font-weight:500}
+.k-subtabs>[role=tab]::before{display:none!important}
+.k-subtabs>[role=tab][aria-selected=true]{color:var(--k-17344d);font-weight:650;box-shadow:inset 0 -2px 0 var(--k-db2777)}
+.k-subtabs>[role=tab]:focus-visible{outline:2px solid var(--k-1f86c7);outline-offset:2px}
+.k-tabpanel:focus-visible{outline:2px solid var(--k-1f86c7);outline-offset:4px;border-radius:4px}
+.k-tabpanel h3{font-size:.95rem;margin:16px 0 8px}
+table.k-grid{border-collapse:separate;border-spacing:0;width:100%;font-size:.82rem}
+.k-grid th{font-weight:600;color:var(--k-4c677c);text-align:left;padding:6px 8px;border-bottom:1px solid var(--k-d2e0ec)}
+.k-grid tbody th{font-weight:700;color:var(--k-17344d);width:64px}
+.k-grid td{padding:7px 8px;border-bottom:1px solid var(--k-d2e0ec);vertical-align:middle}
+.k-grid td.k-none{color:var(--k-6f889c)}
+.k-cell{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.k-pdf{display:inline-flex;align-items:center;gap:5px;min-height:0;padding:2px 8px;border:0;border-radius:6px;background:var(--k-e0eefa);box-shadow:none;color:var(--k-1f75b0);font-weight:600;font-size:.78rem}
+.k-pdf:hover{background:var(--k-cfe3f5)}
+.k-sol{display:inline-flex;align-items:center;gap:5px;min-height:0;font-size:.75rem;font-weight:650;border-radius:999px;padding:1px 9px;white-space:nowrap;box-shadow:none}
+.k-sol.k-own{border:1.5px dashed var(--k-d97706);color:var(--k-a85b05);background:transparent}
+.k-note{color:var(--k-6f889c);font-size:.78rem;margin-top:12px;max-width:80ch}
+table.k-dates{border-collapse:collapse;font-size:.8rem;width:100%}
+.k-dates th,.k-dates td{text-align:left;padding:4px 6px;border-bottom:1px solid var(--k-d2e0ec)}
+
+/* ---------------------------------------------------------------- G3: «Στατιστικά» (track G) */
+.k-stats{max-width:760px}
+.k-stats-state{color:var(--k-4c677c);font-size:.82rem}
+.k-noinfra{border:1px dashed var(--k-a9c4da);border-radius:12px;padding:14px 16px;background:var(--k-f3f8fd);max-width:560px}
+.k-noinfra b{display:block;font-size:1rem;margin-bottom:4px;color:var(--k-17344d)}
+.k-noinfra p{margin:4px 0 10px;color:var(--k-4c677c);font-size:.85rem}
+.k-chips{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 10px}
+.k-chip{min-height:0;padding:3px 10px;border:1px solid var(--k-d2e0ec);border-radius:999px;background:var(--k-ffffff);box-shadow:none;color:var(--k-4c677c);font-size:.78rem}
+.k-chip[aria-pressed=true]{background:var(--k-e0eefa);border-color:var(--k-1f75b0);color:var(--k-1f75b0);font-weight:650}
+.k-hist h4,.k-trend h4{font-size:.9rem;margin:10px 0 6px}
+.k-figs{display:flex;flex-wrap:wrap;gap:4px 16px;margin:0 0 6px;font-size:.82rem}
+.k-figs dt{color:var(--k-4c677c)}
+.k-figs dd{margin:0 0 0 -12px;font-weight:700;color:var(--k-17344d)}
+.k-hist-svg,.k-trend-svg{width:100%;max-width:560px;height:auto;display:block}
+.k-axis{stroke:var(--k-a9c4da);stroke-width:1}
+.k-tick{font-size:10px;fill:var(--k-4c677c)}
+.k-bar-pass{fill:var(--k-1f75b0)}
+.k-bar-fail{fill:var(--k-d97706)}
+.k-bar:hover{opacity:.8}
+.k-passline{stroke:var(--k-db2777);stroke-width:1.5;stroke-dasharray:4 3}
+table.k-stats-table{border-collapse:collapse;font-size:.8rem;margin:12px 0;width:100%}
+.k-stats-table caption{text-align:left;color:var(--k-4c677c);font-size:.78rem;padding-bottom:4px}
+.k-stats-table th,.k-stats-table td{text-align:left;padding:4px 6px;border-bottom:1px solid var(--k-d2e0ec)}
+.k-stats-table td{font-variant-numeric:tabular-nums}
+.k-exam{min-height:0;padding:1px 6px;border:0;border-radius:5px;background:transparent;box-shadow:none;color:var(--k-1f75b0);font-weight:600;font-size:.8rem;text-align:left}
+.k-exam[aria-pressed=true]{background:var(--k-e0eefa)}
+.k-few{color:var(--k-6f889c);font-style:italic}
+.k-line-mean{fill:none;stroke:var(--k-1f75b0);stroke-width:2}
+.k-line-pass{fill:none;stroke:var(--k-2e8b6a);stroke-width:2;stroke-dasharray:5 3}
+.k-dot-mean{fill:var(--k-1f75b0)}
+.k-dot-pass{fill:var(--k-2e8b6a)}
+.k-legend{font-size:.78rem;color:var(--k-4c677c)}
+.k-lg-mean{color:var(--k-1f75b0)}
+.k-lg-pass{color:var(--k-2e8b6a)}
+.k-stats-tools{margin-top:10px}
+details.k-stats-classic{margin-top:14px}
+details.k-stats-classic>summary{cursor:pointer;font-weight:650}
+
+/* ---------------------------------------------------------------- «Νέα» closer to Discord, as the mockup (USER 19:50):
+   the rail's tiles like servers (a white face on its edge, the symbol itself, the active one in the logo's pink with
+   the mark at the left, the corners rounding on hover), the home tile DesMou's own mark; the sidebar without the
+   loading line and with «Ανοιχτά» as a category. */
+@media (min-width:901px){
+  html[data-shell=new] aside>nav{gap:10px;background:var(--k-d3e6f5)}
+  html[data-shell=new] aside>nav>button{width:46px;height:46px;border:0;border-radius:15px;background:var(--k-ffffff);box-shadow:0 4px 0 var(--k-b5cee3);transition:transform .12s,border-radius .12s,box-shadow .12s}
+  html[data-shell=new] aside>nav>button::before{width:auto;height:auto;background:transparent;font-size:21px;border-radius:0}
+  html[data-shell=new] aside>nav>button:hover:not(:disabled){transform:translateY(-1px);border-radius:12px;background:var(--k-ffffff);box-shadow:0 5px 0 var(--k-b5cee3)}
+  html[data-shell=new] aside>nav>button:active:not(:disabled){transform:translateY(2px);box-shadow:0 2px 0 var(--k-b5cee3)}
+  html[data-shell=new] aside>nav>button[aria-pressed=true]{border-radius:13px;background:linear-gradient(180deg,var(--k-fbcfe8),var(--k-f472b6) 55%,var(--k-db2777));box-shadow:0 4px 0 var(--k-831843)}
+  html[data-shell=new] aside>nav>button[aria-pressed=true]::after{left:-11px;top:9px;bottom:auto;height:28px;width:5px}
+  html[data-shell=new] aside>nav>#home{background:transparent;box-shadow:none;width:52px;height:52px;margin-bottom:4px}
+  html[data-shell=new] aside>nav>#home[aria-pressed=true]{background:transparent;box-shadow:none}
+  html[data-shell=new] aside>nav>#home::before{display:none}
+  html[data-shell=new] aside>nav>#home .k-home-mark{width:50px;height:50px;display:block;filter:drop-shadow(0 2px 3px var(--k-174a854d))}
+  html[data-shell=new] aside>nav>#home:hover:not(:disabled){transform:translateY(-1px) scale(1.03);background:transparent;box-shadow:none}
+}
+.k-home-mark{display:none}
+html[data-shell=new] #state{margin:0 2px 4px;font-size:.72rem;color:var(--k-6f889c);min-height:0}
+html[data-shell=new] #state:empty{display:none}
+html[data-shell=new] .open-views{border:0;background:transparent;padding:0;margin:8px 0 8px}
+html[data-shell=new] .open-views>h2,html[data-shell=new] .open-views>h3{font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;color:var(--k-6f889c);margin:6px 4px}
+.k-btn.k-channel{color:var(--k-1f75b0)}
+
+/* USER 19:55: the header's tools in one «⋮» menu in «Νέα» (web/shell.js moves the same elements into it). */
+.k-more-pop{display:none}
+html[data-shell=new] .k-tools{position:relative}
+html[data-shell=new] .k-more{font-size:20px;font-weight:700;line-height:1}
+html[data-shell=new] .k-more[aria-expanded=true]{background:var(--k-cfe3f5)}
+html[data-shell=new] .k-more-pop{display:flex;flex-direction:column;align-items:stretch;gap:8px;position:absolute;right:0;top:calc(100% + 8px);z-index:60;min-width:250px;padding:10px;border:1px solid var(--k-c2dcee);border-radius:12px;background:var(--k-ffffff);box-shadow:0 14px 34px var(--k-17344d33)}
+html[data-shell=new] .k-more-pop[hidden]{display:none}
+html[data-shell=new] .k-more-pop .toolbar{display:flex;flex-direction:column;align-items:stretch;gap:6px;font-size:.82rem}
+html[data-shell=new] .k-more-pop .toolbar>label[for=split]{position:static;width:auto;height:auto;clip:auto;overflow:visible;color:var(--k-4c677c)}
+html[data-shell=new] .k-more-pop .toolbar>*{justify-content:flex-start}
+html[data-shell=new] .k-more-pop #lang,html[data-shell=new] .k-more-pop #exit{width:100%;justify-content:flex-start}
+
+/* D325 (USER 20:01): a course's connections in a pop-up card beside the sidebar. */
+.k-card{position:fixed;z-index:900;width:300px;padding:12px 14px;border:1px solid var(--k-c2dcee);border-radius:14px;background:var(--k-ffffff);color:var(--k-17344d);box-shadow:0 16px 40px var(--k-17344d38);animation:k-card-in .14s ease-out}
+.k-card[hidden]{display:none}
+.k-card>b{display:block;font-size:1rem;line-height:1.25}
+.k-card-line{margin:3px 0 8px;color:var(--k-4c677c);font-size:.78rem}
+.k-card-facts{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.k-card-facts span{padding:2px 8px;border-radius:999px;background:var(--k-e0eefa);color:var(--k-1f75b0);font-size:.74rem;font-weight:600}
+.k-card-links{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.k-card-go{min-height:0;padding:6px 8px;border:1px solid var(--k-d2e0ec);border-radius:9px;background:var(--k-f3f8fd);box-shadow:none;color:var(--k-17344d);font-size:.78rem;font-weight:600;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.k-card-go::before{display:none!important}
+.k-card-go:hover,.k-card-go:focus-visible{background:var(--k-e0edf8);border-color:var(--k-1f86c7)}
+.k-card-hint{margin:8px 0 0;color:var(--k-6f889c);font-size:.7rem}
+@keyframes k-card-in{from{opacity:0;transform:translateX(-6px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.k-card{animation:none}}

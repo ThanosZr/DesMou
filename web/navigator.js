@@ -235,7 +235,7 @@ function navigatorRegister(intent){NAV_INTENTS.push(intent);}
 function navigatorGuide(guide){NAV_GUIDES.push(guide);}
 const navText=x=>typeof x==='string'?x:x[typeof lang==='string'&&lang==='el'?'el':'en'];
 const navAction=(label,run,change=false,extra={})=>({label,run,change,...extra});
-function navCourseItem(c,more=[]){return {label:c.title,detail:(c.semesters||[]).length?(lang==='el'?'Εξάμηνο ':'Semester ')+c.semesters.join(' / '):'',actions:[navAction(nw('course_open'),()=>workspaceOpen('course',c.id)),...more]};}
+function navCourseItem(c,more=[]){return {label:c.title,detail:(c.semesters||[]).length?(lang==='el'?'Εξάμηνο ':'Semester ')+c.semesters.join(' / '):'',actions:[navAction(nw('course_open'),()=>workspaceOpen('course',c.id)),...(typeof shellOpenCourse==='function'?[navAction('📊 '+nw('stats_short'),()=>shellOpenCourse(c.id,'stats')),navAction('💬 Chat',()=>chatOpen(c.id))]:[]),...more]};} // D324: the course's statistics and chat (web/shell.js)
 // Several equally good courses: ask instead of guessing (R53 ambiguity rule).
 function navWhich(cands,make){return {text:nw('which'),items:cands.map(c=>({label:c.title,detail:(c.semesters||[]).length?(lang==='el'?'Εξάμηνο ':'Semester ')+c.semesters.join(' / '):'',actions:make(c)}))};}
 function navCurrentCourse(){

@@ -34,6 +34,8 @@ implementation:
   order of the left menu's buttons, as the person drags them; and (D2) the theme: the system's
   light or dark (the default), or light or dark chosen, in every DesMou window; and (D3) the shell:
   DesMou's own layout («Κλασική», the default) or the new DesMou shell («Νέα») over the same views.
+- ``infra`` (track G, USER D322): the address of DesMou's infrastructure on the School's machine, empty
+  by default («Δεν βρέθηκε υποδομή»); https, or http to this computer only (a local test infrastructure).
 """
 import copy
 import re
@@ -81,13 +83,14 @@ DEFAULTS = {
     # whether only the chosen ones are shown (False: all, the selection kept for later).
     'workspace': {'grouping': 'course', 'collapse_others': True, 'font': 'system', 'menu': [], 'menu_hidden': [], 'menu_only': False,
                   'theme': 'system', 'shell': 'classic'},  # font, menu: USER D250; theme: D2; shell: D3, «Νέα» the default only after the owner's approval
+    'infra': {'url': ''},  # track G (USER D322): DesMou's infrastructure; '' = none (or DESMOU_INFRA_URL)
 }
 # Keys added to v1 after a value could have been saved (iteration 10 -> 11): filled with
 # their defaults when read, so a saved iteration 10 value stays valid instead of unsupported.
 ADDED = {'forum': ('window', 'keep_signin'), 'course_list': ('view',), 'workspace': ('menu_hidden', 'menu_only', 'theme', 'shell')}  # view: slice 4; workspace: U2 (D272), D2, D3
 # Sections added to v1 after a value could have been saved (USER D249): filled with their
 # defaults when read. Their absence also marks a value saved before D249 (see upgrade).
-ADDED_SECTIONS = ('workspace',)
+ADDED_SECTIONS = ('workspace', 'infra')  # infra: track G (D322)
 
 
 def require(condition):
@@ -126,7 +129,7 @@ def upgrade(value):
 
 def validate(value):
     """Return `value` if it is a complete, valid v1 settings object, else raise ValueError."""
-    fields(value, 'schema_version course_list planner experimental contribution forum workspace')
+    fields(value, 'schema_version course_list planner experimental contribution forum workspace infra')
     require(type(value['schema_version']) is int and value['schema_version'] == SCHEMA_VERSION)
     c = value['course_list']
     fields(c, 'group year_basis filter favorites view')
@@ -168,7 +171,16 @@ def validate(value):
     require(type(w['menu_only']) is bool)
     require(type(w['theme']) is str and w['theme'] in THEMES)
     require(type(w['shell']) is str and w['shell'] in SHELLS)
+    fields(value['infra'], 'url')
+    url = value['infra']['url']
+    require(type(url) is str and (url == '' or infra_address(url)))
     return value
+
+
+def infra_address(url):
+    """Track G (D322): an infrastructure's address as desmou.core.infra accepts it."""
+    from desmou.core.infra import valid_base
+    return valid_base(url)
 
 
 def forum_host(url):

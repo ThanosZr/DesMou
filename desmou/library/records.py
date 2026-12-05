@@ -23,7 +23,7 @@ FIELDS = {
     'layout': 'schema_version name views active_view',
     'preferences': 'schema_version language theme reduced_motion ambient_motion recommendations_enabled use_ratings',
     'reminder': 'observation_id enabled offsets_minutes',
-    'settings': 'schema_version course_list planner experimental contribution forum workspace',  # desmou.core.settings (workspace: USER D249)
+    'settings': 'schema_version course_list planner experimental contribution forum workspace infra',  # desmou.core.settings (workspace: USER D249; infra: track G, D322)
     # R56 (iteration 11): a file of the Inbox copied into the private store for a course.
     'attachment': 'course_id sha256 name size media year period problem source forum',
     # T007 slice 1 (USER D099): a private study document (Markdown or LaTeX); its files are

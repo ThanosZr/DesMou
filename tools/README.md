@@ -16,3 +16,6 @@ Reserved for privacy checks, codemap and benchmarks. Student-facing tools belong
 
 `chat_e2e.py` (D189, developer-only, in the desktop browser CI): `python -m tools.chat_e2e` — the chat in Chromium on the synthetic snapshot, two sessions with a server restart; local only, no request outside DesMou. `chat_benchmark.py` (OPT-047, developer-only, never in CI): `python -m tools.chat_benchmark [--sizes 1000,10000,50000]` — first fold, state, page and append times of synthetic chat logs.
 `strip_e2e.py` (D191, developer-only, in the desktop browser CI): `python -m tools.strip_e2e` — the tab strip at the top and its tab groups in Chromium, then a restart on the same folder.
+
+`shell_e2e.py` (D3, D326, D327; in the desktop browser CI): `python -m tools.shell_e2e` — «Νέα»: the rail, the explanations, the sidebar, the connection card, the header's «⋮», the course page and its tabs, the Navigator to the statistics and the chat, and «Στατιστικά» without and with a local synthetic infrastructure (`tools/infra_fixture.py`), in both themes.
+`infra_fixture.py` (track G): `python -m tools.infra_fixture DIR` writes invented aggregate counts for a few courses (source: contribution, CC0), for the browser checks and screenshots only.

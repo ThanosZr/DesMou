@@ -848,7 +848,7 @@ function dockToolbar() {
 // up to the next heading (or section box) of the same or a higher level. Remembered per view
 // kind and heading text for this session; re-applied when a view redraws itself.
 const foldState = new Map();
-const FOLD_SKIP = ".cm-big-head,.dock-head,.planner-head,.docs-head,.docs-ed-head,.navigator-a,.md-preview,.fv-text,dialog,.dock-menu,.dt-panel,.chat-root"; // .chat-root: USER D186
+const FOLD_SKIP = ".cm-big-head,.dock-head,.planner-head,.docs-head,.docs-ed-head,.navigator-a,.md-preview,.fv-text,dialog,.dock-menu,.dt-panel,.chat-root,.k-course-h,.k-stats"; // .chat-root: USER D186; .k-course-h, .k-stats: D3d, G3 (web/shell.js)
 function foldKey(h) {
   const panel = h.closest(".panel");
   const t = panel?.dataset.panelView ? dockTabs().find((v) => v.id === panel.dataset.panelView) : null;
