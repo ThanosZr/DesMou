@@ -31,6 +31,14 @@ def main():
         try:
             errors, foreign = [], []
 
+            # D306: WebKit and Chromium report «ResizeObserver loop completed with undelivered notifications»
+            # as an error event when a ResizeObserver's callback changes the layout; the notifications come in
+            # the next frame. It is the browser's notice, not a script error: it alone is left out, said here.
+            def record(error):
+                text = str(error)
+                if text.strip() != 'ResizeObserver loop completed with undelivered notifications.':
+                    errors.append(text)
+
             def session_page(server):
                 context = browser.new_context(viewport={'width': 1400, 'height': 900}, service_workers='block')
                 origin = urlsplit(server.origin)
@@ -39,10 +47,10 @@ def main():
                     target = urlsplit(request.url.removeprefix('blob:'))
                     if (target.scheme, target.netloc) != (origin.scheme, origin.netloc):
                         foreign.append(True)
-                context.on('page', lambda p: p.on('pageerror', lambda e: errors.append(str(e))))
+                context.on('page', lambda p: p.on('pageerror', lambda e: record(e)))
                 context.on('request', inspect)
                 page = context.new_page()
-                page.on('pageerror', lambda e: errors.append(str(e)))
+                page.on('pageerror', lambda e: record(e))
                 page.set_default_timeout(40000)
                 page.goto(server.origin + '/#' + server.secret + ':en')
                 expect(page.locator('#state')).to_have_text('Local cache loaded')

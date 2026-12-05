@@ -72,10 +72,14 @@ def u1_stars(page, out):
     expect(star).to_have_attribute('aria-pressed', 'false')
     expect(star).to_have_attribute('aria-label', 'Αγαπημένο: Συνθετικοί Μεταγλωττιστές')
     expect(star).to_have_text('☆')
-    page.mouse.move(1400, 890)  # the pointer away: an empty star is not shown
-    wait_js(page, OPACITY, [STAR % comp, '0'], timeout=3000)
-    page.locator('#courses button[data-cm-course="%s"]' % comp).hover()
-    wait_js(page, OPACITY, [STAR % comp, '1'], timeout=3000)  # shown on hover
+    # An engine that reports no hover (as a touch screen does; headless Firefox in the CI) shows every star
+    # all the time, by design (@media (hover:none)); one with hover shows an empty star on hover only.
+    out['u1_hover'] = page.evaluate("matchMedia('(hover: hover)').matches")
+    page.mouse.move(1400, 890)  # the pointer away
+    if out['u1_hover']:
+        wait_js(page, OPACITY, [STAR % comp, '0'], timeout=3000)  # an empty star is not shown
+        page.locator('#courses button[data-cm-course="%s"]' % comp).hover()
+    wait_js(page, OPACITY, [STAR % comp, '1'], timeout=3000)  # shown on hover, or always without hover
     start = time.perf_counter()
     star.click()
     wait_js(page, '(id) => settingsValue.course_list.favorites.includes(id)', comp)

@@ -124,9 +124,12 @@ def run(browser, server, out):
     page.locator('#left [data-dock-action="float"]').click()
     expect(page.locator('.dock-float')).to_have_count(1)
     page.locator('#view-menu summary').click()
+    # The status line says it, then the layout's own save may replace it at once (seen on WebKit, macOS, D306):
+    # every text it shows is recorded, and the gathering message must be among them.
+    page.evaluate("() => { const s = document.getElementById('dock-status'); window.__statusSeen = [s.textContent]; new MutationObserver(() => window.__statusSeen.push(s.textContent)).observe(s, {childList: true, characterData: true, subtree: true}); }")
     page.locator('#gather-views').click()
     expect(page.locator('.dock-float')).to_have_count(0)
-    expect(page.locator('#dock-status')).to_have_text('Όλα τα παράθυρα γύρισαν στο κύριο παράθυρο')
+    wait_js(page, "() => window.__statusSeen.includes('Όλα τα παράθυρα γύρισαν στο κύριο παράθυρο')", timeout=5000, debug='() => window.__statusSeen')
     page.locator('#view-menu summary').click()
     # The font, from Settings.
     page.locator('#settings-open').click()
