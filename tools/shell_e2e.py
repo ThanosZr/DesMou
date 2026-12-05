@@ -186,6 +186,18 @@ def run_d3(browser, server, out, infra_url, theme):
     wait_js(page, '() => settingsLoaded === true')
     page.evaluate("settingsWorkspaceSave({shell: 'new'})")
     wait_js(page, "() => document.documentElement.dataset.shell === 'new' && !!document.getElementById('k-me')")
+    # USER 20:21: the header's name is the mockup's wordmark; a faint current on its own, a strong one on hover, none with «reduce motion».
+    kw = "header .kw-%s" % ('dark' if theme == 'dark' else 'light')
+    require(page.locator(kw).is_visible() and page.locator('header .kgrad').text_content() == 'DesMou', 'the wordmark in the header, the name still read')
+    spark = "getComputedStyle(document.querySelector('%s .kw-spark')).animationName" % kw
+    require(page.evaluate(spark) == 'kw-idle', 'a faint current on its own: %r' % page.evaluate(spark))
+    page.locator('header .brand').hover()
+    wait_js(page, "() => %s === 'kw-run'" % spark)
+    require(page.evaluate("getComputedStyle(document.querySelector('%s')).animationName" % kw) == 'kw-glow', 'the glow flickers on hover')
+    page.emulate_media(reduced_motion='reduce')
+    wait_js(page, "() => %s === 'none'" % spark)
+    page.emulate_media(reduced_motion='no-preference')
+    page.mouse.move(700, 600)
     # D3b: every rail tile and the symbols «Νέα» adds are explained on hover.
     for sel in ['aside nav > #inbox', 'aside nav > #planner', '#k-search', '#k-me-theme', '#cm-large']:
         t = tip_of(page, sel)
