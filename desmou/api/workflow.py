@@ -41,7 +41,7 @@ MAX_PULLS = 30
 # the configured repository; the page sends only the kind.
 SETUP_PAGES = ('new-org', 'new-repo', 'upload', 'rulesets', 'new-app', 'new-app-personal', 'apps', 'people',
                'collaborators', 'repo')
-HOMEPAGE = 'https://github.com/ThanosZr/M-DesMou'
+HOMEPAGE = 'https://github.com/ThanosZr/DesMou'
 APP_NAME_MAX = 34  # GitHub App names
 
 

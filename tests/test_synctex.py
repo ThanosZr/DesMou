@@ -416,7 +416,7 @@ SOLUTION_MD = textwrap.dedent('''\
 
     ---
 
-    Δες [το DesMou](https://github.com/ThanosZr/M-DesMou) και ![σχήμα](fig.png). Ειδικά: \\\\ _ ~ ^ { } \\R
+    Δες [το DesMou](https://github.com/ThanosZr/DesMou) και ![σχήμα](fig.png). Ειδικά: \\\\ _ ~ ^ { } \\R
     ''')
 
 

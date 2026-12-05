@@ -10,7 +10,7 @@
 | D004 | USER | Ελεύθερη ανάγνωση, προσωπικές λύσεις local, επιλεκτική δημοσίευση προτάσεων, Git sync. |
 | D005 | USER | Συνεργασία με ομάδα mplas, EL/EN, αξιόπιστο GUI/engine και εκτεταμένοι έλεγχοι, μεταβίβαση συντήρησης. |
 | D006 | USER | Διαφάνεια και credits όπως συμφωνηθούν· δεν αποδίδουμε δημιουργία σε άτομο που δεν την έκανε. Δημόσιοι ρόλοι/ταυτότητες μόνο με συναίνεση. |
-| D007 | PROPOSED | Ξεχωριστό code repo `ThanosZr/M-DesMou` και read-only source adapter. Μη τροποποίηση upstream κατά την ανάπτυξη. |
+| D007 | PROPOSED | Ξεχωριστό code repo `ThanosZr/DesMou` και read-only source adapter. Μη τροποποίηση upstream κατά την ανάπτυξη. |
 | D008 | VERIFIED | Upstream tree έχει πραγματικά mixed Latin/Greek `1o_Εξάμηνο`, `4ο_Εξάμηνο`, `KΑΝ` και `ΕΠΑΝ`, .gitkeep. Tree SHA που ανακτήθηκε στην προηγούμενη συζήτηση: 9bea57bf6ed1a4a4772afa76c979449bb9ca0575 (tree, όχι commit). Revalidate T001. |
 | D009 | PROPOSED | Python loopback server + bundled frontend όπως το σχεδιαστικό υπόδειγμα PCL. Spike πριν επιλογή τεχνολογίας. |
 | D010 | PROPOSED | SQLite, versioned schema, immutable cache, separate local drafts, job engine. |
@@ -23,7 +23,7 @@
 | D017 | PROPOSED | Στόχοι απόδοσης/coverage με πραγματικό baseline, όχι αυθαίρετο test count ως μοναδικό metric. |
 | D018 | OPEN | Forum/Discord integration (official APIs/permissions), no central hosting για prototype, optional cloud αργότερα. |
 | D019 | VERIFIED | Markdown Studio v10.0.1 backend/github_pr.py απαιτεί git+gh· OCR πραγματική inference δεν δοκιμάστηκε σύμφωνα με bundled report. Απαιτείται audit και ανεξάρτητο rerun. |
-| D020 | OPEN | `ThanosZr/M-DesMou` connector 404· μπορεί να λείπει ή να μην έχει δοθεί πρόσβαση. Δεν έχει πιστοποιηθεί repo. |
+| D020 | OPEN | `ThanosZr/DesMou` connector 404· μπορεί να λείπει ή να μην έχει δοθεί πρόσβαση. Δεν έχει πιστοποιηθεί repo. |
 
 Νέες αποφάσεις προστίθενται με ημερομηνία, scope, αιτιολόγηση, source/evidence και status. Μην ξαναγράφεις ιστορικές επιλογές· καταχώρισε superseding ID.
 ## DESMOU-S001 · 26/11/2026
@@ -57,7 +57,7 @@
 ## DESMOU-T001 · 26/11/2026
 | ID | Status | Decision |
 |---|---|---|
-| D039 | VERIFIED | Private ThanosZr/M-DesMou and push permission confirmed; D020 superseded. Main baseline ee01a668e633cbac6faa15280d4edec543a5a2e9. |
+| D039 | VERIFIED | Private ThanosZr/DesMou and push permission confirmed; D020 superseded. Main baseline ee01a668e633cbac6faa15280d4edec543a5a2e9. |
 | D040 | VERIFIED | D008 correction: mplas commit 9bea57bf6ed1a4a4772afa76c979449bb9ca0575; tree b54c6cd21ef9eb394a46ce46821d03a51914fc48; 39 course folders, 156 exam-period folders, zero PDFs. |
 | D041 | PROPOSED | Stdlib-only skeleton, provisional Python 3.11/3.12 Linux/Windows CI; retain lowercase existing readme.md to avoid case collision. No licence selection or imported source. |
 

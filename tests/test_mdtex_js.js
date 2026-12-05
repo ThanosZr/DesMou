@@ -45,8 +45,8 @@ eq([v.body, v.notes.verbatim], ['\\begin{verbatim}\n\\end {verbatim}\n\\end{verb
 eq(body('---'), '\\par\\noindent\\rule{\\linewidth}{0.4pt}\\par', 'rule');
 eq(body('| Μέγεθος | Τιμή | x |\n|:--|--:|:-:|\n| Τάση | $V$ | 100 & 5 |\n| Ρεύμα |'),
   '\\begin{center}\n\\begin{tabular}{lrc}\n\\hline\n\\textbf{Μέγεθος} & \\textbf{Τιμή} & \\textbf{x} \\\\\n\\hline\nΤάση & \\(V\\) & 100 \\& 5 \\\\\nΡεύμα &  &  \\\\\n\\hline\n\\end{tabular}\n\\end{center}', 'table with alignments and a short row');
-eq(body('[DesMou](https://github.com/ThanosZr/M-DesMou#a%20b) και [x](javascript:alert(1)) και [m](mailto:a@b.c)'),
-  '\\href{https://github.com/ThanosZr/M-DesMou\\#a\\%20b}{DesMou} και x (javascript:alert(1)) και \\href{mailto:a@b.c}{m}', 'links: http/mailto only, % and # escaped');
+eq(body('[DesMou](https://github.com/ThanosZr/DesMou#a%20b) και [x](javascript:alert(1)) και [m](mailto:a@b.c)'),
+  '\\href{https://github.com/ThanosZr/DesMou\\#a\\%20b}{DesMou} και x (javascript:alert(1)) και \\href{mailto:a@b.c}{m}', 'links: http/mailto only, % and # escaped');
 const img = tex('![Κύκλωμα](fig.png)');
 eq([img.body, img.notes.images], ['[\\emph{εικόνα: Κύκλωμα}]', 1], 'image placeholder');
 eq(body('<!-- σχόλιο -->\n\nκείμενο <b>x</b>'), 'κείμενο <b>x</b>', 'HTML comments left out, raw HTML as text');

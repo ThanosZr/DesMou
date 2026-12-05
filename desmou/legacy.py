@@ -11,8 +11,6 @@ Everything is written under the new names; what can be moved is moved once (`mov
   name on first use (`moved`); when the move is refused (a file in use), read where they are.
 - The credential store's entries (`workflow.auth`): read once, saved under the new name, removed.
 - In a solutions repository: the roles file and its schema, a solution's manifest and its schema.
-- The relay Worker deployed by the owner before D330 (its address carries the earlier name until
-  the owner deploys it under the new one).
 
 `migrate`/`report` (R1, USER D304, D311): until R1 the package folder had the earlier name; four
 things that DesMou installs on the person's request live inside the package folder and are not in
@@ -43,7 +41,6 @@ SOLUTION_SCHEMA = LOW + '-solution-v1'
 KEYCHAIN_SERVICE = TITLE
 SECRET_SERVICE = LOW
 WINDOWS_TARGET = TITLE + '/github'
-RELAY_URL = 'https://%s-chat.%s-ntua.workers.dev' % (LOW, LOW)
 
 PACKAGE = Path(__file__).resolve().parent
 ITEMS = ('api/pdf-runtime', 'api/pdfium.wasm', 'api/pdfium-notices', 'model-runtime')

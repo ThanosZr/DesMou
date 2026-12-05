@@ -283,7 +283,7 @@ class Workflow(unittest.TestCase):
         self.assertEqual(app.path, '/organizations/desmou-sandbox/settings/apps/new')
         q = parse_qs(app.query)
         self.assertEqual({k: v[0] for k, v in q.items()}, {
-            'name': 'DesMou Sandbox (desmou-sandbox)', 'url': 'https://github.com/ThanosZr/M-DesMou', 'public': 'false',
+            'name': 'DesMou Sandbox (desmou-sandbox)', 'url': 'https://github.com/ThanosZr/DesMou', 'public': 'false',
             'webhook_active': 'false', 'contents': 'write', 'pull_requests': 'write'})
         self.assertNotIn('secret', app.query)
         personal = urlsplit(setup_page(web, 'new-app-personal', repo))

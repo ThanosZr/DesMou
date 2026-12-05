@@ -16,7 +16,7 @@
 Κάθε σύστημα φτιάχνει μόνο για τον εαυτό του (το PyInstaller δεν κάνει cross-build): σε Windows για Windows, σε Mac για την αρχιτεκτονική του Mac, σε Linux για Linux.
 
 1. Python 3.11, 3.12 ή 3.13 (Windows/macOS: από python.org· Linux: η Python της διανομής με το `venv`, π.χ. `sudo apt install python3-venv`).
-2. Πάρε τον κώδικα: `git clone https://github.com/ThanosZr/M-DesMou.git` και `cd desmou` (ή κατέβασε το ZIP του branch από το GitHub και άνοιξέ το).
+2. Πάρε τον κώδικα: `git clone https://github.com/ThanosZr/DesMou.git` και `cd DesMou` (ή κατέβασε το ZIP του branch από το GitHub και άνοιξέ το).
 3. Ένα ξεχωριστό περιβάλλον για το εργαλείο build:
    - Windows: `py -3.12 -m venv .venv` και `.venv\Scripts\activate`
    - macOS/Linux: `python3 -m venv .venv` και `source .venv/bin/activate`
@@ -54,7 +54,7 @@ On every push to `lab-desmou-*` the "DesMou package build" workflow builds once 
 Each system builds for itself only (PyInstaller does not cross-build): Windows for Windows, a Mac for that Mac's architecture, Linux for Linux.
 
 1. Python 3.11, 3.12 or 3.13 (Windows/macOS: from python.org; Linux: the distribution's Python with `venv`, e.g. `sudo apt install python3-venv`).
-2. Get the source: `git clone https://github.com/ThanosZr/M-DesMou.git` and `cd desmou` (or download the branch's ZIP from GitHub and unpack it).
+2. Get the source: `git clone https://github.com/ThanosZr/DesMou.git` and `cd DesMou` (or download the branch's ZIP from GitHub and unpack it).
 3. A separate environment for the build tool:
    - Windows: `py -3.12 -m venv .venv` and `.venv\Scripts\activate`
    - macOS/Linux: `python3 -m venv .venv` and `source .venv/bin/activate`

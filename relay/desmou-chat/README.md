@@ -13,7 +13,7 @@ A Cloudflare Worker with one Durable Object (SQLite storage) that keeps the DesM
 
 Για ξανά deploy (π.χ. μετά από αλλαγή στο `BLOCKED_AUTHORS`), αρκεί το βήμα 5.
 
-Μετά τη μετονομασία (D330, D331): ο Worker λέγεται πλέον `desmou-chat`. Ένα deploy (βήμα 5) δημιουργεί τον νέο Worker δίπλα στον παλιό· στείλε τη διεύθυνση που θα γράψει και μπαίνει στο `DEFAULT_URL`. Αν θέλεις και το subdomain του λογαριασμού με το νέο όνομα, άλλαξέ το πρώτα στο Cloudflare (Workers & Pages → το subdomain σου → Change)· μέχρι να μπει η νέα διεύθυνση, η σύνδεση μέσω internet των εγκατεστημένων αντιγράφων δεν θα βρίσκει τον παλιό Worker. Τον παλιό Worker μπορείς να τον σβήσεις όταν μπει η νέα διεύθυνση. Για να ακυρώσεις την πρόσβαση, σβήσε το token στο Cloudflare (API Tokens → Delete) ή το secret στο GitHub.
+Μετά τη μετονομασία (D330, D331, D333): ο Worker λέγεται `desmou-chat`, το subdomain του λογαριασμού είναι `desmou-ntua` και η διεύθυνση `https://desmou-chat.desmou-ntua.workers.dev` είναι ήδη στο `DEFAULT_URL` (D334). Αν αλλάξεις ξανά το subdomain ή το όνομα του Worker, η διεύθυνση αλλάζει· τότε ξανά βήμα 5 και η νέα διεύθυνση μπαίνει στο `DEFAULT_URL`, αλλιώς η σύνδεση μέσω internet των αντιγράφων δεν θα βρίσκει τον Worker. Τον παλιό Worker μπορείς να τον σβήσεις όταν η νέα διεύθυνση μπει σε release. Για να ακυρώσεις την πρόσβαση, σβήσε το token στο Cloudflare (API Tokens → Delete) ή το secret στο GitHub.
 
 ## Ελληνικά: deploy από τερματικό
 1. Λογαριασμός Cloudflare: https://dash.cloudflare.com/sign-up (το δωρεάν πλάνο αρκεί). Στο Workers & Pages διάλεξε ένα subdomain `<όνομα>.workers.dev`, αν σου ζητηθεί.

@@ -1,7 +1,7 @@
 # DesMou · T001 baseline evidence · 26/11/2026
 
 ## Git scope
-Private `ThanosZr/M-DesMou`, read/push/admin permissions confirmed via GitHub. Initial main commit `ee01a668e633cbac6faa15280d4edec543a5a2e9`, tree `46ae1f147cf70d4df1471f0e9df46b654d11fe9c`, only empty `readme.md`. Target `lab-desmou-0.1.0-baseline`; no writes to main/reference repos. Final remote SHA and CI evidence in handoff, not self-referential commit.
+Private `ThanosZr/DesMou`, read/push/admin permissions confirmed via GitHub. Initial main commit `ee01a668e633cbac6faa15280d4edec543a5a2e9`, tree `46ae1f147cf70d4df1471f0e9df46b654d11fe9c`, only empty `readme.md`. Target `lab-desmou-0.1.0-baseline`; no writes to main/reference repos. Final remote SHA and CI evidence in handoff, not self-referential commit.
 
 ## Upstream observation (read-only)
 `ece-ntua-exam-solutions/Problems-Solutions` main commit `9bea57bf6ed1a4a4772afa76c979449bb9ca0575`, tree `b54c6cd21ef9eb394a46ce46821d03a51914fc48` (corrects historical mislabel). Complete recursive tree, not truncated: 438 entries, 280 trees, 158 blobs. 7 semesters, 39 course folders, 78 course-year folders (2025/2026), 156 period folders (78 `KΑΝ`, 78 `ΕΠΑΝ`), 157 zero-byte .gitkeep files (one extra at 6ο_Εξάμηνο root), README, zero PDFs. README describes thema.pdf and lysi.pdf; absent at this revision. Secondary repo same commit/tree. Preserve raw paths and mixed Latin/Greek characters; no inferred approvals or fabricated content. `fixtures/upstream_snapshot.json` records aggregate metadata, not an imported dataset; `fixtures/synthetic_tree.json` is invented test input, not actual exam content. Full parser deferred to T003.

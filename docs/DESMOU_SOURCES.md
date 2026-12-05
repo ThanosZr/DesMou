@@ -8,7 +8,7 @@
 - Δεν χρειάζεται να επανανεβάσεις τα CAD MD ή `Επόμενα-βήματα-αποφάσεις-14(1).md`: χρησιμοποιήθηκαν ως μεθοδολογικό πρότυπο. Όχι PCL private inputs/solver PDFs.
 
 ## Repository ανάπτυξης
-- [DesMou — ThanosZr/M-DesMou](https://github.com/ThanosZr/M-DesMou): προτεινόμενο private repository. Πρόσβαση/ύπαρξη προς επιβεβαίωση στο T001 (προηγούμενο lookup 404). Μόνο εγκεκριμένα branches· όχι main χωρίς ρητή άδεια.
+- [DesMou — ThanosZr/DesMou](https://github.com/ThanosZr/DesMou): προτεινόμενο private repository. Πρόσβαση/ύπαρξη προς επιβεβαίωση στο T001 (προηγούμενο lookup 404). Μόνο εγκεκριμένα branches· όχι main χωρίς ρητή άδεια.
 - Το PCL remote είναι συμπληρωματική πηγή read-only· επαλήθευσε ref/SHA πριν χρησιμοποιήσεις κώδικα. Το ZIP παραμένει το επιθεωρημένο snapshot. Μη συγχέεις τα δύο.
 
 ## Μητρώο πρωτογενών πηγών
