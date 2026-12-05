@@ -100,7 +100,11 @@ def run(browser, server, root):
         expect(answer).to_have_attribute('data-semantic', 'test-fake')
         expect(answer).to_contain_text('Κατά το νόημα')
         require(page.evaluate('() => dockTabs().length') == tabs_before, 'nothing opened by itself')
-        require(model_posts[:2] == ['/api/navigator-model/targets', '/api/navigator-model/rank'], 'targets then rank: %r' % model_posts)
+        # A choice made again (the retry above) asks for the targets again: one request per choice
+        # is right, so repeats of the same request count once; the order must still be targets, then rank.
+        steps = [p for i, p in enumerate(model_posts) if i == 0 or p != model_posts[i - 1]]
+        require(steps[:2] == ['/api/navigator-model/targets', '/api/navigator-model/rank'], 'targets then rank: %r' % model_posts)
+        require(model_posts.count('/api/navigator-model/targets') <= out.get('choice_retries', 0) + 1, 'one targets request per choice: %r' % model_posts)
         out['semantic_feature'] = answer.get_attribute('data-feature')
         require(out['semantic_feature'] in json.loads(page.evaluate('() => JSON.stringify(FEATURES.map(f => f.id))')), 'a feature of the registry: %r' % out['semantic_feature'])
         expect(answer.get_by_role('button').first).to_be_visible()  # opened only by its own button

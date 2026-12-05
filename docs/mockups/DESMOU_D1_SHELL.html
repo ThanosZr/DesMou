@@ -1,0 +1,774 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DesMou ECE NTUA · D1 · το νέο κέλυφος (mockup για έγκριση)</title>
+<!--
+  D1 (D273, D274, D280, D285, D287): a mockup of DesMou with the feel of Discord, and of Instagram
+  for private conversations, in DesMou's own name, colours and icons. For the owner's approval,
+  before any code of D2/D3. Static: nothing here is DesMou's code, nothing calls the network, the
+  people are invented pseudonyms. Open it in any browser; the bar on top chooses the screen,
+  the language and the theme.
+-->
+<style>
+:root{--font:"Segoe UI",system-ui,-apple-system,"Noto Sans","Helvetica Neue",Arial,sans-serif;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.45 var(--font);background:#c9dcec;color:#17344d}
+body.dark{background:#06111a;color:#e4eef7;color-scheme:dark}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid #2888c7;outline-offset:2px}
+
+/* ------------------------------------------------ the mockup's own bar (not DesMou) */
+.mock-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding:9px 18px;background:linear-gradient(180deg,#eaf6fe,#cfe7f8);color:#17344d;border-bottom:1px solid #b9d6ec;position:sticky;top:0;z-index:20}
+body.dark .mock-bar{background:#0e2233;color:#dbe8f3;border-color:#21405b}
+.mock-bar h1{font-size:17px;margin:0 8px 0 0;font-weight:650;letter-spacing:-.01em;display:flex;align-items:center;gap:9px}
+.mock-bar h1 svg{width:34px;height:34px;filter:drop-shadow(0 2px 3px rgba(23,74,133,.3))}
+.mock-bar h1 small{font-weight:400;font-size:13px;color:#4c677c;margin-left:2px}
+body.dark .mock-bar h1 small{color:#9bb3c8}
+.seg{display:inline-flex;border:1px solid #b5d3ea;border-radius:9px;overflow:hidden;background:#fff}
+body.dark .seg{border-color:#2c4a64;background:transparent}
+.seg button{background:transparent;border:0;padding:6px 11px;color:#17344d;font-size:13px}
+body.dark .seg button{color:#c8d9e8}
+.seg button+button{border-left:1px solid #b5d3ea}
+body.dark .seg button+button{border-left-color:#2c4a64}
+.seg button[aria-pressed=true]{background:#1d5ea8;color:#fff}
+.mock-bar label{font-size:12px;color:#4c677c;margin-right:4px}
+body.dark .mock-bar label{color:#9bb3c8}
+.stage{padding:22px 18px 8px;display:flex;justify-content:center}
+.notes{max-width:1180px;margin:8px auto 40px;padding:0 18px}
+.notes h2{font-size:17px;margin:18px 0 8px}
+.notes ol{margin:0;padding-left:1.4em;max-width:78ch}
+.notes li{margin:5px 0}
+.notes p{max-width:78ch}
+.notes .quiet{color:#4f6b80}
+body.dark .notes .quiet{color:#9bb3c8}
+
+/* ------------------------------------------------ themes of the app */
+.app,.desk{--rail:#d3e6f5;--side:#eaf4fc;--main:#fff;--panel:#f3f8fd;--ink:#17344d;--ink2:#4c677c;--ink3:#6f889c;--line:#d2e0ec;--hover:#e0edf8;--sel:#cfe3f5;
+     --tile:#fff;--tile-side:#b5cee3;--acc:#db2777;--acc-soft:#fce7f3;--acc-ink:#9d174d;--blue:#1f75b0;--blue-soft:#e0eefa;--amber:#a85b05;--amber-soft:#fff4e2;--green:#15803d;
+     --bubble-in:#edf3f9;--overlay:rgba(14,34,51,.45);--shadow:0 18px 50px rgba(23,52,77,.22)}
+.app.dark,.desk.dark{--rail:#0a1824;--side:#0f2335;--main:#132b40;--panel:#0f2335;--ink:#e4eef7;--ink2:#a6bccd;--ink3:#8199ae;--line:#21405b;--hover:#1a3954;--sel:#234a6d;
+     --tile:#173550;--tile-side:#050f17;--acc:#f472b6;--acc-soft:#3d1830;--acc-ink:#fbcfe8;--blue:#6cb8ee;--blue-soft:#17385a;--amber:#f2ab4b;--amber-soft:#3a2a12;--green:#4ade80;
+     --bubble-in:#1d3d58;--overlay:rgba(2,8,14,.6);--shadow:0 18px 50px rgba(0,0,0,.55)}
+.app{width:min(1280px,100%);height:780px;display:grid;grid-template-columns:76px 256px minmax(0,1fr) 292px;background:var(--main);color:var(--ink);
+     border-radius:14px;overflow:hidden;box-shadow:var(--shadow);position:relative;font-size:14px}
+.app.two{grid-template-columns:76px 256px minmax(0,1fr)}
+
+/* ------------------------------------------------ rail: tiles in the logo's 3D */
+.rail{background:var(--rail);display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px 0;overflow:auto;scrollbar-width:none}
+.tile{position:relative;width:48px;height:46px;border-radius:15px;border:0;background:var(--tile);box-shadow:0 4px 0 var(--tile-side);display:grid;place-items:center;font-size:21px;
+      transition:transform .12s,border-radius .12s;flex:none}
+.tile:hover{transform:translateY(-1px);border-radius:13px}
+.tile:active{transform:translateY(2px);box-shadow:0 2px 0 var(--tile-side)}
+.tile[aria-current=page]{background:linear-gradient(180deg,#fbcfe8,#f472b6 55%,#db2777);box-shadow:0 4px 0 #831843;border-radius:13px}
+.tile[aria-current=page]::before{content:"";position:absolute;left:-14px;top:9px;width:5px;height:28px;border-radius:0 4px 4px 0;background:var(--acc)}
+.tile .badge{position:absolute;right:-5px;bottom:-6px;min-width:19px;height:19px;padding:0 5px;border-radius:10px;background:#e11d48;color:#fff;font-size:11px;font-weight:700;
+             display:grid;place-items:center;border:3px solid var(--rail)}
+.tile.module{background:transparent;box-shadow:none;border:2px dashed var(--tile-side);font-size:18px;color:var(--ink3)}
+.app.dark .tile.module{border-color:#2d4d69}
+.rail hr{width:32px;border:0;border-top:2px solid var(--line);margin:2px 0}
+.rail .logo{width:50px;height:50px;flex:none}
+.tile.home{background:none;box-shadow:none;width:52px;height:52px;border-radius:14px}
+.tile.home:hover{transform:translateY(-1px) scale(1.03);border-radius:14px}
+.tile.home:active{transform:translateY(1px);box-shadow:none}
+.tip{position:absolute;left:64px;top:50%;transform:translateY(-50%);background:#0e2233;color:#fff;font-size:12.5px;font-weight:600;padding:5px 9px;border-radius:7px;white-space:nowrap;
+     pointer-events:none;opacity:0;transition:opacity .1s;z-index:5}
+.tile:hover .tip,.tile:focus-visible .tip{opacity:1}
+
+/* ------------------------------------------------ sidebar */
+.side{background:var(--side);display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--line)}
+.side-head{height:52px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 14px;border-bottom:1px solid var(--line);font-weight:700;font-size:15px}
+.side-head button{border:0;background:transparent;font-size:15px;color:var(--ink2);border-radius:6px;padding:3px 6px}
+.side-head button:hover{background:var(--hover)}
+.side-body{flex:1;overflow:auto;padding:10px 8px 14px}
+.cat{display:flex;align-items:center;gap:5px;margin:14px 6px 4px;color:var(--ink2);font-size:12.5px;font-weight:650}
+.cat:first-child{margin-top:2px}
+.cat .chev{font-size:9px;opacity:.8}
+.cat .count{margin-left:auto;font-weight:500;color:var(--ink3)}
+.ch{display:flex;align-items:center;gap:8px;width:100%;border:0;background:transparent;text-align:left;padding:6px 8px;border-radius:7px;color:var(--ink2);font-size:14px}
+.ch:hover{background:var(--hover);color:var(--ink)}
+.ch[aria-current=page]{background:var(--sel);color:var(--ink);font-weight:600}
+.ch .hash{color:var(--ink3);font-weight:600;width:14px;text-align:center}
+.ch.unread{color:var(--ink);font-weight:650}
+.ch.unread::after{content:"";margin-left:auto;width:7px;height:7px;border-radius:50%;background:var(--acc)}
+.ch .mention{margin-left:auto;background:#e11d48;color:#fff;border-radius:9px;font-size:11px;font-weight:700;padding:0 6px}
+.ch .ext{margin-left:auto;font-size:12px;color:var(--ink3)}
+.rowbadge{min-width:22px;height:20px;border-radius:5px;display:grid;place-items:center;font-size:11.5px;font-weight:750;color:#fff;background:var(--c,#2f6f9f);flex:none}
+.star{margin-left:auto;color:#c2700a;font-size:14px}
+.app.dark .star{color:#f6b94c}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:2px 4px 6px}
+.chip{border:1px solid var(--line);background:var(--main);border-radius:999px;padding:3px 10px;font-size:12.5px;color:var(--ink2)}
+.chip[aria-pressed=true]{background:var(--amber-soft);border-color:#d97706;color:var(--amber);font-weight:650}
+.search{display:flex;align-items:center;gap:8px;margin:2px 4px 8px;padding:7px 10px;border-radius:8px;background:var(--main);border:1px solid var(--line);color:var(--ink3);font-size:13px}
+.search kbd,.kbd{font:11px var(--font);border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 4px;color:var(--ink2);margin-left:auto}
+
+/* person panel */
+.me{flex:none;display:flex;align-items:center;gap:9px;padding:9px 10px;background:color-mix(in srgb,var(--side) 70%,var(--rail));border-top:1px solid var(--line)}
+.me .who{min-width:0;line-height:1.2}
+.me .who b{display:block;font-size:13.5px}
+.me .who span{font-size:12px;color:var(--ink3)}
+.me .acts{margin-left:auto;display:flex;gap:2px}
+.icon-btn{border:0;background:transparent;border-radius:7px;width:30px;height:30px;display:grid;place-items:center;font-size:15px;color:var(--ink2)}
+.icon-btn:hover{background:var(--hover);color:var(--ink)}
+
+/* avatars */
+.av{--s:34px;width:var(--s);height:var(--s);border-radius:50%;flex:none;display:grid;place-items:center;font-weight:700;font-size:calc(var(--s)*.38);color:#fff;
+    background:linear-gradient(135deg,var(--a1,#2888c7),var(--a2,#17344d));position:relative}
+.av.on::after{content:"";position:absolute;right:-1px;bottom:-1px;width:30%;height:30%;border-radius:50%;background:#22c55e;border:2.5px solid var(--side)}
+.ring{padding:2.5px;border-radius:50%;background:conic-gradient(from 210deg,#db2777,#f472b6,#2888c7,#7dd3fc,#db2777)}
+.ring .av{border:2.5px solid var(--side)}
+
+/* ------------------------------------------------ main */
+.main{display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--main)}
+.top{height:52px;flex:none;display:flex;align-items:center;gap:10px;padding:0 14px;border-bottom:1px solid var(--line)}
+.top h2{font-size:15.5px;margin:0;display:flex;align-items:center;gap:8px;white-space:nowrap}
+.top .topic{flex:1 1 0;color:var(--ink3);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-left:1px solid var(--line);padding-left:10px;min-width:0}
+.top .tools{margin-left:auto;display:flex;align-items:center;gap:4px;flex:none}
+.ask{display:flex;align-items:center;gap:8px;width:196px;white-space:nowrap;padding:6px 10px;border-radius:8px;background:var(--side);border:1px solid var(--line);color:var(--ink3);font-size:13px}
+.tabs{display:flex;gap:2px;padding:6px 12px 0;border-bottom:1px solid var(--line);background:var(--panel);flex:none;overflow:hidden}
+.tab{border:0;background:transparent;padding:7px 12px;border-radius:8px 8px 0 0;color:var(--ink2);font-size:13px;display:flex;gap:7px;align-items:center;white-space:nowrap}
+.tab[aria-selected=true]{background:var(--main);color:var(--ink);font-weight:600;box-shadow:0 -1px 0 var(--line),1px 0 0 var(--line),-1px 0 0 var(--line)}
+.tab .dot{width:8px;height:8px;border-radius:3px;background:var(--c)}
+.content{flex:1;overflow:auto;padding:18px 22px}
+
+/* course page */
+.course-h{display:flex;align-items:flex-start;gap:14px;margin-bottom:14px}
+.course-h h3{font-size:22px;margin:0;letter-spacing:-.015em;line-height:1.2}
+.course-h .sub{color:var(--ink2);font-size:13px;margin-top:4px}
+.course-h .acts{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.btn{border:1px solid var(--line);background:var(--main);border-radius:9px;padding:6px 11px;font-size:13px;font-weight:600;display:inline-flex;gap:6px;align-items:center;color:var(--ink)}
+.btn:hover{background:var(--hover)}
+.btn.primary{background:var(--acc);border-color:var(--acc);color:#fff}
+.app.dark .btn.primary{color:#3b0a24}
+.btn.star-on{color:#c2700a;border-color:#e9b25d}
+.subtabs{display:flex;gap:18px;border-bottom:1px solid var(--line);margin:4px 0 14px}
+.subtabs span{padding:8px 0;color:var(--ink2);font-size:13.5px}
+.subtabs span.on{color:var(--ink);font-weight:650;box-shadow:inset 0 -2px 0 var(--acc)}
+table.exams{border-collapse:separate;border-spacing:0;width:100%;font-size:13px}
+.exams th{font-weight:600;color:var(--ink2);text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+.exams td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+.exams td.y{font-weight:700;width:64px}
+.cell{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.pdf{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:6px;background:var(--blue-soft);color:var(--blue);font-weight:600;font-size:12.5px}
+.none{color:var(--ink3)}
+/* the three kinds of solutions, never mixed (D276): shape and words, not colour alone */
+.sol{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:650;border-radius:999px;padding:1px 8px 1px 3px;white-space:nowrap}
+.sol.stamp{background:var(--acc-soft);color:var(--acc-ink)}
+.sol.review{background:var(--blue-soft);color:var(--blue)}
+.sol.prop{border:1.5px dashed #d97706;color:var(--amber);padding:0 8px;background:transparent}
+.seal{width:18px;height:18px;flex:none}
+.ringk{width:16px;height:16px;flex:none}
+
+/* right panel */
+.panel{background:var(--panel);border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.panel .side-head{font-size:14px}
+.pbody{flex:1;overflow:auto;padding:12px 14px 16px}
+.pbody h4{font-size:12.5px;color:var(--ink2);margin:16px 0 7px;font-weight:650;display:flex;gap:6px;align-items:center}
+.pbody h4:first-child{margin-top:2px}
+.pbody h4 .count{margin-left:auto;font-weight:500;color:var(--ink3)}
+.item{display:flex;align-items:center;gap:9px;padding:6px 6px;border-radius:8px;font-size:13px}
+.item:hover{background:var(--hover)}
+.item .t{min-width:0}
+.item .t b{font-weight:600;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .t span{color:var(--ink3);font-size:12px}
+.nav-card{border:1px solid var(--line);background:var(--main);border-radius:10px;padding:9px 10px;margin:6px 0;font-size:13px}
+.nav-card b{display:block;margin-bottom:2px}
+.nav-card span{color:var(--ink3);font-size:12px}
+.role{font-size:10.5px;font-weight:700;border-radius:5px;padding:1px 5px;margin-left:5px;vertical-align:1px}
+.role.coord{background:var(--acc-soft);color:var(--acc-ink)}
+.role.rev{background:var(--blue-soft);color:var(--blue)}
+.role.sol{background:var(--amber-soft);color:var(--amber)}
+
+/* channel messages */
+.msgs{flex:1;overflow:auto;padding:12px 0 6px}
+.day{display:flex;align-items:center;gap:10px;color:var(--ink3);font-size:12px;margin:12px 20px}
+.day::before,.day::after{content:"";flex:1;border-top:1px solid var(--line)}
+.m{display:flex;gap:12px;padding:5px 20px}
+.m:hover{background:var(--hover)}
+.m .body{min-width:0;flex:1}
+.m .meta{font-size:12px;color:var(--ink3)}
+.m .meta b{font-size:14px;color:var(--ink);margin-right:6px}
+.m p{margin:2px 0}
+.m.mention{background:color-mix(in srgb,#f59e0b 13%,transparent);box-shadow:inset 3px 0 0 #f59e0b}
+.at{color:var(--blue);background:var(--blue-soft);border-radius:4px;padding:0 3px;font-weight:600}
+.thread{display:inline-flex;align-items:center;gap:8px;margin-top:5px;padding:5px 10px;border-radius:8px;border:1px solid var(--line);background:var(--panel);font-size:12.5px;color:var(--ink2)}
+.thread b{color:var(--blue)}
+.card-sys{margin:6px 0;border:1px solid var(--line);border-left:4px solid var(--blue);border-radius:9px;padding:9px 12px;background:var(--panel);max-width:520px;font-size:13px}
+.card-sys b{display:block}
+.math{font-family:"Cambria Math","STIX Two Math","Latin Modern Math",serif;font-size:15px}
+.composer{flex:none;margin:6px 16px 14px;display:flex;align-items:center;gap:8px;padding:9px 12px;border-radius:11px;background:var(--side);border:1px solid var(--line);color:var(--ink3)}
+.composer .grow{flex:1}
+
+/* thread map (C4b) */
+.tmap{width:100%;height:150px;border:1px solid var(--line);border-radius:10px;background:var(--main)}
+
+/* ------------------------------------------------ private conversations (Instagram's feel) */
+.stories{display:flex;gap:12px;padding:4px 6px 12px;overflow:hidden;border-bottom:1px solid var(--line);margin-bottom:6px}
+.story{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11.5px;color:var(--ink2);width:56px;text-align:center}
+.story .av{--s:46px}
+.dmtabs{display:flex;gap:4px;margin:2px 4px 6px}
+.dmtabs span{flex:1;text-align:center;padding:6px;border-radius:8px;font-size:13px;color:var(--ink2)}
+.dmtabs span.on{background:var(--sel);color:var(--ink);font-weight:650}
+.dm{display:flex;align-items:center;gap:10px;padding:8px 8px;border-radius:10px}
+.dm:hover{background:var(--hover)}
+.dm[aria-current=page]{background:var(--sel)}
+.dm .t{min-width:0;flex:1;line-height:1.25}
+.dm .t b{font-size:14px;display:flex;gap:5px;align-items:center}
+.dm .t span{font-size:12.5px;color:var(--ink3);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dm.unread .t span{color:var(--ink);font-weight:600}
+.dm .u{width:9px;height:9px;border-radius:50%;background:var(--acc);flex:none}
+.lock{font-size:11px;opacity:.75}
+.conv{flex:1;overflow:auto;padding:16px 22px 8px;display:flex;flex-direction:column;gap:3px}
+.b{max-width:62%;padding:9px 13px;border-radius:20px;font-size:14px;line-height:1.4;position:relative;user-select:none;width:fit-content}
+.b.in{background:var(--bubble-in);align-self:flex-start;border-bottom-left-radius:6px}
+.b.out{background:linear-gradient(135deg,#ec4899,#db2777 60%,#be185d);color:#fff;align-self:flex-end;border-bottom-right-radius:6px}
+.b.in+.b.in{border-top-left-radius:6px}
+.b.out+.b.out{border-top-right-radius:6px}
+.react{position:absolute;bottom:-11px;right:10px;background:var(--main);border:1px solid var(--line);border-radius:999px;font-size:12px;padding:0 5px;line-height:18px;color:#e11d48}
+.b.in .react{right:auto;left:10px}
+.pop{animation:pop .28s ease-out}
+@keyframes pop{0%{transform:scale(.4)}70%{transform:scale(1.25)}100%{transform:scale(1)}}
+.gap{height:12px}
+.seen{align-self:flex-end;font-size:11.5px;color:var(--ink3);margin-top:3px}
+.e2e{align-self:center;text-align:center;font-size:12px;color:var(--ink3);max-width:420px;margin:4px 0 14px}
+.pill-composer{flex:none;margin:8px 18px 16px;display:flex;align-items:center;gap:10px;padding:8px 10px 8px 16px;border-radius:999px;border:1px solid var(--line);color:var(--ink3)}
+.pill-composer .grow{flex:1}
+.send{border:0;border-radius:999px;padding:6px 14px;background:var(--acc);color:#fff;font-weight:650}
+.app.dark .send{color:#3b0a24}
+.profile{text-align:center;padding:8px 0 6px}
+.profile .av{--s:72px;margin:0 auto 8px}
+.profile b{font-size:16px}
+.fp{font:12.5px/1.6 ui-monospace,"Cascadia Mono",Consolas,monospace;letter-spacing:.06em;background:var(--main);border:1px solid var(--line);border-radius:9px;padding:8px 10px;text-align:center;color:var(--ink2)}
+
+/* ------------------------------------------------ before the call (D287) */
+.scrim{position:absolute;inset:0;background:var(--overlay);display:grid;place-items:center;z-index:10}
+.sheet{width:470px;max-width:92%;background:var(--main);border-radius:18px;box-shadow:var(--shadow);padding:20px 22px 18px;border:1px solid var(--line)}
+.sheet h3{margin:0;font-size:18px;display:flex;align-items:center;gap:10px}
+.sheet .lead{color:var(--ink2);font-size:13px;margin:4px 0 14px}
+.check{display:grid;grid-template-columns:26px 1fr auto;column-gap:10px;row-gap:3px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.check .ic{grid-column:1;grid-row:1;font-size:17px;text-align:center}
+.check b{grid-column:2;grid-row:1;font-size:13.5px}
+.check .ok,.check .warn{grid-column:3;grid-row:1;font-weight:700;font-size:12.5px;display:inline-flex;gap:6px;align-items:center}
+.check .ok{color:var(--green)}
+.check .warn{color:var(--amber)}
+.check .d{grid-column:2/4;font-size:12.5px;color:var(--ink3)}
+.meter{grid-column:2/4;height:8px;border-radius:5px;background:var(--side);border:1px solid var(--line);overflow:hidden;margin:3px 0 1px}
+.meter i{display:block;height:100%;width:var(--v);background:linear-gradient(90deg,#22c55e,#84cc16)}
+.levels{display:inline-flex;gap:2px;align-items:flex-end;height:14px}
+.levels i{width:3px;border-radius:1px;background:var(--green)}
+.verdict{margin:12px 0 14px;padding:10px 12px;border-radius:11px;background:color-mix(in srgb,#22c55e 14%,var(--main));border:1px solid color-mix(in srgb,#22c55e 45%,var(--line));font-size:13.5px}
+.verdict b{display:block}
+.sheet .row{display:flex;gap:8px;flex-wrap:wrap}
+.sheet .fine{font-size:11.5px;color:var(--ink3);margin:12px 0 0}
+
+/* ------------------------------------------------ the chat's own window (C8) */
+.desk{width:min(1280px,100%);height:780px;border-radius:14px;position:relative;overflow:hidden;box-shadow:var(--shadow);
+      background:radial-gradient(1200px 500px at 20% 10%,#f9a8d4 0%,transparent 55%),radial-gradient(900px 600px at 90% 90%,#7dd3fc 0%,transparent 60%),#c7dff1}
+body.dark .desk{background:radial-gradient(1200px 500px at 20% 10%,#5b1a3d 0%,transparent 55%),radial-gradient(900px 600px at 90% 90%,#0d4a73 0%,transparent 60%),#081521}
+.win{position:absolute;color:var(--ink);left:50%;top:50%;transform:translate(-50%,-50%);width:880px;height:600px;border-radius:12px;overflow:hidden;display:flex;flex-direction:column;box-shadow:var(--shadow);border:1px solid var(--line)}
+.win .titlebar{height:34px;flex:none;display:flex;align-items:center;gap:8px;padding:0 0 0 10px;background:var(--rail);font-size:12.5px;font-weight:650;color:var(--ink2)}
+.win .titlebar svg{width:18px;height:18px}
+.win .titlebar .wbtn{margin-left:auto;display:flex}
+.win .titlebar .wbtn span{width:44px;height:34px;display:grid;place-items:center;color:var(--ink2)}
+.win .app{width:100%;height:100%;border-radius:0;box-shadow:none;grid-template-columns:64px 230px minmax(0,1fr)}
+.win .tile{width:42px;height:40px;font-size:18px;border-radius:13px}
+.quick{position:absolute;left:50%;top:70px;transform:translateX(-50%);width:480px;background:var(--main);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:10px;z-index:12}
+.quick .q{display:flex;align-items:center;gap:8px;padding:9px 10px;border-radius:9px;border:2px solid var(--acc);font-size:15px}
+.quick .hit{display:flex;align-items:center;gap:9px;padding:7px 10px;border-radius:8px;font-size:13.5px}
+.quick .hit.on{background:var(--sel)}
+.quick .hit .k{margin-left:auto;font-size:12px;color:var(--ink3)}
+.quick .hint{font-size:11.5px;color:var(--ink3);padding:6px 10px 0}
+
+/* ------------------------------------------------ the PDF editor inside the shell (D292) */
+.pdfbar{flex:none;display:flex;align-items:center;gap:2px;padding:5px 10px;border-bottom:1px solid var(--line);background:var(--panel);overflow:hidden}
+.tool{border:0;background:transparent;border-radius:7px;padding:5px 8px;font-size:13px;color:var(--ink2);display:inline-flex;gap:5px;align-items:center;white-space:nowrap}
+.tool:hover{background:var(--hover);color:var(--ink)}
+.tool[aria-pressed=true]{background:var(--sel);color:var(--ink);font-weight:650}
+.pdfbar .sep{width:1px;height:20px;background:var(--line);margin:0 4px;flex:none}
+.pdfbar .pg{margin-left:auto;font-size:12.5px;color:var(--ink3);white-space:nowrap;padding-left:8px}
+.split{flex:1;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);min-height:0}
+.viewer{overflow:auto;background:color-mix(in srgb,var(--panel) 55%,var(--rail));padding:18px 14px;display:flex;justify-content:center}
+.page{width:min(390px,100%);flex:none;min-height:540px;background:#fff;color:#1d1d1d;box-shadow:0 2px 12px rgba(0,0,0,.2);padding:28px 30px;position:relative;font:12.5px/1.6 Cambria,Georgia,serif}
+.page h5{font:700 13.5px/1.3 Cambria,Georgia,serif;margin:0 0 2px;text-align:center}
+.page .sub{text-align:center;color:#555;font-size:11.5px;margin-bottom:16px}
+.page p{margin:0 0 10px}
+.page .eq{text-align:center;font-family:"Cambria Math","STIX Two Math",Cambria,serif;font-size:14px;margin:6px 0 10px}
+.hl{background:rgba(250,204,21,.5);border-radius:2px}
+.ink{position:absolute;inset:0;pointer-events:none}
+.tbox{position:absolute;right:22px;bottom:26px;width:168px;border:1.5px solid #db2777;background:#fff5fa;font:11.5px/1.35 var(--font);color:#9d174d;padding:5px 7px;border-radius:7px;box-shadow:0 2px 6px rgba(157,23,77,.18)}
+.ocr{position:relative;display:inline-block;outline:2px dashed #2888c7;outline-offset:5px;border-radius:2px;background:rgba(40,136,199,.07)}
+.circled{border:2px solid #db2777;border-radius:50%;padding:1px 7px;margin:0 -9px 0 -9px}
+.ocrpop{position:absolute;left:50%;top:calc(100% + 14px);transform:translateX(-50%);text-align:left;width:272px;background:#fff;color:#17344d;border:1px solid #cad7e4;border-radius:11px;box-shadow:0 10px 26px rgba(23,52,77,.25);padding:9px 11px;font:12px/1.4 var(--font);z-index:2}
+.ocrpop code{display:block;font:12px ui-monospace,Consolas,monospace;background:#f2f7fb;border-radius:6px;padding:5px 7px;margin:5px 0 7px;color:#9d174d}
+.ocrpop .row{display:flex;gap:6px}
+.ocrpop b{font-weight:700}
+.ocrpop button{border:1px solid #cad7e4;background:#fff;border-radius:7px;padding:3px 8px;font-size:11.5px;font-weight:600;color:#17344d}
+.editor{border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0;min-width:0}
+.edhead{flex:none;display:flex;align-items:center;gap:6px;padding:7px 12px;white-space:nowrap;border-bottom:1px solid var(--line);font-size:13px;font-weight:650}
+.edhead .tool{margin-left:auto}
+.edhead .btn{flex:none}
+.src{flex:1;overflow:auto;margin:0;padding:12px 14px;font:12.5px/1.65 ui-monospace,"Cascadia Mono",Consolas,monospace;color:var(--ink2);white-space:pre-wrap}
+.src .h{color:var(--ink);font-weight:700}
+.src .mx{color:var(--acc)}
+.src .cur{border-left:2px solid var(--acc);margin-left:-1px;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{border-color:transparent}}
+.link{display:flex;align-items:center;gap:9px;padding:7px 6px;border-radius:8px;font-size:13px;color:var(--ink)}
+.link:hover{background:var(--hover)}
+.link .t{min-width:0;flex:1}
+.link .t b{font-weight:600;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.link .t span{color:var(--ink3);font-size:12px}
+.link .go{color:var(--ink3);font-size:12px}
+
+/* DesMou ECE NTUA (D296): the letters in blue, light blue and chestnut; the M of the logo kept */
+.kword{font-weight:800;letter-spacing:-.02em;white-space:nowrap}
+.kword .k1{color:var(--k1)}.kword .k2{color:var(--k2)}.kword .k3{color:var(--k3);font-weight:700;font-size:.82em;letter-spacing:.02em;margin-left:3px}
+.app,.desk,.mainwin,.mock-bar{--k1:#1d5ea8;--k2:#8b4a2b;--k3:#1f86c7}
+.dark,body.dark .mock-bar{--k1:#7fb6f2;--k2:#d9a072;--k3:#9fd6f8}
+.mainwin{width:min(1280px,100%);height:814px;display:flex;flex-direction:column;border-radius:14px;overflow:hidden;box-shadow:var(--shadow,0 18px 50px rgba(23,52,77,.22));background:#fff}
+.mainwin.dark{background:#132b40}
+.mainwin>.app{width:100%;height:auto;flex:1;min-height:0;border-radius:0;box-shadow:none}
+.wtitle{height:34px;flex:none;display:flex;align-items:center;gap:8px;padding:0 0 0 12px;background:#e3f0fa;border-bottom:1px solid #cfe0ee;font-size:13.5px;color:#4c677c}
+.mainwin.dark .wtitle{background:#0a1824;border-color:#21405b;color:#a6bccd}
+.wtitle svg{width:20px;height:20px}
+.wtitle .doc{font-weight:500}
+.wtitle .wbtn{margin-left:auto;display:flex}
+.wtitle .wbtn span{width:46px;height:34px;display:grid;place-items:center}
+
+/* the logo, large (D297): the M on a sky-blue tile, the name in blue, chestnut and light blue */
+.logos{display:flex;flex-wrap:wrap;gap:16px;margin:6px 0 14px}
+.lockup{display:flex;align-items:center;gap:16px;padding:20px 28px 20px 22px;border-radius:18px;--k1:#1d5ea8;--k2:#8b4a2b;--k3:#1f86c7;background:linear-gradient(180deg,#f2faff,#d7ecfa);border:1px solid #c3dcef}
+.lockup.night{--k1:#8cc0f5;--k2:#e0a878;--k3:#a5dcfa;background:linear-gradient(180deg,#10273b,#0a1824);border-color:#21405b}
+.lockup svg{width:78px;height:78px;filter:drop-shadow(0 5px 7px rgba(23,74,133,.28))}
+.lockup .wordmark{width:300px;height:auto}
+.mock-bar h1 .wordmark{width:146px;height:auto;margin:0;display:block}
+.lockup .name{display:flex;flex-direction:column;line-height:1}
+.lockup .big{font-size:46px;font-weight:800;letter-spacing:-.035em}
+.lockup .big .k1{color:var(--k1)}.lockup .big .k2{color:var(--k2)}
+.lockup .sub{font-size:16px;font-weight:700;letter-spacing:.32em;color:var(--k3);margin-top:7px;padding-left:3px}
+.lockup .sub.long{letter-spacing:.06em;font-size:15px}
+.lockfig{margin:0}
+.lockfig figcaption{font-size:12.5px;color:#4c677c;margin:6px 4px 0}
+body.dark .lockfig figcaption{color:#9bb3c8}
+
+/* the logo on hover (USER D299): the circuit «takes current»: a sheen sweeps the tile, the traces light up and the
+   circular trace turns; in the wordmark a pulse runs along the A's trace and the halo brightens. With «reduce motion»
+   only the light, no movement. */
+.mk .sheen{opacity:0}
+.mk .traces{transition:stroke-opacity .25s}
+.mk .orbit{transform-origin:24px 24.5px}
+.wordmark .pulse{opacity:0;stroke-dasharray:16 110;stroke-dashoffset:126}
+:is(.tile.home,.lockup,.mock-bar h1,.wtitle):hover .mk .sheen{opacity:1;animation:mk-sheen 1.7s ease-in-out infinite}
+:is(.tile.home,.lockup,.mock-bar h1,.wtitle):hover .mk .traces{stroke-opacity:.8}
+:is(.tile.home,.lockup,.mock-bar h1,.wtitle):hover .mk .orbit{animation:mk-spin 7s linear infinite}
+:is(.lockup,.mock-bar h1):hover .wordmark .pulse{opacity:1;animation:wm-current 1.3s linear infinite}
+:is(.lockup,.mock-bar h1):hover .wordmark{filter:drop-shadow(0 0 6px rgba(125,211,252,.55))}
+@keyframes mk-sheen{from{transform:translateX(0)}to{transform:translateX(90px)}}
+@keyframes wm-current{to{stroke-dashoffset:0}}
+@keyframes mk-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){:is(.tile.home,.lockup,.mock-bar h1,.wtitle):hover .mk .sheen{animation:none!important;transform:translateX(45px)}:is(.lockup,.mock-bar h1):hover .wordmark .pulse{animation:none!important;stroke-dasharray:none;stroke-opacity:.6}}
+/* narrow screens: the right panel, then the sidebar, make room */
+@media (max-width:1120px){.app{grid-template-columns:76px 240px minmax(0,1fr)}.app>.panel{display:none}}
+@media (max-width:760px){.app,.win .app{grid-template-columns:64px minmax(0,1fr)}.app>.side{display:none}.ask{display:none}.win{width:96%}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="mock-bar" role="toolbar" aria-label="Mockup">
+  <h1 id="mock-title"></h1>
+  <span><label id="l-screen"></label><span class="seg" id="seg-screen"></span></span>
+  <span><label id="l-lang"></label><span class="seg" id="seg-lang"></span></span>
+  <span><label id="l-theme"></label><span class="seg" id="seg-theme"></span></span>
+</div>
+<div class="stage" id="stage"></div>
+<section class="notes" id="notes"></section>
+
+<script>
+'use strict';
+// ---------------------------------------------------------------- state and words
+const S = { screen: 'course', lang: 'el', theme: 'system' };
+const sys = matchMedia('(prefers-color-scheme: dark)');
+const T = (el, en) => (S.lang === 'el' ? el : en);
+const dark = () => (S.theme === 'system' ? sys.matches : S.theme === 'dark');
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+const SCREENS = [
+  ['course', () => T('Μάθημα', 'Course')],
+  ['pdf', () => 'PDF'],
+  ['channel', () => T('Κανάλι', 'Channel')],
+  ['dm', () => T('Μηνύματα', 'Messages')],
+  ['call', () => T('Πριν από την κλήση', 'Before a call')],
+  ['window', () => T('Παράθυρο chat', 'Chat window')],
+];
+
+// The logo (D299, after the owner's «όχι πιο προηγμένο… χωρίς τελείες»): the M kept, as a folded ribbon with
+// light and shaded faces, on the sky-blue tile with faint 45° circuit traces and a circular trace behind it.
+const LOGO = `<svg class="logo mk" viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="mf" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d4f1ff"/><stop offset=".42" stop-color="#4fb8f0"/><stop offset="1" stop-color="#1747b5"/></linearGradient><linearGradient id="mg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><linearGradient id="ms" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".6"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><clipPath id="mclip"><rect x="3" y="2.5" width="42" height="41" rx="12.5"/></clipPath></defs><rect x="3" y="5" width="42" height="41" rx="12.5" fill="#123a8c"/><rect x="3" y="2.5" width="42" height="41" rx="12.5" fill="url(#mf)"/><g clip-path="url(#mclip)"><g class="traces" fill="none" stroke="#fff" stroke-opacity=".26" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 35H9L13 31"/><path d="M45 12H39L35 16"/><path d="M8 42L12 38H19"/><path d="M40 6L37 9H30"/><circle class="orbit" cx="24" cy="24.5" r="16.5" stroke-dasharray="22 4"/></g><g class="sheen"><rect x="-34" y="-12" width="20" height="74" fill="url(#ms)" transform="rotate(20 24 24)"/></g></g><rect x="3.6" y="3.1" width="40.8" height="39.8" rx="11.9" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="1.1"/><path d="M8 15C10 8.5 15 6 22 6H26C33 6 38 8.5 40 15C32 11.5 16 11.5 8 15Z" fill="url(#mg)"/><g transform="translate(0 1.3)" fill="#0b2f73" fill-opacity=".4"><path d="M12.5 14.5H18.3V34.5H12.5Z"/><path d="M12.5 14.5H18.3L24 22.6V30.2Z"/><path d="M29.7 14.5H35.5L24 30.2V22.6Z"/><path d="M29.7 14.5H35.5V34.5H29.7Z"/></g><path d="M12.5 14.5H18.3V34.5H12.5Z" fill="#fff"/><path d="M12.5 14.5H18.3L24 22.6V30.2Z" fill="#cbe8fb"/><path d="M29.7 14.5H35.5L24 30.2V22.6Z" fill="#fff"/><path d="M29.7 14.5H35.5V34.5H29.7Z" fill="#cbe8fb"/><path d="M18.3 14.5L24 22.6L29.7 14.5" fill="none" stroke="#9fd3f6" stroke-width=".6"/></svg>`;
+// DesMou ECE NTUA (USER D295, D296): the name people see; the logo keeps its M. The letters are
+// blue, light blue and chestnut; DesMou stays only as the code's own name.
+const WORD = (small = true) => `<span class="kword"><b class="k1">Kyklo</b><b class="k2">MA</b>${small ? ' <span class="k3">ECE NTUA</span>' : ''}</span>`;
+// The wordmark (D299): DesMou in slanted strokes of unequal size (K, M, A large; the y dropping, the o raised),
+// the capitals in a chestnut gradient, the small letters in a blue one, a light-blue halo; the A's bar runs on as
+// a circuit trace with a 45° bend. Our own lettering, no font, no dots.
+const WM_CAP = 'M22 18V100M72.8 18L26.1 65.6M39.2 54.1L76.1 100M228.8 102V6L269.1 67.4L309.4 6V102M320.4 100L351.6 18L382.7 100M333.5 70.5H390.9L401.9 59.5H420.9';
+const WM_LOW = 'M86.1 64L102.9 102.4M119.7 64L93.3 128.8M128.7 30V100M158.1 60.8L131.5 86M139.9 79L160.9 100M169.9 14V87.9Q169.9 98 180.8 98M215.8 75A13 18 0 1 1 189.8 75A13 18 0 1 1 215.8 75';
+const WORDMARK = (night, sub = 'ECE NTUA') => {
+  const c = night ? { halo: '#163f63', l1: '#a9d6fb', l2: '#5fa3ea', c1: '#f0bd8c', c2: '#c57d48', sub: '#a5dcfa' } : { halo: '#c9ebfd', l1: '#3b8fdc', l2: '#173f8a', c1: '#b8693a', c2: '#6e3519', sub: '#1f86c7' };
+  const id = night ? 'n' : 'd';
+  return `<svg class="wordmark" viewBox="0 0 468 140" role="img" aria-label="DesMou${sub ? ' ' + sub : ''}"><defs><linearGradient id="wl${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c.l1}"/><stop offset="1" stop-color="${c.l2}"/></linearGradient><linearGradient id="wc${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c.c1}"/><stop offset="1" stop-color="${c.c2}"/></linearGradient></defs>`
+    + `<g transform="translate(28 0) skewX(-12)" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="${WM_LOW}${WM_CAP}" stroke="${c.halo}" stroke-width="15"/><path d="${WM_LOW}" stroke="url(#wl${id})" stroke-width="7.5"/><path d="${WM_CAP}" stroke="url(#wc${id})" stroke-width="9"/><path class="pulse" d="M333.5 70.5H390.9L401.9 59.5H420.9" stroke="#fff3c4" stroke-width="3.4"/></g>`
+    + (sub ? `<text x="438" y="132" text-anchor="end" font-family="'Segoe UI',system-ui,sans-serif" font-size="16" font-weight="700" letter-spacing="5.5" fill="${c.sub}">${esc(sub)}</text>` : '') + '</svg>';
+};
+// The stamp of an approved solution: DesMou's M in a seal (computed from GitHub's approvals, D263).
+const SEAL = `<svg class="seal" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1l2.2 1.6 2.7-.2.9 2.6 2.3 1.4-.8 2.6.8 2.6-2.3 1.4-.9 2.6-2.7-.2L10 19l-2.2-1.6-2.7.2-.9-2.6-2.3-1.4.8-2.6-.8-2.6 2.3-1.4.9-2.6 2.7.2z" fill="#db2777"/><path d="M6.3 13V7.4l3.7 3.7 3.7-3.7V13" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const RINGK = (k, n) => { const a = (k / n) * 2 * Math.PI, x = 8 + 6 * Math.sin(a), y = 8 - 6 * Math.cos(a), big = k / n > 0.5 ? 1 : 0;
+  return `<svg class="ringk" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-opacity=".25" stroke-width="2.4"/>${k ? `<path d="M8 2A6 6 0 ${big} 1 ${x.toFixed(2)} ${y.toFixed(2)}" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>` : ''}</svg>`; };
+const sol = {
+  stamp: () => `<span class="sol stamp">${SEAL}${T('Εγκεκριμένη', 'Approved')}</span>`,
+  review: (k, n) => `<span class="sol review">${RINGK(k, n)}${T('Υπό έλεγχο', 'In review')} ${k}/${n}</span>`,
+  prop: () => `<span class="sol prop">${T('Πρόταση · χωρίς έλεγχο', 'Proposal · unreviewed')}</span>`,
+};
+const AV = { kyma: ['#db2777', '#7c3aed'], fourier: ['#0891b2', '#1d4ed8'], lamda: ['#16a34a', '#0f766e'], ohm: ['#ea580c', '#b91c1c'], tau: ['#7c3aed', '#312e81'],
+  pi: ['#c026d3', '#9d174d'], me: ['#2888c7', '#17344d'], nav: ['#4f46e5', '#1e1b4b'], delta: ['#a16207', '#7c2d12'], sigma: ['#0284c7', '#0c4a6e'] };
+const av = (k, s = 34, extra = '') => `<span class="av ${extra}" style="--s:${s}px;--a1:${AV[k][0]};--a2:${AV[k][1]}" aria-hidden="true">${k === 'nav' ? '🧭' : k[0].toUpperCase()}</span>`;
+
+// ---------------------------------------------------------------- shared parts
+function rail(active, compact) {
+  const items = compact
+    ? [['chat', '💬', T('Κανάλια', 'Channels'), 0], ['dm', '✉️', T('Μηνύματα', 'Messages'), 3]]
+    : [['courses', '🎓', T('Μαθήματα', 'Courses'), 0], ['docs', '📝', T('Έγγραφα · Editor', 'Documents · Editor'), 0], ['planner', '📅', 'Planner', 0],
+       ['chat', '💬', T('Chat · κανάλια, μηνύματα, κλήσεις', 'Chat · channels, messages, calls'), 5], ['forum', '📰', 'Forum', 0], ['discord', '🎧', 'Discord ΣΗΜΜΥ', 0], ['github', '🔀', T('Ροή GitHub', 'GitHub workflow'), 0]];
+  const tile = ([id, icon, name, n]) => `<button class="tile" ${id === active ? 'aria-current="page"' : ''} aria-label="${esc(name)}">${icon}${n ? `<span class="badge">${n}</span>` : ''}<span class="tip">${esc(name)}</span></button>`;
+  return `<nav class="rail" aria-label="${T('Κύρια', 'Main')}">
+    <button class="tile home" aria-label="${T('Αρχική', 'Home')}">${LOGO}<span class="tip">DesMou ECE NTUA</span></button>
+    <hr>${items.map(tile).join('')}
+    ${compact ? `<hr><button class="tile module" aria-label="${T('Νέο κανάλι ή ομάδα', 'New channel or group')}">＋<span class="tip">${T('Νέο κανάλι ή ομάδα', 'New channel or group')}</span></button>` :
+      `<hr><button class="tile" aria-label="Exam Atlas">🗓️<span class="tip">${T('Exam Atlas · module', 'Exam Atlas · module')}</span></button>
+      <button class="tile module" aria-label="${T('Προσθήκη module', 'Add a module')}">＋<span class="tip">${T('Προσθήκη module (E0)', 'Add a module (E0)')}</span></button>`}
+  </nav>`;
+}
+function me() {
+  return `<div class="me">${av('me', 34, 'on')}<div class="who" title="astrolavos#2087"><b>astrolavos</b><span>${T('Διαθέσιμος', 'Available')}</span></div>
+    <div class="acts"><button class="icon-btn" aria-label="${T('Ειδοποιήσεις', 'Notifications')}" title="${T('Ειδοποιήσεις', 'Notifications')}">🔔</button>
+    <button class="icon-btn" aria-label="${T('Θέμα', 'Theme')}" title="${T('Θέμα: του συστήματος', 'Theme: the system’s')}">🌓</button>
+    <button class="icon-btn" aria-label="${T('Ρυθμίσεις', 'Settings')}" title="${T('Ρυθμίσεις · Εμφάνιση: Κλασική / Νέα', 'Settings · Look: Classic / New')}">⚙️</button></div></div>`;
+}
+function topBar(title, topic, extra = '') {
+  return `<div class="top"><h2>${title}</h2>${topic ? `<span class="topic">${topic}</span>` : ''}<div class="tools">${extra}
+    <span class="ask" role="search">🔍 ${T('Αναζήτηση ή εντολή', 'Search or command')}<span class="kbd">Ctrl K</span></span>
+    <button class="icon-btn" aria-label="Navigator" title="Navigator">🧭</button><button class="icon-btn" aria-label="${T('Εισερχόμενα', 'Inbox')}" title="${T('Εισερχόμενα', 'Inbox')}">📥</button></div></div>`;
+}
+const cls = (...a) => a.filter(Boolean).join(' ');
+
+// The course's links (R56, D126): the Forum thread opens in DesMou's Forum window, the rest outside.
+function links() {
+  const L = (icon, title, sub, go) => `<div class="link"><span style="font-size:16px">${icon}</span><div class="t"><b>${title}</b><span>${sub}</span></div><span class="go">${go}</span></div>`;
+  return `<h4>🔗 ${T('Σύνδεσμοι', 'Links')}</h4>
+    ${L('📰', T('Forum · Σήματα και Συστήματα', 'Forum · Signals and Systems'), T('Στο παράθυρο Forum του DesMou', 'In DesMou’s Forum window'), '↗')}
+    ${L('🎧', 'Discord ΣΗΜΜΥ · #' + T('σήματα', 'signals'), T('Στον browser ή στην εφαρμογή Discord', 'In the browser or the Discord app'), '↗')}
+    ${L('💬', '#' + T('σήματα-και-συστήματα', 'signals-and-systems'), T('Το κανάλι του μαθήματος στο chat', 'The course’s channel in the chat'), '')}
+    ${L('📁', T('Φάκελος μαθήματος', 'Course folder'), T('Ανοίγει μπροστά, μεγιστοποιημένος', 'Opens in front, maximized'), '')}`;
+}
+
+// ---------------------------------------------------------------- screen: a course
+function courseSide() {
+  const C = { 'Κ': '#2f6f9f', 'Λ': '#2e8b6a', 'Σ': '#2e8b6a', 'Η': '#2e8b6a', 'Α': '#b7791f' };
+  const row = (r, name, opts = {}) => `<button class="${cls('ch', opts.unread && 'unread')}" ${opts.on ? 'aria-current="page"' : ''}><span class="rowbadge" style="--c:${C[r]}">${r}</span>${esc(name)}${opts.fav ? '<span class="star" aria-label="★">★</span>' : ''}</button>`;
+  const side = `<aside class="side"><div class="side-head">${T('Μαθήματα', 'Courses')}<button aria-label="${T('Χάρτης μαθημάτων', 'Course map')}" title="${T('Χάρτης μαθημάτων', 'Course map')}">▦</button></div>
+    <div class="side-body">
+      <div class="search">🔍 ${T('Βρες μάθημα', 'Find a course')}</div>
+      <div class="chips"><button class="chip" aria-pressed="false">★ ${T('Αγαπημένα', 'Favourites')} · 3</button><button class="chip" aria-pressed="false">${T('Με θέματα', 'With exams')}</button><button class="chip" aria-pressed="false">${T('Διδάσκεται φέτος', 'Taught this year')}</button></div>
+      <div class="cat"><span class="chev">▼</span>★ ${T('Αγαπημένα', 'Favourites')}<span class="count">3</span></div>
+      ${row('Σ', T('Σήματα και Συστήματα', 'Signals and Systems'), { on: 1, fav: 1 })}${row('Λ', T('Μεταγλωττιστές', 'Compilers'), { fav: 1 })}${row('Κ', T('Γραμμική Άλγεβρα', 'Linear Algebra'), { fav: 1 })}
+      <div class="cat"><span class="chev">▼</span>${T('4ο εξάμηνο', '4th semester')}<span class="count">7</span></div>
+      ${row('Κ', T('Ηλεκτρομαγνητικά Πεδία', 'Electromagnetic Fields'), { unread: 1 })}${row('Κ', T('Πιθανότητες', 'Probability'))}${row('Κ', T('Αριθμητική Ανάλυση', 'Numerical Analysis'))}
+      <div class="cat"><span class="chev">▶</span>${T('5ο εξάμηνο', '5th semester')}<span class="count">9</span></div>
+      <div class="cat"><span class="chev">▶</span>${T('6ο εξάμηνο', '6th semester')}<span class="count">8</span></div>
+    </div>${me()}</aside>`;
+  return side;
+}
+function courseScreen() {
+  const side = courseSide();
+  const Y = [[2025, ['pdf', 'stamp'], ['pdf', 'review:1/2'], null], [2024, ['pdf', 'stamp'], ['pdf', 'prop'], ['pdf', 'stamp']], [2023, ['pdf', 'review:2/2'], ['pdf'], ['pdf', 'prop']], [2022, ['pdf', 'stamp'], null, ['pdf']]];
+  const cell = (c) => !c ? `<td class="none">—</td>` : `<td><div class="cell">${c.map((x) => x === 'pdf' ? `<span class="pdf">📄 PDF</span>` : x === 'stamp' ? sol.stamp() : x === 'prop' ? sol.prop() : sol.review(...x.split(':')[1].split('/').map(Number))).join('')}</div></td>`;
+  const main = `<section class="main">${topBar(T('Σήματα και Συστήματα', 'Signals and Systems'), T('4ο εξάμηνο · Κορμός', '4th semester · Core'))}
+    <div class="tabs" role="tablist"><button class="tab" role="tab" aria-selected="true" style="--c:#2e8b6a"><span class="dot"></span>${T('Σήματα και Συστήματα', 'Signals and Systems')}</button>
+      <button class="tab" role="tab" aria-selected="false" style="--c:#2e8b6a"><span class="dot"></span>✎ ${T('Λύση · Φεβ 2025 · Θέμα 3', 'Solution · Feb 2025 · Problem 3')}</button>
+      <button class="tab" role="tab" aria-selected="false" style="--c:#2f6f9f"><span class="dot"></span>📄 ${T('Γραμμική · Ιούν 2024', 'Linear · June 2024')}</button></div>
+    <div class="content">
+      <div class="course-h"><div><h3>${T('Σήματα και Συστήματα', 'Signals and Systems')}</h3><div class="sub">${T('Κορμός · 4ο εξάμηνο · 6 ECTS · 14 εξεταστικές με θέματα', 'Core · 4th semester · 6 ECTS · 14 exam sessions with papers')}</div></div>
+        <div class="acts"><button class="btn star-on" aria-pressed="true" aria-label="${T('Αγαπημένο', 'Favourite')}">★</button><button class="btn">📁 ${T('Φάκελος', 'Folder')}</button><button class="btn">✍️ ${T('Νέα λύση', 'New solution')}</button><button class="btn primary">📤 ${T('Δημοσίευση λύσης', 'Publish a solution')}</button></div></div>
+      <div class="subtabs"><span class="on">${T('Θέματα και λύσεις', 'Exams and solutions')}</span><span>${T('Αρχεία', 'Files')}</span><span>💬 #${T('σήματα-και-συστήματα', 'signals-and-systems')}</span><span>📰 Forum</span></div>
+      <table class="exams"><thead><tr><th>${T('Έτος', 'Year')}</th><th>${T('Φεβρουάριος', 'February')}</th><th>${T('Ιούνιος', 'June')}</th><th>${T('Σεπτέμβριος', 'September')}</th></tr></thead>
+        <tbody>${Y.map(([y, ...c]) => `<tr><td class="y">${y}</td>${c.map(cell).join('')}</tr>`).join('')}</tbody></table>
+      <p style="color:var(--ink3);font-size:12.5px;margin-top:14px">${T('Οι τρεις καταστάσεις μιας λύσης δεν μπερδεύονται: η πρόταση έχει διακεκομμένο περίγραμμα, η λύση υπό έλεγχο ένα δαχτυλίδι k/n, η εγκεκριμένη τη σφραγίδα. Η σφραγίδα υπολογίζεται από τις εγκρίσεις στο GitHub.', 'A solution’s three states never mix: a proposal has a dashed outline, a solution in review a k/n ring, an approved one the stamp. The stamp is computed from the approvals on GitHub.')}</p>
+    </div></section>`;
+  const panel = `<aside class="panel"><div class="side-head">${T('Για αυτό το μάθημα', 'About this course')}</div><div class="pbody">
+      <h4>${T('Φεβ 2025 · Θέμα 3', 'Feb 2025 · Problem 3')}<span class="count">3 ${T('λύσεις', 'solutions')}</span></h4>
+      <div class="item">${av('kyma', 28)}<div class="t"><b>kyma#4821</b>${sol.stamp()}</div></div>
+      <div class="item">${av('fourier', 28)}<div class="t"><b>fourier#1130</b>${sol.review(1, 2)}</div></div>
+      <div class="item">${av('lamda', 28)}<div class="t"><b>lamda#0907</b>${sol.prop()}</div></div>
+      <h4>💬 ${T('Σχόλια', 'Comments')}<span class="count">4</span></h4>
+      <div class="nav-card"><b>tau#3310</b><span>${T('«Στο βήμα 2 λείπει η συνθήκη αιτιατότητας.» · στη γραμμή 18 της πηγής', '“Step 2 misses the causality condition.” · on line 18 of the source')}</span></div>
+      ${links()}
+      <h4>🧭 ${T('Ο Navigator προτείνει', 'The Navigator suggests')}</h4>
+      <div class="nav-card"><b>${T('Παρόμοιο θέμα: Ιούν 2023 · Θέμα 2', 'A similar problem: June 2023 · Problem 2')}</b><span>${T('Μετασχηματισμός Laplace με αρχικές συνθήκες', 'Laplace transform with initial conditions')}</span></div>
+      <div class="nav-card"><b>${T('Άνοιξε το #σήματα-και-συστήματα', 'Open #signals-and-systems')}</b><span>${T('2 νήματα για τον Φεβ 2025', '2 threads on Feb 2025')}</span></div>
+    </div></aside>`;
+  return `<div class="${cls('app', dark() && 'dark')}">${rail('courses')}${side}${main}${panel}</div>`;
+}
+
+// ---------------------------------------------------------------- screen: the PDF editor (D234–D236, D243, D292)
+function pdfScreen() {
+  const tb = (icon, label, on, words) => `<button class="tool" aria-pressed="${!!on}" aria-label="${esc(label)}" title="${esc(label)}">${icon}${words ? ' ' + label : ''}</button>`;
+  const main = `<section class="main">${topBar(T('Σήματα και Συστήματα', 'Signals and Systems'), T('Φεβρουάριος 2025 · θέματα', 'February 2025 · exam paper'))}
+    <div class="tabs" role="tablist"><button class="tab" role="tab" aria-selected="false" style="--c:#2e8b6a"><span class="dot"></span>${T('Σήματα και Συστήματα', 'Signals and Systems')}</button>
+      <button class="tab" role="tab" aria-selected="true" style="--c:#2e8b6a"><span class="dot"></span>📄 ${T('Σήματα · Φεβ 2025.pdf', 'Signals · Feb 2025.pdf')}</button>
+      <button class="tab" role="tab" aria-selected="false" style="--c:#2e8b6a"><span class="dot"></span>✎ ${T('Λύση · Θέμα 3', 'Solution · Problem 3')}</button></div>
+    <div class="pdfbar" role="toolbar" aria-label="${T('Εργαλεία PDF', 'PDF tools')}">
+      ${tb('🔍', T('Εύρεση', 'Find'))}${tb('𝐈', T('Επιλογή κειμένου', 'Select text'))}<span class="sep"></span>
+      ${tb('🖍️', T('Μαρκαδόρος', 'Highlighter'))}${tb('✏️', T('Πένα', 'Pen'))}${tb('T', T('Κείμενο', 'Text'))}<span class="sep"></span>
+      ${tb('∑', T('Εικόνα → LaTeX', 'Image → LaTeX'), true, true)}${tb('✍️', T('Λύση δίπλα', 'Solution beside'), false, true)}
+      <span class="pg">${T('Σελίδα 1 από 2 · 100%', 'Page 1 of 2 · 100%')}</span></div>
+    <div class="split">
+      <div class="viewer"><div class="page" aria-label="${T('Σελίδα PDF (συνθετικό παράδειγμα)', 'PDF page (synthetic example)')}">
+        <h5>${T('Σήματα και Συστήματα', 'Signals and Systems')}</h5><div class="sub">${T('Εξέταση Φεβρουαρίου 2025 · διάρκεια 3 ώρες', 'February 2025 exam · 3 hours')}</div>
+        <p><b>${T('Θέμα 1.', 'Problem 1.')}</b> ${T('Να βρεθεί ο μετασχηματισμός Fourier του σήματος', 'Find the Fourier transform of the signal')} x(t) = e<sup>−2|t|</sup>.</p>
+        <p><b>${T('Θέμα 2.', 'Problem 2.')}</b> ${T('Να εξεταστεί αν το σύστημα y(t) = t·x(t) είναι γραμμικό και χρονικά αμετάβλητο.', 'Is the system y(t) = t·x(t) linear and time invariant?')}</p>
+        <p><b class="circled">${T('Θέμα 3.', 'Problem 3.')}</b> ${T('Δίνεται το', 'Consider the')} <span class="hl">${T('αιτιατό', 'causal')}</span> ${T('σύστημα με διαφορική εξίσωση', 'system with the differential equation')}</p>
+        <div class="eq"><span class="ocr">y″(t) + 3y′(t) + 2y(t) = x(t)<span class="ocrpop" role="dialog" aria-label="${T('Εικόνα → LaTeX', 'Image → LaTeX')}"><b>∑ ${T('Αναγνώστηκε, τοπικά', 'Read here, locally')}</b>
+          <code>y''(t)+3y'(t)+2y(t)=x(t)</code><span class="row"><button>${T('Αντιγραφή', 'Copy')}</button><button>${T('Στη λύση', 'Into the solution')}</button><button>${T('Διόρθωση', 'Edit')}</button></span></span></span></div>
+        <p>${T('(α) Να βρεθεί η συνάρτηση μεταφοράς H(s) και η περιοχή σύγκλισης.', '(a) Find the transfer function H(s) and its region of convergence.')}<br>${T('(β) Να βρεθεί η κρουστική απόκριση h(t).', '(b) Find the impulse response h(t).')}</p>
+        <p><b>${T('Θέμα 4.', 'Problem 4.')}</b> ${T('Σήμα με ζώνη 4 kHz δειγματοληπτείται με 6 kHz. Να εξηγηθεί τι συμβαίνει.', 'A 4 kHz band-limited signal is sampled at 6 kHz. Explain what happens.')}</p>
+        <div class="tbox">${T('Θέμα 3: προσοχή στην ROC· αιτιατό → δεξιά του δεξιότερου πόλου', 'Problem 3: mind the ROC; causal → right of the rightmost pole')}</div>
+      </div></div>
+      <div class="editor"><div class="edhead">✎ ${T('Θέμα 3 · Markdown', 'Problem 3 · Markdown')}<button class="tool" aria-label="${T('Προεπισκόπηση', 'Preview')}" title="${T('Προεπισκόπηση', 'Preview')}">👁</button><button class="btn primary">📤 ${T('Δημοσίευση', 'Publish')}</button></div>
+<pre class="src"><span class="h">## ${T('Θέμα 3', 'Problem 3')}</span>
+
+${T('Με μετασχηματισμό Laplace και μηδενικές', 'With the Laplace transform and zero')}
+${T('αρχικές συνθήκες:', 'initial conditions:')}
+
+<span class="mx">$$H(s) = \\frac{Y(s)}{X(s)} = \\frac{1}{s^2 + 3s + 2}$$</span>
+
+${T('Οι πόλοι είναι', 'The poles are')} <span class="mx">$s=-1$</span> ${T('και', 'and')} <span class="mx">$s=-2$</span>${T(', άρα', ', so')}
+${T('για αιτιατό σύστημα η ROC είναι', 'for a causal system the ROC is')}
+<span class="mx">$\\mathrm{Re}\\{s\\} &gt; -1$</span>.<span class="cur"></span></pre></div>
+    </div></section>`;
+  const panel = `<aside class="panel"><div class="side-head">${T('Για αυτό το έγγραφο', 'About this document')}</div><div class="pbody">
+      <h4>${T('Θέμα 3', 'Problem 3')}<span class="count">3 ${T('λύσεις', 'solutions')}</span></h4>
+      <div class="item">${av('kyma', 28)}<div class="t"><b>kyma#4821</b>${sol.stamp()}</div></div>
+      <div class="item">${av('fourier', 28)}<div class="t"><b>fourier#1130</b>${sol.review(1, 2)}</div></div>
+      <div class="item">${av('me', 28)}<div class="t"><b>${T('Η δική σου', 'Yours')}</b><span>${T('Πρόχειρο, μόνο σε αυτόν τον υπολογιστή', 'A draft, on this computer only')}</span></div></div>
+      ${links()}
+      <h4>🔒 ${T('Τα σχέδιά σου', 'Your marks')}</h4>
+      <p style="font-size:12.5px;color:var(--ink3);margin:0 4px">${T('Μαρκαδόρος, πένα και κουτιά είναι ιδιωτικά· το PDF δεν αλλάζει.', 'Highlights, pen and boxes are private; the PDF is unchanged.')}</p>
+    </div></aside>`;
+  return `<div class="${cls('app', dark() && 'dark')}">${rail('courses')}${courseSide()}${main}${panel}</div>`;
+}
+
+// ---------------------------------------------------------------- screen: a channel
+function channelSide(activeDm) {
+  return `<aside class="side"><div class="side-head"><span>${T('ΣΗΜΜΥ · κοινό chat', 'ECE · shared chat')}</span><button aria-label="${T('Επιλογές', 'Options')}">▾</button></div>
+    <div class="side-body">
+      <div class="dmtabs"><span class="${activeDm ? '' : 'on'}">${T('Κανάλια', 'Channels')}</span><span class="${activeDm ? 'on' : ''}">${T('Μηνύματα', 'Messages')} · 3</span></div>
+      <div class="cat"><span class="chev">▼</span>${T('Γενικά', 'General')}</div>
+      <button class="ch"><span class="hash">#</span>${T('γενικά', 'general')}</button><button class="ch unread"><span class="hash">#</span>${T('ανακοινώσεις', 'announcements')}</button><button class="ch"><span class="hash">#</span>${T('βοήθεια', 'help')}</button>
+      <div class="cat"><span class="chev">▼</span>${T('Μαθήματα', 'Courses')}</div>
+      <button class="ch" aria-current="page"><span class="hash">#</span>${T('σήματα-και-συστήματα', 'signals-and-systems')}</button>
+      <button class="ch unread"><span class="hash">#</span>${T('μεταγλωττιστές', 'compilers')}<span class="mention" style="margin-left:auto">@1</span></button>
+      <button class="ch"><span class="hash">#</span>${T('γραμμική-άλγεβρα', 'linear-algebra')}</button>
+      <div class="cat"><span class="chev">▼</span>${T('Τα κανάλια μου', 'My channels')}</div>
+      <button class="ch"><span class="hash">#</span>${T('ομάδα-μελέτης-4ου', 'study-group-4th')}</button>
+      <div class="cat"><span class="chev">▼</span>${T('Φωνή', 'Voice')}</div>
+      <button class="ch" title="${T('Μέχρι να υπάρξουν κλήσεις στο DesMou (D287)', 'Until DesMou has calls (D287)')}"><span class="hash">🎧</span>${T('Φωνητικά στο Discord ΣΗΜΜΥ', 'Voice on the ECE Discord')}<span class="ext">↗</span></button>
+    </div>${me()}</aside>`;
+}
+function channelScreen() {
+  const msg = (k, name, role, time, html, extra = '') => `<div class="m ${extra}">${av(k, 38)}<div class="body"><div class="meta"><b>${name}</b>${role}<span>${time}</span></div>${html}</div></div>`;
+  const R = { coord: `<span class="role coord">${T('Συντονιστής', 'Coordinator')}</span>`, rev: `<span class="role rev">${T('Ελεγκτής', 'Reviewer')}</span>`, sol: `<span class="role sol">${T('Λύτης', 'Solver')}</span>` };
+  const main = `<section class="main">${topBar('<span style="color:var(--ink3)">#</span> ' + T('σήματα-και-συστήματα', 'signals-and-systems'), T('Θέματα, λύσεις και απορίες για το μάθημα · 📌 2', 'Exams, solutions and questions for the course · 📌 2'),
+      `<button class="icon-btn" title="${T('Νήματα', 'Threads')}" aria-label="${T('Νήματα', 'Threads')}">🧵</button><button class="icon-btn" title="${T('Καρφιτσωμένα', 'Pinned')}" aria-label="${T('Καρφιτσωμένα', 'Pinned')}">📌</button><button class="icon-btn" title="${T('Χάρτης νημάτων', 'Thread map')}" aria-label="${T('Χάρτης νημάτων', 'Thread map')}">🕸️</button>`)}
+    <div class="msgs">
+      <div class="day">${T('Σήμερα', 'Today')}</div>
+      ${msg('fourier', 'fourier', R.sol, '14:02', `<p>${T('Ανέβασα λύση για το Θέμα 3 του Φεβ 2025. Όποιος έχει χρόνο, ας ρίξει μια ματιά στο βήμα 2.', 'I put up a solution for Problem 3 of Feb 2025. If anyone has time, please look at step 2.')}</p>
+        <div class="card-sys"><b>📤 ${T('Νέα λύση υπό έλεγχο', 'New solution in review')}</b>${T('Σήματα και Συστήματα · Φεβ 2025 · Θέμα 3', 'Signals and Systems · Feb 2025 · Problem 3')} &nbsp;${sol.review(1, 2)}</div>
+        <span class="thread">🧵 <b>${T('3 απαντήσεις', '3 replies')}</b> ${T('· τελευταία πριν από 5 λεπτά', '· last 5 minutes ago')}</span>`)}
+      ${msg('tau', 'tau', R.rev, '14:09', `<p>${T('Κοίταξα το βήμα 2: για να ισχύει', 'I looked at step 2: for')} <span class="math">X(s) = 1/(s+2)</span> ${T('χρειάζεται Re{s} > −2. Το έγραψα ως σχόλιο στη γραμμή 18.', 'to hold you need Re{s} > −2. I left it as a comment on line 18.')}</p>`)}
+      ${msg('kyma', 'kyma', R.coord, '14:15', `<p><span class="at">@astrolavos</span> ${T('θες να γίνεις δεύτερος ελεγκτής εδώ; Ο ρόλος σου επιτρέπει.', 'do you want to be the second reviewer here? Your role allows it.')}</p>`, 'mention')}
+      ${msg('nav', 'Navigator', `<span class="role rev" style="background:var(--side);color:var(--ink2)">${T('μόνο για σένα', 'only you')}</span>`, '14:16', `<p>${T('Βρήκα δύο παρόμοια θέματα: Ιούν 2023 · Θέμα 2 και Σεπτ 2022 · Θέμα 1. Τα ανοίγω;', 'I found two similar problems: June 2023 · Problem 2 and Sept 2022 · Problem 1. Shall I open them?')}</p>`)}
+    </div>
+    <div class="composer">＋<span class="grow">${T('Γράψε στο #σήματα-και-συστήματα · @Navigator για βοήθεια', 'Write in #signals-and-systems · @Navigator for help')}</span>😊</div></section>`;
+  const person = (k, n, on) => `<div class="item">${av(k, 28, on ? 'on' : '')}<div class="t"><b>${n}</b></div></div>`;
+  const panel = `<aside class="panel"><div class="side-head">${T('Μέλη και νήματα', 'Members and threads')}</div><div class="pbody">
+      <h4>${T('Συντονιστές', 'Coordinators')}<span class="count">1</span></h4>${person('kyma', 'kyma', 1)}
+      <h4>${T('Ελεγκτές', 'Reviewers')}<span class="count">2</span></h4>${person('tau', 'tau', 1)}${person('ohm', 'ohm', 0)}
+      <h4>${T('Λύτες', 'Solvers')}<span class="count">5</span></h4>${person('fourier', 'fourier', 1)}${person('lamda', 'lamda', 0)}
+      <h4>${T('Μέλη', 'Members')}<span class="count">34</span></h4>
+      <h4>🕸️ ${T('Χάρτης νημάτων', 'Thread map')}</h4>
+      <svg class="tmap" viewBox="0 0 260 150" role="img" aria-label="${T('Χάρτης νημάτων: νήματα, κανάλια και μαθήματα', 'Thread map: threads, channels and courses')}">
+        <g stroke="var(--line)" stroke-width="2"><line x1="130" y1="75" x2="60" y2="38"/><line x1="130" y1="75" x2="205" y2="40"/><line x1="130" y1="75" x2="70" y2="118"/><line x1="130" y1="75" x2="200" y2="115"/><line x1="205" y1="40" x2="200" y2="115" stroke-dasharray="4 4"/></g>
+        <circle cx="130" cy="75" r="17" fill="#2e8b6a"/><text x="130" y="80" text-anchor="middle" font-size="12" fill="#fff" font-weight="700">ΣΣ</text>
+        <circle cx="60" cy="38" r="10" fill="#db2777"/><circle cx="205" cy="40" r="12" fill="#db2777"/><circle cx="70" cy="118" r="8" fill="#2888c7"/><circle cx="200" cy="115" r="9" fill="#2888c7"/>
+        <text x="60" y="20" text-anchor="middle" font-size="10" fill="var(--ink2)">${T('Φεβ 25 · Θ3', 'Feb 25 · P3')}</text><text x="205" y="20" text-anchor="middle" font-size="10" fill="var(--ink2)">Laplace</text>
+        <text x="70" y="143" text-anchor="middle" font-size="10" fill="var(--ink2)">#${T('βοήθεια', 'help')}</text><text x="200" y="143" text-anchor="middle" font-size="10" fill="var(--ink2)">${T('Ιούν 23 · Θ2', 'June 23 · P2')}</text>
+      </svg>
+    </div></aside>`;
+  return `<div class="${cls('app', dark() && 'dark')}">${rail('chat')}${channelSide(false)}${main}${panel}</div>`;
+}
+
+// ---------------------------------------------------------------- screen: private conversations
+function dmSide() {
+  const conv = (k, name, preview, time, opts = {}) => `<div class="${cls('dm', opts.unread && 'unread')}" ${opts.on ? 'aria-current="page"' : ''}>${opts.ring ? `<span class="ring">${av(k, 46)}</span>` : av(k, 46, opts.online ? 'on' : '')}
+      <div class="t"><b>${name}${opts.pin ? ' <span class="lock" title="' + T('Καρφιτσωμένη', 'Pinned') + '">📌</span>' : ''}</b><span>${preview} · ${time}</span></div>${opts.unread ? '<span class="u"></span>' : ''}</div>`;
+  return `<aside class="side"><div class="side-head"><span>${T('Μηνύματα', 'Messages')}</span><button aria-label="${T('Νέο μήνυμα', 'New message')}" title="${T('Νέο μήνυμα', 'New message')}">✎</button></div>
+    <div class="side-body">
+      <div class="search">🔍 ${T('Αναζήτηση', 'Search')}</div>
+      <div class="stories" aria-label="${T('Καρφιτσωμένες συζητήσεις', 'Pinned conversations')}">
+        <div class="story"><span class="ring">${av('kyma', 46)}</span>kyma</div><div class="story"><span class="ring">${av('tau', 46)}</span>tau</div><div class="story">${av('delta', 46)}${T('Ομάδα 4ου', '4th group')}</div><div class="story">${av('sigma', 46)}sigma</div></div>
+      <div class="dmtabs"><span class="on">${T('Κύρια', 'Primary')}</span><span>${T('Αιτήματα', 'Requests')} · 2</span></div>
+      ${conv('kyma', 'kyma', T('Τέλεια, το είδα 👍', 'Great, I saw it 👍'), T('2λ', '2m'), { on: 1, pin: 1, online: 1 })}
+      ${conv('delta', T('Ομάδα μελέτης 4ου', '4th semester study group'), T('ohm: Αύριο 10:00 στη βιβλιοθήκη;', 'ohm: Tomorrow 10:00 at the library?'), T('12λ', '12m'), { unread: 1 })}
+      ${conv('tau', 'tau', T('Εσύ: Σ’ ευχαριστώ για το σχόλιο', 'You: Thanks for the comment'), T('1ω', '1h'), { pin: 1 })}
+      ${conv('ohm', 'ohm', T('Έστειλε μια αντίδραση ♥', 'Reacted ♥'), T('χθες', 'yesterday'))}
+      ${conv('sigma', 'sigma', T('Εσύ: Ποιο βιβλίο διάβασες;', 'You: Which book did you read?'), T('Δευ', 'Mon'))}
+    </div>${me()}</aside>`;
+}
+function dmScreen(withCall) {
+  const main = `<section class="main"><div class="top">${av('kyma', 32, 'on')}<h2 style="flex-direction:column;align-items:flex-start;gap:0">kyma<span style="font-size:12px;font-weight:500;color:var(--ink3)">🔒 ${T('Από άκρο σε άκρο · κλειδί επαληθευμένο', 'End to end · key verified')}</span></h2>
+      <div class="tools"><button class="icon-btn" aria-label="${T('Κλήση ήχου', 'Audio call')}" title="${T('Κλήση ήχου', 'Audio call')}" data-call>📞</button><button class="icon-btn" aria-label="${T('Βιντεοκλήση', 'Video call')}" title="${T('Βιντεοκλήση', 'Video call')}" data-call>🎥</button><button class="icon-btn" aria-label="${T('Πληροφορίες', 'Details')}">ⓘ</button></div></div>
+    <div class="conv" id="conv">
+      <div class="e2e">🔒 ${T('Τα μηνύματα αυτής της συζήτησης κρυπτογραφούνται από άκρο σε άκρο. Ο relay βλέπει ποιος γράφει σε ποιον και πότε, όχι τι γράφετε.', 'Messages in this conversation are end-to-end encrypted. The relay sees who writes to whom and when, not what you write.')}</div>
+      <div class="day">${T('Σήμερα 13:40', 'Today 13:40')}</div>
+      <div class="b in" data-react>${T('Είδες τη λύση του fourier για το Θέμα 3;', 'Did you see fourier’s solution to Problem 3?')}</div>
+      <div class="b in" data-react>${T('Θέλει έναν δεύτερο ελεγκτή', 'It needs a second reviewer')}</div>
+      <div class="gap"></div>
+      <div class="b out" data-react>${T('Ναι, την κοιτάζω τώρα. Το βήμα 2 θέλει τη συνθήκη για το Re{s}', 'Yes, I’m looking at it now. Step 2 needs the condition on Re{s}')}<span class="react">♥</span></div>
+      <div class="gap"></div>
+      <div class="b out" data-react>${T('Θα αφήσω σχόλιο στη γραμμή', 'I’ll leave a comment on the line')}</div>
+      <div class="b in" data-react>${T('Τέλεια, το είδα 👍', 'Great, I saw it 👍')}</div>
+      <div class="seen">${T('Διπλό κλικ σε ένα μήνυμα για ♥', 'Double-click a message for ♥')}</div>
+    </div>
+    <div class="pill-composer">😊<span class="grow">${T('Μήνυμα…', 'Message…')}</span><button class="send">${T('Αποστολή', 'Send')}</button></div></section>`;
+  const panel = `<aside class="panel"><div class="side-head">${T('Λεπτομέρειες', 'Details')}</div><div class="pbody">
+      <div class="profile">${av('kyma', 72)}<b>kyma</b><div style="color:var(--ink3);font-size:12.5px">#4821 · ${T('Συντονίστρια λύσεων', 'Solutions coordinator')}</div></div>
+      <h4>🔑 ${T('Επαλήθευση κλειδιού', 'Key verification')}</h4>
+      <div class="fp">4821 9930 1274 0586<br>3317 6402 8851 2096</div>
+      <p style="font-size:12px;color:var(--ink3);margin:6px 2px">${T('Συγκρίνετε τους αριθμούς από κοντά ή με QR. Αν ταιριάζουν, κανείς δεν μπήκε στη μέση.', 'Compare the numbers in person or by QR. If they match, nobody is in between.')}</p>
+      <h4>${T('Κοινά μαθήματα', 'Courses in common')}</h4>
+      <div class="item"><span class="rowbadge" style="--c:#2e8b6a">Σ</span><div class="t"><b>${T('Σήματα και Συστήματα', 'Signals and Systems')}</b></div></div>
+      <div class="item"><span class="rowbadge" style="--c:#2e8b6a">Λ</span><div class="t"><b>${T('Μεταγλωττιστές', 'Compilers')}</b></div></div>
+      <h4>${T('Ιδιωτικότητα', 'Privacy')}</h4>
+      <div class="item">🛈<div class="t"><b>${T('Τι κρατά ο relay', 'What the relay keeps')}</b><span>${T('Κρυπτογραφημένα, έως 30 μέρες', 'Encrypted, up to 30 days')}</span></div></div>
+      <div class="item">⛔<div class="t"><b>${T('Αποκλεισμός', 'Block')}</b></div></div>
+    </div></aside>`;
+  const call = withCall ? callSheet() : '';
+  return `<div class="${cls('app', dark() && 'dark')}">${rail('chat')}${dmSide()}${main}${panel}${call}</div>`;
+}
+
+// ---------------------------------------------------------------- before the call (D287)
+function callSheet() {
+  return `<div class="scrim"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="call-h">
+    <h3 id="call-h">${av('kyma', 40, 'on')}${T('Κλήση με την kyma', 'Call kyma')}</h3>
+    <p class="lead">${T('Πριν από την κλήση, τι ισχύει τώρα, για να ξέρεις αν αξίζει.', 'Before you call, what holds right now, so you know whether it will work.')}</p>
+    <div class="check"><span class="ic">📶</span><b>${T('Φόρτιση συστήματος', 'System load')}</b><span class="ok">${T('Χαμηλή', 'Low')}</span>
+      <div class="meter" style="--v:31%"><i></i></div><span class="d">${T('31% του ημερήσιου ορίου του relay έχει χρησιμοποιηθεί σήμερα', '31% of the relay’s daily allowance is used today')}</span></div>
+    <div class="check"><span class="ic">🔗</span><b>${T('Δίκτυο', 'Network')}</b><span class="ok">${T('Απευθείας', 'Direct')}</span>
+      <span class="d">${T('Οι δύο υπολογιστές βρίσκουν ο ένας τον άλλον χωρίς ενδιάμεσο (TURN)', 'The two computers reach each other without a relay in between (TURN)')}</span></div>
+    <div class="check"><span class="ic">🎙️</span><b>${T('Μικρόφωνο', 'Microphone')}</b><span class="ok"><span class="levels" aria-hidden="true"><i style="height:5px"></i><i style="height:9px"></i><i style="height:13px"></i><i style="height:7px"></i></span> ${T('Έτοιμο', 'Ready')}</span>
+      <span class="d">${T('Μικρόφωνο USB · ακούγεσαι', 'USB microphone · you can be heard')}</span></div>
+    <div class="check"><span class="ic">📷</span><b>${T('Κάμερα', 'Camera')}</b><span class="warn">${T('Θέλει άδεια', 'Needs permission')}</span>
+      <span class="d">${T('Για βίντεο, δώσε άδεια μία φορά· για ήχο δεν χρειάζεται', 'For video, allow it once; audio does not need it')}</span></div>
+    <div class="verdict"><b>✓ ${T('Η κλήση ήχου μπορεί να γίνει τώρα.', 'An audio call can start now.')}</b>${T('Για βίντεο, η εκτίμηση είναι μέτρια σε αυτό το δίκτυο.', 'For video, the estimate is fair on this network.')}</div>
+    <div class="row"><button class="btn primary">📞 ${T('Κλήση ήχου', 'Audio call')}</button><button class="btn">🎥 ${T('Βίντεο', 'Video')}</button><button class="btn" data-close>${T('Όχι τώρα', 'Not now')}</button></div>
+    <p class="fine">${T('Σχέδιο (D287): η υποδομή των κλήσεων περιμένει την άδεια για το relay και το C7· οι δωρεάν μηχανές (STUN/TURN) θα επιλεγούν αργότερα. Μέχρι τότε: φωνητικά στο Discord ΣΗΜΜΥ ↗', 'Plan (D287): the calls’ infrastructure waits for the relay permission and C7; the free engines (STUN/TURN) are chosen later. Until then: voice on the ECE Discord ↗')}</p>
+  </div></div>`;
+}
+
+// ---------------------------------------------------------------- the chat's own window (C8)
+function windowScreen() {
+  const app = `<div class="${cls('app', dark() && 'dark')}">${rail('dm', true)}${dmSide()}<section class="main">
+      <div class="top">${av('delta', 30)}<h2>${T('Ομάδα μελέτης 4ου', '4th semester study group')}</h2><span class="topic">🔒 ${T('5 μέλη · από άκρο σε άκρο', '5 members · end to end')}</span></div>
+      <div class="conv"><div class="b in">${T('Αύριο 10:00 στη βιβλιοθήκη;', 'Tomorrow 10:00 at the library?')}</div><div class="b in">${T('Φέρνω τις σημειώσεις για Laplace', 'I’ll bring the Laplace notes')}</div><div class="gap"></div><div class="b out">${T('Μέσα! 🙌', 'I’m in! 🙌')}<span class="react">♥</span></div></div>
+      <div class="pill-composer">😊<span class="grow">${T('Μήνυμα…', 'Message…')}</span><button class="send">${T('Αποστολή', 'Send')}</button></div></section></div>`;
+  const quick = `<div class="quick" role="dialog" aria-label="${T('Μετάβαση', 'Jump to')}"><div class="q">🔍 ${T('σήμα', 'sign')}<span class="kbd">Esc</span></div>
+      <div class="hit on"><span class="hash" style="color:var(--ink3)">#</span>${T('σήματα-και-συστήματα', 'signals-and-systems')}<span class="k">${T('Κανάλι · ΣΗΜΜΥ', 'Channel · ECE')}</span></div>
+      <div class="hit">${av('sigma', 22)}sigma<span class="k">${T('Μήνυμα', 'Message')}</span></div>
+      <div class="hit">🧵 ${T('Σήματα Φεβ 2025 · Θέμα 3', 'Signals Feb 2025 · Problem 3')}<span class="k">${T('Νήμα', 'Thread')}</span></div>
+      <div class="hint">↑↓ ${T('για επιλογή', 'to choose')} · Enter ${T('για άνοιγμα', 'to open')} · ${T('Ctrl K από οπουδήποτε', 'Ctrl K from anywhere')}</div></div>`;
+  return `<div class="${cls('desk', dark() && 'dark')}"><div class="win"><div class="titlebar">${LOGO}${WORD(false)}<span class="by">· Chat</span><span class="wbtn"><span>—</span><span>☐</span><span>✕</span></span></div>${app}${quick}</div></div>`;
+}
+
+// ---------------------------------------------------------------- notes for the approval
+function notes() {
+  const items = S.lang === 'el' ? [
+    '<b>Η διάταξη:</b> rail αριστερά, sidebar με κατηγορίες και κανάλια, η κύρια περιοχή με τις σημερινές προβολές (καρτέλες, σελίδα μαθήματος, editor), δεξί πάνελ πλαισίου, το πάνελ του ατόμου κάτω αριστερά.',
+    '<b>Τα χρώματα:</b> δικά μας, όχι του Discord. Σκοτεινό θέμα σε ναυτικό μπλε, φωτεινό σε γαλάζιο· προεπιλογή του συστήματος. Το ροζ σημαίνει «ενεργό» και «σφραγίδα», όπως πριν· μόνο το λογότυπο (το M) και η πάνω μπάρα γίνονται γαλάζια.',
+    '<b>Το rail:</b> πλακίδια τρισδιάστατα όπως το λογότυπο· το ενεργό ροζ, με ένδειξη στα αριστερά. Κάτω, οι θέσεις των modules (Exam Atlas, «＋»).',
+    '<b>Οι λύσεις:</b> τρεις καταστάσεις που δεν μπερδεύονται, με σχήμα και λέξεις, όχι μόνο χρώμα: πρόταση (διακεκομμένο), υπό έλεγχο (δαχτυλίδι k/n), εγκεκριμένη (σφραγίδα).',
+    '<b>Τα κανάλια:</b> ρόλοι δίπλα στα ονόματα, νήματα, mentions, η κάρτα μιας νέας λύσης, ο Navigator που απαντά μόνο σε σένα, μέλη ανά ρόλο, ο χάρτης νημάτων.',
+    '<b>Τα μηνύματα:</b> αίσθηση Instagram: καρφιτσωμένες συζητήσεις πάνω, αιτήματα από αγνώστους χωριστά, φούσκες, διπλό κλικ για ♥ (δοκίμασέ το), το λουκέτο και η επαλήθευση κλειδιού.',
+    '<b>Πριν από την κλήση:</b> φόρτιση συστήματος, δίκτυο, μικρόφωνο, κάμερα και μια σαφής κρίση· μετά οι επιλογές.',
+    '<b>Το παράθυρο του chat:</b> δικό του, μικρότερο, με Ctrl K προς κάθε κανάλι, συζήτηση ή νήμα.',
+    '<b>Το όνομα DesMou ECE NTUA</b> σε ό,τι βλέπει ο κόσμος (πάνω μπάρα, τίτλος παραθύρου, rail, παράθυρο chat), με τα γράμματα σε μπλε, γαλάζιο και καστανό· το M του λογοτύπου μένει, σε γαλάζιο του ουρανού με καστανούς κόμβους· τα υπόλοιπα όπως ήταν. Το DesMou μένει μόνο ως όνομα του κώδικα (repo, πακέτο, φάκελοι), ώστε να μη μετακινηθεί τίποτα.',
+    '<b>Όλα όσα υπάρχουν μένουν μέσα:</b> ο PDF editor (εύρεση, επιλογή κειμένου, μαρκαδόρος, πένα, κουτιά, Εικόνα → LaTeX, λύση δίπλα), τα Έγγραφα · Editor, τα Εισερχόμενα, το Planner, ο Navigator, η Ροή GitHub, το παράθυρο του Forum και οι σύνδεσμοι κάθε μαθήματος (Forum, Discord, κανάλι, φάκελος).',
+  ] : [
+    '<b>The layout:</b> a rail on the left, a sidebar of categories and channels, the main area with the present views (tabs, course page, editor), a right panel of context, the person’s panel at the bottom left.',
+    '<b>The colours:</b> our own, not Discord’s. A dark theme in navy, a light one in sky blue; the system’s by default. Pink means “active” and “stamp”, as before; only the logo (the M) and the top bar turn sky blue.',
+    '<b>The rail:</b> tiles in 3D like the logo; the active one pink, marked on the left. Below, the places of the modules (Exam Atlas, “＋”).',
+    '<b>Solutions:</b> three states that never mix, by shape and words, not colour alone: a proposal (dashed), in review (a k/n ring), approved (the stamp).',
+    '<b>Channels:</b> roles beside names, threads, mentions, the card of a new solution, the Navigator answering only you, members by role, the thread map.',
+    '<b>Messages:</b> Instagram’s feel: pinned conversations on top, requests from strangers apart, bubbles, double-click for ♥ (try it), the lock and key verification.',
+    '<b>Before a call:</b> system load, network, microphone, camera and a clear verdict; then the choices.',
+    '<b>The chat window:</b> its own, smaller, with Ctrl K to any channel, conversation or thread.',
+    '<b>The name DesMou ECE NTUA</b> in all that people see (the top bar, the window title, the rail, the chat window), the letters in blue, light blue and chestnut; the logo keeps its M, in sky blue with chestnut nodes; the rest as it was. DesMou stays only as the code’s name (repository, package, folders), so nothing moves.',
+    '<b>Everything there is stays inside:</b> the PDF editor (find, text selection, highlighter, pen, boxes, Image → LaTeX, a solution beside), Documents · Editor, the Inbox, the Planner, the Navigator, the GitHub workflow, the Forum window and each course’s links (Forum, Discord, channel, folder).',
+  ];
+  const lockup = (night, sub, tag) => `<figure class="lockfig"><div class="lockup${night ? ' night' : ''}">${LOGO}${WORDMARK(night, sub)}</div><figcaption>${tag}</figcaption></figure>`;
+  // D298: three descriptions under the name to choose from; no institution's emblem.
+  return `<h2>${T('Το λογότυπο (περάστε το ποντίκι από πάνω)', 'The logo (point at it)')}</h2><div class="logos">
+      ${lockup(true, 'ECE NTUA', T('Α · η εκδοχή που διάλεξες (16:40)', 'A · the version you chose (16:40)'))}${lockup(false, 'ECE NTUA', T('το ίδιο σε φωτεινό', 'the same in light'))}${lockup(false, T('για φοιτητές ΣΗΜΜΥ ΕΜΠ', 'for ECE NTUA students'), T('Β · λέει σε ποιους απευθύνεται, χωρίς επίσημη σχέση', 'B · says who it is for, with no official tie'))}${lockup(true, '', T('Γ · μόνο το όνομα και το M', 'C · the name and the M alone'))}</div>
+    <h2>${T('Τι ζητώ να εγκρίνεις', 'What I ask you to approve')}</h2>
+    <p class="quiet">${T('Απάντησε με τους αριθμούς: π.χ. «εγκρίνω 1–5, στο 6 θέλω…». Τίποτα εδώ δεν είναι ακόμα κώδικας της εφαρμογής· μετά την έγκριση έρχονται τα θέματα (D2) και το νέο κέλυφος ως επιλογή «Νέα» (D3), με την «Κλασική» διαθέσιμη μέχρι να γίνει προεπιλογή.', 'Answer by number: e.g. “I approve 1–5, for 6 I want…”. Nothing here is the application’s code yet; after approval come the themes (D2) and the new shell as the choice “New” (D3), with “Classic” available until it becomes the default.')}</p>
+    <ol>${items.map((x) => `<li>${x}</li>`).join('')}</ol>
+    <p class="quiet">${T('Τα ονόματα είναι φανταστικά ψευδώνυμα. Οι αριθμοί (31%, 1/2, 34 μέλη) είναι παραδείγματα, όχι μετρήσεις.', 'The names are invented pseudonyms. The numbers (31%, 1/2, 34 members) are examples, not measurements.')}</p>`;
+}
+
+// ---------------------------------------------------------------- drawing and controls
+function seg(id, options, key) {
+  const box = document.getElementById(id);
+  box.innerHTML = options.map(([v, label]) => `<button type="button" data-v="${v}" aria-pressed="${S[key] === v}">${esc(typeof label === 'function' ? label() : label)}</button>`).join('');
+  box.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; S[key] = b.dataset.v; draw(); };
+}
+function draw() {
+  document.documentElement.lang = S.lang;
+  document.body.classList.toggle('dark', dark());
+  document.getElementById('mock-title').innerHTML = `${LOGO}${WORDMARK(dark())}<small>D1 · ${T('mockup για έγκριση, όχι κώδικας', 'a mockup for approval, not code')}</small>`;
+  document.getElementById('l-screen').textContent = T('Οθόνη', 'Screen');
+  document.getElementById('l-lang').textContent = T('Γλώσσα', 'Language');
+  document.getElementById('l-theme').textContent = T('Θέμα', 'Theme');
+  seg('seg-screen', SCREENS, 'screen');
+  seg('seg-lang', [['el', 'Ελληνικά'], ['en', 'English']], 'lang');
+  seg('seg-theme', [['system', () => T('Του συστήματος', 'System')], ['light', () => T('Φωτεινό', 'Light')], ['dark', () => T('Σκοτεινό', 'Dark')]], 'theme');
+  const doc = { course: T('Σήματα και Συστήματα', 'Signals and Systems'), pdf: T('Σήματα · Φεβ 2025.pdf', 'Signals · Feb 2025.pdf'), channel: '#' + T('σήματα-και-συστήματα', 'signals-and-systems'), dm: 'kyma', call: 'kyma' }[S.screen];
+  const inner = { course: courseScreen, pdf: pdfScreen, channel: channelScreen, dm: () => dmScreen(false), call: () => dmScreen(true), window: windowScreen }[S.screen]();
+  const html = S.screen === 'window' ? inner : `<div class="${cls('mainwin', dark() && 'dark')}"><div class="wtitle">${LOGO}${WORD()}<span class="doc">— ${esc(doc)}</span><span class="wbtn"><span>—</span><span>☐</span><span>✕</span></span></div>${inner}</div>`;
+  document.getElementById('stage').innerHTML = html;
+  document.getElementById('notes').innerHTML = notes();
+}
+// Double-click a bubble for ♥ (Instagram's gesture); a call button opens «before the call».
+document.addEventListener('dblclick', (e) => {
+  const b = e.target.closest('[data-react]');
+  if (!b) return;
+  const r = b.querySelector('.react');
+  if (r) { r.remove(); return; }
+  const h = document.createElement('span'); h.className = 'react pop'; h.textContent = '♥'; b.append(h);
+});
+document.addEventListener('click', (e) => {
+  if (e.target.closest('[data-call]')) { S.screen = 'call'; draw(); }
+  else if (e.target.closest('[data-close]')) { S.screen = 'dm'; draw(); }
+});
+sys.addEventListener('change', () => { if (S.theme === 'system') draw(); });
+draw();
+</script>
+</body>
+</html>
