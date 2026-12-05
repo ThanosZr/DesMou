@@ -5,7 +5,7 @@ name: DesMou desktop browser acceptance
 # A newer push to the same branch cancels the older run of this workflow.
 on:
   push:
-    branches: ['lab-desmou-*']  # USER D302: the branches renamed to DesMou; no lab-desmou-* is left (D310)
+    branches: ['lab-desmou-*']  # USER D302, D310: the lab branches under the app's name
   workflow_dispatch:
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -88,7 +88,7 @@ jobs:
         run: python -m tools.grouping_e2e
       - name: Themes, light, dark and the system's, in every window (D2; offline, headless)
         run: python -m tools.theme_e2e
-      - name: The new DesMou shell beside DesMou's own (D3; offline, headless)
+      - name: The new shell beside the classic one (D3; offline, headless)
         run: python -m tools.shell_e2e
       - name: T007 slice 8 find/replace, source <-> preview, Markdown -> LaTeX (D144); compile and SyncTeX only where TeX is installed, offline
         run: python -m tools.edittools_e2e

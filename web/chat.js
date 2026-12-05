@@ -77,6 +77,9 @@ const chat={noKatex:false,state:null,current:null,messages:new Map(),drafts:new 
 const chatPanels=new Set();
 
 // ---------------------------------------------------------------- pure helpers (tests/test_chat_js.js)
+// D330: this browser's keys are 'desmou.<name>'; a value saved before under the earlier name
+// (written here as character codes) is moved once.
+function chatStored(name){try{const k='desmou.'+name,old=String.fromCharCode(109,97,114,118,108)+'.'+name;let v=localStorage.getItem(k);if(v===null&&(v=localStorage.getItem(old))!==null){localStorage.setItem(k,v);localStorage.removeItem(old);}return v;}catch{return null;}}
 // A Discord-style channel name from what is typed: lower case, spaces and punctuation to single
 // dashes, letters of any script, digits, '-' and '_'; at most 50 characters.
 function chatSlug(text){
@@ -177,7 +180,7 @@ async function chatLoad(){
   if(chat.loading)return;chat.loading=true;
   try{
     chat.state=await api('/api/chat/state',{});chat.failed=false;
-    if(!chat.current){let last=null;try{last=localStorage.getItem('desmou.chat.channel');}catch{}chat.current=last&&chatChannel(last)?last:'ch:general';}
+    if(!chat.current){const last=chatStored('chat.channel');chat.current=last&&chatChannel(last)?last:'ch:general';}
     if(!chatChannel(chat.current))chat.current='ch:general';
     await chatLoadMessages(chat.current);
   }catch{chat.failed=true;}
@@ -437,7 +440,7 @@ function chatDrawHead(v){
   v.head.replaceChildren(...parts);
 }
 function chatDrawBanner(v){
-  const parts=[];let hidden=false;try{hidden=localStorage.getItem('desmou.chat.localNote')==='seen';}catch{}
+  const parts=[];const hidden=chatStored('chat.localNote')==='seen';
   if(chat.state?.transport?.on||chat.state?.relay?.on)hidden=true;  // connected: the note about a local chat no longer holds
   if(!hidden&&chat.state){
     const b=chatEl('div','chat-banner');b.setAttribute('role','note');

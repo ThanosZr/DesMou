@@ -20,6 +20,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+from desmou import legacy
 from desmou.workflow import model
 from desmou.workflow.key import git_blob_sha
 
@@ -218,13 +219,23 @@ class Client:
 
     def roles(self, repo, ref):
         """The roles file at `ref` (a commit or branch); ValueError if missing or invalid."""
-        status, value = self.http.request('GET', '%s%s/contents/.desmou/roles.json?ref=%s' % (bases()[0], self._repo(repo), urllib.parse.quote(ref, safe='')),
-                                          token=self.token)
-        if status == 404:
+        found = []
+        for path in ('.desmou/roles.json', legacy.ROLES_PATH):
+            status, value = self.http.request('GET', '%s%s/contents/%s?ref=%s' % (bases()[0], self._repo(repo), path, urllib.parse.quote(ref, safe='')),
+                                              token=self.token)
+            if status == 404:
+                continue
+            if status != 200 or type(value) is not dict or value.get('encoding') != 'base64' or not isinstance(value.get('content'), str):
+                raise GitHubError(status, _message(value))
+            found.append(value)
+        # A sandbox made before D330 has its roles under the earlier name, protected by its own
+        # code-owner line: one file is read, and two are refused (D330), so a pull request that adds
+        # the other name can never stand in for the maintainer's file.
+        if not found:
             raise ValueError('the repository has no .desmou/roles.json')
-        if status != 200 or type(value) is not dict or value.get('encoding') != 'base64' or not isinstance(value.get('content'), str):
-            raise GitHubError(status, _message(value))
-        raw = base64.b64decode(value['content'])
+        if len(found) > 1:
+            raise ValueError('the repository has two roles files')
+        raw = base64.b64decode(found[0]['content'])
         if len(raw) > 65536:
             raise ValueError('roles file too large')
         return model.validate_roles(json.loads(raw.decode('utf-8')))

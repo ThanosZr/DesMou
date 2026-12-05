@@ -10,7 +10,7 @@ name: DesMou Navigator models
 # USER D223: GPU acceleration is a planned extension; this workflow measures the CPU only.
 on:
   push:
-    branches: ['lab-desmou-*']  # USER D302: the branches renamed to DesMou; no lab-desmou-* is left (D310)
+    branches: ['lab-desmou-*']  # USER D302, D310: the lab branches under the app's name
     paths:
       - 'desmou/navigator_model.py'
       - 'desmou/api/navigator_model_http.py'

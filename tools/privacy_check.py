@@ -4,7 +4,7 @@ import re
 import subprocess
 from pathlib import Path, PurePosixPath
 
-ROOTS = {'desmou', 'desmou', 'web', 'tests', 'tools', 'docs', 'fixtures', '.github', 'relay'}  # relay: R58 Worker source (D089); desmou: R1's bridge (D311)
+ROOTS = {'desmou', 'web', 'tests', 'tools', 'docs', 'fixtures', '.github', 'relay'}  # relay: R58 Worker source (D089)
 TOP = {'run.py', 'pyproject.toml', 'requirements.txt', 'requirements-pdf.txt', 'requirements-models.txt', 'requirements-window.txt', 'LICENSE', 'readme.md', 'README.md', '.gitignore'}
 DENY = {'private', 'workspace', 'outbox', 'cache', 'backups', 'browser-profile', '__pycache__', '.venv', 'screenshots', 'node_modules', '.wrangler'}
 SUFFIX = {'.py', '.md', '.html', '.css', '.js', '.json', '.toml', '.txt', '.yml', '.yaml'}

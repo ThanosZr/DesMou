@@ -41,6 +41,8 @@ import threading
 import time
 from uuid import uuid4
 
+from desmou import legacy
+
 ENGINES = (('xelatex', 'XeLaTeX'), ('pdflatex', 'pdfLaTeX'), ('lualatex', 'LuaLaTeX'))
 ENGINE_NAMES = dict(ENGINES)
 MAX_RUNS = 5
@@ -579,7 +581,7 @@ class LatexRunner:
         source = root / (base + '.pdf')
         if not source.is_file() or source.is_symlink():
             return None
-        keep = root / '.desmou'
+        keep = legacy.hidden(root)
         keep.mkdir(mode=0o700, exist_ok=True)
         # Copied and hashed in chunks (D151): the PDF may be large (bounded by FILES_LIMIT).
         part = keep / ('last.pdf.%s.part' % uuid4().hex)

@@ -27,23 +27,12 @@ class BaselineTests(unittest.TestCase):
         self.assertIn("Βάση εφαρμογής", p.stdout)
         self.assertIn("T002", p.stdout)
 
-    def test_old_module_name_still_starts(self):
-        # R1 (D311): `python -m desmou` is a bridge to the same start, so no guide or shortcut breaks.
-        p = subprocess.run([sys.executable, "-X", "utf8", "-m", "desmou", "--status", "--lang", "el"], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", check=True, timeout=10)
-        self.assertIn("Βάση εφαρμογής", p.stdout)
-        v = subprocess.run([sys.executable, "-m", "desmou", "--version"], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", check=True, timeout=10)
-        self.assertEqual(v.stdout.strip(), desmou.__version__)
-        import desmou
-        self.assertEqual(desmou.__version__, desmou.__version__)
-
     def test_package_renamed(self):
-        # R1 (D311): the code lives in desmou/; desmou/ holds only the two files of the bridge.
+        # R1 (D311): the code lives in desmou/; D330: R1's bridge under the earlier name is gone.
         self.assertTrue((ROOT / "desmou" / "__init__.py").is_file())
-        tracked = subprocess.run(["git", "ls-files", "desmou"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split()
-        if tracked:  # a source folder with Git (the CI, a clone)
-            self.assertEqual(sorted(tracked), ["desmou/__init__.py", "desmou/__main__.py"])
         metadata = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
         self.assertEqual(metadata["project"]["name"], "desmou")
+        self.assertEqual(metadata["tool"]["setuptools"]["packages"]["find"]["include"], ["desmou*"])
 
     def test_invalid_language(self):
         p = subprocess.run([sys.executable, "run.py", "--lang", "invalid"], cwd=ROOT, capture_output=True, timeout=10)

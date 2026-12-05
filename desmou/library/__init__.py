@@ -9,7 +9,7 @@ import sqlite3
 import sys
 from uuid import uuid4
 
-from desmou import portable
+from desmou import legacy, portable
 from .records import FIELDS, encode, ident
 
 SCHEMA_VERSION = 2
@@ -45,7 +45,7 @@ def default_root():
     else:
         candidate = Path(os.environ.get('XDG_DATA_HOME') or Path.home() / '.local' / 'share')
         base = candidate if candidate.is_absolute() else Path.home() / '.local' / 'share'
-    return base / 'DesMou'
+    return legacy.moved(base / 'DesMou', base / legacy.DATA_FOLDER)  # D330: moved once, on first use
 
 
 @dataclass(frozen=True)

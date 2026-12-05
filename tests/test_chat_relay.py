@@ -52,12 +52,15 @@ class Address(unittest.TestCase):
                 api.set_prefs({'relay': True})
 
     def test_the_owners_relay_is_built_in_and_not_contacted_until_turned_on(self):
-        """D210: the deployed Worker's address; offered with nothing to set up, off by default."""
+        """D210: the deployed Worker's address; offered with nothing to set up, off by default.
+        D330: the address of the Worker as the owner deployed it, until it is deployed under the new name."""
+        from desmou import legacy
         with mock.patch.dict(os.environ, {ENV: ''}):
-            self.assertEqual(relay_url(), 'https://desmou-chat.desmou-ntua.workers.dev')
+            self.assertEqual(relay_url(), legacy.RELAY_URL)
+            self.assertTrue(legacy.RELAY_URL.startswith('https://') and legacy.RELAY_URL.endswith('-ntua.workers.dev'))
         with tempfile.TemporaryDirectory() as root, mock.patch.dict(os.environ, {ENV: ''}):
             api = ChatAPI(root)
-            self.assertEqual(api.state()['relay'], {'mode': 'internet', 'on': False, 'available': True, 'host': 'desmou-chat.desmou-ntua.workers.dev'})
+            self.assertEqual(api.state()['relay'], {'mode': 'internet', 'on': False, 'available': True, 'host': legacy.RELAY_URL[len('https://'):]})
             self.assertIsNone(api.relay)
             api.shutdown()
 

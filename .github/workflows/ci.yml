@@ -5,7 +5,7 @@ name: DesMou foundation CI
 # A newer push to the same branch cancels the older run of this workflow.
 on:
   push:
-    branches: ['lab-desmou-*']  # USER D302: the branches renamed to DesMou; no lab-desmou-* is left (D310)
+    branches: ['lab-desmou-*']  # USER D302, D310: the lab branches under the app's name
   workflow_dispatch:
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -34,7 +34,7 @@ jobs:
       - name: Privacy gate (committed blobs)
         run: python tools/privacy_check.py --tracked
       - name: Syntax
-        run: python -m compileall -q desmou desmou run.py tests tools
+        run: python -m compileall -q desmou run.py tests tools
       - name: JavaScript syntax
         run: |
           node --check web/app.js

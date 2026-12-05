@@ -4,7 +4,7 @@
    until the owner approves «Νέα» and its checks pass. The colours are written here as literals and turned
    into variables of web/theme.css by tools/theme_build.py, so the dark theme follows. */
 
-/* The mark: DesMou's in «Κλασική», DesMou's (the M ribbon on the sky-blue tile, the name, who it is for) in «Νέα». */
+/* The mark: the classic one in «Κλασική», the new one (the M ribbon on the sky-blue tile, the name, who it is for) in «Νέα». */
 .brand-k{display:none}
 html[data-shell=new] header .brand-mark,html[data-shell=new] header .brand-word{display:none}
 html[data-shell=new] header .brand-k{display:flex;align-items:center;gap:9px}
@@ -272,17 +272,24 @@ html[data-shell=new] header .brand:hover .kw .pulse{opacity:1;animation:kw-trace
 html[data-shell=new] header .brand:hover .kw .kw-node{animation:kw-node .8s ease-in-out infinite}
 html[data-shell=new] header .brand:hover .kw .kw-bolt{animation:kw-bolt .9s steps(1,end) infinite}
 html[data-shell=new] header .brand:hover .kw .kw-bolt2{animation-delay:.45s}
+/* D330: K, L, M are the circuit's nodes (DesMou); on hover they light one after another. */
+.kw .kw-pin{transform-box:fill-box;transform-origin:center}
+html[data-shell=new] header .brand:hover .kw .kw-pin{animation:kw-pin 1.2s ease-in-out infinite}
+html[data-shell=new] header .brand:hover .kw .kw-pin2{animation-delay:.2s}
+html[data-shell=new] header .brand:hover .kw .kw-pin3{animation-delay:.4s}
 html[data-shell=new] header .brand:hover .kw,html[data-shell=new] header .brand:hover .mk,html[data-shell=new] aside>nav>#home:hover .k-home-mark{animation:kw-glow 2.4s steps(1,end) infinite}
 html[data-shell=new] header .brand:hover .mk .traces,html[data-shell=new] aside>nav>#home:hover .k-home-mark .traces{animation:none;stroke-opacity:.9}
 html[data-shell=new] aside>nav>#home:hover .k-home-mark .sheen{opacity:1;animation:mk-sheen 1.7s ease-in-out infinite}
 html[data-shell=new] aside>nav>#home:hover .k-home-mark .orbit{animation:mk-spin 7s linear infinite}
 @keyframes kw-run{from{stroke-dashoffset:100}to{stroke-dashoffset:0}}
+@keyframes kw-pin{0%,60%,100%{transform:scale(1)}25%{transform:scale(1.4)}}
 @keyframes kw-trace{from{stroke-dashoffset:126}to{stroke-dashoffset:0}}
 @keyframes kw-node{0%,100%{opacity:.5;transform:scale(.8)}50%{opacity:1;transform:scale(1.5)}}
 @keyframes kw-bolt{0%{opacity:1}14%{opacity:0}24%{opacity:.9}36%,100%{opacity:0}}
 @keyframes kw-glow{0%{filter:drop-shadow(0 0 2px var(--k-8fdcff))}10%{filter:drop-shadow(0 0 5px var(--k-c9f0ff)) drop-shadow(0 0 11px var(--k-56b4e9))}14%{filter:drop-shadow(0 0 1px var(--k-8fdcff))}20%{filter:drop-shadow(0 0 6px var(--k-e8f9ff)) drop-shadow(0 0 13px var(--k-56b4e9))}34%,100%{filter:drop-shadow(0 0 3px var(--k-8fdcff)) drop-shadow(0 0 7px var(--k-56b4e966))}}
 @media (prefers-reduced-motion:reduce){
   html[data-shell=new] header .kw .kw-spark,html[data-shell=new] header .mk .traces{animation:none!important}
+  html[data-shell=new] header .brand:hover .kw .kw-pin{animation:none!important}
   html[data-shell=new] header .brand:hover .kw .kw-spark,html[data-shell=new] header .brand:hover .kw .pulse,html[data-shell=new] header .brand:hover .kw .kw-node,html[data-shell=new] header .brand:hover .kw .kw-bolt{animation:none!important;opacity:0}
   html[data-shell=new] header .brand:hover .kw,html[data-shell=new] header .brand:hover .mk,html[data-shell=new] aside>nav>#home:hover .k-home-mark{animation:none!important;filter:drop-shadow(0 0 4px var(--k-8fdcff))}
 }

@@ -33,7 +33,7 @@ implementation:
   (Segoe UI on Windows; the default), Calibri as before, or the wide, legible Verdana; and the
   order of the left menu's buttons, as the person drags them; and (D2) the theme: the system's
   light or dark (the default), or light or dark chosen, in every DesMou window; and (D3) the shell:
-  DesMou's own layout («Κλασική», the default) or the new DesMou shell («Νέα») over the same views.
+  the classic layout («Κλασική», the default) or the new shell («Νέα») over the same views.
 - ``infra`` (track G, USER D322): the address of DesMou's infrastructure on the School's machine, empty
   by default («Δεν βρέθηκε υποδομή»); https, or http to this computer only (a local test infrastructure).
 """
@@ -54,7 +54,7 @@ FORUM_WINDOWS = ('browser', 'app')
 GROUPINGS = ('course', 'kind', 'manual')  # USER D247/D249
 FONTS = ('system', 'classic', 'legible')  # USER D250: the system's UI font, Calibri as before, Verdana
 THEMES = ('system', 'light', 'dark')  # D2 (USER D285 (2), D308): the system's light or dark, or one chosen; web/theme.css
-SHELLS = ('classic', 'new')  # D3 (USER D274, D285 (2), D308): DesMou's own layout, or the new DesMou shell of D1 (web/shell.css)
+SHELLS = ('classic', 'new')  # D3 (USER D274, D285 (2), D308): the classic layout, or the new shell of D1 (web/shell.css)
 # USER D250: the buttons of the left menu (web/index.html), in the order the person put them;
 # empty = DesMou's own order. Buttons not listed follow in DesMou's order.
 MENU_IDS = ('home', 'help', 'features', 'reload', 'sync', 'cancel', 'planner', 'navigator', 'forum', 'discord', 'chat', 'inbox', 'docs', 'organize', 'github')

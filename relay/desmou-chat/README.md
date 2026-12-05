@@ -11,7 +11,9 @@ A Cloudflare Worker with one Durable Object (SQLite storage) that keeps the DesM
 5. **Actions** → **DesMou chat relay deploy (owner, manual)** → **Run workflow** (branch `main`) → **Run workflow**. Σε 1–2 λεπτά η σελίδα του run γράφει «DesMou chat relay deployed» και τη διεύθυνση `https://desmou-chat.<όνομα>.workers.dev`. Το workflow ελέγχει μόνο του ότι απαντά το `/v1/summary`.
 6. Στείλε τη διεύθυνση (δεν είναι μυστική). Μπαίνει στο `DEFAULT_URL`.
 
-Για ξανά deploy (π.χ. μετά από αλλαγή στο `BLOCKED_AUTHORS`), αρκεί το βήμα 5. Για να ακυρώσεις την πρόσβαση, σβήσε το token στο Cloudflare (API Tokens → Delete) ή το secret στο GitHub.
+Για ξανά deploy (π.χ. μετά από αλλαγή στο `BLOCKED_AUTHORS`), αρκεί το βήμα 5.
+
+Μετά τη μετονομασία (D330, D331): ο Worker λέγεται πλέον `desmou-chat`. Ένα deploy (βήμα 5) δημιουργεί τον νέο Worker δίπλα στον παλιό· στείλε τη διεύθυνση που θα γράψει και μπαίνει στο `DEFAULT_URL`. Αν θέλεις και το subdomain του λογαριασμού με το νέο όνομα, άλλαξέ το πρώτα στο Cloudflare (Workers & Pages → το subdomain σου → Change)· μέχρι να μπει η νέα διεύθυνση, η σύνδεση μέσω internet των εγκατεστημένων αντιγράφων δεν θα βρίσκει τον παλιό Worker. Τον παλιό Worker μπορείς να τον σβήσεις όταν μπει η νέα διεύθυνση. Για να ακυρώσεις την πρόσβαση, σβήσε το token στο Cloudflare (API Tokens → Delete) ή το secret στο GitHub.
 
 ## Ελληνικά: deploy από τερματικό
 1. Λογαριασμός Cloudflare: https://dash.cloudflare.com/sign-up (το δωρεάν πλάνο αρκεί). Στο Workers & Pages διάλεξε ένα subdomain `<όνομα>.workers.dev`, αν σου ζητηθεί.

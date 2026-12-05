@@ -28,8 +28,6 @@ browser-profile/
 # Explicitly installed, digest-pinned renderer and accompanying notices.
 *.wasm
 desmou/api/pdfium-notices/
-# R1 (D311): the same, left by a source folder from before the rename; moved on the next start (desmou/legacy.py).
-desmou/api/pdfium-notices/
 
 # Contribution relay (relay/desmou-submit, R58): dependencies, local Workers state, local secrets.
 node_modules/
@@ -37,7 +35,5 @@ node_modules/
 .dev.vars*
 
 # USER D230: the PDF renderer's packages, installed by the PDF viewer's button (pip --target).
-desmou/api/pdf-runtime/
-desmou/model-runtime/
 desmou/api/pdf-runtime/
 desmou/model-runtime/

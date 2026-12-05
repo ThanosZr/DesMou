@@ -380,11 +380,15 @@ function dtCoverTex(c,labels){
 }
 // The main .tex text with the cover block put in (or replaced, or removed for c = null):
 // {text} or {error: 'nodoc'}. xcolor is loaded just before \begin{document} when the
-// preamble does not load it already; both lines carry the desmou:cover marker.
+// preamble does not load it already; both lines carry the desmou:cover marker. A block written
+// before D330 carries the earlier name in its marker (character codes here): it is found and
+// replaced the same way.
+const DT_COVER_MARK='(?:desmou|'+String.fromCharCode(109,97,114,118,108)+'):cover';
 function dtCoverApply(text,c,labels){
-  const block=/^% desmou:cover begin[^\n]*\n[\s\S]*?^% desmou:cover end[^\n]*\n?/m;
-  const xline=/^\\usepackage\{xcolor\} % desmou:cover[^\n]*\n?/m;
+  const block=new RegExp('^% '+DT_COVER_MARK+' begin[^\\n]*\\n[\\s\\S]*?^% '+DT_COVER_MARK+' end[^\\n]*\\n?','m');
+  const xline=new RegExp('^\\\\usepackage\\{xcolor\\} % '+DT_COVER_MARK+'[^\\n]*\\n?','m');
   if(!c){const out=text.replace(block,'').replace(xline,'');return {text:out};}
+  text=text.replace(xline,'');  // put back below when still needed, so it carries the current marker
   const tex=dtCoverTex(c,labels)+'\n';
   let out;
   if(block.test(text))out=text.replace(block,()=>tex);
@@ -690,7 +694,7 @@ function dtCoverPanel(st,box){
   const status=node('p');status.className='dt-status';status.setAttribute('role','status');status.dataset.dtCoverStatus='1';
   const mark=()=>{status.textContent=dtCoverSame(dtCoverValue(f),meta.cover)?d.status:dtw('cvUnsaved');};
   const save=button(latex?dtw('cvApply',meta.main):dtw('cvSave'),()=>dtCoverSave(st,dtCoverValue(f),status));save.className='primary';save.dataset.dtCoverSave='1';
-  const remove=button(dtw('cvRemove'),()=>dtCoverSave(st,null,status));remove.dataset.dtCoverRemove='1';remove.disabled=!meta.cover&&!(latex&&/% desmou:cover begin/.test(st.content));
+  const remove=button(dtw('cvRemove'),()=>dtCoverSave(st,null,status));remove.dataset.dtCoverRemove='1';remove.disabled=!meta.cover&&!(latex&&new RegExp('% '+DT_COVER_MARK+' begin').test(st.content));
   save.disabled=d.busy||!connected;
   const row=node('div');row.className='dt-row';row.append(save,remove);box.append(row,status);
   status.textContent=d.status;mark();

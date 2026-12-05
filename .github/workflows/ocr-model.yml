@@ -7,7 +7,7 @@ name: DesMou image to LaTeX model
 # measurement). Nothing here is a release: no model file is committed or distributed by DesMou.
 on:
   push:
-    branches: ['lab-desmou-*']  # USER D302: the branches renamed to DesMou; no lab-desmou-* is left (D310)
+    branches: ['lab-desmou-*']  # USER D302, D310: the lab branches under the app's name
     paths:
       - 'desmou/ocr_model.py'
       - 'desmou/api/ocr_http.py'

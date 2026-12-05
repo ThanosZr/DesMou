@@ -1,6 +1,6 @@
 # T006-A3/A4, R49 handoff and initial R50 discovery candidate (2026-11-27)
 
-Base: `8ca08c122b3b8620ed99e6c0b96f25545b951717`, tree `26a82efd78e09820e0746689df9cc301893768e0`. Private ThanosZr/desmou and actual branch equivalence verified. Direct clone required unavailable authentication; all 139 UTF-8 remote blobs were reconstructed through the authorized connector and the local Git tree exactly matched the base. All eight requested CI jobs confirmed success with exact checkout SHA, 139 files/0 privacy rejections; Foundation 45936879630 (4/4, 130 tests each), Browser 45936879581 (1/1), Portable WASM 45936879613 (3/3). No main/upstream write, deployment, new account, source archive import or release bump.
+Base: `8ca08c122b3b8620ed99e6c0b96f25545b951717`, tree `26a82efd78e09820e0746689df9cc301893768e0`. Private ThanosZr/M-DesMou and actual branch equivalence verified. Direct clone required unavailable authentication; all 139 UTF-8 remote blobs were reconstructed through the authorized connector and the local Git tree exactly matched the base. All eight requested CI jobs confirmed success with exact checkout SHA, 139 files/0 privacy rejections; Foundation 45936879630 (4/4, 130 tests each), Browser 45936879581 (1/1), Portable WASM 45936879613 (3/3). No main/upstream write, deployment, new account, source archive import or release bump.
 
 ## Exact-base evidence and interpretation
 

@@ -201,6 +201,10 @@ def run_d3(browser, server, out, infra_url, theme):
     page.locator('header .brand').hover()
     wait_js(page, "() => %s === 'kw-run'" % spark)
     require(page.evaluate("getComputedStyle(document.querySelector('%s')).animationName" % kw) == 'kw-glow', 'the glow flickers on hover')
+    # D330: the logo reads DesMou; K, L, M (DesMou) are the circuit's nodes and light in turn on hover.
+    pins = page.evaluate("() => [...document.querySelectorAll('%s .kw-pin')].map(p => getComputedStyle(p).animationName)" % kw)
+    require(pins == ['kw-pin'] * 3, "K, L, M light on hover: %r" % pins)
+    require('DesMou' in (page.locator('header .brand').get_attribute('title') or ''), 'the logo explains its K, L, M')
     page.emulate_media(reduced_motion='reduce')
     wait_js(page, "() => %s === 'none'" % spark)
     page.emulate_media(reduced_motion='no-preference')

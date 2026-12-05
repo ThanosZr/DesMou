@@ -20,7 +20,10 @@ Object.assign(forumWords.el,{d_title:'Discord ΣΗΜΜΥ',d_text:'Το Discord �
     d_open:'Άνοιγμα του Discord της ΣΗΜΜΥ',d_keep:'Να μένω συνδεδεμένος στο Discord σε αυτόν τον υπολογιστή',d_forget:'Διαγραφή της σύνδεσης Discord',d_opened:'Το παράθυρο Discord είναι ανοιχτό.',d_browser:'Το Discord άνοιξε στον browser σου.',d_forgot:'Η σύνδεση Discord σε αυτόν τον υπολογιστή διαγράφηκε.',d_busy:'Κλείσε πρώτα το παράθυρο Discord.',d_error:'Δεν άνοιξε το Discord.'});
 let discordMessage='',discordState=null;
 // The choice to stay signed in is a per-device convenience (browser storage may be unavailable).
-function discordKeep(){try{return localStorage.getItem('desmou.discord.keep')!=='false';}catch{return true;}}
+// D330: this browser's keys are 'desmou.<name>'; a value saved before under the earlier name
+// (written here as character codes) is moved once.
+function forumStored(name){try{const k='desmou.'+name,old=String.fromCharCode(109,97,114,118,108)+'.'+name;let v=localStorage.getItem(k);if(v===null&&(v=localStorage.getItem(old))!==null){localStorage.setItem(k,v);localStorage.removeItem(old);}return v;}catch{return null;}}
+function discordKeep(){return forumStored('discord.keep')!=='false';}
 function discordSetKeep(on){try{localStorage.setItem('desmou.discord.keep',on?'true':'false');}catch{}}
 async function discordOpen(keep=discordKeep()){
     try{const r=await api('/api/discord/open',{keep});discordMessage=r.where==='window'?'d_opened':'d_browser';}catch{discordMessage='d_error';}

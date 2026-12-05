@@ -19,11 +19,11 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
-from desmou import __version__
+from desmou import __version__, legacy
 from desmou.community.lan import MAX_RESPONSE, PeerError, exchange
 from desmou.portable import pairs, reject
 
-DEFAULT_URL = 'https://desmou-chat.desmou-ntua.workers.dev'  # the owner's Worker (D204, deployed D210)
+DEFAULT_URL = legacy.RELAY_URL  # the owner's Worker (D204, deployed D210); the new name's address once deployed (D330)
 ENV = 'DESMOU_CHAT_RELAY'
 INTERVAL = 20.0
 TIMEOUT = 10.0

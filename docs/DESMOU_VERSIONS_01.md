@@ -1,7 +1,7 @@
 # DesMou · Εκδόσεις και κατάσταση εργασίας · Μέρος 1
 
 ## DESMOU-S000 · 26/11/2026 · Οργάνωση
-**Docs v0.1; software version: none.** Reviewed CAD/project management examples, PCL decisions sample and portions of both source archives. ZIP SHA-256 and scope in SOURCES. Prior read-only GitHub inspection of mplas tree (tree SHA 9bea57bf6ed1a4a4772afa76c979449bb9ca0575, revalidate T001). Proposed private `ThanosZr/desmou` lookup returned 404: existence/access unconfirmed. No repo creation, branch, commit, push, CI, software implementation or code tests performed in this turn. No upstream modifications.
+**Docs v0.1; software version: none.** Reviewed CAD/project management examples, PCL decisions sample and portions of both source archives. ZIP SHA-256 and scope in SOURCES. Prior read-only GitHub inspection of mplas tree (tree SHA 9bea57bf6ed1a4a4772afa76c979449bb9ca0575, revalidate T001). Proposed private `ThanosZr/M-DesMou` lookup returned 404: existence/access unconfirmed. No repo creation, branch, commit, push, CI, software implementation or code tests performed in this turn. No upstream modifications.
 
 Delivered eight DESMOU docs: instructions, requirements, architecture, next steps, decisions, sources, testing, versions. They are initial proposed specifications and user requirements, not completed software. No project attachment update or Git persistence claimed. User can upload documents; Git becomes authoritative after T001.
 

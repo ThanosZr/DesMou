@@ -21,6 +21,7 @@ import threading
 import unicodedata
 from uuid import uuid4
 
+from desmou import legacy
 from desmou.documents import templates
 from desmou.documents.assets import Assets
 from desmou.library import Library, RevisionConflict, WorkspacePaths, default_root, directory
@@ -125,7 +126,7 @@ class Documents:
         except OSError:
             updated = None
         try:
-            pdf = _sha((folder / '.desmou' / 'last.pdf').read_bytes()[:MAX_PDF + 1])
+            pdf = _sha((legacy.hidden(folder) / 'last.pdf').read_bytes()[:MAX_PDF + 1])
         except OSError:
             pdf = None
         return {'id': row.entity_id, 'revision': row.revision, 'created_at': row.created_at, **self._value(row),
@@ -464,7 +465,7 @@ class Documents:
             if row.value['format'] != 'latex':
                 raise ValueError('only LaTeX documents have SyncTeX')
             folder = self._dir(request['id'])
-            path = folder / '.desmou' / ('sync-%s.gz' % request['pdf'])
+            path = legacy.hidden(folder) / ('sync-%s.gz' % request['pdf'])
             key = (request['id'], request['pdf'])
             if path.is_symlink() or not path.is_file():  # an older PDF: its map went with it
                 self._sync_cache.pop(key, None)
@@ -488,7 +489,7 @@ class Documents:
         if not SHA.fullmatch(sha):
             raise ValueError('invalid reference')
         with self.lock:
-            path = self._dir(doc_id) / '.desmou' / 'last.pdf'
+            path = legacy.hidden(self._dir(doc_id)) / 'last.pdf'
             if path.is_symlink():
                 raise KeyError('no PDF')
             try:

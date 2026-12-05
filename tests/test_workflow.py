@@ -155,7 +155,7 @@ class Keys(unittest.TestCase):
 # The key of a fixed input, computed once with desmou.workflow.key.compute (its first 8 characters
 # also worked out by hand from the SHA-256 65406877fc… in Crockford base32) and kept so a change of
 # the algorithm cannot pass unnoticed: Forum posts keep their keys.
-KEY_VECTOR = 'CN06-GXZW-JT3W-H0SE'
+KEY_VECTOR = '6096-W6ZV-D695-D3J4'  # D330: computed before the rename, so the key's text did not change
 
 
 class Package(unittest.TestCase):
@@ -312,8 +312,9 @@ class Auth(unittest.TestCase):
 class QR(unittest.TestCase):
     """The PR link's QR code (desmou.workflow.qr). The fixed matrices were decoded back to their text
     with OpenCV's QRCodeDetector (and QRCodeDetectorAruco) when they were fixed: 180 codes, versions
-    1–10, every mask, all decoded exactly (local check, 28/11/2026; OpenCV is not needed here)."""
-    FIXED = {'https://github.com/ThanosZr/desmou-solutions-sandbox/pull/1': (33, '51f71184924a3fc91c4b23113be15f1a4d3d8f0ce3265308c9415a027d7548ca'),
+    1–10, every mask, all decoded exactly (local check, 28/11/2026; OpenCV is not needed here). The
+    first link changed with D330 and was decoded the same way (OpenCV 5.0.0, 05/12/2026)."""
+    FIXED = {'https://github.com/ThanosZr/desmou-solutions-sandbox/pull/1': (33, '16e7a3e04862486af145ef0690a79bf13ec9b45eda02cd47a55fec36d1e02d8f'),
              'a': (21, 'e8ab680854e4019c4ac89bd0e19dfe1f7e967f3cafd048091b3e3ec474b6f431'),
              'https://github.com/Org/Sandbox/pull/123456789': (33, '310898d6e76ec2950ca29d498526fd03ee5c04b759c50928d40b2e3f94b64843')}
 

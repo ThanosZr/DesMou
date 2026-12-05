@@ -18,6 +18,7 @@ where to look, e.g. ``DesMou MVK1-… · owner/repo#12 @ 1a2b3c4``.
 import hashlib
 import re
 
+from desmou import legacy
 from desmou.workflow import model
 
 VERSION = 'MVK1'
@@ -65,7 +66,7 @@ def compute(repo, number, head, content, coordinator):
             or type(head) is not str or not model.SHA1.fullmatch(head) or type(content) is not str
             or not re.fullmatch(r'[0-9a-f]{64}', content) or not model.valid_login(coordinator)):
         raise ValueError('invalid key input')
-    text = 'desmou-key-v1\n%s\n%d\n%s\n%s\n%s\n' % (repo.lower(), number, head, content, coordinator.lower())
+    text = legacy.KEY_TEXT + '\n%s\n%d\n%s\n%s\n%s\n' % (repo.lower(), number, head, content, coordinator.lower())
     code = _base32(hashlib.sha256(text.encode('ascii')).digest()[:10])
     return VERSION + '-' + '-'.join(code[i:i + 4] for i in range(0, 16, 4))
 

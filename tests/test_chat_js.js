@@ -93,4 +93,14 @@ const el = run('chatWords.el'), en = run('chatWords.en');
 eq(Object.keys(el).filter((k) => !(k in en)), [], 'el ⊆ en');
 eq(Object.keys(en).filter((k) => !(k in el)), [], 'en ⊆ el');
 for (const k of Object.keys(en)) { const ph = (s) => (s.match(/\{[a-z]\}/g) || []).sort().join(); assert.equal(ph(el[k]), ph(en[k]), k); checks++; }
+// D330: the browser keys are 'desmou.<name>'; one saved under the earlier name is moved once.
+const store = new Map(), earlier = String.fromCharCode(109, 97, 114, 118, 108);
+context.localStorage = { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
+store.set(earlier + '.chat.channel', 'ch:questions');
+eq(run("chatStored('chat.channel')"), 'ch:questions', 'a key saved before the rename is read');
+eq([...store.entries()], [['desmou.chat.channel', 'ch:questions']], 'and moved to the new key, the old one removed');
+store.set('desmou.chat.localNote', 'seen'); store.set(earlier + '.chat.localNote', 'other');
+eq(run("chatStored('chat.localNote')"), 'seen', 'the new key wins; the old one is left alone');
+delete context.localStorage;
+eq(run("chatStored('chat.channel')"), null, 'no storage: nothing, never an error');
 console.log(`chat JS contract: ${checks} checks passed`);

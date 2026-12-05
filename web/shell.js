@@ -1,6 +1,6 @@
 'use strict';
 // D3b–D3e (USER D318, D319): the approved D1 mockup's screens in «Νέα» (Settings → «Διάταξη»), light and dark,
-// with DesMou and an explanation on every symbol, over DesMou's own views and data. «Κλασική» is unchanged and stays
+// with DesMou and an explanation on every symbol, over the same views and data. «Κλασική» is unchanged and stays
 // the default until the owner approves «Νέα» (D285 (2)). Every function there is stays reachable (D299): what the
 // drawing has no place for goes into a tab of the course page or the «⋯ Φίλτρα» of the sidebar.
 // G3 (track G, USER D320–D322): the course page's «Στατιστικά» from DesMou's infrastructure, «Δεν βρέθηκε υποδομή»

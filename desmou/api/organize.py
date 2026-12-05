@@ -21,6 +21,7 @@ import unicodedata
 from pathlib import Path
 from threading import RLock
 
+from desmou import legacy
 from desmou.core.organize import CURRENT_ID, PERIODS, default_value, validate
 from desmou.library import Library, RevisionConflict, default_root, directory
 from desmou.portable import UUID, match
@@ -246,7 +247,7 @@ class CourseFolders:
                     rel = '/'.join(safe_name(p, 120) for p in f['path'].split('/'))
                     out[folder + '/' + rel] = (lambda doc=d['id'], p=f['path']: (self.documents.folder / doc / p).read_bytes())
                 if d['pdf']:
-                    out[folder + '/' + safe_name(d['title'], 80, 'λύση') + '.pdf'] = (lambda doc=d['id']: (self.documents.folder / doc / '.desmou' / 'last.pdf').read_bytes())
+                    out[folder + '/' + safe_name(d['title'], 80, 'λύση') + '.pdf'] = (lambda doc=d['id']: (legacy.hidden(self.documents.folder / doc) / 'last.pdf').read_bytes())
             used_files = set()
             for a in (a for a in attachments if a['course_id'] == cid):
                 stored = self.inbox.store / a['sha256']
@@ -266,7 +267,7 @@ class CourseFolders:
     # -------------------------------------------------------------- writing
     def _manifest(self):
         try:
-            value = json.loads((self.base / MANIFEST).read_text(encoding='utf-8'))
+            value = json.loads(legacy.moved(self.base / MANIFEST, self.base / legacy.FOLDERS_MANIFEST).read_text(encoding='utf-8'))
             files = value.get('files') if type(value) is dict else None
             return {k: v for k, v in files.items() if type(k) is str and type(v) is str} if type(files) is dict else {}
         except (OSError, ValueError):

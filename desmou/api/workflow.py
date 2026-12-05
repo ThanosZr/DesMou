@@ -19,6 +19,7 @@ import threading
 import time
 from pathlib import Path
 
+from desmou import legacy
 from desmou.documents import Documents
 from desmou.library import Library, RevisionConflict, default_root
 from desmou.portable import pairs, reject
@@ -40,7 +41,7 @@ MAX_PULLS = 30
 # the configured repository; the page sends only the kind.
 SETUP_PAGES = ('new-org', 'new-repo', 'upload', 'rulesets', 'new-app', 'new-app-personal', 'apps', 'people',
                'collaborators', 'repo')
-HOMEPAGE = 'https://github.com/ThanosZr/desmou'
+HOMEPAGE = 'https://github.com/ThanosZr/M-DesMou'
 APP_NAME_MAX = 34  # GitHub App names
 
 
@@ -257,8 +258,8 @@ class WorkflowAPI:
                     continue
                 files.append({'path': e['path'], 'data': path.read_bytes()})
                 newest = max(newest, path.stat().st_mtime)
-            chosen = folder / '.desmou' / 'submission.pdf'
-            compiled = folder / '.desmou' / 'last.pdf'
+            keep = legacy.hidden(folder)
+            chosen, compiled = keep / 'submission.pdf', keep / 'last.pdf'
             pdf, kind, stale = None, None, False
             if chosen.is_file() and not chosen.is_symlink():
                 pdf, kind = chosen.read_bytes(), 'chosen'
@@ -282,7 +283,7 @@ class WorkflowAPI:
         docs = self.documents
         with docs.lock:
             docs._record(doc_id)
-            keep = docs._dir(doc_id) / '.desmou'
+            keep = legacy.hidden(docs._dir(doc_id))
             if keep.is_symlink():
                 raise ValueError('unsafe folder')
             keep.mkdir(mode=0o700, exist_ok=True)
@@ -504,7 +505,7 @@ class WorkflowAPI:
         if len(pdfs) != 1:
             raise Problem(409, 'the submission must have exactly one lysi*.pdf')
         pdf = pdfs[0]
-        manifest = [f for f in files if f['path'].endswith('/desmou.json')]
+        manifest = [f for f in files if f['path'].endswith(('/desmou.json', '/' + legacy.SOLUTION_MANIFEST))]  # before D330 too
         meta = {}
         if manifest:
             try:

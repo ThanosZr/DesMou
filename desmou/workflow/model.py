@@ -21,6 +21,8 @@ DesMou's own UI, so an approval given on github.com or in GitHub Mobile counts t
 """
 import re
 
+from desmou import legacy
+
 SCHEMA = 'desmou-roles-v1'
 ROLES = ('coordinators', 'reviewers', 'solvers', 'maintainers')
 LOGIN = re.compile(r'[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}')
@@ -43,7 +45,7 @@ def validate_roles(value):
     """The roles file as stored in the sandbox; raises ValueError. Logins are kept as written
     and compared without case (GitHub logins are case-insensitive)."""
     require(type(value) is dict and set(value) == {'schema', 'required_reviews', *ROLES})
-    require(value['schema'] == SCHEMA)
+    require(value['schema'] in (SCHEMA, legacy.ROLES_SCHEMA))  # a roles file written before D330 reads the same
     require(type(value['required_reviews']) is int and 2 <= value['required_reviews'] <= 5)  # R07: two at least
     for role in ROLES:
         people = value[role]

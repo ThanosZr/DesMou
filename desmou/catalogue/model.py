@@ -5,6 +5,8 @@ import re
 import unicodedata as ud
 import uuid
 
+from desmou import legacy
+
 
 def title_key(value):
     return ' '.join(ud.normalize('NFC', value).casefold().split())
@@ -21,7 +23,7 @@ def mixed_script(value):
 
 def stable_id(kind, *parts):
     # Length-framed components, no delimiter ambiguity; never based on a search key.
-    return kind + ':' + str(uuid.uuid5(uuid.NAMESPACE_URL, 'desmou:' + ''.join(f'{len(p)}:{p}' for p in map(str, parts))))
+    return kind + ':' + str(uuid.uuid5(uuid.NAMESPACE_URL, legacy.NAMESPACE + ''.join(f'{len(p)}:{p}' for p in map(str, parts))))
 
 
 def course_id(code):

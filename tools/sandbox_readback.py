@@ -29,6 +29,7 @@ import sys
 import time
 import urllib.parse
 
+from desmou import legacy
 from desmou.workflow import github, key as keys, model, sandbox
 
 PULL_URL = re.compile(r'https://github\.com/([A-Za-z0-9](?:[A-Za-z0-9-]{0,38})/[A-Za-z0-9._-]{1,100})/pull/([0-9]{1,9})(?:/(?:files|commits|checks))?/?(?:[#?].*)?')
@@ -124,6 +125,11 @@ def check_files(reader, repo, report):
     """Step 4: the files of `sandbox.kit` on the default branch. Returns the roles file or None."""
     roles = None
     status, text, _ = reader.text(repo, '.desmou/roles.json')
+    if text is None:  # a sandbox made before D330: the roles file under the earlier name
+        status, text, _ = reader.text(repo, legacy.ROLES_PATH)
+    elif reader.text(repo, legacy.ROLES_PATH)[1] is not None:
+        report.add('F1', 'FAIL', 'one roles file (D330)', 'two roles files', 'one')
+        return None
     if text is None:
         report.add('F1', 'FAIL', '.desmou/roles.json on the default branch (step 4)', 'HTTP %s' % status, 'a valid roles file')
     else:
@@ -274,7 +280,7 @@ def check_pull(reader, client, repo, number, default, report):
     reviews = client.reviews(repo, number)
     files = client.files(repo, number)
     paths = [f['path'] for f in files]
-    touched = [p for p in paths if p.startswith(('.github/', '.desmou/'))]
+    touched = [p for p in paths if p.startswith(('.github/', '.desmou/', legacy.HIDDEN + '/'))]
     report.add('P4', 'PASS' if not touched else 'FAIL', 'the submission changes no rule or role file', touched or '%d files' % len(paths))
     report.add('P5', 'INFO', 'files of the pull request', [{'path': f['path'], 'status': f['status'], 'blob': (f['blob'] or '-')[:12]} for f in files])
     state = model.evaluate(pr, reviews, roles)

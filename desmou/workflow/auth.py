@@ -27,9 +27,12 @@ import threading
 import time
 from urllib.parse import urlencode
 
+from desmou import legacy
 from desmou.workflow.github import GitHubError, Http, bases
 
-SERVICE = 'DesMou'
+SERVICE = 'DesMou'  # macOS Keychain
+SECRET_SERVICE = 'desmou'  # Linux Secret Service
+TARGET = 'DesMou/github'  # Windows Credential Manager
 ACCOUNT = 'github'
 GRANT = 'urn:ietf:params:oauth:grant-type:device_code'
 CLIENT_ID = __import__('re').compile(r'(?:Iv[0-9]\.[0-9a-f]{16}|Iv[0-9]{2}[A-Za-z0-9]{12,40}|[A-Za-z0-9]{20})')
@@ -178,7 +181,7 @@ class WindowsStore:
     """Windows Credential Manager (CredWriteW / CredReadW / CredDeleteW), a generic credential."""
     name = 'windows'
 
-    def __init__(self, target='DesMou/github'):
+    def __init__(self, target=TARGET):
         from ctypes import wintypes
         self.TARGET = target  # tests use their own target, never the person's credential
 
@@ -223,8 +226,9 @@ class WindowsStore:
 class CommandStore:
     """macOS ``security`` or Linux ``secret-tool``; the secret goes through stdin, never argv."""
 
-    def __init__(self, kind, exe, account=ACCOUNT):
+    def __init__(self, kind, exe, account=ACCOUNT, service=None):
         self.name, self.exe, self.account = kind, exe, account
+        self.service = service or (SECRET_SERVICE if kind == 'secret-tool' else SERVICE)
 
     def _run(self, args, data=None):
         return subprocess.run([self.exe] + args, input=data, capture_output=True, timeout=15)
@@ -232,17 +236,17 @@ class CommandStore:
     def save(self, text):
         encoded = base64.b64encode(text.encode('utf-8')).decode('ascii')  # no quoting issues
         if self.name == 'secret-tool':
-            r = self._run(['store', '--label=DesMou GitHub', 'service', 'desmou', 'account', self.account], encoded.encode('ascii'))
+            r = self._run(['store', '--label=DesMou GitHub', 'service', self.service, 'account', self.account], encoded.encode('ascii'))
         else:
-            r = self._run(['-i'], ('add-generic-password -U -s %s -a %s -w %s\n' % (SERVICE, self.account, encoded)).encode('ascii'))
+            r = self._run(['-i'], ('add-generic-password -U -s %s -a %s -w %s\n' % (self.service, self.account, encoded)).encode('ascii'))
         if r.returncode != 0:
             raise OSError('credential store refused')
 
     def load(self):
         if self.name == 'secret-tool':
-            r = self._run(['lookup', 'service', 'desmou', 'account', self.account])
+            r = self._run(['lookup', 'service', self.service, 'account', self.account])
         else:
-            r = self._run(['find-generic-password', '-s', SERVICE, '-a', self.account, '-w'])
+            r = self._run(['find-generic-password', '-s', self.service, '-a', self.account, '-w'])
         if r.returncode != 0 or not r.stdout.strip():
             return None
         try:
@@ -252,23 +256,58 @@ class CommandStore:
 
     def delete(self):
         if self.name == 'secret-tool':
-            self._run(['clear', 'service', 'desmou', 'account', self.account])
+            self._run(['clear', 'service', self.service, 'account', self.account])
         else:
-            self._run(['delete-generic-password', '-s', SERVICE, '-a', self.account])
+            self._run(['delete-generic-password', '-s', self.service, '-a', self.account])
+
+
+class Migrating:
+    """A store under the new names. An entry saved before D330 under the earlier names is read
+    once, saved under the new one and removed from the old place; signing out removes both."""
+
+    def __init__(self, store, old):
+        self.store, self.old, self.name = store, old, store.name
+
+    def save(self, text):
+        self.store.save(text)
+
+    def load(self):
+        text = self.store.load()
+        if text is not None:
+            return text
+        try:
+            text = self.old.load()
+        except OSError:
+            return None
+        if text is not None:
+            try:
+                self.store.save(text)
+                self.old.delete()
+            except OSError:
+                pass  # read again from the old place next time; nothing is lost
+        return text
+
+    def delete(self):
+        self.store.delete()
+        try:
+            self.old.delete()
+        except OSError:
+            pass
 
 
 def system_store():
     """The operating system's credential store, or a MemoryStore when there is none."""
     try:
         if sys.platform == 'win32':
-            return WindowsStore()
+            return Migrating(WindowsStore(), WindowsStore(legacy.WINDOWS_TARGET))
         if sys.platform == 'darwin' and shutil.which('security'):
-            return CommandStore('keychain', shutil.which('security'))
+            exe = shutil.which('security')
+            return Migrating(CommandStore('keychain', exe), CommandStore('keychain', exe, service=legacy.KEYCHAIN_SERVICE))
         exe = shutil.which('secret-tool')
         if exe:
             probe = subprocess.run([exe, 'lookup', 'service', 'desmou-probe', 'account', 'none'], capture_output=True, timeout=10)
             if probe.returncode in (0, 1) and b'org.freedesktop' not in probe.stderr:
-                return CommandStore('secret-tool', exe)
+                return Migrating(CommandStore('secret-tool', exe), CommandStore('secret-tool', exe, service=legacy.SECRET_SERVICE))
     except (OSError, subprocess.SubprocessError, AttributeError):
         pass
     return MemoryStore()

@@ -1,4 +1,6 @@
-"""R1 (D311): what a source folder from before the rename left under desmou/ is moved once."""
+"""What versions before the renames left: R1 (D311), a source folder's installed parts moved once;
+D330, data under the earlier name read and moved, IDs and keys unchanged, no file or text left
+with the earlier name (it exists only as bytes in desmou/legacy.py)."""
 from pathlib import Path
 import io
 import tempfile
@@ -13,7 +15,7 @@ class LegacyTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name)
         self.new = self.root / 'desmou'
-        self.old = self.root / 'desmou'
+        self.old = self.root / legacy.LOW
         (self.new / 'api').mkdir(parents=True)
         (self.old / 'api').mkdir(parents=True)
 
@@ -89,7 +91,7 @@ class LegacyTests(unittest.TestCase):
         legacy.report([('api/pdfium.wasm', 'kept')], out)
         self.assertEqual(out.getvalue(), '')
         legacy.report([('model-runtime', 'moved')], out)
-        self.assertIn('moved model-runtime from desmou/ to desmou/', out.getvalue())
+        self.assertIn('moved model-runtime from the old package folder to desmou/', out.getvalue())
 
     def test_items_match_the_code_that_installs_them(self):
         from desmou import model_runtime
@@ -114,3 +116,157 @@ class LegacyTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class EarlierName(unittest.TestCase):
+    """D330: what older versions wrote under the earlier name is found, read and moved once."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_the_name_is_only_bytes(self):
+        self.assertEqual(legacy.LOW.lower(), legacy.TITLE.lower())
+        self.assertEqual(len(legacy.LOW), 5)
+        self.assertNotIn(legacy.LOW, Path(legacy.__file__).read_text(encoding='utf-8').lower())
+
+    def test_moved_once_never_over_a_new_one(self):
+        old, new = self.root / 'old', self.root / 'new'
+        (old / 'x').mkdir(parents=True)
+        self.assertEqual(legacy.moved(new, old), new)
+        self.assertTrue((new / 'x').is_dir())
+        self.assertFalse(old.exists())
+        old.mkdir()
+        self.assertEqual(legacy.moved(new, old), new)  # both: the new one, the old one left alone
+        self.assertTrue(old.is_dir())
+        self.assertEqual(legacy.moved(self.root / 'none', self.root / 'absent'), self.root / 'none')
+
+    def test_a_refused_move_reads_the_old_place(self):
+        old = self.root / 'old'
+        old.mkdir()
+
+        def refuse(source, target):
+            raise PermissionError('in use')
+        self.assertEqual(legacy.moved(self.root / 'new', old, replace=refuse), old)
+
+    def test_a_documents_hidden_folder(self):
+        (self.root / legacy.HIDDEN).mkdir()
+        (self.root / legacy.HIDDEN / 'last.pdf').write_bytes(b'%PDF-x')
+        keep = legacy.hidden(self.root)
+        self.assertEqual(keep, self.root / '.desmou')
+        self.assertEqual((keep / 'last.pdf').read_bytes(), b'%PDF-x')
+
+    def test_the_data_folder_moves_on_first_use(self):
+        base = self.root.resolve()
+        env = {'LOCALAPPDATA': str(base), 'HOME': str(base), 'USERPROFILE': str(base), 'XDG_DATA_HOME': str(base)}
+        with mock.patch.dict('os.environ', env):
+            from desmou.library import default_root
+            parent = default_root().parent
+            (parent / legacy.DATA_FOLDER / 'private').mkdir(parents=True)
+            (parent / legacy.DATA_FOLDER / 'private' / 'a.txt').write_text('mine', encoding='utf-8')
+            root = default_root()
+        self.assertEqual(root.name, 'DesMou')
+        self.assertEqual((root / 'private' / 'a.txt').read_text(encoding='utf-8'), 'mine')
+        self.assertFalse((parent / legacy.DATA_FOLDER).exists())
+
+    def test_ids_and_keys_do_not_change(self):
+        from desmou.catalogue.model import stable_id
+        # Pinned before the rename: every catalogue, library and portable ID stays the same.
+        self.assertEqual(stable_id('exam', 'ntua-ece:course:3132', 2024, 'ΚΑΝ'), 'exam:8e95776a-3b3e-53dc-86b8-96325bd6db4a')
+        from desmou.workflow import key as keys
+        # Pinned before the rename (tests/test_workflow.py KEY_VECTOR): keys posted in the Forum still check.
+        self.assertEqual(keys.compute('ThanosZr/desmou-solutions-sandbox', 1, '0' * 40, '0' * 64, 'Coord'), 'MVK1-6096-W6ZV-D695-D3J4')
+
+    def test_the_credential_moves_once(self):
+        from desmou.workflow.auth import MemoryStore, Migrating
+        new, old = MemoryStore(), MemoryStore()
+        old.save('{"login":"me"}')
+        store = Migrating(new, old)
+        self.assertEqual(store.load(), '{"login":"me"}')
+        self.assertEqual((new.load(), old.load()), ('{"login":"me"}', None))
+        old.save('{"login":"other"}')
+        self.assertEqual(store.load(), '{"login":"me"}')  # the new entry wins
+        store.delete()
+        self.assertEqual((new.load(), old.load()), (None, None))  # signing out removes both
+
+    def test_roles_and_manifest_formats(self):
+        from desmou.workflow import model, sandbox
+        roles = sandbox.roles_file(['Coord'], ['RevA', 'RevB'], maintainers=['Owner'])
+        self.assertEqual(roles['schema'], 'desmou-roles-v1')
+        self.assertEqual(model.validate_roles(dict(roles, schema=legacy.ROLES_SCHEMA))['schema'], legacy.ROLES_SCHEMA)
+        with self.assertRaises(ValueError):
+            model.validate_roles(dict(roles, schema='other-roles-v1'))
+        files = sandbox.kit('Org/Sandbox', 'Owner', ['Coord'], ['RevA', 'RevB'])
+        self.assertIn('.desmou/roles.json', files)
+        for path, text in files.items():
+            self.assertNotIn(legacy.LOW, (path + text).lower())
+
+    def test_the_folders_manifest_moves(self):
+        from desmou.api.organize import MANIFEST
+        self.assertEqual(MANIFEST, '.desmou-folders.json')
+
+
+class RolesUnderEitherName(unittest.TestCase):
+    """D330: a sandbox made before keeps its roles file under the earlier name; one file is read,
+    two are refused (a pull request adding the other name must never stand in for the maintainer's)."""
+
+    def setUp(self):
+        import json
+        import os
+        from tools.fake_github import FakeGitHub
+        from desmou.workflow import sandbox
+        self.fake = FakeGitHub().start()
+        self.env = mock.patch.dict(os.environ, {'DESMOU_GITHUB_TEST_BASE': self.fake.base})
+        self.env.start()
+        self.fake.add_repo('Org/Sandbox', 'Owner')
+        self.data = json.dumps(sandbox.roles_file(['Coord'], ['RevA', 'RevB'], maintainers=['Owner'])).encode()
+
+    def tearDown(self):
+        self.env.stop()
+        self.fake.stop()
+
+    def roles(self):
+        from desmou.workflow.github import Client
+        return Client('ghu_' + 'x' * 36).roles('Org/Sandbox', 'main')
+
+    def test_earlier_name_only(self):
+        self.fake.put_file('Org/Sandbox', legacy.ROLES_PATH, self.data, 'Owner')
+        self.assertEqual(self.roles()['coordinators'], ['Coord'])
+
+    def test_new_name_only(self):
+        self.fake.put_file('Org/Sandbox', '.desmou/roles.json', self.data, 'Owner')
+        self.assertEqual(self.roles()['reviewers'], ['RevA', 'RevB'])
+
+    def test_both_are_refused(self):
+        self.fake.put_file('Org/Sandbox', legacy.ROLES_PATH, self.data, 'Owner')
+        self.fake.put_file('Org/Sandbox', '.desmou/roles.json', self.data, 'Owner')
+        with self.assertRaisesRegex(ValueError, 'two roles files'):
+            self.roles()
+
+    def test_none(self):
+        with self.assertRaisesRegex(ValueError, 'no .desmou/roles.json'):
+            self.roles()
+
+
+class NoEarlierName(unittest.TestCase):
+    """D330, USER: the earlier name is gone from every file and file name of the repository."""
+
+    def test_no_file_or_text_carries_it(self):
+        import subprocess
+        root = Path(__file__).resolve().parents[1]
+        try:
+            names = subprocess.run(['git', 'ls-files', '-z'], cwd=root, capture_output=True, check=True, timeout=60).stdout.split(b'\0')
+        except (OSError, subprocess.SubprocessError):
+            self.skipTest('no Git here')
+        needle = legacy.LOW.encode('ascii')
+        found = []
+        for raw in filter(None, names):
+            path = root / raw.decode('utf-8')
+            if needle in raw.lower():
+                found.append(raw.decode('utf-8'))
+            elif path.is_file() and needle in path.read_bytes().lower():
+                found.append(raw.decode('utf-8'))
+        self.assertEqual(found, [])
