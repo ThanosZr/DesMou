@@ -228,7 +228,7 @@ def main():
 
                     # Course with year filter, then a pinned PDF view rendered in the main window.
                     index = main.evaluate('(p)=>data.courses.findIndex(c=>c.id===data.artifacts.find(a=>a.path===p).course_id)', refs[0]['path'])
-                    main.locator('#courses button').nth(index).click()
+                    main.locator('#courses button[data-cm-course]').nth(index).click()
                     course = main.locator('#left .panel').get_attribute('data-panel-view')
                     year = main.locator('#left select[aria-label="Year"]')
                     year.select_option(index=1)

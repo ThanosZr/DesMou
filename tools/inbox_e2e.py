@@ -96,7 +96,7 @@ def headless(browser, server, root):
         require(stored.read_bytes() == data, 'private copy stored')
         require(sys.platform == 'win32' or stored.stat().st_mode & 0o777 == 0o600, 'private copy is 0600')
         # The course page lists it and previews it.
-        page.locator('#courses button', has_text=course_title).first.click()
+        page.locator('#courses button[data-cm-course]', has_text=course_title).first.click()
         files = page.locator('.panel .course-files').first
         expect(files.locator('.course-file')).to_contain_text('Θέματα 2024.pdf')
         expect(files.locator('.course-file')).to_contain_text('Θέμα 3')
@@ -119,7 +119,7 @@ def headless(browser, server, root):
         expect(page.locator('.inbox-root .inbox-entry', has_text='dropped.txt')).to_have_count(0)
         require(not (folder / 'dropped.txt').exists(), 'discarded file deleted')
         # Remove the attachment from the course page: the private copy goes.
-        page.locator('#courses button', has_text=course_title).first.click()
+        page.locator('#courses button[data-cm-course]', has_text=course_title).first.click()
         files = page.locator('.panel .course-files').first
         files.get_by_role('button', name='Remove').click()
         files.get_by_role('button', name='Remove').click()

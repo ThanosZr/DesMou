@@ -80,8 +80,8 @@ def run(browser, server, out, reload_expected=None):
         expect(strip.locator('.strip-item .strip-tab')).to_have_text(['Personal planner', 'Chat'])
         expect(strip.locator('.strip-item.current .strip-tab')).to_have_text('Personal planner')
         # While a strip tab is shown, a new view opens as the next tab at the top.
-        page.locator('#courses button', has_text='Σήματα και Συστήματα').first.click()
-        page.locator('#courses button', has_text='Γραμμική Άλγεβρα').first.click()
+        page.locator('#courses button[data-cm-course]', has_text='Σήματα και Συστήματα').first.click()
+        page.locator('#courses button[data-cm-course]', has_text='Γραμμική Άλγεβρα').first.click()
         expect(strip.locator('.strip-item .strip-tab')).to_have_text(['Personal planner', 'Σήματα και Συστήματα', 'Γραμμική Άλγεβρα', 'Chat'])
         # Tab groups: a new group from a tab's menu, then a second tab joins it.
         strip.locator('.strip-tab', has_text='Σήματα και Συστήματα').click(button='right')

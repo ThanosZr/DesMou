@@ -45,7 +45,7 @@ def run(browser, server, out):
     expect(page.locator('#open-views')).to_be_hidden()
     # Course A (with PDFs) and course B, each with its PDF or solution, by clicks.
     a_title, b_title = 'DesMou Synthetic PDF', 'Γραμμική Άλγεβρα'
-    page.locator('#courses button', has_text=a_title).first.click()
+    page.locator('#courses button[data-cm-course]', has_text=a_title).first.click()
     page.locator('#left .org-file', has_text='alpha.pdf').locator('[data-viewer-open]').first.click()
     expect(page.locator('#left .dock-tab', has_text='alpha.pdf')).to_have_count(1)
     course_tab(a_title).click()
@@ -54,7 +54,7 @@ def run(browser, server, out):
     # The caret to the end (Ctrl+End is not that key on macOS; USER D257, WebKit on macOS).
     page.locator('#left textarea.docs-source').evaluate('t => { t.focus(); t.setSelectionRange(t.value.length, t.value.length); }')
     page.locator('#left textarea.docs-source').type('\nΣημείωση του Α')
-    page.locator('#courses button', has_text=b_title).first.click()
+    page.locator('#courses button[data-cm-course]', has_text=b_title).first.click()
     page.locator('[data-course-new="markdown"]').click()
     expect(page.locator('#left textarea.docs-source')).to_be_visible()
     # The caret to the end (Ctrl+End is not that key on macOS; USER D257, WebKit on macOS).
@@ -87,7 +87,7 @@ def run(browser, server, out):
     expect(page.locator('#left .dock-tab', has_text='alpha.pdf')).to_have_count(1)
     require(page.evaluate('dockFocus') == shown, 'a chip does not change the shown view')
     # A course clicked again shows the open view; a second view only from the tab's menu.
-    page.locator('#courses button', has_text=a_title).first.click()
+    page.locator('#courses button[data-cm-course]', has_text=a_title).first.click()
     require(page.evaluate("dockTabs().filter(t=>t.kind==='course').length") == 2, 'no copy of a course')
     course_tab(a_title).click(button='right')
     page.locator('.dock-menu [data-place="duplicate"]').click()

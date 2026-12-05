@@ -102,7 +102,7 @@ def lifecycle(page, course_index):
                 const paint=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
                 for(let i=0;i<100;i++){
                     const t=performance.now();
-                    document.querySelectorAll('#courses button')[index].click();
+                    document.querySelectorAll('#courses button[data-cm-course]')[index].click();
                     await paint();results.push(performance.now()-t);
                     document.querySelector('#left [data-dock-action="close"]').click();
                     await paint();
@@ -156,12 +156,12 @@ def run_docking(browser, server, expected=None):
         assert index >= 0
         bench = lifecycle(page, index)
         expect(page.locator('#left [data-view]')).to_have_count(1)
-        page.locator('#courses button').nth(index).click()
+        page.locator('#courses button[data-cm-course]').nth(index).click()
         year = page.locator('#left select').first
         year.select_option(index=1)
         selected_year = year.input_value()
         first = state(page)['groups'][0]['active']
-        page.locator('#courses button').nth(index).click()
+        page.locator('#courses button[data-cm-course]').nth(index).click()
         second = state(page)['groups'][0]['active']
         assert first != second
         page.locator('#left [data-dock-action="move"]').click()

@@ -151,7 +151,7 @@ def run_pdf(browser, server, refs, expected=None):
         page.locator('#view-menu summary').click()
         index = page.evaluate('(path)=>data.courses.findIndex(c=>c.id===data.artifacts.find(a=>a.path===path).course_id)', refs[0]['path'])
         assert index >= 0
-        page.locator('#courses button').nth(index).click()
+        page.locator('#courses button[data-cm-course]').nth(index).click()
         # R50: discover a real revision-bound artifact, not a guessed URL.
         page.keyboard.press('Control+k')
         page.locator('#discovery-filter').select_option('artifact')

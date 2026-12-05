@@ -197,7 +197,7 @@ def run(browser, root, out):
             page.keyboard.press('Escape')
             expect(chat.locator('.chat-ch-name', has_text='γραμμική-άλγεβρα')).to_have_count(1)
             expect(chat.locator('.chat-cat-name', has_text='Semester')).to_have_count(1)
-            page.locator('#courses button', has_text='Σήματα και Συστήματα').first.click()
+            page.locator('#courses button[data-cm-course]', has_text='Σήματα και Συστήματα').first.click()
             page.locator('.panel .course-chat').first.click()
             expect(chat.locator('.chat-title-name')).to_have_text('σήματα-και-συστήματα')
             expect(chat.locator('.chat-welcome')).to_contain_text('Σήματα και Συστήματα')

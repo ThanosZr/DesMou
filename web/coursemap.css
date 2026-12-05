@@ -53,3 +53,17 @@
 .cm-chip .cm-badge{display:none}
 .cm-chip.cm-not-taught{opacity:.75}
 #courses button[data-cm-course]{padding:.28rem .5rem;font-size:.88rem;line-height:1.25}
+/* U1 (D272): a course row is its button and its star: ☆ on hover and keyboard focus, ★ always */
+.course-row{display:flex;align-items:stretch;gap:2px;min-width:0}
+.course-row>button[data-cm-course]{flex:1;min-width:0;max-width:none}
+.course-row>.row-star{flex:none;min-width:1.9em;min-height:0;padding:0 .25em;margin:0;border:0;border-radius:6px;background:transparent;box-shadow:none;color:#b45309;font-size:1.02rem;line-height:1;justify-content:center;opacity:0;transition:opacity .12s,background .12s}
+.course-row:hover>.row-star,.course-row:focus-within>.row-star,.course-row>.row-star[aria-pressed=true]{opacity:1}
+.course-row>.row-star:hover{background:#fdf3e1}
+.course-row>.row-star:focus-visible{outline:2px solid #2888c7;outline-offset:-2px}
+@media (hover:none){.course-row>.row-star{opacity:1}}
+@media (prefers-reduced-motion:reduce){.course-row>.row-star{transition:none}}
+.cm-chip-row{margin:0 0 3px}
+.cm-chip-row>.cm-chip{margin:0}
+.cm-chip-row>.row-star{font-size:.9rem;min-width:1.6em}
+.cm-fav-chip{font-weight:600;margin:0 0 3px}
+.cm-fav-chip[aria-pressed=true]{background:#fdf3e1;border-color:#d97706;color:#92400e}

@@ -15,7 +15,7 @@ const cmWords = {
     map: 'Map', list: 'List', large: '⤢ Large map', largeTitle: 'Open the course map in a view of its own', title: 'Course map',
     year: 'Year', yearN: '{n}', semester: 'Semester', type: 'Type', flow: 'Row', show: 'Show',
     core: 'Core', flowT: 'Flow', humanities: 'Humanities', other: 'Other', humanitiesShort: 'Hum.',
-    fav: '★ Favourites', favShort: '★', material: 'With exams or files', materialShort: 'Material', taught: 'Taught this year', taughtShort: 'Taught', clear: '✕ Clear', total: '{n} courses',
+    fav: '★ Favourites', favN: '★ Favourites · {n}', favTitle: 'Only your favourite courses', favEmpty: 'No favourites yet: mark one with ☆ beside a course', material: 'With exams or files', materialShort: 'Material', taught: 'Taught this year', taughtShort: 'Taught', clear: '✕ Clear', total: '{n} courses',
     hint: 'Choose a cell, a row or a semester on the map, or a filter above. Search lists matching courses.',
     favs: '★ Your favourites', none: 'No course matches', semN: '{n}th semester', semNone: 'No semester',
     cell: '{row} · semester {sem}: {n} courses', rowTitle: 'Row {row}: {name}', colTitle: 'Semester {sem}',
@@ -29,7 +29,7 @@ const cmWords = {
     map: 'Χάρτης', list: 'Λίστα', large: '⤢ Μεγάλος χάρτης', largeTitle: 'Άνοιγμα του χάρτη μαθημάτων σε δική του προβολή', title: 'Χάρτης μαθημάτων',
     year: 'Έτος', yearN: '{n}ο', semester: 'Εξάμηνο', type: 'Τύπος', flow: 'Γραμμή', show: 'Εμφάνιση',
     core: 'Κορμός', flowT: 'Ροή', humanities: 'Ανθρωπιστικό', other: 'Λοιπό', humanitiesShort: 'Ανθρ.',
-    fav: '★ Αγαπημένα', favShort: '★', material: 'Με θέματα ή αρχεία', materialShort: 'Υλικό', taught: 'Διδάσκεται φέτος', taughtShort: 'Διδάσκεται', clear: '✕ Καθαρισμός', total: '{n} μαθήματα',
+    fav: '★ Αγαπημένα', favN: '★ Αγαπημένα · {n}', favTitle: 'Μόνο τα αγαπημένα σου μαθήματα', favEmpty: 'Κανένα αγαπημένο ακόμα: σημείωσε ένα με το ☆ δίπλα σε ένα μάθημα', material: 'Με θέματα ή αρχεία', materialShort: 'Υλικό', taught: 'Διδάσκεται φέτος', taughtShort: 'Διδάσκεται', clear: '✕ Καθαρισμός', total: '{n} μαθήματα',
     hint: 'Διάλεξε κελί, γραμμή ή εξάμηνο στον χάρτη ή ένα φίλτρο πάνω. Η αναζήτηση δείχνει τα μαθήματα που ταιριάζουν.',
     favs: '★ Τα αγαπημένα σου', none: 'Κανένα μάθημα δεν ταιριάζει', semN: '{n}ο εξάμηνο', semNone: 'Χωρίς εξάμηνο',
     cell: '{row} · {sem}ο εξάμηνο: {n} μαθήματα', rowTitle: 'Γραμμή {row}: {name}', colTitle: '{sem}ο εξάμηνο',
@@ -169,6 +169,7 @@ function cmClear() {
 function cmBrowse() {
   const target = $('courses');
   if (!target) return 0;
+  target.dataset.starHome = ''; // U1: a star's focus stays in this list when it is redrawn
   cmHead();
   const all = data?.courses || [], ctx = cmContext(), view = cmView();
   cmFilters($('cm-filters'), view === 'list');
@@ -225,6 +226,12 @@ function cmFilters(target, withAxes, compact = target?.id === 'cm-filters') {
   if (!target) return;
   const f = cmState, rows = [];
   const short = (k, s) => (compact && s ? cmw(s) : cmw(k));
+  // U1 (D272): «★ Favourites» first and in full, so «only favourites» is one click.
+  const favN = cmFavoriteCount(data?.courses || [], settingsValue?.course_list?.favorites || []);
+  const favChip = cmPill(favN ? cmw('favN', { n: favN }) : cmw('fav'), f.fav, () => { f.fav = !f.fav; cmChanged(); }, cmw(favN ? 'favTitle' : 'favEmpty'));
+  favChip.classList.add('cm-fav-chip');
+  if (compact) favChip.id = 'cm-fav';
+  rows.push(favChip);
   const group = (label, pills) => {
     const g = node('div');
     g.className = 'cm-group';
@@ -245,7 +252,6 @@ function cmFilters(target, withAxes, compact = target?.id === 'cm-filters') {
     group(cmw('flow'), CM_ROWS.filter((r) => present.has(r)).map((r) => cmPill(r, f.rows.has(r), () => cmToggleSet(f.rows, r), cmRowName(r, data?.flows))));
   }
   group(cmw('show'), [
-    cmPill(short('fav', 'favShort'), f.fav, () => { f.fav = !f.fav; cmChanged(); }, cmw('fav')),
     cmPill(short('material', 'materialShort'), f.material, () => { f.material = !f.material; cmChanged(); }, cmw('material')),
     cmPill(short('taught', 'taughtShort'), f.taught, () => { f.taught = !f.taught; cmChanged(); }, cmw('taught')),
   ]);
@@ -351,9 +357,9 @@ function cmRoving(table) {
   });
   return keep;
 }
-function cmCourseButton(c, open, fav) {
+function cmCourseButton(c, open) {
   const row = cmRowOf(c);
-  const b = button((fav ? '★ ' : '') + c.title + (c.unresolved ? ' · ?' : ''), () => open(c));
+  const b = button(c.title + (c.unresolved ? ' · ?' : ''), () => open(c));
   b.className = 'cm-course';
   b.dataset.cmCourse = c.id;
   const badge = node('span', row);
@@ -365,6 +371,16 @@ function cmCourseButton(c, open, fav) {
   if (c.taught === false) { notes.push(cmw('notTaught')); b.classList.add('cm-not-taught'); }
   b.title = notes.join(' · ');
   return b;
+}
+// U1 (D272): the course's button with its star beside it (settings.js), wherever a course is listed.
+function cmCourseItem(c, open, extra) {
+  const b = cmCourseButton(c, open);
+  return typeof settingsCourseRow === 'function' ? settingsCourseRow(c, b, extra) : b;
+}
+// How many favourites the catalogue holds (a favourite no longer in it is not counted).
+function cmFavoriteCount(courses, favorites) {
+  const set = new Set(favorites);
+  return courses.reduce((n, c) => n + (set.has(c.id) ? 1 : 0), 0);
 }
 // The courses under the compact map: the selection grouped by semester, or a hint and the
 // favourites while nothing is chosen.
@@ -379,7 +395,7 @@ function cmMapList(target, all, ctx) {
     if (favs.length) {
       const h = node('h3', cmw('favs'));
       h.className = 'course-group';
-      out.push(h, ...favs.map((c) => cmCourseButton(c, open, true)));
+      out.push(h, ...favs.map((c) => cmCourseItem(c, open)));
     }
     target.replaceChildren(...out);
     return null; // nothing chosen: the caller shows the total
@@ -389,7 +405,7 @@ function cmMapList(target, all, ctx) {
   for (const g of cmBySemester(rows, f)) {
     const h = node('h3', g.sem ? cmw('semN', { n: g.sem }) : cmw('semNone'));
     h.className = 'course-group';
-    out.push(h, ...g.courses.map((c) => cmCourseButton(c, open, ctx.favorites.has(c.id))));
+    out.push(h, ...g.courses.map((c) => cmCourseItem(c, open)));
   }
   target.replaceChildren(...out);
   return rows.length;
@@ -435,7 +451,7 @@ function cmDraw(panel) {
   const thead = node('thead');
   thead.append(tr);
   const tbody = node('tbody');
-  const favorites = ctx.favorites, open = (c) => workspaceOpen('course', c.id);
+  const open = (c) => workspaceOpen('course', c.id);
   for (const r of grid.rows) {
     const row = node('tr'), th = node('th');
     th.scope = 'row';
@@ -452,8 +468,8 @@ function cmDraw(panel) {
       td.dataset.cmRow = r;
       td.dataset.cmSem = String(s);
       for (const c of list.sort((a, b) => a.title.localeCompare(b.title, 'el'))) {
-        const chip = cmCourseButton(c, open, favorites.has(c.id));
-        chip.classList.add('cm-chip');
+        const chip = cmCourseItem(c, open, 'cm-chip-row');
+        (chip.querySelector?.('[data-cm-course]') || chip).classList.add('cm-chip');
         td.append(chip);
       }
       row.append(td);
@@ -464,5 +480,6 @@ function cmDraw(panel) {
   const wrap = node('div');
   wrap.className = 'cm-big-wrap';
   wrap.append(table);
+  panel.dataset.starHome = '';
   panel.replaceChildren(head, filters, legend, wrap);
 }

@@ -39,6 +39,8 @@ REFRESH_JS = '''([n, mode, basis]) => {
     return {courses: n, exams: exams.length, group: mode, year_basis: basis, first_ms: +first.toFixed(2), samples: times.length,
             p50_ms: +times[19].toFixed(2), p95_ms: +times[37].toFixed(2), max_ms: +times[39].toFixed(2)};
 }'''
+# U1 (D272): every row of the list has its star, and each is pressed (★).
+ALL_STARRED = 'xs => xs.length > 0 && xs.every(x => x.getAttribute("aria-pressed") === "true")'
 
 
 def session(browser, server, root, first):
@@ -62,7 +64,7 @@ def session(browser, server, root, first):
         dialog = page.locator('#settings-dialog')
         if first:
             require(page.locator('#courses .course-group').count() == 0, 'default list must stay ungrouped')
-            require(page.locator('#courses button').count() == page.evaluate('() => data.courses.length'), 'default list must show every course')
+            require(page.locator('#courses button[data-cm-course]').count() == page.evaluate('() => data.courses.length'), 'default list must show every course')
             # Keyboard path: the dialog opens with focus on its first control, Esc closes it.
             page.locator('#settings-open').click()
             expect(dialog).to_be_visible()
@@ -79,21 +81,21 @@ def session(browser, server, root, first):
             expect(page.locator('#courses .course-group', has_text=heading).first).to_be_visible()
             page.locator('#settings-close').click()
             # Favourite from the course page; the list marks it.
-            page.locator('#courses button', has_text=course['title']).first.click()
+            page.locator('#courses button[data-cm-course]', has_text=course['title']).first.click()
             star = page.locator('.panel .course-favorite').first
             expect(star).to_have_attribute('aria-pressed', 'false')
             star.click()
             expect(star).to_have_attribute('aria-pressed', 'true')
-            expect(page.locator('#courses button', has_text='★ ' + course['title']).first).to_be_visible()
+            expect(page.locator('#courses .row-star[data-favorite-course="%s"]' % course['id']).first).to_have_attribute('aria-pressed', 'true')  # U1: the row's star
             page.locator('#settings-open').click()
             page.locator('#settings-filter').select_option('favorites')
             page.locator('#settings-basis').select_option('exam')
             page.locator('#settings-save').click()
             expect(page.locator('#settings-status')).to_have_text('Saved locally')
             page.locator('#settings-close').click()
-            expect(page.locator('#courses button')).to_have_count(page.evaluate(
+            expect(page.locator('#courses button[data-cm-course]')).to_have_count(page.evaluate(
                 'id => settingsCourseGroups(data.courses, data, settingsValue.course_list).reduce((n, g) => n + g.courses.length, 0)', course['id']))
-            require(all(t.startswith('★ ') for t in page.locator('#courses button').all_inner_texts()), 'favourites only')
+            require(page.locator('#courses .row-star').evaluate_all(ALL_STARRED), 'favourites only')
             # R-18: an unsaved note, then the page is lost without a save.
             page.locator('#planner').click()
             panel = page.locator('.planner-root')
@@ -113,7 +115,7 @@ def session(browser, server, root, first):
         value = page.evaluate('() => settingsValue')
         require(value['course_list'] == {'group': 'year', 'year_basis': 'exam', 'filter': 'favorites', 'favorites': [course['id']], 'view': 'list'},
                 'settings restored: %r' % value['course_list'])
-        require(all(t.startswith('★ ') for t in page.locator('#courses button').all_inner_texts()), 'favourites only after restart')
+        require(page.locator('#courses .row-star').evaluate_all(ALL_STARRED), 'favourites only after restart')
         if not page.locator('.planner-root').count():
             page.locator('#planner').click()
         panel = page.locator('.planner-root')

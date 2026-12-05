@@ -71,7 +71,7 @@ def main():
                 stale.close()
                 out['popout_fragment'] = 'no tab, no window, unauthenticated, fragment erased'
                 index = page.evaluate('(p)=>data.courses.findIndex(c=>c.id===data.artifacts.find(a=>a.path===p).course_id)', refs[0]['path'])
-                page.locator('#courses button').nth(index).click()
+                page.locator('#courses button[data-cm-course]').nth(index).click()
                 course = page.locator('#left .panel').get_attribute('data-panel-view')
                 page.locator('#left select[aria-label="Year"]').select_option(index=1)
                 year = page.locator('#left select[aria-label="Year"]').input_value()

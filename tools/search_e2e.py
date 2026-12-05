@@ -202,7 +202,7 @@ def run(browser, server, root):
         expect(nav.locator('.navigator-q')).to_have_count(before - 1)
         nav.locator('[data-nav-clear]').click()
         expect(nav.locator('.navigator-q')).to_have_count(0)
-        page.locator('#courses button', has_text='Γραμμική Άλγεβρα').first.click()
+        page.locator('#courses button[data-cm-course]', has_text='Γραμμική Άλγεβρα').first.click()
         course = page.locator('.panel', has=page.locator('h2', has_text='Γραμμική Άλγεβρα')).last
         exams_head = course.locator('h2', has_text='Exams')
         expect(exams_head.locator('.fold-toggle')).to_have_attribute('aria-expanded', 'true')

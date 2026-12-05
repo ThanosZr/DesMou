@@ -80,7 +80,7 @@ def run(browser, server, root, assets_from):
         # A Markdown solution from a course page.
         # A course with a pinned PDF in the seeded catalogue, for the statement beside the editor.
         with_pdf = page.evaluate("() => { const a = data.artifacts.find(x => x.path.toLowerCase().endsWith('.pdf')); return a ? data.courses.find(c => c.id === a.course_id)?.title : null; }")
-        course = page.locator('#courses button', has_text=with_pdf).first if with_pdf else page.locator('#courses button').first
+        course = page.locator('#courses button[data-cm-course]', has_text=with_pdf).first if with_pdf else page.locator('#courses button[data-cm-course]').first
         course_title = with_pdf or course.inner_text().strip()
         out['course_with_pdf'] = bool(with_pdf)
         course.click()

@@ -50,6 +50,85 @@ def seed(root):
     return seed_pdf(root)  # alpha, beta cached; missing not cached
 
 
+STAR = '#courses .row-star[data-favorite-course="%s"]'
+OPACITY = '([sel, value]) => { const e = document.querySelector(sel); return !!e && getComputedStyle(e).opacity === value; }'
+
+
+def u1_stars(page, out):
+    """U1 (USER D271, D272): the star in every row of the list and the map (☆ on hover and
+    keyboard focus, ★ always), one click, the same setting; the «★ Αγαπημένα» chip."""
+    from playwright.sync_api import expect
+    favourites = lambda: page.evaluate('() => settingsValue.course_list.favorites')
+    ids = page.evaluate('() => Object.fromEntries(data.courses.map(c => [c.title, c.id]))')
+    comp, code = ids['Συνθετικοί Μεταγλωττιστές'], ids['Συνθετική Ανάλυση Κώδικα']
+    chip = page.locator('#cm-fav')
+    expect(chip).to_have_text('★ Αγαπημένα')
+    expect(chip).to_have_attribute('title', 'Κανένα αγαπημένο ακόμα: σημείωσε ένα με το ☆ δίπλα σε ένα μάθημα')
+    page.locator('.cm-cell[data-cm-key="Λ|8"]').click()
+    expect(page.locator('#courses .course-row')).to_have_count(2)
+    require(page.locator('#courses .course-row').evaluate_all(
+        'rs => rs.every(r => r.children.length === 2 && r.children[0].dataset.cmCourse && r.children[1].classList.contains("row-star"))'), 'each row: its course, then its star')
+    star = page.locator(STAR % comp)
+    expect(star).to_have_attribute('aria-pressed', 'false')
+    expect(star).to_have_attribute('aria-label', 'Αγαπημένο: Συνθετικοί Μεταγλωττιστές')
+    expect(star).to_have_text('☆')
+    page.mouse.move(1400, 890)  # the pointer away: an empty star is not shown
+    wait_js(page, OPACITY, [STAR % comp, '0'], timeout=3000)
+    page.locator('#courses button[data-cm-course="%s"]' % comp).hover()
+    wait_js(page, OPACITY, [STAR % comp, '1'], timeout=3000)  # shown on hover
+    start = time.perf_counter()
+    star.click()
+    wait_js(page, '(id) => settingsValue.course_list.favorites.includes(id)', comp)
+    out['star_click_to_saved_ms'] = round((time.perf_counter() - start) * 1000, 1)
+    expect(page.locator(STAR % comp)).to_have_attribute('aria-pressed', 'true')
+    expect(page.locator(STAR % comp)).to_have_text('★')
+    page.mouse.move(1400, 890)
+    wait_js(page, OPACITY, [STAR % comp, '1'], timeout=3000)  # a favourite's star is always shown
+    expect(chip).to_have_text('★ Αγαπημένα · 1')
+    # Keyboard: Tab from a course reaches its star, which is then shown; Enter marks it and the
+    # focus stays on that course's star after the list is redrawn.
+    page.locator('#courses button[data-cm-course="%s"]' % code).focus()
+    page.keyboard.press('Tab')
+    require(page.evaluate('() => document.activeElement.dataset.favoriteCourse') == code, 'Tab reaches the row star')
+    wait_js(page, OPACITY, [STAR % code, '1'], timeout=3000)
+    page.keyboard.press('Enter')
+    wait_js(page, '(id) => settingsValue.course_list.favorites.includes(id)', code)
+    wait_js(page, '(id) => document.activeElement?.dataset?.favoriteCourse === id && document.activeElement.isConnected', code, timeout=3000)
+    expect(chip).to_have_text('★ Αγαπημένα · 2')
+    require(sorted(favourites()) == sorted([comp, code]), 'favourites %r' % favourites())
+    # The chip: only favourites, in one click; a star taken off there leaves the list.
+    page.locator('#cm-clear').click()
+    chip.click()
+    expect(chip).to_have_attribute('aria-pressed', 'true')
+    expect(page.locator('#courses button[data-cm-course]')).to_have_count(2)
+    page.locator(STAR % code).focus()
+    page.keyboard.press('Space')
+    expect(page.locator('#courses button[data-cm-course]')).to_have_count(1)
+    expect(chip).to_have_text('★ Αγαπημένα · 1')
+    wait_js(page, '(id) => document.activeElement?.dataset?.favoriteCourse === id', comp, timeout=3000)  # the focus moved to the list's star left
+    chip.click()
+    # Nothing chosen: the map lists «Τα αγαπημένα σου», each with its star.
+    expect(page.locator('#courses .course-group', has_text='Τα αγαπημένα σου')).to_be_visible()
+    expect(page.locator(STAR % comp)).to_have_attribute('aria-pressed', 'true')
+    out['u1_favourites'] = len(favourites())
+    return comp
+
+
+def u1_large_map(page, comp):
+    """U1 in the large map: a chip's star is the same setting as the left list's."""
+    from playwright.sync_api import expect
+    big = page.locator('.cm-panel')
+    cell = big.locator('.cm-big-cell[data-cm-row="Λ"][data-cm-sem="8"]')
+    expect(cell.locator('.cm-chip-row')).to_have_count(2)
+    star = cell.locator('.row-star[data-favorite-course="%s"]' % comp)
+    expect(star).to_have_attribute('aria-pressed', 'true')
+    star.click()  # off, from the large map
+    wait_js(page, '(id) => !settingsValue.course_list.favorites.includes(id)', comp)
+    expect(cell.locator('.row-star[data-favorite-course="%s"]' % comp)).to_have_attribute('aria-pressed', 'false')
+    expect(page.locator('#courses .course-row')).to_have_count(0)  # the left list follows: no favourite left
+    expect(page.locator('#cm-fav')).to_have_text('★ Αγαπημένα')
+
+
 def run(browser, server, root, refs):
     from playwright.sync_api import expect
     context = browser.new_context(viewport={'width': 1440, 'height': 900}, service_workers='block', permissions=clipboard_permissions())
@@ -70,7 +149,7 @@ def run(browser, server, root, refs):
         # The map is the default view; nothing chosen: a hint and the total, no long list.
         expect(page.locator('#cm-view-map')).to_have_attribute('aria-pressed', 'true')
         expect(page.locator('.cm-grid')).to_be_visible()
-        require(page.locator('#courses button').count() == 0, 'no list while nothing is chosen')
+        require(page.locator('#courses button[data-cm-course]').count() == 0, 'no list while nothing is chosen')
         cell = page.locator('.cm-cell[data-cm-key="Λ|8"]')
         expect(cell).to_have_text('2')
         start = time.perf_counter()
@@ -84,7 +163,7 @@ def run(browser, server, root, refs):
         page.locator('.cm-cell[data-cm-key="Λ|6"]').click()
         expect(page.locator('#courses button[data-cm-course]')).to_have_count(1)
         page.locator('.cm-cell[data-cm-key="Λ|6"]').click()  # the same cell again clears
-        require(page.locator('#courses button').count() == 0, 'cleared')
+        require(page.locator('#courses button[data-cm-course]').count() == 0, 'cleared')
         # Keyboard: one tab stop; the arrow keys move between cells.
         page.locator('.cm-cell[data-cm-key="Λ|8"]').focus()
         page.keyboard.press('ArrowUp')
@@ -93,6 +172,7 @@ def run(browser, server, root, refs):
         expect(page.locator('#courses button[data-cm-course]')).to_have_count(1)
         require(page.evaluate('document.activeElement.dataset.cmKey') == 'Υ|8', 'focus stays on the cell after a redraw')
         page.locator('#cm-clear').click()
+        favourite = u1_stars(page, out)  # U1 (D272)
         # Exam Atlas filters and search (greeklish).
         page.locator('#cm-filters .cm-pill', has_text='4ο').click()
         expect(page.locator('#courses button[data-cm-course]')).to_have_count(page.evaluate(
@@ -105,7 +185,7 @@ def run(browser, server, root, refs):
         page.locator('#cm-view-list').click()
         wait_js(page, "() => settingsValue.course_list.view === 'list'")
         expect(page.locator('#cm-map')).to_be_hidden()
-        require(page.locator('#courses button').count() == page.evaluate('data.courses.length'), 'the list shows every course')
+        require(page.locator('#courses button[data-cm-course]').count() == page.evaluate('data.courses.length'), 'the list shows every course')
         page.goto(server.origin + '/#' + server.secret + ':el')  # a new page load (the fragment is removed after the first)
         wait_js(page, '() => settingsLoaded === true && orgLoaded === true && !!data?.snapshot')
         expect(page.locator('#cm-view-list')).to_have_attribute('aria-pressed', 'true')
@@ -115,6 +195,7 @@ def run(browser, server, root, refs):
         page.locator('#cm-large').click()
         big = page.locator('.cm-panel')
         expect(big.locator('.cm-big-cell[data-cm-row="Λ"][data-cm-sem="8"] .cm-chip')).to_have_count(2)
+        u1_large_map(page, favourite)  # U1 (D272)
         big.locator('.cm-chip', has_text='Συνθετικός Κορμός').click()
         expect(page.locator('.panel h2', has_text='Συνθετικός Κορμός').first).to_be_visible()
         # The synthetic PDF course: rename with the form.

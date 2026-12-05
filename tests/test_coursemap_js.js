@@ -87,6 +87,17 @@ eq(run(`[cmRowName('Λ', {'Λ': 'Από το snapshot'}), cmRowName('Λ', {}), c
 context.lang = 'en';
 eq(run(`[cmRowName('Κ'), cmw('cell', {row: 'Λ', sem: 8, n: 3})]`), ['Core', 'Λ · semester 8: 3 courses'], 'English labels');
 
+// U1 (D272): the favourites chip counts the favourites the catalogue holds (an old id is not counted);
+// the left list is the home of its stars; no course button keeps a «★ » prefix (the star is beside it).
+eq(run(`[cmFavoriteCount(courses, []), cmFavoriteCount(courses, ['a', 'c', 'gone']), cmFavoriteCount([], ['a'])]`), [0, 2, 0], 'favourites counted');
+context.lang = 'el';
+eq(run(`[cmw('favN', {n: 3}), cmw('fav')]`), ['★ Αγαπημένα · 3', '★ Αγαπημένα'], 'the chip in full');
+context.lang = 'en';
+const prefix = /'★ '\s*\+|\?\s*'★ '/;
+assert.ok(!prefix.test(web('coursemap.js')) && !prefix.test(web('settings.js')), 'no ★ prefix on a course button'); checks++;
+assert.ok(prefix.test("(fav?'★ ':'')") && prefix.test("(fav ? '★ ' : '')"), 'the check would see the old prefix'); checks++;
+assert.ok(/target\.dataset\.starHome/.test(web('coursemap.js')) && /panel\.dataset\.starHome/.test(web('coursemap.js')), 'the list and the large map keep their stars\' focus'); checks++;
+
 // No innerHTML or eval in the script.
 assert.ok(!/innerHTML|outerHTML|insertAdjacentHTML|\beval\(|new Function/.test(web('coursemap.js')), 'no HTML strings or eval'); checks++;
 console.log(JSON.stringify({ test_coursemap_js: 'passed', checks }));

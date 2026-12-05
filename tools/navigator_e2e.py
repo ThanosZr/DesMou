@@ -63,7 +63,7 @@ def run(browser, server, root):
         expect(answer.locator('.navigator-status')).to_have_text('Done.')
         require(favorites() == [ids['Γραμμική Άλγεβρα']], 'favourite saved')
         # "This course": the course the user is looking at.
-        page.locator('#courses button', has_text='Σήματα και Συστήματα').first.click()
+        page.locator('#courses button[data-cm-course]', has_text='Σήματα και Συστήματα').first.click()
         page.locator('#navigator').click()
         answer = ask(page, 'θέλω αυτό το μάθημα στα αγαπημένα μου')
         expect(answer).to_have_attribute('data-intent', 'favorite_add')
@@ -75,7 +75,7 @@ def run(browser, server, root):
         expect(answer.locator('.navigator-item')).to_have_count(2)
         answer.locator('button.navigator-primary').click()
         expect(answer.locator('.navigator-status')).to_have_text('Done.')
-        expect(page.locator('#courses button')).to_have_count(2)
+        expect(page.locator('#courses button[data-cm-course]')).to_have_count(2)
         # Ambiguity: several courses with the same name -> ask which.
         answer = ask(page, 'add english language to favourites')
         expect(answer.locator('p').first).to_have_text('Which one do you mean?')
@@ -181,7 +181,7 @@ def run(browser, server, root):
         status = page.evaluate('''u => fetch('/api/open-external', {method: 'POST', headers: {'X-DesMou-Session': session, 'Content-Type': 'application/json'},
                                                                     body: JSON.stringify({url: u})}).then(r => r.status)''', 'https://other.example.org/x')
         require(status == 400, 'a link on another host is refused (%s)' % status)
-        page.locator('#courses button', has_text='Γραμμική Άλγεβρα').first.click()
+        page.locator('#courses button[data-cm-course]', has_text='Γραμμική Άλγεβρα').first.click()
         page.locator('.panel .course-forum').first.click()
         deadline = time.monotonic() + 5
         while len(opened) < 4:

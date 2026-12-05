@@ -125,4 +125,9 @@ for (const n of [200, 2000]) {
   eq(run(`forumParseMapping(${JSON.stringify(out)}, mapCourses, 'forum.example.org').matched.map(m => m.id)`), ['c1', 'c2'], 'the copied mapping reads back');
   run(`settingsValue.forum.courses = {}; settingsValue.forum.search = ''; delete FORUM_DEFAULTS.c2; delete FORUM_DEFAULTS.c3;`);
 }
+// U1 (D272): a row's star names its course; the course page's star keeps its short name.
+context.lang = 'el';
+eq(run(`[settingsStarLabel('Σήματα και Συστήματα'), settingsStarLabel(), settingsStarLabel('')]`), ['Αγαπημένο: Σήματα και Συστήματα', 'Αγαπημένο μάθημα', 'Αγαπημένο μάθημα'], 'star labels (el)');
+context.lang = 'en';
+eq(run(`[settingsStarLabel('Signals $& Systems'), sw('favoriteAdd'), sw('favoriteRemove')]`), ['Favourite: Signals $& Systems', 'Add to favourites', 'Remove from favourites'], 'star labels (en), a title with $& kept as it is');
 console.log(`settings JS contract: ${checks} checks passed`);

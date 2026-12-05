@@ -641,9 +641,9 @@ navigatorGuide({id:'upload',cues:['ανεβ','υποβολ','υποβαλ','uplo
     NAV_STEP('The Git workflow for solutions (branch, review, two independent checks) is explained in Search → guide “Contribute a solution through Git”.','Η ροή Git για λύσεις (branch, έλεγχος, δύο ανεξάρτητοι έλεγχοι) εξηγείται στην Αναζήτηση → οδηγός «Συνεισφορά λύσης μέσω Git».','#discovery-launch')],
     action:{label:{en:'Open the GitHub workflow',el:'Άνοιγμα της Ροής GitHub'},run:()=>workspaceOpen('github')}});
 navigatorGuide({id:'favorites',cues:['αγαπημ','favo','αστερ','star'],title:{en:'Favourite courses',el:'Αγαπημένα μαθήματα'},steps:[
-    NAV_STEP('Open the course from the list on the left (or ask me: “open linear algebra”).','Άνοιξε το μάθημα από τη λίστα αριστερά (ή πες μου: «άνοιξε τη γραμμική άλγεβρα»).','#courses'),
-    NAV_STEP('On the course page press ☆; it becomes ★ and the course gets ★ in the list.','Στη σελίδα του μαθήματος πάτα ☆· γίνεται ★ και το μάθημα παίρνει ★ στη λίστα.','.course-favorite'),
-    NAV_STEP('To see only favourites: Settings → Course list → Show → Favourites only (or ask me “show my favourites”).','Για να βλέπεις μόνο τα αγαπημένα: Ρυθμίσεις → Λίστα μαθημάτων → Εμφάνιση → Μόνο αγαπημένα (ή πες μου «δείξε τα αγαπημένα μου»).','#settings-open'),
+    NAV_STEP('Beside each course in the list or the map on the left press ☆ (it shows when you point at the course or reach it with Tab); it becomes ★.','Δίπλα σε κάθε μάθημα στη λίστα ή στον χάρτη αριστερά πάτα ☆ (φαίνεται όταν δείξεις το μάθημα ή φτάσεις σε αυτό με Tab)· γίνεται ★.','#courses'),
+    NAV_STEP('A course page has the same star at its top; both are one setting.','Η σελίδα ενός μαθήματος έχει το ίδιο αστέρι πάνω πάνω· είναι μία ρύθμιση.','.course-favorite'),
+    NAV_STEP('To see only favourites press «★ Favourites» above the list (or ask me “show my favourites”).','Για να βλέπεις μόνο τα αγαπημένα πάτα «★ Αγαπημένα» πάνω από τη λίστα (ή πες μου «δείξε τα αγαπημένα μου»).','#cm-fav'),
     NAV_STEP('Or just tell me: “add linear algebra to my favourites” and press “Do it”.','Ή απλώς πες μου: «βάλε τη γραμμική άλγεβρα στα αγαπημένα» και πάτα «Κάνε το».','#navigator-input')]});
 navigatorGuide({id:'exams',cues:['θεμα','εξετα','exam','past','παλι'],title:{en:'Finding past exams',el:'Πώς βρίσκω παλιά θέματα'},steps:[
     NAV_STEP('Search with Ctrl+K and choose the filter “Exams”, or ask me e.g. “past exams of signals 2024”.','Αναζήτησε με Ctrl+K και φίλτρο «Εξετάσεις», ή ρώτα με π.χ. «παλιά θέματα σήματα 2024».','#discovery-launch'),
