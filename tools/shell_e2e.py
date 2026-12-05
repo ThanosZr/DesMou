@@ -386,8 +386,13 @@ def main():
             out = {}
             with running_server(root) as server:
                 run(browser, server, out)
-                for theme in ('light', 'dark'):
-                    run_d3(browser, server, out, 'http://127.0.0.1:%d' % httpd.server_address[1], theme)
+            # D3b–D3e and G3 on a workspace of their own: the first part leaves a view detached into a window that is
+            # gone with its context, which engines restore differently.
+            with tempfile.TemporaryDirectory(prefix='desmou-shell-d3-') as root2:
+                seed(root2)
+                with running_server(root2) as server:
+                    for theme in ('light', 'dark'):
+                        run_d3(browser, server, out, 'http://127.0.0.1:%d' % httpd.server_address[1], theme)
         finally:
             browser.close()
             httpd.shutdown()
