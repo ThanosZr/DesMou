@@ -267,7 +267,7 @@ def run_d3(browser, server, out, infra_url, theme):
     # D3d: the course page as drawn, on a course with papers.
     cid = page.evaluate("data.courses.find(c => data.artifacts.some(a => a.course_id === c.id)).id")
     page.evaluate("(id) => workspaceOpen('course', id)", cid)
-    root = page.locator('.k-course').first
+    root = page.locator('.k-course[data-course="%s"]:visible' % cid).first  # a page of an earlier run may be mounted in a hidden tab
     expect(root.locator('.k-course-h h2')).to_be_visible()
     line = root.locator('.k-sub').text_content()
     require('εξεταστικ' in line, 'the course’s line: %r' % line)
@@ -314,7 +314,7 @@ def run_d3(browser, server, out, infra_url, theme):
     require('Υποδομή: DesMou' in page.locator('#k-me .k-who span').text_content(), 'the person’s panel says the infrastructure is found')
     # G3 with it: a course of the synthetic infrastructure.
     page.evaluate("workspaceOpen('course', 'ntua-ece:course:3132')")
-    root = page.locator('.k-course').filter(has=page.locator('h2', has_text='Γραμμική Άλγεβρα')).first
+    root = page.locator('.k-course[data-course="ntua-ece:course:3132"]:visible').first
     root.locator('[role=tab][data-tab=stats]').click()
     stats = root.locator('.k-stats')
     expect(stats.locator('svg.k-hist-svg')).to_be_visible()
