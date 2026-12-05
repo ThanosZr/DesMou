@@ -100,6 +100,12 @@ jobs:
           python run.py --version
           python run.py --status --lang el
           python -m desmou --version
+      # D266 (S0): what «open the folder» does on a real Windows: its Explorer window found,
+      # maximized, in front. Printed as an observation, not a gate: whether a runner's session
+      # grants the foreground is the runner's; the owner's computer is the evidence.
+      - name: Folder window maximized and in front (Windows, D266; observation)
+        if: runner.os == 'Windows'
+        run: python tools/reveal_probe.py
       # USER D257 / OPT-001: on a freshly provisioned runner the first read of the system
       # Chrome's ~350 MiB comes from the disk image at ~20 MiB/s (measured, run 45998951486), which
       # took this smoke to 19 s at e3f0856 and past the 20 s readiness limit at 08c167c. That cost

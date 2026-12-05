@@ -20,8 +20,6 @@ import hashlib
 import os
 from pathlib import Path
 import re
-import shutil
-import subprocess
 import sys
 from threading import RLock
 import time
@@ -565,12 +563,6 @@ class Inbox:
 
 
 def _reveal(folder):
-    if sys.platform == 'win32':
-        os.startfile(str(folder))  # noqa: the folder itself, never a file in it
-    else:
-        opener = 'open' if sys.platform == 'darwin' else shutil.which('xdg-open')
-        if not opener:
-            raise OSError('no file manager opener')
-        process = subprocess.Popen([opener, str(folder)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        import threading
-        threading.Thread(target=process.wait, daemon=True).start()
+    # The folder itself, never a file in it; on Windows maximized and in front (D266).
+    from desmou.api.reveal import reveal
+    reveal(folder)
