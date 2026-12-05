@@ -367,6 +367,20 @@ body.dark .lockfig figcaption{color:#9bb3c8}
 @keyframes wm-current{to{stroke-dashoffset:0}}
 @keyframes mk-spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){:is(.tile.home,.lockup,.mock-bar h1,.wtitle):hover .mk .sheen{animation:none!important;transform:translateX(45px)}:is(.lockup,.mock-bar h1):hover .wordmark .pulse{animation:none!important;stroke-dasharray:none;stroke-opacity:.6}}
+/* the solutions of a problem, adaptive (D301) */
+.solctl{display:flex;justify-content:space-between;align-items:center;margin:0 4px 6px;font-size:12.5px;color:var(--ink2)}
+.solctl select{font:inherit;color:var(--ink);background:var(--main);border:1px solid var(--line);border-radius:7px;padding:3px 6px;margin-left:4px}
+.solrow{border-radius:10px}
+.solrow.open{background:var(--main);border:1px solid var(--line);margin:4px 0}
+.solhead{width:100%;border:0;background:transparent;text-align:left;cursor:pointer}
+.solhead .t{display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+.when{font-size:11.5px;color:var(--ink3)}
+.solprev{padding:2px 10px 10px 43px;font-size:12.5px;color:var(--ink2)}
+.solprev .math{color:var(--ink);margin:2px 0 4px}
+.solprev p{margin:0 0 8px}
+.solprev .row{display:flex;gap:5px;flex-wrap:wrap}
+.solprev .btn{padding:3px 8px;font-size:12px}
+
 /* narrow screens: the right panel, then the sidebar, make room */
 @media (max-width:1120px){.app{grid-template-columns:76px 240px minmax(0,1fr)}.app>.panel{display:none}}
 @media (max-width:760px){.app,.win .app{grid-template-columns:64px minmax(0,1fr)}.app>.side{display:none}.ask{display:none}.win{width:96%}}
@@ -386,7 +400,7 @@ body.dark .lockfig figcaption{color:#9bb3c8}
 <script>
 'use strict';
 // ---------------------------------------------------------------- state and words
-const S = { screen: 'course', lang: 'el', theme: 'system' };
+const S = { screen: 'course', lang: 'el', theme: 'system', solOrder: 'approved', solOpen: 'kyma', solShow: { stamp: true, review: true, prop: true } };
 const sys = matchMedia('(prefers-color-scheme: dark)');
 const T = (el, en) => (S.lang === 'el' ? el : en);
 const dark = () => (S.theme === 'system' ? sys.matches : S.theme === 'dark');
@@ -464,6 +478,31 @@ function links() {
     ${L('📁', T('Φάκελος μαθήματος', 'Course folder'), T('Ανοίγει μπροστά, μεγιστοποιημένος', 'Opens in front, maximized'), '')}`;
 }
 
+// The solutions of a problem, adaptive (USER D301): an order to choose (approved first, newest, oldest),
+// filters by state, and a solution opened in place, never moving the person away; a tab or a window
+// only when asked. Every choice is a private setting in the real application.
+const SOLS = [
+  { who: 'kyma', tag: '#4821', state: 'stamp', date: '2025-03-02', days: 270 },
+  { who: 'fourier', tag: '#1130', state: 'review', k: 1, n: 2, date: '2025-11-28', days: 7 },
+  { who: 'lamda', tag: '#0907', state: 'prop', date: '2025-12-04', days: 1 },
+];
+function solutionsList() {
+  const rank = { stamp: 0, review: 1, prop: 2 };
+  const order = { approved: (a, b) => rank[a.state] - rank[b.state] || a.days - b.days, newest: (a, b) => a.days - b.days, oldest: (a, b) => b.days - a.days }[S.solOrder];
+  const when = (d) => d === 1 ? T('χθες', 'yesterday') : d < 30 ? T(`πριν από ${d} μέρες`, `${d} days ago`) : T('Μάρτιος 2025', 'March 2025');
+  const badge = (x) => x.state === 'stamp' ? sol.stamp() : x.state === 'review' ? sol.review(x.k, x.n) : sol.prop();
+  const rows = SOLS.filter((x) => S.solShow[x.state]).sort(order).map((x) => `<div class="solrow${S.solOpen === x.who ? ' open' : ''}">
+      <button class="item solhead" data-sol="${x.who}" aria-expanded="${S.solOpen === x.who}">${av(x.who, 28)}<span class="t"><b>${x.who}${x.tag}</b>${badge(x)}<span class="when">${when(x.days)}</span></span></button>
+      ${S.solOpen === x.who ? `<div class="solprev"><div class="math">H(s) = 1 / (s² + 3s + 2)</div><p>${T('Πόλοι στο −1 και −2· για αιτιατό σύστημα ROC: Re{s} > −1.', 'Poles at −1 and −2; for a causal system ROC: Re{s} > −1.')}</p>
+        <div class="row"><button class="btn">${T('Πλήρης προβολή εδώ', 'Full view here')}</button><button class="btn" title="${T('Ή Ctrl+κλικ', 'Or Ctrl+click')}">${T('Δίπλα', 'Beside')}</button><button class="btn">${T('Σε παράθυρο', 'In a window')}</button></div></div>` : ''}</div>`).join('');
+  const opt = (v, label) => `<option value="${v}"${S.solOrder === v ? ' selected' : ''}>${label}</option>`;
+  const chip = (k, label) => `<button class="chip" data-solshow="${k}" aria-pressed="${S.solShow[k]}">${label}</button>`;
+  return `<div class="solctl"><label>${T('Σειρά', 'Order')} <select data-solorder>${opt('approved', T('Εγκεκριμένες πρώτα', 'Approved first'))}${opt('newest', T('Νεότερες πρώτα', 'Newest first'))}${opt('oldest', T('Παλαιότερες πρώτα', 'Oldest first'))}</select></label></div>
+    <div class="chips">${chip('stamp', T('Εγκεκριμένες', 'Approved'))}${chip('review', T('Υπό έλεγχο', 'In review'))}${chip('prop', T('Προτάσεις', 'Proposals'))}</div>
+    ${rows || `<p class="when">${T('Καμία λύση με αυτά τα φίλτρα.', 'No solution with these filters.')}</p>`}
+    <p class="when">${T('Ανοίγει εδώ, χωρίς να φύγεις από τη σελίδα· νέο παράθυρο μόνο αν το ζητήσεις (ρύθμιση).', 'Opens here, without leaving the page; a new window only when you ask (a setting).')}</p>`;
+}
+
 // ---------------------------------------------------------------- screen: a course
 function courseSide() {
   const C = { 'Κ': '#2f6f9f', 'Λ': '#2e8b6a', 'Σ': '#2e8b6a', 'Η': '#2e8b6a', 'Α': '#b7791f' };
@@ -499,9 +538,7 @@ function courseScreen() {
     </div></section>`;
   const panel = `<aside class="panel"><div class="side-head">${T('Για αυτό το μάθημα', 'About this course')}</div><div class="pbody">
       <h4>${T('Φεβ 2025 · Θέμα 3', 'Feb 2025 · Problem 3')}<span class="count">3 ${T('λύσεις', 'solutions')}</span></h4>
-      <div class="item">${av('kyma', 28)}<div class="t"><b>kyma#4821</b>${sol.stamp()}</div></div>
-      <div class="item">${av('fourier', 28)}<div class="t"><b>fourier#1130</b>${sol.review(1, 2)}</div></div>
-      <div class="item">${av('lamda', 28)}<div class="t"><b>lamda#0907</b>${sol.prop()}</div></div>
+      ${solutionsList()}
       <h4>💬 ${T('Σχόλια', 'Comments')}<span class="count">4</span></h4>
       <div class="nav-card"><b>tau#3310</b><span>${T('«Στο βήμα 2 λείπει η συνθήκη αιτιατότητας.» · στη γραμμή 18 της πηγής', '“Step 2 misses the causality condition.” · on line 18 of the source')}</span></div>
       ${links()}
@@ -704,6 +741,7 @@ function notes() {
     '<b>Πριν από την κλήση:</b> φόρτιση συστήματος, δίκτυο, μικρόφωνο, κάμερα και μια σαφής κρίση· μετά οι επιλογές.',
     '<b>Το παράθυρο του chat:</b> δικό του, μικρότερο, με Ctrl K προς κάθε κανάλι, συζήτηση ή νήμα.',
     '<b>Το όνομα DesMou ECE NTUA</b> σε ό,τι βλέπει ο κόσμος (πάνω μπάρα, τίτλος παραθύρου, rail, παράθυρο chat), με τα γράμματα σε μπλε, γαλάζιο και καστανό· το M του λογοτύπου μένει, σε γαλάζιο του ουρανού με καστανούς κόμβους· τα υπόλοιπα όπως ήταν. Το DesMou μένει μόνο ως όνομα του κώδικα (repo, πακέτο, φάκελοι), ώστε να μη μετακινηθεί τίποτα.',
+    '<b>Οι λύσεις ενός θέματος, προσαρμοζόμενες:</b> σειρά που διαλέγεις (εγκεκριμένες πρώτα, νεότερες, παλαιότερες), φίλτρα κατάστασης, και η λύση ανοίγει εδώ, χωρίς να φύγεις· δίπλα ή σε παράθυρο μόνο αν το ζητήσεις (δοκίμασέ το στο «Μάθημα»).',
     '<b>Όλα όσα υπάρχουν μένουν μέσα:</b> ο PDF editor (εύρεση, επιλογή κειμένου, μαρκαδόρος, πένα, κουτιά, Εικόνα → LaTeX, λύση δίπλα), τα Έγγραφα · Editor, τα Εισερχόμενα, το Planner, ο Navigator, η Ροή GitHub, το παράθυρο του Forum και οι σύνδεσμοι κάθε μαθήματος (Forum, Discord, κανάλι, φάκελος).',
   ] : [
     '<b>The layout:</b> a rail on the left, a sidebar of categories and channels, the main area with the present views (tabs, course page, editor), a right panel of context, the person’s panel at the bottom left.',
@@ -715,6 +753,7 @@ function notes() {
     '<b>Before a call:</b> system load, network, microphone, camera and a clear verdict; then the choices.',
     '<b>The chat window:</b> its own, smaller, with Ctrl K to any channel, conversation or thread.',
     '<b>The name DesMou ECE NTUA</b> in all that people see (the top bar, the window title, the rail, the chat window), the letters in blue, light blue and chestnut; the logo keeps its M, in sky blue with chestnut nodes; the rest as it was. DesMou stays only as the code’s name (repository, package, folders), so nothing moves.',
+    '<b>A problem’s solutions, adaptive:</b> an order you choose (approved first, newest, oldest), filters by state, and a solution opens here, without leaving; beside or in a window only when you ask (try it on “Course”).',
     '<b>Everything there is stays inside:</b> the PDF editor (find, text selection, highlighter, pen, boxes, Image → LaTeX, a solution beside), Documents · Editor, the Inbox, the Planner, the Navigator, the GitHub workflow, the Forum window and each course’s links (Forum, Discord, channel, folder).',
   ];
   const lockup = (night, sub, tag) => `<figure class="lockfig"><div class="lockup${night ? ' night' : ''}">${LOGO}${WORDMARK(night, sub)}</div><figcaption>${tag}</figcaption></figure>`;
@@ -758,9 +797,13 @@ document.addEventListener('dblclick', (e) => {
   const h = document.createElement('span'); h.className = 'react pop'; h.textContent = '♥'; b.append(h);
 });
 document.addEventListener('click', (e) => {
+  const head = e.target.closest('[data-sol]'), show = e.target.closest('[data-solshow]');
+  if (head) { S.solOpen = S.solOpen === head.dataset.sol ? null : head.dataset.sol; draw(); return; }
+  if (show) { S.solShow[show.dataset.solshow] = !S.solShow[show.dataset.solshow]; draw(); return; }
   if (e.target.closest('[data-call]')) { S.screen = 'call'; draw(); }
   else if (e.target.closest('[data-close]')) { S.screen = 'dm'; draw(); }
 });
+document.addEventListener('change', (e) => { if (e.target.matches('[data-solorder]')) { S.solOrder = e.target.value; draw(); } });
 sys.addEventListener('change', () => { if (S.theme === 'system') draw(); });
 draw();
 </script>

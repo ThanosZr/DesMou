@@ -20,3 +20,18 @@ Part 1 reached the size limit of rule 11 (each document under 25 000 tokens); ne
 - Invariants: the readiness limit (20 s) and the bootstrap's paint wait (5 s) unchanged; the same ticket, session claim and CSP in every host.
 - Not done: a change to the own window's start (nothing to change before a person's Mac is measured); WebView2 missing on an old Windows.
 - Status: MEASURED in the CI and locally; no optimization claimed.
+
+## OPT-055 · The row star and the left menu's buttons (05/12/2026, U1 D288, U2 D303)
+- Module: `web/settings.js` (`settingsCourseRow`, `settingsFavoriteButton`, `settingsMenuVisibility`), `web/coursemap.js` (`cmCourseItem`, `cmFavoriteCount`).
+- What could cost: each course row now has two buttons, so the list's DOM doubles; a star's click saves the settings and redraws the list; the large map is redrawn after a star.
+- Measured (local, Chromium 158 headless, the synthetic seeded snapshot of `tools/coursemap_e2e.py`): a star's click to the saved setting 60–122 ms over three runs; a map cell to its list 63–89 ms (unchanged range from before U1). `tools/settings_e2e.py`'s list-refresh benchmark (200 courses, 5 000 exams) passed its own bounds.
+- Invariants: one setting for every star (course page, list, map, every window); the focus kept on the redrawn star; no network.
+- Not done: a benchmark with thousands of courses (the catalogue has a few hundred); a virtualized list (D301 asks for it in the solutions' lists, with S5).
+- Status: MEASURED locally; no optimization claimed.
+
+## OPT-056 · The flow of the solutions' lists (05/12/2026, D301; planned with S5)
+- The owner's requirement: «πρόσεχε πόσους workers βάζει πότε πρέπει να ανήγουν καινούργια παράθυρα μη σε βγάζει από εκεί που είσαι».
+- Plan: lists render what is seen (virtualized), previews render lazily in place, at most the jobs service's bounded workers, a preview's work cancelled when the person moves on; no window opened by itself.
+- To measure with S5: p50/p95 of opening a preview in place, workers alive during a scroll, peak memory with 500 solutions.
+- Status: PLANNED.
+
