@@ -108,7 +108,7 @@ const SHELL_TIPS = {
   'k-xlsx': [['Excel (.xlsx)', 'Όλες οι εξεταστικές του μαθήματος σε φύλλο, για ανάλυση ή για ένα LLM· τίποτα δεν στέλνεται.'], ['Excel (.xlsx)', 'Every exam session of the course in a sheet, to analyse or give to an LLM; nothing is sent.']],
 };
 const SHELL_TIP_DELAY = 350;
-const shellTip = { timer: 0, armed: null, shown: null, dismissed: null };
+const shellTip = { timer: 0, armed: null, shown: null, dismissed: null, key: 0 };
 function shellTipWords(t) {
   const w = SHELL_TIPS[t?.dataset?.tip || t?.id];
   if (!w) return null;
@@ -184,13 +184,15 @@ function shellTipsInstall(doc) {
   });
   doc.addEventListener('focusin', (e) => {
     const t = shellTipTarget(e.target);
-    if (t && t.matches(':focus-visible')) shellTipArm(t);
+    // Keyboard focus: :focus-visible, or a key pressed just before (WebKit on macOS moves focus with keys other than Tab).
+    if (t && (t.matches(':focus-visible') || Date.now() - shellTip.key < 1500)) shellTipArm(t);
   });
   doc.addEventListener('focusout', (e) => {
     const t = shellTipTarget(e.target);
     if (t && shellTip.armed === t) { shellTipHide(); if (shellTip.dismissed === t) shellTip.dismissed = null; }
   });
   doc.addEventListener('keydown', (e) => {
+    shellTip.key = Date.now();
     if (e.key === 'Escape' && shellTip.armed) { shellTip.dismissed = shellTip.armed; shellTipHide(); }
   }, true);
   doc.addEventListener('pointerdown', () => { if (shellTip.armed) shellTipHide(); }, true);
@@ -236,11 +238,17 @@ function shellCourses(target, all, ctx) {
     list.className = 'k-cat-list';
     list.id = 'k-list-' + g.key;
     list.hidden = !on;
-    if (on) list.append(...g.courses.map((c) => cmCourseItem(c, open))); // folded groups build no rows
+    if (on) list.append(...g.courses.map((c) => shellRow(cmCourseItem(c, open)))); // folded groups build no rows
     out.push(head, list);
   }
   target.replaceChildren(...out);
   return active ? rows.length : null;
+}
+// A row of «Νέα»'s list: the course's name in its own span, so it stays on one line with an ellipsis after the badge.
+function shellRow(row) {
+  const b = row.querySelector?.('[data-cm-course]') || row, t = b.firstChild;
+  if (t && t.nodeType === 3) { const s = node('span', t.textContent); s.className = 'k-name'; t.replaceWith(s); }
+  return row;
 }
 // The person's panel at the sidebar's foot: the chat pseudonym, the connection and the infrastructure, ◐ and ⚙.
 function shellMe() {

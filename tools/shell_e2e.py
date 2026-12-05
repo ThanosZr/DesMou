@@ -197,8 +197,9 @@ def run_d3(browser, server, out, infra_url, theme):
     require(page.evaluate("document.querySelector('aside nav > #inbox').title") == 'Εισερχόμενα', 'the browser title back after Escape')
     page.mouse.move(700, 600)
     # On keyboard focus too.
-    page.locator('aside nav > #home').focus()
-    page.keyboard.press('Tab')
+    # (Tab on macOS WebKit moves only between fields, so a key is pressed and the tile focused, as a keyboard user's arrows would.)
+    page.keyboard.press('Shift')
+    page.locator('aside nav > #planner').focus()
     wait_js(page, "() => !document.getElementById('k-tip').hidden && document.activeElement.getAttribute('aria-describedby') === 'k-tip'")
     page.keyboard.press('Escape')
     page.mouse.click(700, 880)
@@ -222,8 +223,9 @@ def run_d3(browser, server, out, infra_url, theme):
     page.keyboard.press('Enter')
     wait_js(page, "(id) => document.getElementById(id).getAttribute('aria-expanded') === 'false'", second)
     row = page.evaluate("""(() => { const b = document.querySelector('#courses [data-cm-course]'), badge = b.querySelector('.cm-badge').getBoundingClientRect(), r = document.createRange();
-        r.selectNodeContents(b.firstChild); const t = r.getBoundingClientRect(); return {badge: badge.right, text: t.left, height: b.getBoundingClientRect().height}; })()""")
-    require(row['text'] >= row['badge'] - 1 and row['height'] <= 34, 'the letter badge first, the row on one line: %r' % row)
+        r.selectNodeContents(b.querySelector('.k-name')); const t = r.getBoundingClientRect(); const rows = [...document.querySelectorAll('#courses [data-cm-course]')].map(x => x.getBoundingClientRect().height);
+        return {badge: badge.right, badgeTop: badge.top, text: t.left, textTop: t.top, tallest: Math.max(...rows)}; })()""")
+    require(row['text'] >= row['badge'] - 1 and abs(row['textTop'] - row['badgeTop']) < 8 and row['tallest'] <= 34, 'the letter badge first, every row on one line: %r' % row)
     me = page.evaluate("(() => { const m = document.getElementById('k-me'), r = m.getBoundingClientRect(), a = document.querySelector('.layout>aside').getBoundingClientRect(); return {text: m.querySelector('.k-who span').textContent, bottom: r.bottom, asideBottom: a.bottom, left: r.left >= a.left - 1, x: [r.left, r.right, a.left, a.right]}; })()")
     require('Υποδομή: δεν βρέθηκε' in me['text'] and abs(me['bottom'] - me['asideBottom']) < 2 and me['left'], 'the person’s panel at the sidebar’s foot, no infrastructure yet: %r' % me)
     # D325: a course's connections in a pop-up card, on hover and by → on its row; Escape back to the row.
