@@ -133,7 +133,17 @@ eq(run(`settingsMenuHiddenNow({menu_only: true, menu_hidden: ['sync', 'forum']},
 eq(run(`settingsMenuHiddenNow({menu_only: true, menu_hidden: ['home', 'help', 'sync', 'cancel']}, ${present})`), [], 'never an empty menu');
 eq(run(`settingsMenuHiddenNow(null, ${present})`), [], 'no settings yet: all shown');
 eq(run(`[settingsMenuFold('Βοήθεια'), settingsMenuFold('  ΑΝΑΝΈΩΣΗ '), settingsMenuFold('Documents · Editor')]`), ['βοηθεια', 'ανανεωση', 'documents · editor'], 'folded for matching');
-eq(run(`SETTINGS_DEFAULTS.workspace`), { grouping: 'course', collapse_others: true, font: 'system', menu: [], menu_hidden: [], menu_only: false }, 'the defaults carry the two U2 fields');
+eq(run(`SETTINGS_DEFAULTS.workspace`), { grouping: 'course', collapse_others: true, font: 'system', menu: [], menu_hidden: [], menu_only: false, theme: 'system' }, 'the defaults carry the two U2 fields and the theme (D2)');
+// D2: the three themes, applied to the page as data-theme; anything else reads as the system's.
+context.document = { documentElement: { dataset: {} } };
+eq(run(`SETTINGS_THEMES`), ['system', 'light', 'dark'], 'the three themes');
+for (const [t, want] of [['dark', 'dark'], ['light', 'light'], ['system', 'system'], ['navy', 'system'], [undefined, 'system']]) {
+  eq(run(`(()=>{settingsValue={workspace:{theme:${JSON.stringify(t)}}};settingsThemeApply();return document.documentElement.dataset.theme;})()`), want, 'theme ' + t);
+}
+for (const l of ['en', 'el']) { context.lang = l; eq(run(`['theme','th_system','th_light','th_dark'].every(k=>sw(k)&&sw(k)!==k)`), true, 'theme words in ' + l); }
+context.lang = 'en';
+run(`settingsValue=JSON.parse(JSON.stringify(SETTINGS_DEFAULTS))`);
+delete context.document;
 // U1 (D272): a row's star names its course; the course page's star keeps its short name.
 context.lang = 'el';
 eq(run(`[settingsStarLabel('Σήματα και Συστήματα'), settingsStarLabel(), settingsStarLabel('')]`), ['Αγαπημένο: Σήματα και Συστήματα', 'Αγαπημένο μάθημα', 'Αγαπημένο μάθημα'], 'star labels (el)');

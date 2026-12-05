@@ -31,7 +31,8 @@ implementation:
   with the strip's own tab groups), and whether the other courses' tabs fold away while one
   course is in use; and (USER D250) the font of the whole interface: the system's own UI font
   (Segoe UI on Windows; the default), Calibri as before, or the wide, legible Verdana; and the
-  order of the left menu's buttons, as the person drags them.
+  order of the left menu's buttons, as the person drags them; and (D2) the theme: the system's
+  light or dark (the default), or light or dark chosen, in every DesMou window.
 """
 import copy
 import re
@@ -49,6 +50,7 @@ LICENSES = ('CC-BY-SA-4.0', 'CC-BY-4.0', 'CC0-1.0')
 FORUM_WINDOWS = ('browser', 'app')
 GROUPINGS = ('course', 'kind', 'manual')  # USER D247/D249
 FONTS = ('system', 'classic', 'legible')  # USER D250: the system's UI font, Calibri as before, Verdana
+THEMES = ('system', 'light', 'dark')  # D2 (USER D285 (2), D308): the system's light or dark, or one chosen; web/theme.css
 # USER D250: the buttons of the left menu (web/index.html), in the order the person put them;
 # empty = DesMou's own order. Buttons not listed follow in DesMou's order.
 MENU_IDS = ('home', 'help', 'features', 'reload', 'sync', 'cancel', 'planner', 'navigator', 'forum', 'discord', 'chat', 'inbox', 'docs', 'organize', 'github')
@@ -75,11 +77,12 @@ DEFAULTS = {
     # USER D247/D249: views grouped by course in the tab bars and under each course.
     # menu_hidden, menu_only: USER D271, U1/U2 (D272): the left menu's buttons the person hides, and
     # whether only the chosen ones are shown (False: all, the selection kept for later).
-    'workspace': {'grouping': 'course', 'collapse_others': True, 'font': 'system', 'menu': [], 'menu_hidden': [], 'menu_only': False},  # font, menu: USER D250
+    'workspace': {'grouping': 'course', 'collapse_others': True, 'font': 'system', 'menu': [], 'menu_hidden': [], 'menu_only': False,
+                  'theme': 'system'},  # font, menu: USER D250; theme: D2
 }
 # Keys added to v1 after a value could have been saved (iteration 10 -> 11): filled with
 # their defaults when read, so a saved iteration 10 value stays valid instead of unsupported.
-ADDED = {'forum': ('window', 'keep_signin'), 'course_list': ('view',), 'workspace': ('menu_hidden', 'menu_only')}  # view: slice 4; workspace: U2 (D272)
+ADDED = {'forum': ('window', 'keep_signin'), 'course_list': ('view',), 'workspace': ('menu_hidden', 'menu_only', 'theme')}  # view: slice 4; workspace: U2 (D272), D2
 # Sections added to v1 after a value could have been saved (USER D249): filled with their
 # defaults when read. Their absence also marks a value saved before D249 (see upgrade).
 ADDED_SECTIONS = ('workspace',)
@@ -154,13 +157,14 @@ def validate(value):
     for course, link in links.items():
         require(ID.fullmatch(course) is not None and forum_host(link) == host)
     w = value['workspace']
-    fields(w, 'grouping collapse_others font menu menu_hidden menu_only')
+    fields(w, 'grouping collapse_others font menu menu_hidden menu_only theme')
     require(w['grouping'] in GROUPINGS and type(w['collapse_others']) is bool and w['font'] in FONTS)
     menu = w['menu']
     require(type(menu) is list and len(menu) <= len(MENU_IDS) and all(type(x) is str and x in MENU_IDS for x in menu) and len(set(menu)) == len(menu))
     hidden = w['menu_hidden']  # U2 (D272): at least one button always stays
     require(type(hidden) is list and len(hidden) < len(MENU_IDS) and all(type(x) is str and x in MENU_IDS for x in hidden) and len(set(hidden)) == len(hidden))
     require(type(w['menu_only']) is bool)
+    require(type(w['theme']) is str and w['theme'] in THEMES)
     return value
 
 
