@@ -267,6 +267,11 @@ def run_d3(browser, server, out, infra_url, theme):
     # D3d: the course page as drawn, on a course with papers.
     cid = page.evaluate("data.courses.find(c => data.artifacts.some(a => a.course_id === c.id)).id")
     page.evaluate("(id) => workspaceOpen('course', id)", cid)
+    try:
+        wait_js(page, "(id) => [...document.querySelectorAll('.k-course')].some(e => e.dataset.course === id && e.getClientRects().length)", cid,
+                debug="() => ({shell: document.documentElement.dataset.shell, pages: [...document.querySelectorAll('.k-course')].map(e => [e.dataset.course, e.getClientRects().length]), tabs: dockTabs().map(t => [t.kind, t.course || '', t.id]), heads: [...document.querySelectorAll('.panel h2')].map(h => h.textContent.slice(0, 40)).slice(0, 6)})")
+    except Exception as e:
+        raise AssertionError('the course page did not show: %s; page errors: %r' % (e, errors))
     root = page.locator('.k-course[data-course="%s"]:visible' % cid).first  # a page of an earlier run may be mounted in a hidden tab
     expect(root.locator('.k-course-h h2')).to_be_visible()
     line = root.locator('.k-sub').text_content()
