@@ -2,7 +2,7 @@
 
 The Win32 calls are recorded by a fake; the real result on a Windows computer is measured by
 tools/reveal_probe.py (the owner's computer; an observation on the CI's Windows runner)."""
-from pathlib import PureWindowsPath
+from pathlib import PurePosixPath, PureWindowsPath
 import sys
 import unittest
 from unittest import mock
@@ -211,12 +211,13 @@ class RevealTests(unittest.TestCase):
         with mock.patch.object(module.subprocess, 'Popen') as popen, \
                 mock.patch.object(module.shutil, 'which', return_value='/usr/bin/xdg-open'):
             popen.return_value.wait.return_value = 0
-            self.assertIsNone(reveal('/tmp/x', platform='darwin'))
-            self.assertIsNone(reveal('/tmp/x', platform='linux'))
+            # A POSIX path as on those systems (a plain string would become \\tmp\\x on the Windows runner)
+            self.assertIsNone(reveal(PurePosixPath('/tmp/x'), platform='darwin'))
+            self.assertIsNone(reveal(PurePosixPath('/tmp/x'), platform='linux'))
         self.assertEqual([c.args[0] for c in popen.call_args_list], [['open', '/tmp/x'], ['/usr/bin/xdg-open', '/tmp/x']])
         with mock.patch.object(module.shutil, 'which', return_value=None):
             with self.assertRaises(OSError):
-                reveal('/tmp/x', platform='linux')
+                reveal(PurePosixPath('/tmp/x'), platform='linux')
 
     def test_the_inbox_uses_it(self):
         from desmou.api import inbox
