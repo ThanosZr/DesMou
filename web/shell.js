@@ -13,7 +13,7 @@ const shellWords = {
     groupOpen: 'Fold {g}', groupClosed: 'Unfold {g}',
     you: 'You', online: 'Local server connected', offline: 'Not connected', infraNone: 'Infrastructure: not found', infraFound: 'Infrastructure: {n}',
     themeNow: 'Theme: {t}', th_system: 'the system’s', th_light: 'light', th_dark: 'dark',
-    searchField: 'Search or command', folder: 'Folder', newSolution: 'New solution', publish: 'Publish a solution',
+    searchField: 'Search or command', mapOfCourse: 'Map', folder: 'Folder', newSolution: 'New solution', publish: 'Publish a solution',
     tabExams: 'Exams and solutions', tabFiles: 'Files', tabForum: 'Forum', tabStats: 'Statistics', tabsLabel: 'Parts of the course page',
     examsWithPapers: '{n} exam sessions with papers', examsWithPaper: '1 exam session with papers', noPapers: 'no exam papers yet',
     semN: '{n}th semester', year: 'Year', pdf: 'PDF', yours: 'your solution', yoursTitle: 'Your document: {t}',
@@ -42,7 +42,7 @@ const shellWords = {
     groupOpen: 'Σύμπτυξη: {g}', groupClosed: 'Ανάπτυξη: {g}',
     you: 'Εσύ', online: 'Τοπικός server συνδεδεμένος', offline: 'Χωρίς σύνδεση', infraNone: 'Υποδομή: δεν βρέθηκε', infraFound: 'Υποδομή: {n}',
     themeNow: 'Θέμα: {t}', th_system: 'του συστήματος', th_light: 'φωτεινό', th_dark: 'σκοτεινό',
-    searchField: 'Αναζήτηση ή εντολή', folder: 'Φάκελος', newSolution: 'Νέα λύση', publish: 'Δημοσίευση λύσης',
+    searchField: 'Αναζήτηση ή εντολή', mapOfCourse: 'Χάρτης', folder: 'Φάκελος', newSolution: 'Νέα λύση', publish: 'Δημοσίευση λύσης',
     tabExams: 'Θέματα και λύσεις', tabFiles: 'Αρχεία', tabForum: 'Forum', tabStats: 'Στατιστικά', tabsLabel: 'Μέρη της σελίδας του μαθήματος',
     examsWithPapers: '{n} εξεταστικές με θέματα', examsWithPaper: '1 εξεταστική με θέματα', noPapers: 'χωρίς θέματα ακόμη',
     semN: '{n}ο εξάμηνο', year: 'Έτος', pdf: 'PDF', yours: 'η λύση σου', yoursTitle: 'Δικό σου έγγραφο: {t}',
@@ -109,6 +109,7 @@ const SHELL_TIPS = {
   'k-folder': [['Φάκελος μαθήματος', 'Ανοίγει τον φάκελο του μαθήματος στον υπολογιστή, μπροστά και μεγιστοποιημένο.'], ['Course folder', 'Opens the course’s folder on this computer, in front and maximized.']],
   'k-new': [['Νέα λύση', 'Ένα νέο έγγραφο λύσης για το μάθημα, στον Editor.'], ['New solution', 'A new solution document for the course, in the Editor.']],
   'k-publish': [['Δημοσίευση λύσης', 'Η ροή GitHub: η λύση σου για έλεγχο από την κοινότητα, με προεπισκόπηση πριν σταλεί.'], ['Publish a solution', 'The GitHub workflow: your solution for the community’s review, with a preview before it is sent.']],
+  'k-map': [['Ο χάρτης συνδέσεων του μαθήματος', 'Εξεταστικές, θέματα, λύσεις, κανάλι, Forum και στατιστικά του μαθήματος σε ένα δέντρο, και με πληκτρολόγιο.'], ['This course’s map of connections', 'Exam sessions, papers, your solutions, channel, Forum and statistics of the course in one tree, keyboard friendly.']],
   'k-chat': [['Το κανάλι του μαθήματος', 'Κατευθείαν στο chat του μαθήματος: απορίες και νήματα ανά εξεταστική.'], ['The course’s channel', 'Straight to the course’s chat: questions and threads per exam session.']],
   'k-more': [['Περισσότερα', 'Χώρισμα, προβολές, παράθυρα, ρυθμίσεις, γλώσσα και έξοδος.'], ['More', 'Panel split, views, windows, settings, language and exit.']],
   'k-xlsx': [['Excel (.xlsx)', 'Όλες οι εξεταστικές του μαθήματος σε φύλλο, για ανάλυση ή για ένα LLM· τίποτα δεν στέλνεται.'], ['Excel (.xlsx)', 'Every exam session of the course in a sheet, to analyse or give to an LLM; nothing is sent.']],
@@ -459,7 +460,10 @@ function shellCoursePage(panel, t, c) {
     const talk = button('💬 #' + shellSlug(c.title), () => chatOpen(c.id)); // USER 19:51: straight to the course's chat
     talk.className = 'k-btn k-channel';
     talk.dataset.tip = 'k-chat';
-    acts.append(fav, folder, talk, neu, pub);
+    const map = button('🕸️ ' + shw('mapOfCourse'), () => (typeof connectionsOpen === 'function' ? connectionsOpen(c.id) : workspaceOpen('connections'))); // D7
+    map.className = 'k-btn k-map';
+    map.dataset.tip = 'k-map';
+    acts.append(fav, folder, talk, map, neu, pub);
     head.append(acts);
   }
   root.append(head);

@@ -22,6 +22,11 @@ D5 (USER D325), `run_cards`: the connection cards beyond the sidebar. A cell of 
 person's solutions, the date; a paper opens from the card); a ✎ shows the person's own solution; in the chat a channel and a message's
 author show theirs; each by hover, by → on the keyboard (the focus moves into the card) and ← or Escape back to where it was; a card sits
 inside the window; nothing leaves DesMou.
+
+D7 (USER D325), `run_map`: the map of connections. A course page's «🕸️ Χάρτης» opens it on that course; the tree is walked with ↑ ↓ → ← Home End,
+a branch opens and closes, Enter opens the paper in the viewer and the person's own solution in the editor, Space (or a hover) shows a node's card of D5;
+«all courses» is a column of closed courses, «open every branch» is a map of thousands of rows of which only a window is in the page; a bench of a
+catalogue of 200 courses, 29 601 nodes, is reported (the nodes are asserted, the times are not).
 """
 from tools.e2e_engine import launch as launch_engine  # USER D257: chromium, firefox or webkit
 import json
@@ -34,6 +39,7 @@ from tools.theme_build import dark
 import io
 import re
 import threading
+import time
 import zipfile
 import xml.etree.ElementTree as ET
 
@@ -534,6 +540,154 @@ def run_cards(browser, server, out):
     out['cards'] = 'exam, solution, channel, person: hover, →, ←, Escape'
 
 
+def run_map(browser, server, out):
+    """D7 (USER D325): the map of connections, walked by keyboard and by pointer; the bench of a large catalogue."""
+    from playwright.sync_api import expect
+    errors, foreign = [], []
+    context = browser.new_context(viewport={'width': 1440, 'height': 900}, service_workers='block')
+    page = context.new_page()
+    page.set_default_timeout(15000)
+    origin = urlsplit(server.origin)
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    page.on('request', lambda r: foreign.append(r.url[:60]) if foreign_request(r.url, origin) else None)
+    page.goto(server.origin + '/#' + server.secret + ':el')
+    expect(page.locator('#state')).to_have_text('Φορτώθηκε η τοπική cache')
+    wait_js(page, '() => settingsLoaded === true')
+    page.evaluate("settingsWorkspaceSave({shell: 'new'})")
+    wait_js(page, "() => document.documentElement.dataset.shell === 'new' && !!document.getElementById('k-me')")
+
+    cid = page.evaluate("data.courses.find(c => data.artifacts.some(a => a.course_id === c.id)).id")
+    exam = page.evaluate("(id) => { const e = docsExamOptions(id)[0]; return e.year + '\\n' + e.period; }", cid)
+    doc_id = page.evaluate("async ([id, exam]) => (await docsCreate('markdown', 'solution', {title: '', course: id, exam, problem: ''})).id", [cid, exam])
+    page.evaluate("(id) => workspaceOpen('course', id)", cid)
+    root = page.locator('.k-course[data-course="%s"]:visible' % cid).first
+    # The course page's button opens the map on this course.
+    root.locator('.k-map').click()
+    view = page.locator('.conn-view:visible').first
+    expect(view).to_be_visible()
+    expect(view.locator('.conn-scope')).to_have_value(cid)
+    rows = lambda: page.locator('.conn-view:visible .conn-node')
+    first = rows().first
+    require(first.get_attribute('aria-level') == '1' and first.get_attribute('aria-expanded') == 'true' and 'conn-course' in first.get_attribute('class'), 'the course is the root, open')
+    kinds = page.evaluate("() => [...document.querySelectorAll('.conn-view .conn-node')].map(e => e.dataset.connKind)")
+    require(kinds[0] == 'course' and 'forum' in kinds and 'stats' in kinds and 'session' in kinds and 'paper' not in kinds, 'a course: its hubs and its sessions, branches closed: %r' % kinds)
+    require(page.evaluate("() => document.querySelectorAll('.conn-view [tabindex=\"0\"]').length") == 1, 'one stop of the tab key in the tree')
+    # By keyboard: ↓ to the first session with papers, → opens it, → goes in, ← goes out, ← closes.
+    first.focus()
+    page.keyboard.press('ArrowDown')
+    wait_js(page, "() => document.activeElement.classList.contains('conn-node') && !document.activeElement.classList.contains('conn-course')")
+    session = page.locator('.conn-view:visible .conn-session[aria-expanded=false]').first
+    session.focus()
+    page.keyboard.press('ArrowRight')
+    wait_js(page, "() => document.activeElement.dataset.connKind === 'session' && document.activeElement.getAttribute('aria-expanded') === 'true'")
+    require(page.locator('.conn-view:visible .conn-paper').count() >= 1, 'its papers are in the tree')
+    page.keyboard.press('ArrowRight')
+    wait_js(page, "() => ['paper', 'solution'].includes(document.activeElement.dataset.connKind) && document.activeElement.getAttribute('aria-level') === '3'")
+    page.keyboard.press('ArrowLeft')
+    wait_js(page, "() => document.activeElement.dataset.connKind === 'session'")
+    page.keyboard.press('ArrowLeft')
+    wait_js(page, "() => document.activeElement.dataset.connKind === 'session' && document.activeElement.getAttribute('aria-expanded') === 'false'")
+    require(page.locator('.conn-view:visible .conn-paper').count() == 0, 'a closed branch has none of its rows in the page')
+    page.keyboard.press('Home')
+    wait_js(page, "() => document.activeElement.dataset.connKind === 'course'")
+    page.keyboard.press('End')
+    wait_js(page, "() => { const e = document.activeElement, s = e.closest('.conn-scroll'), r = e.getBoundingClientRect(), b = s.getBoundingClientRect(); return e.classList.contains('conn-session') && r.top >= b.top - 1 && r.bottom <= b.bottom + 1; }")
+    # The card of D5 on a node: Space, then Escape returns; a hover shows the same.
+    page.keyboard.press('Home')
+    page.keyboard.press('ArrowDown')
+    session = page.locator('.conn-view:visible .conn-session').first
+    session.focus()
+    page.keyboard.press('Space')
+    wait_js(page, "() => { const c = document.getElementById('k-card'); return !!c && !c.hidden && c.dataset.kind === 'exam' && document.activeElement.classList.contains('k-card-go'); }")
+    page.keyboard.press('Escape')
+    wait_js(page, "() => document.getElementById('k-card').hidden && document.activeElement.classList.contains('conn-session')")
+    page.locator('.conn-view:visible .conn-course').hover()
+    wait_js(page, "() => { const c = document.getElementById('k-card'); return !!c && !c.hidden && c.dataset.kind === 'course'; }")
+    page.mouse.move(5, 890)
+    wait_js(page, "() => document.getElementById('k-card').hidden")
+    # The person's own solution is in its exam session; Enter opens the editor.
+    sess_id = page.evaluate("(exam) => 's:' + %s + '\\n' + exam" % json.dumps(cid), exam)
+    page.evaluate("([id]) => { const e = [...document.querySelectorAll('.conn-view .conn-session')].find(x => x.dataset.connId === id); e && e.focus(); }", [sess_id])
+    page.keyboard.press('ArrowRight')
+    wait_js(page, "() => document.querySelector('.conn-view .conn-solution') !== null")
+    page.locator('.conn-view:visible .conn-solution').first.focus()
+    page.keyboard.press('Enter')
+    wait_js(page, "(id) => dockTabs().some(t => t.kind === 'editor' && t.ref === id && t.visible)", doc_id)
+    # Back to the map: a paper opens in the viewer on Enter.
+    page.evaluate("(id) => connectionsOpen(id)", cid)
+    expect(page.locator('.conn-view:visible')).to_be_visible()
+    page.evaluate("([id]) => { const e = [...document.querySelectorAll('.conn-view .conn-session')].find(x => x.dataset.connId === id); e && e.focus(); }", [sess_id])
+    page.keyboard.press('ArrowRight')
+    wait_js(page, "() => document.querySelector('.conn-view .conn-paper') !== null")
+    page.locator('.conn-view:visible .conn-paper').first.focus()
+    page.keyboard.press('Enter')
+    wait_js(page, "() => [...document.querySelectorAll('.panel h2')].some(h => /\\.pdf/i.test(h.textContent) || h.closest('.fv-root'))", debug="() => [...document.querySelectorAll('.panel h2')].map(h => h.textContent).slice(0, 8)")
+    # All courses: a column of closed courses; «open every branch» is a map of many rows with a window of them in the page.
+    page.evaluate("() => workspaceOpen('connections')")
+    expect(page.locator('.conn-view:visible')).to_be_visible()
+    page.locator('.conn-view:visible .conn-scope').select_option('all')
+    total = page.evaluate("() => data.courses.length")
+    wait_js(page, "(n) => document.querySelector('.conn-view .conn-count').textContent === (n + 1) + ' κόμβοι'", total)
+    require(page.locator('.conn-view:visible .conn-session').count() == 0, 'all courses: the courses only, every branch closed')
+    count_text = lambda: page.locator('.conn-view:visible .conn-count').inner_text()
+    require(count_text() == '%d κόμβοι' % (total + 1), 'the count of nodes: %r' % count_text())
+    t0 = time.perf_counter()
+    page.locator('.conn-view:visible [data-conn-expand]').click()
+    wait_js(page, "() => { const n = parseInt(document.querySelector('.conn-view .conn-count').textContent, 10); return n > 100; }")
+    expanded = int(count_text().split()[0])
+    in_page = page.locator('.conn-view:visible .conn-node').count()
+    require(expanded > 3 * in_page and in_page < 160, 'a window of the %d nodes is in the page: %d' % (expanded, in_page))
+    page.locator('.conn-view:visible .conn-scroll').evaluate("e => { e.scrollTop = e.scrollHeight; }")
+    wait_js(page, "() => [...document.querySelectorAll('.conn-view .conn-node')].some(e => e.getAttribute('aria-posinset') === e.getAttribute('aria-setsize') && e.dataset.connKind !== 'root')")
+    wait_js(page, "() => document.querySelectorAll('.conn-view .conn-node').length < 160")
+    page.locator('.conn-view:visible [data-conn-collapse]').click()
+    wait_js(page, "(n) => document.querySelector('.conn-view .conn-count').textContent === (n + 1) + ' κόμβοι'", total)
+    out['map'] = {'nodes_all_open': expanded, 'in_page': in_page, 'seconds': round(time.perf_counter() - t0, 2)}
+    # In «Κλασική» the map is still there, without cards.
+    page.evaluate("settingsWorkspaceSave({shell: 'classic'})")
+    wait_js(page, "() => document.documentElement.dataset.shell === 'classic'")
+    page.evaluate("() => workspaceOpen('connections')")
+    expect(page.locator('.conn-view:visible')).to_be_visible()
+    page.locator('.conn-view:visible .conn-node').first.hover()
+    page.wait_for_timeout(700)
+    require(page.evaluate("() => { const c = document.getElementById('k-card'); return !c || c.hidden; }"), 'no card in «Κλασική»')
+    context.close()
+    require(not errors, 'page errors: %r' % errors)
+    require(not foreign, 'requests outside DesMou: %r' % foreign)
+
+    # The bench: a catalogue of 200 courses with 36 exam sessions and 108 papers each (29 601 nodes with every branch open: the courses' channels are nodes too), in a page of its own.
+    context = browser.new_context(viewport={'width': 1440, 'height': 900}, service_workers='block')
+    page = context.new_page()
+    page.set_default_timeout(60000)
+    page.goto(server.origin + '/#' + server.secret + ':el')
+    expect(page.locator('#state')).to_have_text('Φορτώθηκε η τοπική cache')
+    wait_js(page, '() => settingsLoaded === true')
+    page.evaluate("() => workspaceOpen('connections')")
+    expect(page.locator('.conn-view:visible')).to_be_visible()
+    bench = page.evaluate("""() => {
+      const big = { snapshot: data.snapshot, flows: data.flows, folders: [], exams: [], courses: [], artifacts: [] };
+      for (let c = 0; c < 200; c++) {
+        big.courses.push({ id: 'ntua-ece:course:' + (9000 + c), title: 'Μάθημα ' + c, map_row: 'Κ', semesters: [4] });
+        for (let y = 2010; y < 2022; y++) for (const p of ['feb', 'jun', 'sep']) for (let f = 0; f < 3; f++) big.artifacts.push({ course_id: 'ntua-ece:course:' + (9000 + c), year: y, period: p, raw_period: p, path: 'c' + c + '/' + y + '/' + p + '/' + f + '.pdf', blob: 'b' });
+      }
+      const panel = [...connPanels].find((p) => p.isConnected), st = connStates.get(panel), time = (fn) => { const t0 = performance.now(); fn(); return +(performance.now() - t0).toFixed(1); };
+      const real = data;
+      data = big;
+      const drawMs = time(() => connDraw(panel));                        // index of 21 600 papers, the layout of the closed catalogue
+      const expandMs = time(() => connExpandAll(panel));                 // every branch built, the layout of every row, one window painted
+      const nodes = st.layout.order.length, inPage = st.dom.size;
+      const sc = st.scroll, paints = [];
+      for (let i = 0; i < 20; i++) { sc.scrollTop = Math.floor(sc.scrollHeight * i / 20); paints.push(time(() => connPaint(panel))); }
+      const toggleMs = time(() => connToggle(panel, st.layout.order[1].node.id, false));
+      data = real;
+      return { courses: 200, papers: big.artifacts.length, nodes, inPage, drawMs, expandMs, paintMsMax: Math.max(...paints), paintMsMean: +(paints.reduce((a, b) => a + b, 0) / paints.length).toFixed(2), toggleMs };
+    }""")
+    require(bench['nodes'] == 29601 and bench['inPage'] < 160, 'the catalogue of the bench: %r' % bench)
+    require(bench['expandMs'] < 20000, 'a map of every branch of 200 courses within seconds, not minutes: %r' % bench)
+    out['map_bench'] = bench
+    context.close()
+
+
 def main():
     from playwright.sync_api import sync_playwright
     from tools.synthetic_cache import offline_public_sources, seed
@@ -561,6 +715,7 @@ def main():
                 seed(root3)
                 with running_server(root3) as server:
                     run_cards(browser, server, out)
+                    run_map(browser, server, out)  # D7: on the same workspace (it has a document of its own and chat messages)
         finally:
             browser.close()
             httpd.shutdown()

@@ -44,7 +44,7 @@ const kinds = [...fs.readFileSync(path.join(ROOT, 'desmou/core/docking.py'), 'ut
 ok(kinds.includes('features'), 'the layout validator knows the features view');
 const docking = read('docking.js');
 const mounted = (k) => k === 'course' || docking.includes(`t.kind === "${k}"`);
-ok(mounted('features') && docking.includes('"chat", "features"].includes(kind)'), 'docking.js mounts one features view');
+ok(mounted('features') && /"features"[^\]]*\]\.includes\(kind\)/.test(docking), 'docking.js mounts one features view');
 const scripts = fs.readdirSync(WEB).filter((f) => f.endsWith('.js')).map(read).join('\n');
 const defined = (fn) => new RegExp('function ' + fn + '\\(').test(scripts);
 const helpSections = [...run('Discovery.guides').map((g) => g.id), 'package'];

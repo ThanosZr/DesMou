@@ -19,7 +19,7 @@ const ids = [...page.split('<nav', 2)[1].split('</nav>', 1)[0].matchAll(/<button
 eq(ids.length, 15, 'the rail has its fifteen buttons');
 const tips = run('SHELL_TIPS');
 for (const id of [...ids, 'menu-more', 'cm-large', 'settings-open', 'lang', 'exit', 'static', 'split', 'k-search', 'k-nav', 'k-inbox',
-  'k-me-who', 'k-me-theme', 'k-me-settings', 'k-fav', 'k-folder', 'k-new', 'k-publish', 'k-xlsx']) {
+  'k-me-who', 'k-me-theme', 'k-me-settings', 'k-fav', 'k-folder', 'k-new', 'k-publish', 'k-xlsx', 'k-map']) {
   const t = tips[id];
   ok(t && t.length === 2, 'words for ' + id);
   for (const [name, line] of t) { ok(name && name.trim() && line && line.length > 12 && line.length < 140, `${id}: a name and one line`); }

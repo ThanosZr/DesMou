@@ -41,7 +41,7 @@ const refs = {
   editor: ['doc-' + '1'.repeat(32), 'doc-' + '2'.repeat(32)],
   docs: [null, null, 'x:1', 'x:2'], // USER D249: Documents · Editor of all, or of one course
 };
-const SINGLE = ['home', 'help', 'planner', 'navigator', 'forum', 'inbox', 'docs', 'coursemap', 'organize', 'github', 'chat', 'features'];
+const SINGLE = ['home', 'help', 'planner', 'navigator', 'forum', 'inbox', 'docs', 'coursemap', 'organize', 'github', 'chat', 'features', 'connections'];
 const tabs = () => run('dockTabs()');
 const anyTab = () => pick(tabs());
 const anyGroup = () => pick(run('groups'));

@@ -102,6 +102,7 @@ async function docsRefresh(){
     return docsLoading;
 }
 function docsDrawAll(){
+    if(typeof connDrawAll==='function')connDrawAll(); // D7: the map of connections shows the person's own documents
     if(docsLive(docsPanels))for(const p of docsPanels)docsDraw(p);
     if(docsLive(docsCourseBoxes))for(const b of docsCourseBoxes)docsCourseDraw(b);
     for(const st of docsEditors.values())docsEditorUpdate(st);
