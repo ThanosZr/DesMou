@@ -530,8 +530,15 @@ function orgFolderButton(c) {
 function organizePanel(panel) { orgPanels.add(panel); orgDraw(panel); }
 function orgDrawAll() { for (const p of [...orgPanels]) { if (!p.isConnected) { orgPanels.delete(p); continue; } orgDraw(p); } }
 function orgDraw(panel) {
-  const out = [node('h2', ow('organize')), node('p', ow('intro'))];
-  out.push(node('h3', ow('foldersH')), node('p', ow('foldersP')));
+  // D368: the page is a quiet head and four cards (the same classes as the Forum and the planner), the same nodes, ids and handlers as before.
+  const root = node('div');
+  root.className = 'org-root';
+  const head = node('div');
+  head.className = 'planner-head';
+  head.append(node('h2', ow('organize')), node('p', ow('intro')));
+  root.append(head);
+  const folders = plannerCard(root, ow('foldersH'));
+  folders.append(node('p', ow('foldersP')));
   const actions = node('div');
   actions.className = 'org-form-actions';
   const openAll = button(ow('openAll'), () => orgOpenFolder(null));
@@ -541,10 +548,10 @@ function orgDraw(panel) {
   actions.append(openAll, update);
   const msg = node('p', orgMessage);
   msg.className = 'org-msg'; msg.id = 'org-message'; msg.setAttribute('role', 'status');
-  out.push(actions, msg);
+  folders.append(actions, msg);
   const items = orgValue.items, raw = new Map((data?.artifactsRaw || []).map((a) => [a.path, a]));
-  out.push(node('h3', ow('changesH', { n: items.length })));
-  if (!items.length) out.push(node('p', ow('none')));
+  const changes = plannerCard(root, ow('changesH', { n: items.length }));
+  if (!items.length) changes.append(node('p', ow('none')));
   for (const i of items) {
     const a = raw.get(i.path), shown = a ? orgApplyOne(a, i, orgCourseOf) : null;
     const row = node('div');
@@ -559,16 +566,20 @@ function orgDraw(panel) {
     if (shown) acts.append(button('→', () => workspaceOpen('course', shown.course_id)));
     acts.append(button(ow('reset'), () => orgReset(i.path)));
     row.append(info, acts);
-    out.push(row);
+    changes.append(row);
   }
-  if (items.length) out.push(button(ow('resetAll'), () => { if (confirm(ow('confirmAll'))) orgSave(() => []); }));
-  if (typeof annOverview === 'function') out.push(...annOverview()); // D127: comments on PDFs
-  out.push(node('h3', ow('proposalH')), node('p', ow('proposalP')));
+  if (items.length) changes.append(button(ow('resetAll'), () => { if (confirm(ow('confirmAll'))) orgSave(() => []); }));
+  if (typeof annOverview === 'function') { // D127: comments on PDFs; its first node is its heading, which becomes the card's
+    const [title, ...rows] = annOverview();
+    plannerCard(root, title.textContent).append(...rows);
+  }
+  const proposal = plannerCard(root, ow('proposalH'));
+  proposal.append(node('p', ow('proposalP')));
   const text = orgProposalText(items, data || {});
   const pre = node('pre', text);
   pre.className = 'org-proposal'; pre.id = 'org-proposal'; pre.tabIndex = 0;
   const copy = button(ow('copy'), async () => { try { await navigator.clipboard.writeText(text); copy.textContent = ow('copied'); } catch { copy.textContent = ow('copyFailed'); } });
   copy.id = 'org-copy';
-  out.push(copy, pre);
-  panel.replaceChildren(...out);
+  proposal.append(copy, pre);
+  panel.replaceChildren(root);
 }

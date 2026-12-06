@@ -38,6 +38,64 @@ html[data-shell=new] fieldset{border-radius:16px}
 html[data-shell=new] details>summary{cursor:pointer}
 html[data-shell=new] ::selection{background:var(--k-0095f633)}
 
+/* ------------------------------------------------------------------ D368 (USER 20:26, «το ui και η αίσθηση ακόμη περιμένω να αλλάξουν»): the older screens
+   Forum, Inbox, Personal planner, GitHub workflow, Map of connections and Organize keep their DOM, their ids and their logic; they wear the feel of the feed:
+   a quiet header with no box, white cards with a hairline and the page's radius, pill buttons (one filled for the main action), soft inputs, one column
+   that reads well. The classes are the old ones (.planner-head, .planner-card, .discord-card, .inbox-*, .forum-*), so every screen that uses them changes at once. */
+html[data-shell=new] :is(.forum-root,.inbox-root,.planner-root,.org-root){width:100%;margin:0 auto;padding:4px 2px 28px;gap:14px;color:var(--k-17344d)}
+html[data-shell=new] :is(.forum-root,.inbox-root,.org-root){max-width:880px}
+html[data-shell=new] .planner-root{max-width:1040px}
+html[data-shell=new] :is(.planner-root,.wf-root){align-content:start} /* a grid that is taller than its rows would stretch every row, an empty status line among them */
+html[data-shell=new] .org-root{display:grid;align-content:start}
+html[data-shell=new] .org-msg{min-height:0}
+html[data-shell=new] .org-msg:empty{margin:0}
+html[data-shell=new] .planner-head{padding:4px 4px 2px;border:0;border-radius:0;background:transparent}
+html[data-shell=new] .planner-head h2{margin:0 0 4px;font-size:1.5rem;letter-spacing:-.02em}
+html[data-shell=new] .planner-head p{margin:0 0 .7rem;color:var(--k-536d81);font-size:.9rem;line-height:1.45}
+html[data-shell=new] .planner-head p:last-child{margin-bottom:0}
+html[data-shell=new] .planner-card{padding:16px 18px;border:1px solid var(--k-d2e0ec);border-radius:var(--s-r);background:var(--k-ffffff)}
+html[data-shell=new] .planner-card h3,html[data-shell=new] .discord-card h3{margin:0 0 .6rem;font-size:1rem;font-weight:800;letter-spacing:-.01em}
+html[data-shell=new] :is(.planner-card,.discord-card) p{margin:.4rem 0;font-size:.92rem;line-height:1.5;overflow-wrap:anywhere}
+html[data-shell=new] .planner-status{min-height:0;padding:0 4px;color:var(--k-536d81)}
+html[data-shell=new] .planner-status:empty{position:absolute;width:1px;height:1px;margin:0;padding:0;overflow:hidden;clip-path:inset(50%)} /* still a live region, out of the flow: an empty line would add a gap of its own, in a flex column and in a grid */
+html[data-shell=new] .planner-card :is(label,summary){font-size:.9rem}
+html[data-shell=new] .planner-card summary{font-weight:700}
+html[data-shell=new] .planner-field :is(input,select,textarea),html[data-shell=new] .forum-map-input{padding:.55rem .8rem;border:1px solid var(--k-d2e0ec);border-radius:12px;background:var(--k-ffffff)}
+html[data-shell=new] .forum-map-input{border-radius:14px}
+html[data-shell=new] .planner-field :is(input[type=checkbox],input[type=radio]){padding:0}
+html[data-shell=new] .planner-exam{border:1px solid var(--k-d2e0ec);border-radius:16px;background:var(--k-ffffff)}
+html[data-shell=new] .planner-list>div{border-bottom-color:var(--k-eef3f8)}
+html[data-shell=new] .planner-nav button{padding:.55rem 1rem}
+html[data-shell=new] .planner-recovered{border-radius:16px}
+/* Forum */
+html[data-shell=new] .forum-actions{gap:8px}
+html[data-shell=new] .forum-root>.forum-actions>button:first-child,html[data-shell=new] .forum-map-apply{background:var(--k-17344d);border-color:var(--k-17344d);color:var(--k-ffffff)}
+html[data-shell=new] .forum-root>.forum-actions>button:first-child:hover:not(:disabled),html[data-shell=new] .forum-map-apply:hover:not(:disabled){background:var(--k-2c4558)}
+html[data-shell=new] .forum-search input,html[data-shell=new] .forum-course input{padding:.5rem .8rem}
+html[data-shell=new] .forum-course{padding:10px 0;gap:8px;border-top-color:var(--k-eef3f8)}
+html[data-shell=new] .forum-kind{padding:2px 8px;border-radius:999px;background:var(--k-eef3f8);color:var(--k-536d81)}
+html[data-shell=new] .forum-map-list{font-size:.88rem}
+html[data-shell=new] .discord-card{padding:16px 18px;border:1px solid rgb(88 101 242 / .3);border-radius:var(--s-r);background:rgb(88 101 242 / .07)}
+html[data-shell=new] .discord-card [data-discord-open]{border-color:rgb(88 101 242);background:rgb(88 101 242);color:rgb(255 255 255)}
+html[data-shell=new] .discord-card [data-discord-open]:hover:not(:disabled){background:rgb(71 82 196)}
+html[data-shell=new] .discord-status{color:var(--k-536d81)}
+/* Inbox */
+html[data-shell=new] .inbox-root{min-height:0}
+html[data-shell=new] .inbox-forum{padding:14px 16px;border:1px solid var(--k-d2e0ec);border-radius:var(--s-r);background:var(--k-ffffff)}
+html[data-shell=new] .inbox-forum p{color:var(--k-536d81);line-height:1.45}
+html[data-shell=new] .inbox-drop{gap:4px;padding:30px 18px;border:2px dashed var(--k-cad7e4);border-radius:var(--s-r);background:var(--k-ffffff);transition:background .14s,border-color .14s}
+html[data-shell=new] .inbox-drop:hover,html[data-shell=new] .inbox-drop.over,html[data-shell=new] .inbox-drop:focus-visible{border-color:var(--k-0095f6);background:var(--k-f4faff)}
+html[data-shell=new] .inbox-drop:focus-visible{outline:2px solid var(--k-0095f6);outline-offset:2px}
+html[data-shell=new] .inbox-tools{gap:8px;font-size:.9rem}
+html[data-shell=new] .inbox-folder{padding:7px 14px;border-radius:999px;background:var(--k-eef3f8);color:var(--k-536d81)}
+html[data-shell=new] .inbox-entry{padding:12px 14px;border:1px solid var(--k-d2e0ec);border-radius:18px;background:var(--k-ffffff);transition:background .14s}
+html[data-shell=new] .inbox-entry:hover{background:var(--k-f4faff)}
+html[data-shell=new] .inbox-attach{padding:10px 12px;border-radius:14px;background:var(--k-f4faff)}
+html[data-shell=new] .inbox-list{gap:8px}
+/* Map of connections */
+html[data-shell=new] .conn-scroll{border-color:var(--k-d2e0ec);border-radius:var(--s-r);background:var(--k-ffffff)}
+html[data-shell=new] .conn-view{gap:12px;padding:4px 2px}
+
 /* icons: a symbol drawn in the page (web/shell.js SHELL_ICONS, inline SVG, 24 × 24, a line that takes the text's colour) */
 .k-ico{display:inline-grid;place-items:center;flex:none;width:1.3em;height:1.3em;line-height:0;pointer-events:none}
 html[data-shell=new] .k-ico{flex:none} /* the header's «.toolbar span{flex:1}» (app.css) must not stretch an icon in a menu entry */
@@ -172,7 +230,7 @@ html[data-shell=new] .k-me .k-icon .k-ico{width:20px;height:20px}
 
 /* ------------------------------------------------------------------ the page: a pale canvas, the views as white cards */
 html[data-shell=new] main{padding:12px 14px 8px;background:var(--k-eaf0f6)}
-html[data-shell=new] #docks section,html[data-shell=new] .dock-group{background:var(--k-ffffff);border:1px solid var(--k-d2e0ec);border-radius:var(--s-r);box-shadow:none}
+html[data-shell=new] #docks>section,html[data-shell=new] .dock-group{background:var(--k-ffffff);border:1px solid var(--k-d2e0ec);border-radius:var(--s-r);box-shadow:none}
 html[data-shell=new] .dock-head{background:var(--k-ffffff);border-bottom:1px solid var(--k-d2e0ec);padding:4px 6px 0}
 html[data-shell=new] .dock-head>.tabs{padding:0 2px;gap:2px;align-items:stretch}
 html[data-shell=new] .tabs button:not(.dock-tool):not(.dock-chip),html[data-shell=new] .dock-tab{border:0;border-radius:0;background:transparent;color:var(--k-536d81);font-weight:600;font-size:.88rem;padding:.7rem .9rem;box-shadow:none}
