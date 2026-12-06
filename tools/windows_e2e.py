@@ -139,6 +139,12 @@ def main():
                 assert page.evaluate('dockSnapshot()') == persisted
                 frame = page.locator(f'#floats [data-group="{group}"]')
                 expect(frame.locator('.frame-banner')).to_contain_text('Saved separate window')
+                # D355: the placeholder of a closed window never covers the header, even when its saved place is the window's very top
+                # (WebKit's popups report such a place; the ☰ of the narrow layout sat under it).
+                page.evaluate("id => { const g = dockGroup(id); g.geometry = {...g.geometry, y: windowsOrigin(window).y}; dockFrameApply(g); }", group)
+                head_bottom = page.evaluate("document.querySelector('body>header').getBoundingClientRect().bottom")
+                frame_top = page.locator(f'#floats > section[data-group="{group}"]').bounding_box()['y']
+                assert frame_top >= head_bottom - 1, ('the saved window\'s frame covers the header', frame_top, head_bottom)
                 expect(frame.locator(f'.panel[data-panel-view="{course}"]')).to_be_attached()
                 with page.expect_popup() as popup:
                     frame.locator('[data-dock-action="reopen"]').click()

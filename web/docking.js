@@ -1306,6 +1306,11 @@ function dockFrameCreate(id) {
   });
   return f;
 }
+// D355: the header's buttons (☰, the search, «⋮») must stay reachable, so a saved window that is not open, a placeholder shown where the
+// window would appear, never covers the header. (A floating view the person placed is theirs to move.)
+function dockHeaderBottom() {
+  return Math.ceil(document.querySelector("body>header")?.getBoundingClientRect().bottom || 0);
+}
 function dockFrameRect(g) {
   const { width: W, height: H } = dockViewport();
   if (maximized === g.id) {
@@ -1320,7 +1325,8 @@ function dockFrameRect(g) {
   }
   const width = dockClamp(q.width, 240, Math.max(240, W - 8)),
     height = dockClamp(q.height, 160, Math.max(160, H - 8));
-  return { x: dockClamp(q.x, 0, Math.max(0, W - width)), y: dockClamp(q.y, 0, Math.max(0, H - 40)), width, height };
+  const top = g.place === "window" ? dockHeaderBottom() : 0;
+  return { x: dockClamp(q.x, 0, Math.max(0, W - width)), y: dockClamp(q.y, top, Math.max(top, H - 40)), width, height };
 }
 function dockFrameApply(g, frame = dockFrames.get(g.id), rect = dockFrameRect(g)) {
   if (!frame) return;

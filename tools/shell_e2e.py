@@ -169,8 +169,8 @@ def run(browser, server, out):
     page.locator('#k-side').click()
     expect(page.locator('#courses')).to_be_visible()
     wait_js(page, "() => Math.abs(document.querySelector('.layout>aside').getBoundingClientRect().left - 72) < 1")  # let the slide end first
-    # A click on the page itself, to the right of the drawer (a point it does not cover), on the course's banner: nothing there to press.
-    page.mouse.click(800, 180)
+    # A click outside the drawer, on an empty place of the header's strip (nothing there to press; a floating frame's own buttons are not).
+    page.mouse.click(450, 30)
     expect(page.locator('#courses')).to_be_hidden()
     page.locator('#k-side').click()
     page.locator('aside nav > #inbox').click()
