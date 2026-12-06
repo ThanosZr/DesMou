@@ -16,14 +16,14 @@ from urllib.parse import urlsplit
 from tools.browser_e2e import foreign_request, list_view, require, running_server
 from tools.e2e_wait import wait_js  # D130: no eval in the page (strict CSP)
 
-VIEWS = (  # the docked kind, the root the view draws
-    ('feed', '.feed-view'),
-    ('forum', '.forum-root'),
-    ('inbox', '.inbox-root'),
-    ('planner', '.planner-root'),
-    ('connections', '.conn-view'),
-    ('organize', '.org-root'),
-    ('github', '.wf-root'),
+VIEWS = (  # the docked kind, the root the view draws, and what shows that its content (not a «Working…» line) is drawn
+    ('feed', '.feed-view', '.feed-sec'),
+    ('forum', '.forum-root', '.forum-root .planner-card'),
+    ('inbox', '.inbox-root', '.inbox-root .inbox-drop'),
+    ('planner', '.planner-root', '.planner-root .planner-card'),
+    ('connections', '.conn-view', '.conn-scroll'),
+    ('organize', '.org-root', '.org-root .planner-card'),
+    ('github', '.wf-root', '.wf-root .planner-card'),  # CI 47705960821: measured while the view still said «Working…» (a paragraph 28 px under the head)
 )
 
 LOOK = """(root) => {
@@ -102,10 +102,11 @@ def run(browser, root, out):
                 list_view(page)
                 for theme in themes:
                     settle(page, theme, size)
-                    for kind, selector in VIEWS:
+                    for kind, selector, drawn in VIEWS:
                         where = '%s at %d px, %s, text %s' % (kind, width, theme, size)
                         page.evaluate('(k) => dockOpen(k)', kind)
                         expect(page.locator(selector).first).to_be_visible()
+                        expect(page.locator(drawn).first).to_be_visible()  # the content, after the view's own questions have been answered
                         look = page.evaluate(LOOK, selector)
                         require(look is not None, where + ': the view did not draw')
                         require(look['problems'] == [], where + ': %r' % look['problems'][:4])
