@@ -304,7 +304,10 @@ def run(browser, server, root):
         expect(lc.locator('[data-dt-cover-status]')).to_contain_text('between the “desmou:cover” comments')
         expect(led.locator('.docs-source')).to_have_value(re.compile(r'% desmou:cover begin'))  # written before it is read (WebKit read it first once, D345)
         with_cover = led.locator('.docs-source').input_value()
-        require('% desmou:cover begin' in with_cover and '\\usepackage{xcolor} % desmou:cover' in with_cover and 'Α. Φοιτητής \\& Σία' in with_cover, 'titlepage written')
+        block = with_cover[max(0, with_cover.find('% desmou:cover begin')):][:700]  # D366: the second «titlepage written» on WebKit (Linux) did not say which of the three was missing
+        require('% desmou:cover begin' in with_cover, 'titlepage written: no begin marker; the source reads %r' % with_cover[:400])
+        require('\\usepackage{xcolor} % desmou:cover' in with_cover, 'titlepage written: the xcolor line is missing; the cover block reads %r' % block)
+        require('Α. Φοιτητής \\& Σία' in with_cover, 'titlepage written: the author is not in the source; the cover block reads %r' % block)
         require(server.documents.files(tex['id'])['cover']['author'] == 'Α. Φοιτητής & Σία', 'LaTeX cover kept in the record')
         if server.latex.tex_state(force=True)['engines']:
             led.locator('[data-docs-compile]').click()

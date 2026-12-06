@@ -12,6 +12,7 @@ from tools.e2e_engine import launch as launch_engine  # USER D257: chromium, fir
 import json
 import re
 import tempfile
+import time
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -54,7 +55,7 @@ def run(browser, root, out):
         errors, foreign, asked = [], [], []
         origin = urlsplit(server.origin)
         page.on('request', lambda r: foreign.append(r.url[:60]) if foreign_request(r.url, origin) else None)
-        page.on('request', lambda r: asked.append(r.url) if r.url.endswith('/api/feed/state') else None)
+        page.on('request', lambda r: asked.append(time.monotonic()) if r.url.endswith('/api/feed/state') else None)
         page.on('pageerror', lambda e: errors.append(str(e)))
         try:
             page.goto(server.origin + '/#' + server.secret + ':en')
@@ -197,10 +198,13 @@ def run(browser, root, out):
 
             # --- A burst of redraws of the chat is one question (the page waits for the minimum gap).
             page.wait_for_timeout(3300)
+            require(page.evaluate('() => !!feed.timer'), 'the 20 s poll is armed')
+            page.evaluate('() => { clearInterval(feed.timer); feed.timer = null; }')  # D366: the poll is not what this step counts; with it armed, a 3.6 s window meets its tick one run in five (macOS WebKit, CI 47695870641)
             asked.clear()
+            started = time.monotonic()
             page.evaluate('() => { for (let i = 0; i < 6; i++) chatDrawAll(); }')
             page.wait_for_timeout(3600)
-            require(len(asked) == 1, 'a burst of redraws is one question: %r' % len(asked))
+            require(len(asked) == 1, 'a burst of redraws is one question: %d, at %r s after the burst' % (len(asked), [round(t - started, 2) for t in asked]))
             out['burst'] = 'six redraws, one question'
 
             # --- The feed made no event of its own: the log grew only by the ♥.
