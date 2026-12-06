@@ -527,7 +527,7 @@ def run_cards(browser, server, out):
     other = 'c' * 32
     current = page.evaluate('chat.current')
     with server.chat.lock:
-        server.chat._append('profile.set', {'name': 'Shannon', 'color': '#1f9d74'}, other)
+        server.chat._append('profile.set', {'name': 'Test Author', 'color': '#1f9d74'}, other)  # D366: not a name of chat.NAMES, from which the person's own pseudonym is drawn: with «Shannon» for both, the first «Shannon» was the person's own message and its card said «you» (CI 47697844840, WebKit)
         server.chat._append('msg.post', {'ch': current, 'text': 'Και από εμένα', 'reply': None}, other)
     page.evaluate('() => chatLoad()')
     expect(chat.locator('.chat-msg')).to_have_count(2)
@@ -537,10 +537,10 @@ def run_cards(browser, server, out):
     require(p['line'].endswith('· Εσύ') and p['links'] == ['↪ Τελευταίο μήνυμα εδώ'] and p['facts'] == ['✉ φορτωμένα μηνύματα: 1'], 'the card of oneself: %r' % p)
     away()
     gone()
-    theirs = chat.locator('.chat-msg .chat-author', has_text='Shannon').first
+    theirs = chat.locator('.chat-msg .chat-author', has_text='Test Author').first
     theirs.hover()
     p = card('person')
-    require(p['title'] == 'Shannon' and p['dot'] == '#1f9d74' and not p['line'].endswith('Εσύ'), 'the card of another, in their colour: %r' % p)
+    require(p['title'] == 'Test Author' and p['dot'] == '#1f9d74' and not p['line'].endswith('Εσύ'), 'the card of another, in their colour: %r' % p)
     page.locator('#k-card .k-card-go').click()
     gone()
     away()
