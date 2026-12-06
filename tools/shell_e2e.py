@@ -168,7 +168,9 @@ def run(browser, server, out):
     expect(page.locator('.k-course').first).to_be_visible()
     page.locator('#k-side').click()
     expect(page.locator('#courses')).to_be_visible()
-    page.locator('#docks').click(position={'x': 120, 'y': 200})
+    wait_js(page, "() => Math.abs(document.querySelector('.layout>aside').getBoundingClientRect().left - 72) < 1")  # let the slide end first
+    # A click on the page itself, to the right of the drawer (a point it does not cover), on the course's banner: nothing there to press.
+    page.mouse.click(800, 180)
     expect(page.locator('#courses')).to_be_hidden()
     page.locator('#k-side').click()
     page.locator('aside nav > #inbox').click()
