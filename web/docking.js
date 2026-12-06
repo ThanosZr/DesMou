@@ -922,7 +922,9 @@ function menusAutoClose(doc) {
   doc.addEventListener(
     "pointerdown",
     (e) => {
-      for (const d of open()) if (!d.contains(e.target)) d.open = false;
+      // D346: a press on another menu's own summary does not close the open one: in the «⋮» menu the open body would collapse, the
+      // summary would move away under the pointer and the click would be lost; the other menu's `toggle` (below) closes it instead.
+      for (const d of open()) if (!d.contains(e.target) && !e.target.closest?.('.toolbar summary')) d.open = false;
     },
     true,
   );
@@ -1076,9 +1078,7 @@ function dockClearSection(section) {
 }
 function dockRenderGroup(g, section, t) {
   const head = dockHead(g, t);
-  // D3: the layout too («Κλασική» / «Νέα» draw a course page differently), so a view mounted before the settings
-  // arrived, or before the person changed the layout, is drawn again.
-  const key = [t, lang, data, t.year, t.period, connected, active, reading, staticHome, section.ownerDocument?.documentElement?.dataset?.shell || "classic"];
+  const key = [t, lang, data, t.year, t.period, connected, active, reading, staticHome];
   let m = dockMounts.get(t.id);
   // Home owns a WebGL canvas and document-bound listeners: remount it in a new document.
   if (m && !(m.key.every((v, j) => v === key[j]) && (m.panel.ownerDocument === section.ownerDocument || t.kind !== "home"))) {
@@ -2590,7 +2590,11 @@ function dockBoot() {
   dockSeparator($("sidebar-resize"), {
     get: () => dockSidebarWidth,
     set: dockSetSidebarWidth,
-    from: (ev) => ev.clientX - document.querySelector(".layout").getBoundingClientRect().left,
+    // D346: «Νέα» keeps the rail in the layout's padding; the sidebar's width starts where the rail ends.
+    from: (ev) => {
+      const layout = document.querySelector(".layout");
+      return ev.clientX - layout.getBoundingClientRect().left - (parseFloat(getComputedStyle(layout).paddingLeft) || 0);
+    },
     keys: { ArrowLeft: -10, ArrowRight: 10, Home: () => 180, End: () => 560 },
   });
   dockSeparator($("split-resize"), {

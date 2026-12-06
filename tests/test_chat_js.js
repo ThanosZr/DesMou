@@ -134,6 +134,25 @@ const el = run('chatWords.el'), en = run('chatWords.en');
 eq(Object.keys(el).filter((k) => !(k in en)), [], 'el ⊆ en');
 eq(Object.keys(en).filter((k) => !(k in el)), [], 'en ⊆ el');
 for (const k of Object.keys(en)) { const ph = (s) => (s.match(/\{[a-z]\}/g) || []).sort().join(); assert.equal(ph(el[k]), ph(en[k]), k); checks++; }
+// D347: who may pin, the moderators, the saved list and the people an @ offers (the backend's rules are tests/test_chat_pins.py; the client only shows what the log will accept).
+run(`chat.state = {me: {author: 'me', name: 'Nikos', tag: '0001', mod: false}, moderators: {roots: [], mods: ['ele']}, saved: ['m1'], prefs: {blocked: ['bad']},
+  profiles: {ele: {name: 'Elena', color: '#2888c7', tag: '4821'}, bob: {name: 'Bob', color: '#2888c7', tag: '0007'}, bad: {name: 'Eve', color: '#2888c7', tag: '6666'}},
+  categories: [{id: 'cat:general'}], channels: [{id: 'ch:mine', mine: true, kind: 'text', cat: 'cat:general'}, {id: 'ch:theirs', mine: false, kind: 'text', cat: 'cat:general'}, {id: 'course:1', kind: 'course'}], stats: {}};`);
+eq(run(`['ch:mine', 'ch:theirs', 'course:1', 'ch:general'].map((c) => { chat.current = c; return chatCanPin(); })`), [true, false, false, false], 'the creator of a channel pins in it; nobody in General or a course channel');
+run('chat.state.me.mod = true');
+eq(run(`['ch:mine', 'ch:theirs', 'course:1'].map((c) => { chat.current = c; return chatCanPin(); })`), [true, true, true], 'a moderator pins in every channel');
+run('chat.state.me.mod = false');
+eq(run(`[chatIsMod('ele'), chatIsMod('bob'), chatIsMod('nobody')]`), [true, false, false], 'who carries the moderator tag');
+eq(run('chatSaved()'), ['m1'], 'the saved list');
+eq(run(`chatMentionPeople('').map((p) => p.name)`), ['Bob', 'Elena', 'Nikos'], 'everybody but a blocked pseudonym, by name');
+eq(run(`chatMentionPeople('el').map((p) => p.name + '#' + p.tag)`), ['Elena#4821'], 'by what is typed after the @');
+eq(run(`chatMentionPeople('#00').map((p) => p.name)`), ['Bob', 'Nikos'], 'or by the start of the tag');
+eq(run(`chatMentionPeople('zzz')`), [], 'nobody: no list');
+for (const k of ['pin', 'unpin', 'pinned', 'pinsTitle', 'nPinned', 'save', 'unsave', 'saved', 'savedTitle', 'savedEmpty', 'modTag', 'mentionPeople', 'mentionsN', 'like']) {
+  for (const l of ['el', 'en']) { context.lang = l; ok(run(`cw('${k}', {n: 3})`) !== k, `chat word ${k} in ${l}`); }
+}
+context.lang = 'el';
+run('chat.state = null; chat.current = null;');
 // D330: the browser keys are 'desmou.<name>'; one saved under the earlier name is moved once.
 const store = new Map(), earlier = String.fromCharCode(109, 97, 114, 118, 108);
 context.localStorage = { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };

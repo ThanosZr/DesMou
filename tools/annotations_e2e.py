@@ -18,7 +18,7 @@ import zlib
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from tools.browser_e2e import require, running_server
+from tools.browser_e2e import course_tab, require, running_server
 from tools.e2e_wait import wait_js  # D130: no eval in the page (strict CSP)
 from tools.navigator_e2e import ask
 
@@ -60,6 +60,7 @@ def image_comments(page, root, out):
     """D133: comments on a scanned exam image of the course."""
     from playwright.sync_api import expect
     page.locator('.dock-tab', has_text='DesMou Synthetic PDF').first.click()
+    course_tab(page, 'files')
     page.locator('.org-files').last.locator('.org-file', has_text='scan_2004.png').locator('[data-viewer-open]').click()
     viewer = page.locator('.panel[data-file-ready=image]').last
     expect(viewer).to_have_attribute('data-file-ready', 'image')
@@ -165,6 +166,7 @@ def run(browser, server, root, refs):
     def open_pdf():
         page.locator('#query').fill('synthetic pdf')
         page.locator('#courses button[data-cm-course]').first.click()
+        course_tab(page, 'files')
         row = page.locator('.org-files').last.locator('.org-file', has_text='alpha.pdf')
         row.get_by_role('button', name='Προβολή PDF').click()
         viewer = page.locator('.panel[data-pdf-ready]').last

@@ -18,7 +18,7 @@ import re
 import tempfile
 from urllib.parse import urlsplit
 
-from tools.browser_e2e import foreign_request, list_view, require, running_server
+from tools.browser_e2e import course_tab as course_page_tab, foreign_request, list_view, require, running_server, tool, tools_close
 from tools.e2e_wait import wait_js
 
 
@@ -46,16 +46,18 @@ def run(browser, server, out):
     # Course A (with PDFs) and course B, each with its PDF or solution, by clicks.
     a_title, b_title = 'DesMou Synthetic PDF', 'Γραμμική Άλγεβρα'
     page.locator('#courses button[data-cm-course]', has_text=a_title).first.click()
+    course_page_tab(page, 'files')
     page.locator('#left .org-file', has_text='alpha.pdf').locator('[data-viewer-open]').first.click()
     expect(page.locator('#left .dock-tab', has_text='alpha.pdf')).to_have_count(1)
     course_tab(a_title).click()
-    page.locator('[data-course-new="markdown"]').click()
+    page.locator('[data-course-new="markdown"] >> visible=true').first.click()
     expect(page.locator('#left textarea.docs-source')).to_be_visible()
     # The caret to the end (Ctrl+End is not that key on macOS; USER D257, WebKit on macOS).
     page.locator('#left textarea.docs-source').evaluate('t => { t.focus(); t.setSelectionRange(t.value.length, t.value.length); }')
     page.locator('#left textarea.docs-source').type('\nΣημείωση του Α')
     page.locator('#courses button[data-cm-course]', has_text=b_title).first.click()
-    page.locator('[data-course-new="markdown"]').click()
+    course_page_tab(page, 'files')
+    page.locator('[data-course-new="markdown"] >> visible=true').first.click()
     expect(page.locator('#left textarea.docs-source')).to_be_visible()
     # The caret to the end (Ctrl+End is not that key on macOS; USER D257, WebKit on macOS).
     page.locator('#left textarea.docs-source').evaluate('t => { t.focus(); t.setSelectionRange(t.value.length, t.value.length); }')
@@ -111,7 +113,7 @@ def run(browser, server, out):
     page.locator('.dock-menu [data-chip-action="close"]').click()
     expect(box.locator('.ov-course')).to_have_count(1)
     # By kind, from the View menu, and back.
-    page.locator('#view-menu summary').click()
+    tool(page, '#view-menu summary').click()
     page.locator('#dock-grouping').select_option('kind')
     wait_js(page, "() => settingsValue.workspace.grouping === 'kind'")
     expect(page.locator('#left .dock-chip', has_text='Αρχεία')).to_have_count(1)
@@ -120,19 +122,20 @@ def run(browser, server, out):
     wait_js(page, "() => settingsValue.workspace.grouping === 'course'")
     expect(page.locator('#left .dock-chip', has_text=a_title)).to_have_count(1)
     # Gathering an in-app window.
-    page.locator('#view-menu summary').click()
+    tool(page, '#view-menu summary').click()
+    tools_close(page)
     page.locator('#left [data-dock-action="float"]').click()
     expect(page.locator('.dock-float')).to_have_count(1)
-    page.locator('#view-menu summary').click()
+    tool(page, '#view-menu summary').click()
     # The status line says it, then the layout's own save may replace it at once (seen on WebKit, macOS, D306):
     # every text it shows is recorded, and the gathering message must be among them.
     page.evaluate("() => { const s = document.getElementById('dock-status'); window.__statusSeen = [s.textContent]; new MutationObserver(() => window.__statusSeen.push(s.textContent)).observe(s, {childList: true, characterData: true, subtree: true}); }")
     page.locator('#gather-views').click()
     expect(page.locator('.dock-float')).to_have_count(0)
     wait_js(page, "() => window.__statusSeen.includes('Όλα τα παράθυρα γύρισαν στο κύριο παράθυρο')", timeout=5000, debug='() => window.__statusSeen')
-    page.locator('#view-menu summary').click()
+    tool(page, '#view-menu summary').click()
     # The font, from Settings.
-    page.locator('#settings-open').click()
+    tool(page, '#settings-open').click()
     page.locator('#settings-font').select_option('legible')
     page.locator('#settings-save').click()
     wait_js(page, "() => settingsValue.workspace.font === 'legible'")
@@ -165,7 +168,7 @@ def run(browser, server, out):
     expect(page.locator('#open-views .ov-course')).to_have_count(1)
     expect(page.locator('#left .dock-chip', has_text=a_title)).to_have_count(1)
     require(json.loads(page.evaluate('JSON.stringify(dockSnapshot())'))['views'] == json.loads(layout)['views'], 'the views after a reload')
-    page.locator('#settings-open').click()
+    tool(page, '#settings-open').click()
     page.locator('#settings-menu-reset').click()
     wait_js(page, "() => settingsValue.workspace.menu.length === 0")
     page.locator('#settings-font').select_option('system')

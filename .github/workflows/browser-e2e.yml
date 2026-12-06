@@ -84,13 +84,15 @@ jobs:
         run: python -m tools.chat_relay_e2e
       - name: Threads of exam sessions (D340, D6), chip, card, map node, two copies through the unchanged Worker, 127.0.0.1
         run: python -m tools.thread_e2e
+      - name: Pins, mentions and saved messages with a second pseudonym (Elena), the Navigator as a pop-up (D346, D347), offline
+        run: python -m tools.social_e2e
       - name: Tab strip at the top with tab groups (D188, D191), offline
         run: python -m tools.strip_e2e
       - name: Grouping by course, font and left menu order (USER D249/D250; offline, headless)
         run: python -m tools.grouping_e2e
       - name: Themes, light, dark and the system's, in every window (D2; offline, headless)
         run: python -m tools.theme_e2e
-      - name: The new shell beside the classic one (D3; offline, headless)
+      - name: The new shell, the only layout (D3, D346; offline, headless)
         run: python -m tools.shell_e2e
       - name: T007 slice 8 find/replace, source <-> preview, Markdown -> LaTeX (D144); compile and SyncTeX only where TeX is installed, offline
         run: python -m tools.edittools_e2e

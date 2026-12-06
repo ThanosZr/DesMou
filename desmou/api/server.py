@@ -57,7 +57,8 @@ from desmou.workers.scheduler import Busy, Scheduler, demo
 ASSETS = {'/': ('index.html', 'text/html; charset=utf-8'), '/app.js': ('app.js', 'text/javascript; charset=utf-8'),
           '/app.css': ('app.css', 'text/css; charset=utf-8'),
           '/theme.css': ('theme.css', 'text/css; charset=utf-8'),  # D2: the colours of the light and dark themes
-          '/shell.css': ('shell.css', 'text/css; charset=utf-8'),  # D3: the new shell, a choice beside the classic one
+          '/shell.css': ('shell.css', 'text/css; charset=utf-8'),  # D3: the shell (the only layout since D346)
+          '/social.css': ('social.css', 'text/css; charset=utf-8'),  # D346: the social look (Threads, Discord, Instagram) over the shell
           '/shell.js': ('shell.js', 'text/javascript; charset=utf-8'),  # D3b–D3e, G3: the mockup's screens in «Νέα», the statistics
           '/planner.js': ('planner.js', 'text/javascript; charset=utf-8'),
           '/planner.css': ('planner.css', 'text/css; charset=utf-8'),

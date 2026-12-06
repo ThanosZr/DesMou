@@ -38,7 +38,6 @@ def prepare(browser, server, foreign, errors, requests=None):
     page.goto(server.origin + '/#' + server.secret + ':en')
     expect(page.locator('#state')).to_have_text('Local cache loaded')
     wait_js(page, '() => settingsLoaded === true')
-    page.evaluate("settingsWorkspaceSave({shell: 'new'})")
     wait_js(page, "() => document.documentElement.dataset.shell === 'new' && !!document.getElementById('k-me')")
     return context, page
 
@@ -88,7 +87,7 @@ def run(browser, roots, out):
         root_a = open_course(page_a, cid)
         chip = root_a.locator('.k-cell .k-thread').first
         expect(chip).to_be_visible()
-        expect(chip).to_have_text('💬 Thread')
+        expect(chip).to_have_text('Thread')
         thread = chip.get_attribute('data-thread')
         require(thread.startswith('exam:%s:' % cid.rsplit(':', 1)[-1]), 'the chip names the thread of its session: %r' % thread)
         require(page_a.evaluate('chat.state') is None, 'a course page does not load the chat')
@@ -101,7 +100,7 @@ def run(browser, roots, out):
         servers[0].chat.op({'kind': 'msg.post', 'body': {'ch': thread, 'text': thread_text, 'reply': None}})
         page_a.evaluate('() => chatThreadsLoad(true)')
         chip = root_a.locator('.k-thread[data-thread="%s"]' % thread).first
-        expect(chip).to_have_text('💬 Thread · 1')
+        expect(chip).to_have_text('Thread · 1')
         require(page_a.evaluate('chat.state') is None and not any(p == '/api/chat/state' for p in requests_a), 'counted without loading the chat: %r' % requests_a)
         # --- The card of the chip: the thread's (hover), and a click to it: the chat opens beside the page, on the thread.
         chip.hover()
@@ -128,7 +127,7 @@ def run(browser, roots, out):
         box.fill('Και μια ιδέα: μετασχηματισμός Laplace.')
         box.press('Enter')
         expect(chat_a.locator('.chat-msg')).to_have_count(2)
-        expect(root_a.locator('.k-thread[data-thread="%s"]' % thread).first).to_have_text('💬 Thread · 2')
+        expect(root_a.locator('.k-thread[data-thread="%s"]' % thread).first).to_have_text('Thread · 2')
         # --- «Back»: the course page at its exams, the focus on the chip it came from. And by keyboard: Enter on the chip opens the thread.
         chat_a.locator('[data-chat-thread-back]').click()
         wait_js(page_a, '(t) => document.activeElement && document.activeElement.dataset.thread === t', thread)
@@ -150,19 +149,19 @@ def run(browser, roots, out):
         chat_b = page_b.locator('.chat-root:visible').first
         connect(page_b, chat_b)
         chip_b = root_b.locator('.k-thread[data-thread="%s"]' % thread).first
-        expect(chip_b).to_have_text('💬 Thread · 2 ●', timeout=20000)
+        expect(chip_b).to_have_text('Thread · 2 ●', timeout=20000)
         require(root_b.locator('td.k-none .k-thread').count() == 0 and chip_b.locator('xpath=ancestor::div[@data-card="exam"]').count() == 1,
                 'B: the empty cell became a cell with its exam card and its chip')
         chip_b.click()
         wait_js(page_b, '(t) => chat.current === t', thread)
         chat_b = page_b.locator('.chat-root:visible').first
         expect(chat_b.locator('.chat-msg')).to_have_count(2, timeout=20000)
-        expect(root_b.locator('.k-thread[data-thread="%s"]' % thread).first).to_have_text('💬 Thread · 2')  # read now
+        expect(root_b.locator('.k-thread[data-thread="%s"]' % thread).first).to_have_text('Thread · 2')  # read now
         box = chat_b.locator('.chat-input')
         box.fill('Με μετασχηματισμό Laplace.')
         box.press('Enter')
         expect(chat_a.locator('.chat-msg')).to_have_count(3, timeout=20000)
-        expect(page_a.locator('.k-course[data-course="%s"] .k-thread[data-thread="%s"]' % (cid, thread)).first).to_have_text('💬 Thread · 3')
+        expect(page_a.locator('.k-course[data-course="%s"] .k-thread[data-thread="%s"]' % (cid, thread)).first).to_have_text('Thread · 3')
         require(page_a.evaluate("(t) => chat.state.channels.every(c => c.id !== t)", thread), 'a thread is not in the list of channels')
         out['relay'] = 'a thread message crossed the unchanged Worker, both ways'
         # --- The map of connections: the thread is a node under its session and opens it.
@@ -181,7 +180,7 @@ def run(browser, roots, out):
         # --- The language: the chips and their labels follow.
         page_a.evaluate("() => { lang = 'el'; translate(); }")
         open_course(page_a, cid)  # the map was in its place; the course page again
-        wait_js(page_a, '(t) => { const e = [...document.querySelectorAll(".k-thread[data-thread]")].find(x => x.dataset.thread === t && x.getClientRects().length); return !!e && e.textContent === "💬 Νήμα · 3"; }', thread)
+        wait_js(page_a, '(t) => { const e = [...document.querySelectorAll(".k-thread[data-thread]")].find(x => x.dataset.thread === t && x.getClientRects().length); return !!e && e.textContent === "Νήμα · 3"; }', thread)
         require(not foreign, 'no request outside DesMou: %r' % foreign[:3])
         require(not errors, 'no page error: %r' % errors[:3])
         out.update(events_a=servers[0].chat.state()['events'], events_b=servers[1].chat.state()['events'])

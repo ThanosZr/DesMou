@@ -28,7 +28,7 @@ import time
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from tools.browser_e2e import require, running_server, list_view
+from tools.browser_e2e import course_tab, require, running_server, list_view, tool
 
 
 def pdf_fixture():
@@ -97,7 +97,8 @@ def headless(browser, server, root):
         require(sys.platform == 'win32' or stored.stat().st_mode & 0o777 == 0o600, 'private copy is 0600')
         # The course page lists it and previews it.
         page.locator('#courses button[data-cm-course]', has_text=course_title).first.click()
-        files = page.locator('.panel .course-files').first
+        course_tab(page, 'files')  # D346
+        files = page.locator('.k-course .course-files >> visible=true').first
         expect(files.locator('.course-file')).to_contain_text('Θέματα 2024.pdf')
         expect(files.locator('.course-file')).to_contain_text('Θέμα 3')
         files.get_by_role('button', name='Preview').click()
@@ -120,13 +121,14 @@ def headless(browser, server, root):
         require(not (folder / 'dropped.txt').exists(), 'discarded file deleted')
         # Remove the attachment from the course page: the private copy goes.
         page.locator('#courses button[data-cm-course]', has_text=course_title).first.click()
-        files = page.locator('.panel .course-files').first
+        course_tab(page, 'files')  # D346
+        files = page.locator('.k-course .course-files >> visible=true').first
         files.get_by_role('button', name='Remove').click()
         files.get_by_role('button', name='Remove').click()
         expect(files).to_contain_text('No files yet.')
         require(not stored.exists(), 'unreferenced private copy removed')
         # Forum window settings.
-        page.locator('#settings-open').click()
+        tool(page, '#settings-open').click()
         page.locator('#settings-forum-window').select_option('app')
         page.locator('#settings-forum-keep').check()
         page.locator('#settings-save').click()
@@ -135,7 +137,7 @@ def headless(browser, server, root):
         page.locator('#forum').click()
         expect(page.locator('.forum-root')).to_contain_text('Links open in the DesMou Forum window')
         expect(page.locator('.forum-root')).to_contain_text('Downloads of the Forum window go to the Inbox')
-        page.locator('#lang').select_option('el')
+        tool(page, '#lang').select_option('el')
         expect(page.locator('#inbox')).to_have_text('Εισερχόμενα (3)')
         value = page.evaluate('() => settingsValue.forum')
         require(value['window'] == 'app' and value['keep_signin'] is True, 'Forum window settings stored')

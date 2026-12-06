@@ -138,7 +138,7 @@ class Model(unittest.TestCase):
         self.assertTrue(page['messages'][0]['reply']['deleted'])
         self.assertEqual(page['messages'][0]['reply']['text'], '')
         # A course channel exists before its first message and is not created by reading it.
-        self.assertEqual(c.page('course:3008'), {'messages': [], 'more': False})
+        self.assertEqual(c.page('course:3008'), {'messages': [], 'more': False, 'pins': []})
         self.assertEqual(c.structure()['courses'], [])
         with self.assertRaises(model.Inapplicable):
             c.page('f' * 64)
@@ -217,7 +217,7 @@ class Threads(unittest.TestCase):
 
     def test_it_exists_with_its_first_message_and_belongs_to_nobody(self):
         c = model.Chat()
-        self.assertEqual(c.page(self.T), {'messages': [], 'more': False})  # reading creates nothing
+        self.assertEqual(c.page(self.T), {'messages': [], 'more': False, 'pins': []})  # reading creates nothing
         self.assertEqual((c.threads(c.stats(ME, {})), self.T in c.channels), ([], False))
         m1, e = ev('msg.post', {'ch': self.T, 'text': 'Θέμα 2;', 'reply': None}, lamport=1, at=5000)
         c.apply(m1, e, seq=1)
@@ -328,7 +328,7 @@ class Store(unittest.TestCase):
         self.assertEqual(s['transport'], {'mode': 'lan', 'on': False})  # off until the person turns it on
         self.assertEqual(s['events'], 0)
         prefs = json.loads((self.root / 'private' / 'chat.json').read_text())
-        self.assertEqual(set(prefs), {'v', 'author', 'key', 'legacy', 'follow', 'unfollow', 'read', 'collapsed', 'blocked', 'lan', 'relay'})
+        self.assertEqual(set(prefs), {'v', 'author', 'key', 'legacy', 'follow', 'unfollow', 'read', 'collapsed', 'blocked', 'lan', 'relay', 'saved'})
         self.assertEqual((prefs['v'], prefs['lan'], prefs['legacy']), (2, False, None))
         if hasattr(__import__('os'), 'getuid'):
             self.assertEqual((self.root / 'private' / 'chat.json').stat().st_mode & 0o777, 0o600)
@@ -418,14 +418,14 @@ class Store(unittest.TestCase):
         s = api.state()
         self.assertEqual([(t['id'], t['course'], t['year'], t['period'], t['count'], t['unread']) for t in s['threads']],
                          [(thread, 'course:3008', 2025, 'winter-degree', 1, 1)])
-        self.assertEqual(s['stats'][thread], {k: s['threads'][0][k] for k in ('count', 'last_seq', 'last_at', 'unread')})
+        self.assertEqual(s['stats'][thread], {k: s['threads'][0][k] for k in ('count', 'last_seq', 'last_at', 'unread', 'mentions')})
         self.assertNotIn(thread, [c['id'] for c in s['channels']])
         api.set_prefs({'read': {thread: s['threads'][0]['last_seq']}})
         self.assertEqual(api.state()['threads'][0]['unread'], 0)
         r = api.op({'kind': 'msg.post', 'body': {'ch': thread, 'text': 'Με Laplace.', 'reply': None}})
         self.assertEqual([t['count'] for t in r['state']['threads']], [2])
         self.assertEqual([m['text'] for m in api.messages({'ch': thread, 'before': None, 'limit': 10})['messages']], ['Θέμα 3;', 'Με Laplace.'])
-        self.assertEqual(api.messages({'ch': 'exam:3008:2020:winter', 'before': None, 'limit': 10}), {'messages': [], 'more': False})  # none yet, not an error
+        self.assertEqual(api.messages({'ch': 'exam:3008:2020:winter', 'before': None, 'limit': 10}), {'messages': [], 'more': False, 'pins': []})  # none yet, not an error
         for body in [{'ch': 'exam:3008:2025:Winter', 'text': 'x', 'reply': None}, {'ch': 'exam:3008:2025:', 'text': 'x', 'reply': None}]:
             with self.assertRaises(ValueError):
                 api.op({'kind': 'msg.post', 'body': body})

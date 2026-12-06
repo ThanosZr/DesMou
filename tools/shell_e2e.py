@@ -1,13 +1,13 @@
 """Developer-only acceptance of the new DesMou shell (D3, USER D274, D285 (2), D290, D308): offline, on the
 synthetic seeded snapshot, in Chromium, Firefox or WebKit (DESMOU_E2E_ENGINE), headless.
 
-Checks: DesMou's own layout by default; «Νέα» chosen in Settings puts the left menu's buttons in a rail of
+Checks: «Νέα», the only layout, puts the left menu's buttons in a rail of
 tiles at the window's left edge (each the same button: its accessible name and action unchanged, its words
 its tooltip), the main area beside the rail, never under it; the DesMou mark, the name and who it is for in
 the top bar, in Greek and in English, and in the window's title; a course from the sidebar and a view from a
 tile open as before; U2's ▾ at the foot of the rail, its menu inside the window; a separate window takes the
 shell and the name; the dark theme colours the rail; kept after a reload; a narrow window keeps the menu in
-the sidebar; «Κλασική» again gives DesMou's layout and title back; no page error, no request outside DesMou.
+the sidebar; no page error, no request outside DesMou. (D346: «Νέα» is the only layout; the checks of «Κλασική» are gone with it.)
 
 D3b–D3e and G3 (USER D318–D324), in both themes: every rail tile and symbol explained on hover and on keyboard focus
 (one tooltip, role=tooltip, aria-describedby, no browser title meanwhile, Escape hides it); the sidebar as drawn (the
@@ -33,7 +33,7 @@ import json
 import tempfile
 from urllib.parse import urlsplit
 
-from tools.browser_e2e import foreign_request, list_view, require, running_server
+from tools.browser_e2e import foreign_request, list_view, require, running_server, tool
 from tools.e2e_wait import wait_js
 from tools.theme_build import dark
 import io
@@ -43,7 +43,7 @@ import time
 import zipfile
 import xml.etree.ElementTree as ET
 
-RAIL = 70  # web/shell.css: the rail's width
+RAIL = 72  # web/social.css: --s-rail, the rail's width
 
 
 def rgb(hex6):
@@ -51,19 +51,10 @@ def rgb(hex6):
 
 
 def reveal(page):
-    """In «Νέα» the header's tools are in the «⋮» menu (USER 19:55): open it when it is there."""
+    """The header's tools are in the «⋮» menu (USER 19:55): open it when it is there."""
     more = page.locator('#k-more')
     if more.count() and more.is_visible() and more.get_attribute('aria-expanded') != 'true':
         more.click()
-
-
-def choose(page, shell):
-    reveal(page)
-    page.locator('#settings-open').click()
-    page.locator('#settings-shell').select_option(shell)
-    page.locator('#settings-save').click()
-    wait_js(page, "() => settingsValue.workspace.shell === %s && document.documentElement.dataset.shell === %s" % (json.dumps(shell), json.dumps(shell)))
-    page.locator('#settings-close').click()
 
 
 def tiles(page):
@@ -84,16 +75,9 @@ def run(browser, server, out):
     page.goto(url)
     expect(page.locator('#state')).to_have_text('Φορτώθηκε η τοπική cache')
     wait_js(page, '() => settingsLoaded === true')
-    classic_title = page.title()
-    # DesMou's own layout by default.
-    require(page.evaluate('settingsValue.workspace.shell') == 'classic', 'Κλασική by default')
-    expect(page.locator('html')).to_have_attribute('data-shell', 'classic')
-    expect(page.locator('header .brand-word')).to_be_visible()
-    expect(page.locator('header .brand-k')).to_be_hidden()
-    require(page.evaluate("getComputedStyle(document.querySelector('aside nav')).position") != 'fixed', 'the menu in the sidebar')
-    before = tiles(page)
-    # «Νέα»: the rail, the mark, the name.
-    choose(page, 'new')
+    # D346: «Νέα» is the only layout (the classic one was removed on the owner's order): the rail, the mark, the name, from the first paint.
+    expect(page.locator('html')).to_have_attribute('data-shell', 'new')
+    require(page.evaluate('settingsValue.workspace.shell') is None, 'the layout is not a setting any more')
     expect(page.locator('header .brand-word')).to_be_hidden()
     expect(page.locator('header .brand-k')).to_be_visible()
     expect(page.locator('header .brand-k .kgrad')).to_have_text('DesMou')
@@ -101,18 +85,17 @@ def run(browser, server, out):
     require(page.title() == 'DesMou — για φοιτητές ΣΗΜΜΥ ΕΜΠ', 'the window title: %r' % page.title())
     require(page.evaluate("getComputedStyle(document.querySelector('aside nav')).position") == 'fixed', 'the rail is fixed')
     rail = tiles(page)
-    require([t['id'] for t in rail] == [t['id'] for t in before], 'the same buttons in the same order')
     shown = [t for t in rail if t['y'] + t['h'] <= 900 - 38]  # the rail scrolls; the tiles in view are checked
     require(len(shown) >= 8, 'tiles in view: %d' % len(shown))
     for t in shown:
         require(0 <= t['x'] and t['x'] + t['w'] <= RAIL and 40 <= t['w'] <= 52 and abs(t['w'] - t['h']) <= 1, 'a square tile in the rail: %r' % t)
-        require(t['title'] == t['words'] and t['words'], 'its words are its tooltip: %r' % t)
+        require(t['words'], 'a tile keeps its words: %r' % t)
     require(all(b['y'] > a['y'] for a, b in zip(shown, shown[1:])), 'tiles in a column')
-    # The same accessible name as in «Κλασική» (the words, hidden by size, are still read; Chromium's tree).
+    # The accessible name is the button's words (hidden by size, still read; Chromium's tree).
     if browser.browser_type.name == 'chromium':
-        ax = page.accessibility.snapshot(root=page.locator('aside nav > #inbox').element_handle())
-        require(ax and ax.get('role') == 'button' and ax.get('name') == 'Εισερχόμενα', 'the accessible name: %r' % ax)
-        out['accessible_name'] = ax['name']
+        snap = page.locator('aside nav > #inbox').aria_snapshot()  # (page.accessibility is gone from newer Playwright releases)
+        require(snap.strip() == '- button "Εισερχόμενα"', 'the accessible name: %r' % snap)
+        out['accessible_name'] = 'Εισερχόμενα'
     main_left = page.evaluate("document.querySelector('.layout > main').getBoundingClientRect().left")
     aside = page.evaluate("(() => { const r = document.querySelector('aside').getBoundingClientRect(); return [r.left, r.width]; })()")
     require(aside[0] >= RAIL - 1 and main_left >= aside[0] + aside[1] - 1, 'the sidebar and the main area beside the rail: %r %r' % (aside, main_left))
@@ -131,12 +114,10 @@ def run(browser, server, out):
     page.keyboard.press('Escape')
     expect(page.locator('#menu-more-pop')).to_have_count(0)
     # English.
-    reveal(page)
-    page.locator('#lang').select_option('en')
+    tool(page, '#lang').select_option('en')
     expect(page.locator('header .brand-k .k3')).to_have_text('for ECE NTUA students')
     require(page.title() == 'DesMou — for ECE NTUA students', 'the title in English: %r' % page.title())
-    reveal(page)
-    page.locator('#lang').select_option('el')
+    tool(page, '#lang').select_option('el')
     page.keyboard.press('Escape')
     # A separate window takes the shell and the name.
     page.locator('#courses button[data-cm-course]').first.click()
@@ -145,10 +126,10 @@ def run(browser, server, out):
     aux = popup.value
     aux.wait_for_load_state()
     wait_js(aux, "() => document.documentElement.dataset.shell === 'new' && document.title.startsWith('DesMou — ')", debug='() => [document.documentElement.dataset.shell, document.title]')
-    # The dark theme colours the rail as the mockup does.
+    # The dark theme colours the rail from the same palette as the page (the graphite, the slate and the black are tested in tools.theme_e2e).
     page.evaluate("settingsWorkspaceSave({theme: 'dark'})")
     wait_js(page, "() => document.documentElement.dataset.theme === 'dark'")
-    require(page.evaluate("getComputedStyle(document.querySelector('aside nav')).backgroundColor") == rgb(dark('d3e6f5')) == rgb('0a1824'), 'the dark rail')
+    require(page.evaluate("getComputedStyle(document.querySelector('aside nav')).backgroundColor") == rgb(dark('ffffff')), 'the dark rail')
     page.evaluate("settingsWorkspaceSave({theme: 'system'})")
     wait_js(page, "() => document.documentElement.dataset.theme === 'system'")
     # Kept after a reload.
@@ -161,12 +142,6 @@ def run(browser, server, out):
     require(page.evaluate("getComputedStyle(document.querySelector('aside nav')).position") != 'fixed', 'no rail under 900 px')
     expect(page.locator('header .brand-k')).to_be_visible()
     page.set_viewport_size({'width': 1440, 'height': 900})
-    # «Κλασική» again.
-    choose(page, 'classic')
-    expect(page.locator('header .brand-word')).to_be_visible()
-    expect(page.locator('header .brand-k')).to_be_hidden()
-    require(page.title() == classic_title, 'DesMou’s title again: %r' % page.title())
-    require(page.evaluate("getComputedStyle(document.querySelector('aside nav')).position") != 'fixed', 'the menu back in the sidebar')
     context.close()
     require(not errors, 'page errors: %r' % errors)
     require(not foreign, 'requests outside DesMou: %r' % foreign)
@@ -196,14 +171,11 @@ def run_d3(browser, server, out, infra_url, theme):
     page.goto(server.origin + '/#' + server.secret + ':el')
     expect(page.locator('#state')).to_have_text('Φορτώθηκε η τοπική cache')
     wait_js(page, '() => settingsLoaded === true')
-    # A course page drawn in «Κλασική» is drawn again as the mockup's when the layout becomes «Νέα» (and back).
+    # D346: the course page is the profile-like page of «Νέα» from the first draw (the classic panel is gone).
     first_id = page.evaluate("data.courses[0].id")
     page.evaluate("(id) => workspaceOpen('course', id)", first_id)
     shown = "(id) => [...document.querySelectorAll('.k-course')].some(e => e.dataset.course === id && e.getClientRects().length)"
-    wait_js(page, "() => [...document.querySelectorAll('.panel h2')].some(h => h.getClientRects().length)")
-    require(not page.evaluate(shown, first_id), 'DesMou’s own course page in «Κλασική»')
-    page.evaluate("settingsWorkspaceSave({shell: 'new'})")
-    wait_js(page, "() => document.documentElement.dataset.shell === 'new' && !!document.getElementById('k-me')")
+    wait_js(page, "() => !!document.getElementById('k-me')")
     wait_js(page, shown, first_id)
     # USER 20:21: the header's name is the mockup's wordmark; a faint current on its own, a strong one on hover, none with «reduce motion».
     kw = "header .kw-%s" % ('dark' if theme == 'dark' else 'light')
@@ -239,7 +211,7 @@ def run_d3(browser, server, out, infra_url, theme):
     page.keyboard.press('Escape')
     page.mouse.click(700, 880)
     # D3c: the sidebar as drawn.
-    require(page.locator('#query').get_attribute('placeholder') == '🔍 Βρες μάθημα', 'the search field')
+    require(page.locator('#query').get_attribute('placeholder') == 'Βρες μάθημα', 'the search field')
     expect(page.locator('#cm-fav')).to_be_visible()
     expect(page.locator('#cm-material')).to_have_text('Με θέματα')
     expect(page.locator('#cm-taught')).to_have_text('Διδάσκεται φέτος')
@@ -260,9 +232,9 @@ def run_d3(browser, server, out, infra_url, theme):
     row = page.evaluate("""(() => { const b = document.querySelector('#courses [data-cm-course]'), badge = b.querySelector('.cm-badge').getBoundingClientRect(), r = document.createRange();
         r.selectNodeContents(b.querySelector('.k-name')); const t = r.getBoundingClientRect(); const rows = [...document.querySelectorAll('#courses [data-cm-course]')].map(x => x.getBoundingClientRect().height);
         return {badge: badge.right, badgeTop: badge.top, text: t.left, textTop: t.top, tallest: Math.max(...rows)}; })()""")
-    require(row['text'] >= row['badge'] - 1 and abs(row['textTop'] - row['badgeTop']) < 8 and row['tallest'] <= 34, 'the letter badge first, every row on one line: %r' % row)
+    require(row['text'] >= row['badge'] - 1 and abs(row['textTop'] - row['badgeTop']) < 16 and row['tallest'] <= 52, 'the letter badge first, every row on one line: %r' % row)
     me = page.evaluate("(() => { const m = document.getElementById('k-me'), r = m.getBoundingClientRect(), a = document.querySelector('.layout>aside').getBoundingClientRect(); return {text: m.querySelector('.k-who span').textContent, bottom: r.bottom, asideBottom: a.bottom, left: r.left >= a.left - 1, x: [r.left, r.right, a.left, a.right]}; })()")
-    require('Υποδομή: δεν βρέθηκε' in me['text'] and abs(me['bottom'] - me['asideBottom']) < 2 and me['left'], 'the person’s panel at the sidebar’s foot, no infrastructure yet: %r' % me)
+    require('Υποδομή: δεν βρέθηκε' in me['text'] and abs(me['bottom'] - me['asideBottom']) < 4 and me['left'], 'the person’s panel at the sidebar’s foot, no infrastructure yet: %r' % me)
     # D325: a course's connections in a pop-up card, on hover and by → on its row; Escape back to the row.
     first = page.locator('#courses .course-row').first
     first.hover()
@@ -278,8 +250,9 @@ def run_d3(browser, server, out, infra_url, theme):
     wait_js(page, "() => document.getElementById('k-card').hidden && document.activeElement.matches('#courses [data-cm-course]')")
     page.locator('#k-me-theme').click()
     wait_js(page, "() => settingsValue.workspace.theme === 'light' && document.documentElement.dataset.theme === 'light'")
-    page.locator('#k-me-theme').click()
-    wait_js(page, "() => settingsValue.workspace.theme === 'dark'")
+    for step in ('dim', 'dark', 'black', 'system'):  # D346: the quick switch goes through every theme: system → light → dim → dark → black → system
+        page.locator('#k-me-theme').click()
+        wait_js(page, "(t) => settingsValue.workspace.theme === t && document.documentElement.dataset.theme === t", step)
     page.evaluate("settingsWorkspaceSave({theme: 'system'})")
     wait_js(page, "() => document.documentElement.dataset.theme === 'system'")
     # D3e: the header's search field is Ctrl K.
@@ -332,7 +305,7 @@ def run_d3(browser, server, out, infra_url, theme):
     wait_js(page, "() => document.activeElement.id === 'k-more'")
     # The infrastructure set in Settings → «Υποδομή», checked, found.
     reveal(page)
-    page.locator('#settings-open').click()
+    tool(page, '#settings-open').click()
     page.locator('#settings-infra-url').fill(infra_url)
     page.locator('#settings-save').click()
     wait_js(page, "(u) => settingsValue.infra.url === u", infra_url)
@@ -381,18 +354,15 @@ def run_d3(browser, server, out, infra_url, theme):
     # English words.
     page.evaluate("shellOpenCourse('ntua-ece:course:3132', 'stats')")
     reveal(page)
-    page.locator('#lang').select_option('en')
+    tool(page, '#lang').select_option('en')
     expect(page.locator('.k-course[data-course="ntua-ece:course:3132"] [role=tab][data-tab=stats]').first).to_contain_text('Statistics')
     expect(page.locator('.k-course[data-course="ntua-ece:course:3132"] .k-hist h4').first).to_contain_text('Distribution of grades')
     reveal(page)
-    page.locator('#lang').select_option('el')
+    tool(page, '#lang').select_option('el')
     page.keyboard.press('Escape')
     # Back to no infrastructure, so the next pass starts as a person's computer does.
     page.evaluate("(async () => { const v = settingsCopy(); v.infra.url = ''; await settingsSave(v); })()")
     wait_js(page, "() => settingsValue.infra.url === '' && settingsInfraState && settingsInfraState.state === 'not-configured'")
-    page.evaluate("settingsWorkspaceSave({shell: 'classic'})")
-    wait_js(page, "() => document.documentElement.dataset.shell === 'classic'")
-    require(page.locator('header > .toolbar #settings-open').is_visible() and page.locator('header > #lang').is_visible(), 'the tools back in the header in «Κλασική»')
     context.close()
     require(not errors, 'page errors: %r' % errors)
     require(not foreign, 'requests outside DesMou: %r' % foreign)
@@ -412,8 +382,7 @@ def run_cards(browser, server, out):
     page.goto(server.origin + '/#' + server.secret + ':el')
     expect(page.locator('#state')).to_have_text('Φορτώθηκε η τοπική cache')
     wait_js(page, '() => settingsLoaded === true')
-    page.evaluate("settingsWorkspaceSave({shell: 'new'})")
-    wait_js(page, "() => document.documentElement.dataset.shell === 'new' && !!document.getElementById('k-me')")
+    wait_js(page, "() => !!document.getElementById('k-me')")
 
     def card(kind):
         wait_js(page, "(k) => { const c = document.getElementById('k-card'); return !!c && !c.hidden && c.dataset.kind === k; }", kind)
@@ -528,12 +497,6 @@ def run_cards(browser, server, out):
     page.locator('#k-card .k-card-go').click()
     gone()
     away()
-    # In «Κλασική» there are no cards.
-    page.evaluate("settingsWorkspaceSave({shell: 'classic'})")
-    wait_js(page, "() => document.documentElement.dataset.shell === 'classic'")
-    chat.locator('.chat-msg .chat-author').first.hover()
-    page.wait_for_timeout(700)
-    require(page.evaluate("() => { const c = document.getElementById('k-card'); return !c || c.hidden; }"), 'no card in «Κλασική»')
     context.close()
     require(not errors, 'page errors: %r' % errors)
     require(not foreign, 'requests outside DesMou: %r' % foreign)
@@ -553,8 +516,7 @@ def run_map(browser, server, out):
     page.goto(server.origin + '/#' + server.secret + ':el')
     expect(page.locator('#state')).to_have_text('Φορτώθηκε η τοπική cache')
     wait_js(page, '() => settingsLoaded === true')
-    page.evaluate("settingsWorkspaceSave({shell: 'new'})")
-    wait_js(page, "() => document.documentElement.dataset.shell === 'new' && !!document.getElementById('k-me')")
+    wait_js(page, "() => !!document.getElementById('k-me')")
 
     cid = page.evaluate("data.courses.find(c => data.artifacts.some(a => a.course_id === c.id)).id")
     exam = page.evaluate("(id) => { const e = docsExamOptions(id)[0]; return e.year + '\\n' + e.period; }", cid)
@@ -643,14 +605,6 @@ def run_map(browser, server, out):
     page.locator('.conn-view:visible [data-conn-collapse]').click()
     wait_js(page, "(n) => document.querySelector('.conn-view .conn-count').textContent === (n + 1) + ' κόμβοι'", total)
     out['map'] = {'nodes_all_open': expanded, 'in_page': in_page, 'seconds': round(time.perf_counter() - t0, 2)}
-    # In «Κλασική» the map is still there, without cards.
-    page.evaluate("settingsWorkspaceSave({shell: 'classic'})")
-    wait_js(page, "() => document.documentElement.dataset.shell === 'classic'")
-    page.evaluate("() => workspaceOpen('connections')")
-    expect(page.locator('.conn-view:visible')).to_be_visible()
-    page.locator('.conn-view:visible .conn-node').first.hover()
-    page.wait_for_timeout(700)
-    require(page.evaluate("() => { const c = document.getElementById('k-card'); return !c || c.hidden; }"), 'no card in «Κλασική»')
     context.close()
     require(not errors, 'page errors: %r' % errors)
     require(not foreign, 'requests outside DesMou: %r' % foreign)

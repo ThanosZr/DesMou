@@ -552,7 +552,7 @@ function navOrgNote(org){
 // The course page of a file, at the file's year and period, with its row focused.
 function navShowFile(f){
     dockOpen('course',f.course_id,{year:f.year!=null?String(f.year):'',period:f.period||''});
-    if(f.id&&typeof dockQueryAll==='function')dockQueryAll('[data-artifact]').find(e=>e.dataset.artifact===f.id)?.focus();
+    if(f.id&&typeof shellFocusArtifact==='function')shellFocusArtifact(f.course_id,f.id); // D346: on the course page's Files tab
 }
 function navOpenComment(ref){
     if(typeof annOpenAt==='function'){annOpenAt({key:ref.key,ref:ref.pdf},ref.page,ref.note);return;}
@@ -840,6 +840,53 @@ function navigatorPanel(panel,t){
     const s=t.navigator||(t.navigator={log:[],draft:''});s.panel=panel;navigatorDraw(s);
     if(navPendingAsk){const q=navPendingAsk;navPendingAsk=null;navAskIn(s,q);}
 }
+// ---------------------------------------------------------------- D346: the Navigator in a pop-up
+// USER 14:44: «ο Navigator να είναι και αναδυόμενο παράθυρο, να ρωτάμε εύκολα». The same Navigator (the same rules, the same answers, the same
+// model), in a card beside the page: opened from the compass in the header or the round button at the corner, the cursor already in the
+// question, Escape closes it. Its questions are its own; «↗» opens them as the Navigator's view.
+const navPop={state:{log:[],draft:'',panel:null},box:null,fab:null,back:null};
+function navPopWords(){return lang==='el'?{ask:'Ρώτα το Navigator',title:'Navigator',expand:'Άνοιγμα ως προβολή',close:'Κλείσιμο'}:{ask:'Ask the Navigator',title:'Navigator',expand:'Open as a view',close:'Close'};}
+function navPopMake(){
+    const w=navPopWords(),box=node('div');box.id='navigator-pop';box.className='navigator-pop';box.setAttribute('role','dialog');box.setAttribute('aria-label',w.title);box.hidden=true;
+    const head=node('div');head.className='navigator-pop-head';
+    const ico=typeof shellIcon==='function'?shellIcon('compass'):node('span');head.append(ico,node('strong',w.title));
+    const grow=node('span');grow.className='navigator-pop-grow';
+    const expand=button('',()=>navPopExpand());expand.className='navigator-pop-btn';expand.dataset.navPopExpand='1';expand.setAttribute('aria-label',w.expand);expand.title=w.expand;if(typeof shellIcon==='function')expand.append(shellIcon('external'));
+    const close=button('',()=>navigatorPopToggle(false));close.className='navigator-pop-btn';close.dataset.navPopClose='1';close.setAttribute('aria-label',w.close);close.title=w.close;if(typeof shellIcon==='function')close.append(shellIcon('close'));
+    head.append(grow,expand,close);
+    const body=node('div');body.className='navigator-pop-body';
+    box.append(head,body);
+    box.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();navigatorPopToggle(false);$('k-nav')?.focus();}});
+    document.body.append(box);
+    navPop.box=box;navPop.state.panel=body;
+    return box;
+}
+function navPopFab(){
+    if(navPop.fab?.isConnected)return;
+    const w=navPopWords(),b=button('',()=>navigatorPopToggle());b.id='k-nav-fab';b.className='k-fab';b.dataset.tip='k-nav';
+    if(typeof shellIcon==='function')b.append(shellIcon('compass'));
+    const label=node('span',w.ask);label.className='k-fab-label';b.append(label);b.setAttribute('aria-haspopup','dialog');b.setAttribute('aria-expanded','false');
+    document.body.append(b);navPop.fab=b;
+}
+// Open (true), close (false) or toggle (nothing) the pop-up; returns whether it is open.
+function navigatorPopToggle(open){
+    if(typeof document==='undefined'||(typeof childNonce!=='undefined'&&childNonce))return false;
+    const box=navPop.box||navPopMake(),on=open===undefined?box.hidden:!!open;
+    box.hidden=!on;
+    for(const b of [$('k-nav'),navPop.fab])b?.setAttribute('aria-expanded',String(on));
+    for(const b of [$('k-nav'),navPop.fab])b?.classList.toggle('k-on',on);
+    if(navPop.fab)navPop.fab.hidden=on;
+    if(on){navPop.state.panel=box.querySelector('.navigator-pop-body');navigatorDraw(navPop.state);box.querySelector('#navigator-input')?.focus();}
+    else navPop.state.panel?.replaceChildren();
+    return on;
+}
+function navPopExpand(){
+    const log=navPop.state.log.slice();navigatorPopToggle(false);workspaceOpen('navigator');
+    const t=dockTabs().find(v=>v.kind==='navigator');
+    if(t&&log.length){const s=t.navigator||(t.navigator={log:[],draft:''});s.log=log;if(s.panel?.isConnected)navigatorDraw(s);}
+}
+// The round button at the corner: the Navigator is one touch away on every page (the main window only).
+function navPopInstall(){if(typeof document!=='undefined'&&document.body&&!(typeof childNonce!=='undefined'&&childNonce))navPopFab();}
 let navPendingAsk=null;
 // Ask from anywhere (Ctrl+K, a chip, an answer): opens the Navigator view with the question.
 function navAsk(text){

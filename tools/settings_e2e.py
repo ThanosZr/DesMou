@@ -16,7 +16,7 @@ import time
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from tools.browser_e2e import foreign_request, require, running_server, list_view
+from tools.browser_e2e import foreign_request, require, running_server, list_view, tool
 from tools.e2e_wait import wait_js  # D130: no eval in the page (strict CSP)
 
 NOTE = 'Μισή λύση · unsaved draft'
@@ -63,22 +63,22 @@ def session(browser, server, root, first):
         course = page.evaluate('() => data.courses.find(c => c.semesters.length) || data.courses[0]')
         dialog = page.locator('#settings-dialog')
         if first:
-            require(page.locator('#courses .course-group').count() == 0, 'default list must stay ungrouped')
-            require(page.locator('#courses button[data-cm-course]').count() == page.evaluate('() => data.courses.length'), 'default list must show every course')
+            require(page.locator('#courses .course-group').count() == 0 and page.locator('#courses .k-cat').count() > 0, 'default list: the shell\'s own semester heads')
+            require(page.locator('#courses button[data-cm-course]').count() == page.evaluate('() => data.courses.length'), 'default list must show every course (its folded groups opened)')
             # Keyboard path: the dialog opens with focus on its first control, Esc closes it.
-            page.locator('#settings-open').click()
+            tool(page, '#settings-open').click()
             expect(dialog).to_be_visible()
             require(page.evaluate('() => document.activeElement.id') == 'settings-group', 'focus on the first setting')
             page.keyboard.press('Escape')
             expect(dialog).to_be_hidden()
-            page.locator('#settings-open').click()
+            tool(page, '#settings-open').click()
             page.locator('#settings-group').select_option('year')
             page.locator('#settings-basis').select_option('study')
             page.locator('#settings-save').click()
             expect(page.locator('#settings-status')).to_have_text('Saved locally')
             year = -(-course['semesters'][0] // 2) if course['semesters'] else None
             heading = ('Year %d' % year) if year else 'Unknown'
-            expect(page.locator('#courses .course-group', has_text=heading).first).to_be_visible()
+            expect(page.locator('#courses .k-cat', has_text=heading).first).to_be_visible()  # «Ανά έτος»: the heads are the shell's own
             page.locator('#settings-close').click()
             # Favourite from the course page; the list marks it.
             page.locator('#courses button[data-cm-course]', has_text=course['title']).first.click()
@@ -87,7 +87,7 @@ def session(browser, server, root, first):
             star.click()
             expect(star).to_have_attribute('aria-pressed', 'true')
             expect(page.locator('#courses .row-star[data-favorite-course="%s"]' % course['id']).first).to_have_attribute('aria-pressed', 'true')  # U1: the row's star
-            page.locator('#settings-open').click()
+            tool(page, '#settings-open').click()
             page.locator('#settings-filter').select_option('favorites')
             page.locator('#settings-basis').select_option('exam')
             page.locator('#settings-save').click()
@@ -113,7 +113,7 @@ def session(browser, server, root, first):
             return out
         # Second session: everything came back.
         value = page.evaluate('() => settingsValue')
-        require(value['course_list'] == {'group': 'year', 'year_basis': 'exam', 'filter': 'favorites', 'favorites': [course['id']], 'view': 'list'},
+        require(value['course_list'] == {'group': 'year', 'year_basis': 'exam', 'filter': 'favorites', 'favorites': [course['id']], 'view': 'map'},
                 'settings restored: %r' % value['course_list'])
         require(page.locator('#courses .row-star').evaluate_all(ALL_STARRED), 'favourites only after restart')
         if not page.locator('.planner-root').count():
@@ -131,7 +131,7 @@ def session(browser, server, root, first):
             require(time.monotonic() < deadline, 'discarded draft still stored after 10 s')
             page.wait_for_timeout(100)
         # Turning the setting off keeps nothing on disk.
-        page.locator('#settings-open').click()
+        tool(page, '#settings-open').click()
         page.locator('#settings-drafts').uncheck()
         page.locator('#settings-save').click()
         expect(page.locator('#settings-status')).to_have_text('Saved locally')
@@ -157,7 +157,7 @@ def session(browser, server, root, first):
         require(value['course_list']['favorites'] == [course['id']] and value['course_list']['group'] == 'none'
                 and value['contribution']['route'] == 'maintainer', 'defaults keep favourites')
         page.locator('#settings-close').click()
-        page.locator('#lang').select_option('el')
+        tool(page, '#lang').select_option('el')
         expect(page.locator('#settings-open')).to_have_text('⚙ Ρυθμίσεις')
         out['list_refresh'] = [page.evaluate(REFRESH_JS, [n, mode, basis]) for n in (200, 2000)
                                for mode, basis in (('none', 'study'), ('semester', 'study'), ('year', 'study'), ('year', 'exam'))]

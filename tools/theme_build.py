@@ -1,10 +1,12 @@
-"""The themes of D2 (USER D285 (2), D308 (2)): the light theme exactly as DesMou has always looked,
-a dark one in the navy of the approved D1 mockup, and the system's choice by default.
+"""The themes of D2 (USER D285 (2), D308 (2)), redrawn in D346 (USER, 06/12/2026: «ριζικά, με έμπνευση από
+insta/discord/threads»): a light and a dark theme in neutral greys, the system's choice by default.
 
 Every colour written in `web/*.css` is a variable `var(--k-rrggbb)` (or `--k-rrggbbaa` with its
-alpha); `web/theme.css` defines each one twice: for the light theme with its own value, so the
-light theme is the same picture, pixel for pixel, and for the dark theme with a value computed
-here in OKLCH (hue kept, lightness mapped to the mockup's navy palette, chroma bounded to sRGB).
+alpha). The literal is the colour the stylesheet was first written in (the blue-grey family of the
+D1 mockup); `web/theme.css` defines each variable twice, computed here in OKLCH: `light()` turns the
+blue-grey family into neutral greys (white cards on a pale canvas, near-black ink, hairlines) and
+keeps every accent; `dark()` maps it to the dark of a social feed (a near-black canvas, graphite cards,
+light ink). Hue is kept for every colour that carries one.
 
     python -m tools.theme_build --write   # turn new literal colours into variables, write theme.css
     python -m tools.theme_build --check   # exit 1 if a stylesheet or theme.css is out of date
@@ -118,43 +120,105 @@ def to_hex(L, C, H):
     return ''.join('%02x' % round(min(1, max(0, linear_to_srgb(min(1, max(0, u))))) * 255) for u in rgb)
 
 
-NAVY = 245  # the hue of the mockup's dark surfaces (#132b40, #0f2335, #21405b)
-# The D1 mockup's own pairs, approved by the owner (D290, D305, D308 (2)): the new shell's rail, sidebar
-# and selection, and the small name's gradient (blue, light blue, blond, chestnut), light -> dark, as drawn.
-FIXED = {'d3e6f5': '0a1824', 'eaf4fc': '0f2335', 'cfe3f5': '234a6d', '56b4e9': 'bfe6fd', '1d5ea8': '6cb8ee',
-         'd6a066': 'f2c891', '8b4a2b': 'd9a072', '1f86c7': '9fd6f8'}
+# D346: the accents of the social look, exact in both themes (a blue a little deeper than Instagram's 0095f6, which has 2.9:1 on the page grey: 3.35:1 here, a like's red, Discord's blurple, the
+# story ring's gradient) and the colours of the wordmark's gradient, which keep their own light/dark pairs.
+LIGHT_FIXED = {'2888c7': '0088ee', '1f86c7': '0088ee', '0095f6': '0088ee', '1f75b0': '0a6fd1', '1f5f93': '0b5cad', '4d93c9': '3fa9f5',
+               '2f6fd6': '0a6fd1', 'db2777': 'e1306c', 'be185d': 'c13584', 'e5484d': 'ff3040'}
+RING = ('feda75', 'fa7e1e', 'd62976', '962fbf', '4f5bd5')  # the story ring's gradient: the same in both themes
+FIXED = {**{c: c for c in RING}, '56b4e9': 'bfe6fd', '1d5ea8': '6cb8ee', 'd6a066': 'f2c891', '8b4a2b': 'd9a072', '1f86c7': '4cb2f7',
+         '2888c7': '4cb2f7', '1f75b0': '4cb2f7', '0095f6': '4cb2f7', 'e1306c': 'ff5c93', 'ff3040': 'ff5a67',
+         '5865f2': '8e97ff', '111111': 'f3f5f7', 'f5f5f5': '0f0f10', 'ffffff': '1a1a1b'}
+
+
+def neutral(hex6):
+    """True for the blue-grey family of the old look: a grey, or a pale or dark tint of blue (hue 190-300, chroma below
+    0.06). Accents (chroma 0.09 and more) and the warm tints (cream, pale pink, amber) are not in it."""
+    L, C, H = oklch(hex6)
+    return C < 0.012 or (C < 0.06 and 190 <= H <= 300)
+
+
+def light(hex8):
+    """The light theme's value of a colour as the stylesheets write it (#rrggbb or #rrggbbaa): the blue-grey family
+    becomes neutral grey (ink for text, a paler canvas, lighter hairlines), an accent is kept (or taken from LIGHT_FIXED)."""
+    hex6, alpha = hex8[:6], hex8[6:]
+    if hex6 in LIGHT_FIXED:
+        return LIGHT_FIXED[hex6] + alpha
+    if hex6 == 'ffffff' or not neutral(hex6):
+        return hex8
+    L = oklch(hex6)[0]
+    if L < 0.42:  # text and dark overlays: toward ink (a muted text, 0.42-0.62, keeps its lightness)
+        L2 = L * 0.6
+    elif L > 0.93:  # pale surfaces: the canvas a step lighter, so white cards sit on it softly
+        L2 = L + (1 - L) * 0.4
+    elif L > 0.80:  # hairlines and hover tints: lighter
+        L2 = L + (0.93 - L) * 0.35
+    else:
+        L2 = L
+    return to_hex(L2, 0.0, 0.0) + alpha
 
 
 def lightness(L):
-    """The dark theme's lightness for a light-theme lightness. Surfaces (near white) become the navy
-    of the mockup and keep their order (white #fff -> about #132b40, the page's #eaf0f6 a step
-    darker, as the mockup's sidebar); borders, hover and selection tints a little lighter than the
-    surfaces (as #d2e0ec -> #21405b); text light (#17344d -> about #e4eef7)."""
+    """The dark theme's lightness for a light-theme lightness. Surfaces (near white) become the graphite of a social
+    feed and keep their order (white #fff -> about #1a1a1b, the canvas a step darker); borders, hover and selection
+    tints lighter than the surfaces (hairlines about #333); text light (ink -> about #f0f0f0)."""
     if L > 0.93:
-        return 0.22 + (L - 0.93) * (0.06 / 0.07)
+        return 0.15 + (L - 0.93) * (0.065 / 0.07)
     if L > 0.85:
-        return 0.40 - (L - 0.85) * (0.10 / 0.08)
+        return 0.36 - (L - 0.85) * (0.06 / 0.08)
     if L > 0.62:
-        return 0.66 - (L - 0.62) * (0.26 / 0.23)
+        return 0.66 - (L - 0.62) * (0.30 / 0.23)
     return min(0.97, 0.95 - 0.906 * (L - 0.30))
 
 
-def dark(hex8):
-    """The dark theme's value of a light-theme colour (#rrggbb or #rrggbbaa)."""
+# D346 (USER 14:56: «και το σκούρο και το μαύρο και φυσικά και ενδιάμεσα»): the dark theme has three depths. «dark» is the
+# graphite of a social feed; «dim» the lighter slate between the light theme and it (a chat server's grey); «black» the OLED
+# black (the canvas true black, the surfaces a step above it, the hairlines still readable). Each is the dark theme's grey passed
+# through a piecewise-linear curve in lightness: (a grey of «dark», the grey it becomes). Above the last point nothing moves.
+TONES = {'dark': None,
+         'dim': (('000000', '1c1c1c'), ('0f0f10', '1f1f1f'), ('111111', '222222'), ('151515', '262626'), ('1a1a1b', '303031'),
+                 ('292929', '434343'), ('3a3a3a', '565656'), ('8a8a8a', '969696'), ('b0b0b0', 'b0b0b0')),
+         'black': (('000000', '000000'), ('111111', '000000'), ('151515', '050505'), ('1a1a1b', '141414'), ('292929', '2a2a2a'),
+                   ('3a3a3a', '3d3d3d'), ('9a9a9a', '9a9a9a'))}
+
+
+def remap(L, tone):
+    points = [(oklch(a)[0], oklch(b)[0]) for a, b in TONES[tone]]
+    for (a, b), (c, d) in zip(points, points[1:]):
+        if L <= c:
+            return b + (d - b) * (L - a) / (c - a) if c > a else b
+    return L
+
+
+def tone_of(hex6, tone):
+    """A colour of the dark theme moved to the tone's depth: its hue and chroma kept, its lightness remapped."""
+    if TONES[tone] is None:
+        return hex6
+    L, C, H = oklch(hex6)
+    if C >= 0.09:  # an accent (chroma 0.09 and more) is the same at every depth
+        return hex6
+    return to_hex(remap(L, tone), C, H)
+
+
+def dark(hex8, tone='dark'):
+    """The dark theme's value of a light-theme colour (#rrggbb or #rrggbbaa), at the depth of `tone`."""
     hex6, alpha = hex8[:6], hex8[6:]
+    if tone != 'dark':
+        out = dark(hex8, 'dark')
+        return tone_of(out[:6], tone) + out[6:]
     if hex6 in FIXED:
         return FIXED[hex6] + alpha
     L, C, H = oklch(hex6)
     if alpha and alpha != 'ff' and L < 0.5:
         return hex8  # a shadow or a dim overlay stays dark
-    if C < 0.02:  # a grey: navy surfaces and lines, light text with a trace of the same hue
-        L2 = lightness(L)
-        C2, H2 = (0.05, NAVY) if L2 < 0.45 else (min(0.025, max(C, 0.012)), NAVY if C < 0.005 else H)
-    elif L > 0.85:  # a light tint (a pale pink or cream background): a tinted navy surface
+    if neutral(hex6):  # the blue-grey family: neutral graphite surfaces and lines, light ink
+        if L > 0.88 and C >= 0.015:  # a pale tint (hover, selection, a chip): a step lighter than the surfaces it sits on
+            return to_hex(0.25 + (0.96 - L) * 0.5, 0.0, 0.0) + alpha
+        return to_hex(lightness(L), 0.0, 0.0) + alpha
+    if L > 0.85:  # a light tint (a pale pink or cream background): a tinted dark surface
         L2, C2, H2 = lightness(L), min(max(C * 1.6, 0.04), 0.07), H
-    elif L <= 0.62 and C < 0.06:  # muted text with a hue (#536d81): light text of the same hue
+    elif L <= 0.62 and C < 0.06:  # muted text with a hue: light text of the same hue
         L2, C2, H2 = lightness(L), min(C, 0.035), H
-    else:  # an accent (DesMou's pink, the blue of links and buttons): the same, light enough on navy
+    else:  # an accent (the pink, the blue of links and buttons): the same, light enough on dark
         L2, C2, H2 = max(L, 0.70), C, H
     return to_hex(L2, C2, H2) + alpha
 
@@ -164,14 +228,23 @@ def sheets():
     return sorted(p for p in WEB.glob('*.css') if p.name != THEME.name)
 
 
+def light_value(token):
+    return light(token)
+
+
 def theme_css(tokens):
-    light = ''.join('--k-%s:#%s;' % (t, t) for t in tokens)
+    light = ''.join('--k-%s:#%s;' % (t, light_value(t)) for t in tokens)
     night = ''.join('--k-%s:#%s;' % (t, dark(t)) for t in tokens)
+    dim = ''.join('--k-%s:#%s;' % (t, dark(t, 'dim')) for t in tokens)
+    black = ''.join('--k-%s:#%s;' % (t, dark(t, 'black')) for t in tokens)
     return (HEADER +
             ':root{color-scheme:light;%s}\n' % light +
+            '/* the three depths of the dark theme: dim and black chosen (data-theme=dim, black) */\n'
+            'html[data-theme=dim]{color-scheme:dark;%s}\n' % dim +
+            'html[data-theme=black]{color-scheme:dark;%s}\n' % black +
             '/* the dark theme, chosen (data-theme=dark) or the system\'s (data-theme absent or system) */\n'
             'html[data-theme=dark]{color-scheme:dark;%s}\n' % night +
-            '@media (prefers-color-scheme:dark){html:not([data-theme=light]){color-scheme:dark;%s}}\n' % night)
+            '@media (prefers-color-scheme:dark){html:not([data-theme=light]):not([data-theme=dim]):not([data-theme=black]){color-scheme:dark;%s}}\n' % night)
 
 
 def build():

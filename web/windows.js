@@ -333,7 +333,7 @@ function auxAttach(host) {
   host.doc = doc;
   if (doc.documentElement?.dataset) doc.documentElement.dataset.font = document.documentElement?.dataset?.font || "system"; // USER D250
   if (doc.documentElement?.dataset) doc.documentElement.dataset.theme = document.documentElement?.dataset?.theme || "system"; // D2
-  if (doc.documentElement?.dataset) doc.documentElement.dataset.shell = document.documentElement?.dataset?.shell || "classic"; // D3
+  if (doc.documentElement?.dataset) doc.documentElement.dataset.shell = document.documentElement?.dataset?.shell || "new"; // D3, D345
   host.state = "open";
   host.readyMs = Math.round(performance.now() - host.started);
   const section = doc.createElement("section");

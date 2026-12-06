@@ -14,7 +14,7 @@ import tempfile
 import time
 from urllib.parse import urlsplit
 
-from tools.browser_e2e import foreign_request, require, running_server, list_view
+from tools.browser_e2e import course_tab, foreign_request, require, running_server, list_view, tool
 from tools.e2e_wait import wait_js  # D130: no eval in the page (strict CSP)
 
 FORUM = 'https://shmmy.ntua.gr/forum'  # the default Forum address (links only; nothing is fetched here)
@@ -154,7 +154,7 @@ def run(browser, server, root):
             page.wait_for_timeout(50)
         require(opened == [FORUM + '/'], 'forum home: %r' % opened)
         # A search address (test value on the same host) and course links, only on that host.
-        page.locator('#settings-open').click()
+        tool(page, '#settings-open').click()
         expect(page.locator('#settings-forum-url')).to_have_value(FORUM + '/')
         page.locator('#settings-forum-search').fill(FORUM + '/search-test?q={q}')
         page.locator('#settings-save').click()
@@ -182,7 +182,8 @@ def run(browser, server, root):
                                                                     body: JSON.stringify({url: u})}).then(r => r.status)''', 'https://other.example.org/x')
         require(status == 400, 'a link on another host is refused (%s)' % status)
         page.locator('#courses button[data-cm-course]', has_text='Γραμμική Άλγεβρα').first.click()
-        page.locator('.panel .course-forum').first.click()
+        course_tab(page, 'forum')  # D346: the course page's forum button is on its Forum tab
+        page.locator('.k-course .course-forum >> visible=true').first.click()
         deadline = time.monotonic() + 5
         while len(opened) < 4:
             require(time.monotonic() < deadline, 'course page forum button')

@@ -26,7 +26,7 @@ import time
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from tools.browser_e2e import require, running_server
+from tools.browser_e2e import require, running_server, tool
 
 MD = ('# Κυκλώματα — Θέμα 1\n\nΑπό τον νόμο του Ohm $I = V/R$ έχουμε:\n\n$$\nP = V I\n$$\n\n'
       '| Μέγεθος | Τιμή |\n| --- | ---: |\n| Τάση | 100 V |\n\nΤέλος.\n\n'
@@ -339,7 +339,7 @@ def run(browser, server, root):
         close(aed, 'table')
 
         # 7. Navigator: a guide, and "Do it" opens a tool in the editor on screen; Greek labels.
-        page.locator('#lang').select_option('el')
+        tool(page, '#lang').select_option('el')
         page.locator('#docs').click()
         page.locator('[data-docs-open="%s"]' % tex['id']).click()
         page.locator('#navigator').click()

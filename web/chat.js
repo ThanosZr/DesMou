@@ -19,7 +19,7 @@ const chatWords={en:{
   welcome:'Welcome to #{n}!',welcomeText:'This is the start of the #{n} channel.',welcomeCourse:'Questions and discussion on the course “{n}”. Be kind; give the exercise and what you tried.',openCourse:'Open the course',
   today:'Today',yesterday:'Yesterday',newMessages:'NEW',edited:'(edited)',older:'Load older messages',loading:'Loading…',
   message:'Message #{n}',send:'Send',hint:'Enter to send · Shift+Enter new line · Markdown and $LaTeX$ · ↑ edits your last message',
-  replyTo:'Replying to {n}',editing:'Editing your message',cancel:'Cancel',reply:'Reply',edit:'Edit',del:'Delete',react:'Add a reaction',
+  replyTo:'Replying to {n}',editing:'Editing your message',cancel:'Cancel',reply:'Reply',like:'Like',edit:'Edit',del:'Delete',react:'Add a reaction',
   deleteAsk:'Delete this message?',yes:'Delete',no:'Keep',replyDeleted:'The original message was deleted.',jump:'Jump to the message',
   name:'Channel name',category:'Category',topic:'Topic (optional)',topicPh:'What is this channel about?',create:'Create',save:'Save',close:'Close',
   categoryName:'Category name',deleteChannel:'Delete channel',deleteChannelAsk:'Delete #{n}? Its messages are no longer shown.',deleteCategory:'Delete category',
@@ -39,7 +39,7 @@ el:{
   welcome:'Καλώς ήρθες στο #{n}!',welcomeText:'Αυτή είναι η αρχή του καναλιού #{n}.',welcomeCourse:'Ερωτήσεις και συζήτηση για το μάθημα «{n}». Με ευγένεια· γράψε την άσκηση και τι δοκίμασες.',openCourse:'Άνοιγμα του μαθήματος',
   today:'Σήμερα',yesterday:'Χθες',newMessages:'ΝΕΑ',edited:'(επεξεργάστηκε)',older:'Φόρτωση παλαιότερων μηνυμάτων',loading:'Φόρτωση…',
   message:'Μήνυμα στο #{n}',send:'Αποστολή',hint:'Enter αποστολή · Shift+Enter νέα γραμμή · Markdown και $LaTeX$ · ↑ επεξεργασία του τελευταίου σου μηνύματος',
-  replyTo:'Απάντηση σε {n}',editing:'Επεξεργασία του μηνύματός σου',cancel:'Ακύρωση',reply:'Απάντηση',edit:'Επεξεργασία',del:'Διαγραφή',react:'Προσθήκη αντίδρασης',
+  replyTo:'Απάντηση σε {n}',editing:'Επεξεργασία του μηνύματός σου',cancel:'Ακύρωση',reply:'Απάντηση',like:'Μου αρέσει',edit:'Επεξεργασία',del:'Διαγραφή',react:'Προσθήκη αντίδρασης',
   deleteAsk:'Διαγραφή αυτού του μηνύματος;',yes:'Διαγραφή',no:'Όχι',replyDeleted:'Το αρχικό μήνυμα διαγράφηκε.',jump:'Μετάβαση στο μήνυμα',
   name:'Όνομα καναλιού',category:'Κατηγορία',topic:'Θέμα (προαιρετικό)',topicPh:'Τι αφορά αυτό το κανάλι;',create:'Δημιουργία',save:'Αποθήκευση',close:'Κλείσιμο',
   categoryName:'Όνομα κατηγορίας',deleteChannel:'Διαγραφή καναλιού',deleteChannelAsk:'Διαγραφή του #{n}; Τα μηνύματά του δεν θα εμφανίζονται πια.',deleteCategory:'Διαγραφή κατηγορίας',
@@ -76,6 +76,15 @@ Object.assign(chatWords.en,{threadTopic:'The thread of one exam session: its sub
   welcomeThread:'This is the start of the thread of {n}. Say which subject you mean and what you tried.',toCourseChannel:'§ The course’s channel',toCoursePage:'↩ Back to the course page'});
 Object.assign(chatWords.el,{threadTopic:'Το νήμα μιας εξεταστικής: θέματα, λύσεις και ημερομηνίες. Δεν είναι στη λίστα καναλιών· εδώ οδηγούν η σελίδα του μαθήματος, οι κάρτες και ο χάρτης συνδέσεων.',
   welcomeThread:'Αυτή είναι η αρχή του νήματος: {n}. Γράψε για ποιο θέμα μιλάς και τι δοκίμασες.',toCourseChannel:'§ Το κανάλι του μαθήματος',toCoursePage:'↩ Πίσω στη σελίδα του μαθήματος'});
+/* D347: pins, moderators, mentions and the saved messages */
+Object.assign(chatWords.en,{pin:'Pin to the channel',unpin:'Unpin',pinned:'Pinned',pinsTitle:'Pinned messages',nPinned:'{n} pinned',pinsNone:'Nothing is pinned here.',
+  pinsNote:'Only the creator of a channel and the moderators pin.',save:'Save',unsave:'Remove from saved',saved:'Saved',savedTitle:'Saved messages',
+  savedEmpty:'Nothing saved yet. Press the bookmark under a message to keep it here.',savedPrivate:'Only you see this list; it stays on this computer.',
+  modTag:'mod',modTitle:'Moderator: pins in every channel',mentionPeople:'People',mentionsN:'{n} mentions',open:'Open',inChannel:'in {n}',like:'Like'});
+Object.assign(chatWords.el,{pin:'Καρφίτσωμα στο κανάλι',unpin:'Ξεκαρφίτσωμα',pinned:'Καρφιτσωμένο',pinsTitle:'Καρφιτσωμένα μηνύματα',nPinned:'{n} καρφιτσωμένα',pinsNone:'Τίποτα δεν είναι καρφιτσωμένο εδώ.',
+  pinsNote:'Καρφιτσώνει μόνο ο δημιουργός του καναλιού και οι διαχειριστές.',save:'Αποθήκευση',unsave:'Αφαίρεση από τα αποθηκευμένα',saved:'Αποθηκευμένα',savedTitle:'Αποθηκευμένα μηνύματα',
+  savedEmpty:'Τίποτα αποθηκευμένο ακόμα. Πάτα το σελιδοδείκτη κάτω από ένα μήνυμα για να το κρατήσεις εδώ.',savedPrivate:'Μόνο εσύ βλέπεις αυτή τη λίστα· μένει σε αυτόν τον υπολογιστή.',
+  modTag:'διαχ.',modTitle:'Διαχειριστής: καρφιτσώνει σε κάθε κανάλι',mentionPeople:'Άνθρωποι',mentionsN:'{n} αναφορές',open:'Άνοιγμα',inChannel:'στο {n}',like:'Μου αρέσει'});
 const cw=(k,vars)=>{let s=chatWords[typeof lang==='string'&&lang==='el'?'el':'en'][k];if(s===undefined)s=k;if(vars)for(const [a,b] of Object.entries(vars))s=s.split('{'+a+'}').join(String(b));return s;};
 const CHAT_GROUP_MS=7*60*1000; // consecutive messages of one author within 7 minutes form a group (as Discord)
 const chat={noKatex:false,state:null,current:null,messages:new Map(),drafts:new Map(),readAtOpen:new Map(),reply:null,edit:null,confirm:null,picker:null,menu:false,side:false,notice:'',loading:false,pending:null,failed:false,light:null,sig:'',lightAt:0};
@@ -215,7 +224,7 @@ async function chatLoadMessages(ch,older=false){
   const before=older&&entry.items.length?entry.items[0].id:null;
   const limit=older?60:Math.min(200,Math.max(60,entry.items.length));
   const r=await api('/api/chat/messages',{ch,before,limit});
-  entry.items=older?[...r.messages,...entry.items]:r.messages;entry.more=r.more;entry.loaded=true;
+  entry.items=older?[...r.messages,...entry.items]:r.messages;entry.more=r.more;entry.loaded=true;entry.pins=r.pins||[];
   chat.messages.set(ch,entry);
   if(!chat.readAtOpen.has(ch))chat.readAtOpen.set(ch,chat.state?.prefs?.read?.[ch]??0);
   return entry;
@@ -224,7 +233,7 @@ async function chatOp(kind,body){
   try{const r=await api('/api/chat/op',{kind,body});chat.state=r.state;chat.notice='';return r;}
   catch(e){chatFail(e);try{chat.state=await api('/api/chat/state',{});}catch{}return null;}
 }
-async function chatPrefs(changes){try{const r=await api('/api/chat/prefs',changes);if(chat.state)chat.state.prefs=r.prefs;return true;}catch(e){chatFail(e);return false;}}
+async function chatPrefs(changes){try{const r=await api('/api/chat/prefs',changes);if(chat.state){chat.state.prefs=r.prefs;chat.state.saved=r.prefs.saved||[];}return true;}catch(e){chatFail(e);return false;}}
 async function chatMarkRead(){
   const s=chat.state,ch=chat.current;if(!s||!ch)return;
   const last=s.stats[ch]?.last_seq||0;if((s.prefs.read[ch]||0)>=last)return;
@@ -286,6 +295,8 @@ function chatIcon(name){
   return svg;
 }
 function chatEl(tag,cls,text){const e=node(tag,text);if(cls)e.className=cls;return e;}
+/* D346: a button's symbol drawn in the page (shell.js), as its only content; its words stay its accessible name */
+function chatSym(b,name){if(typeof shellIcon==='function'){b.textContent='';b.append(shellIcon(name));}return b;}
 function chatBtn(cls,text,label,fn){const b=chatEl('button',cls,text);b.type='button';if(label){b.title=label;b.setAttribute('aria-label',label);}if(fn)b.onclick=fn;return b;}
 function chatAvatar(author,small=false){const p=chatProfile(author),a=chatEl('span','chat-avatar'+(small?' small':''),chatInitials(p.name));a.style.setProperty('--c',p.color);a.setAttribute('aria-hidden','true');return a;}
 function chatPanel(panel,t){
@@ -294,7 +305,7 @@ function chatPanel(panel,t){
   chatBuild(panel);
   if(!chat.state&&!chat.loading)chatLoad();else chatDraw(panel,true);
 }
-function chatDrawAll(scrollEnd=false){for(const p of [...chatPanels]){if(!p.isConnected&&!dockMounts.has(p.dataset.panelView)){chatPanels.delete(p);continue;}chatDraw(p,scrollEnd);}chatThreadsChanged();}
+function chatDrawAll(scrollEnd=false){for(const p of [...chatPanels]){if(!p.isConnected&&!dockMounts.has(p.dataset.panelView)){chatPanels.delete(p);continue;}chatDraw(p,scrollEnd);}chatThreadsChanged();if(typeof shellStoriesDraw==='function')shellStoriesDraw();}
 function chatRefocus(selector){requestAnimationFrame(()=>{for(const p of chatPanels){const e=p.querySelector(selector);if(e){e.focus();return;}}});}
 function chatFocusComposer(){requestAnimationFrame(()=>{for(const p of chatPanels){const e=p.querySelector('.chat-input');if(e&&p.isConnected){e.focus();return;}}});}
 function chatBuild(panel){
@@ -344,6 +355,9 @@ function chatDrawSide(v){
   }
   const list=chatEl('div','chat-channels');list.setAttribute('role','navigation');list.setAttribute('aria-label',cw('channels'));
   if(s){
+    const sv=chatBtn('chat-saved-row','',cw('savedTitle'),chatSavedDialog);sv.dataset.focus='saved-row';sv.dataset.chatSaved=String((s.saved||[]).length);
+    if(typeof shellIcon==='function')sv.append(shellIcon('bookmark'));
+    sv.append(chatEl('span','chat-ch-name',cw('saved')));if((s.saved||[]).length)sv.append(chatEl('span','chat-saved-n',String(s.saved.length)));list.append(sv);
     const collapsed=new Set(s.prefs.collapsed);
     for(const cat of chatLayout(s,chatCourses(),chatFollowed())){
       if(cat.kind==='semester'&&!cat.channels.length)continue;
@@ -398,7 +412,7 @@ function chatChannelRow(c,cat){
   const b=chatBtn('chat-ch'+(unread?' unread':''),'',null,()=>chatSelect(c.id));b.dataset.focus='ch-'+c.id;b.dataset.card='channel';b.dataset.cardId=c.id; // D5
   if(c.id===chat.current)b.setAttribute('aria-current','page');else if(c.id===chatShownRow())b.setAttribute('aria-current','true');
   b.append(chatEl('span','chat-hash',c.kind==='course'?'§':'#'),chatEl('span','chat-ch-name',chatChannelName(c)));
-  if(unread){const badge=chatEl('span','chat-badge',unread>99?'99+':String(unread));b.append(badge);}
+  if(unread){const at=st?.mentions||0,badge=chatEl('span','chat-badge'+(at?' mention':''),at?'@'+(at>99?'99+':at):unread>99?'99+':String(unread));if(at)badge.title=cw('mentionsN',{n:at});b.append(badge);}
   const mine=c.kind==='text'&&chatMine(c);
   b.title=chatChannelTopic(c)+(mine?' · '+cw('moveUp'):'');
   row.append(b);
@@ -487,6 +501,7 @@ function chatDrawBanner(v){
     b.append(dc,ok);parts.push(b);
   }
   if(chat.notice){const n=chatEl('p','chat-notice'+(/^discord(Opened|Browser)$/.test(chat.notice)?' ok':''),cw(chat.notice,{n:chat.state?.limits?.text??4000}));n.setAttribute('role','status');parts.push(n);}
+  const pb=chatPinBar();if(pb)parts.push(pb);
   v.banner.replaceChildren(...parts);
 }
 function chatDrawLog(v,scrollEnd){
@@ -518,7 +533,7 @@ function chatDrawLog(v,scrollEnd){
 }
 function chatMessage(m,head){
   const me=chat.state.me.author,mine=m.author===me,p=chatProfile(m.author);
-  const box=chatEl('article','chat-msg'+(head?' head':'')+(chat.edit===m.id?' editing':''));box.dataset.msg=m.id;box.style.setProperty('--c',p.color);
+  const box=chatEl('article','chat-msg'+(head?' head':'')+(chat.edit===m.id?' editing':'')+(m.pinned?' pinned':''));box.dataset.msg=m.id;box.style.setProperty('--c',p.color);
   box.setAttribute('aria-label',p.name+', '+chatClock(m.at));
   if(m.reply){
     const r=m.reply,ref=chatBtn('chat-reply-ref','',cw('jump'),()=>chatJump(r.id));
@@ -528,13 +543,16 @@ function chatMessage(m,head){
   }
   if(head){const av=chatAvatar(m.author);av.dataset.card='person';av.dataset.cardId=m.author;box.append(av);}else{const t=chatEl('time','chat-gutter',chatClock(m.at));t.dateTime=new Date(m.at).toISOString();box.append(t);}
   const main=chatEl('div','chat-msg-main');
+  if(m.pinned){const pc=chatEl('div','chat-pinned');if(typeof shellIcon==='function')pc.append(shellIcon('pin'));pc.append(chatEl('span','',cw('pinned')+' · '+chatProfile(m.pinned.by).name));main.append(pc);}
   if(head){
     const h=chatEl('div','chat-msg-head'),au=chatEl('span','chat-author',p.name);au.dataset.card='person';au.dataset.cardId=m.author;h.append(au,chatEl('span','chat-tag','#'+p.tag)); // D5
+    if(chatIsMod(m.author)){const mt=chatEl('span','chat-mod',cw('modTag'));mt.title=cw('modTitle');h.append(mt);}
     if(mine)h.append(chatEl('span','chat-you',cw('you')));
     const t=chatEl('time','chat-when',chatDayLabel(m.at)+' '+chatClock(m.at));t.dateTime=new Date(m.at).toISOString();h.append(t);main.append(h);
   }
   const body=chatEl('div','chat-body');
   try{body.append(typeof mdRender==='function'?mdRender(chatBreaks(m.text)):document.createTextNode(m.text));}catch{body.textContent=m.text;}
+  chatMentionize(body);
   if(m.edited){const e=chatEl('span','chat-edited',cw('edited'));e.title=chatDayLabel(m.edited)+' '+chatClock(m.edited);body.append(e);}
   main.append(body);
   if(m.reactions.length){
@@ -559,17 +577,123 @@ function chatMessage(m,head){
   }
   box.append(main);
   const tools=chatEl('div','chat-tools');
-  const react=chatBtn('','☺',cw('react'),()=>{chat.picker=chat.picker===m.id?null:m.id;chatDrawAll();chatRefocus('.chat-picker .chat-pick');});react.dataset.focus='react-'+m.id;
-  const reply=chatBtn('','↩',cw('reply'),()=>{chat.reply=m.id;chat.edit=null;chatDrawAll();chatFocusComposer();});reply.dataset.focus='reply-'+m.id;
-  tools.append(react,reply);
-  if(!mine){const block=chatBtn('chat-tool-block','⊘',cw('block'),()=>chatBlockDialog(m.author));block.dataset.focus='block-'+m.id;tools.append(block);}
+  const react=chatSym(chatBtn('','☺',cw('react'),()=>{chat.picker=chat.picker===m.id?null:m.id;chatDrawAll();chatRefocus('.chat-picker .chat-pick');}),'smile');react.dataset.focus='react-'+m.id;
+  const reply=chatSym(chatBtn('','↩',cw('reply'),()=>{chat.reply=m.id;chat.edit=null;chatDrawAll();chatFocusComposer();}),'reply');reply.dataset.focus='reply-'+m.id;
+  // D346 (Threads, Instagram): a heart under the post, one touch: the same reaction as ❤️ in the picker (msg.react, nothing new in the protocol); a double click on the post does it too.
+  const likes=m.reactions.find(r=>r.emoji===CHAT_LIKE),liked=!!likes&&likes.by.includes(me);
+  const like=chatSym(chatBtn('chat-like'+(liked?' on':''),'♡',cw('like'),()=>chatLike(m,!liked)),'heart');like.setAttribute('aria-pressed',liked?'true':'false');like.dataset.focus='like-'+m.id;if(likes)like.append(chatEl('span','chat-like-n',String(likes.by.length)));
+  tools.append(like,reply,react);
+  const isSaved=chatSaved().includes(m.id),save=chatSym(chatBtn('chat-save'+(isSaved?' on':''),'⚑',isSaved?cw('unsave'):cw('save'),()=>chatSaveToggle(m.id)),'bookmark');save.setAttribute('aria-pressed',isSaved?'true':'false');save.dataset.focus='save-'+m.id;tools.append(save);
+  if(chatCanPin()){const pin=chatSym(chatBtn('chat-pin'+(m.pinned?' on':''),'📌',m.pinned?cw('unpin'):cw('pin'),()=>chatMessageOp('msg.pin',{msg:m.id,on:!m.pinned})),'pin');pin.setAttribute('aria-pressed',m.pinned?'true':'false');pin.dataset.focus='pin-'+m.id;tools.append(pin);}
+  if(!mine){const block=chatSym(chatBtn('chat-tool-block','⊘',cw('block'),()=>chatBlockDialog(m.author)),'block');block.dataset.focus='block-'+m.id;tools.append(block);}
   if(mine){
-    const edit=chatBtn('','✎',cw('edit'),()=>chatStartEdit(m));edit.dataset.focus='edit-'+m.id;
-    const del=chatBtn('chat-danger-ink','🗑',cw('del'),()=>{chat.confirm=m.id;chatDrawAll();chatRefocus('[data-focus="confirm-'+m.id+'"]');});del.dataset.focus='del-'+m.id;
+    const edit=chatSym(chatBtn('','✎',cw('edit'),()=>chatStartEdit(m)),'pencil');edit.dataset.focus='edit-'+m.id;
+    const del=chatSym(chatBtn('chat-danger-ink','🗑',cw('del'),()=>{chat.confirm=m.id;chatDrawAll();chatRefocus('[data-focus="confirm-'+m.id+'"]');}),'trash');del.dataset.focus='del-'+m.id;
     tools.append(edit,del);
   }
   box.append(tools);
+  body.addEventListener('dblclick',e=>{if(e.target.closest?.('a,button,pre,code'))return;const r=m.reactions.find(x=>x.emoji===CHAT_LIKE);if(!(r&&r.by.includes(me)))chatLike(m,true,box);else chatHeartPop(box);});
   return box;
+}
+const CHAT_LIKE='❤️';
+/* The heart pops over the post, then the reaction is sent (or taken back). */
+function chatHeartPop(box){const h=chatEl('span','chat-heart-pop','♥');h.setAttribute('aria-hidden','true');box.append(h);setTimeout(()=>h.remove(),900);}
+function chatLike(m,on,box){if(on)chatHeartPop(box||document.querySelector('[data-msg="'+CSS.escape(m.id)+'"]')||document.body);chatMessageOp('msg.react',{msg:m.id,emoji:CHAT_LIKE,on});}
+/* D347: who may pin, the moderators, the saved messages, the pins of the channel, and the mentions. A pin is the event msg.pin
+   (the creator of the channel or a moderator: the log decides, a refusal is 409); a saved message is private (the prefs). */
+function chatCanPin(){const c=chatChannel(chat.current);return !!chat.state&&!!c&&(chat.state.me.mod===true||(c.kind==='text'&&chatMine(c)));}
+function chatIsMod(author){return !!chat.state?.moderators?.mods?.includes(author);}
+function chatSaved(){return chat.state?.saved||[];}
+const CHAT_SAVED_MAX=500;
+async function chatSaveToggle(id){
+  const list=chatSaved(),next=list.includes(id)?list.filter(x=>x!==id):[...list,id].slice(-CHAT_SAVED_MAX);
+  await chatPrefs({saved:next});chatDrawAll();
+}
+function chatPinBar(){
+  const pins=chat.messages.get(chat.current)?.pins||[];if(!pins.length)return null;
+  const b=chatBtn('chat-pinbar','',cw('pinsTitle'),chatPinsDialog);b.dataset.focus='pinbar';b.dataset.chatPinbar=String(pins.length);
+  if(typeof shellIcon==='function')b.append(shellIcon('pin'));
+  b.append(chatEl('b','',cw('nPinned',{n:pins.length})),chatEl('span','chat-pinbar-text',chatProfile(pins[0].author).name+': '+chatExcerpt(pins[0].text,120)));
+  return b;
+}
+function chatPinsDialog(){
+  chatDialog(cw('pinsTitle'),(body,d)=>{
+    const pins=chat.messages.get(chat.current)?.pins||[];
+    if(!pins.length)body.append(chatEl('p','chat-muted',cw('pinsNone')));
+    for(const m of pins){
+      const row=chatEl('div','chat-pin-row');row.dataset.pin=m.id;
+      const who=chatEl('div','chat-pin-who');who.append(chatAvatar(m.author,true),chatEl('b','',chatProfile(m.author).name),chatEl('time','',chatDayLabel(m.at)+' '+chatClock(m.at)));
+      row.append(who,chatEl('p','chat-pin-text',chatExcerpt(m.text,400)));
+      const go=chatBtn('chat-quiet',cw('jump'),null,()=>{d.close();chatJump(m.id);});row.append(go);
+      if(chatCanPin()){const un=chatBtn('chat-quiet',cw('unpin'),null,async()=>{await chatMessageOp('msg.pin',{msg:m.id,on:false});d.close();if((chat.messages.get(chat.current)?.pins||[]).length)chatPinsDialog();});un.dataset.chatUnpin=m.id;row.append(un);}
+      body.append(row);
+    }
+    body.append(chatEl('p','chat-muted',cw('pinsNote')));
+  });
+}
+async function chatSavedDialog(){
+  let list=[];try{list=(await api('/api/chat/saved',{})).messages;}catch{chatFail({});}
+  chatDialog(cw('savedTitle'),(body,d)=>{
+    if(!list.length)body.append(chatEl('p','chat-muted',cw('savedEmpty')));
+    for(const m of list){
+      const row=chatEl('div','chat-pin-row');row.dataset.saved=m.id;
+      const c=chatChannel(m.ch),who=chatEl('div','chat-pin-who');who.append(chatAvatar(m.author,true),chatEl('b','',chatProfile(m.author).name),chatEl('time','',chatDayLabel(m.at)+' '+chatClock(m.at)),chatEl('span','chat-muted',cw('inChannel',{n:c?chatChannelName(c):m.ch})));
+      row.append(who,chatEl('p','chat-pin-text',chatExcerpt(m.text,400)));
+      row.append(chatBtn('chat-quiet',cw('open'),null,async()=>{d.close();await chatSelect(m.ch);chatJump(m.id);}),chatBtn('chat-quiet',cw('unsave'),null,async()=>{await chatSaveToggle(m.id);d.close();chatSavedDialog();}));
+      body.append(row);
+    }
+    body.append(chatEl('p','chat-muted',cw('savedPrivate')));
+  });
+}
+// @name#tag in a message: a chip over the text (not in code, links or formulas); the person's own is stronger. The names are those of the profiles in the state.
+function chatMentionize(root){
+  const s=chat.state;if(!s||!root)return;
+  const handles=new Map();
+  for(const [a,p] of Object.entries(s.profiles||{}))handles.set('@'+p.name+'#'+p.tag,a);
+  handles.set('@'+s.me.name+'#'+s.me.tag,s.me.author);
+  const names=[...handles.keys()].sort((a,b)=>b.length-a.length).slice(0,400).map(h=>h.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'));
+  const re=new RegExp('(^|[^\\p{L}\\p{N}_])('+names.join('|')+')(?![0-9])','gu');
+  const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:n=>n.parentElement?.closest('a,code,pre,.md-math,.md-raw')?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT});
+  const nodes=[];while(walker.nextNode())nodes.push(walker.currentNode);
+  for(const n of nodes){
+    const text=n.nodeValue;re.lastIndex=0;let last=0,m,frag=null;
+    while((m=re.exec(text))){
+      frag=frag||document.createDocumentFragment();
+      const at=m.index+m[1].length,author=handles.get(m[2]);
+      frag.append(text.slice(last,at));
+      const chip=chatEl('span','chat-mention'+(author===s.me.author?' me':''),m[2]);chip.dataset.card='person';chip.dataset.cardId=author;frag.append(chip);
+      last=at+m[2].length;
+    }
+    if(frag){frag.append(text.slice(last));n.replaceWith(frag);}
+  }
+}
+function chatMentionPeople(q){
+  const s=chat.state;if(!s)return [];
+  const blocked=new Set(s.prefs?.blocked||[]),people=Object.entries(s.profiles||{}).filter(([a])=>!blocked.has(a)).map(([a,p])=>({author:a,name:p.name,tag:p.tag}));
+  if(!people.some(p=>p.author===s.me.author))people.push({author:s.me.author,name:s.me.name,tag:s.me.tag});
+  const low=q.toLowerCase(),starts=p=>p.name.toLowerCase().startsWith(low);
+  return people.filter(p=>p.name.toLowerCase().includes(low)||('#'+p.tag).startsWith(low)).sort((a,b)=>(starts(b)-starts(a))||a.name.localeCompare(b.name)).slice(0,6);
+}
+function chatMentionUpdate(panel){
+  const v=panel._chat,i=v.input,upto=i.value.slice(0,i.selectionStart??i.value.length),m=/(?:^|[\s(])@([^\s@#]{0,24})$/u.exec(upto);
+  const items=m?chatMentionPeople(m[1]):[];
+  v.mention=items.length?{items,index:0,start:upto.length-m[1].length-1}:null;chatMentionDraw(panel);
+}
+function chatMentionDraw(panel){
+  const v=panel._chat,box=v.mentionBox;if(!box)return;
+  if(!v.mention){box.hidden=true;box.replaceChildren();v.input.removeAttribute('aria-activedescendant');return;}
+  const rows=v.mention.items.map((p,k)=>{
+    const b=chatBtn('chat-mention-opt'+(k===v.mention.index?' on':''),'',null,()=>chatMentionPick(panel,p));b.setAttribute('role','option');b.setAttribute('aria-selected',k===v.mention.index?'true':'false');b.id='chat-mention-'+k;
+    b.onmousedown=e=>e.preventDefault();
+    b.append(chatAvatar(p.author,true),chatEl('b','',p.name),chatEl('span','chat-muted','#'+p.tag));return b;
+  });
+  box.replaceChildren(...rows);box.hidden=false;v.input.setAttribute('aria-activedescendant','chat-mention-'+v.mention.index);
+}
+function chatMentionPick(panel,p){
+  const v=panel._chat,i=v.input,at=v.mention?.start??0,caret=i.selectionStart??i.value.length;
+  const text='@'+p.name+'#'+p.tag+' ';
+  i.value=i.value.slice(0,at)+text+i.value.slice(caret);i.selectionStart=i.selectionEnd=at+text.length;
+  v.mention=null;chatMentionDraw(panel);chatGrow(i);if(chat.current&&!chat.edit)chat.drafts.set(chat.current,i.value);chatCounter(panel);i.focus();
 }
 function chatJump(id){for(const p of chatPanels){const e=p.querySelector('[data-msg="'+CSS.escape(id)+'"]');if(e){e.scrollIntoView({block:'center'});e.classList.remove('flash');void e.offsetWidth;e.classList.add('flash');return;}}}
 function chatStartEdit(m){chat.edit=m.id;chat.reply=null;for(const p of chatPanels){const i=p._chat?.input;if(i){i.value=m.text;chatGrow(i);}}chatDrawAll();chatFocusComposer();}
@@ -577,15 +701,22 @@ function chatGrow(t){t.style.height='auto';t.style.height=Math.min(t.scrollHeigh
 function chatBuildCompose(panel){
   const v=panel._chat,bar=chatEl('div','chat-replybar'),box=chatEl('div','chat-box'),hint=chatEl('div','chat-hint');
   const input=chatEl('textarea','chat-input');input.rows=1;input.maxLength=8000;
-  input.oninput=()=>{chatGrow(input);if(chat.current&&!chat.edit)chat.drafts.set(chat.current,input.value);chatCounter(panel);};
+  input.oninput=()=>{chatGrow(input);if(chat.current&&!chat.edit)chat.drafts.set(chat.current,input.value);chatCounter(panel);chatMentionUpdate(panel);};
   input.onkeydown=async e=>{
+    if(v.mention&&!e.isComposing){  // D347: the list of people after an @
+      if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();const n=v.mention.items.length;v.mention.index=(v.mention.index+(e.key==='ArrowDown'?1:n-1))%n;chatMentionDraw(panel);return;}
+      if(e.key==='Enter'||e.key==='Tab'){e.preventDefault();chatMentionPick(panel,v.mention.items[v.mention.index]);return;}
+      if(e.key==='Escape'){e.preventDefault();v.mention=null;chatMentionDraw(panel);return;}
+    }
     if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();const text=input.value;if(await chatSend(text)){for(const p of chatPanels){if(p._chat?.input){p._chat.input.value='';chatGrow(p._chat.input);}}chatCounter(panel);}}
     else if(e.key==='Escape'&&(chat.reply||chat.edit)){e.preventDefault();chatCancelCompose();}
     else if(e.key==='ArrowUp'&&!input.value&&!chat.edit){const items=chat.messages.get(chat.current)?.items||[];const last=[...items].reverse().find(m=>m.author===chat.state?.me.author);if(last){e.preventDefault();chatStartEdit(last);}}
   };
-  const send=chatBtn('chat-send','➤',cw('send'),async()=>{if(await chatSend(input.value)){input.value='';chatGrow(input);}input.focus();});
+  const send=chatSym(chatBtn('chat-send','➤',cw('send'),async()=>{if(await chatSend(input.value)){input.value='';chatGrow(input);}input.focus();}),'send');
   box.append(input,send);
-  v.compose.append(bar,box,hint);
+  const ment=chatEl('div','chat-mentions');ment.hidden=true;ment.setAttribute('role','listbox');ment.setAttribute('aria-label',cw('mentionPeople'));
+  v.compose.append(bar,ment,box,hint);v.mentionBox=ment;
+  input.addEventListener('blur',()=>{if(v.mention){v.mention=null;chatMentionDraw(panel);}});
   v.input=input;v.bar=bar;v.hint=hint;v.send=send;
 }
 function chatCancelCompose(){chat.reply=null;if(chat.edit){chat.edit=null;for(const p of chatPanels){const i=p._chat?.input;if(i){i.value=chat.drafts.get(chat.current)||'';chatGrow(i);}}}chatDrawAll();chatFocusComposer();}

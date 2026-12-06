@@ -67,15 +67,8 @@ eq('Υ|8' in grid({ rows: ['Λ'], sems: [6], taught: true }).cells, false, 'the 
 eq(grid({ rows: ['Λ'], sems: [6] }).cells['Λ|8'], ['b'], 'row and semester choices do not empty the map');
 eq(grid({ years: [1] }).rows, ['Κ', 'Υ', 'Λ', 'Α', 'Γ', '?'], 'rows stay while their cells are empty');
 
-// Cell clicks.
-const pick = (f, row, sem, add) => run(`(() => { const f = ${filters(f)}; cmPickCell(f, ${JSON.stringify(row)}, ${sem}, ${add}); return [[...f.rows], [...f.sems]]; })()`);
-eq(pick({}, 'Λ', 8, false), [['Λ'], [8]], 'a cell selects its row and semester');
-eq(pick({ rows: ['Λ'], sems: [8] }, 'Λ', 8, false), [[], []], 'the same cell again clears');
-eq(pick({ rows: ['Λ'], sems: [8] }, 'Υ', 7, false), [['Υ'], [7]], 'another cell replaces');
-eq(pick({ rows: ['Λ'], sems: [8] }, 'Υ', 7, true), [['Λ', 'Υ'], [8, 7]], 'Ctrl adds');
 eq(run(`[cmSelected(${filters({ rows: ['Λ'] })}, 'Λ', 3), cmSelected(${filters({ rows: ['Λ'] })}, 'Υ', 3), cmSelected(${filters({ sems: [8] })}, 'Υ', 8), cmSelected(${filters()}, 'Λ', 8)]`),
   [true, false, true, false], 'selected cells: a whole row, a whole column, nothing while nothing is chosen');
-eq(run('[0,1,2,3,5,6,9,10,40].map(cmLevel)'), [0, 1, 1, 2, 2, 3, 3, 4, 4], 'shade levels');
 
 // Selection grouped by semester; a course under each chosen semester.
 eq(run(`cmBySemester(courses.filter(c => ['b','d','e'].includes(c.id)), ${filters({ sems: [8] })}).map(g => [g.sem, g.courses.map(c => c.id)])`), [[8, ['d', 'b', 'e']]], 'by semester, rows in map order');
@@ -85,7 +78,7 @@ eq(run(`cmBySemester([courses[4], courses[6]], ${filters()}).map(g => [g.sem, g.
 eq(run(`[cmRowName('Λ', {'Λ': 'Από το snapshot'}), cmRowName('Λ', {}), cmRowName('Κ'), cmRowName('Γ'), cmRowName('?')]`),
   ['Από το snapshot', 'Λογισμικό Η/Υ', 'Κορμός', 'Ξένες γλώσσες', 'Χωρίς κατηγορία'], 'row names');
 context.lang = 'en';
-eq(run(`[cmRowName('Κ'), cmw('cell', {row: 'Λ', sem: 8, n: 3})]`), ['Core', 'Λ · semester 8: 3 courses'], 'English labels');
+eq(run(`[cmRowName('Κ'), cmw('semN', {n: 8})]`), ['Core', '8th semester'], 'English labels');
 
 // U1 (D272): the favourites chip counts the favourites the catalogue holds (an old id is not counted);
 // the left list is the home of its stars; no course button keeps a «★ » prefix (the star is beside it).

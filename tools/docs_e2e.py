@@ -24,7 +24,7 @@ import time
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from tools.browser_e2e import require, running_server, list_view
+from tools.browser_e2e import require, running_server, list_view, tool
 
 
 def session(browser, server, errors, foreign):
@@ -222,7 +222,7 @@ def run(browser, server, root, assets_from):
         expect(page.locator('.docs-source').first).to_have_value(re.compile('undefinedcommandxyz' if has_tex else 'documentclass'))
 
         # Greek labels; the Navigator proposes a draft and creates it only on "Do it".
-        page.locator('#lang').select_option('el')
+        tool(page, '#lang').select_option('el')
         expect(page.locator('#docs')).to_have_text('Έγγραφα · Editor')  # USER D230 (4): where the editor is
         before = len(server.documents.list()['documents'])
         page.locator('#navigator').click()

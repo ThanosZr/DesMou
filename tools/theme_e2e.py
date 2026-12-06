@@ -2,7 +2,7 @@
 snapshot, in Chromium, Firefox or WebKit (DESMOU_E2E_ENGINE), headless.
 
 Checks: the default is the system's theme; with the system light the page has DesMou's own light
-colours, with the system dark the navy ones that tools/theme_build.py computes; light chosen in
+colours, with the system dark the graphite ones that tools/theme_build.py computes (D346: the dark in three depths, dim, dark and black, each chosen in Settings and kept); light chosen in
 Settings wins over a dark system and dark over a light one, both kept after a reload; a view in a
 separate window takes the theme and follows a change; the form controls follow (color-scheme); no
 page error, no request outside DesMou; the system's theme again at the end.
@@ -12,11 +12,11 @@ import json
 import tempfile
 from urllib.parse import urlsplit
 
-from tools.browser_e2e import foreign_request, list_view, require, running_server
+from tools.browser_e2e import foreign_request, list_view, require, running_server, tool
 from tools.e2e_wait import wait_js
-from tools.theme_build import dark
+from tools.theme_build import dark, light as light_of
 
-ROOT_BG, INK = 'eaf0f6', '20364a'  # web/app.css :root: the page's background and text
+ROOT_BG, INK = 'eaf0f6', '17344d'  # web/social.css html[data-shell=new]: the page's background and text
 
 
 def rgb(hex6):
@@ -42,7 +42,7 @@ def open_page(browser, server, scheme, out_errors, foreign):
 
 
 def choose(page, theme):
-    page.locator('#settings-open').click()
+    tool(page, '#settings-open').click()
     page.locator('#settings-theme').select_option(theme)
     page.locator('#settings-save').click()
     wait_js(page, "() => settingsValue.workspace.theme === %s" % json.dumps(theme))
@@ -52,8 +52,10 @@ def choose(page, theme):
 def run(browser, server, out):
     from playwright.sync_api import expect
     errors, foreign = [], []
-    light = [rgb(ROOT_BG), rgb(INK), 'light']
+    light = [rgb(light_of(ROOT_BG)), rgb(light_of(INK)), 'light']  # D346: the neutral light theme (tools/theme_build.light)
     night = [rgb(dark(ROOT_BG)), rgb(dark(INK)), 'dark']
+    dim = [rgb(dark(ROOT_BG, 'dim')), rgb(dark(INK, 'dim')), 'dark']
+    black = [rgb(dark(ROOT_BG, 'black')), rgb(dark(INK, 'black')), 'dark']
     # The system light: DesMou's own colours, the setting at its default.
     context, page = open_page(browser, server, 'light', errors, foreign)
     require(page.evaluate('settingsValue.workspace.theme') == 'system', 'the system’s theme by default')
@@ -83,6 +85,16 @@ def run(browser, server, out):
     context, page = open_page(browser, server, 'dark', errors, foreign)
     choose(page, 'system')
     require(colours(page) == night, 'system dark: %r' % colours(page))
+    # D346: the dark in three depths: dim and black chosen win over the system's dark (its rule leaves them out), and are kept after a reload.
+    for name, want in (('dim', dim), ('black', black)):
+        choose(page, name)
+        expect(page.locator('html')).to_have_attribute('data-theme', name)
+        require(colours(page) == want, '%s chosen on a dark system: %r' % (name, colours(page)))
+        page.goto('about:blank')
+        page.goto(server.origin + '/#' + server.secret + ':el')
+        wait_js(page, "() => settingsLoaded === true && document.documentElement.dataset.theme === '%s'" % name)
+        require(colours(page) == want, '%s kept after a reload: %r' % (name, colours(page)))
+    require(light != dim != black != night, 'the depths differ')
     choose(page, 'light')
     require(colours(page) == light, 'light chosen on a dark system: %r' % colours(page))
     page.goto('about:blank')
@@ -94,7 +106,7 @@ def run(browser, server, out):
     context.close()
     require(not errors, 'page errors: %r' % errors)
     require(not foreign, 'requests outside DesMou: %r' % foreign)
-    out.update({'light': light[:2], 'dark': night[:2], 'separate_window': 'follows', 'reload': 'kept'})
+    out.update({'light': light[:2], 'dim': dim[:2], 'dark': night[:2], 'black': black[:2], 'separate_window': 'follows', 'reload': 'kept'})
 
 
 def main():

@@ -27,7 +27,7 @@ from urllib.parse import urlsplit
 import psutil
 
 from desmou.api.launcher import NativeApp, command, find_browser
-from tools.browser_e2e import running_server, list_view
+from tools.browser_e2e import course_tab, running_server, list_view
 from tools.docking_e2e import distribution
 from tools.synthetic_cache import offline_public_sources, seed
 
@@ -227,12 +227,14 @@ def main():
                     before = settle_metrics(proc.pid)
 
                     # Course with year filter, then a pinned PDF view rendered in the main window.
-                    index = main.evaluate('(p)=>data.courses.findIndex(c=>c.id===data.artifacts.find(a=>a.path===p).course_id)', refs[0]['path'])
-                    main.locator('#courses button[data-cm-course]').nth(index).click()
+                    course_id = main.evaluate('(p)=>data.artifacts.find(a=>a.path===p)?.course_id', refs[0]['path'])
+                    # D346: the course page has no year select; a view's year comes from the exam session it was opened on (as Search opens it)
+                    selected_year = str(main.evaluate('id => data.exams.find(e => e.course_id === id)?.year ?? ""', course_id))
+                    main.evaluate("([id, y]) => dockOpen('course', id, {year: y, period: ''})", [course_id, selected_year])
                     course = main.locator('#left .panel').get_attribute('data-panel-view')
-                    year = main.locator('#left select[aria-label="Year"]')
-                    year.select_option(index=1)
-                    selected_year = year.input_value()
+                    view_year = lambda: str(main.evaluate('id => dockTabs().find(t => t.id === id)?.year ?? null', course))
+                    assert view_year() == selected_year, (view_year(), selected_year)
+                    course_tab(main, 'files')  # D346: the files are on the course page's own tab
                     main.locator('#left .org-file').filter(has_text='alpha.pdf').get_by_role('button', name='Preview PDF').click()
                     expect(main.locator('#left .panel')).to_have_attribute('data-pdf-ready', '1:100')
                     doc = main.locator('#left .panel').get_attribute('data-panel-view')
@@ -274,7 +276,7 @@ def main():
                     watch(aux2)
                     aux2.set_default_timeout(20000)
                     expect(aux2.locator(f'.panel[data-panel-view="{course}"]')).to_be_attached()
-                    assert aux2.locator('select[aria-label="Year"]').input_value() == selected_year
+                    assert view_year() == selected_year
                     set_bounds(context, aux2, 1150, 600, 740, 500)
                     assert len(set(xwindows()) - main_ids) == 2
                     o1 = origin(aux1)
@@ -282,7 +284,7 @@ def main():
                     drag(aux2, centre(aux2.locator(f'[data-view="{course}"]')), (o1['x'] + tx + 120, o1['y'] + ty), source_closes=True)
                     wait(lambda: aux2.is_closed(), 10, 'emptied window closes')
                     expect(aux1.locator('.dock-head [data-view]')).to_have_count(2)
-                    assert aux1.locator('select[aria-label="Year"]').input_value() == selected_year
+                    assert view_year() == selected_year
                     assert len(set(xwindows()) - main_ids) == 1
 
                     # 3) Drag the PDF back from its window onto the main left edge zone.
@@ -306,7 +308,7 @@ def main():
                     aux1.close()
                     expect(main.locator(f'#left [data-view="{course}"]')).to_have_count(1)
                     main.locator(f'#left [data-view="{course}"]').click()
-                    assert main.locator('#left select[aria-label="Year"]').input_value() == selected_year
+                    assert view_year() == selected_year
                     wait(lambda: not set(xwindows()) - main_ids, 10, 'aux X11 window removed')
                     returned = main.evaluate('auxMeasure')
 
@@ -342,6 +344,7 @@ def main():
                     paused = PausedRaster()
                     with patch('desmou.api.pdf_process.subprocess.Popen', side_effect=paused):
                         main.locator(f'#left [data-view="{course}"]').click()
+                        course_tab(main, 'files')  # D346: the files are on the course page's own tab
                         main.locator('#left .org-file').filter(has_text='beta.pdf').get_by_role('button', name='Preview PDF').click()
                         assert paused.spawned.wait(15), 'raster child not started'
                         beta = main.locator('#left .panel').get_attribute('data-panel-view')

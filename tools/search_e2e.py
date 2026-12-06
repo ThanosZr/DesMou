@@ -23,7 +23,7 @@ import time
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from tools.browser_e2e import require, running_server, list_view
+from tools.browser_e2e import require, running_server, list_view, tool
 from tools.e2e_wait import wait_js  # D130: no eval in the page (strict CSP)
 
 PNG = b'\x89PNG\r\n\x1a\n' + b'\x00' * 64
@@ -203,16 +203,13 @@ def run(browser, server, root):
         nav.locator('[data-nav-clear]').click()
         expect(nav.locator('.navigator-q')).to_have_count(0)
         page.locator('#courses button[data-cm-course]', has_text='Γραμμική Άλγεβρα').first.click()
-        course = page.locator('.panel', has=page.locator('h2', has_text='Γραμμική Άλγεβρα')).last
-        exams_head = course.locator('h2', has_text='Exams')
-        expect(exams_head.locator('.fold-toggle')).to_have_attribute('aria-expanded', 'true')
-        expect(exams_head).to_have_text('Exams')  # the heading's text and name are unchanged
-        exams_head.locator('.fold-toggle').click()
-        expect(exams_head.locator('.fold-toggle')).to_have_attribute('aria-expanded', 'false')
-        expect(course.locator('.filters')).to_be_hidden()
-        expect(course.locator('h2', has_text='Your solutions')).to_be_visible()  # the next section stays
-        exams_head.locator('.fold-toggle').click()
-        expect(course.locator('.filters')).to_be_visible()
+        # D346: the classic course panel's foldable sections («Exams», «Your solutions») are retired with the classic layout; the new
+        # course page has tabs instead, and the exams tab lists the sessions.
+        course = page.locator('.k-course').last
+        expect(course.locator('[role=tab][data-tab=exams]')).to_have_attribute('aria-selected', 'true')
+        course.locator('[role=tab][data-tab=files]').click()
+        expect(course.locator('[role=tab][data-tab=files]')).to_have_attribute('aria-selected', 'true')
+        course.locator('[role=tab][data-tab=exams]').click()
         # USER D113: right click on a tab opens its menu, with the close options.
         page.locator('#docs').click()
         tab = page.locator('.dock-tab', has_text='Documents').first
@@ -227,24 +224,24 @@ def run(browser, server, root):
         expect(page.locator('.dock-tab', has_text='Documents')).to_have_count(0)
         # USER D111: the toolbar menus close on Escape, on a click elsewhere, and when the other opens.
         menu = page.locator('#view-menu')
-        page.locator('#view-menu summary').click()
+        tool(page, '#view-menu summary').click()
         expect(menu).to_have_attribute('open', '')
         page.keyboard.press('Escape')
         expect(menu).not_to_have_attribute('open', '')
         expect(page.locator('#view-menu summary')).to_be_focused()
-        page.locator('#view-menu summary').click()
+        tool(page, '#view-menu summary').click()
         page.locator('footer').click()
         expect(menu).not_to_have_attribute('open', '')
-        page.locator('#view-menu summary').click()
+        tool(page, '#view-menu summary').click()
         page.locator('#view-menu #layout-name').fill('x')  # typing inside keeps it open
         expect(menu).to_have_attribute('open', '')
-        page.locator('#window-menu summary').click()
+        tool(page, '#window-menu summary').click()
         expect(menu).not_to_have_attribute('open', '')
         expect(page.locator('#window-menu')).to_have_attribute('open', '')
         page.keyboard.press('Escape')
         expect(page.locator('#window-menu')).not_to_have_attribute('open', '')
         # 7. Greek labels, a Greek request and a course-list request (flows need the real Flow Map).
-        page.locator('#lang').select_option('el')
+        tool(page, '#lang').select_option('el')
         page.locator('#navigator').click()
         answer = ask(page, 'βρες τον μετασχηματισμό fourier')
         expect(answer).to_have_attribute('data-intent', 'search')

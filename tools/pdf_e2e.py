@@ -5,7 +5,7 @@ import runpy
 import time
 from urllib.parse import urlsplit
 from tools.docking_e2e import BrowserRSS, assert_clean, confirm_click, distribution, state, wait_state
-from tools.browser_e2e import list_view
+from tools.browser_e2e import course_tab, list_view, tool
 from tools.e2e_wait import page_job
 
 
@@ -148,11 +148,11 @@ def run_pdf(browser, server, refs, expected=None):
             assert ready('right', 2, 125) == [400, 300]
             assert not errors and not foreign
             return {'restart': 'passed'}
-        page.locator('#view-menu summary').click(); confirm_click(page, '#reset-layout'); assert_clean(page)
-        page.locator('#view-menu summary').click()
-        index = page.evaluate('(path)=>data.courses.findIndex(c=>c.id===data.artifacts.find(a=>a.path===path).course_id)', refs[0]['path'])
-        assert index >= 0
-        page.locator('#courses button[data-cm-course]').nth(index).click()
+        tool(page, '#view-menu summary').click(); confirm_click(page, '#reset-layout'); assert_clean(page)
+        tool(page, '#view-menu summary').click()
+        course_id = page.evaluate('(path)=>data.artifacts.find(a=>a.path===path)?.course_id', refs[0]['path'])
+        assert course_id
+        page.locator('#courses button[data-cm-course="%s"]' % course_id).click()  # by id: the list is grouped and folded now
         # R50: discover a real revision-bound artifact, not a guessed URL.
         page.keyboard.press('Control+k')
         page.locator('#discovery-filter').select_option('artifact')
@@ -166,6 +166,7 @@ def run_pdf(browser, server, refs, expected=None):
         discovery_route_ms = round((time.monotonic()-start)*1000,2)
         page.locator('#left [data-dock-action="move"]').click()
         assert ready('right', 1, 100) == [320, 240]
+        course_tab(page, 'files')  # D346: the course page's files are on their own tab
         page.locator('#left .org-file').filter(has_text='beta.pdf').get_by_role('button', name='Preview PDF').click()
         assert ready('left', 1, 100) == [320, 240]
         page.locator('#right [data-pdf="next"]').click(); assert ready('right', 2, 100) == [320, 240]

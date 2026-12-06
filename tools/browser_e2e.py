@@ -20,14 +20,43 @@ def require(condition, label):
         raise AssertionError(label)
 
 
-def list_view(page):
-    """T007 slice 4 (D120): the left panel opens on the course map; checks that pick a course
-    from the left list switch it to the list (a private setting, so it is saved)."""
-    wait_js(page, "() => typeof settingsLoaded !== 'undefined' && settingsLoaded === true")
-    # The toggle itself is clicked in tools.coursemap_e2e; here a restored layout may cover it.
-    page.evaluate("() => cmSetView('list')")
-    wait_js(page, "() => settingsValue.course_list.view === 'list'")
+def unfold_courses(page):
+    """D346: the left list folds every semester but the first (and the favourites stay open); a check that picks a course
+    from any semester opens the folded groups as a user would, by their heads."""
+    for _ in range(80):
+        if not page.evaluate("""() => { const h = document.querySelector('#courses .k-cat[aria-expanded=false]'); if (h) h.click(); return !!h; }"""):
+            return
 
+
+def tool(page, selector):
+    """D346: «Νέα» keeps the header's tools (the split, the views and windows menus, ⚙, the language, exit) in the «⋮» menu;
+    this opens it when it is closed and gives the locator of the tool, as a user reaches it."""
+    pop = page.locator('#k-more-pop')
+    if pop.count() and pop.is_hidden():
+        page.locator('#k-more').click()
+    return page.locator(selector)
+
+
+def course_tab(page, key):
+    """D346: a course page has tabs (exams, files, channel, forum, stats); the files of a course and its exam sessions are on
+    different ones. This opens one on the course page that is shown (the last) and gives its panel."""
+    tab = page.locator('.k-course [role=tab][data-tab=%s] >> visible=true' % key).last
+    if tab.get_attribute('aria-selected') != 'true':
+        tab.click()
+    return page.locator('.k-course .k-tabpanel >> visible=true').last
+
+
+def tools_close(page):
+    """D346: the «⋮» menu stays open until a click elsewhere (or Esc); a check that goes back to the docks closes it, as a user would."""
+    if page.locator('#k-more-pop').count() and page.locator('#k-more-pop').is_visible():
+        page.locator('#k-more').click()
+
+
+def list_view(page):
+    """D346: the left panel is one list (the compact map and the toggle to a list are gone); checks that pick a course from it
+    wait for the settings, then unfold the semesters."""
+    wait_js(page, "() => typeof settingsLoaded !== 'undefined' && settingsLoaded === true")
+    unfold_courses(page)
 
 
 def foreign_request(url, origin):
@@ -78,7 +107,7 @@ def run_session(browser, server, first):
         if first:
             # Explicit refresh with the public source unreachable: the validated snapshot
             # stays and the UI says so (controlled offline transport, no socket opened).
-            page.locator('#sync').click()
+            tool(page, '#sync').click()
             expect(page.locator('#state')).to_have_text('Last validated snapshot (offline fallback)')
         expect(page.locator('#sync')).to_be_enabled()
         evidence = page.evaluate('''() => {
@@ -98,7 +127,8 @@ def run_session(browser, server, first):
         result.click()
         expect(page.locator('#discovery-dialog')).to_be_hidden()
         assert page.evaluate("() => dockTabs().some(t=>t.kind==='course' && t.year && t.period)")
-        page.locator('#left').get_by_role('button', name='Forum · guide').click()
+        page.locator('.k-course [role=tab][data-tab=forum]').last.click()  # D346: the guide button is on the course page's Forum tab
+        page.locator('.k-course .course-guide').last.click()
         expect(page.locator('#guide-forum')).to_be_visible()
         expect(page.locator('#guide-forum + p')).to_contain_text('DesMou reads and posts nothing there')  # D216: the registry's sentence
         page.locator('#planner').click()
@@ -171,7 +201,7 @@ def run_session(browser, server, first):
         else:
             panel.locator('.planner-card select').first.select_option(label='Synthetic browser acceptance note')
             expect(note).to_have_value('Synthetic browser acceptance note')
-        page.locator('#lang').select_option('el')
+        tool(page, '#lang').select_option('el')
         expect(page.locator('html')).to_have_attribute('lang', 'el')
         expect(panel.get_by_role('heading', name='Προσωπικός προγραμματισμός')).to_be_visible()
         expect(note).to_have_value('Synthetic browser acceptance note')

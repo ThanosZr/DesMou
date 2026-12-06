@@ -20,7 +20,7 @@ from pathlib import Path
 import tempfile
 from urllib.parse import urlsplit
 
-from tools.browser_e2e import require, running_server
+from tools.browser_e2e import require, running_server, course_tab
 from tools.e2e_wait import wait_js
 
 FOLDER = '1o_Εξάμηνο/DesMou_Synthetic_PDF/2026/KΑΝ'
@@ -86,6 +86,7 @@ def run(browser, server, root, headed=False):
     def open_pdf(name):
         page.locator('#query').fill('synthetic pdf')
         page.locator('#courses button[data-cm-course]').first.click()
+        course_tab(page, 'files')  # D346: the course page's files are on their own tab
         page.locator('.org-files').last.locator('.org-file', has_text=name).get_by_role('button', name='Προβολή PDF').click()
         return page.locator('.panel', has=page.locator('h2', has_text=name)).last
 

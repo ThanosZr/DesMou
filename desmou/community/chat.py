@@ -33,6 +33,15 @@ only that author renames, describes, moves or deletes it. Genesis and course cha
 nobody, so nobody changes them. One author has at most ``channels_per_author`` live channels and
 ``categories_per_author`` live categories. These rules are part of the fold, so every copy applies
 them to the same events; what they refuse is Inapplicable, skipped, and stays in the log.
+
+Pins and moderators (D347, USER 14:57 «μέχρι το κονεκτορα να χτυπάνε σε δοκιμή στο backend»): two kinds more, both
+additive. ``msg.pin {msg, on}`` pins a message of a live channel (at most ``pins_per_channel``); it applies when its
+author made the channel or is a moderator, so General and the course channels, which belong to nobody, are pinned by
+moderators only. ``role.set {user, role, on}`` makes ``user`` a moderator («mod»): it applies when its author is a ROOT.
+The roots are the keys in ``ROOT_KEYS`` (empty until the owner names them: OPEN, DESMOU_CHAT.md); with none, nobody is a
+moderator and the kinds change nothing. A copy from before D347 drops both kinds as invalid events, never stores or shows
+them; the relay Worker needs the two kinds added (relay/desmou-chat/src/chat.js) and the owner's deploy. Mentions need no
+kind: ``@name#tag`` is typed text, and ``Chat.stats`` counts the unread messages that name the person.
 """
 import hashlib
 import json
@@ -48,13 +57,15 @@ COURSE_CHANNEL = re.compile(r'course:[0-9]{1,12}')
 APP_COURSE = re.compile(r'ntua-ece:course:([0-9]{1,12})')
 THREAD_CHANNEL = re.compile(r'exam:([0-9]{1,12}):([0-9]{4}):(?=[a-z-]{1,24}\Z)([a-z]+(?:-[a-z]+)*)')  # D340: <= 47 characters
 GENERAL = 'cat:general'
+ROOT_KEYS = ()  # D347: public keys (64 hex) that make moderators; the owner's decision (OPEN), none until he names them
+ROLES = ('mod',)
 GENESIS_CHANNELS = (('ch:general', 'general'), ('ch:questions', 'questions'), ('ch:offtopic', 'offtopic'))
 FIXED_CHANNELS = ('ch:general',)  # D185: there is always a general chat
 REACTIONS = ('👍', '❤️', '😂', '🎉', '🤔', '✅', '👀', '🙏')
 COLORS = ('#2888c7', '#1f9d74', '#c2410c', '#9333ea', '#d97706', '#db2777', '#0f766e', '#4f46e5', '#65a30d', '#be123c')
 MAX = {'channel_name': 50, 'category_name': 40, 'topic': 300, 'text': 4000, 'profile_name': 32,
        'categories': 50, 'channels': 200, 'events': 100000, 'event_bytes': 16384,
-       'channels_per_author': 10, 'categories_per_author': 3}  # D211: one pseudonym cannot fill the totals
+       'channels_per_author': 10, 'categories_per_author': 3, 'pins_per_channel': 20, 'saved': 500}  # D211: one pseudonym cannot fill the totals
 KINDS = {
     'category.create': {'name'},
     'category.rename': {'cat', 'name'},
@@ -70,6 +81,8 @@ KINDS = {
     'msg.delete': {'msg'},
     'msg.react': {'msg', 'emoji', 'on'},
     'profile.set': {'name', 'color'},
+    'msg.pin': {'msg', 'on'},  # D347
+    'role.set': {'user', 'role', 'on'},  # D347
 }
 
 
@@ -133,6 +146,19 @@ def thread_channel(course, year, period):
     return None
 
 
+def mentions(text, handle):
+    """D347: whether `text` names `handle` (``@name#tag``) as a whole: not the start of a longer name or tag."""
+    if not handle or type(text) is not str:
+        return False
+    at = text.find(handle)
+    while at != -1:
+        end = at + len(handle)
+        if (at == 0 or not (text[at - 1].isalnum() or text[at - 1] == '_')) and (end == len(text) or not text[end].isdigit()):
+            return True
+        at = text.find(handle, at + 1)
+    return False
+
+
 def channel_id(value):
     return type(value) is str and (object_id(value) or value in dict(GENESIS_CHANNELS) or implicit_channel(value))
 
@@ -166,6 +192,10 @@ def validate_body(kind, body):
             require((body[key] is None and key == 'reply') or object_id(body[key]))
     if kind == 'msg.react':
         require(body['emoji'] in REACTIONS and type(body['on']) is bool)
+    if kind == 'msg.pin':
+        require(type(body['on']) is bool)
+    if kind == 'role.set':
+        require(type(body['user']) is str and HEX64.fullmatch(body['user']) is not None and body['role'] in ROLES and type(body['on']) is bool)
     if kind == 'profile.set':
         require(body['color'] in COLORS)
     if kind in ('channel.create', 'channel.move'):
@@ -254,8 +284,10 @@ class Chat:
     person's key, so their local channels from then stay theirs. v1 events never leave the
     computer, so this changes nothing for other copies."""
 
-    def __init__(self, aliases=None):
+    def __init__(self, aliases=None, roots=None):
         self.aliases = dict(aliases or {})
+        self.roots = frozenset(ROOT_KEYS if roots is None else roots)  # D347: who may make moderators
+        self.mods = {}  # moderator key -> the root that made them
         self.categories = {GENERAL: {'id': GENERAL, 'name': None, 'key': 'general', 'kind': 'general', 'by': None, 'at': 0}}
         self.category_order = []  # user categories, in order (general is always first)
         self.channels = {}
@@ -274,6 +306,10 @@ class Chat:
     # ------------------------------------------------------------------ helpers
     def _who(self, author):
         return self.aliases.get(author, author)
+
+    def is_mod(self, author):
+        """D347: a root, or a key a root made a moderator."""
+        return author in self.roots or author in self.mods
 
     def _owns(self, obj, author):
         """D211 (1)-(2): `author` made `obj` (genesis and course objects belong to nobody)."""
@@ -411,7 +447,7 @@ class Chat:
             if r is None or r['ch'] != b['ch']:
                 raise Inapplicable('the reply is not to a message of this channel')
         m = {'id': eid, 'ch': b['ch'], 'author': author, 'text': b['text'], 'at': e['at'], 'seq': seq, 'edited': None,
-             'reply': b['reply'], 'reactions': {}, 'deleted': False}
+             'reply': b['reply'], 'reactions': {}, 'deleted': False, 'pinned': None, 'n': self.count}
         self.messages.setdefault(b['ch'], []).append(m)
         self.index[eid] = m
 
@@ -429,7 +465,7 @@ class Chat:
 
     def _msg_delete(self, eid, b, author, e, seq):
         m = self._own(b, author)
-        m['deleted'], m['text'] = True, ''
+        m['deleted'], m['text'], m['pinned'] = True, '', None
 
     def _msg_react(self, eid, b, author, e, seq):
         m = self.index.get(b['msg'])
@@ -442,6 +478,30 @@ class Chat:
             who.remove(author)
         if not who:
             del m['reactions'][b['emoji']]
+
+    def _msg_pin(self, eid, b, author, e, seq):
+        """D347: the creator of the channel or a moderator pins or unpins; twice is the same as once."""
+        m = self.index.get(b['msg'])
+        c = self._channel(m['ch']) if m is not None else None
+        if m is None or m['deleted'] or c is None:
+            raise Inapplicable('no such message')
+        if not (self.is_mod(author) or self._owns(c, author)):
+            raise Inapplicable('only the creator of the channel or a moderator pins')
+        if not b['on']:
+            m['pinned'] = None
+        elif m['pinned'] is None:
+            if sum(1 for x in self.messages.get(m['ch'], []) if x['pinned'] is not None) >= MAX['pins_per_channel']:
+                raise Inapplicable('too many pins in this channel')
+            m['pinned'] = {'by': author, 'at': e['at'], 'n': self.count}
+
+    def _role_set(self, eid, b, author, e, seq):
+        """D347: a root makes a moderator or takes the role back; a root is always one."""
+        if author not in self.roots:
+            raise Inapplicable('only a root makes moderators')
+        if b['on']:
+            self.mods.setdefault(b['user'], author)
+        else:
+            self.mods.pop(b['user'], None)
 
     def _profile_set(self, eid, b, author, e, seq):
         self.profiles[author] = {'name': b['name'], 'color': b['color']}
@@ -480,16 +540,18 @@ class Chat:
         c = self._channel(ch)
         return c if c is not None and self._shown(c) else None
 
-    def stats(self, me=None, read=None):
-        """{channel: {count, last_seq, last_at, unread}} of the channels with live messages;
-        `unread` counts other authors' messages after the person's last read one (`read`)."""
+    def stats(self, me=None, read=None, handle=None):
+        """{channel: {count, last_seq, last_at, unread, mentions}} of the channels with live messages;
+        `unread` counts other authors' messages after the person's last read one (`read`), `mentions`
+        those of them that name the person: their `handle` (``@name#tag``, D347) is in the text."""
         out, read = {}, read or {}
         for ch, items in self.messages.items():
             live = [m for m in items if not m['deleted'] and m['author'] not in self.hidden]
             if live and self._visible(ch) is not None:
                 last, seen = live[-1], read.get(ch, 0)
-                out[ch] = {'count': len(live), 'last_seq': last['seq'], 'last_at': last['at'],
-                           'unread': sum(1 for m in live if m['seq'] > seen and m['author'] != me)}
+                fresh = [m for m in live if m['seq'] > seen and m['author'] != me]
+                out[ch] = {'count': len(live), 'last_seq': last['seq'], 'last_at': last['at'], 'unread': len(fresh),
+                           'mentions': sum(1 for m in fresh if mentions(m['text'], handle)) if handle else 0}
         return out
 
     def threads(self, stats):
@@ -512,10 +574,29 @@ class Chat:
                 raise Inapplicable('no such message')
             end = ids.index(before)
         start = max(0, end - limit)
-        return {'messages': [self.public(m) for m in live[start:end]], 'more': start > 0}
+        return {'messages': [self.public(m) for m in live[start:end]], 'more': start > 0, 'pins': self.pins(ch)}
+
+    def pins(self, ch):
+        """D347: the pinned live messages of `ch`, the latest pin first."""
+        pinned = [m for m in self.messages.get(ch, []) if m['pinned'] is not None and not m['deleted'] and m['author'] not in self.hidden]
+        return [self.public(m) for m in sorted(pinned, key=lambda m: -m['pinned']['n'])]
+
+    def saved(self, ids):
+        """D347: the live messages of the person's saved list (private: `ids` come from the prefs), the latest first (in fold order), each with its channel."""
+        out = []
+        for i in ids:
+            m = self.index.get(i)
+            if m is not None and not m['deleted'] and m['author'] not in self.hidden and self._visible(m['ch']) is not None:
+                out.append({**self.public(m), 'ch': m['ch']})
+        return [m for _, m in sorted(((self.index[m['id']]['n'], m) for m in out), key=lambda p: -p[0])]
+
+    def moderators(self):
+        """D347: {roots, mods} as sorted lists of keys; a root is always a moderator."""
+        return {'roots': sorted(self.roots), 'mods': sorted(set(self.mods) | self.roots)}
 
     def public(self, m):
         out = {k: m[k] for k in ('id', 'author', 'text', 'at', 'seq', 'edited')}
+        out['pinned'] = None if m['pinned'] is None else {'by': m['pinned']['by'], 'at': m['pinned']['at']}
         out['reactions'] = [{'emoji': e, 'by': list(who)} for e, who in sorted(m['reactions'].items(), key=lambda kv: REACTIONS.index(kv[0]))]
         out['reply'] = None
         if m['reply'] is not None:

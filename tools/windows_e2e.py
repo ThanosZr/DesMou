@@ -16,7 +16,7 @@ import time
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from tools.browser_e2e import running_server, list_view
+from tools.browser_e2e import course_tab, running_server, list_view, tool, tools_close
 from tools.docking_e2e import wait_state
 from tools.synthetic_cache import offline_public_sources, seed
 
@@ -79,10 +79,13 @@ def main():
                 stale.close()
                 out['popout_fragment'] = 'no tab, no window, unauthenticated, fragment erased'
                 index = page.evaluate('(p)=>data.courses.findIndex(c=>c.id===data.artifacts.find(a=>a.path===p).course_id)', refs[0]['path'])
-                page.locator('#courses button[data-cm-course]').nth(index).click()
+                # D346: the course page has no year select (its exam grid replaced the filters); a view's year comes from the exam it was
+                # opened on, as Search opens it. The view keeps it through the moves between windows and the restart.
+                cid = page.evaluate('i => data.courses[i].id', index)
+                year = str(page.evaluate('id => data.artifacts.find(a => a.course_id === id).year', cid))
+                page.evaluate("([id, y]) => dockOpen('course', id, {year: y, period: ''})", [cid, year])
                 course = page.locator('#left .panel').get_attribute('data-panel-view')
-                page.locator('#left select[aria-label="Year"]').select_option(index=1)
-                year = page.locator('#left select[aria-label="Year"]').input_value()
+                course_tab(page, 'files')
                 page.locator('#left .org-file').filter(has_text='alpha.pdf').get_by_role('button', name='Preview PDF').click()
                 expect(page.locator('#left .panel')).to_have_attribute('data-pdf-ready', '1:100', timeout=40000)
                 doc = page.locator('#left .panel').get_attribute('data-panel-view')
@@ -99,9 +102,10 @@ def main():
                 state = aux.evaluate('[location.pathname,location.search,location.hash,sessionStorage.length,localStorage.length,document.cookie]')
                 assert state == ['/viewhost.html', '', '', 0, 0, ''], state
                 assert server.secret not in aux.content()
-                page.locator('#window-menu summary').click()
+                tool(page, '#window-menu summary').click()
                 expect(page.locator(f'#window-list [data-window-view="{doc}"]')).to_contain_text('Separate window')
-                page.locator('#window-menu summary').click()  # close the registry popover
+                tool(page, '#window-menu summary').click()  # close the registry popover
+                tools_close(page)
                 aux.locator('[data-pdf="next"]').click()
                 expect(aux.locator('.panel')).to_have_attribute('data-pdf-ready', '2:100', timeout=40000)
                 aux.locator('[data-pdf="in"]').click()
@@ -112,7 +116,7 @@ def main():
                 page.locator(f'#left [data-dock-action="menu"][data-action-view="{course}"]').click()
                 page.locator(f'.dock-menu [data-place="tab:{group}"]').click()
                 expect(aux.locator('.dock-head [data-view]')).to_have_count(2)
-                assert aux.locator('select[aria-label="Year"]').input_value() == year
+                assert page.evaluate('id => dockTabs().find(t => t.id === id).year', course) == year
                 # ⇲ returns the PDF to its default position with page/zoom.
                 aux.locator(f'.dock-head [data-view="{doc}"]').click()
                 aux.locator('[data-dock-action="home"]').click()
@@ -120,9 +124,10 @@ def main():
                 wait_state(page, '()=>!dockDirty&&!dockWriting')
                 saved = page.evaluate("api('/api/layout')")['current']
                 assert saved['schema_version'] == 4 and [g['place'] for g in saved['groups']][3:] == ['window'], saved['groups']
-                page.locator('#window-menu summary').click()
+                tool(page, '#window-menu summary').click()
                 expect(page.locator('#window-list .window-group[data-window-group="' + group + '"]')).to_be_visible()
-                page.locator('#window-menu summary').click()
+                tool(page, '#window-menu summary').click()
+                tools_close(page)
                 wait_state(page, '()=>!dockDirty&&!dockWriting')
                 persisted = page.evaluate("api('/api/layout')")['current']
                 assert persisted == page.evaluate('dockSnapshot()')
@@ -139,7 +144,7 @@ def main():
                     frame.locator('[data-dock-action="reopen"]').click()
                 aux = popup.value
                 expect(aux.locator(f'.panel[data-panel-view="{course}"]')).to_be_attached()
-                assert aux.locator('select[aria-label="Year"]').input_value() == year
+                assert page.evaluate('id => dockTabs().find(t => t.id === id).year', course) == year
                 expect(frame).to_have_count(0)
                 aux.close()  # closing the window returns its views to their default position
                 expect(page.locator(f'#left [data-view="{course}"]')).to_have_count(1)
@@ -176,7 +181,7 @@ def main():
                 page.locator('.dock-menu [data-place="bottom"]').click()
                 expect(page.locator(f'#bottom .panel[data-panel-view="{course}"]')).to_be_attached()
                 expect(page.locator('#floats .dock-float')).to_have_count(0)
-                page.locator('#view-menu summary').click()
+                tool(page, '#view-menu summary').click()
                 page.locator('#reset-positions').click()
                 expect(page.locator(f'#left [data-view="{course}"]')).to_have_count(1)
                 expect(page.locator('#bottom')).to_be_hidden()

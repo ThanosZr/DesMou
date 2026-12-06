@@ -25,11 +25,12 @@ from desmou.community import chat as model
 from desmou.library import WorkspacePaths, connect, default_root, directory, new_file, transaction
 from desmou.portable import pairs, reject
 
-POSTS = ('/api/chat/state', '/api/chat/messages', '/api/chat/op', '/api/chat/prefs', '/api/chat/threads')
+POSTS = ('/api/chat/state', '/api/chat/messages', '/api/chat/op', '/api/chat/prefs', '/api/chat/threads', '/api/chat/saved')
 LIMIT = 32768
 COURSE = re.compile(r'ntua-ece:course:[0-9]{1,12}')
 SEMESTER = re.compile(r'sem:[0-9]{1,2}')
-PREF_LIMITS = {'follow': 500, 'unfollow': 500, 'read': 2000, 'collapsed': 120, 'blocked': 500}
+PREF_LIMITS = {'follow': 500, 'unfollow': 500, 'read': 2000, 'collapsed': 120, 'blocked': 500, 'saved': model.MAX['saved']}
+ROOTS_ENV = 'DESMOU_CHAT_ROOTS'  # D347, tests and development: public keys (64 hex, comma separated) the copy folds as roots; the built-in ROOT_KEYS otherwise
 PREF_KEYS = set(PREF_LIMITS) | {'lan', 'relay'}
 PRIVATE_KEYS = {'v', 'author', 'key', 'legacy'}
 
@@ -43,6 +44,10 @@ def _valid_prefs(prefs):
         v = prefs['blocked']
         model.require(type(v) is list and len(v) <= PREF_LIMITS['blocked'] and len(set(v)) == len(v)
                       and all(type(a) is str and (model.HEX64.fullmatch(a) or model.HEX32.fullmatch(a)) for a in v),
+                      'invalid chat preferences')
+    if 'saved' in prefs:  # D347: the person's saved messages (Instagram's «Saved»), private, newest last
+        v = prefs['saved']
+        model.require(type(v) is list and len(v) <= PREF_LIMITS['saved'] and len(set(v)) == len(v) and all(model.object_id(i) for i in v),
                       'invalid chat preferences')
     for key in ('follow', 'unfollow'):
         if key in prefs:
@@ -71,7 +76,8 @@ def _new_key():
 
 
 class ChatAPI:
-    def __init__(self, root=None):
+    def __init__(self, root=None, roots=None):
+        self.roots = roots  # D347: None = the built-in ROOT_KEYS (and ROOTS_ENV in a test)
         self.paths = WorkspacePaths(default_root() if root is None else Path(root))
         self.lock = threading.RLock()
         self._chat = None
@@ -113,7 +119,7 @@ class ChatAPI:
         if self._chat is None:
             prefs = self.prefs()
             aliases = {prefs['legacy']: prefs['author']} if prefs.get('legacy') else {}
-            db, chat, skipped, events = self._open(), model.Chat(aliases), 0, []
+            db, chat, skipped, events = self._open(), model.Chat(aliases, self._roots()), 0, []
             try:
                 rows = db.execute('SELECT seq, id, raw FROM events ORDER BY seq').fetchall()
             finally:
@@ -135,6 +141,12 @@ class ChatAPI:
             self._authors = {eid: event['author'] for _, _, eid, event in events if event['v'] == model.SIGNED}
         return self._chat
 
+    def _roots(self):
+        if self.roots is not None:
+            return self.roots
+        keys = [k.strip() for k in os.environ.get(ROOTS_ENV, '').split(',') if k.strip()]
+        return [k for k in keys if model.HEX64.fullmatch(k)] if keys else None
+
     def prefs(self):
         """The private preferences; on first use a new signed pseudonym, nothing to set up (D185).
         A v1 file (random author id, before D202) gets a signing key; its id becomes `legacy`,
@@ -151,13 +163,14 @@ class ChatAPI:
                         _valid_prefs({k: value[k] for k in old})
                         key, author = _new_key()
                         value = {**value, 'v': 2, 'author': author, 'key': key, 'legacy': value['author'], 'blocked': [], 'lan': False,
-                                 'relay': False}
+                                 'relay': False, 'saved': []}
                         self._write_prefs(value)
-                    elif (type(value) is dict and set(value) | {'relay'} == PRIVATE_KEYS | PREF_KEYS and value['v'] == 2
+                    elif (type(value) is dict and set(value) | {'relay', 'saved'} == PRIVATE_KEYS | PREF_KEYS and value['v'] == 2
                             and type(value['key']) is str and model.HEX64.fullmatch(value['key'])
                             and type(value['author']) is str and model.HEX64.fullmatch(value['author'])
                             and (value['legacy'] is None or type(value['legacy']) is str and model.HEX32.fullmatch(value['legacy']))):
                         value.setdefault('relay', False)  # a v2 file written before D204
+                        value.setdefault('saved', [])  # and before D347
                         _valid_prefs({k: value[k] for k in PREF_KEYS})
                     else:
                         value = None
@@ -166,7 +179,7 @@ class ChatAPI:
             if value is None:
                 key, author = _new_key()
                 value = {'v': 2, 'author': author, 'key': key, 'legacy': None, 'follow': [], 'unfollow': [], 'read': {},
-                         'collapsed': [], 'blocked': [], 'lan': False, 'relay': False}
+                         'collapsed': [], 'blocked': [], 'lan': False, 'relay': False, 'saved': []}
                 self._write_prefs(value)
             self._prefs = value
             if self._chat is not None:
@@ -376,6 +389,12 @@ class ChatAPI:
         with self.lock:
             return self.chat().page(request['ch'], request['before'], request['limit'])
 
+    def saved(self):
+        """D347: the person's saved messages, the latest first (the list is private: `prefs.saved`)."""
+        with self.lock:
+            chat, prefs = self.chat(), self.prefs()
+            return {'messages': chat.saved(prefs['saved'])}
+
     def threads(self):
         """D340 (D6): the threads with live messages, for a course's page. Looking makes nothing: a copy
         that never used the chat has no log and no pseudonym file, and gets none here."""
@@ -391,14 +410,17 @@ class ChatAPI:
             author = prefs['author']
             mine = chat.profiles.get(author)
             shown = self._profile(author)
-            stats = chat.stats(author, prefs['read'])
-            return {'me': {'author': author, 'name': shown['name'], 'color': shown['color'], 'tag': model.default_profile(author)['tag'],
+            tag = model.default_profile(author)['tag']
+            stats = chat.stats(author, prefs['read'], '@%s#%s' % (shown['name'], tag))  # D347: mentions
+            return {'me': {'author': author, 'name': shown['name'], 'color': shown['color'], 'tag': tag, 'mod': chat.is_mod(author),
                            'logged': mine is not None, 'fingerprint': ' '.join(author[i:i + 4] for i in range(0, 16, 4))},
                     **chat.structure(author),
                     'owned': chat.owned(author),
                     'stats': stats,
                     'threads': chat.threads(stats),  # D340: the exam sessions' threads with messages
                     'profiles': {a: {**p, 'tag': model.default_profile(a)['tag']} for a, p in chat.profiles.items()},
+                    'moderators': chat.moderators(),  # D347
+                    'saved': prefs['saved'],
                     'prefs': {k: prefs[k] for k in PREF_KEYS},
                     'seq': chat.seq, 'events': chat.count, 'skipped': self.skipped,
                     'reactions': list(model.REACTIONS), 'colors': list(model.COLORS),
@@ -441,6 +463,10 @@ def handle(handler, method):
             if data:
                 return handler.deny(400) or True
             result = s.chat.threads()
+        elif path == '/api/chat/saved':
+            if data:
+                return handler.deny(400) or True
+            result = s.chat.saved()
         elif path == '/api/chat/messages':
             result = s.chat.messages(data)
         elif path == '/api/chat/op':

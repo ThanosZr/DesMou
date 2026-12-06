@@ -158,12 +158,12 @@ context.docsList.documents.pop();
 run(`function fakeChip(ch) { const e = { dataset: { thread: ch }, isConnected: true, text: '', cls: {}, attrs: {}, classList: { toggle(k, v) { e.cls[k] = !!v; } }, setAttribute(k, v) { e.attrs[k] = v; } };
   Object.defineProperty(e, 'textContent', { get() { return e.text; }, set(v) { e.text = v; } }); return e; }
 var chipA = fakeChip('exam:1:2025:feb'), chipB = fakeChip('exam:1:2024:jun'); shellThreadChips.add(chipA); shellThreadChips.add(chipB); shellThreadsDraw();`);
-eq(run('[chipA.text, chipA.cls, chipA.attrs["aria-label"], chipA.title]'), ['💬 Νήμα · 3 ●', { 'k-has': true, 'k-unread': true }, 'Νήμα αυτής της εξεταστικής: 3 μηνύματα, 1 αδιάβαστα', 'Νήμα αυτής της εξεταστικής: 3 μηνύματα, 1 αδιάβαστα'], 'a thread with messages and one unread');
-eq(run('[chipB.text, chipB.cls, chipB.attrs["aria-label"]]'), ['💬 Νήμα', { 'k-has': false, 'k-unread': false }, 'Ξεκίνα το νήμα αυτής της εξεταστικής'], 'a thread with none: the chip offers to start it');
+eq(run('[chipA.text, chipA.cls, chipA.attrs["aria-label"], chipA.title]'), ['Νήμα · 3 ●', { 'k-has': true, 'k-unread': true }, 'Νήμα αυτής της εξεταστικής: 3 μηνύματα, 1 αδιάβαστα', 'Νήμα αυτής της εξεταστικής: 3 μηνύματα, 1 αδιάβαστα'], 'a thread with messages and one unread');
+eq(run('[chipB.text, chipB.cls, chipB.attrs["aria-label"]]'), ['Νήμα', { 'k-has': false, 'k-unread': false }, 'Ξεκίνα το νήμα αυτής της εξεταστικής'], 'a thread with none: the chip offers to start it');
 run('chat.state.threads = [{ id: "exam:1:2024:jun", course: "course:1", year: 2024, period: "jun", count: 1, unread: 0 }]; chipA.isConnected = false; shellThreadsDraw();');
-eq(run('[chipB.text, shellThreadChips.has(chipA), shellThreadChips.has(chipB)]'), ['💬 Νήμα · 1', false, true], 'drawn again from the new list; a chip that left the page is forgotten');
+eq(run('[chipB.text, shellThreadChips.has(chipA), shellThreadChips.has(chipB)]'), ['Νήμα · 1', false, true], 'drawn again from the new list; a chip that left the page is forgotten');
 run('lang = "en"');
-eq(run('(shellThreadsDraw(), [chipB.text, chipB.attrs["aria-label"]])'), ['💬 Thread · 1', 'Thread of this exam session: 1 messages, 0 unread'], 'in English too');
+eq(run('(shellThreadsDraw(), [chipB.text, chipB.attrs["aria-label"]])'), ['Thread · 1', 'Thread of this exam session: 1 messages, 0 unread'], 'in English too');
 run('lang = "el"');
 
 console.log(JSON.stringify({ shell_js: 'passed', checks }));

@@ -6,7 +6,7 @@ import subprocess
 import threading
 import time
 from urllib.parse import urlsplit
-from tools.browser_e2e import foreign_request, list_view
+from tools.browser_e2e import foreign_request, list_view, tool
 
 
 def distribution(values):
@@ -83,7 +83,7 @@ def confirm_click(page, selector):
     page.locator(selector).click()
 
 
-def lifecycle(page, course_index):
+def lifecycle(page, course_id):
     from tools.e2e_engine import chromium
     # USER D257: the heap and DOM counters come from Chromium's DevTools protocol; other engines
     # run the same 100 cycles and report those counters as not measured.
@@ -94,7 +94,7 @@ def lifecycle(page, course_index):
         heap_before = (send('Runtime.getHeapUsage') or {}).get('usedSize')
         dom_before = send('Memory.getDOMCounters')
         with BrowserRSS() as rss:
-            samples = page.evaluate('''async (index) => {
+            samples = page.evaluate('''async (id) => {
                 const results=[], longTasks=[];
                 const observer=new PerformanceObserver(list=>longTasks.push(...list.getEntries().map(e=>e.duration)));
                 const timed=PerformanceObserver.supportedEntryTypes.includes('longtask'); // Chromium only (USER D257)
@@ -102,13 +102,13 @@ def lifecycle(page, course_index):
                 const paint=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
                 for(let i=0;i<100;i++){
                     const t=performance.now();
-                    document.querySelectorAll('#courses button[data-cm-course]')[index].click();
+                    document.querySelector('#courses button[data-cm-course="'+CSS.escape(id)+'"]').click();
                     await paint();results.push(performance.now()-t);
                     document.querySelector('#left [data-dock-action="close"]').click();
                     await paint();
                 }
                 observer.disconnect();return {results,longTasks:timed?longTasks:null};
-            }''', course_index)
+            }''', course_id)
         assert_clean(page)
         send('HeapProfiler.collectGarbage')
         heap_after = (send('Runtime.getHeapUsage') or {}).get('usedSize')
@@ -136,7 +136,7 @@ def run_docking(browser, server, expected=None):
         page.goto(server.origin + '/#' + server.secret + ':en')
         expect(page.locator('#state')).to_have_text('Local cache loaded')
         list_view(page)
-        page.locator('#view-menu summary').click()
+        tool(page, '#view-menu summary').click()
         if expected is not None:
             assert state(page) == expected, 'persisted layout differs after restart'
             assert abs(page.locator('aside').bounding_box()['width'] - expected['sidebar_width']) < 2, 'sidebar width after restart'
@@ -150,18 +150,18 @@ def run_docking(browser, server, expected=None):
         wait_state(page, "() => settingsValue.workspace.grouping === 'manual'")
         confirm_click(page, '#reset-layout')
         assert_clean(page)
-        page.locator('#view-menu summary').click()
+        tool(page, '#view-menu summary').click()
         expect(page.locator('#left [data-view]')).to_have_count(1)
-        index = page.evaluate('data.courses.findIndex(c=>data.exams.some(e=>e.course_id===c.id))')
-        assert index >= 0
-        bench = lifecycle(page, index)
+        course_id = page.evaluate('data.courses.find(c=>data.exams.some(e=>e.course_id===c.id))?.id')
+        assert course_id
+        bench = lifecycle(page, course_id)
         expect(page.locator('#left [data-view]')).to_have_count(1)
-        page.locator('#courses button[data-cm-course]').nth(index).click()
-        year = page.locator('#left select').first
-        year.select_option(index=1)
-        selected_year = year.input_value()
+        # D346: the course page has no year select (its exam grid replaced the filters); a view's year comes from the exam it was opened on,
+        # as Search opens it, so the first view is opened on one and the layout keeps it.
+        selected_year = str(page.evaluate('id => data.exams.find(e => e.course_id === id).year', course_id))
+        page.evaluate("([id, y]) => dockOpen('course', id, {year: y, period: ''})", [course_id, selected_year])
         first = state(page)['groups'][0]['active']
-        page.locator('#courses button[data-cm-course]').nth(index).click()
+        page.locator('#courses button[data-cm-course="%s"]' % course_id).click()
         second = state(page)['groups'][0]['active']
         assert first != second
         page.locator('#left [data-dock-action="move"]').click()
@@ -194,7 +194,7 @@ def run_docking(browser, server, expected=None):
         before = state(page)['split']
         page.keyboard.press('ArrowRight')
         assert state(page)['split'] == before + 2 and page.locator('#split').input_value() == str(before + 2)
-        layout_x = page.locator('.layout').bounding_box()['x']
+        layout_x = page.locator('aside').bounding_box()['x']  # D346: the sidebar's own left edge (the rail is before it)
         drag('#sidebar-resize', layout_x + 400)
         assert_clean(page)
         assert state(page)['sidebar_width'] == 400, state(page)['sidebar_width']
@@ -208,9 +208,9 @@ def run_docking(browser, server, expected=None):
         assert state(page)['sidebar_width'] == 520
         drag('#sidebar-resize', layout_x + 400)
         assert_clean(page)
-        page.locator('#split').focus()
+        tool(page, '#split').focus()
         page.locator('#split').press('End')
-        page.locator('#view-menu summary').click()
+        tool(page, '#view-menu summary').click()
         page.locator('#toggle-sidebar').click()
         expect(page.locator('aside')).to_be_hidden()
         page.keyboard.press('Control+k')
@@ -231,8 +231,8 @@ def run_docking(browser, server, expected=None):
         expect(page.locator('#layout-presets option').filter(has_text='Synthetic study layout')).to_have_count(1)
         saved = state(page)
         views = {v['id']:v for v in saved['views']}
-        assert views[first]['year'] == selected_year and views[second]['year'] == ''
-        assert saved['split'] == 75 and saved['sidebar_width'] == 400
+        assert views[first]['year'] == selected_year and views[second]['year'] == '', (first, second, selected_year, {k: v.get('year') for k, v in views.items()})
+        assert saved['split'] == 75 and saved['sidebar_width'] == 400, (saved['split'], saved['sidebar_width'])
         wait_state(page, '() => !dockTabs().some(t=>t.planner?.pending)')
         confirm_click(page, '#reset-layout')
         assert_clean(page)

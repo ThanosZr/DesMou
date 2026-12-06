@@ -19,7 +19,7 @@ import json
 import tempfile
 from urllib.parse import urlsplit
 
-from tools.browser_e2e import foreign_request, list_view, require, running_server
+from tools.browser_e2e import foreign_request, list_view, require, running_server, course_tab
 from tools.e2e_wait import wait_js  # D130: no eval in the page (strict CSP)
 
 INVITE = 'https://discord.com/invite/semmu-947623366276284497'
@@ -44,7 +44,7 @@ def run(browser, root, out):
             wait_js(page, '() => settingsLoaded === true')
             page.locator('#chat').click()
             chat = page.locator('.chat-root')
-            expect(chat.locator('.chat-ch-name')).to_have_text(['general', 'questions', 'off-topic'])
+            expect(chat.locator('.chat-ch-name')).to_have_text(['Saved', 'general', 'questions', 'off-topic'])  # D347: «Saved» (the person's own saved messages) heads the list
             expect(chat.locator('.chat-ch[aria-current=page] .chat-ch-name')).to_have_text('general')
             expect(chat.locator('.chat-title-name')).to_have_text('general')
             expect(chat.locator('.chat-welcome h3')).to_have_text('Welcome to #general!')
@@ -198,7 +198,8 @@ def run(browser, root, out):
             expect(chat.locator('.chat-ch-name', has_text='γραμμική-άλγεβρα')).to_have_count(1)
             expect(chat.locator('.chat-cat-name', has_text='Semester')).to_have_count(1)
             page.locator('#courses button[data-cm-course]', has_text='Σήματα και Συστήματα').first.click()
-            page.locator('.panel .course-chat').first.click()
+            course_tab(page, 'channel')  # D346: the course page's chat button is on its Channel tab
+            page.locator('.k-course .course-chat >> visible=true').first.click()
             expect(chat.locator('.chat-title-name')).to_have_text('σήματα-και-συστήματα')
             expect(chat.locator('.chat-welcome')).to_contain_text('Σήματα και Συστήματα')
             box.fill('Question on the Fourier transform of $e^{-t}u(t)$')

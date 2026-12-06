@@ -1,7 +1,7 @@
 /* D3 (USER D274, D285 (2), D290, D299–D305, D308): the new DesMou shell of the approved D1 mockup, over the
    same views and the same page: nothing moves in the DOM, every button, list and view is the one DesMou has.
-   Shown with html[data-shell=new] (Settings → «Διάταξη» → «Νέα»); DesMou's own layout stays the default
-   until the owner approves «Νέα» and its checks pass. The colours are written here as literals and turned
+   Shown with html[data-shell=new] (the default since D345, USER D344; Settings → «Διάταξη»); DesMou's own layout
+   («Κλασική») stays a choice. The colours are written here as literals and turned
    into variables of web/theme.css by tools/theme_build.py, so the dark theme follows. */
 
 /* The mark: the classic one in «Κλασική», the new one (the M ribbon on the sky-blue tile, the name, who it is for) in «Νέα». */
@@ -66,7 +66,6 @@ html[data-shell=new] aside{background:var(--k-eaf4fc);border-right-color:var(--k
 .k-me,.k-tools{display:none}
 html[data-shell=new] .cm-title{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 2px 4px}
 html[data-shell=new] .cm-title h2{font-size:1rem;font-weight:700;color:var(--k-17344d);margin:0}
-html[data-shell=new] #cm-head .cm-toggle{display:none}
 html[data-shell=new] #cm-large{width:30px;height:30px;min-height:0;padding:0;justify-content:center;font-size:0;border:0;border-radius:7px;background:transparent;box-shadow:none}
 html[data-shell=new] #cm-large::before{content:"▦";font-size:16px;color:var(--k-4c677c)}
 html[data-shell=new] #cm-large:hover{background:var(--k-e0edf8)}
@@ -195,8 +194,6 @@ table.k-stats-table{border-collapse:collapse;font-size:.8rem;margin:12px 0;width
 .k-lg-mean{color:var(--k-1f75b0)}
 .k-lg-pass{color:var(--k-2e8b6a)}
 .k-stats-tools{margin-top:10px}
-details.k-stats-classic{margin-top:14px}
-details.k-stats-classic>summary{cursor:pointer;font-weight:650}
 
 /* ---------------------------------------------------------------- «Νέα» closer to Discord, as the mockup (USER 19:50):
    the rail's tiles like servers (a white face on its edge, the symbol itself, the active one in the logo's pink with
@@ -258,8 +255,8 @@ html[data-shell=new] .k-more-pop .toolbar>button,html[data-shell=new] .k-more-po
 .kw{display:none}
 html[data-shell=new] header .kword .kgrad{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 html[data-shell=new] header .kw-light{display:block;height:36px;width:auto;overflow:visible}
-html[data-shell=new][data-theme=dark] header .kw-light{display:none}
-html[data-shell=new][data-theme=dark] header .kw-dark{display:block;height:36px;width:auto;overflow:visible}
+html[data-shell=new]:is([data-theme=dim],[data-theme=dark],[data-theme=black]) header .kw-light{display:none}
+html[data-shell=new]:is([data-theme=dim],[data-theme=dark],[data-theme=black]) header .kw-dark{display:block;height:36px;width:auto;overflow:visible}
 @media (prefers-color-scheme:dark){html[data-shell=new][data-theme=system] header .kw-light{display:none}html[data-shell=new][data-theme=system] header .kw-dark{display:block;height:36px;width:auto;overflow:visible}}
 html[data-shell=new] header .kword{gap:0}
 .kw .pulse{opacity:0;stroke-dasharray:16 110;stroke-dashoffset:126}

@@ -1,7 +1,7 @@
 'use strict';
-// D3b–D3e (USER D318, D319): the approved D1 mockup's screens in «Νέα» (Settings → «Διάταξη»), light and dark,
-// with DesMou and an explanation on every symbol, over the same views and data. «Κλασική» is unchanged and stays
-// the default until the owner approves «Νέα» (D285 (2)). Every function there is stays reachable (D299): what the
+// D3b–D3e (USER D318, D319): the approved D1 mockup's screens, light and dark,
+// with DesMou and an explanation on every symbol, over the same views and data. Since D346 (USER, 06/12/2026) this is the
+// only layout: the classic one and its setting are gone. Every function there is stays reachable (D299): what the
 // drawing has no place for goes into a tab of the course page or the «⋯ Φίλτρα» of the sidebar.
 // G3 (track G, USER D320–D322): the course page's «Στατιστικά» from DesMou's infrastructure, «Δεν βρέθηκε υποδομή»
 // without one. web/shell.css draws all of it; its colours are literals turned into theme variables by tools/theme_build.py.
@@ -12,12 +12,12 @@ const shellWords = {
     withExams: 'With exams', withExamsTitle: 'Only courses with exams or files', favs: '★ Favourites', courses: 'Courses',
     groupOpen: 'Fold {g}', groupClosed: 'Unfold {g}',
     you: 'You', online: 'Local server connected', offline: 'Not connected', infraNone: 'Infrastructure: not found', infraFound: 'Infrastructure: {n}',
-    themeNow: 'Theme: {t}', th_system: 'the system’s', th_light: 'light', th_dark: 'dark',
+    themeNow: 'Theme: {t}', th_system: 'the system’s', th_light: 'light', th_dim: 'dim', th_dark: 'dark', th_black: 'black',
     searchField: 'Search or command', mapOfCourse: 'Map', folder: 'Folder', newSolution: 'New solution', publish: 'Publish a solution',
     tabExams: 'Exams and solutions', tabFiles: 'Files', tabForum: 'Forum', tabStats: 'Statistics', tabsLabel: 'Parts of the course page',
     examsWithPapers: '{n} exam sessions with papers', examsWithPaper: '1 exam session with papers', noPapers: 'no exam papers yet',
     semN: '{n}th semester', year: 'Year', pdf: 'PDF', yours: 'your solution', yoursTitle: 'Your document: {t}',
-    gridNote: 'Each cell is an exam session: its papers (📄) and your solutions (✎). Drop a file on a cell to file it there. Everyone’s solutions, with their three states (proposal, in review k/n, approved with the stamp), come with the solutions’ index (S5).',
+    gridNote: 'Each cell is an exam session: its papers and your solutions. Drop a file on a cell to file it there. Everyone’s solutions, with their three states (proposal, in review k/n, approved with the stamp), come with the solutions’ index (S5).',
     dates: 'Exam dates', none: 'Nothing yet.',
     channelP: 'The course’s channel in DesMou’s chat: questions, threads per exam and the solutions’ discussion.',
     forumP: 'The ΣΗΜΜΥ Forum’s thread of the course opens in DesMou’s Forum window; DesMou never reads or posts there.',
@@ -35,6 +35,7 @@ const shellWords = {
     cardHintAny: '→ or a click: what this connects to. Esc closes.', cardDate: '📅 {d}', cardNewHere: '✍️ New solution here', cardOwnDoc: 'Yours · on this computer',
     cardOpenEditor: '✎ Open in the editor', cardCourse: '📚 The course', cardUnread: '● unread: {n}', cardMsgs: '✉ messages loaded: {n}', cardOpenChannel: '💬 Open the channel',
     cardPerson: 'Pseudonym in the chat', cardYou: 'You', cardLatest: '↪ Latest message here', cardCourseChannel: 'The course’s channel', cardUnknownYear: 'year unknown',
+    statSessions: 'exam sessions', statPapers: 'papers', statFolders: 'folders', favOn: 'In favourites', favOff: 'Favourite',
     threadWord: 'Thread', threadAria: 'Thread of this exam session: {n} messages, {u} unread', threadAriaNone: 'Start the thread of this exam session',
     cardThread: '💬 Thread · {n} messages', cardThreadStart: '💬 Start the thread', cardOpenThread: '💬 Open the thread', cardThreadOf: 'Thread of an exam session',
     cardThreadNone: 'No messages yet', cardThreadMsgs: '✉ messages: {n}', cardThreadLast: '🕒 last {d}', cardThreadBy: '↪ {w}: {t}',
@@ -44,12 +45,12 @@ const shellWords = {
     withExams: 'Με θέματα', withExamsTitle: 'Μόνο μαθήματα με θέματα ή αρχεία', favs: '★ Αγαπημένα', courses: 'Μαθήματα',
     groupOpen: 'Σύμπτυξη: {g}', groupClosed: 'Ανάπτυξη: {g}',
     you: 'Εσύ', online: 'Τοπικός server συνδεδεμένος', offline: 'Χωρίς σύνδεση', infraNone: 'Υποδομή: δεν βρέθηκε', infraFound: 'Υποδομή: {n}',
-    themeNow: 'Θέμα: {t}', th_system: 'του συστήματος', th_light: 'φωτεινό', th_dark: 'σκοτεινό',
+    themeNow: 'Θέμα: {t}', th_system: 'του συστήματος', th_light: 'φωτεινό', th_dim: 'ενδιάμεσο', th_dark: 'σκοτεινό', th_black: 'μαύρο',
     searchField: 'Αναζήτηση ή εντολή', mapOfCourse: 'Χάρτης', folder: 'Φάκελος', newSolution: 'Νέα λύση', publish: 'Δημοσίευση λύσης',
     tabExams: 'Θέματα και λύσεις', tabFiles: 'Αρχεία', tabForum: 'Forum', tabStats: 'Στατιστικά', tabsLabel: 'Μέρη της σελίδας του μαθήματος',
     examsWithPapers: '{n} εξεταστικές με θέματα', examsWithPaper: '1 εξεταστική με θέματα', noPapers: 'χωρίς θέματα ακόμη',
     semN: '{n}ο εξάμηνο', year: 'Έτος', pdf: 'PDF', yours: 'η λύση σου', yoursTitle: 'Δικό σου έγγραφο: {t}',
-    gridNote: 'Κάθε κελί είναι μια εξεταστική: τα θέματά της (📄) και οι λύσεις σου (✎). Ρίξε ένα αρχείο σε ένα κελί για να μπει εκεί. Οι λύσεις όλων, με τις τρεις καταστάσεις τους (πρόταση, υπό έλεγχο k/n, εγκεκριμένη με τη σφραγίδα), έρχονται με τον δείκτη των λύσεων (S5).',
+    gridNote: 'Κάθε κελί είναι μια εξεταστική: τα θέματά της και οι λύσεις σου. Ρίξε ένα αρχείο σε ένα κελί για να μπει εκεί. Οι λύσεις όλων, με τις τρεις καταστάσεις τους (πρόταση, υπό έλεγχο k/n, εγκεκριμένη με τη σφραγίδα), έρχονται με τον δείκτη των λύσεων (S5).',
     dates: 'Ημερομηνίες εξετάσεων', none: 'Τίποτα ακόμη.',
     channelP: 'Το κανάλι του μαθήματος στο chat του DesMou: απορίες, νήματα ανά εξεταστική και η συζήτηση των λύσεων.',
     forumP: 'Το νήμα του μαθήματος στο Forum της ΣΗΜΜΥ ανοίγει στο παράθυρο Forum του DesMou· το DesMou δεν διαβάζει ούτε δημοσιεύει εκεί.',
@@ -67,6 +68,7 @@ const shellWords = {
     cardHintAny: '→ ή ένα κλικ: με τι συνδέεται. Esc για κλείσιμο.', cardDate: '📅 {d}', cardNewHere: '✍️ Νέα λύση εδώ', cardOwnDoc: 'Δικό σου · σε αυτόν τον υπολογιστή',
     cardOpenEditor: '✎ Άνοιγμα στον editor', cardCourse: '📚 Το μάθημα', cardUnread: '● μη αναγνωσμένα: {n}', cardMsgs: '✉ φορτωμένα μηνύματα: {n}', cardOpenChannel: '💬 Άνοιγμα του καναλιού',
     cardPerson: 'Ψευδώνυμο στο chat', cardYou: 'Εσύ', cardLatest: '↪ Τελευταίο μήνυμα εδώ', cardCourseChannel: 'Το κανάλι του μαθήματος', cardUnknownYear: 'άγνωστο έτος',
+    statSessions: 'εξεταστικές', statPapers: 'θέματα', statFolders: 'φάκελοι', favOn: 'Στα αγαπημένα', favOff: 'Αγαπημένο',
     threadWord: 'Νήμα', threadAria: 'Νήμα αυτής της εξεταστικής: {n} μηνύματα, {u} αδιάβαστα', threadAriaNone: 'Ξεκίνα το νήμα αυτής της εξεταστικής',
     cardThread: '💬 Νήμα · {n} μηνύματα', cardThreadStart: '💬 Ξεκίνα το νήμα', cardOpenThread: '💬 Άνοιγμα του νήματος', cardThreadOf: 'Νήμα εξεταστικής',
     cardThreadNone: 'Δεν υπάρχουν μηνύματα ακόμα', cardThreadMsgs: '✉ μηνύματα: {n}', cardThreadLast: '🕒 τελευταίο {d}', cardThreadBy: '↪ {w}: {t}',
@@ -77,7 +79,6 @@ const shw = (k, vars) => {
   if (typeof s === 'string') for (const [a, b] of Object.entries(vars || {})) s = s.replaceAll('{' + a + '}', String(b));
   return s;
 };
-function shellNew(doc) { return (doc || document)?.documentElement?.dataset?.shell === 'new'; }
 const shellNum = (v, d = 2) => Number(v).toLocaleString(typeof lang === 'string' && lang === 'el' ? 'el-GR' : 'en-GB', { maximumFractionDigits: d });
 
 // ---------------------------------------------------------------- D3b: an explanation on every symbol
@@ -109,8 +110,8 @@ const SHELL_TIPS = {
   'k-nav': [['Navigator', 'Ο βοηθός του DesMou: βρίσκει και προτείνει, ποτέ δεν πράττει μόνος του.'], ['Navigator', 'DesMou’s helper: it finds and suggests, never acts by itself.']],
   'k-inbox': [['Εισερχόμενα', 'Τα αρχεία που περιμένουν να μπουν σε μάθημα.'], ['Inbox', 'The files waiting to be filed under a course.']],
   'k-me-who': [['Εσύ', 'Το ψευδώνυμό σου στο chat· κλικ για τα κανάλια και τα μηνύματα.'], ['You', 'Your chat pseudonym; click for the channels and messages.']],
-  'k-me-theme': [['Θέμα', 'Γρήγορη αλλαγή: του συστήματος → φωτεινό → σκοτεινό.'], ['Theme', 'Quick switch: the system’s → light → dark.']],
-  'k-me-settings': [['Ρυθμίσεις', 'Όλες οι ρυθμίσεις, και η «Διάταξη»: Κλασική ή Νέα.'], ['Settings', 'Every setting, and the «Layout»: Classic or New.']],
+  'k-me-theme': [['Θέμα', 'Γρήγορη αλλαγή: του συστήματος → φωτεινό → ενδιάμεσο → σκοτεινό → μαύρο.'], ['Theme', 'Quick switch: the system’s → light → dim → dark → black.']],
+  'k-me-settings': [['Ρυθμίσεις', 'Όλες οι ρυθμίσεις: θέμα, γραμματοσειρά, μενού, Forum και υποδομή.'], ['Settings', 'Every setting: theme, font, menu, Forum and infrastructure.']],
   'k-fav': [['Αγαπημένο', 'Το μάθημα στα αγαπημένα σου, πρώτο στη λίστα.'], ['Favourite', 'The course among your favourites, first in the list.']],
   'k-folder': [['Φάκελος μαθήματος', 'Ανοίγει τον φάκελο του μαθήματος στον υπολογιστή, μπροστά και μεγιστοποιημένο.'], ['Course folder', 'Opens the course’s folder on this computer, in front and maximized.']],
   'k-new': [['Νέα λύση', 'Ένα νέο έγγραφο λύσης για το μάθημα, στον Editor.'], ['New solution', 'A new solution document for the course, in the Editor.']],
@@ -130,7 +131,7 @@ function shellTipWords(t) {
 }
 function shellTipTarget(el) {
   const t = el?.closest?.('[data-tip],aside>nav>button,#menu-more,#cm-large,#settings-open,#lang,#exit,#static,#split');
-  return t && shellNew(t.ownerDocument) && shellTipWords(t) ? t : null;
+  return t && shellTipWords(t) ? t : null;
 }
 function shellTipBox(doc) {
   let b = doc.getElementById('k-tip');
@@ -212,25 +213,130 @@ function shellTipsInstall(doc) {
   doc.defaultView?.addEventListener('scroll', () => { if (shellTip.shown) shellTipHide(); }, true);
 }
 
+// ---------------------------------------------------------------- D346: the symbols, drawn in the page
+// Line icons on a 24 × 24 grid, drawn for DesMou (a stroke that takes the text's colour, round ends): the rail, the header, a course's tabs.
+// A string is a path; an array is a shape: ['c', cx, cy, r] a circle, ['d', cx, cy, r] a filled dot, ['r', x, y, w, h, rx] a rectangle.
+// Symbols are inline SVG, never an image or a font, so they follow the theme and the strict CSP lets them be.
+const SHELL_ICONS = {
+  home: ['M3.5 11 12 4l8.5 7', 'M6 9.5V20h12V9.5', 'M10 20v-5.5h4V20'],
+  bulb: ['M9 18h6', 'M10 21h4', 'M12 3a6 6 0 0 0-3.6 10.8c.6.5.9 1.1.9 1.7V16h5.4v-.5c0-.6.3-1.2.9-1.7A6 6 0 0 0 12 3z'],
+  sparkles: ['M11 3.5l1.9 5.4 5.4 1.9-5.4 1.9L11 18.1l-1.9-5.4L3.7 10.8l5.4-1.9z', 'M18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z'],
+  folder: ['M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2.5h8.5A1.5 1.5 0 0 1 21 10v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18z'],
+  refresh: ['M20 11a8 8 0 0 0-14.3-4.5', 'M4 4v4h4', 'M4 13a8 8 0 0 0 14.3 4.5', 'M20 20v-4h-4'],
+  stop: [['r', 6.5, 6.5, 11, 11, 2.5]],
+  calendar: [['r', 4, 5.5, 16, 15, 3], 'M4 10h16', 'M8.5 3.5v4', 'M15.5 3.5v4'],
+  compass: [['c', 12, 12, 9], 'M15.6 8.4l-2.1 5.1-5.1 2.1 2.1-5.1z'],
+  forum: [['r', 3.5, 4.5, 17, 15, 3], 'M7.5 9h5', 'M7.5 12.5h9', 'M7.5 16h9'],
+  headset: ['M4 14v-2a8 8 0 0 1 16 0v2', 'M4 14h3v5H5.5A1.5 1.5 0 0 1 4 17.5z', 'M17 14h3v3.5a1.5 1.5 0 0 1-1.5 1.5H17z'],
+  chat: ['M5.5 5h13A2.5 2.5 0 0 1 21 7.5v8a2.5 2.5 0 0 1-2.5 2.5H13l-4.5 3.2V18H5.5A2.5 2.5 0 0 1 3 15.5v-8A2.5 2.5 0 0 1 5.5 5z'],
+  inbox: ['M3.5 13.5 6 5.5h12l2.5 8', 'M3.5 13.5V18a1.5 1.5 0 0 0 1.5 1.5h14a1.5 1.5 0 0 0 1.5-1.5v-4.5', 'M3.5 13.5H9a3 3 0 0 0 6 0h5.5'],
+  doc: ['M7 3.5h6.5L19 9v10.5a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1v-15a1 1 0 0 1 1-1z', 'M13.5 3.5V9H19', 'M9 13h6', 'M9 16.5h6'],
+  grid: [['r', 4, 4, 6.5, 6.5, 2], ['r', 13.5, 4, 6.5, 6.5, 2], ['r', 4, 13.5, 6.5, 6.5, 2], ['r', 13.5, 13.5, 6.5, 6.5, 2]],
+  branch: [['c', 6.5, 5.5, 2.2], ['c', 6.5, 18.5, 2.2], ['c', 17.5, 8.5, 2.2], 'M6.5 7.7v8.6', 'M17.5 10.7c0 3.3-2.2 5-5.2 5H9'],
+  image: [['r', 3.5, 5, 17, 14, 3], ['c', 9, 10, 1.6], 'M4 17.5l5-4.5 3.5 3L16 12.5l4 3.5'],
+  search: [['c', 11, 11, 6.5], 'M16 16l4.5 4.5'],
+  more: [['d', 12, 5.5, 1.7], ['d', 12, 12, 1.7], ['d', 12, 18.5, 1.7]],
+  moon: [['c', 12, 12, 8.5], ['half', 12, 3.5]],
+  sliders: ['M4 7h9', 'M17 7h3', 'M4 17h3', 'M11 17h9', ['c', 15, 7, 2], ['c', 9, 17, 2]],
+  star: ['M12 3.8l2.5 5.2 5.7.8-4.1 4 1 5.7L12 16.8l-5.1 2.7 1-5.7-4.1-4 5.7-.8z'],
+  heart: ['M12 20s-7.5-4.6-7.5-10.3A4.2 4.2 0 0 1 12 7.4a4.2 4.2 0 0 1 7.5 2.3C19.5 15.4 12 20 12 20z'],
+  pencil: ['M4 20l1-4L16.5 4.5a2 2 0 0 1 2.8 2.8L7.8 18.8z', 'M14.5 6.5l3 3'],
+  upload: ['M12 16V4.5', 'M7.5 9 12 4.5 16.5 9', 'M5 15v3.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V15'],
+  network: [['c', 6, 6.5, 2.2], ['c', 18, 8, 2.2], ['c', 11.5, 18, 2.2], 'M8 7.2l7.8.5', 'M7 8.5l3.5 7.4', 'M16.8 10l-3.8 6.2'],
+  hash: ['M9.5 4 8 20', 'M16 4l-1.5 16', 'M4.5 9h15', 'M4 15h15'],
+  chart: ['M5 20v-9', 'M12 20V4', 'M19 20v-6'],
+  close: ['M6 6l12 12', 'M18 6 6 18'],
+  external: ['M14 4h6v6', 'M20 4l-8 8', 'M18 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10'],
+  send: ['M4 11.5 20 4l-6 16-2.5-6.5z', 'M11.5 13.5 20 4'],
+  reply: ['M10 7 4 12l6 5', 'M4 12h9a7 7 0 0 1 7 7v1'],
+  plus: ['M12 5v14', 'M5 12h14'],
+  power: ['M12 3.5v8', 'M6.8 6.8a8 8 0 1 0 10.4 0'],
+  windows: [['r', 3.5, 6.5, 12, 10, 2.5], ['r', 8.5, 9.5, 12, 10, 2.5]],
+  layout: [['r', 3.5, 4.5, 17, 15, 3], 'M3.5 9.5h17', 'M10 9.5v10'],
+  sidebar: [['r', 3.5, 4.5, 17, 15, 3], 'M9.5 4.5v15'],
+  tag: ['M3.5 12.2V5.5a2 2 0 0 1 2-2h6.7l8.3 8.3a2 2 0 0 1 0 2.8l-5.9 5.9a2 2 0 0 1-2.8 0z', ['c', 8, 8, 1.4]],
+  smile: [['c', 12, 12, 8.5], 'M8.5 14.2a4.2 4.2 0 0 0 7 0', ['d', 9.2, 9.8, .6], ['d', 14.8, 9.8, .6]],
+  block: [['c', 12, 12, 8.5], 'M6 6l12 12'],
+  trash: ['M4.5 7h15', 'M9.5 7V4.5h5V7', 'M6.5 7l.8 12.5h9.4L17.5 7', 'M10 11v5', 'M14 11v5'],
+  pin: ['M9 4h6l-.9 5.2 3 3.1v1.2H6.9v-1.2l3-3.1z', 'M12 13.5V20'],
+  bookmark: ['M7 4.5h10v15.2l-5-3.7-5 3.7z'],
+  trophy: ['M8 4.5h8v5a4 4 0 0 1-8 0z', 'M8 6H4.5v1.5A3.5 3.5 0 0 0 8 11', 'M16 6h3.5v1.5A3.5 3.5 0 0 1 16 11', 'M12 13.5V17', 'M8.5 20h7', 'M9.5 17h5'],
+};
+const SHELL_NAV_ICONS = { help: 'bulb', features: 'sparkles', reload: 'folder', sync: 'refresh', cancel: 'stop', planner: 'calendar', navigator: 'compass', forum: 'forum',
+  discord: 'headset', chat: 'chat', inbox: 'inbox', docs: 'doc', organize: 'grid', github: 'branch', static: 'image', 'settings-open': 'sliders', exit: 'power' };
+function shellIcon(name, doc) {
+  doc = doc || document;
+  const span = doc.createElement('span');
+  span.className = 'k-ico';
+  span.dataset.ico = name;
+  span.setAttribute('aria-hidden', 'true');
+  const svg = shellSvg(doc, 'svg', { viewBox: '0 0 24 24', focusable: 'false' });
+  for (const sh of SHELL_ICONS[name] || []) {
+    if (typeof sh === 'string') svg.append(shellSvg(doc, 'path', { d: sh }));
+    else if (sh[0] === 'c') svg.append(shellSvg(doc, 'circle', { cx: sh[1], cy: sh[2], r: sh[3] }));
+    else if (sh[0] === 'd') svg.append(shellSvg(doc, 'circle', { cx: sh[1], cy: sh[2], r: sh[3], class: 'k-fill' }));
+    else if (sh[0] === 'r') svg.append(shellSvg(doc, 'rect', { x: sh[1], y: sh[2], width: sh[3], height: sh[4], rx: sh[5] || 0 }));
+    else if (sh[0] === 'half') svg.append(shellSvg(doc, 'path', { d: `M${sh[1]} ${sh[2]}a8.5 8.5 0 0 1 0 17z`, class: 'k-fill' }));
+  }
+  span.append(svg);
+  return span;
+}
+// The symbol first in a button or a link, once; the words stay its accessible name and its tooltip.
+function shellIconize(el, name) {
+  if (!el || !SHELL_ICONS[name] || (!el.ownerDocument && typeof document === 'undefined')) return el;  // no page, no symbol (the contract tests)
+  const old = el.querySelector?.(':scope>.k-ico');
+  if (old && old.dataset.ico === name) return el;
+  old?.remove();
+  el.prepend(shellIcon(name, el.ownerDocument));
+  return el;
+}
+function shellIcons() {
+  for (const [id, name] of Object.entries(SHELL_NAV_ICONS)) {
+    const b = $(id);
+    if (!b) continue;
+    shellIconize(b, name);
+    if (!b.title && b.dataset.tipTitle === undefined && b.closest('aside')) b.title = b.textContent.trim(); // (not while a tooltip holds its title back)
+  }
+  shellIconize($('cm-large'), 'network');
+  shellIconize($('view-menu')?.querySelector('summary'), 'layout');
+  shellIconize($('window-summary'), 'windows');
+  if (!shellIcons.watch && typeof MutationObserver === 'function') { // a button whose words are set again (a count, a language) gets its symbol back
+    shellIcons.watch = new MutationObserver(() => {
+      if (shellIcons.queued) return;
+      shellIcons.queued = true;
+      queueMicrotask(() => { shellIcons.queued = false; shellIcons(); });
+    });
+    for (const el of [document.querySelector('aside>nav'), $('k-more-pop'), $('cm-head')]) if (el) shellIcons.watch.observe(el, { childList: true, subtree: true });
+  }
+}
+
 // ---------------------------------------------------------------- D3c: the sidebar «Μαθήματα» as drawn
 const shellFold = new Map(); // a group's key → open (true) or folded (false), as the person left it in this session
-function shellGroupOpen(key, active, first) {
+function shellGroupOpen(key, active, first, all) {
   if (shellFold.has(key)) return shellFold.get(key);
-  return key === 'fav' || !!first || active; // favourites and the first semester open; the others folded until a filter or a search
+  return !!all || key === 'fav' || !!first || active; // favourites and the first semester open; the others folded until a filter or a search (or Settings → «Ανά εξάμηνο»/«Ανά έτος»: all open)
 }
 function shellCourses(target, all, ctx) {
-  const map = $('cm-map');
-  if (map) { map.hidden = true; map.replaceChildren(); }
   const f = cmState, query = $('query')?.value || '', active = cmActive(f, query);
-  const rows = all.filter((c) => cmPasses(c, f, ctx, false)), open = (c) => workspaceOpen('course', c.id), out = [];
-  const groups = [];
-  const favs = rows.filter((c) => ctx.favorites.has(c.id));
-  if (favs.length) groups.push({ key: 'fav', label: shw('favs'), courses: favs });
-  for (const g of cmBySemester(rows, f)) groups.push({ key: 'sem' + g.sem, label: g.sem ? cmw('semN', { n: g.sem }) : cmw('semNone'), courses: g.courses });
+  // D346: Settings → «Ομαδοποίηση» and «Φίλτρο» (kept since D3, honoured only by the old list until now) apply to this list: the default
+  // («none») is the shell's own (favourites, then the semesters, folded but the first); «Ανά εξάμηνο» lists the semesters all open;
+  // «Ανά έτος» groups by study year or by exam year (the basis chosen), all open; the filter keeps the favourites or the courses with material.
+  const cfg = (typeof settingsValue === 'object' && settingsValue?.course_list) || {};
+  let rows = all.filter((c) => cmPasses(c, f, ctx, false));
+  const open = (c) => workspaceOpen('course', c.id), out = [];
+  if ((cfg.filter === 'favorites' || cfg.filter === 'material') && typeof settingsCourseGroups === 'function') rows = settingsCourseGroups(rows, data, { ...cfg, group: 'none' })[0].courses;
+  const groups = [], every = cfg.group === 'semester' || cfg.group === 'year';
+  if (cfg.group === 'year' && typeof settingsCourseGroups === 'function') {
+    for (const g of settingsCourseGroups(rows, data, { ...cfg, filter: 'all' })) groups.push({ key: 'y-' + g.kind + '-' + g.key, label: settingsGroupLabel(g), courses: g.courses });
+  } else {
+    const favs = rows.filter((c) => ctx.favorites.has(c.id));
+    if (favs.length && !active && cfg.filter !== 'favorites') groups.push({ key: 'fav', label: shw('favs'), courses: favs }); // while a search or a filter narrows the list, a course is listed once: no group of the favourites
+    for (const g of cmBySemester(rows, f)) groups.push({ key: 'sem' + g.sem, label: g.sem ? cmw('semN', { n: g.sem }) : cmw('semNone'), courses: g.courses });
+  }
   if (!rows.length) out.push(node('p', cmw('none')));
   const firstSem = groups.find((g) => g.key !== 'fav')?.key;
   for (const g of groups) {
-    const on = shellGroupOpen(g.key, active, g.key === firstSem);
+    const on = shellGroupOpen(g.key, active, g.key === firstSem, every);
     const head = button('', () => {
       shellFold.set(g.key, !on);
       browse();
@@ -255,7 +361,25 @@ function shellCourses(target, all, ctx) {
     out.push(head, list);
   }
   target.replaceChildren(...out);
+  shellStoriesDraw();
   return active ? rows.length : null;
+}
+// D346 (Instagram): a gradient ring round a course's avatar while its chat, or one of its exam threads, has something new.
+function shellStory(courseId) {
+  if (typeof chatCourseChannel !== 'function' || typeof chat !== 'object') return false;
+  const ch = chatCourseChannel(courseId);
+  if (!ch) return false;
+  if ((chat.state?.stats?.[ch]?.unread || 0) > 0) return true;
+  const n = ch.slice('course:'.length);
+  return typeof chatThreadsList === 'function' && chatThreadsList().some((t) => t.unread > 0 && String(t.id).startsWith('exam:' + n + ':'));
+}
+function shellStoriesDraw() {
+  if (typeof document === 'undefined') return;
+  for (const row of document.querySelectorAll('#courses .course-row,#k-stories [data-story-course]')) {
+    const id = row.querySelector?.('[data-cm-course]')?.dataset.cmCourse || row.dataset.storyCourse;
+    if (id && shellStory(id)) row.dataset.story = '1';
+    else delete row.dataset.story;
+  }
 }
 // A row of «Νέα»'s list: the course's name in its own span, so it stays on one line with an ellipsis after the badge.
 function shellRow(row) {
@@ -280,11 +404,13 @@ function shellMe() {
     who.className = 'k-who';
     who.dataset.tip = 'k-me-who';
     who.append(node('b'), node('span'));
-    const theme = button('◐', shellThemeNext);
+    const theme = button('', shellThemeNext);
+    theme.append(shellIcon('moon'));
     theme.id = 'k-me-theme';
     theme.dataset.tip = 'k-me-theme';
     theme.className = 'k-icon';
-    const gear = button('⚙', () => settingsOpen());
+    const gear = button('', () => settingsOpen());
+    gear.append(shellIcon('sliders'));
     gear.id = 'k-me-settings';
     gear.dataset.tip = 'k-me-settings';
     gear.className = 'k-icon';
@@ -305,7 +431,7 @@ function shellMe() {
 }
 async function shellThemeNext() {
   if (typeof settingsLoaded === 'undefined' || !settingsLoaded) return;
-  const order = ['system', 'light', 'dark'], next = settingsCopy();
+  const order = ['system', 'light', 'dim', 'dark', 'black'], next = settingsCopy();
   next.workspace.theme = order[(order.indexOf(next.workspace.theme) + 1) % order.length];
   await settingsSave(next);
   shellMe();
@@ -339,11 +465,14 @@ function shellHeader() {
   search.id = 'k-search';
   search.dataset.tip = 'k-search';
   search.className = 'k-ask';
-  search.append(node('span', '🔍'), node('span'), node('kbd', 'Ctrl K'));
-  const nav = button('🧭', () => workspaceOpen('navigator'));
+  search.append(shellIcon('search'), node('span'), node('kbd', 'Ctrl K'));
+  const nav = button('', () => (typeof navigatorPopToggle === 'function' ? navigatorPopToggle() : workspaceOpen('navigator'))); // D346: the Navigator in a pop-up, to ask at once
   nav.id = 'k-nav'; nav.dataset.tip = 'k-nav'; nav.className = 'k-icon';
-  const inbox = button('📥', () => workspaceOpen('inbox'));
+  nav.append(shellIcon('compass'));
+  nav.setAttribute('aria-haspopup', 'dialog');
+  const inbox = button('', () => workspaceOpen('inbox'));
   inbox.id = 'k-inbox'; inbox.dataset.tip = 'k-inbox'; inbox.className = 'k-icon';
+  inbox.append(shellIcon('inbox'));
   tools.append(search, nav, inbox);
   head.insertBefore(tools, $('lang'));
 }
@@ -353,11 +482,11 @@ function shellLabels() {
   $('k-nav')?.setAttribute('aria-label', 'Navigator');
   $('k-inbox')?.setAttribute('aria-label', SHELL_TIPS['k-inbox'][typeof lang === 'string' && lang === 'el' ? 0 : 1][0]);
   const q = $('query');
-  if (q) q.placeholder = shellNew() ? '🔍 ' + shw('findCourse') : '';
+  if (q) q.placeholder = shw('findCourse');
   shellMe();
 }
 // USER 19:55: in «Νέα» the header's tools (the split, the static home, the views and windows menus, ⚙, the language
-// and exit) sit in one «⋮» menu; the same elements, moved into it and back to their places in «Κλασική».
+// and exit) sit in one «⋮» menu; the same elements, moved into it.
 function shellMoreToggle(open) {
   const btn = $('k-more'), pop = $('k-more-pop');
   if (!btn || !pop) return;
@@ -370,7 +499,8 @@ function shellMoreMenu() {
   const tools = $('k-tools');
   if (!tools) return;
   if (!$('k-more')) {
-    const btn = button('⋮', () => shellMoreToggle());
+    const btn = button('', () => shellMoreToggle());
+    btn.append(shellIcon('more'));
     btn.id = 'k-more';
     btn.className = 'k-icon k-more';
     btn.dataset.tip = 'k-more';
@@ -388,33 +518,19 @@ function shellMoreMenu() {
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !pop.hidden && (pop.contains(document.activeElement) || document.activeElement === btn)) { shellMoreToggle(false); btn.focus(); } });
   }
   const pop = $('k-more-pop'), bar = document.querySelector('body>header .toolbar') || pop.querySelector('.toolbar'), lang_ = $('lang'), exit = $('exit');
-  if (shellNew()) {
-    for (const el of [bar, lang_, exit]) if (el && el.parentElement !== pop) pop.append(el);
-  } else if (bar?.parentElement === pop) {
-    shellMoreToggle(false);
-    tools.before(bar);
-    tools.after(lang_);
-    lang_.after(exit);
-  }
+  for (const el of [bar, lang_, exit]) if (el && el.parentElement !== pop) pop.append(el);
   $('k-more').setAttribute('aria-label', SHELL_TIPS['k-more'][typeof lang === 'string' && lang === 'el' ? 0 : 1][0]);
 }
-let shellLast = null;
-// Called by settingsShellApply (D3) and on the first paint: the parts «Νέα» adds, its explanations in every DesMou
-// window, and a redraw of the list and the open course pages when the layout changed.
+// Called by settingsShellApply (D3) and on the first paint: the parts the shell adds and its explanations in every DesMou window.
 function shellApply() {
   if (typeof document === 'undefined' || !document.body) return;
   shellHeader();
   shellMoreMenu();
+  shellIcons();
+  if (typeof navPopInstall === 'function') navPopInstall(); // D346
   const docs = typeof windowsDocs === 'function' ? windowsDocs() : [document];
   for (const doc of docs) { shellTipsInstall(doc); shellCardsInstall(doc); }
   shellLabels();
-  const now = shellNew() ? 'new' : 'classic';
-  if ((shellLast ?? 'classic') !== now) { // a view drawn before the settings arrived was drawn in «Κλασική»
-    if (typeof browse === 'function' && $('courses')) browse();
-    if (typeof render === 'function') render();
-  }
-  if (now === 'classic') { shellTipHide(); shellCardHide(); }
-  shellLast = now;
 }
 
 // ---------------------------------------------------------------- D3d: the course page as drawn
@@ -438,12 +554,34 @@ function shellCoursePage(panel, t, c) {
   const root = node('div');
   root.className = 'k-course';
   root.dataset.course = c.id;
+  // D346 (Instagram): a profile: a cover in the course's colour, its avatar on the cover's edge (a ring while its chat has news),
+  // the name and the line, three counts, and the buttons; then the tabs, each with its symbol, and the grid under them.
+  const row = cmRowOf(c), kind = cmType(row);
+  root.classList.add('cm-t-' + kind);
+  const cover = node('div');
+  cover.className = 'k-cover';
+  cover.setAttribute('aria-hidden', 'true');
+  root.append(cover);
   const head = node('div');
   head.className = 'k-course-h';
+  const av = node('span', row);
+  av.className = 'k-prof-av';
+  av.setAttribute('aria-hidden', 'true');
+  if (shellStory(c.id)) av.dataset.story = '1';
+  head.append(av);
   const titles = node('div');
+  titles.className = 'k-prof-main';
   const sub = node('p', shellCourseLine(c));
   sub.className = 'k-sub';
-  titles.append(node('h2', c.title), sub);
+  const exams_ = (data?.exams || []).filter((r) => r.course_id === c.id), files_ = (data?.folders || []).filter((r) => r.course_id === c.id), papers_ = (data?.artifacts || []).filter((r) => r.course_id === c.id);
+  const stats = node('ul');
+  stats.className = 'k-stats-row';
+  for (const [n, key] of [[exams_.length, 'statSessions'], [papers_.length, 'statPapers'], [files_.length, 'statFolders']]) {
+    const li = node('li'), b = node('b', String(n));
+    li.append(b, node('span', shw(key)));
+    stats.append(li);
+  }
+  titles.append(node('h2', c.title), sub, stats);
   head.append(titles);
   if (!childNonce) {
     const acts = node('div');
@@ -451,25 +589,32 @@ function shellCoursePage(panel, t, c) {
     const fav = settingsFavoriteButton(c.id, c.title);
     fav.classList.add('k-btn', 'k-star');
     fav.dataset.tip = 'k-fav';
+    fav.dataset.on = shw('favOn');
+    fav.dataset.off = shw('favOff');
     const folder = orgFolderButton(c);
-    folder.textContent = '📁 ' + shw('folder');
+    folder.textContent = shw('folder');
+    shellIconize(folder, 'folder');
     folder.classList.add('k-btn');
     folder.dataset.tip = 'k-folder';
-    const neu = button('✍️ ' + shw('newSolution'), () => docsCreate('markdown', 'solution', { title: '', course: c.id, exam: '', problem: '' }));
+    const neu = button(shw('newSolution'), () => docsCreate('markdown', 'solution', { title: '', course: c.id, exam: '', problem: '' }));
+    shellIconize(neu, 'pencil');
     neu.className = 'k-btn';
     neu.dataset.tip = 'k-new';
     neu.dataset.courseNew = 'markdown';
     neu.disabled = !connected;
-    const pub = button('📤 ' + shw('publish'), () => workspaceOpen('github'));
+    const pub = button(shw('publish'), () => workspaceOpen('github'));
+    shellIconize(pub, 'upload');
     pub.className = 'k-btn k-primary';
     pub.dataset.tip = 'k-publish';
-    const talk = button('💬 #' + shellSlug(c.title), () => chatOpen(c.id)); // USER 19:51: straight to the course's chat
+    const talk = button('#' + shellSlug(c.title), () => chatOpen(c.id)); // USER 19:51: straight to the course's chat
+    shellIconize(talk, 'chat');
     talk.className = 'k-btn k-channel';
     talk.dataset.tip = 'k-chat';
-    const map = button('🕸️ ' + shw('mapOfCourse'), () => (typeof connectionsOpen === 'function' ? connectionsOpen(c.id) : workspaceOpen('connections'))); // D7
+    const map = button(shw('mapOfCourse'), () => (typeof connectionsOpen === 'function' ? connectionsOpen(c.id) : workspaceOpen('connections'))); // D7
+    shellIconize(map, 'network');
     map.className = 'k-btn k-map';
     map.dataset.tip = 'k-map';
-    acts.append(fav, folder, talk, map, neu, pub);
+    acts.append(fav, talk, folder, map, neu, pub);
     head.append(acts);
   }
   root.append(head);
@@ -481,7 +626,8 @@ function shellCoursePage(panel, t, c) {
   body.className = 'k-tabpanel';
   body.setAttribute('role', 'tabpanel');
   body.tabIndex = 0;
-  const words = { exams: shw('tabExams'), files: shw('tabFiles'), channel: '💬 #' + shellSlug(c.title), forum: '📰 ' + shw('tabForum'), stats: '📊 ' + shw('tabStats') };
+  const words = { exams: shw('tabExams'), files: shw('tabFiles'), channel: '#' + shellSlug(c.title), forum: shw('tabForum'), stats: shw('tabStats') };
+  const symbols = { exams: 'grid', files: 'folder', channel: 'chat', forum: 'forum', stats: 'chart' };
   const select = (key, focus) => {
     shellCourseTab.set(c.id, key);
     for (const b of tabs.children) {
@@ -496,6 +642,7 @@ function shellCoursePage(panel, t, c) {
   };
   for (const key of SHELL_TABS) {
     const b = button(words[key], () => select(key));
+    shellIconize(b, symbols[key]);
     b.setAttribute('role', 'tab');
     b.id = `k-tab-${serial}-${key}`;
     b.dataset.tab = key;
@@ -552,7 +699,8 @@ function shellTabDraw(body, key, c, t) {
 // shows in a cell that has papers or a solution, and in any cell whose thread has messages; chips are redrawn when the chat's list changes.
 const shellThreadChips = new Set(), shellThreadSlots = new Set();
 function shellThreadFill(b, info) {
-  b.textContent = '💬 ' + shw('threadWord') + (info?.count ? ' · ' + info.count : '') + (info?.unread ? ' ●' : '');
+  b.textContent = shw('threadWord') + (info?.count ? ' · ' + info.count : '') + (info?.unread ? ' ●' : '');
+  shellIconize(b, 'chat');
   b.classList.toggle('k-has', !!info?.count);
   b.classList.toggle('k-unread', !!info?.unread);
   const label = info?.count ? shw('threadAria', { n: info.count, u: info.unread || 0 }) : shw('threadAriaNone');
@@ -569,6 +717,7 @@ function shellThreadChip(c, y, p, ch) {
   return b;
 }
 function shellThreadsDraw() {
+  shellStoriesDraw();
   for (const b of [...shellThreadChips]) {
     if (!b.isConnected) { shellThreadChips.delete(b); continue; }
     shellThreadFill(b, chatThreadInfo(b.dataset.thread));
@@ -594,9 +743,12 @@ function shellGrid(body, c, exams, folders, artifacts) {
   const docs = (typeof docsList === 'object' && docsList?.documents || []).filter((d) => d.course_id === c.id);
   const table = node('table'), head = node('tr');
   table.className = 'k-grid';
+  table.style.setProperty('--cols', String(periods.length)); // D346: a row of tiles, one per period
   head.append(node('th', shw('year')));
+  const labels = {};
   for (const p of periods) {
     const raw = rows.find((r) => r.period === p && r.raw_period)?.raw_period || p;
+    labels[p] = raw;
     const th = node('th', raw);
     th.scope = 'col';
     head.append(th);
@@ -612,16 +764,19 @@ function shellGrid(body, c, exams, folders, artifacts) {
     for (const p of periods) {
       const match = (r) => String(r.year ?? '?') === y && r.period === p;
       const td = node('td'), cell = node('div');
+      td.dataset.period = labels[p];
       cell.className = 'k-cell';
       for (const a of artifacts.filter(match)) {
         const ref = { snapshot: data.snapshot, path: a.path, blob: a.blob, name: String(a.path).split('/').at(-1) };
-        const chip = button('📄 ' + shw('pdf'), () => viewerOpen(ref));
+        const chip = button(shw('pdf'), () => viewerOpen(ref));
+        shellIconize(chip, 'doc');
         chip.className = 'k-pdf';
         chip.title = String(a.path).split('/').at(-1);
         cell.append(chip);
       }
       for (const d of docs.filter((d) => shellDocIn(d, y, p))) {
-        const s = button('✎ ' + shw('yours'), () => docsOpenEditor(d.id));
+        const s = button(shw('yours'), () => docsOpenEditor(d.id));
+        shellIconize(s, 'pencil');
         s.className = 'k-sol k-own';
         s.title = shw('yoursTitle', { t: d.title });
         s.dataset.card = 'solution'; s.dataset.cardId = d.id; // D5
@@ -857,6 +1012,21 @@ function shellXlsx(c, r) {
 
 // ---------------------------------------------------------------- D324 (USER 19:39, 19:40, 19:51): the Navigator takes you
 // to a course's statistics in DesMou (not to another application) and to its chat channel.
+// D346: an item shown «in its course» (a file from Search or from the Navigator) lands on the tab that holds it, the course page's
+// Files tab, with its row focused (the classic panel listed everything on one page).
+function shellFocusArtifact(courseId, artifact) {
+  if (!artifact || typeof dockQueryAll !== 'function') return null;
+  const find = () => dockQueryAll('[data-artifact]').find((e) => e.dataset.artifact === artifact);
+  let el = find();
+  if (!el) {
+    for (const doc of (typeof windowsDocs === 'function' ? windowsDocs() : [document]))
+      for (const b of doc.querySelectorAll(`.k-course[data-course="${CSS.escape(courseId)}"] [role=tab][data-tab=files]`))
+        if (b.getAttribute('aria-selected') !== 'true') b.click();
+    el = find();
+  }
+  el?.focus();
+  return el;
+}
 function shellOpenCourse(id, tab) {
   if (SHELL_TABS.includes(tab)) shellCourseTab.set(id, tab);
   workspaceOpen('course', id);
@@ -1021,7 +1191,7 @@ function shellCardPlace(box, anchor, side) {
 // Shows the card of an anchor; true when there is one (a kind that knows nothing about the id shows none).
 function shellCardShow(anchor, focus) {
   const doc = anchor?.ownerDocument;
-  if (!doc || !anchor.isConnected || !shellNew(doc)) return false;
+  if (!doc || !anchor.isConnected) return false;
   const spec = shellCardSpec(anchor.dataset.card, anchor.dataset.cardId);
   if (!spec) return false;
   if (shellCard.anchor && shellCard.anchor !== anchor) shellCardHide();
@@ -1053,7 +1223,7 @@ function shellCardsInstall(doc) {
   if (!doc || doc.kCards) return;
   doc.kCards = true;
   doc.addEventListener('pointerover', (e) => {
-    if (e.pointerType === 'touch' || !shellNew(doc)) return;
+    if (e.pointerType === 'touch') return;
     if (e.target.closest?.('#k-card')) { clearTimeout(shellCard.hide); return; }
     const a = shellCardAnchor(e.target);
     if (!a) { clearTimeout(shellCard.timer); if (shellCard.anchor) shellCardLater(); return; }
@@ -1067,7 +1237,6 @@ function shellCardsInstall(doc) {
     if (shellCard.anchor) shellCardLater();
   });
   doc.addEventListener('keydown', (e) => {
-    if (!shellNew(doc)) return;
     if (e.key === 'ArrowRight' && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.defaultPrevented && e.target.matches?.('button,a[href],[role=button]')) {
       const a = shellCardAnchor(e.target);
       if (a && shellCardShow(a, true)) e.preventDefault();

@@ -2,9 +2,8 @@
 synthetic seeded snapshot (synthetic Flow Map and Exam Atlas texts in the real formats and the
 synthetic PDFs of tools.pdf_e2e; no upstream bytes, no network).
 
-Checks: the left panel opens on the course map (rows × semesters with counts), a cell lists its
-courses, Ctrl+click adds, the arrow keys move in the grid, filters like the Exam Atlas, the list
-as the secondary view (a private setting, kept after a reload), the large map view; an exam file
+Checks: the left list (semester heads, the first open; D346 removed the classic sidebar's compact map and its list/map toggle),
+the chips and the filters under «⋯ Φίλτρα» (semester, flow) narrow it, filters like the Exam Atlas, the large map view; an exam file
 renamed with the form and moved by drag and drop onto a course (Undo), onto a year/period of the
 course page, the Organize view with the git mv proposal; the course folder opened through the
 backend (recorded, no file manager); ChatGPT: the folder of the file, the instructions copied and
@@ -18,7 +17,7 @@ import time
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from tools.browser_e2e import foreign_request, require, running_server
+from tools.browser_e2e import course_tab, foreign_request, require, running_server
 from tools.e2e_wait import wait_js  # D130: no eval in the page (strict CSP)
 
 FLOW = ('const RAW = `\n#Λ|Λογισμικό Η/Υ\n3.4.3901.8|Συνθετικοί Μεταγλωττιστές\n3.4.3904.8|Συνθετική Ανάλυση Κώδικα\n3.4.3905.6|Συνθετικές Βάσεις\n'
@@ -50,6 +49,21 @@ def seed(root):
     return seed_pdf(root)  # alpha, beta cached; missing not cached
 
 
+def more_filters(page):
+    """The year, type, semester and flow pills are under «⋯ Φίλτρα» (open while any is chosen); this opens them when closed."""
+    if page.locator('#cm-more').is_hidden():
+        page.locator('#cm-more-toggle').click()
+
+
+def pick(page, sem=None, row=None):
+    """Narrow the left list by a semester and/or a flow, with the pills (the compact map's cells of the classic sidebar are gone, D346)."""
+    more_filters(page)
+    if sem is not None:
+        page.locator('#cm-more').get_by_role('button', name=str(sem), exact=True).click()
+    if row is not None:
+        page.locator('#cm-more').get_by_role('button', name=row, exact=True).click()
+
+
 STAR = '#courses .row-star[data-favorite-course="%s"]'
 OPACITY = '([sel, value]) => { const e = document.querySelector(sel); return !!e && getComputedStyle(e).opacity === value; }'
 
@@ -64,11 +78,11 @@ def u1_stars(page, out):
     chip = page.locator('#cm-fav')
     expect(chip).to_have_text('★ Αγαπημένα')
     expect(chip).to_have_attribute('title', 'Κανένα αγαπημένο ακόμα: σημείωσε ένα με το ☆ δίπλα σε ένα μάθημα')
-    page.locator('.cm-cell[data-cm-key="Λ|8"]').click()
+    pick(page, sem=8, row='Λ')
     expect(page.locator('#courses .course-row')).to_have_count(2)
     require(page.locator('#courses .course-row').evaluate_all(
         'rs => rs.every(r => r.children.length === 2 && r.children[0].dataset.cmCourse && r.children[1].classList.contains("row-star"))'), 'each row: its course, then its star')
-    star = page.locator(STAR % comp)
+    star = page.locator(STAR % comp).first
     expect(star).to_have_attribute('aria-pressed', 'false')
     expect(star).to_have_attribute('aria-label', 'Αγαπημένο: Συνθετικοί Μεταγλωττιστές')
     expect(star).to_have_text('☆')
@@ -84,8 +98,8 @@ def u1_stars(page, out):
     star.click()
     wait_js(page, '(id) => settingsValue.course_list.favorites.includes(id)', comp)
     out['star_click_to_saved_ms'] = round((time.perf_counter() - start) * 1000, 1)
-    expect(page.locator(STAR % comp)).to_have_attribute('aria-pressed', 'true')
-    expect(page.locator(STAR % comp)).to_have_text('★')
+    expect(page.locator(STAR % comp).first).to_have_attribute('aria-pressed', 'true')
+    expect(page.locator(STAR % comp).first).to_have_text('★')
     page.mouse.move(1400, 890)
     wait_js(page, OPACITY, [STAR % comp, '1'], timeout=3000)  # a favourite's star is always shown
     expect(chip).to_have_text('★ Αγαπημένα · 1')
@@ -105,15 +119,15 @@ def u1_stars(page, out):
     chip.click()
     expect(chip).to_have_attribute('aria-pressed', 'true')
     expect(page.locator('#courses button[data-cm-course]')).to_have_count(2)
-    page.locator(STAR % code).focus()
+    page.locator(STAR % code).first.focus()
     page.keyboard.press('Space')
     expect(page.locator('#courses button[data-cm-course]')).to_have_count(1)
     expect(chip).to_have_text('★ Αγαπημένα · 1')
     wait_js(page, '(id) => document.activeElement?.dataset?.favoriteCourse === id', comp, timeout=3000)  # the focus moved to the list's star left
     chip.click()
-    # Nothing chosen: the map lists «Τα αγαπημένα σου», each with its star.
-    expect(page.locator('#courses .course-group', has_text='Τα αγαπημένα σου')).to_be_visible()
-    expect(page.locator(STAR % comp)).to_have_attribute('aria-pressed', 'true')
+    # Nothing chosen: the list opens with the favourites head, each course with its star.
+    expect(page.locator('#courses .k-cat', has_text='★ Αγαπημένα')).to_be_visible()  # D346: the favourites head of the list
+    expect(page.locator(STAR % comp).first).to_have_attribute('aria-pressed', 'true')
     out['u1_favourites'] = len(favourites())
     return comp
 
@@ -129,7 +143,7 @@ def u1_large_map(page, comp):
     star.click()  # off, from the large map
     wait_js(page, '(id) => !settingsValue.course_list.favorites.includes(id)', comp)
     expect(cell.locator('.row-star[data-favorite-course="%s"]' % comp)).to_have_attribute('aria-pressed', 'false')
-    expect(page.locator('#courses .course-row')).to_have_count(0)  # the left list follows: no favourite left
+    expect(page.locator('#courses .k-cat', has_text='★ Αγαπημένα')).to_have_count(0)  # the left list follows: no favourite left, no head of them
     expect(page.locator('#cm-fav')).to_have_text('★ Αγαπημένα')
 
 
@@ -150,51 +164,33 @@ def run(browser, server, root, refs):
         page.goto(server.origin + '/#' + server.secret + ':el')
         expect(page.locator('#state')).to_have_text('Φορτώθηκε η τοπική cache')
         wait_js(page, '() => settingsLoaded === true && orgLoaded === true')
-        # The map is the default view; nothing chosen: a hint and the total, no long list.
-        expect(page.locator('#cm-view-map')).to_have_attribute('aria-pressed', 'true')
-        expect(page.locator('.cm-grid')).to_be_visible()
-        require(page.locator('#courses button[data-cm-course]').count() == 0, 'no list while nothing is chosen')
-        cell = page.locator('.cm-cell[data-cm-key="Λ|8"]')
-        expect(cell).to_have_text('2')
+        # D346: the left list is the only one: the semesters are heads, the first open and the others folded; a chip or a pill narrows it.
+        expect(page.locator('#courses .k-cat').first).to_have_attribute('aria-expanded', 'true')
+        expect(page.locator('#courses .k-cat[aria-expanded=false]').first).to_be_visible()
+        expect(page.locator('#cm-large')).to_be_visible()
         start = time.perf_counter()
-        cell.click()
+        pick(page, sem=8, row='Λ')
         expect(page.locator('#courses button[data-cm-course]')).to_have_count(2)
-        out['cell_to_list_ms'] = round((time.perf_counter() - start) * 1000, 1)
-        expect(page.locator('#courses .course-group')).to_have_text(['8ο εξάμηνο'])
-        expect(cell).to_have_attribute('aria-pressed', 'true')
-        page.locator('.cm-cell[data-cm-key="Υ|8"]').click(modifiers=['Control'])
+        out['filter_to_list_ms'] = round((time.perf_counter() - start) * 1000, 1)
+        expect(page.locator('#courses .k-cat')).to_have_count(1)
+        expect(page.locator('#courses .k-cat')).to_contain_text('8ο εξάμηνο')
+        pick(page, row='Υ')  # a second flow adds its courses
         expect(page.locator('#courses button[data-cm-course]')).to_have_count(3)
-        page.locator('.cm-cell[data-cm-key="Λ|6"]').click()
-        expect(page.locator('#courses button[data-cm-course]')).to_have_count(1)
-        page.locator('.cm-cell[data-cm-key="Λ|6"]').click()  # the same cell again clears
-        require(page.locator('#courses button[data-cm-course]').count() == 0, 'cleared')
-        # Keyboard: one tab stop; the arrow keys move between cells.
-        page.locator('.cm-cell[data-cm-key="Λ|8"]').focus()
-        page.keyboard.press('ArrowUp')
-        require(page.evaluate('document.activeElement.dataset.cmKey') == 'Υ|8', 'ArrowUp moves to the row above')
-        page.keyboard.press('Enter')
-        expect(page.locator('#courses button[data-cm-course]')).to_have_count(1)
-        require(page.evaluate('document.activeElement.dataset.cmKey') == 'Υ|8', 'focus stays on the cell after a redraw')
         page.locator('#cm-clear').click()
+        pick(page, sem=6, row='Λ')
+        expect(page.locator('#courses button[data-cm-course]')).to_have_count(1)
+        page.locator('#cm-clear').click()
+        expect(page.locator('#courses .k-cat').first).to_be_visible()
         favourite = u1_stars(page, out)  # U1 (D272)
         # Exam Atlas filters and search (greeklish).
-        page.locator('#cm-filters .cm-pill', has_text='4ο').click()
-        expect(page.locator('#courses button[data-cm-course]')).to_have_count(page.evaluate(
-            '() => data.courses.reduce((n, c) => n + c.semesters.filter(s => s === 7 || s === 8).length, 0)'))  # 4th year: under each semester
+        more_filters(page)
+        page.locator('#cm-more .cm-pill', has_text='4ο').click()
+        expect(page.locator('#courses [id^=k-list-sem] button[data-cm-course]')).to_have_count(page.evaluate(
+            '() => data.courses.reduce((n, c) => n + c.semesters.filter(s => s === 7 || s === 8).length, 0)'))  # 4th year: under each semester (a favourite also sits in the favourites group)
         page.locator('#cm-clear').click()
         page.locator('#query').fill('metaglot')
         expect(page.locator('#courses button[data-cm-course]')).to_have_count(1)
         page.locator('#query').fill('')
-        # The list is the secondary view, a private setting kept after a reload.
-        page.locator('#cm-view-list').click()
-        wait_js(page, "() => settingsValue.course_list.view === 'list'")
-        expect(page.locator('#cm-map')).to_be_hidden()
-        require(page.locator('#courses button[data-cm-course]').count() == page.evaluate('data.courses.length'), 'the list shows every course')
-        page.goto(server.origin + '/#' + server.secret + ':el')  # a new page load (the fragment is removed after the first)
-        wait_js(page, '() => settingsLoaded === true && orgLoaded === true && !!data?.snapshot')
-        expect(page.locator('#cm-view-list')).to_have_attribute('aria-pressed', 'true')
-        page.locator('#cm-view-map').click()
-        wait_js(page, "() => settingsValue.course_list.view === 'map'")
         # The large map: course names in the cells; a chip opens the course.
         page.locator('#cm-large').click()
         big = page.locator('.cm-panel')
@@ -205,6 +201,7 @@ def run(browser, server, root, refs):
         # The synthetic PDF course: rename with the form.
         page.locator('#query').fill('synthetic pdf')
         page.locator('#courses button[data-cm-course]').first.click()
+        course_tab(page, 'files')  # D346: the course page's files are on their own tab
         files = page.locator('.org-files').last
         expect(files.locator('.org-file')).to_have_count(3)
         files.locator('.org-file', has_text='alpha.pdf').locator('[data-org-edit]').click()
@@ -223,11 +220,8 @@ def run(browser, server, root, refs):
         expect(page.locator('.org-away')).to_contain_text('beta.pdf → Συνθετικός Κορμός')
         page.locator('#org-toast').get_by_role('button', name='Αναίρεση').click()
         wait_js(page, '() => orgValue.items.length === 1')
-        # Drag onto a year/period of the course page: a new year needs the form; an existing
-        # group is a drop target (here the matrix row of 2026 → the year stays, the period too).
-        page.locator('.org-files').last.locator('.org-file', has_text='beta.pdf').drag_to(page.locator('th[data-org-year="2026"]').last)
-        page.wait_for_timeout(300)
-        require(page.evaluate('() => orgValue.items.length') == 1, 'dropping on its own year changes nothing')
+        # D346: the exam grid and the files are on different tabs of the course page, so a file is no longer dragged onto a year or period
+        # (the rename form and the Organize view move it); the drop onto another course of the left list above stays.
         # The Organize view: the change and the git mv proposal.
         page.locator('#organize').click()
         expect(page.locator('#org-proposal')).to_contain_text("git mv '%s' '1o_Εξάμηνο/DesMou_Synthetic_PDF/2026/KΑΝ/Θέμα Φεβρουάριος.pdf'" % refs[0]['path'])
@@ -315,13 +309,13 @@ def run(browser, server, root, refs):
             const kids = [...h.querySelectorAll('.toolbar>button, .toolbar summary, #exit')];
             return {strip: !!h.querySelector('#strip'), toolbar: !!h.querySelector('.toolbar'), height: r.height,
                     text: h.querySelector('.brand .brand-word').textContent, words: h.textContent.includes('Open Engineering Workspace'),
-                    desmou: getComputedStyle(h.querySelector('.brand .brand-k')).display,  // D3: shown only in «Νέα»
+                    desmou: getComputedStyle(h.querySelector('.brand .brand-k')).display,  // D3, D346: the logo's word is always shown
                     tips: kids.map(b => [b.id, b.title, b.textContent.trim()]),
                     outside: kids.filter(b => { const k = b.getBoundingClientRect(); return k.right > r.right + 1 || k.bottom > r.bottom + 1; }).map(b => b.id)};
         }''')
-        require(bar['strip'] and bar['toolbar'] and bar['height'] == 60 and bar['text'] == 'DesMou' and bar['desmou'] == 'none' and not bar['words'], 'header %r' % bar)
+        require(bar['strip'] and bar['toolbar'] and bar['height'] == 60 and bar['text'] == 'DesMou' and bar['desmou'] == 'flex' and not bar['words'], 'header %r' % bar)
         require(all(t and t == w for _, t, w in bar['tips']) and len(bar['tips']) >= 6 and not bar['outside'], 'header buttons %r' % bar)
-        require(page.locator('header #discovery-launch').is_visible() and page.locator('#strip [data-strip="workspace"]').is_visible(), 'header controls visible')
+        require(page.locator('#query').is_visible() and page.locator('#strip [data-strip="workspace"]').is_visible(), 'header and search controls visible (the sidebar\'s search replaces the header launcher in «Νέα»)')
         out.update(folder_opens=len(opened), organize_items=page.evaluate('() => orgValue.items.length'))
         return out
     finally:

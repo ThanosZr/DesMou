@@ -15,7 +15,7 @@ import json
 import tempfile
 from urllib.parse import urlsplit
 
-from tools.browser_e2e import foreign_request, require, running_server, list_view
+from tools.browser_e2e import foreign_request, require, running_server, list_view, tool
 from tools.e2e_wait import wait_js
 
 
@@ -108,7 +108,7 @@ def run(browser, server):
         expect(spot).to_have_count(0)
         require(page.evaluate('() => document.activeElement?.dataset.featShow') == 'coursemap', 'the focus returns to "Show me"')
         # In Greek: the view and the button.
-        page.locator('#lang').select_option('el')
+        tool(page, '#lang').select_option('el')
         expect(page.locator('#features')).to_have_text('Τι κάνει το DesMou')
         expect(page.locator('.feat-root h2')).to_have_text('✨ Τι κάνει το DesMou')
         expect(page.locator('[data-feature=github] .feat-badge')).to_have_text('Δοκιμαστικό (MOCK)')

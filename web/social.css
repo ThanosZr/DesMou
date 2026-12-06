@@ -1,0 +1,445 @@
+/* D346 (USER, 06/12/2026: «βγάλε το [παλιό], άσε μόνο το νέο και βελτίωσέ το ριζικά, με έμπνευση από insta/discord/threads»).
+   The look of DesMou, redrawn over the same DOM (nothing moves, every button, list and view is the one DesMou has):
+
+     Threads    a quiet feed on a pale canvas: white cards with a hairline, black ink, pill buttons, thin lines that join a
+                thread's posts, a row of actions under each post, a pill composer, tabs underlined in ink.
+     Discord    the rail (round icons that turn into rounded squares, a white pill at the edge that grows when it is
+                open), channels with a # and an unread dot, categories in small capitals, the person's panel at the foot.
+     Instagram  stories: a gradient ring round a course's avatar while something in it is new; a profile page for each
+                course (cover, avatar, counts, buttons, a row of tabs with their own icon, a grid of tiles); ♥ with a pop.
+
+   Colours are literals here, turned into variables by tools/theme_build.py (the light theme neutral, the dark one a
+   graphite feed). `:where(html[data-shell=new])` has no weight, so it sets defaults that any class overrides;
+   `html[data-shell=new] …` overrides shell.css and the view stylesheets, which load before this one. */
+
+html[data-shell=new]{--s-r:20px;--s-rail:72px;--s-ring:linear-gradient(45deg,var(--k-feda75),var(--k-fa7e1e) 28%,var(--k-d62976) 55%,var(--k-962fbf) 78%,var(--k-4f5bd5));--s-ease:cubic-bezier(.2,.8,.2,1)}
+html[data-shell=new],html[data-shell=new] body{background:var(--k-eaf0f6);color:var(--k-17344d)}
+
+/* ------------------------------------------------------------------ defaults for every view
+   Pill buttons, soft inputs, quiet tables: the views keep their own layout, they only wear the new skin. */
+:where(html[data-shell=new]) button{border-radius:999px;border-color:var(--k-d2e0ec);background:var(--k-ffffff);font-weight:600;transition:background .12s,border-color .12s,transform .12s var(--s-ease)}
+:where(html[data-shell=new]) button:hover:not(:disabled){background:var(--k-e0edf8)}
+:where(html[data-shell=new]) button:active:not(:disabled){transform:scale(.97)}
+:where(html[data-shell=new]) button[aria-pressed=true]{background:var(--k-17344d);border-color:var(--k-17344d);color:var(--k-ffffff)}
+:where(html[data-shell=new]) :is(input,select,textarea){border-radius:12px;border-color:var(--k-d2e0ec);background:var(--k-ffffff)}
+:where(html[data-shell=new]) :is(input,select,textarea):focus-visible,:where(html[data-shell=new]) button:focus-visible{outline:2px solid var(--k-2888c7);outline-offset:2px}
+:where(html[data-shell=new]) :is(input[type=checkbox],input[type=radio]){accent-color:var(--k-17344d)}
+:where(html[data-shell=new]) a{color:var(--k-1f75b0)}
+:where(html[data-shell=new]) th{background:transparent;color:var(--k-536d81);font-size:.78rem;font-weight:600;text-transform:none}
+:where(html[data-shell=new]) :is(.panel,.chat-root,.docs-root,.forum-root,.inbox-root,.planner-root) h2{letter-spacing:-.02em}
+html[data-shell=new] .panel{padding:18px 20px}
+html[data-shell=new] .panel h2{font-size:1.3rem;margin:4px 0 10px}
+html[data-shell=new] .hero .hero-card h2{font-size:clamp(2.4rem,5vw,3.9rem);margin:0 0 .6rem}
+html[data-shell=new] .panel p{line-height:1.5}
+html[data-shell=new] *{scrollbar-width:thin;scrollbar-color:var(--k-cad7e4) transparent}
+html[data-shell=new] dialog{border:1px solid var(--k-d2e0ec);border-radius:24px;background:var(--k-ffffff);color:var(--k-17344d);box-shadow:0 24px 80px var(--k-0b1a2840)}
+html[data-shell=new] dialog::backdrop{background:var(--k-0b1a2873)}
+html[data-shell=new] fieldset{border-radius:16px}
+html[data-shell=new] details>summary{cursor:pointer}
+html[data-shell=new] ::selection{background:var(--k-0095f633)}
+
+/* icons: a symbol drawn in the page (web/shell.js SHELL_ICONS, inline SVG, 24 × 24, a line that takes the text's colour) */
+.k-ico{display:inline-grid;place-items:center;flex:none;width:1.3em;height:1.3em;line-height:0;pointer-events:none}
+html[data-shell=new] .k-ico{flex:none} /* the header's «.toolbar span{flex:1}» (app.css) must not stretch an icon in a menu entry */
+.k-ico svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;overflow:visible}
+.k-ico svg .k-fill{fill:currentColor;stroke:none}
+button[aria-pressed=true]>.k-ico svg,.k-on>.k-ico svg{stroke-width:2.4}
+
+/* ------------------------------------------------------------------ the top bar: a thin white bar, the tabs underlined in ink */
+html[data-shell=new] header{gap:10px;padding:0 14px 0 14px;background:var(--k-ffffff);color:var(--k-17344d);border-bottom:1px solid var(--k-d2e0ec);box-shadow:none}
+html[data-shell=new] header .brand-k{gap:10px}
+html[data-shell=new] header .strip{margin:0 4px 0 10px;padding:0;gap:0;align-items:stretch;align-self:stretch;scrollbar-width:none}
+html[data-shell=new] header .strip::-webkit-scrollbar{display:none}
+html[data-shell=new] header .strip-item,html[data-shell=new] header .strip-home{height:auto;flex-basis:176px;min-width:76px;border:0;border-radius:0;background:transparent;color:var(--k-536d81);box-shadow:none}
+html[data-shell=new] header .strip-home.strip-tab{height:auto;flex:0 0 auto;border:0!important;border-radius:0!important;background:transparent!important;color:var(--k-536d81);font-weight:600;box-shadow:none}
+html[data-shell=new] header .strip-tab{font-size:.9rem;font-weight:600;padding-left:12px}
+html[data-shell=new] header .strip-item:hover,html[data-shell=new] header .strip-home.strip-tab:hover{background:var(--k-e0edf8)!important;color:var(--k-17344d)}
+html[data-shell=new] header .strip-item.current,html[data-shell=new] header .strip-home.strip-tab[aria-selected=true]{background:transparent!important;color:var(--k-17344d);box-shadow:inset 0 -2px 0 var(--k-17344d)}
+html[data-shell=new] header .strip-item.current .strip-tab{font-weight:700}
+html[data-shell=new] header .strip-item:not(.current):not(:hover)+.strip-item:not(.current):not(:hover)>.strip-tab{box-shadow:none}
+html[data-shell=new] header .strip-tab::before{width:9px;height:9px;border-radius:50%;margin-right:8px}
+html[data-shell=new] header .strip-x{width:24px;height:24px;border-radius:50%!important;opacity:0}
+html[data-shell=new] header .strip-item:hover .strip-x,html[data-shell=new] header .strip-item.current .strip-x,html[data-shell=new] header .strip-x:focus-visible{opacity:.7}
+html[data-shell=new] header .strip-x:hover{opacity:1;background:var(--k-cad7e4)!important}
+html[data-shell=new] header .strip-chip{margin-bottom:0;height:22px;border-radius:999px!important;font-size:.74rem}
+html[data-shell=new] header .strip-hint{margin:0 0 0 8px;color:var(--k-6f889c)}
+html[data-shell=new] header .strip-item.grouped::after{left:0;right:0;bottom:0;height:2px;border-radius:0}
+html[data-shell=new] header #lang{border-radius:999px;border:1px solid var(--k-d2e0ec);background:var(--k-ffffff)}
+html[data-shell=new] .k-tools{gap:2px}
+html[data-shell=new] .k-ask{width:260px;padding:8px 14px;gap:9px;border:0;border-radius:999px;background:var(--k-eef3f8);color:var(--k-536d81);font-weight:500;font-size:.86rem}
+html[data-shell=new] .k-ask:hover{background:var(--k-e0edf8);color:var(--k-17344d)}
+html[data-shell=new] .k-ask .k-ico{width:1.15em;height:1.15em}
+html[data-shell=new] .k-ask kbd{border:0;border-radius:6px;background:var(--k-ffffff);color:var(--k-536d81);padding:1px 6px;font-weight:600}
+html[data-shell=new] .k-icon{width:38px;height:38px;border:0;border-radius:50%;background:transparent;color:var(--k-17344d);font-size:1rem;display:grid;place-items:center;padding:0}
+html[data-shell=new] .k-icon .k-ico{width:22px;height:22px}
+html[data-shell=new] .k-icon:hover{background:var(--k-e0edf8)}
+html[data-shell=new] .k-more[aria-expanded=true],html[data-shell=new] .k-icon[aria-pressed=true]{background:var(--k-e0edf8);color:var(--k-17344d)}
+html[data-shell=new] .k-more-pop{border:1px solid var(--k-d2e0ec);border-radius:20px;background:var(--k-ffffff);box-shadow:0 18px 50px var(--k-0b1a2840);padding:12px}
+/* the views and windows menus open inside the «⋮» menu (one column, the menu scrolls), not over its next entry */
+html[data-shell=new] .k-more-pop{max-height:calc(100dvh - 84px);overflow-y:auto}
+html[data-shell=new] .k-more-pop .view-menu-body{position:static;width:auto;margin:6px 0 0;padding:10px 2px 2px;border:0;border-top:1px solid var(--k-d2e0ec);border-radius:0;background:transparent;box-shadow:none}
+html[data-shell=new] .k-more-pop .view-menu-body label{display:flex;align-items:center;gap:8px;margin-top:8px}
+html[data-shell=new] .k-more-pop .view-menu-body label[for=dock-grouping]{display:block}
+html[data-shell=new] .k-more-pop .view-menu-body input[type=checkbox]{width:auto;flex:none}
+html[data-shell=new] .k-more-pop #window-list{max-height:none;margin-top:6px}
+html[data-shell=new] .k-more-pop .toolbar>button::before,html[data-shell=new] .k-more-pop summary::before,html[data-shell=new] .k-more-pop #exit::before,html[data-shell=new] .k-more-pop #settings-open::before,html[data-shell=new] .k-more-pop #static::before,html[data-shell=new] .k-more-pop #view-menu>summary::before,html[data-shell=new] .k-more-pop #window-summary::before{content:none;display:none} /* the entry has its line icon: no emoji of the old header beside it */
+html[data-shell=new] .k-more-pop .view-menu-body strong{color:var(--k-536d81);font-size:.78rem;text-transform:uppercase;letter-spacing:.06em}
+
+html[data-shell=new] .layout>aside[hidden]{display:none!important} /* «Προβολή → Πλευρική λίστα μαθημάτων» hides the rail and the list: the flex layout above must not beat [hidden] */
+/* ------------------------------------------------------------------ the rail: Discord's servers with Instagram's line icons */
+@media (min-width:901px){
+  html[data-shell=new] .layout{padding-left:var(--s-rail)}
+  html[data-shell=new] .layout.sidebar-hidden,html[data-shell=new] .detached-workspace .layout{padding-left:0}
+  html[data-shell=new] .side-resize{left:calc(var(--s-rail) + var(--sidebar,270px) - 4px)} /* the handle sits on the sidebar's edge, which the rail's padding moved right */
+  html[data-shell=new] aside>nav{width:var(--s-rail);gap:6px;padding:12px 0 10px;background:var(--k-ffffff);border-right:1px solid var(--k-d2e0ec)}
+  html[data-shell=new] aside>nav>button{width:48px;height:48px;border:0;border-radius:24px;background:transparent;box-shadow:none;color:var(--k-536d81);transition:border-radius .16s var(--s-ease),background .16s,color .16s,transform .12s}
+  html[data-shell=new] aside>nav>button::before{display:none}
+  html[data-shell=new] aside>nav>button>.k-ico{width:25px;height:25px;font-size:1rem}
+  html[data-shell=new] aside>nav>button:hover:not(:disabled){transform:none;border-radius:16px;background:var(--k-e0edf8);color:var(--k-17344d);box-shadow:none}
+  html[data-shell=new] aside>nav>button:active:not(:disabled){transform:scale(.94);box-shadow:none}
+  html[data-shell=new] aside>nav>button:disabled{opacity:.35;filter:none}
+  html[data-shell=new] aside>nav>button[aria-pressed=true]{border-radius:16px;background:var(--k-eef3f8);color:var(--k-17344d);box-shadow:none}
+  html[data-shell=new] aside>nav>button::after{content:"";position:absolute;left:-12px;top:50%;width:4px;height:8px;margin-top:-4px;border-radius:0 4px 4px 0;background:var(--k-17344d);opacity:0;transition:height .16s var(--s-ease),margin-top .16s var(--s-ease),opacity .12s}
+  html[data-shell=new] aside>nav>button:hover:not(:disabled)::after{opacity:1;height:20px;margin-top:-10px}
+  html[data-shell=new] aside>nav>button[aria-pressed=true]::after{opacity:1;height:32px;margin-top:-16px;left:-12px;top:50%;bottom:auto;width:4px;background:var(--k-17344d)}
+  html[data-shell=new] aside>nav>#home{width:52px;height:52px;margin-bottom:6px;border-radius:16px;background:transparent}
+  html[data-shell=new] aside>nav>#home:hover:not(:disabled),html[data-shell=new] aside>nav>#home[aria-pressed=true]{background:transparent;border-radius:16px}
+  html[data-shell=new] aside>nav>#home .k-home-mark{width:44px;height:44px;filter:none}
+  html[data-shell=new] aside>nav>button#cancel:not(:disabled){color:var(--k-ff3040)}
+  html[data-shell=new] aside>.menu-more-wrap{width:var(--s-rail);background:var(--k-ffffff);border-right:1px solid var(--k-d2e0ec);border-top:1px solid var(--k-d2e0ec)}
+  html[data-shell=new] aside>.menu-more-wrap #menu-more{border-radius:999px;color:var(--k-536d81)}
+}
+
+/* ------------------------------------------------------------------ the sidebar: the courses as a channel list with stories */
+html[data-shell=new] aside{background:var(--k-ffffff);border-right:1px solid var(--k-d2e0ec);padding:14px 12px}
+html[data-shell=new] .cm-title h2{font-size:1.35rem;font-weight:800;letter-spacing:-.03em;color:var(--k-17344d)}
+html[data-shell=new] #cm-large{width:34px;height:34px;border-radius:50%;color:var(--k-536d81)}
+html[data-shell=new] #cm-large::before{display:none}
+html[data-shell=new] #cm-large .k-ico{width:20px;height:20px}
+html[data-shell=new] #cm-large:hover{background:var(--k-e0edf8)}
+html[data-shell=new] #query{padding:9px 14px;border:0;border-radius:999px;background:var(--k-eef3f8);font-size:.88rem;margin:4px 0 8px}
+html[data-shell=new] #query:focus-visible{outline:2px solid var(--k-17344d);outline-offset:0;background:var(--k-ffffff)}
+html[data-shell=new] #cm-filters>.cm-pill{padding:5px 13px;border:0;border-radius:999px;background:var(--k-eef3f8);color:var(--k-17344d);font-size:.8rem;font-weight:600}
+html[data-shell=new] #cm-filters>.cm-pill:hover{background:var(--k-e0edf8)}
+html[data-shell=new] #cm-filters>.cm-pill[aria-pressed=true]{background:var(--k-17344d);color:var(--k-ffffff);border:0}
+html[data-shell=new] #cm-filters>.cm-fav-chip{display:inline-flex;align-items:center;gap:5px}
+html[data-shell=new] #cm-filters>.cm-fav-chip[aria-pressed=true]{background:var(--k-ffefd6);color:var(--k-9a4b00)}
+html[data-shell=new] #cm-filters>.cm-more-toggle{background:transparent;border:1px dashed var(--k-cad7e4)}
+html[data-shell=new] .cm-more{border:0;border-radius:16px;background:var(--k-eef3f8)}
+html[data-shell=new] #counts,html[data-shell=new] #courses>.cm-note{padding:0 6px}
+html[data-shell=new] .k-cat{margin:14px 0 4px;padding:4px 6px;font-size:.7rem;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--k-6f889c);border-radius:8px}
+html[data-shell=new] .k-cat:hover{background:transparent;color:var(--k-17344d)}
+html[data-shell=new] .k-count{font-weight:600;letter-spacing:0}
+html[data-shell=new] #courses .course-row{border-radius:14px}
+html[data-shell=new] #courses .course-row:hover{background:var(--k-eef3f8)}
+html[data-shell=new] #courses .cm-course{gap:11px;padding:4px 8px;border-radius:14px;color:var(--k-17344d);font-size:.92rem;font-weight:500}
+html[data-shell=new] #courses .cm-course:hover{background:transparent}
+html[data-shell=new] #courses .course-row.k-current{background:var(--k-eef3f8)}
+html[data-shell=new] #courses .course-row.k-current .cm-course,html[data-shell=new] #courses .cm-course[aria-current=page]{background:transparent;font-weight:700}
+/* the course's avatar: a round letter in the course's own colour; a story ring while its chat has something new */
+html[data-shell=new] #courses .cm-badge{position:relative;min-width:0;width:34px;height:34px;border-radius:50%;font-size:.9rem;font-weight:800;margin:2px 3px}
+html[data-shell=new] #courses .cm-badge::after{content:"";position:absolute;inset:-4px;border-radius:50%;background:var(--s-ring);opacity:0;z-index:-1;transform:scale(.9);transition:opacity .2s,transform .3s var(--s-ease)}
+html[data-shell=new] #courses .course-row[data-story] .cm-badge::after{opacity:1;transform:none}
+html[data-shell=new] #courses .course-row[data-story] .cm-badge{box-shadow:0 0 0 2.5px var(--k-ffffff)}
+html[data-shell=new] #courses .course-row[data-story]:hover .cm-badge::after{animation:s-ring-spin 2.4s linear infinite}
+@keyframes s-ring-spin{to{transform:rotate(360deg)}}
+html[data-shell=new] #courses .k-name{font-size:.92rem}
+html[data-shell=new] #courses .course-row[data-story] .k-name{font-weight:700}
+html[data-shell=new] #courses .course-star,html[data-shell=new] #courses .course-favorite{border:0;background:transparent;border-radius:50%;width:32px;height:32px;min-width:0;padding:0;color:var(--k-6f889c);font-size:1rem;display:grid;place-items:center}
+html[data-shell=new] #courses .course-favorite[aria-pressed=true]{background:transparent;color:var(--k-f5a300);border:0}
+html[data-shell=new] #courses .course-favorite:hover{background:var(--k-e0edf8)}
+html[data-shell=new] .open-views{border:0;background:transparent}
+html[data-shell=new] .open-views h2{font-size:.7rem;font-weight:800;letter-spacing:.07em}
+/* the person's panel */
+html[data-shell=new] .k-me{margin:12px -12px -14px;padding:10px 14px;background:var(--k-ffffff);border-top:1px solid var(--k-d2e0ec);gap:10px}
+html[data-shell=new] .k-av{width:38px;height:38px;border-radius:50%;background:var(--s-ring);position:relative;font-size:.95rem}
+html[data-shell=new] .k-av::before{content:"";position:absolute;inset:2.5px;border-radius:50%;background:var(--k-17344d);z-index:0}
+html[data-shell=new] .k-av{isolation:isolate}
+html[data-shell=new] .k-who:hover,html[data-shell=new] .k-icon:hover{background:var(--k-eef3f8)}
+html[data-shell=new] .k-who b{font-size:.9rem;font-weight:700}
+html[data-shell=new] .k-me .k-icon{width:34px;height:34px}
+html[data-shell=new] .k-me .k-icon .k-ico{width:20px;height:20px}
+
+/* ------------------------------------------------------------------ the page: a pale canvas, the views as white cards */
+html[data-shell=new] main{padding:12px 14px 8px;background:var(--k-eaf0f6)}
+html[data-shell=new] #docks section,html[data-shell=new] .dock-group{background:var(--k-ffffff);border:1px solid var(--k-d2e0ec);border-radius:var(--s-r);box-shadow:none}
+html[data-shell=new] .dock-head{background:var(--k-ffffff);border-bottom:1px solid var(--k-d2e0ec);padding:4px 6px 0}
+html[data-shell=new] .dock-head>.tabs{padding:0 2px;gap:2px;align-items:stretch}
+html[data-shell=new] .tabs button:not(.dock-tool):not(.dock-chip),html[data-shell=new] .dock-tab{border:0;border-radius:0;background:transparent;color:var(--k-536d81);font-weight:600;font-size:.88rem;padding:.7rem .9rem;box-shadow:none}
+html[data-shell=new] .tabs button:not(.dock-tool):not(.dock-chip):hover:not(:disabled){background:transparent;color:var(--k-17344d)}
+html[data-shell=new] .tabs button:not(.dock-tool):not(.dock-chip)[aria-pressed=true],html[data-shell=new] .tabs button:not(.dock-tool):not(.dock-chip)[aria-selected=true],html[data-shell=new] .dock-tab[aria-current=true]{background:transparent;color:var(--k-17344d);border:0;box-shadow:inset 0 -2px 0 var(--k-17344d)}
+html[data-shell=new] .dock-tab.keyed{box-shadow:inset 0 -2px 0 var(--tg)}
+html[data-shell=new] .dock-chip{border-radius:999px!important;height:22px;align-self:center}
+html[data-shell=new] .dock-tool{width:34px;height:34px;min-width:0;padding:0;border:0;border-radius:50%;background:transparent;color:var(--k-536d81);font-size:.95rem}
+html[data-shell=new] .dock-tool:hover{background:var(--k-e0edf8);color:var(--k-17344d)}
+html[data-shell=new] .dock-grip{color:var(--k-6f889c)}
+html[data-shell=new] .dock-float{border:1px solid var(--k-d2e0ec);box-shadow:0 24px 70px var(--k-0b1a2859)}
+/* a floating view keeps its corner handles: the rounded corner is smaller than the 12px handle, which sits inside it */
+html[data-shell=new] .dock-float{border-radius:12px}
+html[data-shell=new] .dock-float>.frame-se{right:0;bottom:0}
+html[data-shell=new] .dock-float>.frame-sw{left:0;bottom:0}
+html[data-shell=new] .dock-float>.frame-ne{right:0;top:0}
+html[data-shell=new] .dock-float>.frame-nw{left:0;top:0}
+html[data-shell=new] footer{gap:6px;font-size:.72rem}
+html[data-shell=new] footer span{border:0;background:var(--k-ffffff);border-radius:999px;padding:4px 11px;color:var(--k-6f889c)}
+html[data-shell=new] .split-resize:hover,html[data-shell=new] .side-resize:hover,html[data-shell=new] .dock-resize:hover{background:var(--k-cad7e4)}
+html[data-shell=new] .dock-menu,html[data-shell=new] .view-menu-body,html[data-shell=new] #menu-more-pop{border:1px solid var(--k-d2e0ec);border-radius:18px;background:var(--k-ffffff);box-shadow:0 18px 50px var(--k-0b1a2840)}
+html[data-shell=new] .dock-menu button,html[data-shell=new] #menu-more-pop>button{border-radius:10px}
+html[data-shell=new] .dock-menu button:hover:not(:disabled),html[data-shell=new] #menu-more-pop>button:hover:not(:disabled){background:var(--k-eef3f8)}
+html[data-shell=new] #k-tip{border-radius:10px;background:var(--k-17344d);color:var(--k-ffffff);box-shadow:0 8px 24px var(--k-0b1a2859)}
+html[data-shell=new] #k-tip span{color:var(--k-cad7e4)}
+html[data-shell=new] .k-card{border:1px solid var(--k-d2e0ec);border-radius:22px;background:var(--k-ffffff)}
+html[data-shell=new] .k-card-go{border-radius:12px;background:var(--k-eef3f8);border-color:transparent}
+html[data-shell=new] .k-card-go:hover,html[data-shell=new] .k-card-go:focus-visible{background:var(--k-e0edf8);border-color:var(--k-17344d)}
+html[data-shell=new] .k-card-facts span{background:var(--k-eef3f8);color:var(--k-17344d)}
+
+@media (max-width:900px){
+  html[data-shell=new] aside>nav{background:var(--k-ffffff);border-bottom:1px solid var(--k-d2e0ec);padding-bottom:6px}
+  html[data-shell=new] aside>nav>button{border-radius:14px}
+  html[data-shell=new] .k-ask{width:auto}
+}
+@media (prefers-reduced-motion:reduce){
+  html[data-shell=new] #courses .course-row[data-story]:hover .cm-badge::after{animation:none}
+  html[data-shell=new] *{transition-duration:.01ms!important}
+}
+
+/* ------------------------------------------------------------------ a course: a profile (Instagram) */
+html[data-shell=new] .panel:has(>.k-course){padding-top:0}
+html[data-shell=new] .k-course{color:var(--k-17344d)}
+html[data-shell=new] .k-cover{height:116px;margin:0 -20px;border-radius:0;background:radial-gradient(circle at 12% -10%,var(--k-ffffff59) 0,transparent 46%),radial-gradient(circle at 92% 120%,var(--k-ffffff40) 0,transparent 50%),linear-gradient(120deg,color-mix(in srgb,var(--cm,var(--k-2f6f9f)) 90%,var(--k-17344d)),color-mix(in srgb,var(--cm,var(--k-2f6f9f)) 55%,var(--k-ffffff)))}
+html[data-shell=new] .k-course-h{display:flex;align-items:flex-end;gap:18px;flex-wrap:wrap;margin:-46px 0 0;padding:0 2px}
+html[data-shell=new] .k-prof-av{position:relative;display:grid;place-items:center;flex:none;width:96px;height:96px;border-radius:50%;border:4px solid var(--k-ffffff);background:var(--cm,var(--k-2f6f9f));color:var(--k-ffffff);font-size:2.5rem;font-weight:800;letter-spacing:-.02em;isolation:isolate}
+html[data-shell=new] .k-prof-av::before{content:"";position:absolute;inset:-8px;border-radius:50%;background:var(--s-ring);z-index:-2;opacity:0}
+html[data-shell=new] .k-prof-av::after{content:"";position:absolute;inset:-4px;border-radius:50%;background:var(--k-ffffff);z-index:-1;opacity:0}
+html[data-shell=new] .k-prof-av[data-story]::before,html[data-shell=new] .k-prof-av[data-story]::after{opacity:1}
+html[data-shell=new] .k-prof-main{flex:1 1 260px;min-width:0;padding-top:50px}
+html[data-shell=new] .k-course-h h2{margin:0;font-size:1.6rem;font-weight:800;letter-spacing:-.03em;line-height:1.15}
+html[data-shell=new] .k-sub{margin:4px 0 0;color:var(--k-536d81);font-size:.88rem}
+html[data-shell=new] .k-stats-row{display:flex;gap:22px;margin:10px 0 0;padding:0;list-style:none;font-size:.9rem}
+html[data-shell=new] .k-stats-row li{display:flex;gap:5px;align-items:baseline;color:var(--k-536d81)}
+html[data-shell=new] .k-stats-row b{color:var(--k-17344d);font-weight:800;font-size:1rem}
+html[data-shell=new] .k-acts{margin-left:auto;flex:1 1 auto;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;padding:0 0 4px}
+html[data-shell=new] .k-btn{min-height:36px;padding:7px 15px;border:0;border-radius:999px;background:var(--k-eef3f8);color:var(--k-17344d);font-size:.85rem;font-weight:650;gap:7px}
+html[data-shell=new] .k-btn:hover:not(:disabled){background:var(--k-e0edf8)}
+html[data-shell=new] .k-btn .k-ico{width:1.2em;height:1.2em}
+html[data-shell=new] .k-btn.k-primary{background:var(--k-2888c7);color:var(--k-ffffff)}
+html[data-shell=new] .k-btn.k-primary:hover:not(:disabled){background:var(--k-1f75b0)}
+html[data-shell=new] .k-btn.k-channel{color:var(--k-17344d)}
+/* the favourite: the profile's main button. Off: ink, «☆ Αγαπημένο»; on: soft, «★ Στα αγαπημένα» with the star in gold. */
+html[data-shell=new] .k-btn.k-star{min-width:0;padding:7px 16px;gap:6px;font-size:.85rem;background:var(--k-17344d);color:var(--k-ffffff)}
+html[data-shell=new] .k-btn.k-star::after{content:attr(data-off);font-weight:650}
+html[data-shell=new] .k-btn.k-star:hover:not(:disabled){background:var(--k-2c4558)}
+html[data-shell=new] .k-btn.k-star[aria-pressed=true]{background:var(--k-eef3f8);color:var(--k-f5a300);border:0}
+html[data-shell=new] .k-btn.k-star[aria-pressed=true]::after{content:attr(data-on);color:var(--k-17344d)}
+html[data-shell=new] .k-btn.k-star[aria-pressed=true]:hover:not(:disabled){background:var(--k-e0edf8)}
+/* the tabs: Instagram's row, a thin line above the open one */
+html[data-shell=new] .k-subtabs{justify-content:center;gap:clamp(12px,4vw,46px);border:0;border-top:1px solid var(--k-d2e0ec);margin:18px -20px 18px;padding:0 20px}
+html[data-shell=new] .k-subtabs>[role=tab]{display:inline-flex;align-items:center;gap:7px;margin-top:-1px;padding:13px 2px;border-top:1px solid transparent;border-radius:0;color:var(--k-6f889c);font-size:.72rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;background:transparent}
+html[data-shell=new] .k-subtabs>[role=tab]:hover{background:transparent;color:var(--k-17344d)}
+html[data-shell=new] .k-subtabs>[role=tab][aria-selected=true]{color:var(--k-17344d);font-weight:800;border-top-color:var(--k-17344d);box-shadow:none;background:transparent}
+html[data-shell=new] .k-subtabs>[role=tab] .k-ico{width:1.45em;height:1.45em}
+html[data-shell=new] .k-tabpanel h3{font-size:.78rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--k-6f889c);margin:22px 0 10px}
+/* the exams: a grid of tiles, a row for each year, a tile for each period (Instagram's grid) */
+html[data-shell=new] table.k-grid{display:block;border:0;font-size:.85rem}
+html[data-shell=new] .k-grid thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+html[data-shell=new] .k-grid tbody{display:grid;gap:12px}
+html[data-shell=new] .k-grid tr{display:grid;grid-template-columns:62px repeat(var(--cols,3),minmax(150px,260px));gap:10px;align-items:stretch}
+html[data-shell=new] .k-grid tbody th{display:grid;place-items:center;width:auto;padding:0;border:0;color:var(--k-17344d);font-size:1.15rem;font-weight:800;letter-spacing:-.02em;background:transparent;text-transform:none}
+html[data-shell=new] .k-grid td{display:block;position:relative;min-height:92px;padding:26px 12px 12px;border:1px solid var(--k-d2e0ec);border-radius:18px;background:var(--k-ffffff);transition:border-color .15s,transform .15s var(--s-ease)}
+html[data-shell=new] .k-grid td::before{content:attr(data-period);position:absolute;left:14px;top:9px;max-width:calc(100% - 28px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--k-6f889c);font-size:.68rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
+html[data-shell=new] .k-grid td:not(.k-none):hover{border-color:var(--k-17344d);transform:translateY(-1px)}
+html[data-shell=new] .k-grid td.k-none{border-style:dashed;background:transparent;color:var(--k-cad7e4);font-size:1.1rem}
+html[data-shell=new] .k-grid td.k-none::before{color:var(--k-cad7e4)}
+html[data-shell=new] .k-cell{gap:6px}
+html[data-shell=new] .k-pdf,html[data-shell=new] .k-sol,html[data-shell=new] .k-thread{min-height:0;padding:4px 10px;border:0;border-radius:999px;font-size:.76rem;font-weight:650}
+html[data-shell=new] .k-pdf{background:var(--k-eef3f8);color:var(--k-17344d)}
+html[data-shell=new] .k-pdf:hover{background:var(--k-e0edf8)}
+html[data-shell=new] .k-sol.k-own{background:var(--k-ffefd6);color:var(--k-9a4b00);border:0}
+html[data-shell=new] .k-thread{background:transparent;border:1px dashed var(--k-cad7e4);color:var(--k-536d81)}
+html[data-shell=new] .k-thread.k-has{background:var(--k-eef3f8);border:0;color:var(--k-17344d)}
+html[data-shell=new] .k-thread.k-unread{background:var(--s-ring);color:var(--k-ffffff);border:0}
+html[data-shell=new] .k-pdf .k-ico,html[data-shell=new] .k-sol .k-ico,html[data-shell=new] .k-thread .k-ico{width:1.15em;height:1.15em}
+html[data-shell=new] .k-note{color:var(--k-6f889c)}
+html[data-shell=new] table.k-dates{font-size:.82rem}
+html[data-shell=new] .k-dates th{padding:8px 6px}
+html[data-shell=new] .k-dates td{padding:8px 6px}
+html[data-shell=new] .k-chip{border-radius:999px;border:0;background:var(--k-eef3f8);color:var(--k-17344d);font-weight:600}
+html[data-shell=new] .k-chip[aria-pressed=true]{background:var(--k-17344d);color:var(--k-ffffff)}
+html[data-shell=new] .hero .hero-card h2 .fold-toggle{font-size:.35em;vertical-align:middle;opacity:.4}
+@media (max-width:760px){html[data-shell=new] .k-grid tr{grid-template-columns:1fr 1fr}html[data-shell=new] .k-grid tbody th{grid-column:1/-1;justify-items:start;place-items:start}html[data-shell=new] .k-acts{justify-content:flex-start}}
+
+/* ------------------------------------------------------------------ the chat: Discord's rail and channels, Threads' posts */
+html[data-shell=new] .chat-root{--chat-rail:var(--k-eaf0f6);--chat-side:var(--k-ffffff);--chat-side-2:var(--k-ffffff);--chat-text:var(--k-17344d);--chat-mute:var(--k-6f889c);--chat-hover:var(--k-eef3f8);--chat-active:var(--k-e0edf8);--chat-accent:var(--k-2888c7);--chat-ink:var(--k-17344d);--chat-soft:var(--k-536d81);grid-template-columns:72px 248px minmax(0,1fr);background:var(--k-ffffff);font-size:.95rem}
+/* narrow chat panels (a dock area beside a page): one column, the rail and channels slide over — the same as chat.css, at this file's specificity */
+@container chat (max-width:700px){
+html[data-shell=new] .chat-root{grid-template-columns:minmax(0,1fr)}
+html[data-shell=new] .chat-rail{width:72px}
+html[data-shell=new] .chat-side{left:72px;width:min(260px,calc(100% - 72px))}
+html[data-shell=new] .chat-msg{padding-right:16px}
+}
+html[data-shell=new] .chat-root button:focus-visible,html[data-shell=new] .chat-dialog button:focus-visible{outline:2px solid var(--k-2888c7)}
+/* the rail: round tiles that turn into rounded squares, the white pill growing at the edge */
+html[data-shell=new] .chat-rail{gap:10px;padding:14px 0;border-right:1px solid var(--k-d2e0ec)}
+html[data-shell=new] .chat-server{width:46px;height:46px;border:0;background:var(--k-ffffff);color:var(--k-17344d)!important;font-size:1.05rem;font-weight:800;box-shadow:inset 0 0 0 1px var(--k-d2e0ec)}
+html[data-shell=new] .chat-server::before{left:-13px;background:var(--k-17344d)}
+html[data-shell=new] .chat-server:hover{border-radius:16px;background:var(--k-17344d);color:var(--k-ffffff)!important;box-shadow:none}
+html[data-shell=new] .chat-server[aria-current=true]{border-radius:16px;background:var(--k-17344d);color:var(--k-ffffff)!important;box-shadow:none}
+html[data-shell=new] .chat-server.discord{background:rgb(88 101 242);color:rgb(255 255 255)!important;box-shadow:none}
+html[data-shell=new] .chat-server.discord:hover{background:rgb(71 82 196);border-radius:16px}
+html[data-shell=new] .chat-server.add,html[data-shell=new] .chat-server.explore{background:var(--k-ffffff);color:var(--k-1d6a3a)!important;font-size:1.3rem;font-weight:500}
+html[data-shell=new] .chat-server.add:hover,html[data-shell=new] .chat-server.explore:hover{background:var(--k-1d6a3a);color:var(--k-ffffff)!important}
+html[data-shell=new] .chat-rail-sep{background:var(--k-d2e0ec)}
+/* the channels */
+html[data-shell=new] .chat-side{background:var(--k-ffffff);border-right:1px solid var(--k-d2e0ec);color:var(--k-17344d)}
+html[data-shell=new] .chat-server-head{height:56px;border-bottom:1px solid var(--k-d2e0ec);box-shadow:none;color:var(--k-17344d)!important;font-weight:800;font-size:1rem;letter-spacing:-.01em;border-radius:0;background:transparent}
+html[data-shell=new] .chat-server-head:hover{background:var(--k-eef3f8)}
+html[data-shell=new] .chat-menu{border:1px solid var(--k-d2e0ec);background:var(--k-ffffff);box-shadow:0 14px 40px var(--k-0b1a2840);border-radius:16px}
+html[data-shell=new] .chat-menu hr{border-top-color:var(--k-d2e0ec)}
+html[data-shell=new] .chat-menu-item{color:var(--k-17344d)!important;border-radius:10px}
+html[data-shell=new] .chat-channels{scrollbar-color:var(--k-cad7e4) transparent}
+html[data-shell=new] .chat-cat-toggle{font-size:.68rem;letter-spacing:.08em;font-weight:800}
+html[data-shell=new] .chat-ch{border-radius:12px;padding:7px 10px;font-weight:550}
+html[data-shell=new] .chat-ch[aria-current=page]{background:var(--k-eef3f8)!important;color:var(--k-17344d)!important;font-weight:750}
+html[data-shell=new] .chat-ch.unread{color:var(--k-17344d)!important;font-weight:800}
+html[data-shell=new] .chat-ch.unread::before{background:var(--k-17344d);left:-9px}
+html[data-shell=new] .chat-ch-row:hover .chat-ch{background:var(--k-eef3f8)}
+html[data-shell=new] .chat-badge{background:var(--k-ff3040);color:rgb(255 255 255);border-radius:999px}
+html[data-shell=new] .chat-me{background:var(--k-ffffff);border-top:1px solid var(--k-d2e0ec);padding:10px 10px 10px 12px}
+html[data-shell=new] .chat-me-who:hover,html[data-shell=new] .chat-me-who:focus-visible{background:var(--k-eef3f8)}
+html[data-shell=new] .chat-me-name{color:var(--k-17344d)}
+html[data-shell=new] .chat-avatar{background:var(--c,var(--k-2888c7));color:rgb(255 255 255)}
+html[data-shell=new] .chat-avatar.me{background:var(--s-ring);isolation:isolate;color:rgb(255 255 255)}
+html[data-shell=new] .chat-avatar.me::before{content:"";position:absolute;inset:2.5px;border-radius:50%;background:var(--c,var(--k-2888c7));z-index:-1}
+/* the head and the notices */
+html[data-shell=new] .chat-main{background:var(--k-ffffff)}
+html[data-shell=new] .chat-head{height:56px;box-shadow:none;border-bottom:1px solid var(--k-d2e0ec);padding:0 14px 0 20px}
+html[data-shell=new] .chat-title{font-size:1.05rem!important;font-weight:800;letter-spacing:-.01em}
+html[data-shell=new] .chat-topic{border-left-color:var(--k-d2e0ec)}
+html[data-shell=new] .chat-head-action{border:0;border-radius:999px;background:var(--k-eef3f8);color:var(--k-17344d);font-weight:600;padding:6px 13px}
+html[data-shell=new] .chat-head-action:hover{background:var(--k-e0edf8)}
+html[data-shell=new] .chat-head-action.discord{background:rgb(88 101 242 / .12);color:rgb(88 101 242)!important}
+html[data-shell=new] .chat-banner{border-radius:18px;margin:12px 20px 0}
+html[data-shell=new] .chat-banner-btn{border-radius:999px}
+html[data-shell=new] .chat-notice{border-radius:14px;margin:8px 20px 0}
+html[data-shell=new] .chat-welcome{padding:32px 20px 10px}
+html[data-shell=new] .chat-welcome-icon{background:var(--k-eef3f8);color:var(--k-17344d)}
+html[data-shell=new] .chat-welcome h3{font-weight:800;letter-spacing:-.03em}
+html[data-shell=new] .chat-day{color:var(--k-6f889c);margin:20px 20px 6px;letter-spacing:.06em;text-transform:uppercase;font-size:.68rem}
+html[data-shell=new] .chat-day::before,html[data-shell=new] .chat-day::after{border-top-color:var(--k-d2e0ec)}
+html[data-shell=new] .chat-new{margin:10px 20px 2px;border-top-color:var(--k-ff3040)}
+html[data-shell=new] .chat-new span{background:var(--k-ff3040);color:rgb(255 255 255);border-radius:999px;padding:0 8px}
+/* a post (Threads): the avatar, a thin line down to the next post of the run, the name, the words, a row of actions */
+html[data-shell=new] .chat-msg{grid-template-columns:38px minmax(0,1fr);column-gap:12px;padding:2px 20px 0 16px}
+html[data-shell=new] .chat-msg.head{margin-top:0;padding-top:14px}
+html[data-shell=new] .chat-msg:hover,html[data-shell=new] .chat-msg:focus-within{background:transparent}
+html[data-shell=new] .chat-msg.editing{background:var(--k-eef3f8)}
+html[data-shell=new] .chat-msg>.chat-avatar{width:38px;height:38px;margin-top:2px}
+html[data-shell=new] .chat-msg::before{content:"";position:absolute;left:34px;top:0;bottom:0;width:2px;border-radius:2px;background:var(--k-d2e0ec);display:none}
+html[data-shell=new] .chat-msg:has(+.chat-msg:not(.head))::before{display:block}
+html[data-shell=new] .chat-msg.head:has(+.chat-msg:not(.head))::before{top:58px}
+html[data-shell=new] .chat-msg:not(.head):not(:has(+.chat-msg:not(.head)))::before{display:block;bottom:auto;height:14px}
+html[data-shell=new] .chat-gutter{padding-top:6px;font-size:.62rem;text-align:center;color:var(--k-6f889c)}
+html[data-shell=new] .chat-author{color:var(--k-17344d);font-weight:800}
+html[data-shell=new] .chat-tag,html[data-shell=new] .chat-when{color:var(--k-6f889c)}
+html[data-shell=new] .chat-you{background:var(--k-eef3f8);color:var(--k-536d81);border-radius:999px;padding:0 7px}
+html[data-shell=new] .chat-body{font-size:.95rem;line-height:1.5}
+html[data-shell=new] .chat-body pre{border-radius:14px;background:var(--k-eef3f8);border-color:transparent}
+html[data-shell=new] .chat-body code{background:var(--k-eef3f8);border-radius:6px}
+html[data-shell=new] .chat-body blockquote{border-left-color:var(--k-cad7e4);color:var(--k-536d81)}
+html[data-shell=new] .chat-reply-ref::before{border-color:var(--k-cad7e4)}
+html[data-shell=new] .chat-tools{position:static;grid-column:2;display:flex;align-items:center;gap:2px;margin:3px 0 6px -8px;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;opacity:.55;pointer-events:auto;transition:opacity .15s}
+html[data-shell=new] .chat-msg:hover .chat-tools,html[data-shell=new] .chat-tools:focus-within{opacity:1}
+html[data-shell=new] .chat-tools button{display:inline-flex;align-items:center;justify-content:center;gap:4px;width:auto;min-width:34px;height:32px;padding:0 8px;border:0;border-radius:999px;background:transparent;color:var(--k-536d81);font-size:.8rem;font-weight:650}
+html[data-shell=new] .chat-tools button .k-ico{width:19px;height:19px}
+html[data-shell=new] .chat-tools button:hover{background:var(--k-eef3f8);color:var(--k-17344d)}
+html[data-shell=new] .chat-tools button.chat-like.on{color:var(--k-ff3040)}
+html[data-shell=new] .chat-tools button.chat-like.on .k-ico svg{fill:currentColor}
+html[data-shell=new] .chat-tools button.chat-like:active .k-ico{animation:chat-beat .35s var(--s-ease)}
+html[data-shell=new] .chat-tools button.chat-tool-block:hover{background:var(--k-fde8e8);color:var(--k-b42318)}
+html[data-shell=new] .chat-tools button.chat-danger-ink:hover{background:var(--k-fde8e8)}
+@keyframes chat-beat{0%{transform:scale(1)}40%{transform:scale(1.45)}100%{transform:scale(1)}}
+html[data-shell=new] .chat-heart-pop{position:absolute;left:50%;top:44%;z-index:3;font-size:3.4rem;line-height:1;color:var(--k-ff3040);pointer-events:none;transform:translate(-50%,-50%) scale(.2);opacity:0;animation:chat-pop .85s cubic-bezier(.2,.8,.2,1) forwards;filter:drop-shadow(0 4px 10px var(--k-ff304066))}
+@keyframes chat-pop{0%{opacity:0;transform:translate(-50%,-50%) scale(.2)}18%{opacity:1;transform:translate(-50%,-50%) scale(1.25)}45%{transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(-50%,-90%) scale(1.1)}}
+html[data-shell=new] .chat-reactions{margin-top:6px}
+html[data-shell=new] .chat-react{border-radius:999px;background:var(--k-eef3f8);padding:2px 10px}
+html[data-shell=new] .chat-react[aria-pressed=true]{background:var(--k-ffffff);border-color:var(--k-17344d)}
+html[data-shell=new] .chat-react-n{color:var(--k-17344d)}
+html[data-shell=new] .chat-picker{border-radius:999px;padding:4px 8px;border-color:var(--k-d2e0ec);box-shadow:0 8px 24px var(--k-0b1a2833)}
+html[data-shell=new] .chat-pick{border-radius:50%}
+html[data-shell=new] .chat-confirm{border-radius:14px}
+/* the composer: a pill, a round send button */
+html[data-shell=new] .chat-compose{padding:8px 20px 14px}
+html[data-shell=new] .chat-replybar{border-radius:18px 18px 0 0;background:var(--k-eef3f8)}
+html[data-shell=new] .chat-box{align-items:center;gap:6px;padding:4px 6px 4px 18px;border-radius:999px;background:var(--k-eef3f8);border:0}
+html[data-shell=new] .chat-box:focus-within{background:var(--k-ffffff);box-shadow:inset 0 0 0 1.5px var(--k-17344d)}
+html[data-shell=new] .chat-replybar:not([hidden])+.chat-box{border-radius:0 0 24px 24px}
+html[data-shell=new] .chat-send{display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:var(--k-17344d);color:var(--k-ffffff)!important}
+html[data-shell=new] .chat-send .k-ico{width:19px;height:19px}
+html[data-shell=new] .chat-send:hover{background:var(--k-2c4558)}
+html[data-shell=new] .chat-hint{margin:6px 0 0 18px}
+html[data-shell=new] .chat-dialog{border-radius:24px}
+html[data-shell=new] .chat-primary{border-radius:999px;background:var(--k-17344d);color:var(--k-ffffff)!important}
+html[data-shell=new] .chat-primary:hover{background:var(--k-2c4558)}
+html[data-shell=new] .chat-quiet{border-radius:999px}
+html[data-shell=new] .chat-input-line,html[data-shell=new] .chat-select,html[data-shell=new] .chat-hash-input{border-radius:14px;background:var(--k-eef3f8);border-color:transparent}
+html[data-shell=new] .chat-follow{border-radius:999px}
+html[data-shell=new] .chat-swatch[aria-checked=true]{box-shadow:0 0 0 2px var(--k-17344d)}
+@media (prefers-reduced-motion:reduce){html[data-shell=new] .chat-heart-pop{animation:none;opacity:0}html[data-shell=new] .chat-tools button.chat-like:active .k-ico{animation:none}}
+
+/* ------------------------------------------------------------------ D347: pins, moderators, mentions, saved messages */
+html[data-shell=new] .chat-compose{position:relative}
+html[data-shell=new] .chat-pinned{display:flex;align-items:center;gap:6px;margin:0 0 2px;font-size:.72rem;font-weight:700;color:var(--k-536d81);letter-spacing:.01em}
+html[data-shell=new] .chat-pinned .k-ico{width:14px;height:14px;color:var(--k-0095f6)}
+html[data-shell=new] .chat-msg.pinned::after{content:"";position:absolute;left:0;top:10px;bottom:4px;width:3px;border-radius:0 3px 3px 0;background:var(--k-0095f6)}
+html[data-shell=new] .chat-msg{position:relative}
+html[data-shell=new] .chat-pinbar{display:flex;align-items:center;gap:10px;width:calc(100% - 40px);margin:8px 20px 0;padding:8px 14px;border:0;border-radius:16px;background:var(--k-eef3f8);color:var(--k-17344d);text-align:left;font:inherit;cursor:pointer}
+html[data-shell=new] .chat-pinbar:hover{background:var(--k-e0edf8)}
+html[data-shell=new] .chat-pinbar .k-ico{flex:none;width:18px;height:18px;color:var(--k-0095f6)}
+html[data-shell=new] .chat-pinbar b{flex:none;font-size:.8rem;font-weight:800}
+html[data-shell=new] .chat-pinbar-text{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.85rem;color:var(--k-536d81)}
+html[data-shell=new] .chat-mod{padding:0 7px;border-radius:999px;background:var(--k-0095f6);color:var(--k-ffffff);font-size:.62rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase;line-height:1.5}
+html[data-shell=new] .chat-mention{padding:0 5px;border-radius:7px;background:var(--k-e0edf8);color:var(--k-0a6fd1);font-weight:650;cursor:pointer}
+html[data-shell=new] .chat-mention.me{background:var(--k-0095f6);color:var(--k-ffffff)}
+html[data-shell=new] .chat-mentions{position:absolute;left:20px;right:20px;bottom:calc(100% - 4px);z-index:5;display:grid;gap:2px;padding:6px;border:1px solid var(--k-d2e0ec);border-radius:18px;background:var(--k-ffffff);box-shadow:0 14px 40px var(--k-0b1a2840)}
+html[data-shell=new] .chat-mentions[hidden]{display:none}
+html[data-shell=new] .chat-mention-opt{display:flex;align-items:center;gap:10px;width:100%;padding:7px 10px;border:0;border-radius:12px;background:transparent;color:var(--k-17344d);font:inherit;text-align:left;cursor:pointer}
+html[data-shell=new] .chat-mention-opt.on,html[data-shell=new] .chat-mention-opt:hover{background:var(--k-eef3f8)}
+html[data-shell=new] .chat-mention-opt .chat-avatar{width:26px;height:26px;font-size:.7rem}
+html[data-shell=new] .chat-badge.mention{background:var(--k-ff3040)}
+html[data-shell=new] .chat-saved-row{display:flex;align-items:center;gap:10px;width:calc(100% - 16px);margin:6px 8px 4px;padding:8px 10px;border:0;border-radius:12px;background:transparent;color:var(--k-17344d);font:inherit;font-weight:650;text-align:left;cursor:pointer}
+html[data-shell=new] .chat-saved-row:hover{background:var(--k-eef3f8)}
+html[data-shell=new] .chat-saved-row .k-ico{width:19px;height:19px}
+html[data-shell=new] .chat-saved-n{margin-left:auto;font-size:.72rem;font-weight:800;color:var(--k-6f889c)}
+html[data-shell=new] .chat-tools button.chat-save.on,html[data-shell=new] .chat-tools button.chat-pin.on{color:var(--k-0095f6)}
+html[data-shell=new] .chat-tools button.chat-save.on .k-ico svg,html[data-shell=new] .chat-tools button.chat-pin.on .k-ico svg{fill:currentColor}
+html[data-shell=new] .chat-pin-row{display:grid;gap:6px;padding:12px 0;border-bottom:1px solid var(--k-d2e0ec)}
+html[data-shell=new] .chat-pin-row:last-of-type{border-bottom:0}
+html[data-shell=new] .chat-pin-who{display:flex;align-items:center;gap:8px;font-size:.85rem}
+html[data-shell=new] .chat-pin-who time,html[data-shell=new] .chat-muted{color:var(--k-6f889c);font-size:.8rem}
+html[data-shell=new] .chat-pin-who .chat-avatar{width:24px;height:24px;font-size:.65rem}
+html[data-shell=new] .chat-pin-text{margin:0;line-height:1.45;overflow-wrap:anywhere}
+html[data-shell=new] .chat-pin-row .chat-quiet{justify-self:start}
+
+/* ------------------------------------------------------------------ D346/D347: the Navigator at hand, on every page */
+.k-fab{position:fixed;right:22px;bottom:22px;z-index:50;display:flex;align-items:center;gap:0;height:56px;min-width:56px;padding:0;border:0;border-radius:999px;color:var(--k-ffffff);font:inherit;font-weight:750;cursor:pointer;
+  background:linear-gradient(135deg,var(--k-4f5bd5),var(--k-962fbf) 40%,var(--k-d62976) 70%,var(--k-fa7e1e));box-shadow:0 10px 30px var(--k-0b1a2859),inset 0 0 0 1px var(--k-ffffff40);transition:transform .2s var(--s-ease,ease),box-shadow .2s}
+.k-fab[hidden]{display:none}
+.k-fab .k-ico{display:grid;place-items:center;width:56px;height:56px;flex:none}
+.k-fab .k-ico svg{width:26px;height:26px}
+.k-fab-label{max-width:0;overflow:hidden;white-space:nowrap;opacity:0;transition:max-width .28s var(--s-ease,ease),opacity .2s,padding .28s}
+.k-fab:hover,.k-fab:focus-visible{transform:translateY(-2px);box-shadow:0 14px 36px var(--k-0b1a2873),inset 0 0 0 1px var(--k-ffffff40)}
+.k-fab:hover .k-fab-label,.k-fab:focus-visible .k-fab-label{max-width:190px;opacity:1;padding-right:22px}
+.navigator-pop{position:fixed;right:22px;bottom:22px;z-index:60;display:flex;flex-direction:column;width:min(430px,calc(100vw - 24px));height:min(640px,calc(100vh - 96px));border:1px solid var(--k-d2e0ec);border-radius:26px;background:var(--k-ffffff);color:var(--k-17344d);box-shadow:0 28px 80px var(--k-0b1a2866);overflow:hidden;animation:navpop-in .26s var(--s-ease,ease)}
+.navigator-pop[hidden]{display:none}
+@keyframes navpop-in{from{opacity:0;transform:translateY(16px) scale(.97)}to{opacity:1;transform:none}}
+.navigator-pop-head{display:flex;align-items:center;gap:10px;flex:none;padding:12px 12px 12px 18px;border-bottom:1px solid var(--k-d2e0ec)}
+.navigator-pop-head .k-ico{width:22px;height:22px}
+.navigator-pop-head strong{font-size:1rem;font-weight:800;letter-spacing:-.01em}
+.navigator-pop-grow{flex:1}
+.navigator-pop-btn{display:grid;place-items:center;width:34px;height:34px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--k-536d81);cursor:pointer}
+.navigator-pop-btn:hover,.navigator-pop-btn:focus-visible{background:var(--k-eef3f8);color:var(--k-17344d)}
+.navigator-pop-btn .k-ico{width:18px;height:18px}
+.navigator-pop-body{flex:1;min-height:0;overflow:auto;padding:12px 14px 14px;overscroll-behavior:contain}
+.navigator-pop-body .navigator-root{min-height:0}
+@media (max-width:640px){.k-fab{right:14px;bottom:14px}.navigator-pop{right:8px;bottom:8px;border-radius:22px;height:min(640px,calc(100vh - 24px))}}
+@media (prefers-reduced-motion:reduce){.navigator-pop{animation:none}.k-fab,.k-fab-label{transition:none}}
