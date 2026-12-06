@@ -302,6 +302,7 @@ def run(browser, server, root):
         lc.locator('[data-dt-cover="author"]').fill('Α. Φοιτητής & Σία')
         lc.locator('[data-dt-cover-save]').click()
         expect(lc.locator('[data-dt-cover-status]')).to_contain_text('between the “desmou:cover” comments')
+        expect(led.locator('.docs-source')).to_have_value(re.compile(r'% desmou:cover begin'))  # written before it is read (WebKit read it first once, D345)
         with_cover = led.locator('.docs-source').input_value()
         require('% desmou:cover begin' in with_cover and '\\usepackage{xcolor} % desmou:cover' in with_cover and 'Α. Φοιτητής \\& Σία' in with_cover, 'titlepage written')
         require(server.documents.files(tex['id'])['cover']['author'] == 'Α. Φοιτητής & Σία', 'LaTeX cover kept in the record')
