@@ -449,6 +449,16 @@ html[data-shell=new] .chat-pin-who time,html[data-shell=new] .chat-muted{color:v
 html[data-shell=new] .chat-pin-who .chat-avatar{width:24px;height:24px;font-size:.65rem}
 html[data-shell=new] .chat-pin-text{margin:0;line-height:1.45;overflow-wrap:anywhere}
 html[data-shell=new] .chat-pin-row .chat-quiet{justify-self:start}
+html[data-shell=new] .chat-search-input{margin-bottom:8px}
+html[data-shell=new] .chat-search-scope{display:flex;align-items:center;gap:8px;margin:0 0 6px;font-size:.85rem;color:var(--k-536d81)}
+html[data-shell=new] .chat-search-results{max-height:56dvh;overflow:auto}
+html[data-shell=new] .chat-pin-text mark,html[data-shell=new] #discovery-results mark{padding:0 2px;border-radius:4px;background:var(--k-fff1c2);color:inherit}
+html[data-shell=new] .chat-find{margin-left:auto}
+html[data-shell=new] .chat-members-head{margin:12px 0 4px;font-size:.78rem;letter-spacing:.02em;color:var(--k-6f889c)}
+html[data-shell=new] .chat-member-row{display:flex;align-items:center;gap:10px;padding:6px 0}
+html[data-shell=new] .chat-member-who{display:flex;align-items:baseline;gap:6px;flex:1;min-width:0;flex-wrap:wrap}
+html[data-shell=new] .chat-member-who b{overflow-wrap:anywhere}
+html[data-shell=new] .chat-member-count{white-space:nowrap}
 
 /* ------------------------------------------------------------------ D346/D347: the Navigator at hand, on every page */
 .k-fab{position:fixed;right:22px;bottom:22px;z-index:50;display:flex;align-items:center;gap:0;height:56px;min-width:56px;padding:0;border:0;border-radius:999px;color:var(--k-ffffff);font:inherit;font-weight:750;cursor:pointer;

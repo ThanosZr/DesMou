@@ -207,6 +207,7 @@ function settingsBoot(){
         fieldset('settings-experimental',...choice('settings-attach'),check('settings-cache'),check('settings-omnibox')),
         fieldset('settings-contribution',...choice('settings-route'),relayLabel,relay,...choice('settings-license'),hint('settings-contrib-hint')),
         fieldset('settings-forum',...text('settings-forum-url','url','https://forum.example.org'),...text('settings-forum-search','url','https://forum.example.org/search?q={q}'),...choice('settings-forum-window'),check('settings-forum-keep'),hint('settings-forum-hint')),
+        fieldset('settings-chat',...(typeof chatNotifySetting==='function'?[chatNotifySetting()]:[])),
         fieldset('settings-infra',...text('settings-infra-url','url','https://desmou.example.org'),hint('settings-infra-hint'),settingsInfraRow()));
     const status=node('p');status.id='settings-status';status.setAttribute('role','status');
     const actions=node('div');actions.className='settings-actions';
@@ -232,6 +233,7 @@ function settingsLabels(){
     settingsFill($('settings-dialog').open?settingsRead():settingsValue);
     settingsStatusDraw();
     settingsMenuMoreDraw(); // U2
+    if(typeof chatNotifyDraw==='function')chatNotifyDraw(); // D357
     if($('menu-pick')?.open)settingsMenuPickDraw();
 }
 function settingsFill(v=settingsValue){
@@ -271,7 +273,7 @@ function settingsRead(){
     return v;
 }
 function settingsStatusDraw(){const s=$('settings-status');if(s)s.textContent=settingsMessage?sw(settingsMessage,settingsMessageN):settingsStatus==='unsupported'?sw('unsupported'):'';}
-function settingsOpen(focus){const d=$('settings-dialog');if(!d)return;settingsMessage='';settingsFill();settingsStatusDraw();if(!d.open)d.showModal();($(typeof focus==='string'&&focus)||$('settings-group')).focus();}
+function settingsOpen(focus){const d=$('settings-dialog');if(!d)return;settingsMessage='';settingsFill();if(typeof chatNotifyDraw==='function')chatNotifyDraw();settingsStatusDraw();if(!d.open)d.showModal();($(typeof focus==='string'&&focus)||$('settings-group')).focus();}
 
 // ---------------------------------------------------------------- R-18 crash-safe drafts
 // Unsaved planner forms (the same test as plannerHasUnsaved) are written to the private

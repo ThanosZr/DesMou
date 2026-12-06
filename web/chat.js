@@ -85,6 +85,22 @@ Object.assign(chatWords.el,{pin:'Καρφίτσωμα στο κανάλι',unpin
   pinsNote:'Καρφιτσώνει μόνο ο δημιουργός του καναλιού και οι διαχειριστές.',save:'Αποθήκευση',unsave:'Αφαίρεση από τα αποθηκευμένα',saved:'Αποθηκευμένα',savedTitle:'Αποθηκευμένα μηνύματα',
   savedEmpty:'Τίποτα αποθηκευμένο ακόμα. Πάτα το σελιδοδείκτη κάτω από ένα μήνυμα για να το κρατήσεις εδώ.',savedPrivate:'Μόνο εσύ βλέπεις αυτή τη λίστα· μένει σε αυτόν τον υπολογιστή.',
   modTag:'διαχ.',modTitle:'Διαχειριστής: καρφιτσώνει σε κάθε κανάλι',mentionPeople:'Άνθρωποι',mentionsN:'{n} αναφορές',open:'Άνοιγμα',inChannel:'στο {n}',like:'Μου αρέσει'});
+Object.assign(chatWords.en,{search:'Search the chat',searchPlaceholder:'Words in a message or in a name…',searchHint:'Type words: a message must hold all of them, in its text or in its author\u2019s name. Accents and capitals do not matter.',
+  searchNone:'No message found.',searchMore:'The {n} newest are shown: add a word to narrow it down.',searchHere:'Only this channel',searchMessages:'Chat messages',searchType:'Type words to search the chat\u2019s messages.'});
+Object.assign(chatWords.el,{search:'Αναζήτηση στο chat',searchPlaceholder:'Λέξεις σε μήνυμα ή σε όνομα…',searchHint:'Γράψε λέξεις: το μήνυμα πρέπει να τις έχει όλες, στο κείμενο ή στο όνομα του συντάκτη. Οι τόνοι και τα κεφαλαία δεν μετράνε.',
+  searchNone:'Δεν βρέθηκε μήνυμα.',searchMore:'Φαίνονται τα {n} νεότερα: πρόσθεσε μια λέξη για να στενέψει.',searchHere:'Μόνο αυτό το κανάλι',searchMessages:'Μηνύματα chat',searchType:'Γράψε λέξεις για να ψάξεις στα μηνύματα του chat.'});
+Object.assign(chatWords.en,{notifyLegend:'Chat notices',notifyLabel:'Show a desktop notice for a reply to my message or for my @name',
+  notifyHint:'Only while DesMou is open, from the messages already on this computer: nothing is sent anywhere. The window asks for permission once.',
+  notifyDenied:'The window did not allow notices. Allow them for DesMou in the window\u2019s site settings, then switch this on again.',notifyUnsupported:'This window cannot show desktop notices.',
+  noticeReply:'{n} replied to you',noticeMention:'{n} mentioned you',noticeMore:'{n} more for you in the chat'});
+Object.assign(chatWords.el,{notifyLegend:'Ειδοποιήσεις chat',notifyLabel:'Ειδοποίηση στην επιφάνεια εργασίας για απάντηση σε μήνυμά μου ή για το @όνομά μου',
+  notifyHint:'Μόνο όσο είναι ανοιχτό το DesMou, από τα μηνύματα που ήδη έχει ο υπολογιστής: δεν στέλνεται τίποτα πουθενά. Το παράθυρο ζητά άδεια μία φορά.',
+  notifyDenied:'Το παράθυρο δεν επέτρεψε ειδοποιήσεις. Επίτρεψέ τες για το DesMou στις ρυθμίσεις ιστότοπου του παραθύρου και ξαναενεργοποίησε αυτό.',notifyUnsupported:'Αυτό το παράθυρο δεν μπορεί να δείξει ειδοποιήσεις.',
+  noticeReply:'Απάντηση από {n}',noticeMention:'{n}: σε ανέφερε',noticeMore:'{n} ακόμη για σένα στο chat'});
+Object.assign(chatWords.en,{members:'Members',membersIn:'People who wrote in {n}',membersAll:'People who wrote in the chat',modsHead:'Moderators · {n}',othersHead:'Members · {n}',youTag:'you',
+  nMsg1:'1 message',nMsgN:'{n} messages',membersNone:'Nobody has written here yet.',membersNote:'This is who wrote, not who is online: the chat has no presence.',mention:'@',mentionTitle:'Write {n} in the message'});
+Object.assign(chatWords.el,{members:'Μέλη',membersIn:'Άνθρωποι που έγραψαν στο {n}',membersAll:'Άνθρωποι που έγραψαν στο chat',modsHead:'Διαχειριστές · {n}',othersHead:'Μέλη · {n}',youTag:'εσύ',
+  nMsg1:'1 μήνυμα',nMsgN:'{n} μηνύματα',membersNone:'Κανείς δεν έχει γράψει εδώ ακόμα.',membersNote:'Αυτοί έγραψαν, όχι αυτοί που είναι συνδεδεμένοι τώρα: το chat δεν έχει παρουσία.',mention:'@',mentionTitle:'Γράψε {n} στο μήνυμα'});
 const cw=(k,vars)=>{let s=chatWords[typeof lang==='string'&&lang==='el'?'el':'en'][k];if(s===undefined)s=k;if(vars)for(const [a,b] of Object.entries(vars))s=s.split('{'+a+'}').join(String(b));return s;};
 const CHAT_GROUP_MS=7*60*1000; // consecutive messages of one author within 7 minutes form a group (as Discord)
 const chat={noKatex:false,state:null,current:null,messages:new Map(),drafts:new Map(),readAtOpen:new Map(),reply:null,edit:null,confirm:null,picker:null,menu:false,side:false,notice:'',loading:false,pending:null,failed:false,light:null,sig:'',lightAt:0};
@@ -481,6 +497,8 @@ function chatDrawHead(v){
     const chan=chatBtn('chat-head-action',cw('toCourseChannel'),null,()=>chatSelect(c.courseChannel));chan.dataset.focus='thread-channel';
     parts.push(back,chan);
   }
+  const people=chatSym(chatBtn('chat-icon-btn visible chat-people','👥',cw('members'),chatMembersDialog),'users');people.dataset.focus='head-members';people.dataset.chatMembers='1';parts.push(people);
+  const find=chatSym(chatBtn('chat-icon-btn visible chat-find','🔍',cw('search'),chatSearchDialog),'search');find.dataset.focus='head-search';find.dataset.chatFind='1';parts.push(find);
   const t=chat.state?.transport,on=!!t?.on;
   const net=chatBtn('chat-head-action lan'+(on?' on':''),on?cw('lanOn',{n:t.peers}):cw('lanConnect'),cw('lanTitle'),chatLanDialog);net.dataset.focus='head-lan';net.dataset.chatLan=on?'on':'off';parts.push(net);
   const r=chat.state?.relay;
@@ -696,6 +714,119 @@ function chatMentionPick(panel,p){
   v.mention=null;chatMentionDraw(panel);chatGrow(i);if(chat.current&&!chat.edit)chat.drafts.set(chat.current,i.value);chatCounter(panel);i.focus();
 }
 function chatJump(id){for(const p of chatPanels){const e=p.querySelector('[data-msg="'+CSS.escape(id)+'"]');if(e){e.scrollIntoView({block:'center'});e.classList.remove('flash');void e.offsetWidth;e.classList.add('flash');return;}}}
+// ---------------------------------------------------------------- D358 (plan C step 1): the members' panel
+// Who wrote in the channel on the screen, by role (the moderators first: D347) and by the number of messages; from `/api/chat/members`, a read of the
+// fold. It is not a list of who is online: no event of this chat says that.
+function chatMentionInsert(handle){
+  for(const p of chatPanels){
+    const i=p._chat?.input;
+    if(i&&p.isConnected){const v=i.value;i.value=(v&&!/\s$/.test(v)?v+' ':v)+handle+' ';chatGrow(i);i.dispatchEvent(new Event('input',{bubbles:true}));i.focus();i.setSelectionRange(i.value.length,i.value.length);return true;}
+  }
+  return false;
+}
+async function chatMembersDialog(){
+  const ch=chat.current||null;let list=[];
+  try{list=(await api('/api/chat/members',{ch})).members;}catch{chatFail({});}
+  chatDialog(cw('members'),(body,d)=>{
+    const c=ch?chatChannel(ch):null;
+    body.append(chatEl('p','chat-muted',c?cw('membersIn',{n:chatChannelName(c)}):cw('membersAll')));
+    if(!list.length)body.append(chatEl('p','chat-muted',cw('membersNone')));
+    for(const [role,heading] of [['mod','modsHead'],['member','othersHead']]){
+      const rows=list.filter(m=>(m.mod?'mod':'member')===role);if(!rows.length)continue;
+      const group=chatEl('section','chat-members-group');group.dataset.membersGroup=role;group.append(chatEl('h3','chat-members-head',cw(heading,{n:rows.length})));
+      for(const m of rows){
+        const row=chatEl('div','chat-member-row');row.dataset.member=m.author;
+        const av=chatEl('span','chat-avatar small',chatInitials(m.name));av.style.setProperty('--c',m.color);av.setAttribute('aria-hidden','true');
+        const who=chatEl('div','chat-member-who');who.append(chatEl('b','',m.name),chatEl('span','chat-muted','#'+m.tag));
+        if(m.mod){const mt=chatEl('span','chat-mod',cw('modTag'));mt.title=cw('modTitle');who.append(mt);}
+        if(m.me)who.append(chatEl('span','chat-muted',cw('youTag')));
+        const n=chatEl('span','chat-muted chat-member-count',m.count===1?cw('nMsg1'):cw('nMsgN',{n:m.count}));
+        row.append(av,who,n);
+        if(!m.me){const at=chatBtn('chat-quiet',cw('mention'),cw('mentionTitle',{n:'@'+m.name+'#'+m.tag}),()=>{d.close();chatMentionInsert('@'+m.name+'#'+m.tag);});at.dataset.chatMention=m.author;row.append(at);}
+        group.append(row);
+      }
+      body.append(group);
+    }
+    body.append(chatEl('p','chat-muted',cw('membersNote')));
+  });
+}
+// ---------------------------------------------------------------- D356 (plan C step 1): the search in the chat
+// The backend (`/api/chat/search`, a read of the fold in memory: no event, nothing leaves the computer) does the matching: every word in the
+// text or in the author's name, accents and case ignored. This copy of the folding only finds where to put the highlight.
+function chatFold(s){return String(s).normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/ς/g,'σ');}
+function chatSearchTerms(q){const out=[];for(const w of chatFold(q).split(/\s+/))if(w&&!out.includes(w))out.push(w);return out.slice(0,8);}
+// [from,to) ranges of `text` (UTF-16 offsets of the original letters) that hold a term, merged
+function chatMarkRanges(text,terms){
+  const s=String(text),start=[],stop=[];let folded='';
+  for(let i=0;i<s.length;){const ch=String.fromCodePoint(s.codePointAt(i)),f=chatFold(ch);for(let k=0;k<f.length;k++){start.push(i);stop.push(i+ch.length);}folded+=f;i+=ch.length;}
+  const found=[];
+  for(const w of terms){if(!w)continue;for(let at=folded.indexOf(w);at!==-1;at=folded.indexOf(w,at+w.length))found.push([start[at],stop[at+w.length-1]]);}
+  found.sort((a,b)=>a[0]-b[0]||b[1]-a[1]);
+  const out=[];for(const r of found){const l=out[out.length-1];if(l&&r[0]<=l[1])l[1]=Math.max(l[1],r[1]);else out.push([r[0],r[1]]);}
+  return out;
+}
+// A message's words around its first hit (at most `max` letters), as plain text
+function chatSnippet(text,terms,max=180){
+  // not `chatExcerpt`: it drops «#», and a search for «#6891» or a handle must still find where the words are
+  const s=String(text||'').replace(/```[\s\S]*?```/g,' ⌨ ').replace(/[*~`]+/g,'').replace(/\s+/g,' ').trim(),first=chatMarkRanges(s,terms)[0];
+  if(s.length<=max||!first)return s.length<=max?s:s.slice(0,max-1)+'…';
+  const from=Math.max(0,Math.min(first[0]-40,s.length-max)),cut=s.slice(from,from+max);
+  return (from>0?'…':'')+cut+(from+max<s.length?'…':'');
+}
+function chatMarked(el,text,terms){
+  let at=0;
+  for(const [a,b] of chatMarkRanges(text,terms)){if(a>at)el.append(text.slice(at,a));el.append(chatEl('mark','',text.slice(a,b)));at=b;}
+  if(at<text.length)el.append(text.slice(at));
+  return el;
+}
+async function chatSearchRun(q,ch,limit){
+  try{return await api('/api/chat/search',{q:String(q).slice(0,100),ch:ch||null,limit});}catch{return {messages:[],more:false};}
+}
+// To a message, however old: its channel, then older pages until it is in the page (at most 60 of 60 messages), then the flash
+async function chatGoto(ch,id){
+  if(typeof workspaceOpen==='function')workspaceOpen('chat');
+  if(!chat.state)await chatLoad();
+  if(!chat.state||!chatChannel(ch))return false;
+  await chatSelect(ch);
+  let entry=chat.messages.get(ch);
+  for(let i=0;i<60&&entry&&entry.more&&!entry.items.some(m=>m.id===id);i++)entry=await chatLoadMessages(ch,true);
+  if(!entry||!entry.items.some(m=>m.id===id))return false;
+  chatDrawAll();
+  requestAnimationFrame(()=>chatJump(id));
+  return true;
+}
+function chatSearchRow(m,terms,go){
+  const row=chatEl('div','chat-pin-row chat-hit');row.dataset.hit=m.id;
+  const c=chatChannel(m.ch),who=chatEl('div','chat-pin-who');
+  who.append(chatAvatar(m.author,true),chatEl('b','',chatProfile(m.author).name),chatEl('time','',chatDayLabel(m.at)+' '+chatClock(m.at)),chatEl('span','chat-muted',cw('inChannel',{n:c?chatChannelName(c):m.ch})));
+  const open=chatBtn('chat-quiet',cw('open'),null,()=>go(m));open.dataset.chatHitOpen=m.id;
+  row.append(who,chatMarked(chatEl('p','chat-pin-text'),chatSnippet(m.text,terms),terms),open);
+  return row;
+}
+function chatSearchDialog(){
+  chatDialog(cw('search'),(body,d)=>{
+    const input=chatEl('input','chat-input-line chat-search-input');input.type='search';input.maxLength=100;input.placeholder=cw('searchPlaceholder');input.setAttribute('aria-label',cw('search'));input.dataset.chatSearch='query';
+    const here=chatEl('input');here.type='checkbox';here.dataset.chatSearch='here';
+    const scope=chatEl('label','chat-search-scope');scope.append(here,chatEl('span','',cw('searchHere')));
+    const out=chatEl('div','chat-search-results');out.setAttribute('aria-live','polite');out.dataset.chatSearch='results';
+    let timer=0,seq=0;
+    const run=async()=>{
+      const n=++seq,q=input.value.trim(),terms=chatSearchTerms(q);
+      if(!terms.length){out.replaceChildren(chatEl('p','chat-muted',cw('searchHint')));return;}
+      const r=await chatSearchRun(q,here.checked?chat.current:null,50);
+      if(n!==seq||!d.isConnected)return;
+      out.replaceChildren();
+      if(!r.messages.length)out.append(chatEl('p','chat-muted',cw('searchNone')));
+      for(const m of r.messages)out.append(chatSearchRow(m,terms,x=>{d.close();chatGoto(x.ch,x.id);}));
+      if(r.more)out.append(chatEl('p','chat-muted',cw('searchMore',{n:r.messages.length})));
+    };
+    input.addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(run,160);});
+    input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();clearTimeout(timer);run();}else if(e.key==='Escape'){e.preventDefault();d.close();}});  // a search field keeps the first Escape to clear itself: here it closes
+    here.addEventListener('change',run);
+    body.append(input,scope,out);run();
+    requestAnimationFrame(()=>input.focus());
+  });
+}
 function chatStartEdit(m){chat.edit=m.id;chat.reply=null;for(const p of chatPanels){const i=p._chat?.input;if(i){i.value=m.text;chatGrow(i);}}chatDrawAll();chatFocusComposer();}
 function chatGrow(t){t.style.height='auto';t.style.height=Math.min(t.scrollHeight,320)+'px';}
 function chatBuildCompose(panel){
@@ -983,4 +1114,62 @@ function chatThreadBack(c){
 }
 // The course page's button (app.js coursePanel): the course's channel, followed from then on.
 function chatCourseButton(c){const b=button(lang==='el'?'Chat μαθήματος':'Course chat',()=>chatOpen(c.id));b.className='course-chat';return b;}
-function chatLabels(){if(chatPanels.size)chatDrawAll();}
+// ---------------------------------------------------------------- D357 (plan C step 1): local desktop notices
+// A notice for a reply to the person's message or for their @name#tag, from this computer's own copy of the chat (`/api/chat/notices`, a read of
+// the log: no event, nothing is sent anywhere). Off until the person switches it on in Settings (the window then asks once for permission); kept
+// for this window's profile; the main window only. The first question only learns where the log is, so nothing old is ever a notice.
+const CHAT_NOTIFY_KEY='desmou.chat.notify';
+let chatNotifyTimer=null;
+function chatNotifySupported(){return typeof Notification==='function';}
+function chatNotifyOn(){let v=null;try{v=localStorage.getItem(CHAT_NOTIFY_KEY);}catch{}return v==='1'&&chatNotifySupported()&&Notification.permission==='granted';}
+function chatNotifySet(on){try{localStorage.setItem(CHAT_NOTIFY_KEY,on?'1':'0');}catch{}chat.notifyAfter=null;chatNotifySchedule();}
+function chatNotifySchedule(){
+  if(typeof childNonce!=='undefined'&&childNonce)return;
+  if(chatNotifyOn()&&!chatNotifyTimer)chatNotifyTimer=setInterval(chatNotifyTick,4000);
+  if(!chatNotifyOn()&&chatNotifyTimer){clearInterval(chatNotifyTimer);chatNotifyTimer=null;}
+}
+// Looking at the channel of the message right now: a notice would only repeat what is on the screen.
+function chatNotifySeen(ch){return chat.current===ch&&(typeof document==='undefined'||document.hasFocus())&&[...chatPanels].some(p=>p.isConnected&&p.getClientRects().length>0);}
+function chatNotify(n){
+  const c=chatChannel(n.ch),where=c?chatChannelName(c):'';
+  let note=null;
+  try{note=new Notification(cw(n.kind==='reply'?'noticeReply':'noticeMention',{n:n.name}),{body:(where?where+': ':'')+chatExcerpt(n.text,140),tag:'desmou-'+n.id});}catch{return null;}
+  note.onclick=()=>{try{window.focus();note.close();}catch{}chatGoto(n.ch,n.id);};
+  return note;
+}
+async function chatNotifyTick(){
+  if(!chatNotifyOn()||chat.notifying)return;
+  chat.notifying=true;
+  try{
+    const r=await api('/api/chat/notices',{after:chat.notifyAfter??null}),first=chat.notifyAfter==null;
+    chat.notifyAfter=r.seq;
+    if(first||!r.notices.length)return;
+    if(!chat.state)await chatLoad();  // the log exists (there is a notice), and the names of the channels come from its state
+    const fresh=r.notices.filter(n=>!chatNotifySeen(n.ch));
+    for(const n of fresh.slice(-3))chatNotify(n);
+    if(fresh.length>3){try{new Notification('DesMou',{body:cw('noticeMore',{n:fresh.length-3}),tag:'desmou-more'});}catch{}}
+  }catch{}
+  finally{chat.notifying=false;}
+}
+// The Settings dialog's fieldset (built by settingsBoot; the switch is this window's, not part of the saved settings)
+function chatNotifySetting(){
+  const label=chatEl('label'),box=chatEl('input');box.type='checkbox';box.id='settings-chat-notify';label.append(box,chatEl('span',''));
+  const hint=chatEl('p','settings-hint');hint.id='settings-chat-notify-hint';
+  box.addEventListener('change',async()=>{
+    if(!box.checked){chat.notifyDenied=false;chatNotifySet(false);chatNotifyDraw();return;}
+    let p=Notification.permission;
+    if(p==='default'){try{p=await Notification.requestPermission();}catch{p='denied';}}
+    chat.notifyDenied=p!=='granted';chatNotifySet(p==='granted');chatNotifyDraw();
+  });
+  const wrap=chatEl('div');wrap.append(label,hint);
+  return wrap;
+}
+function chatNotifyDraw(){
+  const box=typeof $==='function'?$('settings-chat-notify'):null;if(!box)return;
+  $('settings-chat').querySelector('legend').textContent=cw('notifyLegend');
+  box.parentElement.querySelector('span').textContent=' '+cw('notifyLabel');
+  const ok=chatNotifySupported();box.disabled=!ok;box.checked=ok&&chatNotifyOn();
+  $('settings-chat-notify-hint').textContent=!ok?cw('notifyUnsupported'):chat.notifyDenied?cw('notifyDenied'):cw('notifyHint');
+}
+if(typeof document!=='undefined')setTimeout(chatNotifySchedule,0);
+function chatLabels(){if(chatPanels.size)chatDrawAll();if(typeof chatNotifyDraw==='function')chatNotifyDraw();}

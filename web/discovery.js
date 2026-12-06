@@ -74,8 +74,32 @@ function discoveryLabels(){
     const dialog=$('discovery-dialog');if(!dialog)return;const el=lang==='el',filter=$('discovery-filter'),old=filter.value;
     $('discovery-launch').textContent=el?'Αναζήτηση · Ctrl+K':'Search workspace · Ctrl+K';$('discovery-title').textContent=el?'Αναζήτηση χώρου εργασίας':'Search workspace';
     $('discovery-query').setAttribute('aria-label',el?'Αναζήτηση μαθημάτων, εξετάσεων, αρχείων και οδηγών':'Find courses, exams, files and guides');$('discovery-filter').setAttribute('aria-label',el?'Τύπος αποτελέσματος':'Result type');
-    filter.replaceChildren(...select([['all',el?'Όλα':'All'],['course',el?'Μαθήματα':'Courses'],['exam',el?'Εξετάσεις':'Exams'],['artifact',el?'Αρχεία':'Files'],['guide',el?'Οδηγοί':'Guides']],old||'all',()=>{}).children);filter.value=old||'all';$('discovery-close').textContent=el?'Κλείσιμο':'Close';
+    filter.replaceChildren(...select([['all',el?'Όλα':'All'],['course',el?'Μαθήματα':'Courses'],['exam',el?'Εξετάσεις':'Exams'],['artifact',el?'Αρχεία':'Files'],['guide',el?'Οδηγοί':'Guides'],['message',el?'Μηνύματα':'Messages']],old||'all',()=>{}).children);filter.value=old||'all';$('discovery-close').textContent=el?'Κλείσιμο':'Close';
     if(dialog.open)discoveryRender();
+}
+// D356 (plan C, step 1): the chat's messages in the same box, from the backend's local, read-only search (nothing is sent anywhere); the
+// words go after a short pause so that typing does not ask at every key, and an answer that arrives late for older words is dropped.
+let discoveryMsgTimer=0,discoveryMsgSeq=0;
+function discoveryMessages(target,query,filter){
+    clearTimeout(discoveryMsgTimer);const n=++discoveryMsgSeq,el=lang==='el';
+    if((filter!=='all'&&filter!=='message')||typeof chatSearchRun!=='function')return;
+    const terms=chatSearchTerms(query);
+    if(!terms.length){if(filter==='message')target.append(node('p',el?'Γράψε λέξεις για να ψάξεις στα μηνύματα του chat.':'Type words to search the chat’s messages.'));return;}
+    const section=node('section');section.className='discovery-group';section.dataset.group='message';section.hidden=true;section.append(node('h3',el?'Μηνύματα chat':'Chat messages'));target.append(section);
+    discoveryMsgTimer=setTimeout(async()=>{
+        const r=await chatSearchRun(query,null,filter==='message'?30:6);
+        if(n!==discoveryMsgSeq||!section.isConnected)return;
+        if(r.messages.length&&!chat.state)await chatLoad();  // the log exists (a copy that never used the chat has no hit): the names come from its state
+        if(n!==discoveryMsgSeq||!section.isConnected)return;
+        for(const m of r.messages){
+            const c=chatChannel(m.ch),b=button('',()=>{$('discovery-dialog').close();chatGoto(m.ch,m.id);});b.className='discovery-result';b.dataset.kind='message';b.dataset.msgId=m.id;
+            const words=node('span');chatMarked(words,chatSnippet(m.text,terms,140),terms);words.append(' · '+chatDayLabel(m.at)+' '+chatClock(m.at));
+            b.append(node('strong',chatProfile(m.author).name+' · '+(c?chatChannelName(c):m.ch)),words);section.append(b);
+        }
+        section.hidden=!r.messages.length;
+        if(r.messages.length)$('discovery-none')?.remove();
+        else if(filter==='message')target.append(node('p',el?'Δεν βρέθηκε μήνυμα.':'No message found.'));
+    },180);
 }
 function discoveryOpen(){const dialog=$('discovery-dialog');if(!dialog)return;if(!dialog.open)dialog.showModal();discoveryRender();$('discovery-query').focus();}
 function discoveryRender(){
@@ -87,7 +111,8 @@ function discoveryRender(){
         for(const m of hiddenMenu){const b=button('',()=>{$('discovery-dialog').close();$(m.id)?.click();});b.className='discovery-result';b.dataset.kind='menu';b.dataset.menuId=m.id;
             b.append(node('strong',m.label),node('span',el?'Κρυμμένο από το μενού · κάνει ό,τι και το κουμπί του':'Hidden from the menu · does what its button does'));section.append(b);}
         target.append(section);}
-    if(!rows.length&&!hiddenMenu.length)target.append(node('p',el?'Δεν βρέθηκε αποτέλεσμα':'No matching result'));
+    const msgFilter=$('discovery-filter').value==='message';
+    if(!rows.length&&!hiddenMenu.length&&!msgFilter){const none=node('p',el?'Δεν βρέθηκε αποτέλεσμα':'No matching result');none.id='discovery-none';target.append(none);}
     const labels={course:el?'Μάθημα':'Course',exam:el?'Πρόγραμμα εξέτασης (όχι αρχείο θέματος)':'Schedule observation (not an exam paper)',artifact:el?'Καταχωρισμένο αρχείο (όχι επαληθευμένη λύση)':'Listed file (not a verified solution)',guide:el?'Οδηγός':'Guide'};
     const matches={exact:el?'ακριβής τίτλος':'exact title',prefix:el?'αρχή τίτλου':'title prefix',title:el?'μέρος τίτλου':'title match',keywords:el?'λέξεις-κλειδιά':'keywords'};
     if(rows.length)target.append(node('p',el?`Εμφανίζονται ${rows.length} αποτελέσματα (έως 60)`:`Showing ${rows.length} results (up to 60)`));
@@ -96,6 +121,7 @@ function discoveryRender(){
         const route=Discovery.resolve(data,row);if(!route){discoveryRender();return;}
         $('discovery-dialog').close();if(route.kind==='help'){workspaceOpen('help');$('guide-'+route.section)?.focus();}else if(route.kind==='document'){dockOpen('document',route.ref);}else{dockOpen('course',route.ref,route);if(route.artifact&&typeof shellFocusArtifact==='function')shellFocusArtifact(route.ref,route.artifact);}
     });b.className='discovery-result';b.dataset.kind=row.kind;b.append(node('strong',row.title),node('span',[row.detail,row.source,matches[row.match]].filter(Boolean).join(' · ')));sections.get(row.kind).append(b);}
+    discoveryMessages(target,$('discovery-query').value,$('discovery-filter').value);
     // R53: the same words as a question to the local Navigator (iteration 10).
     const q=$('discovery-query').value.trim();
     if(q&&typeof navAsk==='function'){const ask=button('',()=>{$('discovery-dialog').close();navAsk(q);});ask.id='discovery-ask';ask.dataset.kind='navigator';ask.append(node('strong',(el?'🧭 Ρώτα τον Navigator: «':'🧭 Ask the Navigator: “')+q.slice(0,120)+(el?'»':'”')),node('span',el?'Τοπικά, χωρίς αποστολή δεδομένων· προτείνει ενέργειες με «Κάνε το».':'Local, nothing is sent; proposes actions with “Do it”.'));target.append(ask);}

@@ -25,11 +25,12 @@ from desmou.community import chat as model
 from desmou.library import WorkspacePaths, connect, default_root, directory, new_file, transaction
 from desmou.portable import pairs, reject
 
-POSTS = ('/api/chat/state', '/api/chat/messages', '/api/chat/op', '/api/chat/prefs', '/api/chat/threads', '/api/chat/saved')
+POSTS = ('/api/chat/state', '/api/chat/messages', '/api/chat/op', '/api/chat/prefs', '/api/chat/threads', '/api/chat/saved', '/api/chat/search', '/api/chat/notices', '/api/chat/members')
 LIMIT = 32768
 COURSE = re.compile(r'ntua-ece:course:[0-9]{1,12}')
 SEMESTER = re.compile(r'sem:[0-9]{1,2}')
 PREF_LIMITS = {'follow': 500, 'unfollow': 500, 'read': 2000, 'collapsed': 120, 'blocked': 500, 'saved': model.MAX['saved']}
+NOTICE_MAX_AGE_MS = 24 * 60 * 60 * 1000  # D357: a message older than a day is not news, whenever it reached this copy
 ROOTS_ENV = 'DESMOU_CHAT_ROOTS'  # D347, tests and development: public keys (64 hex, comma separated) the copy folds as roots; the built-in ROOT_KEYS otherwise
 PREF_KEYS = set(PREF_LIMITS) | {'lan', 'relay'}
 PRIVATE_KEYS = {'v', 'author', 'key', 'legacy'}
@@ -355,6 +356,10 @@ class ChatAPI:
             eid, seq = self._append(request['kind'], request['body'], author)
             return {'id': eid, 'seq': seq, 'state': self.state()}
 
+    def _handle(self, author):
+        """``@name#tag``: how the others name `author` in a message (D347); a new name makes the old handle name nobody."""
+        return '@%s#%s' % (self._profile(author)['name'], model.default_profile(author)['tag'])
+
     def _profile(self, author):
         """The name and colour `author` has, else those of the person's legacy (v1) id, else the default."""
         chat, prefs = self.chat(), self.prefs()
@@ -389,6 +394,62 @@ class ChatAPI:
         with self.lock:
             return self.chat().page(request['ch'], request['before'], request['limit'])
 
+    def search(self, request):
+        """D356: {q, ch, limit}: the live messages that hold every word of `q` (accents and case ignored), in their text or
+        their author's name, newest first, with their channel; `ch` limits it to one channel. Reads the fold in memory:
+        no event, no change to a file, nothing that leaves the computer (the plan's C5, with no change of protocol)."""
+        model.require(type(request) is dict and set(request) == {'q', 'ch', 'limit'} and type(request['q']) is str
+                      and 1 <= len(request['q']) <= model.MAX['search_query']
+                      and (request['ch'] is None or model.channel_id(request['ch']))
+                      and type(request['limit']) is int and 1 <= request['limit'] <= model.MAX['search_results'])
+        terms = model.search_terms(request['q'])
+        model.require(terms, 'a search needs a word')
+        with self.lock:
+            if self._chat is None and not (self.db_path.exists() and self.prefs_path.exists()):
+                return {'messages': [], 'more': False}  # looking makes nothing: a copy that never used the chat gets no log and no pseudonym from a search
+            return self.chat().search(terms, request['ch'], request['limit'])
+
+    def notices(self, request):
+        """D357 (plan C, step 1): {after}: what arrived for the person since `after` (a position of the log; None for the first
+        question, which only says where the log is now, so that nothing old is ever news): the messages of other people that reply to
+        theirs or name them, each once, the newest at most 20 and none older than a day; and `seq`, the position to ask from next
+        time. A read of the log: no event, no file; a copy that never used the chat has nothing and gets no log from the question."""
+        model.require(type(request) is dict and set(request) == {'after'}
+                      and (request['after'] is None or type(request['after']) is int and 0 <= request['after'] < 2 ** 53))
+        with self.lock:
+            if self._chat is None and not (self.db_path.exists() and self.prefs_path.exists()):
+                return {'seq': 0, 'notices': []}
+            chat, prefs = self.chat(), self.prefs()
+            db = self._open()
+            try:
+                top = db.execute('SELECT COALESCE(MAX(seq), 0) FROM events').fetchone()[0]
+                rows = [] if request['after'] is None else db.execute(
+                    'SELECT seq, id FROM events WHERE seq > ? ORDER BY seq LIMIT 500', (request['after'],)).fetchall()
+            finally:
+                db.close()
+            if request['after'] is None:
+                return {'seq': top, 'notices': []}
+            me, handle, cutoff, out = prefs['author'], self._handle(prefs['author']), int(time.time() * 1000) - NOTICE_MAX_AGE_MS, []
+            for _, eid in rows:
+                kind = chat.notice(eid, me, handle)
+                m = chat.index.get(eid)
+                if kind is not None and m['at'] >= cutoff:
+                    out.append((m['n'], {'id': eid, 'ch': m['ch'], 'kind': kind, 'at': m['at'], 'author': m['author'],
+                                'name': chat.profiles.get(m['author'], model.default_profile(m['author']))['name'], 'text': m['text'][:200]}))
+            seq = rows[-1][0] if len(rows) == 500 else top  # a backlog of more than 500 is read on the next question
+            out.sort(key=lambda pair: pair[0])  # the order the messages were written in (the fold's), not the order they reached this copy
+            return {'seq': seq, 'notices': [n for _, n in out][-model.MAX['notices']:]}
+
+    def members(self, request):
+        """D358: {ch}: who wrote in the channel `ch` (everywhere if None), moderators first (see `Chat.members`); `me` marks the person.
+        A read of the fold: no event, no file; a copy that never used the chat has nobody and gets no log from the question."""
+        model.require(type(request) is dict and set(request) == {'ch'} and (request['ch'] is None or model.channel_id(request['ch'])))
+        with self.lock:
+            if self._chat is None and not (self.db_path.exists() and self.prefs_path.exists()):
+                return {'members': []}
+            me = self.prefs()['author']
+            return {'members': [{**m, 'me': self.chat()._who(m['author']) == self.chat()._who(me)} for m in self.chat().members(request['ch'])]}
+
     def saved(self):
         """D347: the person's saved messages, the latest first (the list is private: `prefs.saved`)."""
         with self.lock:
@@ -411,7 +472,7 @@ class ChatAPI:
             mine = chat.profiles.get(author)
             shown = self._profile(author)
             tag = model.default_profile(author)['tag']
-            stats = chat.stats(author, prefs['read'], '@%s#%s' % (shown['name'], tag))  # D347: mentions
+            stats = chat.stats(author, prefs['read'], self._handle(author))  # D347: mentions
             return {'me': {'author': author, 'name': shown['name'], 'color': shown['color'], 'tag': tag, 'mod': chat.is_mod(author),
                            'logged': mine is not None, 'fingerprint': ' '.join(author[i:i + 4] for i in range(0, 16, 4))},
                     **chat.structure(author),
@@ -469,6 +530,12 @@ def handle(handler, method):
             result = s.chat.saved()
         elif path == '/api/chat/messages':
             result = s.chat.messages(data)
+        elif path == '/api/chat/search':
+            result = s.chat.search(data)
+        elif path == '/api/chat/notices':
+            result = s.chat.notices(data)
+        elif path == '/api/chat/members':
+            result = s.chat.members(data)
         elif path == '/api/chat/op':
             result = s.chat.op(data)
         else:

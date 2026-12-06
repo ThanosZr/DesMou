@@ -44,8 +44,10 @@ them; the relay Worker needs the two kinds added (relay/desmou-chat/src/chat.js)
 kind: ``@name#tag`` is typed text, and ``Chat.stats`` counts the unread messages that name the person.
 """
 import hashlib
+import heapq
 import json
 import re
+import unicodedata
 
 VERSION = 1
 SIGNED = 2
@@ -65,7 +67,8 @@ REACTIONS = ('👍', '❤️', '😂', '🎉', '🤔', '✅', '👀', '🙏')
 COLORS = ('#2888c7', '#1f9d74', '#c2410c', '#9333ea', '#d97706', '#db2777', '#0f766e', '#4f46e5', '#65a30d', '#be123c')
 MAX = {'channel_name': 50, 'category_name': 40, 'topic': 300, 'text': 4000, 'profile_name': 32,
        'categories': 50, 'channels': 200, 'events': 100000, 'event_bytes': 16384,
-       'channels_per_author': 10, 'categories_per_author': 3, 'pins_per_channel': 20, 'saved': 500}  # D211: one pseudonym cannot fill the totals
+       'channels_per_author': 10, 'categories_per_author': 3, 'pins_per_channel': 20, 'saved': 500,
+       'search_query': 100, 'search_terms': 8, 'search_results': 100, 'notices': 20}  # D211: one pseudonym cannot fill the totals
 KINDS = {
     'category.create': {'name'},
     'category.rename': {'cat', 'name'},
@@ -157,6 +160,22 @@ def mentions(text, handle):
             return True
         at = text.find(handle, at + 1)
     return False
+
+
+def fold_text(value):
+    """D356: a text as a search sees it: no accents (the Greek tonos, Latin diacritics) and no case (the final sigma is a sigma)."""
+    return ''.join(c for c in unicodedata.normalize('NFD', value) if unicodedata.category(c) != 'Mn').casefold()
+
+
+def search_terms(query):
+    """D356: the words of a search, folded, each once, in the order typed (at most 8); [] if there is none."""
+    if type(query) is not str:
+        return []
+    out = []
+    for word in fold_text(query).split():
+        if word not in out:
+            out.append(word)
+    return out[:MAX['search_terms']]
 
 
 def channel_id(value):
@@ -462,6 +481,7 @@ class Chat:
     def _msg_edit(self, eid, b, author, e, seq):
         m = self._own(b, author)
         m['text'], m['edited'] = b['text'], e['at']
+        m.pop('fold', None)  # D356: the folded text a search keeps
 
     def _msg_delete(self, eid, b, author, e, seq):
         m = self._own(b, author)
@@ -580,6 +600,69 @@ class Chat:
         """D347: the pinned live messages of `ch`, the latest pin first."""
         pinned = [m for m in self.messages.get(ch, []) if m['pinned'] is not None and not m['deleted'] and m['author'] not in self.hidden]
         return [self.public(m) for m in sorted(pinned, key=lambda m: -m['pinned']['n'])]
+
+    def search(self, terms, ch=None, limit=50):
+        """D356 (plan C, step 1): the live messages that hold every one of `terms` (folded words, see `search_terms`),
+        in the message's text or in its author's name, newest first, at most `limit`, each with its channel; `more`
+        says there were others. Only what the person may see: a channel a blocked pseudonym made, a deleted message
+        and a blocked author's message are left out, as in `page`. `ch` limits the search to one channel."""
+        if ch is not None and self._visible(ch) is None and not (implicit_channel(ch) and ch not in self.channels):
+            raise Inapplicable('no such channel')
+        lists = [self.messages.get(ch, [])] if ch is not None else [items for c, items in self.messages.items() if items and self._visible(c) is not None]
+        names = {}  # an author's folded pseudonym, once per search (a name can change: it is not kept)
+
+        def name(author):
+            if author not in names:
+                names[author] = fold_text((self.profiles.get(author) or default_profile(author))['name'])
+            return names[author]
+
+        found, more = [], False
+        # newest first across the channels (every channel's list is in fold order, `n` rising): stop after one more than `limit`
+        for m in heapq.merge(*(reversed(items) for items in lists), key=lambda m: -m['n']):
+            if m['deleted'] or m['author'] in self.hidden:
+                continue
+            text = m.get('fold')
+            if text is None:  # kept on the message after the first search; an edit drops it (`_msg_edit`)
+                text = m['fold'] = fold_text(m['text'])
+            if all(w in text or w in name(m['author']) for w in terms):
+                if len(found) == limit:
+                    more = True
+                    break
+                found.append(m)
+        return {'messages': [{**self.public(m), 'ch': m['ch']} for m in found], 'more': more}
+
+    def members(self, ch=None):
+        """D358 (plan C, step 1): the people who wrote live messages in the channel `ch` (all the channels the person sees if None), moderators
+        first, then by the number of their messages (most first) and name: [{author, name, color, tag, mod, count, last_at}]. Only what `page`
+        would show counts: a deleted message, a blocked author, a channel a blocked pseudonym made are left out, so a person all of whose messages
+        are gone is not listed. Presence is not a thing of this chat (no event says who is here): this is who wrote, not who is online."""
+        if ch is not None and self._visible(ch) is None and not (implicit_channel(ch) and ch not in self.channels):
+            raise Inapplicable('no such channel')
+        lists = [self.messages.get(ch, [])] if ch is not None else [items for c, items in self.messages.items() if items and self._visible(c) is not None]
+        seen = {}
+        for items in lists:
+            for m in items:
+                if m['deleted'] or m['author'] in self.hidden:
+                    continue
+                n, last = seen.get(m['author'], (0, 0))
+                seen[m['author']] = (n + 1, max(last, m['at']))
+        out = []
+        for author, (count, last) in seen.items():
+            p = self.profiles.get(author) or default_profile(author)
+            out.append({'author': author, 'name': p['name'], 'color': p['color'], 'tag': default_profile(author)['tag'], 'mod': self.is_mod(author),
+                        'count': count, 'last_at': last})
+        return sorted(out, key=lambda x: (not x['mod'], -x['count'], x['name'].casefold(), x['author']))
+
+    def notice(self, eid, me, handle):
+        """D357 (plan C, step 1): what the live message `eid` is to the person `me`: ``'reply'`` (it answers a message of theirs),
+        ``'mention'`` (its text names their `handle`, ``@name#tag``), else None; None too for their own messages, a deleted one, a
+        blocked author's and a channel a blocked pseudonym made. A reply wins over a mention (one notice for one message)."""
+        m = self.index.get(eid)
+        if m is None or m['deleted'] or m['author'] in self.hidden or self._who(m['author']) == self._who(me) or self._visible(m['ch']) is None:
+            return None
+        if m['reply'] is not None and self._who(self.index[m['reply']]['author']) == self._who(me):
+            return 'reply'
+        return 'mention' if mentions(m['text'], handle) else None
 
     def saved(self, ids):
         """D347: the live messages of the person's saved list (private: `ids` come from the prefs), the latest first (in fold order), each with its channel."""

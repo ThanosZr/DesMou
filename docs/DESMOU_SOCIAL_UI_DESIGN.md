@@ -37,16 +37,16 @@ The folding of the course panel's sections; the sidebar's compact map and the ma
 | **Pins** (`msg.pin`), **moderators** (`role.set`, roots only) | built up to the connector (D347), tested with Elena | **two new kinds**: the relay Worker's `KINDS` (`relay/desmou-chat/src/chat.js`) must list them; a copy from before D347 drops them as invalid events and keeps working. `tests/test_chat_pins.py` shows the Worker today refusing both, one by one | **Yes**: add the two kinds and deploy; and **name the root keys** (`ROOT_KEYS` is empty: with none, nobody is a moderator and the kinds change nothing) |
 | **Mentions** | built (D347) | none (`@name#tag` is typed text) | — |
 | **Saved messages** | built (D347) | none (private preference, never an event, never leaves the computer) | — |
-| Local notifications (a desktop notice) | not built | none | no |
-| Search in the chat, in Ctrl+K and the Navigator (C5) | not built | none (local) | no |
+| Local notifications (a desktop notice) | built (D357): per browser, off by default, only while DesMou is open and unfocused | none (a read of the log) | no |
+| Search in the chat and in Ctrl+K (C5) | built (D356), tested with Elena; **in the Navigator: not built** | none (local) | no |
 | «@Navigator» in the chat (C6) | not built | none (answers only the person) | no |
 | The chat's own window, `--chat` (C8) | not built | none | no |
-| The right panel of members by role (D4) | not built | none (roles come from `role.set`) | roots named (above) |
+| The members by role (D4) | built as a dialog (D358): who wrote, moderators first; **a persistent right-hand pane: not built** (needs the width the narrow windows do not have) | none (roles come from `role.set`) | roots named (above), for a moderator to exist |
 | WebSockets with hibernation (C7) | not built | relay | **Yes** (his Worker, his deploy) |
 | Private 1:1 conversations, friends, groups (C1–C3, C9) | not built | **new relay endpoints and encryption** | **Yes** (permission, deploy, the threat model first) |
 | Pictures, files, calls (C10, C11) | not built | relay and storage | to be discussed (D281) |
 
-The order proposed, each after the owner's «ναι»: (1) C5 + local notifications + the members' panel (no protocol change); (2) C8; (3) the Worker's two kinds, deployed by him, and the roots named, then a real two-copy proof through the Worker; (4) C7; (5) C1–C3.
+The order proposed, each after the owner's «ναι»: (1) C5 + local notifications + the members' panel (no protocol change) **(done in code, D356–D358)**; (2) C8; (3) the Worker's two kinds, deployed by him, and the roots named, then a real two-copy proof through the Worker; (4) C7; (5) C1–C3.
 
 ## Follow-ups (recorded; none is claimed)
 - **A better, more «live» graphic for the home** (the owner: «αλλά για αρχή καλό είναι»): the current sky stays until he asks; candidate directions are a WebGL layer measured against this canvas first, a longer cycle (dawn, day, dusk) tied to the clock, and weather, none before measurements.

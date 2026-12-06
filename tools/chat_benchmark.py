@@ -16,6 +16,8 @@ from desmou.api.chat import ChatAPI
 from desmou.community import chat as model
 
 AUTHORS = ('1' * 32, '2' * 32, '3' * 32)
+SEARCH_ORDER = (('rare_cold', 'μηνυμα 4242'), ('rare_warm', 'μηνυμα 4242'), ('common', 'ΕΡΩΤΗΣΗ'), ('three_words', 'ερωτηση κειμενο x'))
+# `rare`: a number that is in a few messages (every message has to be read); `common`, `three_words`: in every message (the search stops at the 51st)
 
 
 def seed(root, n):
@@ -40,6 +42,7 @@ def seed(root, n):
 def measure(n, repeats=5):
     out = {'events': n}
     folds, states, pages = [], [], []
+    searches = {label: [] for label, _ in SEARCH_ORDER}  # D356: the chat search
     with tempfile.TemporaryDirectory(prefix='desmou-chat-bench-') as root:
         seed(root, n)
         for _ in range(repeats):
@@ -53,6 +56,12 @@ def measure(n, repeats=5):
             start = time.perf_counter()
             api.messages({'ch': 'ch:general', 'before': None, 'limit': 60})
             pages.append((time.perf_counter() - start) * 1000)
+            # The rare word first: it reads every message and keeps each one's folded text (cold); then the same again and the others (warm).
+            for label, q in SEARCH_ORDER:
+                start = time.perf_counter()
+                got = api.search({'q': q, 'ch': None, 'limit': 50})
+                searches[label].append((time.perf_counter() - start) * 1000)
+                out.setdefault('search_hits', {})[label] = (len(got['messages']), got['more'])
         start = time.perf_counter()
         api.op({'kind': 'msg.post', 'body': {'ch': 'ch:general', 'text': 'νέο', 'reply': None}})
         out['append_with_state_ms'] = round((time.perf_counter() - start) * 1000, 2)
@@ -60,6 +69,7 @@ def measure(n, repeats=5):
         out['state_bytes'] = len(raw.encode('utf-8'))
     for name, values in (('first_fold_ms', folds), ('state_ms', states), ('page_60_ms', pages)):
         out[name] = {'p50': round(statistics.median(values), 2), 'max': round(max(values), 2)}
+    out['search_ms'] = {k: {'p50': round(statistics.median(v), 2), 'max': round(max(v), 2)} for k, v in searches.items()}
     return out
 
 

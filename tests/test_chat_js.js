@@ -164,6 +164,32 @@ eq(run("chatStored('chat.localNote')"), 'seen', 'the new key wins; the old one i
 delete context.localStorage;
 eq(run("chatStored('chat.channel')"), null, 'no storage: nothing, never an error');
 // D5: a second chatLoad while the state is on its way waits for it (the cards open the chat from anywhere: chatOpen found no state when the view's own load was in flight).
+// D356 (plan C, step 1): the chat search's highlight. The backend matches (tests/test_chat_search.py); this only finds where to put the marks.
+eq(run("chatFold('ΆέήΊόύώ Ϊϊ ΟΛΟΚΛΉΡΩΣΗ ΑΣΤΕΡΟΣ αστερος')"), 'αεηιουω ιι ολοκληρωση αστεροσ αστεροσ', 'accents, case and the final sigma are folded');
+eq(run("chatSearchTerms('  Ολοκλήρωση  ΟΛΟΚΛΗΡΩΣΗ  step ')"), ['ολοκληρωση', 'step'], 'the words are folded, each once, in the order typed');
+eq(run("chatSearchTerms('a b c d e f g h i j k')"), ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'], 'at most eight words, as the backend');
+eq(run("chatSearchTerms('   ')"), [], 'no word');
+// The ranges are in the ORIGINAL text, although the match is on the folded one (an accent or a capital changes no offset).
+eq(run("chatMarkRanges('Η ΟΛΟΚΛΉΡΩΣΗ κατά μέρη', ['ολοκληρωση'])"), [[2, 12]], 'a word with accents and capitals');
+eq(run("chatMarkRanges('Η ΟΛΟΚΛΉΡΩΣΗ κατά μέρη', ['ολοκληρωση', 'μερη'])"), [[2, 12], [18, 22]], 'two words, in order');
+eq(run("chatMarkRanges('step by step', ['step'])"), [[0, 4], [8, 12]], 'every place of a word');
+eq(run("chatMarkRanges('integral', ['integ', 'tegr', 'ral'])"), [[0, 8]], 'overlapping and touching ranges are one');
+eq(run("chatMarkRanges('ΑΣΤΕΡΟΣ και αστερος', ['αστεροσ'])"), [[0, 7], [12, 19]], 'the final sigma matches the other sigma');
+eq(run("chatMarkRanges('nothing here', ['zzz'])"), [], 'no place');
+eq(run("chatMarkRanges('a 🎉 b step', ['step'])"), [[7, 11]], 'a letter outside the BMP (two UTF-16 units) keeps the offsets right');
+eq(run("chatMarkRanges('', ['x'])"), [], 'an empty text');
+// A snippet: the whole text if it is short, else the words around the first hit, with ellipses.
+eq(run("chatSnippet('short text with step in it', ['step'])"), 'short text with step in it', 'a short text is whole');
+const long = 'x '.repeat(150) + 'NEEDLE ' + 'y '.repeat(150);
+const snip = run(`chatSnippet(${JSON.stringify(long)}, ['needle'], 100)`);
+ok(snip.startsWith('…') && snip.endsWith('…') && snip.includes('NEEDLE') && [...snip].length <= 102, 'a long text is cut around the hit: ' + snip.length);
+ok(run(`chatSnippet(${JSON.stringify('NEEDLE ' + 'y '.repeat(200))}, ['needle'], 100)`).startsWith('NEEDLE'), 'a hit at the start has no leading ellipsis');
+ok(run(`chatSnippet(${JSON.stringify('y '.repeat(200) + 'NEEDLE')}, ['needle'], 100)`).endsWith('NEEDLE'), 'a hit at the end has no trailing ellipsis');
+ok(run(`chatSnippet(${JSON.stringify('y '.repeat(200))}, ['needle'], 100)`).endsWith('…'), 'no hit in the text (an author-name match): the start of the text');
+eq(run("chatSnippet('```code```  *bold* step', ['step'])"), '⌨ bold step', 'the markdown marks are not shown');
+eq(run("chatSnippet('see @Thales#6891 now', ['#6891'])"), 'see @Thales#6891 now', 'a «#» stays (a handle or a tag can be searched)');
+eq(run("chatMarkRanges(chatSnippet('see @Thales#6891 now', ['#6891']), ['#6891'])"), [[11, 16]], 'and it is marked');
+
 (async () => {
 
   // D340: opening a thread from a course page: the chat beside the page (never over it), the course followed, the thread selected.
