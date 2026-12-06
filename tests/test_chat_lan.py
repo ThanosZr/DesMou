@@ -292,13 +292,16 @@ class ServerChecks(unittest.TestCase):
     def test_a_bad_peer_merges_nothing(self):
         node = self.api.lan
         before = self.api.digest()
-        seed = os.urandom(32)
-        author = ed25519.public_key(seed).hex()
-        eid, raw = model.make_signed_event('msg.post', seed, author, 9, 9, {'ch': 'ch:general', 'text': 'good', 'reply': None})
-        forged = json.loads(raw)
-        forged['body']['text'] = 'forged'
-        forged_raw = model.canonical(forged)
-        forged_id = hashlib.sha256(forged_raw).hexdigest()
+        while True:  # the two ids sit in buckets named by their first byte: a random seed made them the same bucket one time in 256 (CI 47707098101, Windows)
+            seed = os.urandom(32)
+            author = ed25519.public_key(seed).hex()
+            eid, raw = model.make_signed_event('msg.post', seed, author, 9, 9, {'ch': 'ch:general', 'text': 'good', 'reply': None})
+            forged = json.loads(raw)
+            forged['body']['text'] = 'forged'
+            forged_raw = model.canonical(forged)
+            forged_id = hashlib.sha256(forged_raw).hexdigest()
+            if eid[:2] != forged_id[:2]:
+                break
         answers = {'summary': {'events': 2, 'buckets': {eid[:2]: '0' * 16, forged_id[:2]: '1' * 16}},
                    'buckets': {eid[:2]: [eid], forged_id[:2]: [forged_id]},
                    'events': {eid: raw.decode(), forged_id: forged_raw.decode()}}
