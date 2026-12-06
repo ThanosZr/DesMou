@@ -16,7 +16,7 @@ const shellWords = {
     searchField: 'Search or command', mapOfCourse: 'Map', folder: 'Folder', newSolution: 'New solution', publish: 'Publish a solution',
     tabExams: 'Exams and solutions', tabFiles: 'Files', tabForum: 'Forum', tabStats: 'Statistics', tabsLabel: 'Parts of the course page',
     examsWithPapers: '{n} exam sessions with papers', examsWithPaper: '1 exam session with papers', noPapers: 'no exam papers yet',
-    semN: '{n}th semester', year: 'Year', pdf: 'PDF', yours: 'your solution', yoursTitle: 'Your document: {t}',
+    semN: '{nth} semester', year: 'Year', pdf: 'PDF', yours: 'your solution', yoursTitle: 'Your document: {t}',
     gridNote: 'Each cell is an exam session: its papers and your solutions. Drop a file on a cell to file it there. Everyone’s solutions, with their three states (proposal, in review k/n, approved with the stamp), come with the solutions’ index (S5).',
     dates: 'Exam dates', none: 'Nothing yet.',
     channelP: 'The course’s channel in DesMou’s chat: questions, threads per exam and the solutions’ discussion.',
@@ -76,6 +76,7 @@ const shellWords = {
 };
 const shw = (k, vars) => {
   let s = shellWords[typeof lang === 'string' && lang === 'el' ? 'el' : 'en'][k] ?? k;
+  if (vars && vars.n !== undefined && typeof cmOrdinal === 'function') vars = { nth: cmOrdinal(vars.n), ...vars }; // D353
   if (typeof s === 'string') for (const [a, b] of Object.entries(vars || {})) s = s.replaceAll('{' + a + '}', String(b));
   return s;
 };
@@ -118,6 +119,7 @@ const SHELL_TIPS = {
   'k-publish': [['Δημοσίευση λύσης', 'Η ροή GitHub: η λύση σου για έλεγχο από την κοινότητα, με προεπισκόπηση πριν σταλεί.'], ['Publish a solution', 'The GitHub workflow: your solution for the community’s review, with a preview before it is sent.']],
   'k-map': [['Ο χάρτης συνδέσεων του μαθήματος', 'Εξεταστικές, θέματα, λύσεις, κανάλι, Forum και στατιστικά του μαθήματος σε ένα δέντρο, και με πληκτρολόγιο.'], ['This course’s map of connections', 'Exam sessions, papers, your solutions, channel, Forum and statistics of the course in one tree, keyboard friendly.']],
   'k-chat': [['Το κανάλι του μαθήματος', 'Κατευθείαν στο chat του μαθήματος: απορίες και νήματα ανά εξεταστική.'], ['The course’s channel', 'Straight to the course’s chat: questions and threads per exam session.']],
+  'k-side': [['Μαθήματα', 'Η λίστα των μαθημάτων και οι ανοιχτές προβολές.'], ['Courses', 'The list of courses and the open views.']],
   'k-more': [['Περισσότερα', 'Χώρισμα, προβολές, παράθυρα, ρυθμίσεις, γλώσσα και έξοδος.'], ['More', 'Panel split, views, windows, settings, language and exit.']],
   'k-xlsx': [['Excel (.xlsx)', 'Όλες οι εξεταστικές του μαθήματος σε φύλλο, για ανάλυση ή για ένα LLM· τίποτα δεν στέλνεται.'], ['Excel (.xlsx)', 'Every exam session of the course in a sheet, to analyse or give to an LLM; nothing is sent.']],
 };
@@ -236,6 +238,7 @@ const SHELL_ICONS = {
   image: [['r', 3.5, 5, 17, 14, 3], ['c', 9, 10, 1.6], 'M4 17.5l5-4.5 3.5 3L16 12.5l4 3.5'],
   search: [['c', 11, 11, 6.5], 'M16 16l4.5 4.5'],
   more: [['d', 12, 5.5, 1.7], ['d', 12, 12, 1.7], ['d', 12, 18.5, 1.7]],
+  menu: ['M4 7h16', 'M4 12h16', 'M4 17h16'],
   moon: [['c', 12, 12, 8.5], ['half', 12, 3.5]],
   sliders: ['M4 7h9', 'M17 7h3', 'M4 17h3', 'M11 17h9', ['c', 15, 7, 2], ['c', 9, 17, 2]],
   star: ['M12 3.8l2.5 5.2 5.7.8-4.1 4 1 5.7L12 16.8l-5.1 2.7 1-5.7-4.1-4 5.7-.8z'],
@@ -480,6 +483,7 @@ function shellLabels() {
   const s = $('k-search');
   if (s) { s.children[1].textContent = shw('searchField'); s.setAttribute('aria-label', shw('searchField') + ' (Ctrl+K)'); }
   $('k-nav')?.setAttribute('aria-label', 'Navigator');
+  $('k-side')?.setAttribute('aria-label', SHELL_TIPS['k-side'][typeof lang === 'string' && lang === 'el' ? 0 : 1][0]);
   $('k-inbox')?.setAttribute('aria-label', SHELL_TIPS['k-inbox'][typeof lang === 'string' && lang === 'el' ? 0 : 1][0]);
   const q = $('query');
   if (q) q.placeholder = shw('findCourse');
@@ -516,15 +520,47 @@ function shellMoreMenu() {
     tools.append(btn, pop);
     document.addEventListener('pointerdown', (e) => { if (!pop.hidden && !pop.contains(e.target) && !btn.contains(e.target) && !e.target.closest?.('dialog,#view-menu,#window-menu')) shellMoreToggle(false); }, true);
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !pop.hidden && (pop.contains(document.activeElement) || document.activeElement === btn)) { shellMoreToggle(false); btn.focus(); } });
+    pop.addEventListener('click', (e) => { if (e.target.closest?.('#settings-open,#static,#exit')) shellMoreToggle(false); }); // D353: a choice that opens a dialog or leaves the page closes the menu behind it
   }
   const pop = $('k-more-pop'), bar = document.querySelector('body>header .toolbar') || pop.querySelector('.toolbar'), lang_ = $('lang'), exit = $('exit');
   for (const el of [bar, lang_, exit]) if (el && el.parentElement !== pop) pop.append(el);
   $('k-more').setAttribute('aria-label', SHELL_TIPS['k-more'][typeof lang === 'string' && lang === 'el' ? 0 : 1][0]);
 }
+// D353: below 900 px the courses are a drawer beside the rail (web/social.css). The ☰ of the header opens it; a choice in it, Esc or a
+// click elsewhere closes it. Above 900 px the button is not shown and the class does nothing.
+function shellSideToggle(open) {
+  const layout = document.querySelector('.layout'), btn = $('k-side'), aside = layout?.querySelector(':scope>aside');
+  if (!layout || !btn || !aside || aside.hidden) return;
+  const on = open === undefined ? !layout.classList.contains('k-side-open') : !!open;
+  layout.classList.toggle('k-side-open', on);
+  btn.setAttribute('aria-expanded', String(on));
+}
+function shellSideInstall() {
+  const head = document.querySelector('body>header'), layout = document.querySelector('.layout');
+  if (!head || !layout || $('k-side')) return;
+  const btn = button('', () => shellSideToggle());
+  btn.id = 'k-side';
+  btn.className = 'k-icon k-side';
+  btn.dataset.tip = 'k-side';
+  btn.setAttribute('aria-controls', 'courses');
+  btn.setAttribute('aria-expanded', 'false');
+  btn.append(shellIcon('menu'));
+  head.insertBefore(btn, head.firstChild);
+  document.addEventListener('pointerdown', (e) => {
+    if (layout.classList.contains('k-side-open') && !e.target.closest?.('.layout>aside,#k-side,#k-tip')) shellSideToggle(false);
+  }, true);
+  layout.addEventListener('click', (e) => {
+    if (layout.classList.contains('k-side-open') && e.target.closest?.('.layout>aside>nav button,.layout>aside [data-cm-course],.layout>aside .open-views button,.layout>aside #cm-large')) shellSideToggle(false);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && layout.classList.contains('k-side-open') && !document.querySelector('dialog[open]')) { shellSideToggle(false); btn.focus(); }
+  });
+}
 // Called by settingsShellApply (D3) and on the first paint: the parts the shell adds and its explanations in every DesMou window.
 function shellApply() {
   if (typeof document === 'undefined' || !document.body) return;
   shellHeader();
+  shellSideInstall();
   shellMoreMenu();
   shellIcons();
   if (typeof navPopInstall === 'function') navPopInstall(); // D346

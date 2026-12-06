@@ -79,6 +79,12 @@ eq(run(`[cmRowName('Λ', {'Λ': 'Από το snapshot'}), cmRowName('Λ', {}), c
   ['Από το snapshot', 'Λογισμικό Η/Υ', 'Κορμός', 'Ξένες γλώσσες', 'Χωρίς κατηγορία'], 'row names');
 context.lang = 'en';
 eq(run(`[cmRowName('Κ'), cmw('semN', {n: 8})]`), ['Core', '8th semester'], 'English labels');
+// D353: «1th semester» was wrong English: the ordinals of every semester, with the teens that take «th».
+eq(run(`[1, 2, 3, 4, 10, 11, 12, 13, 14, 21, 22, 23].map((n) => cmw('semN', {n}))`),
+  ['1st semester', '2nd semester', '3rd semester', '4th semester', '10th semester', '11th semester', '12th semester', '13th semester', '14th semester', '21st semester', '22nd semester', '23rd semester'], 'English ordinals');
+context.lang = 'el';
+eq(run(`[cmw('semN', {n: 1}), cmw('semN', {n: 8})]`), ['1ο εξάμηνο', '8ο εξάμηνο'], 'Greek ordinals are unchanged');
+context.lang = 'en';
 
 // U1 (D272): the favourites chip counts the favourites the catalogue holds (an old id is not counted);
 // the left list is the home of its stars; no course button keeps a «★ » prefix (the star is beside it).

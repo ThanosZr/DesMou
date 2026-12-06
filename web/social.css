@@ -87,28 +87,26 @@ html[data-shell=new] .k-more-pop .view-menu-body strong{color:var(--k-536d81);fo
 
 html[data-shell=new] .layout>aside[hidden]{display:none!important} /* «Προβολή → Πλευρική λίστα μαθημάτων» hides the rail and the list: the flex layout above must not beat [hidden] */
 /* ------------------------------------------------------------------ the rail: Discord's servers with Instagram's line icons */
-@media (min-width:901px){
-  html[data-shell=new] .layout{padding-left:var(--s-rail)}
-  html[data-shell=new] .layout.sidebar-hidden,html[data-shell=new] .detached-workspace .layout{padding-left:0}
-  html[data-shell=new] .side-resize{left:calc(var(--s-rail) + var(--sidebar,270px) - 4px)} /* the handle sits on the sidebar's edge, which the rail's padding moved right */
-  html[data-shell=new] aside>nav{width:var(--s-rail);gap:6px;padding:12px 0 10px;background:var(--k-ffffff);border-right:1px solid var(--k-d2e0ec)}
-  html[data-shell=new] aside>nav>button{width:48px;height:48px;border:0;border-radius:24px;background:transparent;box-shadow:none;color:var(--k-536d81);transition:border-radius .16s var(--s-ease),background .16s,color .16s,transform .12s}
-  html[data-shell=new] aside>nav>button::before{display:none}
-  html[data-shell=new] aside>nav>button>.k-ico{width:25px;height:25px;font-size:1rem}
-  html[data-shell=new] aside>nav>button:hover:not(:disabled){transform:none;border-radius:16px;background:var(--k-e0edf8);color:var(--k-17344d);box-shadow:none}
-  html[data-shell=new] aside>nav>button:active:not(:disabled){transform:scale(.94);box-shadow:none}
-  html[data-shell=new] aside>nav>button:disabled{opacity:.35;filter:none}
-  html[data-shell=new] aside>nav>button[aria-pressed=true]{border-radius:16px;background:var(--k-eef3f8);color:var(--k-17344d);box-shadow:none}
-  html[data-shell=new] aside>nav>button::after{content:"";position:absolute;left:-12px;top:50%;width:4px;height:8px;margin-top:-4px;border-radius:0 4px 4px 0;background:var(--k-17344d);opacity:0;transition:height .16s var(--s-ease),margin-top .16s var(--s-ease),opacity .12s}
-  html[data-shell=new] aside>nav>button:hover:not(:disabled)::after{opacity:1;height:20px;margin-top:-10px}
-  html[data-shell=new] aside>nav>button[aria-pressed=true]::after{opacity:1;height:32px;margin-top:-16px;left:-12px;top:50%;bottom:auto;width:4px;background:var(--k-17344d)}
-  html[data-shell=new] aside>nav>#home{width:52px;height:52px;margin-bottom:6px;border-radius:16px;background:transparent}
-  html[data-shell=new] aside>nav>#home:hover:not(:disabled),html[data-shell=new] aside>nav>#home[aria-pressed=true]{background:transparent;border-radius:16px}
-  html[data-shell=new] aside>nav>#home .k-home-mark{width:44px;height:44px;filter:none}
-  html[data-shell=new] aside>nav>button#cancel:not(:disabled){color:var(--k-ff3040)}
-  html[data-shell=new] aside>.menu-more-wrap{width:var(--s-rail);background:var(--k-ffffff);border-right:1px solid var(--k-d2e0ec);border-top:1px solid var(--k-d2e0ec)}
-  html[data-shell=new] aside>.menu-more-wrap #menu-more{border-radius:999px;color:var(--k-536d81)}
-}
+html[data-shell=new] .layout{padding-left:var(--s-rail)}
+html[data-shell=new] .layout.sidebar-hidden,html[data-shell=new] .detached-workspace .layout{padding-left:0}
+html[data-shell=new] .side-resize{left:calc(var(--s-rail) + var(--sidebar,270px) - 4px)} /* the handle sits on the sidebar's edge, which the rail's padding moved right */
+html[data-shell=new] aside>nav{width:var(--s-rail);gap:6px;padding:12px 0 10px;background:var(--k-ffffff);border-right:1px solid var(--k-d2e0ec)}
+html[data-shell=new] aside>nav>button{width:48px;height:48px;border:0;border-radius:24px;background:transparent;box-shadow:none;color:var(--k-536d81);transition:border-radius .16s var(--s-ease),background .16s,color .16s,transform .12s}
+html[data-shell=new] aside>nav>button::before{display:none}
+html[data-shell=new] aside>nav>button>.k-ico{width:25px;height:25px;font-size:1rem}
+html[data-shell=new] aside>nav>button:hover:not(:disabled){transform:none;border-radius:16px;background:var(--k-e0edf8);color:var(--k-17344d);box-shadow:none}
+html[data-shell=new] aside>nav>button:active:not(:disabled){transform:scale(.94);box-shadow:none}
+html[data-shell=new] aside>nav>button:disabled{opacity:.35;filter:none}
+html[data-shell=new] aside>nav>button[aria-pressed=true]{border-radius:16px;background:var(--k-eef3f8);color:var(--k-17344d);box-shadow:none}
+html[data-shell=new] aside>nav>button::after{content:"";position:absolute;left:-12px;top:50%;width:4px;height:8px;margin-top:-4px;border-radius:0 4px 4px 0;background:var(--k-17344d);opacity:0;transition:height .16s var(--s-ease),margin-top .16s var(--s-ease),opacity .12s}
+html[data-shell=new] aside>nav>button:hover:not(:disabled)::after{opacity:1;height:20px;margin-top:-10px}
+html[data-shell=new] aside>nav>button[aria-pressed=true]::after{opacity:1;height:32px;margin-top:-16px;left:-12px;top:50%;bottom:auto;width:4px;background:var(--k-17344d)}
+html[data-shell=new] aside>nav>#home{width:52px;height:52px;margin-bottom:6px;border-radius:16px;background:transparent}
+html[data-shell=new] aside>nav>#home:hover:not(:disabled),html[data-shell=new] aside>nav>#home[aria-pressed=true]{background:transparent;border-radius:16px}
+html[data-shell=new] aside>nav>#home .k-home-mark{width:44px;height:44px;filter:none}
+html[data-shell=new] aside>nav>button#cancel:not(:disabled){color:var(--k-ff3040)}
+html[data-shell=new] aside>.menu-more-wrap{width:var(--s-rail);background:var(--k-ffffff);border-right:1px solid var(--k-d2e0ec);border-top:1px solid var(--k-d2e0ec)}
+html[data-shell=new] aside>.menu-more-wrap #menu-more{border-radius:999px;color:var(--k-536d81)}
 
 /* ------------------------------------------------------------------ the sidebar: the courses as a channel list with stories */
 html[data-shell=new] aside{background:var(--k-ffffff);border-right:1px solid var(--k-d2e0ec);padding:14px 12px}
@@ -150,8 +148,20 @@ html[data-shell=new] #courses .course-favorite[aria-pressed=true]{background:tra
 html[data-shell=new] #courses .course-favorite:hover{background:var(--k-e0edf8)}
 html[data-shell=new] .open-views{border:0;background:transparent}
 html[data-shell=new] .open-views h2{font-size:.7rem;font-weight:800;letter-spacing:.07em}
+/* the open views (D353): one soft card per course, the course's colour as a bar at its left edge, quiet rows for its views */
+html[data-shell=new] .ov-course{margin:0 0 8px;padding:6px 6px 6px 12px;border-left:0;border-radius:16px;background:var(--k-eef3f8);box-shadow:inset 3px 0 0 var(--tg)}
+html[data-shell=new] .ov-title{padding:4px 8px!important;border:0!important;border-radius:10px;background:transparent!important;font-size:.9rem;font-weight:700}
+html[data-shell=new] .ov-title:hover{background:var(--k-e0edf8)!important}
+html[data-shell=new] .ov-title[aria-current=true]{background:var(--k-ffffff)!important}
+html[data-shell=new] .ov-close{border:0!important;border-radius:50%;background:transparent!important}
+html[data-shell=new] .ov-close:hover,html[data-shell=new] .ov-close:focus-visible{background:var(--k-e0edf8)!important}
+html[data-shell=new] .ov-course ul{margin:2px 0 0 2px}
+html[data-shell=new] .ov-course li button{padding:5px 8px!important;border-radius:10px;font-size:.84rem;color:var(--k-536d81)}
+html[data-shell=new] .ov-course li button:hover{background:var(--k-e0edf8)!important;color:var(--k-17344d)}
+html[data-shell=new] .ov-course li button[aria-current=true]{background:var(--k-ffffff)!important;border-color:transparent!important;color:var(--k-17344d);font-weight:700}
 /* the person's panel */
 html[data-shell=new] .k-me{margin:12px -12px -14px;padding:10px 14px;background:var(--k-ffffff);border-top:1px solid var(--k-d2e0ec);gap:10px}
+html[data-shell=new] .layout>aside>.k-me{max-width:none} /* D353: the rule «aside>*{max-width:100%}» kept the negative margins from stretching it: a count showed beside it */
 html[data-shell=new] .k-av{width:38px;height:38px;border-radius:50%;background:var(--s-ring);position:relative;font-size:.95rem}
 html[data-shell=new] .k-av::before{content:"";position:absolute;inset:2.5px;border-radius:50%;background:var(--k-17344d);z-index:0}
 html[data-shell=new] .k-av{isolation:isolate}
@@ -193,11 +203,26 @@ html[data-shell=new] .k-card-go{border-radius:12px;background:var(--k-eef3f8);bo
 html[data-shell=new] .k-card-go:hover,html[data-shell=new] .k-card-go:focus-visible{background:var(--k-e0edf8);border-color:var(--k-17344d)}
 html[data-shell=new] .k-card-facts span{background:var(--k-eef3f8);color:var(--k-17344d)}
 
+/* ------------------------------------------------------------------ narrow windows (D353): the same frame at every width
+   The rail stays at every width. At 900 px and below the header keeps one row (the name, the tabs of the views kept at the top,
+   the tools), the page takes the width beside the rail, and the courses become a drawer that slides in from the rail's edge with
+   the ☰ of the header (web/shell.js: shellSideInstall). The drawer moves by `left`, never by `transform`: a transformed ancestor
+   would turn the rail, which is fixed, into a part of the drawer. */
+html[data-shell=new] .k-side{display:none}
 @media (max-width:900px){
-  html[data-shell=new] aside>nav{background:var(--k-ffffff);border-bottom:1px solid var(--k-d2e0ec);padding-bottom:6px}
-  html[data-shell=new] aside>nav>button{border-radius:14px}
+  html[data-shell=new] header{height:60px;flex-wrap:nowrap;row-gap:0;padding-top:0}
+  html[data-shell=new] header .strip{order:0;flex:1 1 0;min-width:0;margin:0 4px}
+  html[data-shell=new] .k-side{display:inline-flex}
   html[data-shell=new] .k-ask{width:auto}
+  html[data-shell=new] .layout{height:calc(100dvh - 60px);grid-template-columns:minmax(0,1fr)}
+  html[data-shell=new] .layout>aside:not([hidden]){position:fixed;top:60px;bottom:38px;left:-420px;z-index:28;width:min(320px,calc(100vw - var(--s-rail) - 14px));max-height:none;visibility:hidden;container-type:normal;box-shadow:none;transition:left .18s ease,box-shadow .18s ease,visibility 0s .18s}
+  html[data-shell=new] .layout>aside:not([hidden])>nav,html[data-shell=new] .layout>aside:not([hidden])>.menu-more-wrap{visibility:visible}
+  html[data-shell=new] .layout.k-side-open>aside:not([hidden]){left:var(--s-rail);visibility:visible;box-shadow:14px 0 40px var(--k-0b1a2840);transition:left .18s ease,box-shadow .18s ease}
+  html[data-shell=new] .side-resize{display:none}
+  html[data-shell=new] #docks{min-height:0}
 }
+@media (max-width:700px){html[data-shell=new] header .kword{display:none}}
+@media (prefers-reduced-motion:reduce){html[data-shell=new] .layout>aside:not([hidden]){transition:none!important}}
 @media (prefers-reduced-motion:reduce){
   html[data-shell=new] #courses .course-row[data-story]:hover .cm-badge::after{animation:none}
   html[data-shell=new] *{transition-duration:.01ms!important}
@@ -233,7 +258,9 @@ html[data-shell=new] .k-btn.k-star[aria-pressed=true]{background:var(--k-eef3f8)
 html[data-shell=new] .k-btn.k-star[aria-pressed=true]::after{content:attr(data-on);color:var(--k-17344d)}
 html[data-shell=new] .k-btn.k-star[aria-pressed=true]:hover:not(:disabled){background:var(--k-e0edf8)}
 /* the tabs: Instagram's row, a thin line above the open one */
-html[data-shell=new] .k-subtabs{justify-content:center;gap:clamp(12px,4vw,46px);border:0;border-top:1px solid var(--k-d2e0ec);margin:18px -20px 18px;padding:0 20px}
+html[data-shell=new] .k-subtabs{justify-content:safe center;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:clamp(12px,4vw,46px);border:0;border-top:1px solid var(--k-d2e0ec);margin:18px -20px 18px;padding:0 20px}
+html[data-shell=new] .k-subtabs::-webkit-scrollbar{display:none}
+html[data-shell=new] .k-subtabs>[role=tab]{flex:none;white-space:nowrap}
 html[data-shell=new] .k-subtabs>[role=tab]{display:inline-flex;align-items:center;gap:7px;margin-top:-1px;padding:13px 2px;border-top:1px solid transparent;border-radius:0;color:var(--k-6f889c);font-size:.72rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;background:transparent}
 html[data-shell=new] .k-subtabs>[role=tab]:hover{background:transparent;color:var(--k-17344d)}
 html[data-shell=new] .k-subtabs>[role=tab][aria-selected=true]{color:var(--k-17344d);font-weight:800;border-top-color:var(--k-17344d);box-shadow:none;background:transparent}
@@ -312,13 +339,16 @@ html[data-shell=new] .chat-avatar.me{background:var(--s-ring);isolation:isolate;
 html[data-shell=new] .chat-avatar.me::before{content:"";position:absolute;inset:2.5px;border-radius:50%;background:var(--c,var(--k-2888c7));z-index:-1}
 /* the head and the notices */
 html[data-shell=new] .chat-main{background:var(--k-ffffff)}
-html[data-shell=new] .chat-head{height:56px;box-shadow:none;border-bottom:1px solid var(--k-d2e0ec);padding:0 14px 0 20px}
+html[data-shell=new] .chat-head{height:auto;min-height:56px;flex-wrap:wrap;row-gap:6px;box-shadow:none;border-bottom:1px solid var(--k-d2e0ec);padding:8px 14px 8px 20px}
+html[data-shell=new] .chat-title{flex:1 1 9rem;min-width:7rem}
 html[data-shell=new] .chat-title{font-size:1.05rem!important;font-weight:800;letter-spacing:-.01em}
 html[data-shell=new] .chat-topic{border-left-color:var(--k-d2e0ec)}
 html[data-shell=new] .chat-head-action{border:0;border-radius:999px;background:var(--k-eef3f8);color:var(--k-17344d);font-weight:600;padding:6px 13px}
 html[data-shell=new] .chat-head-action:hover{background:var(--k-e0edf8)}
 html[data-shell=new] .chat-head-action.discord{background:rgb(88 101 242 / .12);color:rgb(88 101 242)!important}
-html[data-shell=new] .chat-banner{border-radius:18px;margin:12px 20px 0}
+html[data-shell=new] .chat-banner{border-radius:18px;margin:12px 20px 0;border-color:transparent;background:var(--k-eef3f8);color:var(--k-17344d)}
+html[data-shell=new] .chat-banner-btn:not(.lan):not(.relay){border-color:var(--k-d2e0ec)}
+html[data-shell=new] .chat-banner-btn.quiet{border-color:transparent}
 html[data-shell=new] .chat-banner-btn{border-radius:999px}
 html[data-shell=new] .chat-notice{border-radius:14px;margin:8px 20px 0}
 html[data-shell=new] .chat-welcome{padding:32px 20px 10px}

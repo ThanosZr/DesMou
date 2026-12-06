@@ -32,26 +32,24 @@ html[data-shell=new] aside{background:var(--k-eaf4fc);border-right-color:var(--k
    symbol alone (its words stay its accessible name and its tooltip). Wide windows only: under 900 px the
    header wraps and the menu keeps its usual place. The sidebar's container query only spread the menu in
    two columns, so it is not needed here; without it the rail can be fixed to the window. */
-@media (min-width:901px){
-  html[data-shell=new] aside{container-type:normal}
-  html[data-shell=new] .layout{padding-left:70px}
-  html[data-shell=new] .layout.sidebar-hidden,html[data-shell=new] .detached-workspace .layout{padding-left:0}
-  html[data-shell=new] aside>nav{position:fixed;left:0;top:60px;bottom:38px;z-index:30;width:70px;margin:0;padding:12px 0 10px;display:flex;flex-direction:column;align-items:center;gap:9px;overflow-y:auto;scrollbar-width:none;background:var(--k-d3e6f5);border-right:1px solid var(--k-c2dcee)}
-  html[data-shell=new] aside>nav::-webkit-scrollbar{display:none}
-  html[data-shell=new] aside>nav>button{position:relative;flex:none;width:46px;height:46px;min-height:0;min-width:0;padding:0;gap:0;justify-content:center;font-size:0;line-height:0;border-radius:14px;border:1px solid var(--k-c2dcee);background:linear-gradient(180deg,var(--k-ffffff),var(--k-e6f2fb));box-shadow:0 3px 0 var(--k-b9d4e8),0 5px 12px var(--k-17344d1f);transition:transform .12s,box-shadow .12s}
-  html[data-shell=new] aside>nav>button::before{width:30px;height:30px;font-size:17px;border-radius:9px;margin:0}
-  html[data-shell=new] aside>nav>button:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 4px 0 var(--k-b9d4e8),0 7px 14px var(--k-17344d29);background:linear-gradient(180deg,var(--k-ffffff),var(--k-d9ecfa))}
-  html[data-shell=new] aside>nav>button:active:not(:disabled){transform:translateY(2px);box-shadow:0 1px 0 var(--k-b9d4e8),0 2px 6px var(--k-17344d1f)}
-  html[data-shell=new] aside>nav>button:focus-visible{outline:2px solid var(--k-1f86c7);outline-offset:2px}
-  /* DesMou's pink for «active» (D290 (2)), with the mockup's mark at the left. */
-  html[data-shell=new] aside>nav>button[aria-pressed=true]{background:linear-gradient(180deg,var(--k-fdf2f8),var(--k-fbcfe8));border-color:var(--k-db2777)}
-  html[data-shell=new] aside>nav>button[aria-pressed=true]::after{content:"";position:absolute;left:-12px;top:10px;bottom:10px;width:4px;border-radius:0 4px 4px 0;background:var(--k-db2777)}
-  html[data-shell=new] aside>nav>button.menu-peek{outline-offset:3px}
-  /* U2's ▾ at the foot of the rail; its menu opens upwards, beside the rail. */
-  html[data-shell=new] aside>.menu-more-wrap{position:fixed;left:0;bottom:0;z-index:31;width:70px;height:38px;margin:0;justify-content:center;align-items:center;background:var(--k-d3e6f5);border-right:1px solid var(--k-c2dcee);border-top:1px solid var(--k-c2dcee)}
-  html[data-shell=new] aside>.menu-more-wrap #menu-more{font-size:.72rem;padding:3px 6px}
-  html[data-shell=new] aside>.menu-more-wrap #menu-more-pop{top:auto;bottom:4px;left:calc(100% + 6px);right:auto}
-}
+html[data-shell=new] aside{container-type:normal}
+html[data-shell=new] .layout{padding-left:70px}
+html[data-shell=new] .layout.sidebar-hidden,html[data-shell=new] .detached-workspace .layout{padding-left:0}
+html[data-shell=new] aside>nav{position:fixed;left:0;top:60px;bottom:38px;z-index:30;width:70px;margin:0;padding:12px 0 10px;display:flex;flex-direction:column;align-items:center;gap:9px;overflow-y:auto;scrollbar-width:none;background:var(--k-d3e6f5);border-right:1px solid var(--k-c2dcee)}
+html[data-shell=new] aside>nav::-webkit-scrollbar{display:none}
+html[data-shell=new] aside>nav>button{position:relative;flex:none;width:46px;height:46px;min-height:0;min-width:0;padding:0;gap:0;justify-content:center;font-size:0;line-height:0;border-radius:14px;border:1px solid var(--k-c2dcee);background:linear-gradient(180deg,var(--k-ffffff),var(--k-e6f2fb));box-shadow:0 3px 0 var(--k-b9d4e8),0 5px 12px var(--k-17344d1f);transition:transform .12s,box-shadow .12s}
+html[data-shell=new] aside>nav>button::before{width:30px;height:30px;font-size:17px;border-radius:9px;margin:0}
+html[data-shell=new] aside>nav>button:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 4px 0 var(--k-b9d4e8),0 7px 14px var(--k-17344d29);background:linear-gradient(180deg,var(--k-ffffff),var(--k-d9ecfa))}
+html[data-shell=new] aside>nav>button:active:not(:disabled){transform:translateY(2px);box-shadow:0 1px 0 var(--k-b9d4e8),0 2px 6px var(--k-17344d1f)}
+html[data-shell=new] aside>nav>button:focus-visible{outline:2px solid var(--k-1f86c7);outline-offset:2px}
+/* DesMou's pink for «active» (D290 (2)), with the mockup's mark at the left. */
+html[data-shell=new] aside>nav>button[aria-pressed=true]{background:linear-gradient(180deg,var(--k-fdf2f8),var(--k-fbcfe8));border-color:var(--k-db2777)}
+html[data-shell=new] aside>nav>button[aria-pressed=true]::after{content:"";position:absolute;left:-12px;top:10px;bottom:10px;width:4px;border-radius:0 4px 4px 0;background:var(--k-db2777)}
+html[data-shell=new] aside>nav>button.menu-peek{outline-offset:3px}
+/* U2's ▾ at the foot of the rail; its menu opens upwards, beside the rail. */
+html[data-shell=new] aside>.menu-more-wrap{position:fixed;left:0;bottom:0;z-index:31;width:70px;height:38px;margin:0;justify-content:center;align-items:center;background:var(--k-d3e6f5);border-right:1px solid var(--k-c2dcee);border-top:1px solid var(--k-c2dcee)}
+html[data-shell=new] aside>.menu-more-wrap #menu-more{font-size:.72rem;padding:3px 6px}
+html[data-shell=new] aside>.menu-more-wrap #menu-more-pop{top:auto;bottom:4px;left:calc(100% + 6px);right:auto}
 
 /* ---------------------------------------------------------------- D3b (USER D318): an explanation on every symbol.
    One tooltip per window (#k-tip, role=tooltip, aria-describedby while shown), after a short delay, on hover and on
@@ -93,7 +91,7 @@ html[data-shell=new] #courses .k-name{flex:1;min-width:0;white-space:nowrap;over
 html[data-shell=new] #courses .cm-badge{order:-1;flex:none;min-width:22px;height:20px;display:grid;place-items:center;border-radius:5px;font-size:.72rem;font-weight:750;line-height:1}
 html[data-shell=new] #courses .course-row.k-current .cm-course,html[data-shell=new] #courses .cm-course[aria-current=page]{background:var(--k-cfe3f5);color:var(--k-17344d);font-weight:600}
 /* The person's panel at the sidebar's foot (D290 (1)): pseudonym, connection and infrastructure, ◐, ⚙. */
-@media (min-width:901px){html[data-shell=new] .layout>aside{display:flex;flex-direction:column;overflow-x:hidden}html[data-shell=new] .layout>aside>*{min-width:0;max-width:100%}html[data-shell=new] #courses{flex:1 0 auto;width:100%;grid-template-columns:minmax(0,1fr)}}
+html[data-shell=new] .layout>aside{display:flex;flex-direction:column;overflow-x:hidden}html[data-shell=new] .layout>aside>*{min-width:0;max-width:100%}html[data-shell=new] #courses{flex:1 0 auto;width:100%;grid-template-columns:minmax(0,1fr)}
 html[data-shell=new] .k-me{display:flex;align-items:center;gap:8px;position:sticky;bottom:-12px;z-index:2;margin:10px -12px -12px;padding:8px 12px;background:var(--k-dfecf8);border-top:1px solid var(--k-d2e0ec)}
 html[data-shell=new] .k-av{width:32px;height:32px;flex:none;border-radius:50%;display:grid;place-items:center;font-weight:700;color:var(--k-ffffff);background:linear-gradient(135deg,var(--k-2888c7),var(--k-17344d))}
 html[data-shell=new] .k-who{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:2px 4px;border:0;border-radius:6px;background:transparent;box-shadow:none;text-align:left;line-height:1.2}
@@ -199,20 +197,18 @@ table.k-stats-table{border-collapse:collapse;font-size:.8rem;margin:12px 0;width
    the rail's tiles like servers (a white face on its edge, the symbol itself, the active one in the logo's pink with
    the mark at the left, the corners rounding on hover), the home tile DesMou's own mark; the sidebar without the
    loading line and with «Ανοιχτά» as a category. */
-@media (min-width:901px){
-  html[data-shell=new] aside>nav{gap:10px;background:var(--k-d3e6f5)}
-  html[data-shell=new] aside>nav>button{width:46px;height:46px;border:0;border-radius:15px;background:var(--k-ffffff);box-shadow:0 4px 0 var(--k-b5cee3);transition:transform .12s,border-radius .12s,box-shadow .12s}
-  html[data-shell=new] aside>nav>button::before{width:auto;height:auto;background:transparent;font-size:21px;border-radius:0}
-  html[data-shell=new] aside>nav>button:hover:not(:disabled){transform:translateY(-1px);border-radius:12px;background:var(--k-ffffff);box-shadow:0 5px 0 var(--k-b5cee3)}
-  html[data-shell=new] aside>nav>button:active:not(:disabled){transform:translateY(2px);box-shadow:0 2px 0 var(--k-b5cee3)}
-  html[data-shell=new] aside>nav>button[aria-pressed=true]{border-radius:13px;background:linear-gradient(180deg,var(--k-fbcfe8),var(--k-f472b6) 55%,var(--k-db2777));box-shadow:0 4px 0 var(--k-831843)}
-  html[data-shell=new] aside>nav>button[aria-pressed=true]::after{left:-11px;top:9px;bottom:auto;height:28px;width:5px}
-  html[data-shell=new] aside>nav>#home{background:transparent;box-shadow:none;width:52px;height:52px;margin-bottom:4px}
-  html[data-shell=new] aside>nav>#home[aria-pressed=true]{background:transparent;box-shadow:none}
-  html[data-shell=new] aside>nav>#home::before{display:none}
-  html[data-shell=new] aside>nav>#home .k-home-mark{width:50px;height:50px;display:block;filter:drop-shadow(0 2px 3px var(--k-174a854d))}
-  html[data-shell=new] aside>nav>#home:hover:not(:disabled){transform:translateY(-1px) scale(1.03);background:transparent;box-shadow:none}
-}
+html[data-shell=new] aside>nav{gap:10px;background:var(--k-d3e6f5)}
+html[data-shell=new] aside>nav>button{width:46px;height:46px;border:0;border-radius:15px;background:var(--k-ffffff);box-shadow:0 4px 0 var(--k-b5cee3);transition:transform .12s,border-radius .12s,box-shadow .12s}
+html[data-shell=new] aside>nav>button::before{width:auto;height:auto;background:transparent;font-size:21px;border-radius:0}
+html[data-shell=new] aside>nav>button:hover:not(:disabled){transform:translateY(-1px);border-radius:12px;background:var(--k-ffffff);box-shadow:0 5px 0 var(--k-b5cee3)}
+html[data-shell=new] aside>nav>button:active:not(:disabled){transform:translateY(2px);box-shadow:0 2px 0 var(--k-b5cee3)}
+html[data-shell=new] aside>nav>button[aria-pressed=true]{border-radius:13px;background:linear-gradient(180deg,var(--k-fbcfe8),var(--k-f472b6) 55%,var(--k-db2777));box-shadow:0 4px 0 var(--k-831843)}
+html[data-shell=new] aside>nav>button[aria-pressed=true]::after{left:-11px;top:9px;bottom:auto;height:28px;width:5px}
+html[data-shell=new] aside>nav>#home{background:transparent;box-shadow:none;width:52px;height:52px;margin-bottom:4px}
+html[data-shell=new] aside>nav>#home[aria-pressed=true]{background:transparent;box-shadow:none}
+html[data-shell=new] aside>nav>#home::before{display:none}
+html[data-shell=new] aside>nav>#home .k-home-mark{width:50px;height:50px;display:block;filter:drop-shadow(0 2px 3px var(--k-174a854d))}
+html[data-shell=new] aside>nav>#home:hover:not(:disabled){transform:translateY(-1px) scale(1.03);background:transparent;box-shadow:none}
 .k-home-mark{display:none}
 html[data-shell=new] #state{margin:0 2px 4px;font-size:.72rem;color:var(--k-6f889c);min-height:0}
 html[data-shell=new] #state:empty{display:none}

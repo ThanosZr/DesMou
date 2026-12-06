@@ -27,7 +27,7 @@ body.org-dragging .org-group,body.org-dragging [data-org-year],body.org-dragging
 .org-away{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:.85rem;color:var(--k-536d81);margin:3px 0}
 .org-change{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 0;border-top:1px solid var(--k-eef3f8)}
 .org-change small{color:var(--k-6d7f8e);overflow-wrap:anywhere}
-.org-proposal{max-height:40dvh;overflow:auto;background:var(--k-17344d);color:var(--k-e8f1f8);padding:10px;border-radius:8px;font-size:.78rem;white-space:pre-wrap;overflow-wrap:anywhere}
+.org-proposal{max-height:40dvh;overflow:auto;background:var(--k-eef3f8);color:var(--k-17344d);padding:10px;border-radius:8px;font-size:.78rem;white-space:pre-wrap;overflow-wrap:anywhere}
 .org-folder{white-space:nowrap}
 #org-toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:100001;display:flex;gap:10px;align-items:center;background:var(--k-17344d);color:var(--k-ffffff);padding:8px 12px;border-radius:8px;box-shadow:0 8px 30px var(--k-17344d66);font-size:.9rem;max-width:90vw}
 #org-toast[hidden]{display:none}

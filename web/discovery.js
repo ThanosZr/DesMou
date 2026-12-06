@@ -111,5 +111,5 @@ function helpPanel(panel){
     for(const g of Discovery.guides){const h=node('h3',el?g.el:g.en);h.id='guide-'+g.id;h.tabIndex=-1;panel.append(h,node('p',descriptions[g.id]));if(g.id==='study')panel.append(button(el?'Αναζήτηση':'Search',discoveryOpen));if(g.id==='planner')panel.append(button(tr('planner'),()=>workspaceOpen('planner')));}
     // D216: the executable (T014-A); the step-by-step guide is in the repository.
     if(reg('package')){const h=node('h3',el?'Το εκτελέσιμο':'The executable');h.id='guide-package';h.tabIndex=-1;
-        panel.append(h,node('p',reg('package')),node('p',el?'Οδηγός βήμα-βήμα (EL/EN): docs/DESMOU_BUILD_APP.md στο repository· τα builds του CI κρατιούνται 14 ημέρες. Η άδεια του DesMou και η υπογραφή είναι αποφάσεις του ιδιοκτήτη (D199, D215).':'Step-by-step guide (EN/EL): docs/DESMOU_BUILD_APP.md in the repository; the CI builds are kept 14 days. DesMou’s licence and signing are the owner’s decisions (D199, D215).'));}
+        panel.append(h,node('p',reg('package')),node('p',el?'Οδηγός βήμα-βήμα (EL/EN): docs/DESMOU_BUILD_APP.md στο repository· τα builds του CI κρατιούνται 14 ημέρες. Η άδεια του DesMou και η υπογραφή είναι αποφάσεις του ιδιοκτήτη.':'Step-by-step guide (EN/EL): docs/DESMOU_BUILD_APP.md in the repository; the CI builds are kept 14 days. DesMou’s licence and signing are the owner’s decisions.'));}
 }

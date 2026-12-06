@@ -33,6 +33,7 @@ eq(Object.keys(words.el).sort(), Object.keys(words.en).sort(), 'the same keys in
 eq(run('shw("examsWithPapers",{n:14})'), '14 εξεταστικές με θέματα');
 run('lang="en"');
 eq(run('shw("examsWithPapers",{n:14})'), '14 exam sessions with papers');
+eq(run('[1, 2, 3, 8, 11].map((n) => shw("semN", {n}))'), ['1st semester', '2nd semester', '3rd semester', '8th semester', '11th semester'], 'D353: the semester in English ordinals');
 run('lang="el"');
 
 // The course line, as drawn: «Κορμός · 4ο εξάμηνο · n εξεταστικές με θέματα».

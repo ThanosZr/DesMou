@@ -16,7 +16,7 @@ const cmWords = {
     year: 'Year', yearN: '{n}', semester: 'Semester', type: 'Type', flow: 'Row', show: 'Show',
     core: 'Core', flowT: 'Flow', humanities: 'Humanities', other: 'Other', humanitiesShort: 'Hum.',
     fav: '★ Favourites', favN: '★ Favourites · {n}', favTitle: 'Only your favourite courses', favEmpty: 'No favourites yet: mark one with ☆ beside a course', material: 'With exams or files', materialShort: 'Material', taught: 'Taught this year', taughtShort: 'Taught', clear: '✕ Clear', total: '{n} courses',
-    none: 'No course matches', semN: '{n}th semester', semNone: 'No semester',
+    none: 'No course matches', semN: '{nth} semester', semNone: 'No semester',
     rowK: 'Core', rowG: 'Foreign languages', rowQ: 'Without a category', rowA: 'Humanities',
     unresolved: 'identity not resolved',
     notTaught: 'not taught this year', listNote: 'Grouping and “Show” of the list: ⚙ Settings.',
@@ -36,8 +36,11 @@ const cmWords = {
     source_atlas: 'γραμμή από το Exam Atlas', source_guide: 'γραμμή από τον οδηγό σπουδών',
   },
 };
+// D353: English ordinals (1st, 2nd, 3rd, 4th … 11th, 12th, 13th, 21st): «{nth}» follows «{n}» in every phrase that takes a number.
+const cmOrdinal = (n) => { const k = Math.abs(Number(n)) % 100, d = k % 10; return n + (k > 10 && k < 14 ? 'th' : d === 1 ? 'st' : d === 2 ? 'nd' : d === 3 ? 'rd' : 'th'); };
 const cmw = (k, vars) => {
   let s = cmWords[typeof lang === 'string' && lang === 'el' ? 'el' : 'en'][k] || k;
+  if (vars && vars.n !== undefined) vars = { nth: cmOrdinal(vars.n), ...vars };
   for (const [a, b] of Object.entries(vars || {})) s = s.replaceAll('{' + a + '}', String(b));
   return s;
 };

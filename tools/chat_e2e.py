@@ -213,8 +213,9 @@ def run(browser, root, out):
             chat.locator('[data-chat-discord]').click()
             expect(chat.locator('.chat-notice')).to_have_text('Discord opened in your browser.')
             require(opened == [INVITE], 'Discord invite opened through the backend: %r' % opened)
-            # The narrow layout: the channel list slides over the messages.
-            page.set_viewport_size({'width': 900, 'height': 760})
+            # The narrow layout: the channel list slides over the messages. D353: the courses are a drawer below 900 px, so the page
+            # keeps the width beside the rail and the chat is narrow (under 700 px of its own) from about 760 px of window.
+            page.set_viewport_size({'width': 700, 'height': 760})
             expect(chat.locator('.chat-side-toggle')).to_be_visible()
             expect(chat.locator('.chat-side')).to_be_hidden()
             chat.locator('.chat-side-toggle').click()

@@ -26,7 +26,7 @@ const chatWords={en:{
   deleteCategoryAsk:'Delete the category {n}? Its channels move to {g}.',confirmDelete:'Yes, delete',limitChannels:'One pseudonym may have up to {n} channels. Delete one of yours to make another.',limitCategories:'One pseudonym may have up to {n} categories. Delete one of yours to make another.',madeBy:'Made by {n}; only they change this channel.',
   slugHint:'Channel names are lower case, with dashes: #{n}',search:'Search courses',follow:'Follow',following:'Following',favourite:'favourite',
   browseText:'One channel per course. Followed courses show in your list, under their semester; your favourite courses are followed by themselves.',noMatch:'No course matches.',
-  profileText:'No account and nothing to set up: this pseudonym was made on this computer. When the chat connects to others, a pseudonym is not anonymity (D184).',
+  profileText:'No account and nothing to set up: this pseudonym was made on this computer. When the chat connects to others, a pseudonym is not anonymity.',
   pseudonym:'Pseudonym',colour:'Colour',you:'you',tooLong:'At most {n} characters.',error:'That did not work.',conflict:'That changed meanwhile; the list is up to date now.',full:'The chat log is full.',
   moveUp:'Alt+↑ / Alt+↓ moves it',channels:'Channels',toggleSide:'Show or hide the channels',reactionBy:'{e} · {n}'},
 el:{
@@ -46,7 +46,7 @@ el:{
   deleteCategoryAsk:'Διαγραφή της κατηγορίας {n}; Τα κανάλια της πηγαίνουν στα {g}.',confirmDelete:'Ναι, διαγραφή',limitChannels:'Ένα ψευδώνυμο έχει έως {n} κανάλια. Διάγραψε ένα δικό σου για να φτιάξεις άλλο.',limitCategories:'Ένα ψευδώνυμο έχει έως {n} κατηγορίες. Διάγραψε μία δική σου για να φτιάξεις άλλη.',madeBy:'Το έφτιαξε το {n}· μόνο εκείνο το αλλάζει.',
   slugHint:'Τα ονόματα καναλιών είναι πεζά, με παύλες: #{n}',search:'Αναζήτηση μαθήματος',follow:'Ακολούθησε',following:'Ακολουθείς',favourite:'αγαπημένο',
   browseText:'Ένα κανάλι ανά μάθημα. Τα μαθήματα που ακολουθείς εμφανίζονται στη λίστα σου, κάτω από το εξάμηνό τους· τα αγαπημένα σου μαθήματα τα ακολουθείς αυτόματα.',noMatch:'Κανένα μάθημα δεν ταιριάζει.',
-  profileText:'Χωρίς λογαριασμό και χωρίς ρυθμίσεις: αυτό το ψευδώνυμο φτιάχτηκε σε αυτόν τον υπολογιστή. Όταν το chat συνδεθεί με άλλους, ένα ψευδώνυμο δεν είναι ανωνυμία (D184).',
+  profileText:'Χωρίς λογαριασμό και χωρίς ρυθμίσεις: αυτό το ψευδώνυμο φτιάχτηκε σε αυτόν τον υπολογιστή. Όταν το chat συνδεθεί με άλλους, ένα ψευδώνυμο δεν είναι ανωνυμία.',
   pseudonym:'Ψευδώνυμο',colour:'Χρώμα',you:'εσύ',tooLong:'Έως {n} χαρακτήρες.',error:'Δεν έγινε.',conflict:'Κάτι άλλαξε στο μεταξύ· η λίστα είναι πια ενημερωμένη.',full:'Το αρχείο του chat γέμισε.',
   moveUp:'Alt+↑ / Alt+↓ για μετακίνηση',channels:'Κανάλια',toggleSide:'Εμφάνιση ή απόκρυψη των καναλιών',reactionBy:'{e} · {n}'}};
 // D202: the local-network chat, Block, the signing key.
