@@ -133,7 +133,8 @@ def run(browser, roots, out):
         chat_a.locator('[data-chat-thread-back]').click()
         wait_js(page_a, '(t) => document.activeElement && document.activeElement.dataset.thread === t', thread)
         page_a.evaluate("() => chatSelect('ch:general')")
-        wait_js(page_a, "() => chat.current === 'ch:general'")
+        # chatSelect puts the focus into the composer in an animation frame of its own: wait for it, or it takes the chip's focus on a slow runner
+        wait_js(page_a, "() => chat.current === 'ch:general' && !!document.activeElement && document.activeElement.classList.contains('chat-input')")
         root_a.locator('.k-thread[data-thread="%s"]' % thread).first.focus()
         page_a.keyboard.press('Enter')
         wait_js(page_a, '(t) => chat.current === t', thread)
@@ -173,7 +174,7 @@ def run(browser, roots, out):
         expect(node).to_be_visible()
         expect(node).to_contain_text('3 messages')
         page_a.evaluate("() => chatSelect('ch:general')")
-        wait_js(page_a, "() => chat.current === 'ch:general'")
+        wait_js(page_a, "() => chat.current === 'ch:general' && !!document.activeElement && document.activeElement.classList.contains('chat-input')")
         node.dblclick()
         wait_js(page_a, '(t) => chat.current === t', thread)
         out['map'] = 'the thread is a node and opens'
