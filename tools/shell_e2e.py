@@ -17,6 +17,11 @@ folder, new solution, publish, the tabs by mouse and by arrows, the grid of exam
 channel, Forum); «Στατιστικά»: «Δεν βρέθηκε υποδομή» with no address, then, with a local synthetic infrastructure set
 in Settings → «Υποδομή», the histogram, the figures, the table, the trend, the period chips, small groups hidden, and the
 .xlsx (a workbook Python's readers open). The infrastructure is a loopback process; the page itself contacts nothing.
+
+D5 (USER D325), `run_cards`: the connection cards beyond the sidebar. A cell of the course page's grid shows its exam session (papers, the
+person's solutions, the date; a paper opens from the card); a ✎ shows the person's own solution; in the chat a channel and a message's
+author show theirs; each by hover, by → on the keyboard (the focus moves into the card) and ← or Escape back to where it was; a card sits
+inside the window; nothing leaves DesMou.
 """
 from tools.e2e_engine import launch as launch_engine  # USER D257: chromium, firefox or webkit
 import json
@@ -27,6 +32,7 @@ from tools.browser_e2e import foreign_request, list_view, require, running_serve
 from tools.e2e_wait import wait_js
 from tools.theme_build import dark
 import io
+import re
 import threading
 import zipfile
 import xml.etree.ElementTree as ET
@@ -387,6 +393,147 @@ def run_d3(browser, server, out, infra_url, theme):
     out['d3_' + theme] = {'tips': 'hover, focus, Escape', 'groups': len(heads), 'stats_rows': rows, 'xlsx_rows': n_rows}
 
 
+def run_cards(browser, server, out):
+    """D5 (USER D325): connection cards on the exam sessions, the person's own solutions, the chat's channels and authors."""
+    from playwright.sync_api import expect
+    errors, foreign = [], []
+    context = browser.new_context(viewport={'width': 1440, 'height': 900}, service_workers='block')
+    page = context.new_page()
+    page.set_default_timeout(15000)
+    origin = urlsplit(server.origin)
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    page.on('request', lambda r: foreign.append(r.url[:60]) if foreign_request(r.url, origin) else None)
+    page.goto(server.origin + '/#' + server.secret + ':el')
+    expect(page.locator('#state')).to_have_text('Φορτώθηκε η τοπική cache')
+    wait_js(page, '() => settingsLoaded === true')
+    page.evaluate("settingsWorkspaceSave({shell: 'new'})")
+    wait_js(page, "() => document.documentElement.dataset.shell === 'new' && !!document.getElementById('k-me')")
+
+    def card(kind):
+        wait_js(page, "(k) => { const c = document.getElementById('k-card'); return !!c && !c.hidden && c.dataset.kind === k; }", kind)
+        return page.evaluate("""() => { const c = document.getElementById('k-card'), r = c.getBoundingClientRect(), dot = getComputedStyle(c.querySelector('b')).getPropertyValue('--c');
+            return {label: c.getAttribute('aria-label'), title: c.querySelector('b').textContent, line: (c.querySelector('.k-card-line') || {}).textContent || '', dot: dot.trim(),
+                    links: [...c.querySelectorAll('.k-card-go')].map(b => b.textContent), facts: [...c.querySelectorAll('.k-card-facts span')].map(s => s.textContent),
+                    left: r.left, top: r.top, right: r.right, bottom: r.bottom, inView: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight}; }""")
+
+    def gone():
+        wait_js(page, "() => { const c = document.getElementById('k-card'); return !c || c.hidden; }")
+
+    def away():
+        page.mouse.move(5, 890)
+
+    def rect(locator):
+        return locator.evaluate("e => { const r = e.getBoundingClientRect(); return {left: r.left, top: r.top, right: r.right, bottom: r.bottom}; }")
+
+    cid = page.evaluate("data.courses.find(c => data.artifacts.some(a => a.course_id === c.id)).id")
+    talk = page.evaluate("(id) => !!chatCourseChannel(id)", cid)  # a course the catalogue has not resolved has no channel, hence no link to one
+    page.evaluate("(id) => workspaceOpen('course', id)", cid)
+    root = page.locator('.k-course[data-course="%s"]:visible' % cid).first
+    cell = root.locator('.k-cell[data-card=exam]').first
+    expect(cell).to_be_visible()
+    # An exam session: its papers, the person's solutions, the date, and a click to each.
+    cell.hover()
+    c = card('exam')
+    where = rect(cell)
+    require(c['label'].startswith('Συνδέσεις: ') and re.search(r'\d{4}', c['title']), 'the exam card is named: %r' % c)
+    require(c['links'][0].startswith('📄 ') and '✍️ Νέα λύση εδώ' in c['links'] and any(l.startswith('💬 #') for l in c['links']) == talk and '📊 Στατιστικά' in c['links'], 'papers, a new solution, the chat where it has one, the statistics: %r' % c['links'])
+    require(c['facts'][0].startswith('📄 ') and c['facts'][1].startswith('✎ '), 'its facts: %r' % c['facts'])
+    require(c['inView'] and (c['top'] >= where['bottom'] - 1 or c['bottom'] <= where['top'] + 1), 'the card beside its cell, inside the window: %r %r' % (c, where))
+    away()
+    gone()
+    # By keyboard: → on a paper's chip moves the focus into the card; ← and Escape go back to the chip.
+    chip = cell.locator('.k-pdf').first
+    chip.focus()
+    page.keyboard.press('ArrowRight')
+    wait_js(page, "() => !document.getElementById('k-card').hidden && document.activeElement.classList.contains('k-card-go')")
+    page.keyboard.press('ArrowLeft')
+    wait_js(page, "() => document.getElementById('k-card').hidden && document.activeElement.classList.contains('k-pdf')")
+    page.keyboard.press('ArrowRight')
+    wait_js(page, "() => !document.getElementById('k-card').hidden && document.activeElement.classList.contains('k-card-go')")
+    page.keyboard.press('Escape')
+    wait_js(page, "() => document.getElementById('k-card').hidden && document.activeElement.classList.contains('k-pdf')")
+    # A click in the card does what it says: the paper opens in the viewer, the card is gone.
+    cell.hover()
+    card('exam')
+    page.locator('#k-card .k-card-go').first.click()
+    gone()
+    wait_js(page, "() => [...document.querySelectorAll('.panel h2')].some(h => /\\.pdf/i.test(h.textContent) || h.closest('.fv-root'))", debug="() => [...document.querySelectorAll('.panel h2')].map(h => h.textContent).slice(0, 8)")
+    away()
+    # The person's own solution: made for this exam session, then a ✎ in its cell with its own card.
+    exam = page.evaluate("(id) => { const e = docsExamOptions(id)[0]; return e.year + '\\n' + e.period; }", cid)
+    doc_id = page.evaluate("async ([id, exam]) => (await docsCreate('markdown', 'solution', {title: '', course: id, exam, problem: ''})).id", [cid, exam])
+    page.evaluate("(id) => workspaceOpen('course', id)", cid)
+    page.evaluate("() => { if (typeof render === 'function') render(); }")
+    root = page.locator('.k-course[data-course="%s"]:visible' % cid).first
+    wait_js(page, "(id) => [...document.querySelectorAll('.k-course[data-course=\"' + id + '\"] .k-sol')].some(e => e.getClientRects().length)", cid)
+    sol = root.locator('.k-sol[data-card=solution]').first
+    sol.hover()
+    s = card('solution')
+    require(s['links'][0] == '✎ Άνοιγμα στον editor' and '📚 Το μάθημα' in s['links'] and s['facts'][0] == 'Δικό σου · σε αυτόν τον υπολογιστή', 'the solution of one’s own: %r' % s)
+    # Over the ✎ the card is the solution’s; over its cell’s other places the exam session’s.
+    away()
+    gone()
+    sol.focus()
+    page.keyboard.press('ArrowRight')
+    wait_js(page, "() => document.getElementById('k-card').dataset.kind === 'solution' && document.activeElement.classList.contains('k-card-go')")
+    page.keyboard.press('Enter')
+    wait_js(page, "(id) => dockTabs().some(t => t.kind === 'editor' && t.ref === id && t.visible)", doc_id)
+    away()
+    # The chat: a course's channel, and the authors of its messages.
+    chat_cid = page.evaluate("data.courses.find(c => chatCourseChannel(c.id)).id")
+    page.evaluate("(id) => chatOpen(id)", chat_cid)
+    chat = page.locator('.chat-root:visible').first
+    expect(chat).to_be_visible()
+    ch = chat.locator('.chat-ch[aria-current=page]').first
+    expect(ch).to_be_visible()
+    ch.hover()
+    k = card('channel')
+    there = rect(ch)
+    require(k['title'].startswith('§') and k['links'][0] == '💬 Άνοιγμα του καναλιού' and '📚 Το μάθημα' in k['links'], 'a course’s channel card: %r' % k)
+    require(k['inView'] and (k['left'] >= there['right'] - 1 or k['right'] <= there['left'] + 1), 'beside the channel list, inside the window: %r %r' % (k, there))
+    away()
+    gone()
+    ch.focus()
+    page.keyboard.press('ArrowRight')
+    wait_js(page, "() => !document.getElementById('k-card').hidden && document.activeElement.classList.contains('k-card-go')")
+    page.keyboard.press('Escape')
+    wait_js(page, "() => document.getElementById('k-card').hidden && document.activeElement.classList.contains('chat-ch')")
+    box = chat.locator('.chat-input')
+    box.fill('Δοκιμή των καρτών')
+    box.press('Enter')
+    expect(chat.locator('.chat-msg')).to_have_count(1)
+    other = 'c' * 32
+    current = page.evaluate('chat.current')
+    with server.chat.lock:
+        server.chat._append('profile.set', {'name': 'Shannon', 'color': '#1f9d74'}, other)
+        server.chat._append('msg.post', {'ch': current, 'text': 'Και από εμένα', 'reply': None}, other)
+    page.evaluate('() => chatLoad()')
+    expect(chat.locator('.chat-msg')).to_have_count(2)
+    mine = chat.locator('.chat-msg .chat-author').first
+    mine.hover()
+    p = card('person')
+    require(p['line'].endswith('· Εσύ') and p['links'] == ['↪ Τελευταίο μήνυμα εδώ'] and p['facts'] == ['✉ φορτωμένα μηνύματα: 1'], 'the card of oneself: %r' % p)
+    away()
+    gone()
+    theirs = chat.locator('.chat-msg .chat-author', has_text='Shannon').first
+    theirs.hover()
+    p = card('person')
+    require(p['title'] == 'Shannon' and p['dot'] == '#1f9d74' and not p['line'].endswith('Εσύ'), 'the card of another, in their colour: %r' % p)
+    page.locator('#k-card .k-card-go').click()
+    gone()
+    away()
+    # In «Κλασική» there are no cards.
+    page.evaluate("settingsWorkspaceSave({shell: 'classic'})")
+    wait_js(page, "() => document.documentElement.dataset.shell === 'classic'")
+    chat.locator('.chat-msg .chat-author').first.hover()
+    page.wait_for_timeout(700)
+    require(page.evaluate("() => { const c = document.getElementById('k-card'); return !c || c.hidden; }"), 'no card in «Κλασική»')
+    context.close()
+    require(not errors, 'page errors: %r' % errors)
+    require(not foreign, 'requests outside DesMou: %r' % foreign)
+    out['cards'] = 'exam, solution, channel, person: hover, →, ←, Escape'
+
+
 def main():
     from playwright.sync_api import sync_playwright
     from tools.synthetic_cache import offline_public_sources, seed
@@ -409,6 +556,11 @@ def main():
                 with running_server(root2) as server:
                     for theme in ('light', 'dark'):
                         run_d3(browser, server, out, 'http://127.0.0.1:%d' % httpd.server_address[1], theme)
+            # D5: the connection cards beyond the sidebar, on a workspace of their own (a made document and chat messages stay there).
+            with tempfile.TemporaryDirectory(prefix='desmou-shell-cards-') as root3:
+                seed(root3)
+                with running_server(root3) as server:
+                    run_cards(browser, server, out)
         finally:
             browser.close()
             httpd.shutdown()

@@ -73,4 +73,58 @@ ok(sheet.includes('Σήματα &amp; &lt;Συστήματα&gt;'), 'text escape
 ok(sheet.includes('<c r="F2"><v>17</v></c>') && sheet.includes('<t xml:space="preserve">&lt;10</t>'), 'figures as numbers, small groups as <10');
 ok(sheet.includes('0:2 5:4'), 'the distribution in one cell');
 
+// D5: the connection cards. What each kind of anchor shows is built from what the page already holds (stubs stand in for the
+// other scripts); an id the page does not know shows no card.
+run(`var calls = [], connected = true, childNonce = '';
+  function viewerOpen(r) { calls.push(['viewer', r.name]); } function docsCreate(f, t, o) { calls.push(['create', o.course, o.exam]); }
+  function docsOpenEditor(id) { calls.push(['editor', id]); } function chatOpen(id) { calls.push(['chat', id]); } function chatCourseChannel(id) { return id === 'c1' ? 'course:1' : null; } function chatSelect(id) { calls.push(['select', id]); }
+  function chatJump(id) { calls.push(['jump', id]); } function dsw(k) { return k === 'f_markdown' ? 'Markdown' : k; }`);
+context.data = { snapshot: 's1', flows: {}, courses: [{ id: 'c1', title: 'Σήματα και Συστήματα', map_row: 'Κ', semesters: [4] }],
+  artifacts: [{ course_id: 'c1', year: 2025, period: 'feb', raw_period: 'Φεβρουάριος', path: 'c1/2025/feb/θέματα.pdf', blob: 'b1' },
+    { course_id: 'c1', year: 2025, period: 'feb', raw_period: 'Φεβρουάριος', path: 'c1/2025/feb/λύσεις.pdf', blob: 'b2' },
+    { course_id: 'c1', year: 2024, period: 'jun', raw_period: 'Ιούνιος', path: 'c1/2024/jun/θέματα.pdf', blob: 'b3' }],
+  exams: [{ course_id: 'c1', year: 2025, period: 'feb', raw_period: 'Φεβρουάριος', date: '2025-02-10', time: '09:00' }], folders: [] };
+context.docsList = { documents: [{ id: 'd1', title: 'Λύση Φεβ 2025', course_id: 'c1', year: 2025, period: 'feb', format: 'markdown' }, { id: 'd2', title: 'Σημειώσεις', course_id: 'c1', year: '', period: '', format: 'markdown' }] };
+const labels = (spec) => spec.links.map((l) => l[0]);
+const course = JSON.parse(JSON.stringify(run(`shellCardSpec('course', 'c1')`)));
+eq([course.title, course.side, course.facts.length], ['Σήματα και Συστήματα', 'aside', 3], 'the course card');
+eq(labels(course).length, 4, 'a course: exams, chat, statistics, Forum');
+const exam = run(`shellCardSpec('exam', 'c1\\n2025\\nfeb')`);
+eq([exam.title, exam.line, exam.side], ['Φεβρουάριος 2025', 'Σήματα και Συστήματα', 'below'], 'an exam session’s card');
+eq(JSON.parse(JSON.stringify(exam.facts)), ['📄 2 θέματα', '✎ 1 δικά σου', '📅 2025-02-10 09:00'], 'papers, own solutions, the date');
+eq(labels(exam), ['📄 θέματα.pdf', '📄 λύσεις.pdf', '✍️ Νέα λύση εδώ', '💬 #σηματα-και-συστηματα', '📊 Στατιστικά'], 'its papers, a new solution here, the chat and the statistics');
+eq(run(`(() => { calls.length = 0; const s = shellCardSpec('exam', 'c1\\n2025\\nfeb'); s.links[0][1](); s.links[2][1](); s.links[3][1](); return calls; })()`),
+  [['viewer', 'θέματα.pdf'], ['create', 'c1', '2025\nfeb'], ['chat', 'c1']], 'each link does what it says');
+eq(run(`(() => { connected = false; const s = shellCardSpec('exam', 'c1\\n2024\\njun'); connected = true; return [s.title, s.facts.length, s.links.length]; })()`), ['Ιούνιος 2024', 2, 3],
+  'without a connection there is no new solution; no date shows no date');
+eq(run(`(() => { const s = shellCardSpec('exam', 'c1\\n?\\nfeb'); return s.title; })()`), 'feb άγνωστο έτος', 'an unknown year is said so');
+eq(run(`[shellDocIn(docsList.documents[0], '2025', 'feb'), shellDocIn(docsList.documents[0], '2025', 'jun'), shellDocIn(docsList.documents[1], '', ''), shellDocIn(docsList.documents[1], '?', 'feb')]`), [true, false, false, false], 'a document is in the exam session of its year and period, none without them');
+const own = run(`shellCardSpec('solution', 'd1')`);
+context.data.courses.push({ id: 'c9', title: 'Χωρίς κανάλι', map_row: 'Κ', semesters: [] });
+eq(labels(run(`shellCardSpec('course', 'c9')`)).filter((l) => l.startsWith('💬')), [], 'a course with no channel of the chat has no link to it');
+eq(labels(run(`shellCardSpec('exam', 'c9\\n2025\\nfeb')`)).filter((l) => l.startsWith('💬')), [], 'nor has its exam session');
+context.data.courses.pop();
+eq([own.title, own.line, JSON.parse(JSON.stringify(own.facts))], ['Λύση Φεβ 2025', 'Σήματα και Συστήματα · Φεβρουάριος 2025', ['Δικό σου · σε αυτόν τον υπολογιστή', 'Markdown']], 'a solution of one’s own');
+eq(labels(own), ['✎ Άνοιγμα στον editor', '📄 θέματα.pdf', '📚 Το μάθημα', '💬 #σηματα-και-συστηματα'], 'its editor, its paper, its course and chat');
+eq(labels(run(`shellCardSpec('solution', 'd2')`)), ['✎ Άνοιγμα στον editor', '📚 Το μάθημα', '💬 #σηματα-και-συστηματα'], 'a note with no exam has no paper');
+for (const [k, id] of [['course', 'nope'], ['exam', 'nope\n2025\nfeb'], ['solution', 'nope'], ['channel', 'ch:x'], ['person', 'a'.repeat(32)], ['unknown', 'c1']]) eq(run(`shellCardSpec(${JSON.stringify(k)}, ${JSON.stringify(id)})`), null, k + ': nothing known, no card');
+// The chat's cards: a channel (a course's, and a made one), and a person (oneself, another).
+run(`var chat = { current: 'course:3', state: { me: { author: 'me', name: 'Nyquist', tag: '4821', color: '#2888c7' }, stats: { 'course:3': { unread: 2 }, 'ch:general': { unread: 0 } } },
+  messages: new Map([['course:3', { loaded: true, more: true, items: [{ id: 'm1', author: 'me' }, { id: 'm2', author: 'ab', deleted: false }, { id: 'm3', author: 'ab' }, { id: 'm4', author: 'ab', deleted: true }] }]]) };
+  var chatCourse = { id: 'c1', title: 'Σήματα και Συστήματα' };
+  function chatChannel(id) { return id === 'course:3' ? { id, kind: 'course', course: chatCourse } : id === 'ch:general' ? { id, kind: 'text', name: 'general', topic: 'x'.repeat(200) } : null; }
+  function chatCourseOf(id) { return id === 'course:3' ? chatCourse : null; } function chatChannelName(c) { return c.name || 'σηματα-και-συστηματα'; }
+  function chatChannelTopic(c) { return c.topic || 'Απορίες για το μάθημα'; }
+  function chatProfile(a) { return a === 'me' ? { name: 'Nyquist', tag: '4821', color: '#2888c7' } : { name: 'Shannon', tag: '0007', color: '#7a8fa1' }; }`);
+const chan = run(`shellCardSpec('channel', 'course:3')`);
+eq([chan.title, chan.line, chan.side, JSON.parse(JSON.stringify(chan.facts))], ['§σηματα-και-συστηματα', 'Απορίες για το μάθημα', 'right', ['Το κανάλι του μαθήματος', '● μη αναγνωσμένα: 2', '✉ φορτωμένα μηνύματα: 4+']], 'a course’s channel');
+eq(labels(chan), ['💬 Άνοιγμα του καναλιού', '📚 Το μάθημα', '📊 Στατιστικά'], 'it opens, and leads to its course');
+const made = run(`shellCardSpec('channel', 'ch:general')`);
+eq([made.title, made.line.length, made.facts.length, labels(made).length], ['#general', 140, 0, 1], 'a made channel: no course, a long topic cut');
+const them = run(`shellCardSpec('person', 'ab')`);
+eq([them.title, them.color, them.line, JSON.parse(JSON.stringify(them.facts))], ['Shannon', '#7a8fa1', 'Ψευδώνυμο στο chat · #0007', ['✉ φορτωμένα μηνύματα: 2']], 'another person: deleted messages are not counted');
+eq(run(`(() => { calls.length = 0; shellCardSpec('person', 'ab').links[0][1](); return calls; })()`), [['jump', 'm3']], 'the latest message of theirs');
+eq(run(`shellCardSpec('person', 'me').line`), 'Ψευδώνυμο στο chat · #4821 · Εσύ', 'oneself');
+eq(run(`shellCardSpec('person', 'zz').links.length`), 0, 'nobody’s message here: no link');
+
 console.log(JSON.stringify({ shell_js: 'passed', checks }));

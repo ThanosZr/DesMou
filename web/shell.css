@@ -243,6 +243,7 @@ html[data-shell=new] .k-more-pop #lang,html[data-shell=new] .k-more-pop #exit{wi
 .k-card-go::before{display:none!important}
 .k-card-go:hover,.k-card-go:focus-visible{background:var(--k-e0edf8);border-color:var(--k-1f86c7)}
 .k-card-hint{margin:8px 0 0;color:var(--k-6f889c);font-size:.7rem}
+.k-card-dot::before{content:'';display:inline-block;width:.62em;height:.62em;margin-right:.45em;border-radius:50%;background:var(--c)}
 @keyframes k-card-in{from{opacity:0;transform:translateX(-6px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.k-card{animation:none}}
 html[data-shell=new] .k-more-pop .toolbar>button,html[data-shell=new] .k-more-pop #view-menu>summary,html[data-shell=new] .k-more-pop #window-menu>#window-summary,html[data-shell=new] .k-more-pop #exit{width:100%;height:auto;min-height:34px;padding:5px 10px 5px 7px;justify-content:flex-start;gap:8px;font-size:.82rem;font-weight:600}

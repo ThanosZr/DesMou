@@ -103,4 +103,23 @@ store.set('desmou.chat.localNote', 'seen'); store.set(earlier + '.chat.localNote
 eq(run("chatStored('chat.localNote')"), 'seen', 'the new key wins; the old one is left alone');
 delete context.localStorage;
 eq(run("chatStored('chat.channel')"), null, 'no storage: nothing, never an error');
-console.log(`chat JS contract: ${checks} checks passed`);
+// D5: a second chatLoad while the state is on its way waits for it (the cards open the chat from anywhere: chatOpen found no state when the view's own load was in flight).
+(async () => {
+  const requests = [];
+  let answer;
+  context.api = (url) => { requests.push(url); return url === '/api/chat/state' ? new Promise((resolve) => { answer = () => resolve({ prefs: { follow: [], unfollow: [], read: {} } }); }) : Promise.resolve({ messages: [], more: false }); };
+  run("chatDrawAll = () => {}; chatMarkRead = () => {}; chatPollSchedule = () => {}; chatChannel = () => ({ id: 'ch:general' }); chat.state = null; chat.current = null;");
+  const first = run('chatLoad()'), second = run('chatLoad()');
+  eq(run('chat.loading'), true, 'the load is in flight');
+  answer();
+  await second;
+  eq([run('chat.state !== null'), run('chat.loading'), run('chat.pending')], [true, false, null], 'the second call returns when the state is there');
+  await first;
+  eq(requests.filter((u) => u === '/api/chat/state').length, 1, 'one request for the two calls');
+  // A failed load leaves no state; chatOpen to a course then does nothing (and does not throw).
+  context.api = () => Promise.reject(new Error('down'));
+  run('chat.state = null; chat.current = null; workspaceOpen = () => {};');
+  await run("chatOpen('ntua-ece:course:3008')");
+  eq([run('chat.state'), run('chat.failed')], [null, true], 'a failed load: no state, no throw');
+  console.log(`chat JS contract: ${checks} checks passed`);
+})().catch((e) => { console.error(e); process.exit(1); });

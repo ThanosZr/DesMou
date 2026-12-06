@@ -73,7 +73,7 @@ Object.assign(chatWords.el,{relayConnect:'🌐 Σύνδεση μέσω internet'
   relayErr_refused:'Το relay αρνήθηκε την ανταλλαγή.',relayErr_protocol:'Το relay απάντησε κάτι απρόσμενο· δεν κρατήθηκε τίποτα.',relaySub:'Μέσω internet'});
 const cw=(k,vars)=>{let s=chatWords[typeof lang==='string'&&lang==='el'?'el':'en'][k];if(s===undefined)s=k;if(vars)for(const [a,b] of Object.entries(vars))s=s.split('{'+a+'}').join(String(b));return s;};
 const CHAT_GROUP_MS=7*60*1000; // consecutive messages of one author within 7 minutes form a group (as Discord)
-const chat={noKatex:false,state:null,current:null,messages:new Map(),drafts:new Map(),readAtOpen:new Map(),reply:null,edit:null,confirm:null,picker:null,menu:false,side:false,notice:'',loading:false,failed:false};
+const chat={noKatex:false,state:null,current:null,messages:new Map(),drafts:new Map(),readAtOpen:new Map(),reply:null,edit:null,confirm:null,picker:null,menu:false,side:false,notice:'',loading:false,pending:null,failed:false};
 const chatPanels=new Set();
 
 // ---------------------------------------------------------------- pure helpers (tests/test_chat_js.js)
@@ -176,8 +176,13 @@ function chatProfile(author){
 
 // ---------------------------------------------------------------- data
 function chatFail(e){chat.notice=e?.status===409?'conflict':e?.status===413?'full':'error';}
-async function chatLoad(){
-  if(chat.loading)return;chat.loading=true;
+// A second call while the state is on its way waits for that load (it used to return at once, and chatOpen then found no state: D5, the cards open the chat from anywhere).
+function chatLoad(){
+  if(chat.loading)return chat.pending;
+  chat.loading=true;
+  return chat.pending=chatLoadNow().finally(()=>{chat.pending=null;});
+}
+async function chatLoadNow(){
   try{
     chat.state=await api('/api/chat/state',{});chat.failed=false;
     if(!chat.current){const last=chatStored('chat.channel');chat.current=last&&chatChannel(last)?last:'ch:general';}
@@ -223,7 +228,7 @@ async function chatSelect(ch){
 async function chatOpen(courseId=null){
   if(typeof workspaceOpen==='function')workspaceOpen('chat');
   if(!chat.state)await chatLoad();
-  if(courseId){
+  if(courseId&&chat.state){
     const ch=chatCourseChannel(courseId);if(!ch)return;
     if(!chatFollowed().has(courseId)){const p=chat.state.prefs;await chatPrefs({follow:[...new Set([...p.follow,courseId])],unfollow:p.unfollow.filter(c=>c!==courseId)});}
     await chatSelect(ch);
@@ -365,7 +370,7 @@ function chatCategory(cat,isCollapsed){
 function chatChannelRow(c,cat){
   const row=chatEl('div','chat-ch-row');row.dataset.ch=c.id;
   const st=chat.state.stats[c.id],unread=st?.unread||0;
-  const b=chatBtn('chat-ch'+(unread?' unread':''),'',null,()=>chatSelect(c.id));b.dataset.focus='ch-'+c.id;
+  const b=chatBtn('chat-ch'+(unread?' unread':''),'',null,()=>chatSelect(c.id));b.dataset.focus='ch-'+c.id;b.dataset.card='channel';b.dataset.cardId=c.id; // D5
   if(c.id===chat.current)b.setAttribute('aria-current','page');
   b.append(chatEl('span','chat-hash',c.kind==='course'?'§':'#'),chatEl('span','chat-ch-name',chatChannelName(c)));
   if(unread){const badge=chatEl('span','chat-badge',unread>99?'99+':String(unread));b.append(badge);}
@@ -491,10 +496,10 @@ function chatMessage(m,head){
     else{const rp=chatProfile(r.author),av=chatAvatar(r.author,true);const nm=chatEl('span','chat-reply-name','@'+rp.name);nm.style.setProperty('--c',rp.color);ref.append(av,nm,chatEl('span','chat-reply-text',chatExcerpt(r.text)));}
     box.append(ref);
   }
-  if(head)box.append(chatAvatar(m.author));else{const t=chatEl('time','chat-gutter',chatClock(m.at));t.dateTime=new Date(m.at).toISOString();box.append(t);}
+  if(head){const av=chatAvatar(m.author);av.dataset.card='person';av.dataset.cardId=m.author;box.append(av);}else{const t=chatEl('time','chat-gutter',chatClock(m.at));t.dateTime=new Date(m.at).toISOString();box.append(t);}
   const main=chatEl('div','chat-msg-main');
   if(head){
-    const h=chatEl('div','chat-msg-head');h.append(chatEl('span','chat-author',p.name),chatEl('span','chat-tag','#'+p.tag));
+    const h=chatEl('div','chat-msg-head'),au=chatEl('span','chat-author',p.name);au.dataset.card='person';au.dataset.cardId=m.author;h.append(au,chatEl('span','chat-tag','#'+p.tag)); // D5
     if(mine)h.append(chatEl('span','chat-you',cw('you')));
     const t=chatEl('time','chat-when',chatDayLabel(m.at)+' '+chatClock(m.at));t.dateTime=new Date(m.at).toISOString();h.append(t);main.append(h);
   }

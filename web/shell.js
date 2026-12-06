@@ -32,6 +32,9 @@ const shellWords = {
     tableCaption: 'Every exam session of the course',
     cardLabel: 'Connections of {t}', cardPapers: '📄 {n} papers', cardDocs: '✎ {n} of yours', cardDates: '📅 {n} dates', cardExams: '📄 Exams and solutions',
     cardHint: '→ or a click: everything this course connects to, one click away.',
+    cardHintAny: '→ or a click: what this connects to. Esc closes.', cardDate: '📅 {d}', cardNewHere: '✍️ New solution here', cardOwnDoc: 'Yours · on this computer',
+    cardOpenEditor: '✎ Open in the editor', cardCourse: '📚 The course', cardUnread: '● unread: {n}', cardMsgs: '✉ messages loaded: {n}', cardOpenChannel: '💬 Open the channel',
+    cardPerson: 'Pseudonym in the chat', cardYou: 'You', cardLatest: '↪ Latest message here', cardCourseChannel: 'The course’s channel', cardUnknownYear: 'year unknown',
   },
   el: {
     findCourse: 'Βρες μάθημα', moreFilters: '⋯ Φίλτρα', moreFiltersTitle: 'Έτος, τύπος, εξάμηνο και γραμμή',
@@ -58,6 +61,9 @@ const shellWords = {
     tableCaption: 'Όλες οι εξεταστικές του μαθήματος',
     cardLabel: 'Συνδέσεις: {t}', cardPapers: '📄 {n} θέματα', cardDocs: '✎ {n} δικά σου', cardDates: '📅 {n} ημερομηνίες', cardExams: '📄 Θέματα και λύσεις',
     cardHint: '→ ή ένα κλικ: ό,τι συνδέεται με το μάθημα, ένα κλικ μακριά.',
+    cardHintAny: '→ ή ένα κλικ: με τι συνδέεται. Esc για κλείσιμο.', cardDate: '📅 {d}', cardNewHere: '✍️ Νέα λύση εδώ', cardOwnDoc: 'Δικό σου · σε αυτόν τον υπολογιστή',
+    cardOpenEditor: '✎ Άνοιγμα στον editor', cardCourse: '📚 Το μάθημα', cardUnread: '● μη αναγνωσμένα: {n}', cardMsgs: '✉ φορτωμένα μηνύματα: {n}', cardOpenChannel: '💬 Άνοιγμα του καναλιού',
+    cardPerson: 'Ψευδώνυμο στο chat', cardYou: 'Εσύ', cardLatest: '↪ Τελευταίο μήνυμα εδώ', cardCourseChannel: 'Το κανάλι του μαθήματος', cardUnknownYear: 'άγνωστο έτος',
   },
 };
 const shw = (k, vars) => {
@@ -248,6 +254,7 @@ function shellCourses(target, all, ctx) {
 function shellRow(row) {
   const b = row.querySelector?.('[data-cm-course]') || row, t = b.firstChild;
   if (t && t.nodeType === 3) { const s = node('span', t.textContent); s.className = 'k-name'; t.replaceWith(s); }
+  if (b.dataset?.cmCourse && row !== b) { row.dataset.card = 'course'; row.dataset.cardId = b.dataset.cmCourse; } // D5
   return row;
 }
 // The person's panel at the sidebar's foot: the chat pseudonym, the connection and the infrastructure, ◐ and ⚙.
@@ -316,7 +323,6 @@ function shellHomeMark() {
 }
 function shellHeader() {
   shellHomeMark();
-  shellCardsInstall();
   const head = document.querySelector('body>header');
   if (!head || $('k-tools')) return;
   const tools = node('div');
@@ -393,14 +399,14 @@ function shellApply() {
   shellHeader();
   shellMoreMenu();
   const docs = typeof windowsDocs === 'function' ? windowsDocs() : [document];
-  for (const doc of docs) shellTipsInstall(doc);
+  for (const doc of docs) { shellTipsInstall(doc); shellCardsInstall(doc); }
   shellLabels();
   const now = shellNew() ? 'new' : 'classic';
   if ((shellLast ?? 'classic') !== now) { // a view drawn before the settings arrived was drawn in «Κλασική»
     if (typeof browse === 'function' && $('courses')) browse();
     if (typeof render === 'function') render();
   }
-  if (now === 'classic') shellTipHide();
+  if (now === 'classic') { shellTipHide(); shellCardHide(); }
   shellLast = now;
 }
 
@@ -566,13 +572,14 @@ function shellGrid(body, c, exams, folders, artifacts) {
         chip.title = String(a.path).split('/').at(-1);
         cell.append(chip);
       }
-      for (const d of docs.filter((d) => d.exam && d.exam === `${y}\n${p}`)) {
+      for (const d of docs.filter((d) => shellDocIn(d, y, p))) {
         const s = button('✎ ' + shw('yours'), () => docsOpenEditor(d.id));
         s.className = 'k-sol k-own';
         s.title = shw('yoursTitle', { t: d.title });
+        s.dataset.card = 'solution'; s.dataset.cardId = d.id; // D5
         cell.append(s);
       }
-      if (!cell.children.length) { td.className = 'k-none'; td.textContent = '—'; } else td.append(cell);
+      if (!cell.children.length) { td.className = 'k-none'; td.textContent = '—'; } else { cell.dataset.card = 'exam'; cell.dataset.cardId = [c.id, y, p].join('\n'); td.append(cell); } // D5
       if (!childNonce) orgDropTarget(td, c.id, y === '?' ? null : +y, p);
       tr_.append(td);
     }
@@ -827,14 +834,84 @@ if (typeof navigatorRegister === 'function' && typeof NAV_WORDS === 'object') {
     answer: (q) => pick(q, (c) => [navAction(nw('chat_course', c.title), () => chatOpen(c.id))], 'chat_course') });
 }
 
-// ---------------------------------------------------------------- D325 (USER 20:01): connections in pop-up cards, as if the
-// application mapped itself. A course of the sidebar shows, on hover (or → on its row), a card of what it connects to: its
-// papers, the person's documents and dates, and one click to its exams, its chat, its statistics and its Forum thread.
-const shellCard = { timer: 0, hide: 0, row: null };
-function shellCardBox() {
-  let b = $('k-card');
+// ---------------------------------------------------------------- D325, D5 (USER 20:01): connections in pop-up cards, as if the
+// application mapped itself. Whatever carries data-card="<kind>" and data-card-id="<id>" shows, after 450 ms of hover or by → on it,
+// a card of what it connects to with one click to each; Escape or ← goes back to where the person was. Kinds: course (a row of the
+// sidebar), exam (a cell of the course page's grid: «year\nperiod» after the course's id), solution (the person's own, ✎), channel and
+// person (the chat). Cards come only in «Νέα», in every DesMou window. A card shows only what DesMou already knows on this computer.
+const SHELL_CARD_DELAY = 450;
+const shellCard = { timer: 0, hide: 0, anchor: null, from: null };
+const shellCardAnchor = (el) => el?.closest?.('[data-card]') || null;
+const shellCourseOf = (id) => (data?.courses || []).find((x) => x.id === id) || null;
+const shellDocsOf = (cid) => (typeof docsList === 'object' && docsList?.documents || []).filter((d) => d.course_id === cid);
+// The link to a course's channel of the chat, only where it has one (a course the catalogue has not resolved has none: a link to nothing is not shown).
+const shellChatLink = (c) => (typeof chatCourseChannel === 'function' && chatCourseChannel(c?.id) ? [['💬 #' + shellSlug(c.title), () => chatOpen(c.id)]] : []);
+// A document's exam session: its year and period, as the cells of the grid and the exam cards name them (null when it has none).
+const shellDocExam = (d) => (d?.year !== '' && d?.year != null && d.period ? [String(d.year), d.period] : null);
+const shellDocIn = (d, year, period) => { const e = shellDocExam(d); return !!e && e[0] === year && e[1] === period; };
+function shellExamLabel(cid, year, period) {
+  const row = [...(data?.exams || []), ...(data?.folders || []), ...(data?.artifacts || [])].find((r) => r.course_id === cid && String(r.year ?? '?') === year && r.period === period && r.raw_period);
+  return [row?.raw_period || period, year === '?' ? shw('cardUnknownYear') : year].filter(Boolean).join(' ');
+}
+function shellPaperOpener(a) {
+  const name = String(a.path).split('/').at(-1);
+  return ['📄 ' + name, () => viewerOpen({ snapshot: data.snapshot, path: a.path, blob: a.blob, name })];
+}
+function shellCardSpec(kind, id) {
+  if (kind === 'course') {
+    const c = shellCourseOf(id);
+    if (!c) return null;
+    return { label: shw('cardLabel', { t: c.title }), title: c.title, line: shellCourseLine(c), side: 'aside', hint: shw('cardHint'),
+      facts: [shw('cardPapers', { n: (data?.artifacts || []).filter((a) => a.course_id === c.id).length }), shw('cardDocs', { n: shellDocsOf(c.id).length }), shw('cardDates', { n: (data?.exams || []).filter((e) => e.course_id === c.id).length })],
+      links: [[shw('cardExams'), () => shellOpenCourse(c.id, 'exams')], ...shellChatLink(c),
+        ['📊 ' + shw('tabStats'), () => shellOpenCourse(c.id, 'stats')], ['📰 ' + shw('tabForum'), () => shellOpenCourse(c.id, 'forum')]] };
+  }
+  if (kind === 'exam') {
+    const [cid, year, period] = String(id).split('\n'), c = shellCourseOf(cid);
+    if (!c) return null;
+    const same = (r) => r.course_id === cid && String(r.year ?? '?') === year && r.period === period;
+    const papers = (data?.artifacts || []).filter(same), mine = shellDocsOf(cid).filter((d) => shellDocIn(d, year, period)), date = (data?.exams || []).find((e) => same(e) && e.date);
+    const title = shellExamLabel(cid, year, period), links = papers.slice(0, 2).map(shellPaperOpener);
+    if (connected && !childNonce) links.push([shw('cardNewHere'), () => docsCreate('markdown', 'solution', { title: '', course: cid, exam: `${year}\n${period}`, problem: '' })]);
+    links.push(...shellChatLink(c), ['📊 ' + shw('tabStats'), () => shellOpenCourse(cid, 'stats')]);
+    return { label: shw('cardLabel', { t: title }), title, line: c.title, side: 'below',
+      facts: [shw('cardPapers', { n: papers.length }), shw('cardDocs', { n: mine.length }), ...(date ? [shw('cardDate', { d: [date.date, date.time].filter(Boolean).join(' ') })] : [])], links };
+  }
+  if (kind === 'solution') {
+    const d = (typeof docsList === 'object' && docsList?.documents || []).find((x) => x.id === id);
+    if (!d) return null;
+    const c = shellCourseOf(d.course_id), [year, period] = shellDocExam(d) || ['', ''];
+    const papers = c && period ? (data?.artifacts || []).filter((a) => a.course_id === c.id && String(a.year ?? '?') === year && a.period === period) : [];
+    const format = typeof dsw === 'function' ? dsw('f_' + d.format) : d.format;
+    const links = [[shw('cardOpenEditor'), () => docsOpenEditor(d.id)]];
+    if (papers.length) links.push(shellPaperOpener(papers[0]));
+    if (c) links.push([shw('cardCourse'), () => shellOpenCourse(c.id, 'exams')], ...shellChatLink(c));
+    return { label: shw('cardLabel', { t: d.title }), title: d.title, line: [c?.title, c && period ? shellExamLabel(c.id, year, period) : ''].filter(Boolean).join(' · '), side: 'below',
+      facts: [shw('cardOwnDoc'), ...(format ? [format] : [])], links };
+  }
+  if (kind === 'channel') {
+    if (typeof chatChannel !== 'function' || typeof chat !== 'object' || !chat?.state) return null;
+    const ch = chatChannel(id);
+    if (!ch) return null;
+    const course = ch.course || chatCourseOf(id), loaded = chat.messages?.get(id), unread = chat.state.stats?.[id]?.unread || 0;
+    const title = (ch.kind === 'course' ? '§' : '#') + chatChannelName(ch), topic = chatChannelTopic(ch), links = [[shw('cardOpenChannel'), () => chatSelect(id)]];
+    if (course) links.push([shw('cardCourse'), () => shellOpenCourse(course.id, 'exams')], ['📊 ' + shw('tabStats'), () => shellOpenCourse(course.id, 'stats')]);
+    return { label: shw('cardLabel', { t: title }), title, line: topic.length > 140 ? topic.slice(0, 139) + '…' : topic, side: 'right',
+      facts: [...(course ? [shw('cardCourseChannel')] : []), ...(unread ? [shw('cardUnread', { n: unread })] : []), ...(loaded?.loaded ? [shw('cardMsgs', { n: loaded.items.length + (loaded.more ? '+' : '') })] : [])], links };
+  }
+  if (kind === 'person') {
+    if (typeof chatProfile !== 'function' || typeof chat !== 'object' || !chat?.state) return null;
+    const p = chatProfile(id), me = id === chat.state.me.author;
+    const items = (chat.messages?.get(chat.current)?.items || []).filter((m) => m.author === id && !m.deleted), last = items.at(-1);
+    return { label: shw('cardLabel', { t: p.name }), title: p.name, color: p.color, line: [shw('cardPerson'), p.tag ? '#' + p.tag : '', me ? shw('cardYou') : ''].filter(Boolean).join(' · '), side: 'below',
+      facts: items.length ? [shw('cardMsgs', { n: items.length })] : [], links: last ? [[shw('cardLatest'), () => chatJump(last.id)]] : [] };
+  }
+  return null;
+}
+function shellCardBox(doc) {
+  let b = doc.getElementById('k-card');
   if (!b) {
-    b = node('div');
+    b = doc.createElement('div');
     b.id = 'k-card';
     b.className = 'k-card';
     b.setAttribute('role', 'group');
@@ -842,56 +919,90 @@ function shellCardBox() {
     b.addEventListener('pointerenter', () => clearTimeout(shellCard.hide));
     b.addEventListener('pointerleave', () => shellCardLater());
     b.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' || e.key === 'ArrowLeft') { e.preventDefault(); const row = shellCard.row; shellCardHide(); row?.querySelector('[data-cm-course]')?.focus(); }
+      if (e.key === 'Escape' || e.key === 'ArrowLeft') { e.preventDefault(); e.stopPropagation(); shellCardBack(); }
     });
-    document.body.append(b);
+    doc.body.append(b);
   }
   return b;
 }
-function shellCardHide() { clearTimeout(shellCard.timer); clearTimeout(shellCard.hide); const b = $('k-card'); if (b) b.hidden = true; shellCard.row = null; }
-function shellCardLater() { clearTimeout(shellCard.hide); shellCard.hide = setTimeout(shellCardHide, 250); }
-function shellCardShow(row, focus) {
-  const id = row?.querySelector('[data-cm-course]')?.dataset.cmCourse, c = (data?.courses || []).find((x) => x.id === id);
-  if (!c || !shellNew()) return;
-  const box = shellCardBox(), papers = (data?.artifacts || []).filter((a) => a.course_id === c.id).length;
-  const docs = (typeof docsList === 'object' && docsList?.documents || []).filter((d) => d.course_id === c.id).length;
-  const dates = (data?.exams || []).filter((e) => e.course_id === c.id).length;
-  box.setAttribute('aria-label', shw('cardLabel', { t: c.title }));
-  const h = node('b', c.title), line = node('p', shellCourseLine(c)), facts = node('p'), links = node('div'), hint = node('p', shw('cardHint'));
-  line.className = 'k-card-line'; facts.className = 'k-card-facts'; links.className = 'k-card-links'; hint.className = 'k-card-hint';
-  for (const t of [shw('cardPapers', { n: papers }), shw('cardDocs', { n: docs }), shw('cardDates', { n: dates })]) facts.append(node('span', t));
-  const go = (label, run) => { const b = button(label, () => { shellCardHide(); run(); }); b.className = 'k-card-go'; return b; };
-  links.append(go(shw('cardExams'), () => shellOpenCourse(c.id, 'exams')), go('💬 #' + shellSlug(c.title), () => chatOpen(c.id)),
-    go('📊 ' + shw('tabStats'), () => shellOpenCourse(c.id, 'stats')), go('📰 ' + shw('tabForum'), () => shellOpenCourse(c.id, 'forum')));
-  box.replaceChildren(h, line, facts, links, hint);
-  box.hidden = false;
-  const r = row.getBoundingClientRect(), aside = document.querySelector('.layout>aside')?.getBoundingClientRect(), vh = document.documentElement.clientHeight;
-  box.style.left = Math.round((aside ? aside.right : r.right) + 8) + 'px';
-  box.style.top = Math.round(Math.max(8, Math.min(r.top - 8, vh - box.offsetHeight - 8))) + 'px';
-  shellCard.row = row;
-  if (focus) links.firstChild.focus();
+function shellCardHide() {
+  clearTimeout(shellCard.timer); clearTimeout(shellCard.hide);
+  const b = shellCard.anchor?.ownerDocument?.getElementById('k-card');
+  if (b) b.hidden = true;
+  shellCard.anchor = shellCard.from = null;
 }
-function shellCardsInstall() {
-  if (document.kCards) return;
-  document.kCards = true;
-  document.addEventListener('pointerover', (e) => {
-    if (e.pointerType === 'touch' || !shellNew()) return;
-    const row = e.target.closest?.('#courses .course-row');
-    if (!row) return;
+// Escape or ←: the card closes and the focus goes back to where it was (the row or the chip that opened it).
+function shellCardBack() {
+  const back = shellCard.from?.isConnected ? shellCard.from : shellCard.anchor?.querySelector?.('button,[tabindex]') || shellCard.anchor;
+  shellCardHide();
+  back?.focus?.();
+}
+function shellCardLater() { clearTimeout(shellCard.hide); shellCard.hide = setTimeout(shellCardHide, 250); }
+function shellCardPlace(box, anchor, side) {
+  const doc = anchor.ownerDocument, r = anchor.getBoundingClientRect(), vw = doc.documentElement.clientWidth, vh = doc.documentElement.clientHeight;
+  box.style.left = '0px'; box.style.top = '0px';
+  const w = box.offsetWidth, h = box.offsetHeight, aside = side === 'aside' ? doc.querySelector('.layout>aside')?.getBoundingClientRect() : null;
+  let x, y;
+  if (side === 'aside') { x = (aside ? aside.right : r.right) + 8; y = r.top - 8; }
+  else if (side === 'right') { x = r.right + 8; y = r.top - 8; if (x + w > vw - 8) x = r.left - w - 8; }
+  else { x = r.left; y = r.bottom + 8; if (y + h > vh - 8) y = r.top - h - 8; }
+  box.style.left = Math.round(Math.max(8, Math.min(x, vw - w - 8))) + 'px';
+  box.style.top = Math.round(Math.max(8, Math.min(y, vh - h - 8))) + 'px';
+}
+// Shows the card of an anchor; true when there is one (a kind that knows nothing about the id shows none).
+function shellCardShow(anchor, focus) {
+  const doc = anchor?.ownerDocument;
+  if (!doc || !anchor.isConnected || !shellNew(doc)) return false;
+  const spec = shellCardSpec(anchor.dataset.card, anchor.dataset.cardId);
+  if (!spec) return false;
+  if (shellCard.anchor && shellCard.anchor !== anchor) shellCardHide();
+  const box = shellCardBox(doc), el = (tag, text, cls) => { const e = doc.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
+  box.setAttribute('aria-label', spec.label);
+  box.dataset.kind = anchor.dataset.card;
+  const head = el('b', spec.title, spec.color ? 'k-card-dot' : ''), parts = [head];
+  if (spec.color) head.style.setProperty('--c', spec.color);
+  if (spec.line) parts.push(el('p', spec.line, 'k-card-line'));
+  if (spec.facts.length) { const f = el('p', '', 'k-card-facts'); for (const t of spec.facts) f.append(el('span', t)); parts.push(f); }
+  const links = el('div', '', 'k-card-links');
+  for (const [label, run] of spec.links) {
+    const b = el('button', label, 'k-card-go');
+    b.type = 'button';
+    b.addEventListener('click', () => { shellCardHide(); run(); });
+    links.append(b);
+  }
+  if (spec.links.length) parts.push(links);
+  parts.push(el('p', spec.hint || shw('cardHintAny'), 'k-card-hint'));
+  box.replaceChildren(...parts);
+  box.hidden = false;
+  shellCardPlace(box, anchor, spec.side);
+  shellCard.anchor = anchor;
+  shellCard.from = focus ? doc.activeElement : null;
+  if (focus) (links.firstChild || box).focus?.();
+  return true;
+}
+function shellCardsInstall(doc) {
+  if (!doc || doc.kCards) return;
+  doc.kCards = true;
+  doc.addEventListener('pointerover', (e) => {
+    if (e.pointerType === 'touch' || !shellNew(doc)) return;
+    if (e.target.closest?.('#k-card')) { clearTimeout(shellCard.hide); return; }
+    const a = shellCardAnchor(e.target);
+    if (!a) { clearTimeout(shellCard.timer); if (shellCard.anchor) shellCardLater(); return; }
     clearTimeout(shellCard.hide);
-    if (shellCard.row === row) return;
     clearTimeout(shellCard.timer);
-    shellCard.timer = setTimeout(() => shellCardShow(row), 450);
+    if (shellCard.anchor !== a) shellCard.timer = setTimeout(() => shellCardShow(a), SHELL_CARD_DELAY);
   });
-  document.addEventListener('pointerout', (e) => {
-    const row = e.target.closest?.('#courses .course-row');
-    if (row && !row.contains(e.relatedTarget)) { clearTimeout(shellCard.timer); if (shellCard.row) shellCardLater(); }
+  doc.addEventListener('pointerout', (e) => {
+    if (e.relatedTarget) return; // still inside the window: the next pointerover decides
+    clearTimeout(shellCard.timer);
+    if (shellCard.anchor) shellCardLater();
   });
-  document.addEventListener('keydown', (e) => {
-    if (!shellNew()) return;
-    const row = e.target.closest?.('#courses .course-row');
-    if (row && e.key === 'ArrowRight' && e.target.matches('[data-cm-course]')) { e.preventDefault(); shellCardShow(row, true); }
-    else if (e.key === 'Escape' && shellCard.row) shellCardHide();
+  doc.addEventListener('keydown', (e) => {
+    if (!shellNew(doc)) return;
+    if (e.key === 'ArrowRight' && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.defaultPrevented && e.target.matches?.('button,a[href],[role=button]')) {
+      const a = shellCardAnchor(e.target);
+      if (a && shellCardShow(a, true)) e.preventDefault();
+    } else if (e.key === 'Escape' && shellCard.anchor) shellCardHide();
   });
-  document.addEventListener('scroll', (e) => { if (shellCard.row && !$('k-card')?.contains(e.target)) shellCardHide(); }, true);
+  doc.addEventListener('scroll', (e) => { if (shellCard.anchor && !doc.getElementById('k-card')?.contains(e.target)) shellCardHide(); }, true);
 }
