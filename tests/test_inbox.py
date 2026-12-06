@@ -319,6 +319,18 @@ class ForumWindowProfile(unittest.TestCase):
             path.write_text('{broken', encoding='utf-8')
             self.assertFalse(json.loads(write_preferences(profile, inbox).read_text(encoding='utf-8'))['download']['prompt_for_download'])
 
+    @staticmethod
+    def settled(window, seconds=5):
+        """The folder is gone before the window's own list says so: the list is cleared after the
+        removal, under the lock (CI 47708863667, Linux 3.11: the list was read in between). Wait for
+        the list, not for the disk."""
+        stop = time.monotonic() + seconds
+        while time.monotonic() < stop:
+            with window.lock:
+                if not window.leftovers:
+                    return
+            time.sleep(0.01)
+
     def test_a_failed_profile_removal_is_retried_not_forgotten(self):
         """CI 46251333426: the temporary profile (the Forum sign-in of that window) stayed on the
         disk after the window closed. A removal that fails, e.g. while a helper process of the
@@ -346,6 +358,7 @@ class ForumWindowProfile(unittest.TestCase):
                         break
                     time.sleep(0.01)
             self.assertFalse(profile.exists())
+            self.settled(window)
             self.assertEqual((window.leftovers, window.cleanup_error), ([], 'OSError errno 39'))
             self.assertGreaterEqual(window.cleanup_retries, 2)
             self.assertIsNone(window.temporary_profile)
@@ -398,6 +411,7 @@ class ForumWindowProfile(unittest.TestCase):
                 time.sleep(0.01)
             self.assertFalse(profile.exists(), 'a re-created profile is removed again')
             self.assertEqual(window.recreated, before + 1)
+            self.settled(window)
             self.assertEqual(window.leftovers, [])
 
             # Removal impossible for longer than the sweep: kept, retried on the next status read.
