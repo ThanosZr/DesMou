@@ -133,7 +133,7 @@ eq(run(`settingsMenuHiddenNow({menu_only: true, menu_hidden: ['sync', 'forum']},
 eq(run(`settingsMenuHiddenNow({menu_only: true, menu_hidden: ['home', 'help', 'sync', 'cancel']}, ${present})`), [], 'never an empty menu');
 eq(run(`settingsMenuHiddenNow(null, ${present})`), [], 'no settings yet: all shown');
 eq(run(`[settingsMenuFold('Βοήθεια'), settingsMenuFold('  ΑΝΑΝΈΩΣΗ '), settingsMenuFold('Documents · Editor')]`), ['βοηθεια', 'ανανεωση', 'documents · editor'], 'folded for matching');
-eq(run(`SETTINGS_DEFAULTS.workspace`), { grouping: 'course', collapse_others: true, font: 'system', menu: [], menu_hidden: [], menu_only: false, theme: 'system' }, 'the defaults carry the two U2 fields and the theme (D2); the layout is no longer a setting (D346: the classic layout was removed)');
+eq(run(`SETTINGS_DEFAULTS.workspace`), { grouping: 'course', collapse_others: true, font: 'system', menu: [], menu_hidden: [], menu_only: false, theme: 'system', text_size: 'normal' }, 'the defaults carry the two U2 fields and the theme (D2); the layout is no longer a setting (D346: the classic layout was removed)');
 // D2, D346: the five themes (the system's, light, and the dark in three depths: dim, dark, black), applied to the page as data-theme; anything else reads as the system's.
 context.document = { documentElement: { dataset: {} } };
 eq(run(`SETTINGS_THEMES`), ['system', 'light', 'dim', 'dark', 'black'], 'the five themes');
@@ -141,6 +141,14 @@ for (const [t, want] of [['dark', 'dark'], ['black', 'black'], ['dim', 'dim'], [
   eq(run(`(()=>{settingsValue={workspace:{theme:${JSON.stringify(t)}}};settingsThemeApply();return document.documentElement.dataset.theme;})()`), want, 'theme ' + t);
 }
 for (const l of ['en', 'el']) { context.lang = l; eq(run(`['theme','th_system','th_light','th_dim','th_dark','th_black'].every(k=>sw(k)&&sw(k)!==k)`), true, 'theme words in ' + l); }
+context.lang = 'en';
+// D365: the text size of the whole interface: five steps, applied as data-size next to data-font (every window); anything else reads as normal.
+eq(run(`SETTINGS_TEXT_SIZES`), ['small', 'normal', 'large', 'larger', 'largest'], 'the five text sizes');
+context.document = { documentElement: { dataset: {} } };
+for (const [z, want] of [['small', 'small'], ['large', 'large'], ['larger', 'larger'], ['largest', 'largest'], ['normal', 'normal'], ['huge', 'normal'], [undefined, 'normal']]) {
+  eq(run(`(()=>{settingsValue={workspace:{font:'system',text_size:${JSON.stringify(z)}}};settingsFontApply();return document.documentElement.dataset.size+'/'+document.documentElement.dataset.font;})()`), want + '/system', 'text size ' + z);
+}
+for (const l of ['en', 'el']) { context.lang = l; eq(run(`['textsize','ts_small','ts_normal','ts_large','ts_larger','ts_largest'].every(k=>sw(k)&&sw(k)!==k)`), true, 'text size words in ' + l); }
 context.lang = 'en';
 // D346: «Νέα» is the only layout: every window carries data-shell=new, and no `shell` setting exists any more.
 eq(run(`typeof SETTINGS_SHELLS + typeof settingsShell`), 'undefinedundefined', 'no layout choice is left');

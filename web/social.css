@@ -469,17 +469,33 @@ html[data-shell=new] .chat-member-count{white-space:nowrap}
 .k-fab-label{max-width:0;overflow:hidden;white-space:nowrap;opacity:0;transition:max-width .28s var(--s-ease,ease),opacity .2s,padding .28s}
 .k-fab:hover,.k-fab:focus-visible{transform:translateY(-2px);box-shadow:0 14px 36px var(--k-0b1a2873),inset 0 0 0 1px var(--k-ffffff40)}
 .k-fab:hover .k-fab-label,.k-fab:focus-visible .k-fab-label{max-width:190px;opacity:1;padding-right:22px}
-.navigator-pop{position:fixed;right:22px;bottom:22px;z-index:60;display:flex;flex-direction:column;width:min(430px,calc(100vw - 24px));height:min(640px,calc(100vh - 96px));border:1px solid var(--k-d2e0ec);border-radius:26px;background:var(--k-ffffff);color:var(--k-17344d);box-shadow:0 28px 80px var(--k-0b1a2866);overflow:hidden;animation:navpop-in .26s var(--s-ease,ease)}
+.navigator-pop{position:fixed;right:22px;bottom:22px;z-index:60;display:flex;flex-direction:column;width:min(27rem,calc(100vw - 24px));height:min(40rem,calc(100vh - 96px));border:1px solid var(--k-d2e0ec);border-radius:26px;background:var(--k-ffffff);color:var(--k-17344d);box-shadow:0 28px 80px var(--k-0b1a2866);overflow:hidden}
+.navigator-pop-in{animation:navpop-in .26s var(--s-ease,ease)} /* D365: only while it opens (a class that goes at the animation's end): a style that comes and goes would play it again at every drag */
 .navigator-pop[hidden]{display:none}
 @keyframes navpop-in{from{opacity:0;transform:translateY(16px) scale(.97)}to{opacity:1;transform:none}}
-.navigator-pop-head{display:flex;align-items:center;gap:10px;flex:none;padding:12px 12px 12px 18px;border-bottom:1px solid var(--k-d2e0ec)}
+.navigator-pop-head{display:flex;align-items:center;gap:10px;flex:none;padding:12px 12px 12px 18px;border-bottom:1px solid var(--k-d2e0ec);cursor:grab;touch-action:none;user-select:none}
 .navigator-pop-head .k-ico{width:22px;height:22px}
 .navigator-pop-head strong{font-size:1rem;font-weight:800;letter-spacing:-.01em}
 .navigator-pop-grow{flex:1}
+/* D365: the three places (left, floating, right), a grip on the docked side that faces the content, the landing frame shown while the head is dragged */
+.navigator-pop-places{display:inline-flex;gap:2px;padding:2px;border-radius:999px;background:var(--k-eef3f8)}
+.navigator-pop-places .navigator-pop-btn{width:2rem;height:2rem}
+.navigator-pop-places .navigator-pop-btn[aria-pressed=true]{background:var(--k-ffffff);color:var(--k-17344d);box-shadow:0 1px 3px var(--k-0b1a2833)}
+.navigator-pop-dragging{cursor:grabbing;box-shadow:0 36px 90px var(--k-0b1a2880)}
+.navigator-pop-dragging .navigator-pop-head{cursor:grabbing}
+.navigator-pop[data-place=left],.navigator-pop[data-place=right]{width:var(--k-nav-w,27rem);max-width:70vw;z-index:20;border-radius:1rem;box-shadow:0 8px 28px var(--k-0b1a2826)}
+html[data-nav-dock=left] .layout>main{margin-left:var(--k-nav-w,27rem)}
+html[data-nav-dock=right] .layout>main{margin-right:var(--k-nav-w,27rem)}
+.navigator-pop-grip{position:absolute;top:0;bottom:0;width:6px;cursor:col-resize;touch-action:none;background:transparent}
+.navigator-pop-grip[hidden]{display:none}
+.navigator-pop[data-place=left] .navigator-pop-grip{right:0}
+.navigator-pop[data-place=right] .navigator-pop-grip{left:0}
+.navigator-pop-grip:hover,.navigator-pop-grip:focus-visible,.navigator-pop-grip:active{background:var(--k-4f5bd533);outline:none}
+html[data-nav-zone]::after{content:"";position:fixed;left:var(--k-nav-zx,0);top:var(--k-nav-zy,0);width:var(--k-nav-zw,27rem);height:var(--k-nav-zh,50vh);z-index:59;pointer-events:none;box-sizing:border-box;border:2px dashed var(--k-4f5bd5);border-radius:1rem;background:var(--k-4f5bd52e)}
 .navigator-pop-btn{display:grid;place-items:center;width:34px;height:34px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--k-536d81);cursor:pointer}
 .navigator-pop-btn:hover,.navigator-pop-btn:focus-visible{background:var(--k-eef3f8);color:var(--k-17344d)}
 .navigator-pop-btn .k-ico{width:18px;height:18px}
 .navigator-pop-body{flex:1;min-height:0;overflow:auto;padding:12px 14px 14px;overscroll-behavior:contain}
 .navigator-pop-body .navigator-root{min-height:0}
-@media (max-width:640px){.k-fab{right:14px;bottom:14px}.navigator-pop{right:8px;bottom:8px;border-radius:22px;height:min(640px,calc(100vh - 24px))}}
-@media (prefers-reduced-motion:reduce){.navigator-pop{animation:none}.k-fab,.k-fab-label{transition:none}}
+@media (max-width:640px){.k-fab{right:14px;bottom:14px}.navigator-pop{right:8px;bottom:8px;border-radius:22px;height:min(40rem,calc(100vh - 24px))}}
+@media (prefers-reduced-motion:reduce){.navigator-pop-in{animation:none}.k-fab,.k-fab-label{transition:none}}

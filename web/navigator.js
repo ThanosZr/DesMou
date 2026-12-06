@@ -844,8 +844,106 @@ function navigatorPanel(panel,t){
 // USER 14:44: «ο Navigator να είναι και αναδυόμενο παράθυρο, να ρωτάμε εύκολα». The same Navigator (the same rules, the same answers, the same
 // model), in a card beside the page: opened from the compass in the header or the round button at the corner, the cursor already in the
 // question, Escape closes it. Its questions are its own; «↗» opens them as the Navigator's view.
-const navPop={state:{log:[],draft:'',panel:null},box:null,fab:null,back:null};
-function navPopWords(){return lang==='el'?{ask:'Ρώτα το Navigator',title:'Navigator',expand:'Άνοιγμα ως προβολή',close:'Κλείσιμο'}:{ask:'Ask the Navigator',title:'Navigator',expand:'Open as a view',close:'Close'};}
+const navPop={state:{log:[],draft:'',panel:null},box:null,fab:null,back:null,place:{mode:'float',x:null,y:null,w:27},drag:null,grip:null,frame:0};
+function navPopWords(){return lang==='el'?{ask:'Ρώτα το Navigator',title:'Navigator',expand:'Άνοιγμα ως προβολή',close:'Κλείσιμο',left:'Στερέωση αριστερά, δίπλα στο περιεχόμενο',right:'Στερέωση δεξιά, δίπλα στο περιεχόμενο',float:'Αιωρούμενο: σύρε την κεφαλίδα όπου θέλεις',grip:'Αλλαγή πλάτους (βέλη αριστερά και δεξιά)',place:'Θέση του Navigator'}:{ask:'Ask the Navigator',title:'Navigator',expand:'Open as a view',close:'Close',left:'Dock on the left, beside the content',right:'Dock on the right, beside the content',float:'Floating: drag the head anywhere',grip:'Change the width (left and right arrows)',place:'Where the Navigator sits'};}
+// ---------------------------------------------------------------- D365: the pop-up moves, docks to the left or right of the content and follows the text size
+// USER 20:26: «ο navigator να μπορεί να μετακινείται με κλικ και να μεταφέρεται, και επίσης να μπορεί να πηγαίνει δεξιά ή αριστερά και να
+// ενσωματώνεται σε μέρος της εφαρμογής, καθολικά να αλλάζουν τα μεγέθη του font size». Three places: floating (the head is dragged anywhere in the
+// window), docked left or docked right of the content (the content makes room, nothing is covered). Letting the head go near the content's edge docks
+// it, dragging a docked one away floats it; three buttons in the head do the same without a pointer, and a grip changes the docked width (arrows too).
+// The place is private to this browser (localStorage); the widths are in rem, so the Navigator follows Settings ▸ Text size like the rest.
+const NAV_PLACE_KEY='desmou.navigator.place',NAV_REM={min:20,max:44,def:27},NAV_EDGE=80,NAV_DRAG=6,NAV_NARROW=720,NAV_CONTENT_REM=22; // the content keeps at least 22 rem beside a docked box
+// A stored or proposed place made safe: one of three modes, the width inside its limits (rem), a floating place inside the window with its head reachable.
+function navPlaceClean(raw,view){
+    const r=raw&&typeof raw==='object'?raw:{},mode=r.mode==='left'||r.mode==='right'?r.mode:'float';
+    const w=typeof r.w==='number'&&Number.isFinite(r.w)?Math.min(NAV_REM.max,Math.max(NAV_REM.min,r.w)):NAV_REM.def;
+    let x=typeof r.x==='number'&&Number.isFinite(r.x)?r.x:null,y=typeof r.y==='number'&&Number.isFinite(r.y)?r.y:null;
+    if(mode!=='float'||x===null||y===null){x=null;y=null;}
+    else if(view){x=Math.round(Math.min(Math.max(0,x),Math.max(0,view.vw-Math.min(view.bw,view.vw))));y=Math.round(Math.min(Math.max(0,y),Math.max(0,view.vh-Math.min(view.bh,view.vh))));}
+    return {mode,x,y,w:Math.round(w*10)/10};
+}
+// The edge a dragged head is let go at: within `edge` pixels of the content's left or right side (the nearer one when both).
+function navZoneAt(x,left,right,edge){const l=x-left,r=right-x;if(l>edge&&r>edge)return '';return l<=r?'left':'right';}
+function navPlaceLoad(){try{return JSON.parse(localStorage.getItem(NAV_PLACE_KEY)||'null');}catch{return null;}}
+function navPlaceSave(p){try{localStorage.setItem(NAV_PLACE_KEY,JSON.stringify({mode:p.mode,x:p.x,y:p.y,w:p.w}));}catch{}}
+function navPopMain(){return document.querySelector('.layout>main');}
+function navPopRem(){return parseFloat(getComputedStyle(document.documentElement).fontSize)||16;}
+// The width the content has with no box beside it, in px (a docked box's margin is added back).
+function navPopRoom(){const m=navPopMain();if(!m)return 0;const root=document.documentElement;return m.getBoundingClientRect().width+(root.dataset.navDock?(parseFloat(root.style.getPropertyValue('--k-nav-w'))||0)*navPopRem():0);} // the margin that is applied now, not the one about to be
+// Is there room to dock? A narrow window, or a content that would be left narrower than NAV_CONTENT_REM, has none: the box floats (its place is kept for when there is).
+function navPopWide(){return typeof window!=='undefined'&&window.innerWidth>=NAV_NARROW&&navPopRoom()-navPop.place.w*navPopRem()>=NAV_CONTENT_REM*navPopRem();}
+// The widest a docked box may be, in rem: the content keeps its room.
+function navPopMaxRem(){return Math.max(NAV_REM.min,Math.min(NAV_REM.max,navPopRoom()/navPopRem()-NAV_CONTENT_REM));}
+// Put the box where the place says. Docked: beside the content (the page's <main> gives the room through html[data-nav-dock]; the box is fixed over
+// that room, measured from <main>); floating: where it was let go, or at the corner.
+function navPopApply(){
+    const box=navPop.box;if(!box)return;
+    const root=document.documentElement,p=navPop.place,docked=p.mode!=='float'&&navPopWide()&&!box.hidden,mode=docked?p.mode:'float',bs=box.style;
+    box.dataset.place=mode;
+    root.style.setProperty('--k-nav-w',p.w+'rem');
+    if(docked)root.dataset.navDock=p.mode;else delete root.dataset.navDock;
+    if(docked){
+        const m=navPopMain(),r=m?m.getBoundingClientRect():null;
+        if(r){bs.left=Math.round(p.mode==='left'?r.left-box.offsetWidth:r.right)+'px';bs.top=Math.round(r.top)+'px';bs.height=Math.round(r.height)+'px';bs.right='auto';bs.bottom='auto';}
+    }else{
+        bs.height='';
+        if(p.x!==null&&p.y!==null){const c=navPlaceClean({mode:'float',x:p.x,y:p.y,w:p.w},{vw:innerWidth,vh:innerHeight,bw:box.offsetWidth,bh:box.offsetHeight});bs.left=c.x+'px';bs.top=c.y+'px';bs.right='auto';bs.bottom='auto';}
+        else{bs.left='';bs.top='';bs.right='';bs.bottom='';}
+    }
+    for(const b of box.querySelectorAll('[data-nav-place]'))b.setAttribute('aria-pressed',String(b.dataset.navPlace===mode));
+    const grip=box.querySelector('.navigator-pop-grip');if(grip){grip.hidden=!docked;grip.setAttribute('aria-valuenow',String(Math.round(p.w)));}
+}
+function navPopRefresh(){if(navPop.frame||typeof requestAnimationFrame!=='function')return;navPop.frame=requestAnimationFrame(()=>{navPop.frame=0;if(navPop.box&&!navPop.box.hidden)navPopApply();});}
+function navPopSet(mode){navPop.place=navPlaceClean({mode,x:null,y:null,w:navPop.place.w});navPlaceSave(navPop.place);navPopApply();navPop.box?.querySelector(`[data-nav-place="${mode}"]`)?.focus();}
+// The landing area of an edge while a head is dragged: where the box would stand (a dashed frame, drawn by html[data-nav-zone]::after).
+function navPopZone(side){
+    const root=document.documentElement;
+    if(!side){delete root.dataset.navZone;return;}
+    const m=navPopMain(),r=m?m.getBoundingClientRect():null;if(!r)return;
+    const w=navPop.place.w*navPopRem();
+    root.style.setProperty('--k-nav-zx',Math.round(side==='left'?r.left:r.right-w)+'px');root.style.setProperty('--k-nav-zy',Math.round(r.top)+'px');
+    root.style.setProperty('--k-nav-zw',Math.round(w)+'px');root.style.setProperty('--k-nav-zh',Math.round(r.height)+'px');
+    root.dataset.navZone=side;
+}
+function navPopDragStart(e){
+    const box=navPop.box;
+    if(!box||e.target.closest('button')||(e.pointerType==='mouse'&&e.button!==0))return;
+    const r=box.getBoundingClientRect();
+    navPop.drag={id:e.pointerId,sx:e.clientX,sy:e.clientY,dx:e.clientX-r.left,dy:e.clientY-r.top,moved:false,zone:''};
+    try{e.currentTarget.setPointerCapture(e.pointerId);}catch{}
+}
+function navPopDragMove(e){
+    const d=navPop.drag,box=navPop.box;if(!d||e.pointerId!==d.id)return;
+    if(!d.moved){
+        if(Math.hypot(e.clientX-d.sx,e.clientY-d.sy)<NAV_DRAG)return;
+        d.moved=true;box.classList.add('navigator-pop-dragging');
+        if(navPop.place.mode!=='float'){navPop.place={...navPop.place,mode:'float',x:0,y:0};navPopApply();d.dx=Math.min(d.dx,Math.max(24,box.offsetWidth-24));} // leaves the dock: the content takes its room back
+    }
+    const c=navPlaceClean({mode:'float',x:e.clientX-d.dx,y:e.clientY-d.dy,w:navPop.place.w},{vw:innerWidth,vh:innerHeight,bw:box.offsetWidth,bh:box.offsetHeight});
+    navPop.place={...navPop.place,mode:'float',x:c.x,y:c.y};navPopApply();
+    const m=navPopMain(),r=m?m.getBoundingClientRect():null;
+    d.zone=r&&navPopWide()?navZoneAt(e.clientX,r.left,r.right,NAV_EDGE):'';navPopZone(d.zone);
+}
+function navPopDragEnd(e){
+    const d=navPop.drag;if(!d||(e&&e.pointerId!==d.id))return;
+    navPop.drag=null;navPop.box.classList.remove('navigator-pop-dragging');navPopZone('');
+    if(!d.moved)return;
+    if(d.zone&&e&&e.type!=='pointercancel'){navPop.place=navPlaceClean({mode:d.zone,w:navPop.place.w});navPlaceSave(navPop.place);navPopApply();}
+    else navPlaceSave(navPop.place);
+}
+// The grip on the docked side that faces the content: drag it, or press the arrow keys, to change the width (kept in rem).
+function navGripMove(e){
+    const g=navPop.grip;if(!g||e.pointerId!==g.id)return;
+    const r=navPop.box.getBoundingClientRect(),x=e.clientX+g.off,px=navPop.place.mode==='left'?x-r.left:r.right-x; // g.off: where in the grip it was taken, so the edge does not jump
+    navPop.place=navPlaceClean({...navPop.place,w:Math.min(px/navPopRem(),navPopMaxRem())});navPopApply();
+}
+function navGripEnd(e){if(!navPop.grip||(e&&e.pointerId!==navPop.grip.id))return;navPop.grip=null;navPlaceSave(navPop.place);}
+function navGripKey(e){
+    const dir=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0;if(!dir)return;
+    e.preventDefault();const grow=navPop.place.mode==='left'?dir:-dir;
+    navPop.place=navPlaceClean({...navPop.place,w:Math.min(navPop.place.w+grow,Math.max(navPop.place.w,navPopMaxRem()))});navPlaceSave(navPop.place);navPopApply();
+}
+
 function navPopMake(){
     const w=navPopWords(),box=node('div');box.id='navigator-pop';box.className='navigator-pop';box.setAttribute('role','dialog');box.setAttribute('aria-label',w.title);box.hidden=true;
     const head=node('div');head.className='navigator-pop-head';
@@ -853,12 +951,22 @@ function navPopMake(){
     const grow=node('span');grow.className='navigator-pop-grow';
     const expand=button('',()=>navPopExpand());expand.className='navigator-pop-btn';expand.dataset.navPopExpand='1';expand.setAttribute('aria-label',w.expand);expand.title=w.expand;if(typeof shellIcon==='function')expand.append(shellIcon('external'));
     const close=button('',()=>navigatorPopToggle(false));close.className='navigator-pop-btn';close.dataset.navPopClose='1';close.setAttribute('aria-label',w.close);close.title=w.close;if(typeof shellIcon==='function')close.append(shellIcon('close'));
-    head.append(grow,expand,close);
+    const placed=[['left','sidebar'],['float','float'],['right','dockright']].map(([mode,icon])=>{const b=button('',()=>navPopSet(mode));b.className='navigator-pop-btn navigator-pop-place';b.dataset.navPlace=mode;b.setAttribute('aria-label',w[mode]);b.setAttribute('aria-pressed','false');b.title=w[mode];if(typeof shellIcon==='function')b.append(shellIcon(icon));return b;});
+    const group=node('span');group.className='navigator-pop-places';group.setAttribute('role','group');group.setAttribute('aria-label',w.place);group.append(...placed);
+    head.append(grow,group,expand,close);
+    head.addEventListener('pointerdown',navPopDragStart);head.addEventListener('pointermove',navPopDragMove);head.addEventListener('pointerup',navPopDragEnd);head.addEventListener('pointercancel',navPopDragEnd);
     const body=node('div');body.className='navigator-pop-body';
-    box.append(head,body);
+    const grip=node('div');grip.className='navigator-pop-grip';grip.setAttribute('role','separator');grip.setAttribute('aria-orientation','vertical');grip.setAttribute('aria-label',w.grip);grip.setAttribute('aria-valuemin',String(NAV_REM.min));grip.setAttribute('aria-valuemax',String(NAV_REM.max));grip.tabIndex=0;grip.hidden=true;
+    grip.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'&&e.button!==0)return;const r=navPop.box.getBoundingClientRect();navPop.grip={id:e.pointerId,off:(navPop.place.mode==='left'?r.right:r.left)-e.clientX};try{grip.setPointerCapture(e.pointerId);}catch{}e.preventDefault();});
+    grip.addEventListener('pointermove',navGripMove);grip.addEventListener('pointerup',navGripEnd);grip.addEventListener('pointercancel',navGripEnd);grip.addEventListener('keydown',navGripKey);
+    box.append(head,body,grip);
+    box.addEventListener('animationend',e=>{if(e.target===box)box.classList.remove('navigator-pop-in');});
     box.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();navigatorPopToggle(false);$('k-nav')?.focus();}});
     document.body.append(box);
     navPop.box=box;navPop.state.panel=body;
+    navPop.place=navPlaceClean(navPlaceLoad());
+    window.addEventListener('resize',navPopRefresh);
+    if(typeof ResizeObserver==='function'){const m=navPopMain();if(m)new ResizeObserver(navPopRefresh).observe(m);} // the sidebar, the rail or the text size moved the content
     return box;
 }
 function navPopFab(){
@@ -872,7 +980,9 @@ function navPopFab(){
 function navigatorPopToggle(open){
     if(typeof document==='undefined'||(typeof childNonce!=='undefined'&&childNonce))return false;
     const box=navPop.box||navPopMake(),on=open===undefined?box.hidden:!!open;
-    box.hidden=!on;
+    box.hidden=!on;navPopApply();
+    box.classList.remove('navigator-pop-in');
+    if(on&&box.dataset.place==='float'){void box.offsetWidth;box.classList.add('navigator-pop-in');} // the opening animation, floating only; the class goes at its end
     for(const b of [$('k-nav'),navPop.fab])b?.setAttribute('aria-expanded',String(on));
     for(const b of [$('k-nav'),navPop.fab])b?.classList.toggle('k-on',on);
     if(navPop.fab)navPop.fab.hidden=on;

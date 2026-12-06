@@ -476,7 +476,7 @@ class SettingsUpgrade(unittest.TestCase):
             # USER D249: a value saved before D249 (no `workspace`) reads with the Forum window,
             # the new default, and the workspace's defaults.
             self.assertEqual((read['status'], read['value']['course_list']['group'], read['value']['forum']['window']), ('saved', 'semester', 'app'))
-            self.assertEqual(read['value']['workspace'], {'grouping': 'course', 'collapse_others': True, 'font': 'system', 'menu': [], 'menu_hidden': [], 'menu_only': False, 'theme': 'system'})
+            self.assertEqual(read['value']['workspace'], {'grouping': 'course', 'collapse_others': True, 'font': 'system', 'menu': [], 'menu_hidden': [], 'menu_only': False, 'theme': 'system', 'text_size': 'normal'})
 
 
 class Layout(unittest.TestCase):

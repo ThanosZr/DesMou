@@ -100,6 +100,11 @@ header #window-menu .view-menu-body{right:0;left:auto}
    Verdana/Tahoma. No font is downloaded or bundled. */
 :root,html[data-font=system]{--ui-font:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,"Noto Sans","Ubuntu","Cantarell","DejaVu Sans",Arial,sans-serif}
 html[data-font=classic]{--ui-font:Calibri,system-ui,sans-serif}
+/* D365 (USER 20:26, «καθολικά να αλλάζουν τα μεγέθη του font size»): the size of the text of the whole interface (Settings ▸ Open views ▸ Text size). The sizes of the style sheets are in rem and em, so the root decides them all, the Navigator too. "normal" is left to the browser's own size. */
+html[data-size=small]{font-size:90%}
+html[data-size=large]{font-size:112.5%}
+html[data-size=larger]{font-size:125%}
+html[data-size=largest]{font-size:150%}
 html[data-font=legible]{--ui-font:Verdana,Tahoma,"DejaVu Sans","Noto Sans",sans-serif}
 /* USER D250 ("ειδικά στο αριστερό μενού"): the left menu calmer: lighter text that is never cut
    inside a word (it wraps between words only), one column where two do not fit (two again on

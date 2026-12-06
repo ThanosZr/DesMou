@@ -39,7 +39,7 @@ class SettingsContract(unittest.TestCase):
         self.assertTrue(value['planner']['crash_safe_drafts'])
         self.assertEqual(value['forum'], {'url': 'https://shmmy.ntua.gr/forum/', 'search': '', 'courses': {}, 'window': 'app', 'keep_signin': False})  # USER 28/11/2026; R56 iteration 11; the window by default: USER D249
         self.assertEqual(value['workspace'], {'grouping': 'course', 'collapse_others': True, 'font': 'system', 'menu': [], 'menu_hidden': [], 'menu_only': False,
-                                              'theme': 'system'})  # USER D247/D249; D2: the system's theme by default (USER D285 (2)); D346: no layout setting any more
+                                              'theme': 'system', 'text_size': 'normal'})  # USER D247/D249; D2: the system's theme by default (USER D285 (2)); D346: no layout setting any more
 
     def test_a_value_saved_before_d249_moves_to_the_forum_window_once(self):
         from desmou.core.settings import upgrade
@@ -49,7 +49,7 @@ class SettingsContract(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate(old)
         new = validate(upgrade(old))
-        self.assertEqual((new['forum']['window'], new['workspace']), ('app', {'grouping': 'course', 'collapse_others': True, 'font': 'system', 'menu': [], 'menu_hidden': [], 'menu_only': False, 'theme': 'system'}))
+        self.assertEqual((new['forum']['window'], new['workspace']), ('app', {'grouping': 'course', 'collapse_others': True, 'font': 'system', 'menu': [], 'menu_hidden': [], 'menu_only': False, 'theme': 'system', 'text_size': 'normal'}))
         self.assertEqual(old['forum']['window'], 'browser')  # upgrade works on a copy
         # Saved after D249 (it has `workspace`), the person's choice of the browser stays.
         chosen = changed(forum__window='browser', workspace__grouping='manual')
@@ -128,6 +128,11 @@ class SettingsContract(unittest.TestCase):
                 validate(changed(workspace__grouping=grouping, workspace__collapse_others=other))
         for font in ('system', 'classic', 'legible'):  # USER D250
             validate(changed(workspace__font=font))
+        for size in ('small', 'normal', 'large', 'larger', 'largest'):  # D365: the text size of the whole interface
+            validate(changed(workspace__text_size=size))
+        for bad in ('huge', '', None, 1.5, ['normal']):
+            with self.assertRaises(ValueError, msg=repr(bad)):
+                validate(changed(workspace__text_size=bad))
         validate(changed(workspace__menu=['navigator', 'forum']))  # USER D250: the left menu's order
         validate(changed(workspace__menu=list(reversed(('home', 'help', 'features', 'reload', 'sync', 'cancel', 'planner', 'navigator', 'forum', 'discord', 'chat', 'feed', 'inbox', 'docs', 'organize', 'github')))))
         from desmou.core.settings import MENU_IDS  # U2 (D272): hide any buttons but one; show all or only the chosen
