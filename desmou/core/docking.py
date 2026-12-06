@@ -24,7 +24,7 @@ ID = re.compile(r'[A-Za-z0-9][A-Za-z0-9._:-]{0,127}')
 SHA = re.compile(r'[0-9a-f]{40}')
 SNAPSHOT = re.compile(r'[0-9a-f]{64}')
 SHA256 = SNAPSHOT
-KINDS = ('home', 'help', 'course', 'planner', 'document', 'navigator', 'forum', 'inbox', 'docs', 'editor', 'coursemap', 'organize', 'github', 'chat', 'features', 'connections')  # connections: D7 (D325); features: USER D216; navigator/forum: iteration 10 (R53, R54); inbox: 11 (R56); docs/editor: T007 (D099); coursemap/organize: T007 slice 4 (D120, D122); github: T008/T009 (D135)
+KINDS = ('home', 'help', 'course', 'planner', 'document', 'navigator', 'forum', 'inbox', 'docs', 'editor', 'coursemap', 'organize', 'github', 'chat', 'features', 'connections', 'feed')  # feed: plan D (D360); connections: D7 (D325); features: USER D216; navigator/forum: iteration 10 (R53, R54); inbox: 11 (R56); docs/editor: T007 (D099); coursemap/organize: T007 slice 4 (D120, D122); github: T008/T009 (D135)
 DOC_ID = re.compile(r'doc-[0-9a-f]{32}')
 
 

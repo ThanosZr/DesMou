@@ -283,8 +283,8 @@ def run(browser, server, root, refs):
                                 icon: getComputedStyle(b, '::before').content, over: b.scrollWidth > b.clientWidth + 1});
             return {nav: nav.map(info), course: [...document.querySelectorAll('.course-context > button')].map(info)};
         }''')
-        require(len(look['nav']) == 15 and all(x['icon'] not in ('none', 'normal', '') for x in look['nav']), 'sidebar symbols %r' % look['nav'])  # 15: D216 ✨
-        require(len({x['accent'] for x in look['nav']}) == 15, 'one colour per sidebar button %r' % [x['accent'] for x in look['nav']])
+        require(len(look['nav']) == 16 and all(x['icon'] not in ('none', 'normal', '') for x in look['nav']), 'sidebar symbols %r' % look['nav'])  # 16: D216 ✨, plan D ♥
+        require(len({x['accent'] for x in look['nav']}) == 16, 'one colour per sidebar button %r' % [x['accent'] for x in look['nav']])
         require(not any(x['over'] for x in look['nav'] + look['course']), 'no label overflows %r' % look)
         # The accessible name as Chromium computes it (its accessibility tree, not the test library's own
         # name algorithm, which differs between Playwright versions): the symbol is not part of it.

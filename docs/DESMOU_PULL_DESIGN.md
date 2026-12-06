@@ -1,6 +1,6 @@
 # DesMou · Instagram's pull (D8) · plan for the owner's approval · 06/12/2026
 
-Status: **PLAN ONLY. Nothing of it is built** (the owner's order, D343 (2): «προχωράμε με πρόταση σχεδίου», a plan first, built only after his approval). It needs no change of the chat protocol and no change of the relay; it builds on what D5–D7, D341 and D347 delivered.
+Status: **BUILT (06/12/2026, D360–D361; CI in D362): the owner approved it in D353 and gave his go-ahead in D360.** What was planned below is the text he approved; the changes made while building it are listed in D360 (the marks are one number and one snapshot id; the double click only adds a ♥) and the measurements are OPT-060. The original status line follows. **PLAN ONLY. Nothing of it is built** (the owner's order, D343 (2): «προχωράμε με πρόταση σχεδίου», a plan first, built only after his approval). It needs no change of the chat protocol and no change of the relay; it builds on what D5–D7, D341 and D347 delivered.
 
 ## What the plan of the track says (D325, `DESMOU_NEXT_STEPS.md`, D8)
 «A ring on an avatar for something new (a solution approved, a reply), ♥ on a double click, a feed «Τι νέο» of the courses one follows, kept private and local.»

@@ -314,14 +314,14 @@ function chatEl(tag,cls,text){const e=node(tag,text);if(cls)e.className=cls;retu
 /* D346: a button's symbol drawn in the page (shell.js), as its only content; its words stay its accessible name */
 function chatSym(b,name){if(typeof shellIcon==='function'){b.textContent='';b.append(shellIcon(name));}return b;}
 function chatBtn(cls,text,label,fn){const b=chatEl('button',cls,text);b.type='button';if(label){b.title=label;b.setAttribute('aria-label',label);}if(fn)b.onclick=fn;return b;}
-function chatAvatar(author,small=false){const p=chatProfile(author),a=chatEl('span','chat-avatar'+(small?' small':''),chatInitials(p.name));a.style.setProperty('--c',p.color);a.setAttribute('aria-hidden','true');return a;}
+function chatAvatar(author,small=false){const p=chatProfile(author),a=chatEl('span','chat-avatar'+(small?' small':''),chatInitials(p.name));a.style.setProperty('--c',p.color);a.dataset.author=author;if(typeof feedRing==='function'&&feedRing(author))a.dataset.ring='1';a.setAttribute('aria-hidden','true');return a;}
 function chatPanel(panel,t){
   panel.classList.add('chat-panel');chatPanels.add(panel);
   panel.cleanup=()=>{chatPanels.delete(panel);};
   chatBuild(panel);
   if(!chat.state&&!chat.loading)chatLoad();else chatDraw(panel,true);
 }
-function chatDrawAll(scrollEnd=false){for(const p of [...chatPanels]){if(!p.isConnected&&!dockMounts.has(p.dataset.panelView)){chatPanels.delete(p);continue;}chatDraw(p,scrollEnd);}chatThreadsChanged();if(typeof shellStoriesDraw==='function')shellStoriesDraw();}
+function chatDrawAll(scrollEnd=false){for(const p of [...chatPanels]){if(!p.isConnected&&!dockMounts.has(p.dataset.panelView)){chatPanels.delete(p);continue;}chatDraw(p,scrollEnd);}chatThreadsChanged();if(typeof shellStoriesDraw==='function')shellStoriesDraw();if(typeof feedChanged==='function')feedChanged();}
 function chatRefocus(selector){requestAnimationFrame(()=>{for(const p of chatPanels){const e=p.querySelector(selector);if(e){e.focus();return;}}});}
 function chatFocusComposer(){requestAnimationFrame(()=>{for(const p of chatPanels){const e=p.querySelector('.chat-input');if(e&&p.isConnected){e.focus();return;}}});}
 function chatBuild(panel){
@@ -551,7 +551,7 @@ function chatDrawLog(v,scrollEnd){
 }
 function chatMessage(m,head){
   const me=chat.state.me.author,mine=m.author===me,p=chatProfile(m.author);
-  const box=chatEl('article','chat-msg'+(head?' head':'')+(chat.edit===m.id?' editing':'')+(m.pinned?' pinned':''));box.dataset.msg=m.id;box.style.setProperty('--c',p.color);
+  const box=chatEl('article','chat-msg'+(head?' head':'')+(chat.edit===m.id?' editing':'')+(m.pinned?' pinned':'')+(chat.flash&&chat.flash.id===m.id&&Date.now()<chat.flash.until?' flash':''));box.dataset.msg=m.id;box.style.setProperty('--c',p.color);
   box.setAttribute('aria-label',p.name+', '+chatClock(m.at));
   if(m.reply){
     const r=m.reply,ref=chatBtn('chat-reply-ref','',cw('jump'),()=>chatJump(r.id));
@@ -713,7 +713,7 @@ function chatMentionPick(panel,p){
   i.value=i.value.slice(0,at)+text+i.value.slice(caret);i.selectionStart=i.selectionEnd=at+text.length;
   v.mention=null;chatMentionDraw(panel);chatGrow(i);if(chat.current&&!chat.edit)chat.drafts.set(chat.current,i.value);chatCounter(panel);i.focus();
 }
-function chatJump(id){for(const p of chatPanels){const e=p.querySelector('[data-msg="'+CSS.escape(id)+'"]');if(e){e.scrollIntoView({block:'center'});e.classList.remove('flash');void e.offsetWidth;e.classList.add('flash');return;}}}
+function chatJump(id){for(const p of chatPanels){const e=p.querySelector('[data-msg="'+CSS.escape(id)+'"]');if(e){e.scrollIntoView({block:'center'});e.classList.remove('flash');void e.offsetWidth;e.classList.add('flash');chat.flash={id,until:Date.now()+1600};/* D361: a redraw right after (the read mark of a chat opened cold) keeps the flash */return;}}}
 // ---------------------------------------------------------------- D358 (plan C step 1): the members' panel
 // Who wrote in the channel on the screen, by role (the moderators first: D347) and by the number of messages; from `/api/chat/members`, a read of the
 // fold. It is not a list of who is online: no event of this chat says that.

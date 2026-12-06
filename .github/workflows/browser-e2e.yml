@@ -92,6 +92,8 @@ jobs:
         run: python -m tools.chat_notice_e2e
       - name: Members' panel of the chat, roles and counts, offline (D358)
         run: python -m tools.chat_members_e2e
+      - name: What's new, rows, count, rings, heart, files, a second pseudonym (Elena), offline (D360)
+        run: python -m tools.feed_e2e
       - name: Tab strip at the top with tab groups (D188, D191), offline
         run: python -m tools.strip_e2e
       - name: Grouping by course, font and left menu order (USER D249/D250; offline, headless)
@@ -231,6 +233,9 @@ jobs:
       - name: Members' panel of the chat (${{ matrix.engine }}) (D358)
         if: runner.os == 'Linux'
         run: python -m tools.chat_members_e2e
+      - name: What's new (${{ matrix.engine }}) (D360)
+        if: runner.os == 'Linux'
+        run: python -m tools.feed_e2e
       - name: Tab strip and tab groups (${{ matrix.engine }})
         if: runner.os == 'Linux'
         run: python -m tools.strip_e2e
@@ -294,6 +299,9 @@ jobs:
       - name: Members' panel of the chat (webkit, macOS) (D358)
         if: runner.os == 'macOS'
         run: python -m tools.chat_members_e2e
+      - name: What's new (webkit, macOS) (D360)
+        if: runner.os == 'macOS'
+        run: python -m tools.feed_e2e
       - name: Placement and separate windows (headless) (webkit, macOS)
         if: runner.os == 'macOS'
         run: python -m tools.windows_e2e

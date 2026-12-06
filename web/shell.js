@@ -96,6 +96,7 @@ const SHELL_TIPS = {
   forum: [['Forum', 'Το Forum της ΣΗΜΜΥ στο δικό του παράθυρο· οι λήψεις στα Εισερχόμενα.'], ['Forum', 'The ΣΗΜΜΥ Forum in its own window; downloads go to the Inbox.']],
   discord: [['Discord', 'Το Discord της ΣΗΜΜΥ και τα φωνητικά του κανάλια.'], ['Discord', 'The ΣΗΜΜΥ Discord and its voice channels.']],
   chat: [['Chat', 'Κανάλια ανά μάθημα και μηνύματα, μέσα στο DesMou.'], ['Chat', 'Channels per course and messages, inside DesMou.']],
+  feed: [['Τι νέο', 'Απαντήσεις σε σένα, νέα στα μαθήματά σου και νέα αρχεία θεμάτων, όλα από αυτόν τον υπολογιστή.'], ['What’s new', 'Replies to you, what is new in your courses and new exam files, all from this computer.']],
   inbox: [['Εισερχόμενα', 'Ό,τι κατέβασες ή έριξες εδώ, για να το βάλεις σε ένα μάθημα.'], ['Inbox', 'What you downloaded or dropped here, to file it under a course.']],
   docs: [['Έγγραφα · Editor', 'Οι λύσεις και οι σημειώσεις σου σε Markdown ή LaTeX, με προεπισκόπηση.'], ['Documents · Editor', 'Your solutions and notes in Markdown or LaTeX, with a preview.']],
   organize: [['Οργάνωση', 'Μετονομασίες και μετακινήσεις αρχείων ανάμεσα σε μαθήματα και εξεταστικές.'], ['Organize', 'Rename and move files between courses and exam sessions.']],
@@ -267,7 +268,7 @@ const SHELL_ICONS = {
   trophy: ['M8 4.5h8v5a4 4 0 0 1-8 0z', 'M8 6H4.5v1.5A3.5 3.5 0 0 0 8 11', 'M16 6h3.5v1.5A3.5 3.5 0 0 1 16 11', 'M12 13.5V17', 'M8.5 20h7', 'M9.5 17h5'],
 };
 const SHELL_NAV_ICONS = { help: 'bulb', features: 'sparkles', reload: 'folder', sync: 'refresh', cancel: 'stop', planner: 'calendar', navigator: 'compass', forum: 'forum',
-  discord: 'headset', chat: 'chat', inbox: 'inbox', docs: 'doc', organize: 'grid', github: 'branch', static: 'image', 'settings-open': 'sliders', exit: 'power' };
+  discord: 'headset', chat: 'chat', feed: 'heart', inbox: 'inbox', docs: 'doc', organize: 'grid', github: 'branch', static: 'image', 'settings-open': 'sliders', exit: 'power' };
 function shellIcon(name, doc) {
   doc = doc || document;
   const span = doc.createElement('span');

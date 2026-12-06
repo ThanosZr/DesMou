@@ -450,6 +450,21 @@ class ChatAPI:
             me = self.prefs()['author']
             return {'members': [{**m, 'me': self.chat()._who(m['author']) == self.chat()._who(me)} for m in self.chat().members(request['ch'])]}
 
+    def feed(self, courses, limit, seen, now=None):
+        """D360 (plan D): the chat's part of the «Τι νέο» feed (see `Chat.feed`), for desmou.api.feed: what replies to the person or names them,
+        and the other unread messages of the `courses` (``course:<n>`` channel ids; None = all) and their threads. The courses are the page's favourites
+        plus the follows, minus the unfollows, that the person made in the chat (the page may not have loaded the chat). A read of the fold: no event,
+        no file; a copy that never used the chat has nothing and gets no log and no pseudonym from the question."""
+        with self.lock:
+            if self._chat is None and not (self.db_path.exists() and self.prefs_path.exists()):
+                return {'seq': 0, 'for_you': [], 'groups': [], 'more': False}
+            chat, prefs = self.chat(), self.prefs()
+            if courses is not None:  # the page sends its favourites; the follows and unfollows made in the chat are this copy's own, so they count too
+                channel = lambda c: 'course:' + c.rsplit(':', 1)[1]
+                courses = (set(courses) | {channel(c) for c in prefs['follow']}) - {channel(c) for c in prefs['unfollow']}
+            return chat.feed(prefs['author'], self._handle(prefs['author']), prefs['read'], None if courses is None else set(courses), seen,
+                             int(time.time() * 1000) if now is None else now, limit)
+
     def saved(self):
         """D347: the person's saved messages, the latest first (the list is private: `prefs.saved`)."""
         with self.lock:

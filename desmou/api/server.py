@@ -40,6 +40,7 @@ from desmou.api import ink as ink_http
 from desmou.api import ocr_http
 from desmou.ocr_model import OcrModels
 from desmou.api import chat as chat_http
+from desmou.api import feed as feed_http  # plan D (D360): the «Τι νέο» feed
 from desmou.api import workflow as workflow_http
 from desmou.api import search as search_http
 from desmou.api import file_view
@@ -77,6 +78,7 @@ ASSETS = {'/': ('index.html', 'text/html; charset=utf-8'), '/app.js': ('app.js',
           # USER D216: "What DesMou does" (one registry for the view and the Navigator).
           '/features.js': ('features.js', 'text/javascript; charset=utf-8'), '/features.css': ('features.css', 'text/css; charset=utf-8'),
           '/connections.js': ('connections.js', 'text/javascript; charset=utf-8'), '/connections.css': ('connections.css', 'text/css; charset=utf-8'),  # D7: the map of connections
+          '/feed.js': ('feed.js', 'text/javascript; charset=utf-8'), '/feed.css': ('feed.css', 'text/css; charset=utf-8'),  # D360: the «Τι νέο» feed
           '/navmodel.js': ('navmodel.js', 'text/javascript; charset=utf-8'),  # USER D222: the optional model
           '/workflow.js': ('workflow.js', 'text/javascript; charset=utf-8'), '/workflow.css': ('workflow.css', 'text/css; charset=utf-8'),
           '/navigator.js': ('navigator.js', 'text/javascript; charset=utf-8'),
@@ -168,6 +170,8 @@ class Server(ThreadingHTTPServer):
         # the pseudonym's key and the view preferences private; opened on first use, no network.
         self.chat_slot = threading.BoundedSemaphore(1)
         self.chat = chat_http.ChatAPI(workspace_root)
+        self.feed_slot = threading.BoundedSemaphore(1)  # plan D (D360): the feed reads the fold and the public cache's manifests, one question at a time
+        self.feed = feed_http.FeedAPI(workspace_root, self.chat)
         self.navigator_models = NavigatorModels(workspace_root)
         self.ocr_models = OcrModels(workspace_root)  # USER D240: image → LaTeX, nothing loaded until asked  # USER D222: optional, nothing loaded until asked
         self.chat.lan_resume()  # D202: only if the person left the local-network connection on
@@ -577,6 +581,8 @@ class Handler(BaseHTTPRequestHandler):
         if workflow_http.handle(self, 'POST'):
             return
         if chat_http.handle(self, 'POST'):
+            return
+        if feed_http.handle(self, 'POST'):
             return
         if navigator_model_http.handle(self, 'POST'):
             return

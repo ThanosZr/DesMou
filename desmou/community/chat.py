@@ -64,11 +64,13 @@ ROLES = ('mod',)
 GENESIS_CHANNELS = (('ch:general', 'general'), ('ch:questions', 'questions'), ('ch:offtopic', 'offtopic'))
 FIXED_CHANNELS = ('ch:general',)  # D185: there is always a general chat
 REACTIONS = ('👍', '❤️', '😂', '🎉', '🤔', '✅', '👀', '🙏')
+LIKE = REACTIONS[1]  # D360: the heart a double click sends (Instagram's «like»); the page's CHAT_LIKE
 COLORS = ('#2888c7', '#1f9d74', '#c2410c', '#9333ea', '#d97706', '#db2777', '#0f766e', '#4f46e5', '#65a30d', '#be123c')
 MAX = {'channel_name': 50, 'category_name': 40, 'topic': 300, 'text': 4000, 'profile_name': 32,
        'categories': 50, 'channels': 200, 'events': 100000, 'event_bytes': 16384,
        'channels_per_author': 10, 'categories_per_author': 3, 'pins_per_channel': 20, 'saved': 500,
-       'search_query': 100, 'search_terms': 8, 'search_results': 100, 'notices': 20}  # D211: one pseudonym cannot fill the totals
+       'search_query': 100, 'search_terms': 8, 'search_results': 100, 'notices': 20,
+       'feed_rows': 200, 'feed_days': 30, 'feed_preview': 3}  # D211: one pseudonym cannot fill the totals; feed_*: plan D (D360)
 KINDS = {
     'category.create': {'name'},
     'category.rename': {'cat', 'name'},
@@ -660,9 +662,71 @@ class Chat:
         m = self.index.get(eid)
         if m is None or m['deleted'] or m['author'] in self.hidden or self._who(m['author']) == self._who(me) or self._visible(m['ch']) is None:
             return None
-        if m['reply'] is not None and self._who(self.index[m['reply']]['author']) == self._who(me):
+        return self._news(m, self._who(me), handle)
+
+    def _news(self, m, who, handle):
+        """``'reply'`` / ``'mention'`` / None: what the live message `m` of somebody else is to the person `who` (already `_who`-resolved).
+        The caller has checked that `m` is live, not blocked and in a channel the person sees. One rule for `notice` and `feed`."""
+        if self._who(m['author']) == who:
+            return None
+        if m['reply'] is not None and self._who(self.index[m['reply']]['author']) == who:
             return 'reply'
         return 'mention' if mentions(m['text'], handle) else None
+
+    def feed(self, me, handle, read, courses=None, seen=0, now=0, limit=100):
+        """D360 (plan D, «Τι νέο»): what is new for the person, from what this copy already holds: no event, no file, nothing fetched.
+        ``for_you``: the messages of other people that reply to a message of the person or name their `handle` (``@name#tag``), in any
+        channel, from the last 30 days, newest first, at most `limit`. ``groups``: per course, the **other** unread messages (after the
+        channel's read mark in `read`, not the person's own) of the course's channel and of its exam threads, from the last 30 days; `courses`
+        limits them to those channels' courses (``course:<n>``; None = all); at most 200 groups, newest first, each with its counts, its
+        channels with something unread and the newest three messages. A message shown in ``for_you`` is not counted again in a group. `new` says the
+        message arrived after the position `seen` of the log (the feed's own private mark: see desmou.api.feed); `unread` says the channel's
+        read mark has not reached it. Only what `page` would show counts (a deleted message, a blocked author, a channel a blocked pseudonym made)."""
+        who, cutoff = self._who(me), now - MAX['feed_days'] * 86400000
+        chans = [c for c, items in self.messages.items() if items and self._visible(c) is not None]
+
+        def row(m, **extra):
+            p = self.profiles.get(m['author']) or default_profile(m['author'])
+            return {'id': m['id'], 'ch': m['ch'], 'at': m['at'], 'seq': m['seq'], 'author': m['author'], 'name': p['name'], 'color': p['color'],
+                    'tag': default_profile(m['author'])['tag'], 'text': m['text'][:200], 'new': m['seq'] > seen,
+                    'liked': any(self._who(a) == who for a in m['reactions'].get(LIKE, ())), **extra}
+
+        for_you, more = [], False
+        for m in heapq.merge(*(reversed(self.messages[c]) for c in chans), key=lambda m: -m['n']):  # newest first across the channels
+            if m['deleted'] or m['author'] in self.hidden or m['at'] < cutoff or (m['reply'] is None and '@' not in m['text']):
+                continue
+            kind = self._news(m, who, handle)
+            if kind is None:
+                continue
+            if len(for_you) == limit:
+                more = True
+                break
+            quoted = self.index[m['reply']] if m['reply'] is not None else None
+            for_you.append(row(m, kind=kind, unread=m['seq'] > read.get(m['ch'], 0),
+                               reply=None if quoted is None else {'id': quoted['id'], 'text': quoted['text'][:120]}))
+        shown = {r['id'] for r in for_you}
+        by_course = {}
+        for ch in chans:
+            c = self.channels.get(ch)
+            if c is None or c['kind'] not in ('course', 'thread'):
+                continue  # the plan: the courses' channels and their exam threads; the other channels have their badges in the chat
+            key = ch if c['kind'] == 'course' else c['course']
+            if courses is not None and key not in courses:
+                continue
+            mark = read.get(ch, 0)
+            fresh = [m for m in self.messages[ch] if not m['deleted'] and m['author'] not in self.hidden and m['seq'] > mark and m['at'] >= cutoff
+                     and self._who(m['author']) != who and m['id'] not in shown]
+            if fresh:
+                by_course.setdefault(key, []).append((ch, fresh))
+        groups = []
+        for key, parts in by_course.items():
+            every = sorted((m for _, fresh in parts for m in fresh), key=lambda m: -m['n'])
+            groups.append({'course': key, 'unread': len(every), 'mentions': sum(1 for m in every if mentions(m['text'], handle)),
+                           'last_at': every[0]['at'], 'last_seq': every[0]['seq'], 'max_seq': max(m['seq'] for m in every), 'new': any(m['seq'] > seen for m in every),
+                           'channels': sorted(({'ch': ch, 'unread': len(fresh)} for ch, fresh in parts), key=lambda x: x['ch']),
+                           'items': [row(m, unread=True) for m in every[:MAX['feed_preview']]]})
+        groups.sort(key=lambda g: (-g['last_at'], g['course']))
+        return {'seq': self.seq, 'for_you': for_you, 'groups': groups[:MAX['feed_rows']], 'more': more or len(groups) > MAX['feed_rows']}
 
     def saved(self, ids):
         """D347: the live messages of the person's saved list (private: `ids` come from the prefs), the latest first (in fold order), each with its channel."""
