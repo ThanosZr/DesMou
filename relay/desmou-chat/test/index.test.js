@@ -31,6 +31,28 @@ test('every event signed by DesMou is accepted', async () => {
   for (const [id, raw] of entries) assert.equal(await checkEvent(id, raw), fixtures.author);
 });
 
+test('D340: a thread message is an ordinary msg.post; the Worker needs no thread rule', async () => {
+  const { threads } = fixtures;
+  const [[id, raw]] = Object.entries(threads.valid);
+  assert.equal(JSON.parse(raw).body.ch, 'exam:3008:2025:winter-degree');
+  assert.equal(await checkEvent(id, raw), fixtures.author);
+  // The Worker checks a channel id only as a string of 1-80 characters (every copy applies its own grammar): 80 pass, 81 do not.
+  const [[atId, atRaw]] = Object.entries(threads.at_the_bound);
+  assert.equal(JSON.parse(atRaw).body.ch.length, 80);
+  assert.equal(await checkEvent(atId, atRaw), fixtures.author);
+  const [[longId, longRaw]] = Object.entries(threads.too_long);
+  assert.equal(JSON.parse(longRaw).body.ch.length, 81);
+  await assert.rejects(checkEvent(longId, longRaw), (e) => e instanceof Rejected && /ch/.test(e.message));
+  // Through the front door: a thread message is stored and served like any other event, the 81-character one is counted as rejected.
+  const store = new MemoryStore();
+  const r = await post(store, { ...threads.valid, ...threads.too_long });
+  assert.equal(r.status, 200);
+  assert.deepEqual(await r.json(), { accepted: 1, known: 0, rejected: 1, full: 0 });
+  const ids = await (await get(store, '/v1/bucket/' + id.slice(0, 2))).json();
+  assert.deepEqual(ids, { ids: [id] });
+  assert.deepEqual(await (await get(store, '/v1/events?ids=' + id)).json(), { events: { [id]: raw } });
+});
+
 test('forged, changed and malformed events are refused', async () => {
   const [id, raw] = entries[1];
   const event = JSON.parse(raw);

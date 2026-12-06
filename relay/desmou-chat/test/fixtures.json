@@ -8,5 +8,17 @@
   "43399f1e3de934055ca3b62eae22042bbd1787cc7dbfb3b07b07f65cf71bfd74": "{\"at\":1796000000004,\"author\":\"59683d32e638a2bda62a01ec05610f24e2fa80b8e4a781fce18c5b22f76c70b7\",\"body\":{\"cat\":\"cat:general\",\"name\":\"ψηφιακά-κυκλώματα-2025\",\"topic\":null},\"kind\":\"channel.create\",\"lamport\":4,\"sig\":\"1dd661827cd36da668c6b14a832f0e70878f38e55dc5ced58e7f41acd8501ac11d55456d893c4b845192264cd0cef5907820567622c1c29d15bd68dc2df3ba0a\",\"v\":2}",
   "629e812f40df3a7143e8a34059f987404c1504ca15f9bcbdaa06aecc0709edd8": "{\"at\":1796000000005,\"author\":\"59683d32e638a2bda62a01ec05610f24e2fa80b8e4a781fce18c5b22f76c70b7\",\"body\":{\"emoji\":\"👍\",\"msg\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"on\":true},\"kind\":\"msg.react\",\"lamport\":5,\"sig\":\"030e3f27b362f060415be3585aa90777c42eb18c57b164fd953774738f5e39bfcd9f867d421230a493495c560222861fb08a5c41a0f8ea574549cb5eeafa5805\",\"v\":2}",
   "822deaf608868e235b3204318142bfd5e62eb9250d8c60dfff0542c07e8fc248": "{\"at\":1796000000006,\"author\":\"59683d32e638a2bda62a01ec05610f24e2fa80b8e4a781fce18c5b22f76c70b7\",\"body\":{\"before\":null,\"cat\":\"cat:general\",\"ch\":\"ch:questions\"},\"kind\":\"channel.move\",\"lamport\":6,\"sig\":\"e8e27f2508beadc0ed26a3a1d2c8bc1c491bb2f0f8e3c5e5cb91bdb2734155cb04b6fef9fd7a8794114652ccfd8ed0593c688966813a13f2e9f2ed536179e403\",\"v\":2}"
+ },
+ "threads": {
+  "note": "D340: a thread message is an ordinary msg.post to a channel id of the shape exam:<course>:<year>:<period>; the Worker checks the id only as a string of 1-80 characters",
+  "valid": {
+   "732753e0f1edc395325d7168ad908e2d7954913e13013c3baf036deb1b8d2177": "{\"at\":1796000000007,\"author\":\"59683d32e638a2bda62a01ec05610f24e2fa80b8e4a781fce18c5b22f76c70b7\",\"body\":{\"ch\":\"exam:3008:2025:winter-degree\",\"reply\":null,\"text\":\"Θέμα 2: λύνεται με μετασχηματισμό Laplace;\"},\"kind\":\"msg.post\",\"lamport\":7,\"sig\":\"929f11bf1773aa693e1856ea05103f34e6e51376c171965a0ad55e6e30b594b3ed69b24304d6a00670fa897bc8e4591a94a2c58881ff20d465f9001c1c39bc0c\",\"v\":2}"
+  },
+  "at_the_bound": {
+   "7594759eb68aee4b934a9069ebd6dd7c5f46a5de6c55719a2791d2722c352ef7": "{\"at\":1796000000009,\"author\":\"59683d32e638a2bda62a01ec05610f24e2fa80b8e4a781fce18c5b22f76c70b7\",\"body\":{\"ch\":\"exam:999999999999999999999999999999999999999999999999999999999999999999999999999\",\"reply\":null,\"text\":\"at the bound\"},\"kind\":\"msg.post\",\"lamport\":9,\"sig\":\"e5ee547cf2e6773875ebd06db851b51c169a540ca98b3eb0a59d205443cc3104ef86fb38948e7c495fa4518b6c926ba5193032866c401ee113ecb5e9e9c54c0e\",\"v\":2}"
+  },
+  "too_long": {
+   "665a9dcf60c71b6c9d8119190742bb9eeacb0014c771e8aa2bbbd5fb4954b000": "{\"at\":1796000000008,\"author\":\"59683d32e638a2bda62a01ec05610f24e2fa80b8e4a781fce18c5b22f76c70b7\",\"body\":{\"ch\":\"exam:9999999999999999999999999999999999999999999999999999999999999999999999999999\",\"reply\":null,\"text\":\"too long\"},\"kind\":\"msg.post\",\"lamport\":8,\"sig\":\"142c2c4315c13266e264aeaed5cbee305f418340c01913706aa8b412bf6769939446e901d216f298ef20554ba10ed2dd98718a79b75d6dd7c43626786765a600\",\"v\":2}"
+  }
  }
 }

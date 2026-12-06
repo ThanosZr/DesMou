@@ -4,24 +4,26 @@
 // A tree, drawn left to right, with the arrows of a tree for the keyboard (↑↓ move, → opens a branch or goes into it, ← closes it or
 // goes out, Enter opens the thing, Space shows its card of D5). Only the rows in view are in the page (a map of every course with every
 // branch open is thousands of rows). Nothing is fetched, nothing leaves the computer: it reads the catalogue, the document list and
-// the chat's channel names that are already loaded. Threads (D6) will be one more kind of node here.
+// the chat's channel names and thread counts that are already loaded. A thread (D340, D6) is a node under its exam session.
 
 const CONN_ROW = 34, CONN_GAP = 56, CONN_PAD = 12, CONN_MARGIN = 420;
 const connBox = (node) => (node.kind === 'course' ? 300 : node.kind === 'root' ? 190 : 230); // a course's name is long; the rest is a file or a word
-const CONN_ICON = { root: '🕸️', course: '📚', session: '📅', paper: '📄', solution: '✎', note: '📝', channel: '💬', forum: '📰', stats: '📊' };
+const CONN_ICON = { root: '🕸️', course: '📚', session: '📅', paper: '📄', solution: '✎', note: '📝', channel: '💬', thread: '🧵', forum: '📰', stats: '📊' };
 const connWords = {
   en: {
-    title: 'Map of connections', intro: 'How the things DesMou knows connect: a course, its exam sessions, their papers, your own solutions, its channel of the chat, its Forum and its statistics. Nothing leaves this computer.',
+    title: 'Map of connections', intro: 'How the things DesMou knows connect: a course, its exam sessions, their papers, your own solutions, the thread of each session, its channel of the chat, its Forum and its statistics. Nothing leaves this computer.',
     scope: 'Show', all: 'All courses', expandAll: 'Open every branch', collapseAll: 'Close the branches', count: '{n} nodes', tree: 'Map of connections',
     keys: '↑ ↓ move · → opens a branch, ← closes it · Enter opens the thing · Space shows its card · Home / End', none: 'Nothing to show yet: read the local cache first.',
-    session: 'Exam session', paper: 'File', solution: 'Your solution', note: 'Your note', channel: 'Channel of the chat', forum: 'Forum', stats: 'Statistics', course: 'Course', root: 'All courses',
+    session: 'Exam session', paper: 'File', solution: 'Your solution', note: 'Your note', channel: 'Channel of the chat', thread: 'Thread', forum: 'Forum', stats: 'Statistics', course: 'Course', root: 'All courses',
+    threadLabel: 'Thread', messages: '{n} messages',
     forumLabel: 'Forum', statsLabel: 'Statistics', untitled: 'untitled', unknownYear: 'year unknown', sessions: '{n} exam sessions', papers: '{n} files', yours: '{n} of yours',
   },
   el: {
-    title: 'Χάρτης συνδέσεων', intro: 'Πώς συνδέονται όσα ξέρει το DesMou: ένα μάθημα, οι εξεταστικές του, τα θέματά τους, οι δικές σου λύσεις, το κανάλι του στο chat, το Forum και τα στατιστικά του. Τίποτα δεν φεύγει από αυτόν τον υπολογιστή.',
+    title: 'Χάρτης συνδέσεων', intro: 'Πώς συνδέονται όσα ξέρει το DesMou: ένα μάθημα, οι εξεταστικές του, τα θέματά τους, οι δικές σου λύσεις, το νήμα κάθε εξεταστικής, το κανάλι του στο chat, το Forum και τα στατιστικά του. Τίποτα δεν φεύγει από αυτόν τον υπολογιστή.',
     scope: 'Εμφάνιση', all: 'Όλα τα μαθήματα', expandAll: 'Άνοιγμα όλων των κλάδων', collapseAll: 'Κλείσιμο των κλάδων', count: '{n} κόμβοι', tree: 'Χάρτης συνδέσεων',
     keys: '↑ ↓ κινείσαι · → ανοίγει έναν κλάδο, ← τον κλείνει · Enter ανοίγει το αντικείμενο · Space δείχνει την κάρτα του · Home / End', none: 'Δεν υπάρχει τίποτα να δείξω ακόμα: διάβασε πρώτα την τοπική cache.',
-    session: 'Εξεταστική', paper: 'Αρχείο', solution: 'Δική σου λύση', note: 'Δική σου σημείωση', channel: 'Κανάλι του chat', forum: 'Forum', stats: 'Στατιστικά', course: 'Μάθημα', root: 'Όλα τα μαθήματα',
+    session: 'Εξεταστική', paper: 'Αρχείο', solution: 'Δική σου λύση', note: 'Δική σου σημείωση', channel: 'Κανάλι του chat', thread: 'Νήμα', forum: 'Forum', stats: 'Στατιστικά', course: 'Μάθημα',
+    threadLabel: 'Νήμα', messages: '{n} μηνύματα', root: 'Όλα τα μαθήματα',
     forumLabel: 'Forum', statsLabel: 'Στατιστικά', untitled: 'χωρίς τίτλο', unknownYear: 'άγνωστο έτος', sessions: '{n} εξεταστικές', papers: '{n} αρχεία', yours: '{n} δικά σου',
   },
 };
@@ -38,6 +40,8 @@ function connSource() {
     exams: (typeof data === 'object' && data?.exams) || [], folders: (typeof data === 'object' && data?.folders) || [],
     docs: (typeof docsList === 'object' && docsList?.documents) || [], snapshot: (typeof data === 'object' && data?.snapshot) || '',
     channel: (cid) => (typeof chatCourseChannel === 'function' ? chatCourseChannel(cid) : null),
+    threads: (cid) => (typeof chatThreadsOf === 'function' ? chatThreadsOf(cid) : []), // D340: the threads with messages
+    threadChannel: (cid, year, period) => (typeof chatThreadChannel === 'function' ? chatThreadChannel(cid, year, period) : null),
     docSession: (d) => (typeof shellDocExam === 'function' ? shellDocExam(d) : null),
     slug: (s) => (typeof shellSlug === 'function' ? shellSlug(s) : String(s)),
   };
@@ -61,7 +65,7 @@ function connSessions(ix, cid) {
   const map = new Map(), at = (year, period) => {
     const key = year + '\n' + period;
     let s = map.get(key);
-    if (!s) { s = { key, year, period, raw: '', papers: [], mine: [] }; map.set(key, s); }
+    if (!s) { s = { key, year, period, raw: '', papers: [], mine: [], thread: null }; map.set(key, s); }
     return s;
   };
   for (const r of e.rows) {
@@ -71,6 +75,7 @@ function connSessions(ix, cid) {
   }
   for (const a of e.artifacts) if (a.period) at(String(a.year ?? '?'), a.period).papers.push(a);
   for (const d of e.docs) { const x = ix.src.docSession(d); if (x) at(x[0], x[1]).mine.push(d); }
+  for (const t of ix.src.threads(cid)) at(String(t.year), t.period).thread = t; // a thread is a node even where the session has no file here
   e.sessions = [...map.values()].sort((a, b) => connYearKey(b.year) - connYearKey(a.year) || (a.period < b.period ? -1 : a.period > b.period ? 1 : 0));
   return e.sessions;
 }
@@ -84,8 +89,8 @@ function connCourseNode(ix, c) {
     sub: [connw('sessions', { n: s.length }), connw('papers', { n: e.artifacts.length })].join(' · ') });
 }
 function connSessionNode(ix, cid, s) {
-  return connNode('s:' + cid + '\n' + s.key, 'session', connSessionLabel(s), { ref: { cid, year: s.year, period: s.period }, hasKids: s.papers.length + s.mine.length > 0,
-    card: ['exam', cid + '\n' + s.key], sub: [connw('papers', { n: s.papers.length }), ...(s.mine.length ? [connw('yours', { n: s.mine.length })] : [])].join(' · ') });
+  return connNode('s:' + cid + '\n' + s.key, 'session', connSessionLabel(s), { ref: { cid, year: s.year, period: s.period }, hasKids: s.papers.length + s.mine.length + (s.thread ? 1 : 0) > 0,
+    card: ['exam', cid + '\n' + s.key], sub: [connw('papers', { n: s.papers.length }), ...(s.mine.length ? [connw('yours', { n: s.mine.length })] : []), ...(s.thread ? ['💬 ' + s.thread.count] : [])].join(' · ') });
 }
 // The children of a node, made when the branch is first asked for and kept until the data changes.
 function connKids(ix, node) {
@@ -104,6 +109,8 @@ function connKids(ix, node) {
     const { cid, year, period } = node.ref, s = connSessions(ix, cid).find((x) => x.year === year && x.period === period);
     const seen = new Set(); // an id is one node: a path listed twice is one paper
     const add = (n) => { if (!seen.has(n.id)) { seen.add(n.id); k.push(n); } };
+    const ch = s?.thread ? ix.src.threadChannel(cid, year, period) : null; // the thread first: it is what is alive in a session
+    if (ch) add(connNode('t:' + ch, 'thread', connw('threadLabel'), { ref: { cid, year, period }, card: ['thread', ch], sub: connw('messages', { n: s.thread.count }) + (s.thread.unread ? ' ●' : '') }));
     for (const a of s?.papers || []) add(connNode('p:' + a.path, 'paper', String(a.path).split('/').at(-1), { ref: a, sub: connw('paper') }));
     for (const d of s?.mine || []) add(connNode('d:' + d.id, 'solution', d.title || connw('untitled'), { ref: d.id, card: ['solution', d.id], sub: connw('solution') }));
   }
@@ -360,6 +367,7 @@ function connActivate(n) {
   else if (n.kind === 'paper') viewerOpen({ snapshot: (typeof data === 'object' && data?.snapshot) || '', path: n.ref.path, blob: n.ref.blob, name: String(n.ref.path).split('/').at(-1) });
   else if (n.kind === 'solution' || n.kind === 'note') docsOpenEditor(n.ref);
   else if (n.kind === 'channel') chatOpen(n.ref);
+  else if (n.kind === 'thread') chatOpenThread(n.ref.cid, n.ref.year, n.ref.period);
   else if (n.kind === 'forum') course('forum');
   else if (n.kind === 'stats') course('stats');
 }

@@ -78,6 +78,16 @@ class Fixtures(unittest.TestCase):
             again, raw = model.make_signed_event(event['kind'], seed, event['author'], event['lamport'], event['at'], event['body'])
             self.assertEqual((again, raw.decode('utf-8')), (eid, text))
 
+    def test_thread_fixtures(self):
+        """D340: the thread events of the Worker's tests are DesMou's (valid, and signed but outside the grammar)."""
+        threads = json.loads((RELAY / 'test' / 'fixtures.json').read_text(encoding='utf-8'))['threads']
+        ((eid, text),) = threads['valid'].items()
+        event = model.parse(eid, text.encode('utf-8'), verify=True)
+        self.assertEqual((event['kind'], event['body']['ch']), ('msg.post', 'exam:3008:2025:winter-degree'))
+        for key in ('at_the_bound', 'too_long'):  # the Worker's bound is 80 characters; DesMou's own grammar is stricter than both
+            ((eid, text),) = threads[key].items()
+            self.assertIsNone(model.parse(eid, text.encode('utf-8'), verify=True), key)
+
 
 @unittest.skipUnless(shutil.which('node'), 'Node.js runs the Worker code')
 class ThroughTheWorker(unittest.TestCase):
@@ -131,6 +141,29 @@ class ThroughTheWorker(unittest.TestCase):
         self.b.set_prefs({'relay': False})
         self.assertIsNone(self.b.relay)
         self.assertEqual(self.b.state()['relay'], {'mode': 'internet', 'on': False, 'available': True, 'host': '127.0.0.1'})
+
+    def test_a_thread_crosses_the_unchanged_worker(self):
+        """D340 (D6): a thread is a message to a channel id of a new shape; the Worker needs no change, and a message
+        to a channel id of no grammar (the Worker keeps it, every copy drops it) does not stop the round."""
+        thread = 'exam:3008:2025:winter-degree'
+        first = self.a.op({'kind': 'msg.post', 'body': {'ch': thread, 'text': 'Θέμα 2;', 'reply': None}})['id']
+        self.a.set_prefs({'relay': True})
+        self.b.set_prefs({'relay': True})
+        texts = lambda api: [m['text'] for m in api.messages({'ch': thread, 'before': None, 'limit': 50})['messages']]
+        self.assertTrue(wait(lambda: texts(self.b) == ['Θέμα 2;']), texts(self.b))
+        self.b.op({'kind': 'msg.post', 'body': {'ch': thread, 'text': 'Με Laplace.', 'reply': first}})
+        self.assertTrue(wait(lambda: texts(self.a) == ['Θέμα 2;', 'Με Laplace.']), texts(self.a))
+        for api in (self.a, self.b):
+            self.assertEqual([(t['id'], t['count']) for t in api.state()['threads']], [(thread, 2)])
+        self.assertEqual(self.a.messages({'ch': thread, 'before': None, 'limit': 50})['messages'][1]['reply']['id'], first)
+        # A signed message to an id outside the grammar but inside the Worker's bound: kept by the Worker, dropped by both copies.
+        fixtures = json.loads((RELAY / 'test' / 'fixtures.json').read_text(encoding='utf-8'))['threads']
+        body = json.dumps({'events': fixtures['at_the_bound']}).encode()
+        with urlopen(Request(self.url + '/v1/events', data=body, headers={'Content-Type': 'application/json'}, method='POST'), timeout=5) as r:
+            self.assertEqual(json.loads(r.read()), {'accepted': 1, 'known': 0, 'rejected': 0, 'full': 0})
+        self.a.op({'kind': 'msg.post', 'body': {'ch': 'ch:general', 'text': 'after the strange one', 'reply': None}})
+        self.assertTrue(wait(lambda: self.general(self.b) == [(self.a.state()['me']['author'], 'after the strange one')]), self.general(self.b))
+        self.assertEqual([self.b.state()['events'], self.b.state()['skipped']], [self.a.state()['events'], 0])
 
     def test_the_worker_refuses_a_forgery(self):
         self.a.set_prefs({'relay': True})

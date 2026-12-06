@@ -53,6 +53,7 @@ Upkeep: to block a pseudonym for everyone, put its full key (64 hex, the "signin
 - `GET /v1/bucket/<xx>` → `{"ids": [...]}`; `GET /v1/events?ids=<id>,…` (at most 64) → `{"events": {"<id>": "<canonical event>"}}`.
 - `POST /v1/events` with `{"events": {"<id>": "<canonical event>"}}`: at most 64 events, 1 MiB, `Content-Type: application/json` → `{"accepted", "known", "rejected", "full"}`.
 - An event is kept only if: its text is at most 16 KiB and exactly canonical JSON (sorted keys, no spaces, as DesMou writes it), its id is the SHA-256 of that text, it is a version 2 event (`v`, `kind`, `author`, `lamport`, `at`, `body`, `sig`) of a known kind with fields within bounds, its author is not in `BLOCKED_AUTHORS`, the log is below `MAX_EVENTS` (default 100 000), and its Ed25519 signature by `author` over the canonical event without `sig` is valid (WebCrypto). The Worker never changes, signs or deletes events (except the owner's block list).
+- A message's channel id (`body.ch`) is checked only as a string of 1–80 characters: every copy applies its own grammar, so a channel of a new shape (D340: a thread per exam session, `exam:3008:2025:winter-degree`) crosses the Worker as it is, with no change and no deploy.
 - Requests with an `Origin` header (browser pages) are refused; per client address at most 30 pushes and 300 reads per minute (Workers rate-limiting bindings).
 
 ## Cost

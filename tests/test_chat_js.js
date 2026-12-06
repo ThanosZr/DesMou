@@ -9,6 +9,7 @@ vm.runInContext(web('chat.js'), context);
 const run = (code) => vm.runInContext(code, context);
 let checks = 0;
 const eq = (a, b, m) => { assert.deepEqual(JSON.parse(JSON.stringify(a)), b, m); checks++; };
+const ok = (v, m) => { assert.ok(v, m); checks++; };
 
 // Discord-style names: lower case, dashes, any script, at most 50 characters, never a dash at an end.
 for (const [typed, slug] of [['Σήματα και Συστήματα', 'σήματα-και-συστήματα'], ['  Ψηφιακά Κυκλώματα  2025!! ', 'ψηφιακά-κυκλώματα-2025'],
@@ -23,6 +24,46 @@ for (const typed of ['Ά Β', 'test--x', 'Ω_ω-1', ' - ', 'ﬁ ligature', 'İst
 // Course channels.
 eq(run(`[chatCourseChannel('ntua-ece:course:3008'), chatCourseChannel('x:3008'), chatCourseId('course:3008'), chatCourseId('ch:general')]`),
   ['course:3008', null, 'ntua-ece:course:3008', null], 'course channel ids');
+// D340 (D6): the thread of an exam session is the channel exam:<course number>:<year>:<period>; the same list of ids as the Python model reads.
+const corpus = JSON.parse(fs.readFileSync(path.join(__dirname, '../fixtures/thread_ids.json'), 'utf8'));
+for (const ch of corpus.valid) {
+  const parts = run(`chatThreadParts(${JSON.stringify(ch)})`);
+  ok(parts && parts.channel === 'course:' + parts.course.split(':').at(-1), 'a thread id: ' + ch);
+  eq(run(`chatThreadChannel(${JSON.stringify(parts.course)}, ${JSON.stringify(parts.year)}, ${JSON.stringify(parts.period)})`), ch, 'its parts name it again: ' + ch);
+}
+for (const ch of corpus.invalid) eq(run(`chatThreadParts(${JSON.stringify(ch)})`), null, 'not a thread id: ' + JSON.stringify(ch));
+for (const a of corpus.anchors) eq(run(`chatThreadChannel(${JSON.stringify(a.course)}, ${JSON.stringify(a.year)}, ${JSON.stringify(a.period)})`), a.id, 'an exam session: ' + JSON.stringify(a));
+eq(run('[chatThreadParts(undefined), chatThreadParts(null), chatThreadParts(7), chatThreadChannel(undefined, 2025, "a")]'), [null, null, null, null], 'no id, no thread, never an error');
+eq(run("chatThreadParts('exam:3008:2025:winter-degree')"), { course: 'ntua-ece:course:3008', channel: 'course:3008', year: '2025', period: 'winter-degree' }, 'the parts of a thread');
+// What a thread is in the chat: a channel that is not in the list, named by its course and its exam session; its course's row is the one shown.
+context.data = { courses: [{ id: 'ntua-ece:course:3008', title: 'Ψηφιακή Επεξεργασία' }] };
+context.shellExamLabel = (cid, year, period) => `Χειμερινή ${year}`;
+context.dockMounts = new Map();
+const T1 = { id: 'exam:3008:2025:winter-degree', course: 'course:3008', year: 2025, period: 'winter-degree', count: 3, last_seq: 9, last_at: 1, unread: 1 };
+const T2 = { id: 'exam:3008:2024:resit', course: 'course:3008', year: 2024, period: 'resit', count: 1, last_seq: 4, last_at: 1, unread: 0 };
+context.T1 = T1; context.T2 = T2;
+run("chat.state = { channels: [], courses: [], categories: [], threads: [T1, T2], prefs: { follow: [], unfollow: [], read: {} } }; chat.light = null; chat.current = 'ch:general';");
+eq(run("chatChannel('exam:3008:2025:winter-degree')"), { id: 'exam:3008:2025:winter-degree', cat: null, name: null, key: null, topic: null, kind: 'thread', course: { id: 'ntua-ece:course:3008', title: 'Ψηφιακή Επεξεργασία' }, year: '2025', period: 'winter-degree', courseChannel: 'course:3008' }, 'a thread is a channel with its course and session');
+eq(run("chatChannel('exam:9:2025:winter')"), null, 'a thread of a course this copy does not know is no channel (never an error)');
+eq(run("chatChannelName(chatChannel('exam:3008:2025:winter-degree'))"), 'ψηφιακή-επεξεργασία · Χειμερινή 2025', 'its name: the course and the exam session');
+eq(run("chatChannelTopic(chatChannel('exam:3008:2025:winter-degree'))").startsWith('Το νήμα μιας εξεταστικής'), true, 'its description says where it is reached from');
+eq(run("(chat.current = 'exam:3008:2025:winter-degree', chatShownRow())"), 'course:3008', 'a thread shows its course\'s row of the sidebar');
+eq(run("(chat.current = 'ch:questions', chatShownRow())"), 'ch:questions', 'any other channel shows itself');
+eq(run("chatThreadsList().map((t) => t.id)"), [T1.id, T2.id], 'the threads of the state');
+eq(run("[chatThreadInfo('exam:3008:2025:winter-degree').count, chatThreadInfo('exam:1:2020:feb')]"), [3, null], 'a thread\'s counts, or nothing');
+eq(run("[chatThreadsOf('ntua-ece:course:3008').length, chatThreadsOf('ntua-ece:course:1').length, chatThreadsOf('unresolved:x').length, chatThreadsOf(null).length]"), [2, 0, 0, 0], 'the threads of a course');
+eq(run("(chat.state = null, chat.light = { threads: [T2] }, chatThreadsList().map((t) => t.id))"), [T2.id], 'before the chat is loaded, the list a course page asked for');
+// The chips, the cards and the map are drawn again only when a count changed.
+let draws = 0, maps = 0;
+context.shellThreadsDraw = () => { draws++; }; context.connDrawAll = () => { maps++; };
+run("chat.sig = ''; chatThreadsChanged();");
+eq([draws, maps], [1, 1], 'the first list draws them');
+run('chatThreadsChanged();');
+eq([draws, maps], [1, 1], 'the same list: nothing drawn');
+run("chat.light = { threads: [{ ...T2, count: 2 }] }; chatThreadsChanged();");
+eq([draws, maps], [2, 2], 'a count changed: drawn again');
+run("chat.light = { threads: [{ ...T2, count: 2, unread: 1 }] }; chatThreadsChanged();");
+eq([draws, maps], [3, 3], 'an unread count changed: drawn again');
 eq(run(`[chatInitials('Nyquist'), chatInitials('Ada Lovelace'), chatInitials(''), chatInitials('  μαρία  ')]`), ['N', 'AL', '?', 'Μ'], 'initials');
 
 // The plan of a message list.
@@ -105,6 +146,53 @@ delete context.localStorage;
 eq(run("chatStored('chat.channel')"), null, 'no storage: nothing, never an error');
 // D5: a second chatLoad while the state is on its way waits for it (the cards open the chat from anywhere: chatOpen found no state when the view's own load was in flight).
 (async () => {
+
+  // D340: opening a thread from a course page: the chat beside the page (never over it), the course followed, the thread selected.
+  const calls = { opened: [], moved: [], requests: [], selected: [] };
+  let tabs, area;
+  const reset = () => { calls.opened.length = calls.moved.length = calls.requests.length = calls.selected.length = 0; };
+  context.dockTabs = () => tabs;
+  context.dockGroupOf = (id) => ({ id: area[id] });
+  context.dockMove = (id, side) => { calls.moved.push([id, side]); area[id] = side; return true; };
+  context.workspaceOpen = (kind) => { calls.opened.push(kind); if (!tabs.some((t) => t.kind === 'chat')) { tabs.push({ id: 't2', kind: 'chat', visible: true }); area.t2 = 'left'; } };
+  context.api = (url, body) => { calls.requests.push([url, body]); return Promise.resolve(url === '/api/chat/prefs' ? { prefs: { follow: body.follow, unfollow: body.unfollow, read: {} } } : { threads: [T1] }); };
+  run("chatSelect = async (ch) => { chat.current = ch; }; chat.state = { channels: [], courses: [], categories: [], threads: [], prefs: { follow: [], unfollow: [], read: {} } };");
+  tabs = [{ id: 't1', kind: 'course', course: 'ntua-ece:course:3008', visible: true }]; area = { t1: 'left' };
+  eq(await run("chatOpenThread('ntua-ece:course:3008', '2025', 'winter-degree')"), true, 'the thread opens');
+  eq([calls.opened, calls.moved, run('chat.current')], [['chat'], [['t2', 'right']], 'exam:3008:2025:winter-degree'], 'the chat opened in the group beside the page (the page did not move), on the thread');
+  eq(calls.requests.map((r) => r[0]), ['/api/chat/prefs'], 'the course is followed from then on');
+  eq(run("chat.state.prefs.follow"), ['ntua-ece:course:3008'], 'and the state knows it');
+  reset(); area.t2 = 'right';
+  await run("chatOpenThread('ntua-ece:course:3008', '2025', 'winter-degree')");
+  eq([calls.moved, calls.requests.length], [[], 0], 'the chat already beside the page: nothing moves; a followed course is not asked again');
+  reset(); area = { t1: 'right', t2: 'right' };
+  await run("chatOpenThread('ntua-ece:course:3008', '2024', 'resit')");
+  eq(calls.moved, [['t2', 'left']], 'a page on the right: the chat goes to the left');
+  reset(); tabs = [{ id: 't1', kind: 'course', course: 'ntua-ece:course:3008', visible: true }, { id: 't2', kind: 'chat', visible: true }]; area = { t1: 'strip', t2: 'strip' };
+  await run("chatOpenThread('ntua-ece:course:3008', '2024', 'resit')");
+  eq(calls.moved, [], 'a page in the strip or a window: the dock is not rearranged');
+  reset();
+  eq([await run("chatOpenThread('ntua-ece:course:3008', '?', 'winter-degree')"), await run("chatOpenThread('unresolved:x', '2025', 'winter')"), calls.opened], [false, false, []], 'a session with no thread opens nothing');
+  context.childNonce = 'abc'; tabs = [{ id: 't1', kind: 'course', course: 'ntua-ece:course:3008', visible: true }]; area = { t1: 'left' };
+  await run("chatOpenThread('ntua-ece:course:3008', '2025', 'winter-degree')");
+  eq(calls.moved, [], 'in a DesMou window of its own the dock is not touched');
+  delete context.childNonce;
+  // A course page asks for the threads without opening the chat: once, not again within five seconds, unless asked, and never when the chat has them.
+  reset();
+  run("chat.state = null; chat.light = null; chat.lightAt = 0; chat.sig = 'x';");
+  await run('chatThreadsLoad()');
+  eq([calls.requests, run('chat.light.threads.length')], [[['/api/chat/threads', {}]], 1], 'the threads, by the read-only route');
+  await run('chatThreadsLoad()');
+  eq(calls.requests.length, 1, 'not again within five seconds');
+  await run('chatThreadsLoad(true)');
+  eq(calls.requests.length, 2, 'unless asked');
+  run("chat.state = { threads: [] };");
+  await run('chatThreadsLoad(true)');
+  eq(calls.requests.length, 2, 'the chat\'s own state has them: no request');
+  context.api = () => Promise.reject(new Error('down'));
+  run("chat.state = null; chat.light = null; chat.lightAt = 0;");
+  await run('chatThreadsLoad(true)');
+  eq(run('chat.light'), null, 'a failed read: no list, no throw');
   const requests = [];
   let answer;
   context.api = (url) => { requests.push(url); return url === '/api/chat/state' ? new Promise((resolve) => { answer = () => resolve({ prefs: { follow: [], unfollow: [], read: {} } }); }) : Promise.resolve({ messages: [], more: false }); };

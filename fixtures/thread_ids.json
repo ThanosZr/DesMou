@@ -1,0 +1,144 @@
+{
+ "note": "D340: the ids of the threads (exam sessions) as Python (desmou/community/chat.py) and the client (web/chat.js) both read them; tests/test_chat.py and tests/test_chat_js.js use this one list",
+ "valid": [
+  "exam:3008:2025:winter-degree",
+  "exam:1:1999:resit",
+  "exam:3008:2025:spring",
+  "exam:999999999999:2025:aaaaaaaaaaaaaaaaaaaaaaaa",
+  "exam:3008:2025:regular-unspecified",
+  "exam:0:0000:a"
+ ],
+ "invalid": [
+  "exam:3008:2025:winter-degree\n",
+  "exam:3008:25:winter",
+  "exam:3008:2025:Winter",
+  "exam:3008:2025:-a",
+  "exam:3008:2025:a-",
+  "exam:3008:2025:a--b",
+  "exam::2025:a",
+  "exam:3008:2025:aaaaaaaaaaaaaaaaaaaaaaaaa",
+  "exam:3008:2025:",
+  "exam:1234567890123:2025:a",
+  "exam:3008:2025:a:b",
+  "exam:3008:2025:a1",
+  "exam:3008:２０２５:a",
+  "Exam:3008:2025:a",
+  "thread:3008:2025:a",
+  "exam:3008:2025:ä",
+  "exam:3008:2025: a",
+  " exam:3008:2025:a",
+  "exam:3008:2025:a ",
+  "exam:3008:2025:winter ",
+  "exam:3008:20255:a",
+  "exam:3008:2025:a_b",
+  "exam:-1:2025:a",
+  "exam:3008:2025:Χειμερινή",
+  "",
+  "exam",
+  "course:3008"
+ ],
+ "anchors": [
+  {
+   "course": "ntua-ece:course:3008",
+   "year": 2025,
+   "period": "winter-degree",
+   "id": "exam:3008:2025:winter-degree"
+  },
+  {
+   "course": "ntua-ece:course:3008",
+   "year": "2025",
+   "period": "winter-degree",
+   "id": "exam:3008:2025:winter-degree"
+  },
+  {
+   "course": "ntua-ece:course:1",
+   "year": 1999,
+   "period": "resit",
+   "id": "exam:1:1999:resit"
+  },
+  {
+   "course": "ntua-ece:course:3008",
+   "year": "?",
+   "period": "winter",
+   "id": null
+  },
+  {
+   "course": "ntua-ece:course:3008",
+   "year": "",
+   "period": "winter",
+   "id": null
+  },
+  {
+   "course": "ntua-ece:course:3008",
+   "year": null,
+   "period": "winter",
+   "id": null
+  },
+  {
+   "course": "ntua-ece:course:3008",
+   "year": 2025,
+   "period": "",
+   "id": null
+  },
+  {
+   "course": "ntua-ece:course:3008",
+   "year": 2025,
+   "period": null,
+   "id": null
+  },
+  {
+   "course": "ntua-ece:course:3008",
+   "year": 2025,
+   "period": "Χειμερινή",
+   "id": null
+  },
+  {
+   "course": "ntua-ece:course:3008",
+   "year": 2025,
+   "period": "aaaaaaaaaaaaaaaaaaaaaaaaa",
+   "id": null
+  },
+  {
+   "course": "ntua-ece:course:3008",
+   "year": 202,
+   "period": "winter",
+   "id": null
+  },
+  {
+   "course": "ntua-ece:course:x",
+   "year": 2025,
+   "period": "winter",
+   "id": null
+  },
+  {
+   "course": "unresolved:x",
+   "year": 2025,
+   "period": "winter",
+   "id": null
+  },
+  {
+   "course": "course:3008",
+   "year": 2025,
+   "period": "winter",
+   "id": null
+  },
+  {
+   "course": "ntua-ece:course:3008:1",
+   "year": 2025,
+   "period": "winter",
+   "id": null
+  },
+  {
+   "course": "",
+   "year": 2025,
+   "period": "winter",
+   "id": null
+  },
+  {
+   "course": null,
+   "year": 2025,
+   "period": "winter",
+   "id": null
+  }
+ ]
+}

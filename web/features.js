@@ -226,6 +226,12 @@ const FEATURES = [
     tour: [FS('#chat', null, 'Open the chat: a pseudonym is made at first use, nothing to set up.', 'Άνοιξε το chat: το ψευδώνυμο φτιάχνεται με την πρώτη χρήση, χωρίς ρυθμίσεις.'),
       FS('[data-focus="head-lan"]', 'chat', '📡 Connect on this network: with DesMou copies on the same network.', '📡 Σύνδεση σε αυτό το δίκτυο: με αντίγραφα του DesMou στο ίδιο δίκτυο.'),
       FS('[data-focus="head-relay"]', 'chat', '🌐 Connect through the internet: the shared relay; public, off until you turn it on.', '🌐 Σύνδεση μέσω internet: το κοινό relay· δημόσιο, κλειστό μέχρι να το ανοίξεις.')] },
+  { id: 'threads', section: 'community', icon: '🧵', title: { en: 'Threads per exam session', el: 'Νήματα ανά εξεταστική' },
+    text: { en: 'Every exam session of a course has a thread in the chat: open it from the 💬 chip of its cell on the course page, from its card or from the map of connections; it opens beside the page.', el: 'Κάθε εξεταστική ενός μαθήματος έχει νήμα στο chat: το ανοίγεις από το 💬 του κελιού της στη σελίδα του μαθήματος, από την κάρτα της ή από τον χάρτη συνδέσεων· ανοίγει δίπλα στη σελίδα.' },
+    limits: { en: 'Limits: a thread is made by its first message and is part of the chat (public through the internet relay); only a session with a year has one; copies of DesMou older than this version do not see thread messages; no thread for a solution yet.',
+      el: 'Όρια: το νήμα φτιάχνεται με το πρώτο μήνυμα και είναι μέρος του chat (δημόσιο μέσω του relay στο internet)· μόνο εξεταστική με έτος έχει νήμα· τα παλιότερα αντίγραφα του DesMou δεν βλέπουν τα μηνύματα των νημάτων· ακόμη δεν υπάρχει νήμα για λύση.' },
+    open: { view: 'chat' }, cues: ['νημα', 'νηματα', 'thread'], keys: ['threads', 'νηματα', ['νημα', 'εξεταστικ'], ['thread', 'exam'], ['νημα', 'chat'], ['συζητησ', 'εξεταστικ']],
+    ask: { en: 'what are threads?', el: 'τι είναι τα νήματα;' }, next: ['chat', 'connections'] },
   // ---------------------------------------------------------------- GitHub workflow
   { id: 'github', section: 'github', icon: '🔀', title: { en: 'GitHub workflow for solutions', el: 'Ροή GitHub για λύσεις' },
     text: { en: 'Solver, two reviewers and a coordinator up to the Forum post with a confirmation key, without git. It is a test (MOCK) until the sandbox repository is set up: it sends no real solution yet.', el: 'Λύτης, δύο ελεγκτές και συντονιστής μέχρι την ανάρτηση στο Forum με κλειδί επιβεβαίωσης, χωρίς git. Είναι δοκιμαστική (MOCK) μέχρι να στηθεί το sandbox: δεν στέλνει ακόμη πραγματική λύση.' },

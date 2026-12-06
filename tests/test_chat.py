@@ -192,6 +192,125 @@ class Model(unittest.TestCase):
         self.assertEqual(p, model.default_profile('0123456789abcdef0123456789abcdef'))
 
 
+class Threads(unittest.TestCase):
+    """D340 (D6): a thread per exam session is a channel named by its anchor, made by its first message."""
+    T, U = 'exam:3008:2025:winter-degree', 'exam:3008:2024:resit'
+
+    def test_the_grammar(self):
+        corpus = json.loads((Path(__file__).resolve().parents[1] / 'fixtures' / 'thread_ids.json').read_text(encoding='utf-8'))  # the client reads the same list
+        for ch in corpus['valid']:
+            self.assertTrue(model.channel_id(ch) and model.implicit_channel(ch), ch)
+            self.assertLessEqual(len(ch), 47)  # the relay's own bound is 80 (relay/desmou-chat/src/chat.js)
+            model.validate_body('msg.post', {'ch': ch, 'text': 'x', 'reply': None})
+        for ch in corpus['invalid']:
+            self.assertFalse(model.THREAD_CHANNEL.fullmatch(ch), repr(ch))
+            self.assertFalse(model.channel_id(ch) and ch.startswith('exam'), repr(ch))
+            if ch.startswith('exam'):
+                with self.assertRaises(ValueError):
+                    model.validate_body('msg.post', {'ch': ch, 'text': 'x', 'reply': None})
+        for a in corpus['anchors']:
+            self.assertEqual(model.thread_channel(a['course'], a['year'], a['period']), a['id'], a)
+        for kind, body in [('channel.rename', {'ch': self.T, 'name': 'x'}), ('channel.delete', {'ch': self.T}),
+                           ('channel.move', {'ch': self.T, 'cat': 'cat:general', 'before': None})]:
+            with self.assertRaises(ValueError):  # a thread is named by its exam session; channel.topic is refused by the fold (no creator)
+                model.validate_body(kind, body)
+
+    def test_it_exists_with_its_first_message_and_belongs_to_nobody(self):
+        c = model.Chat()
+        self.assertEqual(c.page(self.T), {'messages': [], 'more': False})  # reading creates nothing
+        self.assertEqual((c.threads(c.stats(ME, {})), self.T in c.channels), ([], False))
+        m1, e = ev('msg.post', {'ch': self.T, 'text': 'Θέμα 2;', 'reply': None}, lamport=1, at=5000)
+        c.apply(m1, e, seq=1)
+        m2, e = ev('msg.post', {'ch': self.T, 'text': 'Με Fourier.', 'reply': m1}, author=OTHER, lamport=2, at=6000)
+        c.apply(m2, e, seq=2)
+        c.apply(*ev('msg.react', {'msg': m1, 'emoji': '👀', 'on': True}, author=OTHER, lamport=3), seq=3)
+        c.apply(*ev('msg.edit', {'msg': m1, 'text': 'Θέμα 2; (διόρθωση)'}, lamport=4), seq=4)
+        self.assertEqual([m['text'] for m in c.page(self.T)['messages']], ['Θέμα 2; (διόρθωση)', 'Με Fourier.'])
+        self.assertEqual(c.page(self.T)['messages'][1]['reply']['id'], m1)
+        self.assertEqual(c.page(self.T)['messages'][0]['reactions'], [{'emoji': '👀', 'by': [OTHER]}])
+        thread = c.channels[self.T]
+        self.assertEqual((thread['kind'], thread['by'], thread['cat'], thread['course'], thread['year'], thread['period']),
+                         ('thread', None, None, 'course:3008', 2025, 'winter-degree'))
+        # Nobody renames, describes, moves or deletes it, and only the author edits a message.
+        for kind, body in [('channel.topic', {'ch': self.T, 'topic': 'x'}), ('msg.edit', {'msg': m2, 'text': 'x'}), ('msg.delete', {'msg': m2})]:
+            with self.assertRaises(model.Inapplicable):
+                c.apply(*ev(kind, body, lamport=9))
+        # Not a channel of the sidebar, not a course channel, not counted among the person's channels.
+        s = c.structure()
+        self.assertNotIn(self.T, [x['id'] for x in s['channels']])
+        self.assertEqual(s['courses'], [])
+        self.assertEqual(c.owned(ME), {'channels': 0, 'categories': 0})
+        stats = c.stats(ME, {})
+        self.assertEqual((stats[self.T]['count'], stats[self.T]['unread'], stats[self.T]['last_at']), (2, 1, 6000))
+        self.assertEqual(c.threads(stats), [{'id': self.T, 'course': 'course:3008', 'year': 2025, 'period': 'winter-degree', **stats[self.T]}])
+
+    def test_a_reply_does_not_cross_a_thread(self):
+        c = model.Chat()
+        a, e = ev('msg.post', {'ch': self.T, 'text': 'α', 'reply': None}, lamport=1)
+        c.apply(a, e, seq=1)
+        g, e = ev('msg.post', {'ch': 'course:3008', 'text': 'γ', 'reply': None}, lamport=2)
+        c.apply(g, e, seq=2)
+        for ch, reply in [('course:3008', a), (self.U, a), (self.T, g)]:
+            with self.assertRaises(model.Inapplicable):
+                c.apply(*ev('msg.post', {'ch': ch, 'text': 'x', 'reply': reply}, lamport=3), seq=3)
+        self.assertEqual(sorted(c.stats(ME, {})), ['course:3008', self.T])  # nothing was left behind by the refused replies
+        self.assertEqual([t['id'] for t in c.threads(c.stats(ME, {}))], [self.T])
+
+    def test_the_threads_list_is_ordered_and_counts_live_messages(self):
+        c = model.Chat()
+        posts = [('exam:3008:2024:resit', 1), ('exam:3008:2025:winter', 2), ('exam:3008:2025:spring', 3), ('exam:1001:2025:winter', 4)]
+        ids = {}
+        for ch, i in posts:
+            ids[ch], e = ev('msg.post', {'ch': ch, 'text': 'μήνυμα', 'reply': None}, lamport=i)
+            c.apply(ids[ch], e, seq=i)
+        c.apply(*ev('msg.delete', {'msg': ids['exam:3008:2024:resit']}, lamport=5), seq=5)  # its only message is gone: no thread to show
+        listed = c.threads(c.stats(ME, {}))
+        self.assertEqual([t['id'] for t in listed], ['exam:1001:2025:winter', 'exam:3008:2025:spring', 'exam:3008:2025:winter'])
+        self.assertEqual([t['count'] for t in listed], [1, 1, 1])
+        c.hidden.add(OTHER)  # a blocked pseudonym's thread messages are hidden as anywhere
+        c.apply(*ev('msg.post', {'ch': 'exam:7:2020:winter', 'text': 'x', 'reply': None}, author=OTHER, lamport=6), seq=6)
+        self.assertNotIn('exam:7:2020:winter', [t['id'] for t in c.threads(c.stats(ME, {}))])
+
+    def test_replicas_converge_with_threads(self):
+        events = []
+        a, e = ev('msg.post', {'ch': self.T, 'text': 'α', 'reply': None}, lamport=1)
+        events.append((a, e))
+        events.append(ev('msg.post', {'ch': self.T, 'text': 'β', 'reply': a}, author=OTHER, lamport=2))
+        events.append(ev('msg.post', {'ch': self.U, 'text': 'γ', 'reply': None}, author=OTHER, lamport=2))
+        events.append(ev('msg.react', {'msg': a, 'emoji': '✅', 'on': True}, author=OTHER, lamport=3))
+        events.append(ev('msg.delete', {'msg': a}, lamport=4))
+        results = set()
+        for seed in range(20):
+            shuffled = events[:]
+            random.Random(seed).shuffle(shuffled)
+            c = model.Chat()
+            for eid, e in sorted(shuffled, key=lambda x: model.order_key(*x)):
+                try:
+                    c.apply(eid, e)
+                except model.Inapplicable:
+                    pass
+            results.add(json.dumps([c.structure(), c.stats(None, {}), c.threads(c.stats(None, {}))], sort_keys=True))
+        self.assertEqual(len(results), 1)
+
+    def test_a_log_from_before_threads_folds_to_the_same_state(self):
+        """Nothing a copy had stored changes meaning: a log with no thread event has no thread, and a
+        thread event is invalid for the shape rules of a copy that predates the grammar."""
+        c = model.Chat()
+        for i, ch in enumerate(['ch:general', 'course:3008', 'ch:questions']):
+            c.apply(*ev('msg.post', {'ch': ch, 'text': 'μήνυμα', 'reply': None}, lamport=i + 1), seq=i + 1)
+        self.assertEqual(c.threads(c.stats(ME, {})), [])
+        self.assertEqual(sorted(c.stats(ME, {})), ['ch:general', 'ch:questions', 'course:3008'])
+        old = model.THREAD_CHANNEL
+        try:
+            model.THREAD_CHANNEL = type('Never', (), {'fullmatch': staticmethod(lambda value: None)})()  # a copy that does not know the shape
+            event = {'v': 1, 'kind': 'msg.post', 'author': ME, 'lamport': 1, 'at': 1, 'body': {'ch': self.T, 'text': 'x', 'reply': None}}
+            raw = model.canonical(event)
+            self.assertIsNone(model.parse(hashlib.sha256(raw).hexdigest(), raw))  # dropped: damaged rows are skipped, never trusted
+        finally:
+            model.THREAD_CHANNEL = old
+        self.assertIsNotNone(model.parse(hashlib.sha256(raw).hexdigest(), raw))  # and a copy that knows it keeps it
+
+
 class Store(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -271,6 +390,53 @@ class Store(unittest.TestCase):
         self.assertGreater(api.chat().lamport, 2)
         self.assertEqual(r['state']['stats']['course:3008']['count'], 2)
 
+    def test_looking_at_threads_makes_nothing(self):
+        """D340: a course page asks for the threads; a copy that never used the chat gets none and no file."""
+        api = ChatAPI(self.root)
+        self.assertEqual(api.threads(), {'threads': []})
+        self.assertFalse((self.root / 'private' / 'chat.json').exists())
+        self.assertFalse((self.root / 'community' / 'chat.sqlite3').exists())
+        api.op({'kind': 'msg.post', 'body': {'ch': 'exam:3008:2025:spring', 'text': 'α', 'reply': None}})
+        again = ChatAPI(self.root)
+        self.assertEqual([(t['id'], t['count']) for t in again.threads()['threads']], [('exam:3008:2025:spring', 1)])
+        self.assertEqual(again.threads(), {'threads': again.state()['threads']})
+
+    def test_threads_through_the_api(self):
+        """D340: a thread is made by its first message, listed in the state, counted as unread, written beside a course's channel."""
+        thread = 'exam:3008:2025:winter-degree'
+        api = ChatAPI(self.root)
+        self.assertEqual(api.state()['threads'], [])
+        api.state()
+        db = sqlite3.connect(self.root / 'community' / 'chat.sqlite3')
+        for i, (kind, body) in enumerate([('profile.set', {'name': 'Nyquist', 'color': model.COLORS[1]}),
+                                          ('msg.post', {'ch': thread, 'text': 'Θέμα 3;', 'reply': None})]):
+            eid, raw = model.make_event(kind, OTHER, i + 1, 1000 + i, body)
+            db.execute('INSERT INTO events (id, raw) VALUES (?, ?)', (eid, raw))
+        db.commit()
+        db.close()
+        api = ChatAPI(self.root)
+        s = api.state()
+        self.assertEqual([(t['id'], t['course'], t['year'], t['period'], t['count'], t['unread']) for t in s['threads']],
+                         [(thread, 'course:3008', 2025, 'winter-degree', 1, 1)])
+        self.assertEqual(s['stats'][thread], {k: s['threads'][0][k] for k in ('count', 'last_seq', 'last_at', 'unread')})
+        self.assertNotIn(thread, [c['id'] for c in s['channels']])
+        api.set_prefs({'read': {thread: s['threads'][0]['last_seq']}})
+        self.assertEqual(api.state()['threads'][0]['unread'], 0)
+        r = api.op({'kind': 'msg.post', 'body': {'ch': thread, 'text': 'Με Laplace.', 'reply': None}})
+        self.assertEqual([t['count'] for t in r['state']['threads']], [2])
+        self.assertEqual([m['text'] for m in api.messages({'ch': thread, 'before': None, 'limit': 10})['messages']], ['Θέμα 3;', 'Με Laplace.'])
+        self.assertEqual(api.messages({'ch': 'exam:3008:2020:winter', 'before': None, 'limit': 10}), {'messages': [], 'more': False})  # none yet, not an error
+        for body in [{'ch': 'exam:3008:2025:Winter', 'text': 'x', 'reply': None}, {'ch': 'exam:3008:2025:', 'text': 'x', 'reply': None}]:
+            with self.assertRaises(ValueError):
+                api.op({'kind': 'msg.post', 'body': body})
+        with self.assertRaises(ValueError):
+            api.op({'kind': 'channel.rename', 'body': {'ch': thread, 'name': 'x'}})
+        with self.assertRaises(model.Inapplicable):
+            api.op({'kind': 'channel.topic', 'body': {'ch': thread, 'topic': 'x'}})
+        again = ChatAPI(self.root)  # what is stored folds again to the same threads
+        self.assertEqual(again.state()['threads'], api.state()['threads'])
+        self.assertEqual(again.state()['skipped'], 0)
+
     def test_preferences(self):
         api = ChatAPI(self.root)
         self.assertEqual(api.set_prefs({'follow': ['ntua-ece:course:3008'], 'collapsed': ['cat:general', 'sem:4']})['prefs']['follow'], ['ntua-ece:course:3008'])
@@ -342,6 +508,15 @@ class HTTP(unittest.TestCase):
         status, page = self.req('/api/chat/messages', {'ch': 'ch:general', 'before': None, 'limit': 50})
         self.assertEqual((status, [m['text'] for m in page['messages']]), (200, ['Καλησπέρα **όλοι**']))
         self.assertEqual(self.req('/api/chat/prefs', {'collapsed': ['cat:general']})[0], 200)
+        # D340: the threads of the course pages: a list of what has messages, strict like the state.
+        thread = 'exam:3008:2025:winter-degree'
+        self.assertEqual(self.req('/api/chat/threads', {}), (200, {'threads': []}))
+        self.assertEqual(self.req('/api/chat/op', {'kind': 'msg.post', 'body': {'ch': thread, 'text': 'Θέμα 1;', 'reply': None}})[0], 200)
+        status, listed = self.req('/api/chat/threads', {})
+        self.assertEqual((status, [(t['id'], t['course'], t['year'], t['period'], t['count'], t['unread']) for t in listed['threads']]),
+                         (200, [(thread, 'course:3008', 2025, 'winter-degree', 1, 0)]))
+        self.assertEqual(self.req('/api/chat/threads', {'x': 1})[0], 400)
+        self.assertEqual(self.req('/api/chat/op', {'kind': 'msg.post', 'body': {'ch': 'exam:3008:2025:Winter', 'text': 'x', 'reply': None}})[0], 400)
         # Strict requests.
         for path, body in [('/api/chat/state', {'x': 1}), ('/api/chat/op', {'kind': 'msg.post'}), ('/api/chat/op', {'kind': 'msg.post', 'body': {'ch': 'ch:general', 'text': '', 'reply': None}}),
                            ('/api/chat/messages', {'ch': 'ch:general', 'before': None, 'limit': 0}), ('/api/chat/messages', {'ch': 'ch:general', 'before': None, 'limit': 1.0}),

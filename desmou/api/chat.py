@@ -25,7 +25,7 @@ from desmou.community import chat as model
 from desmou.library import WorkspacePaths, connect, default_root, directory, new_file, transaction
 from desmou.portable import pairs, reject
 
-POSTS = ('/api/chat/state', '/api/chat/messages', '/api/chat/op', '/api/chat/prefs')
+POSTS = ('/api/chat/state', '/api/chat/messages', '/api/chat/op', '/api/chat/prefs', '/api/chat/threads')
 LIMIT = 32768
 COURSE = re.compile(r'ntua-ece:course:[0-9]{1,12}')
 SEMESTER = re.compile(r'sem:[0-9]{1,2}')
@@ -376,17 +376,28 @@ class ChatAPI:
         with self.lock:
             return self.chat().page(request['ch'], request['before'], request['limit'])
 
+    def threads(self):
+        """D340 (D6): the threads with live messages, for a course's page. Looking makes nothing: a copy
+        that never used the chat has no log and no pseudonym file, and gets none here."""
+        with self.lock:
+            if self._chat is None and not (self.db_path.exists() and self.prefs_path.exists()):
+                return {'threads': []}
+            chat, prefs = self.chat(), self.prefs()
+            return {'threads': chat.threads(chat.stats(prefs['author'], prefs['read']))}
+
     def state(self):
         with self.lock:
             chat, prefs = self.chat(), self.prefs()
             author = prefs['author']
             mine = chat.profiles.get(author)
             shown = self._profile(author)
+            stats = chat.stats(author, prefs['read'])
             return {'me': {'author': author, 'name': shown['name'], 'color': shown['color'], 'tag': model.default_profile(author)['tag'],
                            'logged': mine is not None, 'fingerprint': ' '.join(author[i:i + 4] for i in range(0, 16, 4))},
                     **chat.structure(author),
                     'owned': chat.owned(author),
-                    'stats': chat.stats(author, prefs['read']),
+                    'stats': stats,
+                    'threads': chat.threads(stats),  # D340: the exam sessions' threads with messages
                     'profiles': {a: {**p, 'tag': model.default_profile(a)['tag']} for a, p in chat.profiles.items()},
                     'prefs': {k: prefs[k] for k in PREF_KEYS},
                     'seq': chat.seq, 'events': chat.count, 'skipped': self.skipped,
@@ -426,6 +437,10 @@ def handle(handler, method):
             if data:
                 return handler.deny(400) or True
             result = s.chat.state()
+        elif path == '/api/chat/threads':
+            if data:
+                return handler.deny(400) or True
+            result = s.chat.threads()
         elif path == '/api/chat/messages':
             result = s.chat.messages(data)
         elif path == '/api/chat/op':

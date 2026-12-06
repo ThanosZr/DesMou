@@ -127,4 +127,43 @@ eq(run(`(() => { calls.length = 0; shellCardSpec('person', 'ab').links[0][1](); 
 eq(run(`shellCardSpec('person', 'me').line`), 'Ψευδώνυμο στο chat · #4821 · Εσύ', 'oneself');
 eq(run(`shellCardSpec('person', 'zz').links.length`), 0, 'nobody’s message here: no link');
 
+// D340 (D6): the thread of an exam session in the cards and in the chips of the grid. The chat's own helpers (web/chat.js) are the ones under test here.
+const chatSource = web('chat.js');
+vm.runInContext(chatSource.slice(chatSource.indexOf('const CHAT_THREAD='), chatSource.indexOf('function chatInitials')), context);
+vm.runInContext(chatSource.slice(chatSource.indexOf('function chatThreadsOf'), chatSource.indexOf('function chatThreadsOf') + chatSource.slice(chatSource.indexOf('function chatThreadsOf')).indexOf('\n')), context);
+run(`function chatOpenThread(c, y, p) { calls.push(['thread', c, y, p]); } function chatExcerpt(t, n) { return String(t).slice(0, n); }
+  data.courses.push({ id: 'ntua-ece:course:1', title: 'Ψηφιακή Επεξεργασία', map_row: 'Κ', semesters: [5] });
+  data.artifacts.push({ course_id: 'ntua-ece:course:1', year: 2025, period: 'feb', raw_period: 'Φεβρουάριος', path: 'n1/2025/feb/θέματα.pdf', blob: 'n1' });
+  chat.state.threads = [{ id: 'exam:1:2025:feb', course: 'course:1', year: 2025, period: 'feb', count: 3, last_seq: 9, last_at: Date.UTC(2026, 10, 28, 12), unread: 1 }];`);
+const thread = run(`shellCardSpec('exam', 'ntua-ece:course:1\\n2025\\nfeb')`);
+eq(labels(thread), ['📄 θέματα.pdf', '✍️ Νέα λύση εδώ', '💬 Νήμα · 3 μηνύματα', '📊 Στατιστικά'], 'an exam session with a thread: its link, with the count, before the statistics');
+eq(run(`(() => { calls.length = 0; shellCardSpec('exam', 'ntua-ece:course:1\\n2025\\nfeb').links[2][1](); return calls; })()`), [['thread', 'ntua-ece:course:1', '2025', 'feb']], 'it opens the thread of this exam session');
+eq(labels(run(`shellCardSpec('exam', 'ntua-ece:course:1\\n2024\\njun')`)).filter((l) => l.startsWith('💬')), ['💬 Ξεκίνα το νήμα'], 'a session whose thread has no message offers to start it');
+eq(labels(run(`shellCardSpec('exam', 'ntua-ece:course:1\\n?\\nfeb')`)).filter((l) => l.startsWith('💬')), [], 'a session of no year has no thread');
+eq(labels(run(`shellCardSpec('exam', 'c1\\n2025\\nfeb')`)).filter((l) => /Νήμα|νήμα/.test(l)), [], 'a course that is not a numbered course of the catalogue has none');
+const tcard = run(`shellCardSpec('thread', 'exam:1:2025:feb')`);
+eq([tcard.title, tcard.line, tcard.side, JSON.parse(JSON.stringify(tcard.facts)).slice(0, 2)], ['💬 Φεβρουάριος 2025', 'Ψηφιακή Επεξεργασία · Νήμα εξεταστικής', 'below', ['✉ μηνύματα: 3', '● μη αναγνωσμένα: 1']], 'the card of a thread: its session, its course, what is in it');
+ok(JSON.parse(JSON.stringify(tcard.facts))[2].startsWith('🕒 τελευταίο 28'), 'the day of its last message');
+eq(labels(tcard), ['💬 Άνοιγμα του νήματος', '📚 Το μάθημα'], 'it opens the thread and leads to the course');
+run(`chat.messages.set('exam:1:2025:feb', { loaded: true, more: false, items: [{ id: 'm9', author: 'ab', text: 'Θέμα 2 με μετασχηματισμό Laplace', deleted: false }] });`);
+eq(JSON.parse(JSON.stringify(run(`shellCardSpec('thread', 'exam:1:2025:feb')`).facts)).at(-1), '↪ Shannon: Θέμα 2 με μετασχηματισμό Laplace', 'a loaded thread shows its last message and who wrote it');
+eq(run(`shellCardSpec('channel', 'exam:1:2025:feb').title`), '💬 Φεβρουάριος 2025', 'a thread named as a channel is the card of the thread');
+eq(run(`shellCardSpec('thread', 'exam:1:2025:jun')`).facts[0], 'Δεν υπάρχουν μηνύματα ακόμα', 'a thread with no messages says so');
+for (const id of ['exam:9:2025:feb', 'nope', 'exam:1:25:feb']) eq(run(`shellCardSpec('thread', ${JSON.stringify(id)})`), null, 'no card for ' + id);
+// The solution card leads to the thread of its own exam session.
+context.docsList.documents.push({ id: 'd7', title: 'Λύση Ψηφιακής', course_id: 'ntua-ece:course:1', year: 2025, period: 'feb', format: 'markdown' });
+eq(labels(run(`shellCardSpec('solution', 'd7')`)).filter((l) => l.startsWith('💬')), ['💬 Νήμα · 3 μηνύματα'], 'a solution of an exam session leads to its thread');
+context.docsList.documents.pop();
+// The chips: «💬 Νήμα», with the count and a dot when something is unread; redrawn from the chat's list.
+run(`function fakeChip(ch) { const e = { dataset: { thread: ch }, isConnected: true, text: '', cls: {}, attrs: {}, classList: { toggle(k, v) { e.cls[k] = !!v; } }, setAttribute(k, v) { e.attrs[k] = v; } };
+  Object.defineProperty(e, 'textContent', { get() { return e.text; }, set(v) { e.text = v; } }); return e; }
+var chipA = fakeChip('exam:1:2025:feb'), chipB = fakeChip('exam:1:2024:jun'); shellThreadChips.add(chipA); shellThreadChips.add(chipB); shellThreadsDraw();`);
+eq(run('[chipA.text, chipA.cls, chipA.attrs["aria-label"], chipA.title]'), ['💬 Νήμα · 3 ●', { 'k-has': true, 'k-unread': true }, 'Νήμα αυτής της εξεταστικής: 3 μηνύματα, 1 αδιάβαστα', 'Νήμα αυτής της εξεταστικής: 3 μηνύματα, 1 αδιάβαστα'], 'a thread with messages and one unread');
+eq(run('[chipB.text, chipB.cls, chipB.attrs["aria-label"]]'), ['💬 Νήμα', { 'k-has': false, 'k-unread': false }, 'Ξεκίνα το νήμα αυτής της εξεταστικής'], 'a thread with none: the chip offers to start it');
+run('chat.state.threads = [{ id: "exam:1:2024:jun", course: "course:1", year: 2024, period: "jun", count: 1, unread: 0 }]; chipA.isConnected = false; shellThreadsDraw();');
+eq(run('[chipB.text, shellThreadChips.has(chipA), shellThreadChips.has(chipB)]'), ['💬 Νήμα · 1', false, true], 'drawn again from the new list; a chip that left the page is forgotten');
+run('lang = "en"');
+eq(run('(shellThreadsDraw(), [chipB.text, chipB.attrs["aria-label"]])'), ['💬 Thread · 1', 'Thread of this exam session: 1 messages, 0 unread'], 'in English too');
+run('lang = "el"');
+
 console.log(JSON.stringify({ shell_js: 'passed', checks }));

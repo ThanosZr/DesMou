@@ -21,6 +21,13 @@ Some things exist without any event ("genesis"): the general category with three
 (D185: a general chat) and one channel per course of the catalogue (``course:<code>``, D186:
 "να υπάρχουν"). The client names and describes them in the person's language.
 
+Threads (D340, D6): a thread per exam session of a course is a channel named by its anchor,
+``exam:<course number>:<year>:<period>`` (the period is the catalogue's slug, ``winter-degree``).
+Like a course channel it exists as soon as a message refers to it, belongs to nobody and is
+reached from the course's page, not from the sidebar. It adds no event kind and no field: a
+thread's message is a ``msg.post`` whose ``ch`` has this shape, so the relay carries it unchanged
+and a copy from before D6, which does not know the shape, drops it as an invalid event.
+
 Moderation (D211): a category or a channel belongs to the author of its create event (``by``);
 only that author renames, describes, moves or deletes it. Genesis and course channels belong to
 nobody, so nobody changes them. One author has at most ``channels_per_author`` live channels and
@@ -38,6 +45,8 @@ HEX64 = re.compile(r'[0-9a-f]{64}')
 SIG = re.compile(r'[0-9a-f]{128}')
 EVENT_ID = re.compile(r'[0-9a-f]{64}')
 COURSE_CHANNEL = re.compile(r'course:[0-9]{1,12}')
+APP_COURSE = re.compile(r'ntua-ece:course:([0-9]{1,12})')
+THREAD_CHANNEL = re.compile(r'exam:([0-9]{1,12}):([0-9]{4}):(?=[a-z-]{1,24}\Z)([a-z]+(?:-[a-z]+)*)')  # D340: <= 47 characters
 GENERAL = 'cat:general'
 GENESIS_CHANNELS = (('ch:general', 'general'), ('ch:questions', 'questions'), ('ch:offtopic', 'offtopic'))
 FIXED_CHANNELS = ('ch:general',)  # D185: there is always a general chat
@@ -106,8 +115,26 @@ def object_id(value):
     return type(value) is str and (EVENT_ID.fullmatch(value) is not None)
 
 
+def implicit_channel(value):
+    """Whether `value` names a channel that exists without a create event: a course's or a thread's."""
+    return type(value) is str and (COURSE_CHANNEL.fullmatch(value) is not None or THREAD_CHANNEL.fullmatch(value) is not None)
+
+
+def thread_channel(course, year, period):
+    """The channel id of the thread of an exam session (D340): `course` is the application's course id
+    (``ntua-ece:course:<n>``). None when the session has no thread: no year (or one that is not four
+    digits), no period (or one that is not a slug), a course that is not a number. The client's
+    ``chatThreadChannel`` (web/chat.js) answers the same on the same list (fixtures/thread_ids.json)."""
+    number = APP_COURSE.fullmatch(course) if type(course) is str else None
+    if number and type(year) in (int, str) and type(period) is str:
+        ch = 'exam:%s:%s:%s' % (number.group(1), year, period)
+        if THREAD_CHANNEL.fullmatch(ch):
+            return ch
+    return None
+
+
 def channel_id(value):
-    return type(value) is str and (object_id(value) or value in dict(GENESIS_CHANNELS) or COURSE_CHANNEL.fullmatch(value) is not None)
+    return type(value) is str and (object_id(value) or value in dict(GENESIS_CHANNELS) or implicit_channel(value))
 
 
 def category_id(value):
@@ -144,7 +171,7 @@ def validate_body(kind, body):
     if kind in ('channel.create', 'channel.move'):
         require(body['cat'] in (GENERAL,) or object_id(body['cat']))
     if kind in ('channel.rename', 'channel.move', 'channel.delete'):
-        require(not COURSE_CHANNEL.fullmatch(body['ch']), 'a course channel is named by the catalogue')
+        require(not implicit_channel(body['ch']), 'a course channel is named by the catalogue, a thread by its exam session')
 
 
 def canonical(event):
@@ -261,12 +288,18 @@ class Chat:
         return obj['by'] is None or obj['by'] not in self.hidden
 
     def _channel(self, ch, create_course=False):
-        """The live channel `ch`; a course channel exists as soon as something refers to it."""
+        """The live channel `ch`; a course channel or a thread (D340) exists as soon as something refers to it."""
         if ch in self.channels:
             c = self.channels[ch]
             return c if not c.get('deleted') else None
         if create_course and COURSE_CHANNEL.fullmatch(ch):
             c = {'id': ch, 'cat': None, 'name': None, 'key': None, 'topic': None, 'kind': 'course', 'by': None, 'at': 0}
+            self.channels[ch] = c
+            return c
+        thread = THREAD_CHANNEL.fullmatch(ch) if create_course else None
+        if thread:
+            c = {'id': ch, 'cat': None, 'name': None, 'key': None, 'topic': None, 'kind': 'thread', 'by': None, 'at': 0,
+                 'course': 'course:' + thread.group(1), 'year': int(thread.group(2)), 'period': thread.group(3)}
             self.channels[ch] = c
             return c
         return None
@@ -459,10 +492,18 @@ class Chat:
                            'unread': sum(1 for m in live if m['seq'] > seen and m['author'] != me)}
         return out
 
+    def threads(self, stats):
+        """The threads with live messages (D340), [{id, course, year, period, count, last_seq, last_at,
+        unread}] by course, year (newest first) and period: what a course's page, its cards and the
+        map of connections show. `stats` is `self.stats(me, read)` (the same counts, computed once)."""
+        out = [{'id': ch, 'course': c['course'], 'year': c['year'], 'period': c['period'], **stats[ch]}
+               for ch, c in self.channels.items() if c['kind'] == 'thread' and ch in stats]
+        return sorted(out, key=lambda t: (t['course'], -t['year'], t['period']))
+
     def page(self, ch, before=None, limit=50):
         """The live messages of `ch` (oldest first), at most `limit` before the message `before`."""
-        if self._visible(ch) is None and not (COURSE_CHANNEL.fullmatch(ch) and ch not in self.channels):
-            raise Inapplicable('no such channel')  # a course channel exists before its first message
+        if self._visible(ch) is None and not (implicit_channel(ch) and ch not in self.channels):
+            raise Inapplicable('no such channel')  # a course channel or a thread exists before its first message
         live = [m for m in self.messages.get(ch, []) if not m['deleted'] and m['author'] not in self.hidden]
         end = len(live)
         if before is not None:

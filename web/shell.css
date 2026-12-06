@@ -150,6 +150,10 @@ table.k-grid{border-collapse:separate;border-spacing:0;width:100%;font-size:.82r
 .k-cell{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .k-pdf{display:inline-flex;align-items:center;gap:5px;min-height:0;padding:2px 8px;border:0;border-radius:6px;background:var(--k-e0eefa);box-shadow:none;color:var(--k-1f75b0);font-weight:600;font-size:.78rem}
 .k-pdf:hover{background:var(--k-cfe3f5)}
+.k-thread{display:inline-flex;align-items:center;gap:5px;min-height:0;padding:2px 8px;border:1px dashed var(--k-9db8cc);border-radius:999px;background:transparent;box-shadow:none;color:var(--k-4c677c);font-weight:600;font-size:.76rem;white-space:nowrap}
+.k-thread:hover,.k-thread:focus-visible{background:var(--k-e0eefa);color:var(--k-1f75b0)}
+.k-thread.k-has{border-style:solid;border-color:var(--k-b3d6ee);background:var(--k-e0eefa);color:var(--k-1f75b0)}
+.k-thread.k-unread{border-color:var(--k-db2777);color:var(--k-9d174d)}
 .k-sol{display:inline-flex;align-items:center;gap:5px;min-height:0;font-size:.75rem;font-weight:650;border-radius:999px;padding:1px 9px;white-space:nowrap;box-shadow:none}
 .k-sol.k-own{border:1.5px dashed var(--k-d97706);color:var(--k-a85b05);background:transparent}
 .k-note{color:var(--k-6f889c);font-size:.78rem;margin-top:12px;max-width:80ch}

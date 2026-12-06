@@ -31,7 +31,7 @@ An event is canonical JSON `{"v":1,"kind","author","lamport","at","body"}` (sort
 | `channel.create` | `cat`, `name`, `topic` | a live category of the log (General or anybody's); fewer than 200 channels, and fewer than 10 live ones of this author (D211) |
 | `channel.rename` / `.move` / `.delete` | `ch` (+ `name` / `cat`, `before`) | a live channel **made by this author** (D211); never a genesis or course channel |
 | `channel.topic` | `ch`, `topic` | a live channel made by this author (D211); genesis and course channels keep DesMou's built-in descriptions |
-| `msg.post` | `ch`, `text` (≤ 4 000), `reply` | a live channel (a course channel exists before its first message); a reply to a message of the same channel |
+| `msg.post` | `ch`, `text` (≤ 4 000), `reply` | a live channel (a course channel or a thread exists before its first message); a reply to a message of the same channel |
 | `msg.edit` / `msg.delete` | `msg` (+ `text`) | the author's own live message |
 | `msg.react` | `msg`, `emoji` (8), `on` | a live message |
 | `profile.set` | `name` (≤ 32), `color` (10) | always |
@@ -48,6 +48,12 @@ An event is canonical JSON `{"v":1,"kind","author","lamport","at","body"}` (sort
 - **Limits per author.** At most 10 live channels and 3 live categories, under the totals of 200 and 50, counted in fold order (the same in every copy); a deletion frees a place. Many new keys can still fill the totals: the relay's and the LAN's rate limits bound that.
 - **Block** hides, on this computer only, the channels and categories a blocked pseudonym made (other people's channels inside such a category show at the end of General); their messages are not served and count no unread. The fold does not change.
 - **The relay** checks only signatures and shape; it stays as it is (no new kind, no deploy).
+
+## Threads (D340, D6)
+- **A thread is a channel named by its anchor:** `exam:<course number>:<year>:<period>` (`exam:3008:2025:winter-degree`; the period is the catalogue's slug, `[a-z]+(-[a-z]+)*`, at most 24 characters; at most 47 characters in all). It is made by its first `msg.post`, like a course channel, belongs to nobody (no `channel.*` event applies to it) and is not in the sidebar: it is reached from the course's page, its cards and the map of connections. Every copy computes the same id for the same exam session, so two people cannot make two threads of one session.
+- **No new kind and no new field.** A reply, an edit, a deletion and a reaction work as in any channel; a reply to a message of another thread or channel is Inapplicable. The state's `threads` lists the threads with live messages (`id`, `course`, `year`, `period`, `count`, `last_seq`, `last_at`, `unread`); `stats` and the read marks count them as any channel.
+- **Old copies.** A copy from before D6 does not know the shape: it drops a thread message as an invalid event (`model.parse` returns `None`), never stores or shows it, and every other event keeps working; the dropped id is listed again each round (at most 2 000 ids a round). The relay Worker checks a message's `ch` only as a string of 1–80 characters, so it carries a thread message as it is: no deploy.
+- **Not yet:** the thread of a solution waits for the solutions' shared identity (S5); the prefix `sol:` is reserved.
 
 ## Routes (desmou/api/chat.py)
 All `POST`, the session header and DesMou's exact Origin like every private route, strict JSON (no floats, no duplicate keys), exact fields, 32 KiB: `/api/chat/state {}`, `/api/chat/messages {ch, before, limit}`, `/api/chat/op {kind, body}` (returns the new state; 400 invalid, 409 inapplicable, 413 full), `/api/chat/prefs` (some of `follow`, `unfollow`, `read`, `collapsed`). The log is opened on the first chat request (nothing at startup); reads come from the fold in memory; each append is one SQLite transaction (insert, then apply; a failure re-folds from the disk).

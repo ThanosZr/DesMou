@@ -71,9 +71,14 @@ Object.assign(chatWords.el,{relayConnect:'🌐 Σύνδεση μέσω internet'
   relayAsk:'Τα υπογεγραμμένα μηνύματά σου στο chat και το ψευδώνυμό σου πηγαίνουν στο relay του DesMou στο internet ({host}), που τα κρατά για όλους όσοι συνδέονται, όπου κι αν βρίσκονται. Είναι δημόσιο chat: μπορούν να το διαβάσουν όλοι οι συνδεδεμένοι και ο διαχειριστής του relay, που βλέπει και τη διεύθυνσή σου. Τίποτε άλλο δικό σου δεν στέλνεται.',
   relaySent:'Στάλθηκαν: {n}',relayErr_busy:'Το relay είναι απασχολημένο ή έφτασε το ημερήσιο όριο· το DesMou ξαναδοκιμάζει μόνο του.',relayErr_offline:'Δεν υπάρχει σύνδεση με το relay τώρα· το DesMou ξαναδοκιμάζει μόνο του.',
   relayErr_refused:'Το relay αρνήθηκε την ανταλλαγή.',relayErr_protocol:'Το relay απάντησε κάτι απρόσμενο· δεν κρατήθηκε τίποτα.',relaySub:'Μέσω internet'});
+// D340 (D6): threads, one per exam session, opened from the course page beside it.
+Object.assign(chatWords.en,{threadTopic:'The thread of one exam session: its subjects, solutions and dates. It is not in the channel list; the course page, its cards and the map of connections lead here.',
+  welcomeThread:'This is the start of the thread of {n}. Say which subject you mean and what you tried.',toCourseChannel:'§ The course’s channel',toCoursePage:'↩ Back to the course page'});
+Object.assign(chatWords.el,{threadTopic:'Το νήμα μιας εξεταστικής: θέματα, λύσεις και ημερομηνίες. Δεν είναι στη λίστα καναλιών· εδώ οδηγούν η σελίδα του μαθήματος, οι κάρτες και ο χάρτης συνδέσεων.',
+  welcomeThread:'Αυτή είναι η αρχή του νήματος: {n}. Γράψε για ποιο θέμα μιλάς και τι δοκίμασες.',toCourseChannel:'§ Το κανάλι του μαθήματος',toCoursePage:'↩ Πίσω στη σελίδα του μαθήματος'});
 const cw=(k,vars)=>{let s=chatWords[typeof lang==='string'&&lang==='el'?'el':'en'][k];if(s===undefined)s=k;if(vars)for(const [a,b] of Object.entries(vars))s=s.split('{'+a+'}').join(String(b));return s;};
 const CHAT_GROUP_MS=7*60*1000; // consecutive messages of one author within 7 minutes form a group (as Discord)
-const chat={noKatex:false,state:null,current:null,messages:new Map(),drafts:new Map(),readAtOpen:new Map(),reply:null,edit:null,confirm:null,picker:null,menu:false,side:false,notice:'',loading:false,pending:null,failed:false};
+const chat={noKatex:false,state:null,current:null,messages:new Map(),drafts:new Map(),readAtOpen:new Map(),reply:null,edit:null,confirm:null,picker:null,menu:false,side:false,notice:'',loading:false,pending:null,failed:false,light:null,sig:'',lightAt:0};
 const chatPanels=new Set();
 
 // ---------------------------------------------------------------- pure helpers (tests/test_chat_js.js)
@@ -88,6 +93,16 @@ function chatSlug(text){
 }
 function chatCourseChannel(courseId){const m=/^ntua-ece:course:([0-9]{1,12})$/.exec(courseId||'');return m?'course:'+m[1]:null;}
 function chatCourseId(ch){const m=/^course:([0-9]{1,12})$/.exec(ch||'');return m?'ntua-ece:course:'+m[1]:null;}
+// D340 (D6): the thread of an exam session is the channel exam:<course number>:<year>:<period> (desmou/community/chat.py THREAD_CHANNEL;
+// the period is the catalogue's slug). It is made by its first message, is not in the channel list, and is reached from the course page,
+// a card or the map. `null` where the session has none: a course with no number, a year that is not four digits, a period that is not a slug.
+const CHAT_THREAD=/^exam:([0-9]{1,12}):([0-9]{4}):((?=[a-z-]{1,24}$)[a-z]+(?:-[a-z]+)*)$/;
+function chatThreadChannel(courseId,year,period){const m=/^ntua-ece:course:([0-9]{1,12})$/.exec(courseId||'');if(!m||typeof period!=='string')return null;const ch='exam:'+m[1]+':'+String(year??'')+':'+period;return CHAT_THREAD.test(ch)?ch:null;}
+function chatThreadParts(ch){const m=CHAT_THREAD.exec(typeof ch==='string'?ch:'');return m?{course:'ntua-ece:course:'+m[1],channel:'course:'+m[1],year:m[2],period:m[3]}:null;}
+// The threads that have messages: the chat's state once the chat is loaded, otherwise the light list a course page asked for.
+function chatThreadsList(){return chat.state?.threads||chat.light?.threads||[];}
+function chatThreadInfo(ch){return chatThreadsList().find(t=>t.id===ch)||null;}
+function chatThreadsOf(courseId){const m=/^ntua-ece:course:([0-9]{1,12})$/.exec(courseId||'');return m?chatThreadsList().filter(t=>t.course==='course:'+m[1]):[];}
 function chatInitials(name){const w=String(name||'?').trim().split(/\s+/).filter(Boolean);return ((w[0]?.[0]||'?')+(w.length>1?w[w.length-1][0]:'')).toUpperCase();}
 function chatDayKey(at){const d=new Date(at);return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate();}
 // The rows of a message list: day dividers, one "new" divider before the first unread message of
@@ -162,11 +177,14 @@ function chatCourseOf(ch){const id=chatCourseId(ch);return id?chatCourses().find
 function chatChannel(ch){
   if(!chat.state)return null;
   const c=chat.state.channels.find(x=>x.id===ch);if(c)return c;
+  const t=chatThreadParts(ch);
+  if(t){const owner=chatCourses().find(x=>x.id===t.course);return owner?{id:ch,cat:null,name:null,key:null,topic:null,kind:'thread',course:owner,year:t.year,period:t.period,courseChannel:t.channel}:null;}
   const course=chatCourseOf(ch);if(!course)return null;
   return {id:ch,cat:null,name:null,key:null,topic:(chat.state.courses||[]).find(x=>x.id===ch)?.topic??null,kind:'course',course};
 }
-function chatChannelName(c){if(!c)return '';if(c.name)return c.name;if(c.key)return cw('ch_'+c.key);const course=c.course||chatCourseOf(c.id);return course?chatSlug(course.title)||course.id:c.id;}
-function chatChannelTopic(c){if(!c)return '';if(c.topic)return c.topic;if(c.key)return cw('top_'+c.key);const course=c.course||chatCourseOf(c.id);return course?cw('top_course',{n:course.title}):'';}
+function chatThreadLabel(c){return typeof shellExamLabel==='function'?shellExamLabel(c.course.id,c.year,c.period):[c.period,c.year].join(' ');}
+function chatChannelName(c){if(!c)return '';if(c.kind==='thread')return (chatSlug(c.course.title)||c.course.id)+' · '+chatThreadLabel(c);if(c.name)return c.name;if(c.key)return cw('ch_'+c.key);const course=c.course||chatCourseOf(c.id);return course?chatSlug(course.title)||course.id:c.id;}
+function chatChannelTopic(c){if(!c)return '';if(c.kind==='thread')return cw('threadTopic');if(c.topic)return c.topic;if(c.key)return cw('top_'+c.key);const course=c.course||chatCourseOf(c.id);return course?cw('top_course',{n:course.title}):'';}
 function chatCategoryName(c){if(c.name)return c.name;if(c.kind==='semester')return c.sem?cw('semester',{n:c.sem}):cw('otherCourses');return c.key?cw('cat_'+c.key):'';}
 function chatProfile(author){
   const s=chat.state;if(!s)return {name:'?',color:'#2888c7',tag:''};
@@ -212,7 +230,12 @@ async function chatMarkRead(){
   const last=s.stats[ch]?.last_seq||0;if((s.prefs.read[ch]||0)>=last)return;
   const read={...s.prefs.read,[ch]:last};
   const keys=Object.keys(read);if(keys.length>1900)for(const k of keys.slice(0,keys.length-1900))delete read[k];
-  if(await chatPrefs({read}))chatDrawAll();
+  if(await chatPrefs({read})){
+    // Read up to its last message: nothing is unread there now, without waiting for the next poll (the sidebar's badge, a thread's chip).
+    const n=chat.state;
+    if(n){const st=n.stats[ch];if(st&&st.last_seq<=last)st.unread=0;const t=(n.threads||[]).find(x=>x.id===ch);if(t&&t.last_seq<=last)t.unread=0;}
+    chatDrawAll();
+  }
 }
 async function chatSelect(ch){
   if(!chatChannel(ch))return;
@@ -271,7 +294,7 @@ function chatPanel(panel,t){
   chatBuild(panel);
   if(!chat.state&&!chat.loading)chatLoad();else chatDraw(panel,true);
 }
-function chatDrawAll(scrollEnd=false){for(const p of [...chatPanels]){if(!p.isConnected&&!dockMounts.has(p.dataset.panelView)){chatPanels.delete(p);continue;}chatDraw(p,scrollEnd);}}
+function chatDrawAll(scrollEnd=false){for(const p of [...chatPanels]){if(!p.isConnected&&!dockMounts.has(p.dataset.panelView)){chatPanels.delete(p);continue;}chatDraw(p,scrollEnd);}chatThreadsChanged();}
 function chatRefocus(selector){requestAnimationFrame(()=>{for(const p of chatPanels){const e=p.querySelector(selector);if(e){e.focus();return;}}});}
 function chatFocusComposer(){requestAnimationFrame(()=>{for(const p of chatPanels){const e=p.querySelector('.chat-input');if(e&&p.isConnected){e.focus();return;}}});}
 function chatBuild(panel){
@@ -359,7 +382,7 @@ function chatCategory(cat,isCollapsed){
   }
   box.append(head);
   const items=chatEl('div','chat-cat-items');
-  const cur=chat.current;
+  const cur=chatShownRow();
   for(const c of cat.channels){
     const shown=!isCollapsed||c.id===cur||(chat.state.stats[c.id]?.unread||0)>0;
     if(shown)items.append(chatChannelRow(c,cat));
@@ -367,11 +390,13 @@ function chatCategory(cat,isCollapsed){
   box.append(items);
   return box;
 }
+// The row of the sidebar that shows where the person is: a thread (not in the list) shows its course's channel.
+function chatShownRow(){const t=chatThreadParts(chat.current);return t?t.channel:chat.current;}
 function chatChannelRow(c,cat){
   const row=chatEl('div','chat-ch-row');row.dataset.ch=c.id;
   const st=chat.state.stats[c.id],unread=st?.unread||0;
   const b=chatBtn('chat-ch'+(unread?' unread':''),'',null,()=>chatSelect(c.id));b.dataset.focus='ch-'+c.id;b.dataset.card='channel';b.dataset.cardId=c.id; // D5
-  if(c.id===chat.current)b.setAttribute('aria-current','page');
+  if(c.id===chat.current)b.setAttribute('aria-current','page');else if(c.id===chatShownRow())b.setAttribute('aria-current','true');
   b.append(chatEl('span','chat-hash',c.kind==='course'?'§':'#'),chatEl('span','chat-ch-name',chatChannelName(c)));
   if(unread){const badge=chatEl('span','chat-badge',unread>99?'99+':String(unread));b.append(badge);}
   const mine=c.kind==='text'&&chatMine(c);
@@ -431,12 +456,17 @@ async function chatToggleCategory(cat){
 function chatDrawHead(v){
   const c=chatChannel(chat.current);
   const menu=chatBtn('chat-icon-btn visible chat-side-toggle','☰',cw('toggleSide'),()=>{chat.side=!chat.side;chatDrawAll();});menu.dataset.focus='side-toggle';
-  const h=chatEl('h2','chat-title');h.append(chatEl('span','chat-hash big',c?.kind==='course'?'§':'#'),chatEl('span','chat-title-name',chatChannelName(c)));
+  const h=chatEl('h2','chat-title');h.append(chatEl('span','chat-hash big',c?.kind==='course'?'§':c?.kind==='thread'?'💬':'#'),chatEl('span','chat-title-name',chatChannelName(c)));
   let topic;
   if(c?.kind==='text'&&chatMine(c)){topic=chatBtn('chat-topic',chatChannelTopic(c),cw('channelSettings'),()=>chatChannelDialog(c,c.cat));topic.dataset.focus='topic';}
   else{topic=chatEl('p','chat-topic static',chatChannelTopic(c));if(c?.by)topic.title=cw('madeBy',{n:chatProfile(c.by).name});}
   const parts=[menu,h,topic];
   if(c?.kind==='course'&&c.course){const open=chatBtn('chat-head-action',cw('openCourse'),null,()=>workspaceOpen('course',c.course.id));open.dataset.focus='open-course';parts.push(open);}
+  if(c?.kind==='thread'){
+    const back=chatBtn('chat-head-action',cw('toCoursePage'),null,()=>chatThreadBack(c));back.dataset.focus='thread-back';back.dataset.chatThreadBack='1';
+    const chan=chatBtn('chat-head-action',cw('toCourseChannel'),null,()=>chatSelect(c.courseChannel));chan.dataset.focus='thread-channel';
+    parts.push(back,chan);
+  }
   const t=chat.state?.transport,on=!!t?.on;
   const net=chatBtn('chat-head-action lan'+(on?' on':''),on?cw('lanOn',{n:t.peers}):cw('lanConnect'),cw('lanTitle'),chatLanDialog);net.dataset.focus='head-lan';net.dataset.chatLan=on?'on':'off';parts.push(net);
   const r=chat.state?.relay;
@@ -465,9 +495,9 @@ function chatDrawLog(v,scrollEnd){
   const parts=[];
   if(entry?.more){const older=chatBtn('chat-older',cw('older'),null,async()=>{const h=log.scrollHeight;try{await chatLoadMessages(chat.current,true);}catch{}chatDrawAll();log.scrollTop=log.scrollHeight-h;});older.dataset.focus='older';parts.push(older);}
   else if(c){
-    const w=chatEl('div','chat-welcome');const icon=chatEl('div','chat-welcome-icon',c.kind==='course'?'§':'#');
+    const w=chatEl('div','chat-welcome');const icon=chatEl('div','chat-welcome-icon',c.kind==='course'?'§':c.kind==='thread'?'💬':'#');
     const name=chatChannelName(c);
-    w.append(icon,chatEl('h3','',cw('welcome',{n:name})),chatEl('p','',c.kind==='course'&&c.course?cw('welcomeCourse',{n:c.course.title}):cw('welcomeText',{n:name})+' '+chatChannelTopic(c)));
+    w.append(icon,chatEl('h3','',cw('welcome',{n:name})),chatEl('p','',c.kind==='thread'?cw('welcomeThread',{n:c.course.title+' · '+chatThreadLabel(c)}):c.kind==='course'&&c.course?cw('welcomeCourse',{n:c.course.title}):cw('welcomeText',{n:name})+' '+chatChannelTopic(c)));
     parts.push(w);
   }
   if(entry){
@@ -783,6 +813,42 @@ async function chatPoll(){
     else if(net)chatDrawAll();  // nothing new: no redraw under the person's typing
     chatPollSchedule();
   }catch{}
+}
+// D340: a course page asks for the threads without opening the chat; nothing is made by looking (desmou/api/chat.py `threads`).
+async function chatThreadsLoad(force=false){
+  if(chat.state||(!force&&Date.now()-chat.lightAt<5000))return;
+  chat.lightAt=Date.now();
+  try{chat.light=await api('/api/chat/threads',{});}catch{return;}
+  chatThreadsChanged();
+}
+// What shows the threads (the grid's chips, the cards, the map) is drawn again only when a thread's count or unread count changed.
+function chatThreadsChanged(){
+  const sig=JSON.stringify(chatThreadsList().map(t=>[t.id,t.count,t.unread]));
+  if(sig===chat.sig)return;
+  chat.sig=sig;
+  if(typeof shellThreadsDraw==='function')shellThreadsDraw();
+  if(typeof connDrawAll==='function')connDrawAll();
+}
+// From a course page, a card or the map: the thread of an exam session in the chat, in the area beside the course's page (the page does not
+// move); the course is followed from then on, as when its channel is opened.
+async function chatOpenThread(courseId,year,period){
+  const ch=chatThreadChannel(courseId,year,period);if(!ch)return false;
+  const inChild=typeof childNonce!=='undefined'&&!!childNonce;
+  const page=!inChild&&typeof dockTabs==='function'?dockTabs().find(t=>t.kind==='course'&&t.course===courseId&&t.visible!==false&&!t.detached):null;
+  const area=page?dockGroupOf(page.id)?.id:null;
+  if(typeof workspaceOpen==='function')workspaceOpen('chat');
+  if(area==='left'||area==='right'){const tab=dockTabs().find(t=>t.kind==='chat'&&t.visible!==false);if(tab&&dockGroupOf(tab.id)?.id===area)dockMove(tab.id,area==='left'?'right':'left');}
+  if(!chat.state)await chatLoad();
+  if(!chat.state)return false;
+  if(!chatFollowed().has(courseId)){const p=chat.state.prefs;await chatPrefs({follow:[...new Set([...p.follow,courseId])],unfollow:p.unfollow.filter(c=>c!==courseId)});}
+  await chatSelect(ch);
+  return chat.current===ch;
+}
+// The thread's «back»: the course page at its exams, with the focus on the thread's chip (the cell the person came from).
+function chatThreadBack(c){
+  if(typeof shellOpenCourse==='function')shellOpenCourse(c.course.id,'exams');else workspaceOpen('course',c.course.id);
+  let tries=20;const find=()=>{const e=[...document.querySelectorAll('[data-thread]')].find(x=>x.dataset.thread===c.id&&x.isConnected);if(e)e.focus();else if(--tries>0)requestAnimationFrame(find);};
+  requestAnimationFrame(find);
 }
 // The course page's button (app.js coursePanel): the course's channel, followed from then on.
 function chatCourseButton(c){const b=button(lang==='el'?'Chat μαθήματος':'Course chat',()=>chatOpen(c.id));b.className='course-chat';return b;}

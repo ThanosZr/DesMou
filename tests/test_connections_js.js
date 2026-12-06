@@ -16,7 +16,7 @@ const w = JSON.parse(JSON.stringify(run('connWords')));
 eq(Object.keys(w.en).sort(), Object.keys(w.el).sort(), 'the same words in both languages');
 for (const lang of ['en', 'el']) for (const [k, v] of Object.entries(w[lang])) ok(typeof v === 'string' && v.trim(), `${lang}.${k}`);
 eq(run("connw('count', { n: 7 })"), '7 κόμβοι', 'a word with a number');
-for (const kind of ['root', 'course', 'session', 'paper', 'solution', 'note', 'channel', 'forum', 'stats']) ok(run(`CONN_ICON['${kind}']`) && w.en[kind] && w.el[kind], 'an icon and words for ' + kind);
+for (const kind of ['root', 'course', 'session', 'paper', 'solution', 'note', 'channel', 'thread', 'forum', 'stats']) ok(run(`CONN_ICON['${kind}']`) && w.en[kind] && w.el[kind], 'an icon and words for ' + kind);
 
 // The catalogue: a course with a channel and papers over three sessions (one of them of no year), a course the catalogue has not resolved.
 context.data = {
@@ -41,6 +41,9 @@ context.docsList = { documents: [
 context.chatCourseChannel = (id) => { const m = /^ntua-ece:course:([0-9]+)$/.exec(id || ''); return m ? 'course:' + m[1] : null; };
 context.shellDocExam = (d) => (d?.year !== '' && d?.year != null && d.period ? [String(d.year), d.period] : null);
 context.shellSlug = (s) => String(s).toLowerCase().replace(/\s+/g, '-');
+context.threadRows = []; // D340: the chat's threads with messages; none until the thread section below
+context.chatThreadsOf = (cid) => { const m = /^ntua-ece:course:([0-9]+)$/.exec(cid || ''); return m ? context.threadRows.filter((t) => t.course === 'course:' + m[1]) : []; };
+context.chatThreadChannel = (cid, year, period) => { const m = /^ntua-ece:course:([0-9]{1,12})$/.exec(cid || ''); const ch = m ? 'exam:' + m[1] + ':' + String(year ?? '') + ':' + period : ''; return /^exam:[0-9]{1,12}:[0-9]{4}:[a-z-]{1,24}$/.test(ch) ? ch : null; };
 run('var ix = connIndex(connSource());');
 
 // Sessions: newest year first, a session of no year last, the periods in order; the papers once, the person's solutions in their session.
@@ -67,6 +70,28 @@ eq(run("connKids(ix, { id: 'p:x', kind: 'paper' })"), [], 'a paper has no branch
 eq(run("connKids(ix, connRoot(ix, 'all')).map((n) => n.label)"), ['Άγνωστο μάθημα', 'Αναλογικά Κυκλώματα', 'Σήματα και Συστήματα'], 'the whole catalogue: the courses by name');
 eq(run("[connRoot(ix, 'ntua-ece:course:1').id, connRoot(ix, 'nope').id, connRoot(ix, 'all').id]"), ['c:ntua-ece:course:1', 'root', 'root'], 'the scope of the map');
 
+// D340 (D6): a thread is a node under its exam session, first among its branches; a session that only has a thread is a session too.
+context.threadRows = [
+  { id: 'exam:1:2025:feb', course: 'course:1', year: 2025, period: 'feb', count: 3, last_seq: 9, last_at: 1, unread: 1 },
+  { id: 'exam:1:2020:feb', course: 'course:1', year: 2020, period: 'feb', count: 1, last_seq: 4, last_at: 1, unread: 0 },
+  { id: 'exam:2:2025:feb', course: 'course:2', year: 2025, period: 'feb', count: 2, last_seq: 5, last_at: 1, unread: 0 },
+];
+run('var tix = connIndex(connSource());');
+eq(run("connSessions(tix, 'ntua-ece:course:1').map((s) => [s.year, s.period, s.papers.length, s.mine.length, s.thread ? s.thread.count : 0])"),
+  [['2025', 'feb', 3, 1, 3], ['2025', 'jun', 0, 0, 0], ['2024', 'jun', 1, 1, 0], ['2020', 'feb', 0, 0, 1], ['?', 'sep', 1, 0, 0]], 'a session with only a thread is in the list, in its year');
+eq(run("connSessions(tix, 'ntua-ece:course:2').map((s) => [s.year, s.period, s.thread.count])"), [['2025', 'feb', 2]], 'a course with nothing else but a thread has its session');
+const tkids = (id, ref) => run(`connKids(tix, ${JSON.stringify({ id, kind: 'session', ref })}).map((n) => [n.id, n.kind, n.label, n.sub, n.card, n.ref])`);
+const tfeb = tkids('s:ntua-ece:course:1\n2025\nfeb', { cid: 'ntua-ece:course:1', year: '2025', period: 'feb' });
+eq(tfeb.map((k) => k[1]), ['thread', 'paper', 'paper', 'solution'], 'the thread is the first branch of its session');
+eq(tfeb[0], ['t:exam:1:2025:feb', 'thread', 'Νήμα', '3 μηνύματα ●', ['thread', 'exam:1:2025:feb'], { cid: 'ntua-ece:course:1', year: '2025', period: 'feb' }], 'a thread: a card of D5 of its own kind, the unread dot');
+eq(tkids('s:ntua-ece:course:1\n2020\nfeb', { cid: 'ntua-ece:course:1', year: '2020', period: 'feb' }).map((k) => [k[1], k[3]]), [['thread', '1 μηνύματα']], 'a session of only a thread has that one branch');
+const tsession = run("(() => { const s = connSessions(tix, 'ntua-ece:course:1'); return [connSessionNode(tix, 'ntua-ece:course:1', s[0]), connSessionNode(tix, 'ntua-ece:course:1', s[1]), connSessionNode(tix, 'ntua-ece:course:1', s[3])].map((n) => [n.hasKids, n.sub]); })()");
+eq(tsession, [[true, '3 αρχεία · 1 δικά σου · 💬 3'], [false, '0 αρχεία'], [true, '0 αρχεία · 💬 1']], 'the count of a thread is in its session\'s line');
+eq(run("(() => { const g = connSource(); return [typeof g.threads, g.threadChannel('ntua-ece:course:1', 2025, 'feb'), g.threadChannel('ntua-ece:course:1', '?', 'feb'), g.threadChannel('unresolved:x', 2025, 'feb')]; })()"),
+  ['function', 'exam:1:2025:feb', null, null], 'the source asks the chat for the thread ids; a session with no year has none');
+context.threadRows = [];
+eq(run("(() => { const x = connIndex(connSource()); return connSessions(x, 'ntua-ece:course:1').length; })()"), 4, 'no threads: the sessions are the ones of before');
+
 // The layout: parents in the middle of their children, a leaf a row, a closed branch a leaf.
 run("var all = new Set(['root']), L = connLayout(ix, connRoot(ix, 'all'), all);");
 eq(run('[L.order.length, L.leaves, L.depth, L.order.map((r) => r.y)]'), [4, 3, 1, [1, 0, 1, 2]], 'a closed catalogue: the courses in a column, the root at their middle');
@@ -85,7 +110,7 @@ eq(run('connWindow(L1, 0, 100000).rows.length'), 12, 'a window of the whole page
 eq(run('connWindow(L1, 100000, 100).rows.length + connWindow(L1, 100000, 100).links.length'), 0, 'a window beyond the map holds nothing');
 eq(run('connLink(L1, 1).startsWith("M")'), true, 'a link is one curve');
 // A catalogue of thousands of rows: a window is a few dozen of them, wherever it is.
-run(`var big = { courses: [], artifacts: [], exams: [], folders: [], docs: [], channel: () => null, docSession: () => null, slug: (s) => s };
+run(`var big = { courses: [], artifacts: [], exams: [], folders: [], docs: [], channel: () => null, threads: () => [], threadChannel: () => null, docSession: () => null, slug: (s) => s };
 for (let c = 0; c < 200; c++) { big.courses.push({ id: 'c' + c, title: 'Μάθημα ' + c }); for (let y = 2010; y < 2022; y++) for (const p of ['feb', 'jun', 'sep']) for (let f = 0; f < 3; f++) big.artifacts.push({ course_id: 'c' + c, year: y, period: p, path: 'c' + c + '/' + y + '/' + p + '/' + f + '.pdf', blob: 'b' }); }
 var bix = connIndex(big), every = new Set(['root']), stack = [connRoot(bix, 'all')];
 while (stack.length) { const n = stack.pop(); if (!n.hasKids) continue; every.add(n.id); stack.push(...connKids(bix, n)); }

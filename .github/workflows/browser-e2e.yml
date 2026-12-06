@@ -82,6 +82,8 @@ jobs:
         run: python -m tools.chat_lan_e2e
       - name: Chat through the internet relay (D204, D205), the Worker code in Node on 127.0.0.1
         run: python -m tools.chat_relay_e2e
+      - name: Threads of exam sessions (D340, D6), chip, card, map node, two copies through the unchanged Worker, 127.0.0.1
+        run: python -m tools.thread_e2e
       - name: Tab strip at the top with tab groups (D188, D191), offline
         run: python -m tools.strip_e2e
       - name: Grouping by course, font and left menu order (USER D249/D250; offline, headless)

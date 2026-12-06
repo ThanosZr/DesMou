@@ -24,6 +24,7 @@
 .conn-solution{--conn:var(--k-c026d3)}
 .conn-note{--conn:var(--k-b45309)}
 .conn-channel{--conn:var(--k-5865f2)}
+.conn-thread{--conn:var(--k-db2777)}
 .conn-forum{--conn:var(--k-15803d)}
 .conn-stats{--conn:var(--k-b91c1c)}
 @media (prefers-reduced-motion:no-preference){.conn-edges path{transition:d .12s}}

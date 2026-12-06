@@ -35,6 +35,9 @@ const shellWords = {
     cardHintAny: '→ or a click: what this connects to. Esc closes.', cardDate: '📅 {d}', cardNewHere: '✍️ New solution here', cardOwnDoc: 'Yours · on this computer',
     cardOpenEditor: '✎ Open in the editor', cardCourse: '📚 The course', cardUnread: '● unread: {n}', cardMsgs: '✉ messages loaded: {n}', cardOpenChannel: '💬 Open the channel',
     cardPerson: 'Pseudonym in the chat', cardYou: 'You', cardLatest: '↪ Latest message here', cardCourseChannel: 'The course’s channel', cardUnknownYear: 'year unknown',
+    threadWord: 'Thread', threadAria: 'Thread of this exam session: {n} messages, {u} unread', threadAriaNone: 'Start the thread of this exam session',
+    cardThread: '💬 Thread · {n} messages', cardThreadStart: '💬 Start the thread', cardOpenThread: '💬 Open the thread', cardThreadOf: 'Thread of an exam session',
+    cardThreadNone: 'No messages yet', cardThreadMsgs: '✉ messages: {n}', cardThreadLast: '🕒 last {d}', cardThreadBy: '↪ {w}: {t}',
   },
   el: {
     findCourse: 'Βρες μάθημα', moreFilters: '⋯ Φίλτρα', moreFiltersTitle: 'Έτος, τύπος, εξάμηνο και γραμμή',
@@ -64,6 +67,9 @@ const shellWords = {
     cardHintAny: '→ ή ένα κλικ: με τι συνδέεται. Esc για κλείσιμο.', cardDate: '📅 {d}', cardNewHere: '✍️ Νέα λύση εδώ', cardOwnDoc: 'Δικό σου · σε αυτόν τον υπολογιστή',
     cardOpenEditor: '✎ Άνοιγμα στον editor', cardCourse: '📚 Το μάθημα', cardUnread: '● μη αναγνωσμένα: {n}', cardMsgs: '✉ φορτωμένα μηνύματα: {n}', cardOpenChannel: '💬 Άνοιγμα του καναλιού',
     cardPerson: 'Ψευδώνυμο στο chat', cardYou: 'Εσύ', cardLatest: '↪ Τελευταίο μήνυμα εδώ', cardCourseChannel: 'Το κανάλι του μαθήματος', cardUnknownYear: 'άγνωστο έτος',
+    threadWord: 'Νήμα', threadAria: 'Νήμα αυτής της εξεταστικής: {n} μηνύματα, {u} αδιάβαστα', threadAriaNone: 'Ξεκίνα το νήμα αυτής της εξεταστικής',
+    cardThread: '💬 Νήμα · {n} μηνύματα', cardThreadStart: '💬 Ξεκίνα το νήμα', cardOpenThread: '💬 Άνοιγμα του νήματος', cardThreadOf: 'Νήμα εξεταστικής',
+    cardThreadNone: 'Δεν υπάρχουν μηνύματα ακόμα', cardThreadMsgs: '✉ μηνύματα: {n}', cardThreadLast: '🕒 τελευταίο {d}', cardThreadBy: '↪ {w}: {t}',
   },
 };
 const shw = (k, vars) => {
@@ -542,7 +548,45 @@ function shellTabDraw(body, key, c, t) {
   }
 }
 // The grid of exam sessions: rows by year, columns by period; papers and the person's own solutions in each cell.
+// D340 (D6): a cell of the grid carries the chip of its session's thread: «💬 Thread · n» (a dot when something is unread). The chip
+// shows in a cell that has papers or a solution, and in any cell whose thread has messages; chips are redrawn when the chat's list changes.
+const shellThreadChips = new Set(), shellThreadSlots = new Set();
+function shellThreadFill(b, info) {
+  b.textContent = '💬 ' + shw('threadWord') + (info?.count ? ' · ' + info.count : '') + (info?.unread ? ' ●' : '');
+  b.classList.toggle('k-has', !!info?.count);
+  b.classList.toggle('k-unread', !!info?.unread);
+  const label = info?.count ? shw('threadAria', { n: info.count, u: info.unread || 0 }) : shw('threadAriaNone');
+  b.setAttribute('aria-label', label);
+  b.title = label;
+}
+function shellThreadChip(c, y, p, ch) {
+  const b = button('', () => chatOpenThread(c.id, y, p));
+  b.className = 'k-thread';
+  b.dataset.thread = ch;
+  b.dataset.card = 'thread'; b.dataset.cardId = ch; // D5
+  shellThreadFill(b, chatThreadInfo(ch));
+  shellThreadChips.add(b);
+  return b;
+}
+function shellThreadsDraw() {
+  for (const b of [...shellThreadChips]) {
+    if (!b.isConnected) { shellThreadChips.delete(b); continue; }
+    shellThreadFill(b, chatThreadInfo(b.dataset.thread));
+  }
+  for (const slot of [...shellThreadSlots]) { // an empty cell whose thread got its first message
+    if (!slot.td.isConnected) { shellThreadSlots.delete(slot); continue; }
+    if (!chatThreadInfo(slot.ch)?.count || !slot.td.classList.contains('k-none')) continue;
+    const cell = node('div');
+    cell.className = 'k-cell';
+    cell.dataset.card = 'exam'; cell.dataset.cardId = [slot.c.id, slot.y, slot.p].join('\n');
+    cell.append(shellThreadChip(slot.c, slot.y, slot.p, slot.ch));
+    slot.td.className = '';
+    slot.td.replaceChildren(cell);
+    shellThreadSlots.delete(slot);
+  }
+}
 function shellGrid(body, c, exams, folders, artifacts) {
+  if (typeof chatThreadsLoad === 'function') chatThreadsLoad(); // D340: the threads' counts, without opening the chat
   const rows = [...exams, ...folders, ...artifacts];
   const years = [...new Set(rows.map((r) => String(r.year ?? '?')))].sort().reverse();
   const periods = [...new Set(rows.map((r) => r.period).filter(Boolean))].sort();
@@ -583,7 +627,9 @@ function shellGrid(body, c, exams, folders, artifacts) {
         s.dataset.card = 'solution'; s.dataset.cardId = d.id; // D5
         cell.append(s);
       }
-      if (!cell.children.length) { td.className = 'k-none'; td.textContent = '—'; } else { cell.dataset.card = 'exam'; cell.dataset.cardId = [c.id, y, p].join('\n'); td.append(cell); } // D5
+      const ch = typeof chatThreadChannel === 'function' ? chatThreadChannel(c.id, y, p) : null; // D340: no thread for a session with no year
+      if (ch && (cell.children.length || chatThreadInfo(ch)?.count)) cell.append(shellThreadChip(c, y, p, ch));
+      if (!cell.children.length) { td.className = 'k-none'; td.textContent = '—'; if (ch) shellThreadSlots.add({ td, c, y, p, ch }); } else { cell.dataset.card = 'exam'; cell.dataset.cardId = [c.id, y, p].join('\n'); td.append(cell); } // D5
       if (!childNonce) orgDropTarget(td, c.id, y === '?' ? null : +y, p);
       tr_.append(td);
     }
@@ -850,6 +896,13 @@ const shellCourseOf = (id) => (data?.courses || []).find((x) => x.id === id) || 
 const shellDocsOf = (cid) => (typeof docsList === 'object' && docsList?.documents || []).filter((d) => d.course_id === cid);
 // The link to a course's channel of the chat, only where it has one (a course the catalogue has not resolved has none: a link to nothing is not shown).
 const shellChatLink = (c) => (typeof chatCourseChannel === 'function' && chatCourseChannel(c?.id) ? [['💬 #' + shellSlug(c.title), () => chatOpen(c.id)]] : []);
+// D340 (D6): the link to the thread of an exam session (none where the session has none: no year, no period, a course with no number).
+const shellThreadLink = (cid, year, period) => {
+  const ch = typeof chatThreadChannel === 'function' ? chatThreadChannel(cid, year, period) : null;
+  if (!ch) return [];
+  const n = (typeof chatThreadInfo === 'function' && chatThreadInfo(ch)?.count) || 0;
+  return [[n ? shw('cardThread', { n }) : shw('cardThreadStart'), () => chatOpenThread(cid, year, period)]];
+};
 // A document's exam session: its year and period, as the cells of the grid and the exam cards name them (null when it has none).
 const shellDocExam = (d) => (d?.year !== '' && d?.year != null && d.period ? [String(d.year), d.period] : null);
 const shellDocIn = (d, year, period) => { const e = shellDocExam(d); return !!e && e[0] === year && e[1] === period; };
@@ -877,7 +930,7 @@ function shellCardSpec(kind, id) {
     const papers = (data?.artifacts || []).filter(same), mine = shellDocsOf(cid).filter((d) => shellDocIn(d, year, period)), date = (data?.exams || []).find((e) => same(e) && e.date);
     const title = shellExamLabel(cid, year, period), links = papers.slice(0, 2).map(shellPaperOpener);
     if (connected && !childNonce) links.push([shw('cardNewHere'), () => docsCreate('markdown', 'solution', { title: '', course: cid, exam: `${year}\n${period}`, problem: '' })]);
-    links.push(...shellChatLink(c), ['📊 ' + shw('tabStats'), () => shellOpenCourse(cid, 'stats')]);
+    links.push(...shellThreadLink(cid, year, period), ...shellChatLink(c), ['📊 ' + shw('tabStats'), () => shellOpenCourse(cid, 'stats')]);
     return { label: shw('cardLabel', { t: title }), title, line: c.title, side: 'below',
       facts: [shw('cardPapers', { n: papers.length }), shw('cardDocs', { n: mine.length }), ...(date ? [shw('cardDate', { d: [date.date, date.time].filter(Boolean).join(' ') })] : [])], links };
   }
@@ -889,11 +942,23 @@ function shellCardSpec(kind, id) {
     const format = typeof dsw === 'function' ? dsw('f_' + d.format) : d.format;
     const links = [[shw('cardOpenEditor'), () => docsOpenEditor(d.id)]];
     if (papers.length) links.push(shellPaperOpener(papers[0]));
-    if (c) links.push([shw('cardCourse'), () => shellOpenCourse(c.id, 'exams')], ...shellChatLink(c));
+    if (c) links.push([shw('cardCourse'), () => shellOpenCourse(c.id, 'exams')], ...(period ? shellThreadLink(c.id, year, period) : []), ...shellChatLink(c));
     return { label: shw('cardLabel', { t: d.title }), title: d.title, line: [c?.title, c && period ? shellExamLabel(c.id, year, period) : ''].filter(Boolean).join(' · '), side: 'below',
       facts: [shw('cardOwnDoc'), ...(format ? [format] : [])], links };
   }
+  if (kind === 'thread') {
+    const t = typeof chatThreadParts === 'function' ? chatThreadParts(id) : null, c = t && shellCourseOf(t.course);
+    if (!c) return null;
+    const info = chatThreadInfo(id), title = shellExamLabel(c.id, t.year, t.period), items = (chat.messages?.get(id)?.items || []).filter((m) => !m.deleted), last = items.at(-1);
+    const facts = [info?.count ? shw('cardThreadMsgs', { n: info.count }) : shw('cardThreadNone')];
+    if (info?.unread) facts.push(shw('cardUnread', { n: info.unread }));
+    if (info?.last_at) facts.push(shw('cardThreadLast', { d: new Date(info.last_at).toLocaleDateString(lang === 'el' ? 'el-GR' : 'en-GB') }));
+    if (last) facts.push(shw('cardThreadBy', { w: chatProfile(last.author).name, t: chatExcerpt(last.text, 60) }));
+    return { label: shw('cardLabel', { t: title }), title: '💬 ' + title, line: c.title + ' · ' + shw('cardThreadOf'), side: 'below', facts,
+      links: [[shw('cardOpenThread'), () => chatOpenThread(c.id, t.year, t.period)], [shw('cardCourse'), () => shellOpenCourse(c.id, 'exams')], ...shellChatLink(c)] };
+  }
   if (kind === 'channel') {
+    if (typeof chatThreadParts === 'function' && chatThreadParts(id)) return shellCardSpec('thread', id);
     if (typeof chatChannel !== 'function' || typeof chat !== 'object' || !chat?.state) return null;
     const ch = chatChannel(id);
     if (!ch) return null;
