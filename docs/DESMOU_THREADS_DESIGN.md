@@ -1,6 +1,6 @@
 # DesMou · Threads per exam session (D6) · design for the owner's approval · D340 · 06/12/2026
 
-Status: **PROPOSAL.** Nothing of the protocol, the relay or the client is changed until the owner approves this design (D336: «D6 με αλλαγή πρωτοκόλλου και relay», plan first). D8 (Instagram's pull) builds on it afterwards.
+Status: **IMPLEMENTED (design A), D341.** The owner approved A and both bounds (D341); code `eb1ea5e`, its test fixed in `bd21530`, CI in D342. The text below is the design as proposed (D340); «As built» at the end lists what differs. D8 (Instagram's pull) builds on it afterwards.
 
 ## What the plan asks (D325, `DESMOU_NEXT_STEPS.md`, D6)
 Threads per exam session (and per solution) in the course's channel, opened beside the page, never moving the person away; a thread's link in the grid's cell; threads as nodes of the map of connections (D7) and in the cards (D5).
@@ -40,3 +40,13 @@ Unit: the id's grammar (valid and invalid cases), the fold (implicit channel, re
 2. Solution threads wait for the solutions' shared identity (S5): agreed?
 3. The old copies' cost (a re-listed id each round, bounded by 2000 per round): accepted for a pre-release?
 4. After A: the next step is D8 (the pull: a ring on an avatar for something new, ♥ on a double click, a feed «Τι νέο» of the followed courses, private and local), built from replies and reactions that already exist.
+
+## As built (D341)
+Everything under «The design (A)» and «Compatibility» is as written; the relay Worker is unchanged and nothing has to be deployed. Where the client differs from «The client»:
+- **One thread at a time.** The chat is one view with one current channel (`chat.current`); opening a thread selects its channel there, beside the course page (`chatOpenThread`: the chat's tab goes to the other of the left and right groups if it was in the page's), so a second thread replaces the first.
+- **«Back» is a button** (`data-chat-thread-back`), which opens the course page at its exams and focuses the chip; Escape is not bound to it.
+- **The chip** `💬 Thread[ · n][ ●]` (a `button.k-thread`, `data-thread`, its card) is in every cell with a paper or a solution, with no count before the first message; an empty cell gets it when its thread gets a message (a «slot» registered by `shellGrid`, drawn by `shellThreadsDraw`).
+- **Unread** is in the chip, the card and the map; the course's sidebar badge is not changed. Opening a thread follows its course.
+- **The card** of a thread (`thread` kind) shows the last message only when the thread is loaded in the chat.
+- **The count without the chat:** a course page asks the read-only `POST /api/chat/threads` (at most every 5 s, never when the chat's state is loaded); a copy that never used the chat gets `{threads: []}` and no file is made.
+- **Grammar parity:** `chatThreadChannel` (`web/chat.js`) and `thread_channel` (`desmou/community/chat.py`) answer the same on `fixtures/thread_ids.json`, tested on both sides.
