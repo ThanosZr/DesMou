@@ -34,7 +34,7 @@ def publish_more(root, names):
 
         def commit(self, action):
             action()
-    cache = PublicCache(root)
+    cache = PublicCache(Path(root).resolve(strict=True))  # macOS: the temporary folder is reached through a link, which the cache refuses (D362)
     old, manifest = cache.head()
     folder = next(e['path'] for e in manifest['mplas']['entries'] if e['path'].endswith('/alpha.pdf')).rsplit('/', 1)[0]
     for k, name in enumerate(names):

@@ -262,8 +262,8 @@ class Marks(Base):
         self.assertEqual(api.seen({'seq': seq, 'snap': None}), {'marks': {'seen': seq, 'snap': None}})
         self.assertEqual(api.seen({'seq': 1, 'snap': None})['marks']['seen'], seq)  # never backwards
         self.assertEqual(api.state({'courses': None, 'limit': 50})['chat']['for_you'][0]['new'], False)
-        mode = stat.S_IMODE(os.stat(api.marks_path).st_mode)
-        self.assertEqual(mode & 0o077, 0)  # private
+        if hasattr(os, 'getuid'):  # POSIX only: a file's mode bits mean nothing on Windows (D362: the first CI attempt read 0o66 there)
+            self.assertEqual(stat.S_IMODE(os.stat(api.marks_path).st_mode) & 0o077, 0)  # private
         self.assertEqual(json.loads(api.marks_path.read_bytes()), {'seen': seq, 'snap': None, 'v': 1})
         again = FeedAPI(Path(self.temp.name) / 'me', self.me)  # kept across a restart
         self.assertEqual(again.marks()['seen'], seq)

@@ -73,6 +73,7 @@ def timed(fn, repeats):
 def measure_chat(n, repeats=5, news=1):
     out = {'events': n, 'news': 'busy' if news else 'quiet'}
     with tempfile.TemporaryDirectory(prefix='desmou-feed-bench-') as root:
+        root = Path(root).resolve(strict=True)  # macOS: the temporary folder is reached through a link, which the public cache refuses
         api, now = seed_chat(root, n, news)
         api.shutdown()
         folds, firsts = [], []
@@ -127,6 +128,7 @@ def publish(cache, entries):
 def measure_files(total, repeats=5):
     out = {'entries': total}
     with tempfile.TemporaryDirectory(prefix='desmou-feed-bench-') as root:
+        root = Path(root).resolve(strict=True)  # macOS: the temporary folder is reached through a link, which the public cache refuses
         chat = ChatAPI(Path(root) / 'chat')
         cache = PublicCache(root)
         base = manifest_entries(total)
