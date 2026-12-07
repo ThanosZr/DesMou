@@ -214,6 +214,19 @@ class Server(ThreadingHTTPServer):
         self.host = f'127.0.0.1:{self.server_port}'
         self.origin = 'http://' + self.host
 
+    INTRO_OFF = (b'<html lang="en" data-shell="new">', b'<html lang="en" data-shell="new" data-intro="off">')
+
+    def document_for(self, data):
+        """D384: the page itself says, from its first byte, that the person turned the startup picture off (Settings ▸ Open views):
+        the picture plays when web/brand.js loads, before any setting could be fetched, and the browser's storage is no place for it
+        (each launch has its own profile and port). The attribute is a constant, nothing the person typed; a setting that cannot be
+        read leaves the picture on."""
+        try:
+            off = self.settings.read()['value']['workspace']['intro'] is False
+        except Exception:
+            return data
+        return data.replace(*self.INTRO_OFF, 1) if off else data
+
     def server_bind(self):
         """Bind without http.server's `socket.getfqdn(host)`: that reverse DNS lookup of
         127.0.0.1 took 35 s of every start on a macOS runner (D197, T014-A measurement), from
@@ -407,6 +420,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.deny()
         if self.path in self.server.assets:
             data, mime = self.server.assets[self.path]
+            if self.path == '/':
+                data = self.server.document_for(data)
             if self.server.startup_profile is not None and not self.server.ready.is_set():
                 self.server.startup_profile.mark('document' if self.path == '/' else 'asset')
             # D081: the sub-resources hold no credential or private data and each launch has a

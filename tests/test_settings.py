@@ -39,7 +39,7 @@ class SettingsContract(unittest.TestCase):
         self.assertTrue(value['planner']['crash_safe_drafts'])
         self.assertEqual(value['forum'], {'url': 'https://shmmy.ntua.gr/forum/', 'search': '', 'courses': {}, 'window': 'app', 'keep_signin': False})  # USER 28/11/2026; R56 iteration 11; the window by default: USER D249
         self.assertEqual(value['workspace'], {'grouping': 'course', 'collapse_others': True, 'font': 'system', 'menu': [], 'menu_hidden': [], 'menu_only': False,
-                                              'theme': 'system', 'text_size': 'normal'})  # USER D247/D249; D2: the system's theme by default (USER D285 (2)); D346: no layout setting any more
+                                              'theme': 'system', 'text_size': 'normal', 'intro': True})  # USER D247/D249; D2: the system's theme by default (USER D285 (2)); D346: no layout setting any more
 
     def test_a_value_saved_before_d249_moves_to_the_forum_window_once(self):
         from desmou.core.settings import upgrade
@@ -49,7 +49,7 @@ class SettingsContract(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate(old)
         new = validate(upgrade(old))
-        self.assertEqual((new['forum']['window'], new['workspace']), ('app', {'grouping': 'course', 'collapse_others': True, 'font': 'system', 'menu': [], 'menu_hidden': [], 'menu_only': False, 'theme': 'system', 'text_size': 'normal'}))
+        self.assertEqual((new['forum']['window'], new['workspace']), ('app', {'grouping': 'course', 'collapse_others': True, 'font': 'system', 'menu': [], 'menu_hidden': [], 'menu_only': False, 'theme': 'system', 'text_size': 'normal', 'intro': True}))
         self.assertEqual(old['forum']['window'], 'browser')  # upgrade works on a copy
         # Saved after D249 (it has `workspace`), the person's choice of the browser stays.
         chosen = changed(forum__window='browser', workspace__grouping='manual')
@@ -198,6 +198,22 @@ class SettingsContract(unittest.TestCase):
         import re
         self.assertEqual(tuple(re.findall(r'<button id="([a-z]+)"', nav)), MENU_IDS)
 
+    def test_the_startup_picture_switch_is_a_bool_and_older_values_read_it_on(self):  # D384
+        from desmou.core.settings import upgrade
+        self.assertIs(default_settings()['workspace']['intro'], True)
+        for ok in (True, False):
+            validate(changed(workspace__intro=ok))
+        for bad in (0, 1, 'off', 'false', None, [], {}):
+            with self.assertRaises(ValueError, msg=repr(bad)):
+                validate(changed(workspace__intro=bad))
+        older = default_settings()  # saved before D384: it has no `intro`
+        del older['workspace']['intro']
+        with self.assertRaises(ValueError):
+            validate(older)
+        self.assertIs(validate(upgrade(older))['workspace']['intro'], True)
+        off = changed(workspace__intro=False)
+        self.assertIs(validate(upgrade(off))['workspace']['intro'], False)  # the person's choice is never overwritten
+
     def test_only_the_current_record_is_stored(self):
         with tempfile.TemporaryDirectory() as root:
             library = Library(root)
@@ -333,6 +349,37 @@ class SettingsHTTP(unittest.TestCase):
                         conn.request('GET', path, headers=auth)
                         self.assertEqual(conn.getresponse().status, 200)
                         conn.close()
+            finally:
+                server.shutdown()
+                server.server_close()
+
+    def test_the_page_says_from_its_first_byte_when_the_startup_picture_is_off(self):  # D384
+        page = (Path(__file__).resolve().parents[1] / 'web' / 'index.html').read_bytes()
+        self.assertEqual(page.count(Server.INTRO_OFF[0]), 1)  # the markup the switch writes on exists once
+        with tempfile.TemporaryDirectory() as root:
+            server = Server(root)
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            try:
+                def get(path):
+                    conn = http.client.HTTPConnection('127.0.0.1', server.server_port, timeout=3)
+                    try:
+                        conn.request('GET', path)
+                        response = conn.getresponse()
+                        return response.status, response.getheader('Cache-Control'), response.read()
+                    finally:
+                        conn.close()
+                self.assertEqual(get('/'), (200, 'no-store', page))  # the default: the file's own bytes
+                server.settings.write({'expected': None, 'value': changed(workspace__intro=False)})
+                status, cache, off = get('/')
+                self.assertEqual((status, cache), (200, 'no-store'))
+                self.assertEqual(off, page.replace(*Server.INTRO_OFF, 1))
+                self.assertEqual(off.count(b'data-intro'), 1)
+                self.assertEqual(get('/brand.js')[2], (Path(__file__).resolve().parents[1] / 'web' / 'brand.js').read_bytes())  # nothing else changes
+                revision = server.settings.read()['revision']
+                server.settings.write({'expected': revision, 'value': changed(workspace__intro=True)})
+                self.assertEqual(get('/')[2], page)  # turned on again
+                server.settings.read = lambda: (_ for _ in ()).throw(sqlite3.Error('unreadable'))  # a setting that cannot be read leaves the picture on
+                self.assertEqual(get('/')[2], page)
             finally:
                 server.shutdown()
                 server.server_close()

@@ -32,7 +32,8 @@ implementation:
   course is in use; and (USER D250) the font of the whole interface: the system's own UI font
   (Segoe UI on Windows; the default), Calibri as before, or the wide, legible Verdana; and the
   order of the left menu's buttons, as the person drags them; and (D2) the theme: the system's
-  light or dark (the default), or light or dark chosen, in every DesMou window. There is no setting for the
+  light or dark (the default), or light or dark chosen, in every DesMou window; and (D384) whether the startup picture is shown when DesMou
+  opens (``intro``, on by default). There is no setting for the
   layout since D346 (USER, 06/12/2026: «βγάλε το [παλιό], άσε μόνο το νέο»): the classic layout is gone and the new
   shell is the only one; a ``shell`` saved by D3–D345 (a choice, or the default written along with another setting)
   is dropped when a value is read, never judged.
@@ -84,12 +85,12 @@ DEFAULTS = {
     # menu_hidden, menu_only: USER D271, U1/U2 (D272): the left menu's buttons the person hides, and
     # whether only the chosen ones are shown (False: all, the selection kept for later).
     'workspace': {'grouping': 'course', 'collapse_others': True, 'font': 'system', 'menu': [], 'menu_hidden': [], 'menu_only': False,
-                  'theme': 'system', 'text_size': 'normal'},  # font, menu: USER D250; theme: D2; text_size: D365
+                  'theme': 'system', 'text_size': 'normal', 'intro': True},  # font, menu: USER D250; theme: D2; text_size: D365; intro: D384 (the startup picture, shown unless turned off)
     'infra': {'url': ''},  # track G (USER D322): DesMou's infrastructure; '' = none (or DESMOU_INFRA_URL)
 }
 # Keys added to v1 after a value could have been saved (iteration 10 -> 11): filled with
 # their defaults when read, so a saved iteration 10 value stays valid instead of unsupported.
-ADDED = {'forum': ('window', 'keep_signin'), 'course_list': ('view',), 'workspace': ('menu_hidden', 'menu_only', 'theme', 'text_size')}  # view: slice 4; workspace: U2 (D272), D2
+ADDED = {'forum': ('window', 'keep_signin'), 'course_list': ('view',), 'workspace': ('menu_hidden', 'menu_only', 'theme', 'text_size', 'intro')}  # view: slice 4; workspace: U2 (D272), D2, D365, D384
 # Sections added to v1 after a value could have been saved (USER D249): filled with their
 # defaults when read. Their absence also marks a value saved before D249 (see upgrade).
 ADDED_SECTIONS = ('workspace', 'infra')  # infra: track G (D322)
@@ -166,7 +167,7 @@ def validate(value):
     for course, link in links.items():
         require(ID.fullmatch(course) is not None and forum_host(link) == host)
     w = value['workspace']
-    fields(w, 'grouping collapse_others font menu menu_hidden menu_only theme text_size')
+    fields(w, 'grouping collapse_others font menu menu_hidden menu_only theme text_size intro')
     require(w['grouping'] in GROUPINGS and type(w['collapse_others']) is bool and w['font'] in FONTS and w['text_size'] in TEXT_SIZES)
     menu = w['menu']
     require(type(menu) is list and len(menu) <= len(MENU_IDS) and all(type(x) is str and x in MENU_IDS for x in menu) and len(set(menu)) == len(menu))
@@ -174,6 +175,7 @@ def validate(value):
     require(type(hidden) is list and len(hidden) < len(MENU_IDS) and all(type(x) is str and x in MENU_IDS for x in hidden) and len(set(hidden)) == len(hidden))
     require(type(w['menu_only']) is bool)
     require(type(w['theme']) is str and w['theme'] in THEMES)
+    require(type(w['intro']) is bool)  # D384
     fields(value['infra'], 'url')
     url = value['infra']['url']
     require(type(url) is str and (url == '' or infra_address(url)))

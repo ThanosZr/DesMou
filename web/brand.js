@@ -3,7 +3,8 @@
 // input and is no part of the page for a keyboard or a screen reader. It never waits for anything and nothing waits for it: the application starts as usual underneath,
 // the first key, click, touch or wheel ends it, and in any case it is gone after DM_INTRO_LIMIT. With «reduce motion» it is the still logo for a moment, no motion at all.
 // Separate windows (#native) and automation (navigator.webdriver) do not show it, and it is played once, when the page is loaded: never again on navigation, on a message
-// or on a change of theme.
+// or on a change of theme. D384: the person can turn it off (Settings ▸ Open views); the server then writes data-intro="off" on the page's <html> (desmou/api/server.py,
+// document_for), so the choice is known at the first line of this file, before any setting is fetched.
 const DM_INTRO_LIMIT = 2200, DM_INTRO_STILL = 800, DM_INTRO_FADE = 350, DM_BRAND = '/brand/desmou/';
 // The platform's current orientation (USER 14:14: «ECE NTUA ... όχι στο logo αλλά στον τρέχοντα προσανατολισμό της πλατφόρμας»): the department the catalogue, the courses and the
 // community are about. It is its own line under the mark and a chip in the header, never a part of the logo files; one place to change when the platform is oriented to another
@@ -19,7 +20,7 @@ function dmOrientApply(lang) {
   for (const el of document.querySelectorAll('.dm-orient')) { el.textContent = DM_ORIENTATION.short; el.title = dmOrientTitle(lang); el.dataset.orient = DM_ORIENTATION.id; }
 }
 function dmOrientNode(lang) { const el = document.createElement('span'); el.className = 'dm-orient'; el.textContent = DM_ORIENTATION.short; el.title = dmOrientTitle(lang); el.dataset.orient = DM_ORIENTATION.id; return el; }
-function dmIntroWanted(hash, webdriver) { return !webdriver && String(hash || '').slice(1).split(':')[0] !== 'native'; }
+function dmIntroWanted(hash, webdriver, off) { return !webdriver && off !== 'off' && String(hash || '').slice(1).split(':')[0] !== 'native'; }
 function dmIntroReduced() { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } }
 function dmIntroEnd() {
   const box = dmIntro;
@@ -29,7 +30,7 @@ function dmIntroEnd() {
   setTimeout(() => { box.remove(); if (dmIntro === box) dmIntro = null; }, dmIntroReduced() ? 0 : DM_INTRO_FADE);
 }
 function dmIntroPlay(force) {
-  if (dmIntro || !(force || dmIntroWanted(location.hash, navigator.webdriver))) return false;
+  if (dmIntro || !(force || dmIntroWanted(location.hash, navigator.webdriver, document.documentElement.dataset.intro))) return false;
   const still = dmIntroReduced(), box = document.createElement('div'), img = document.createElement('img');
   box.id = 'dm-intro';
   box.setAttribute('aria-hidden', 'true');

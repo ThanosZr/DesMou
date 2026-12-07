@@ -133,7 +133,7 @@ eq(run(`settingsMenuHiddenNow({menu_only: true, menu_hidden: ['sync', 'forum']},
 eq(run(`settingsMenuHiddenNow({menu_only: true, menu_hidden: ['home', 'help', 'sync', 'cancel']}, ${present})`), [], 'never an empty menu');
 eq(run(`settingsMenuHiddenNow(null, ${present})`), [], 'no settings yet: all shown');
 eq(run(`[settingsMenuFold('Βοήθεια'), settingsMenuFold('  ΑΝΑΝΈΩΣΗ '), settingsMenuFold('Documents · Editor')]`), ['βοηθεια', 'ανανεωση', 'documents · editor'], 'folded for matching');
-eq(run(`SETTINGS_DEFAULTS.workspace`), { grouping: 'course', collapse_others: true, font: 'system', menu: [], menu_hidden: [], menu_only: false, theme: 'system', text_size: 'normal' }, 'the defaults carry the two U2 fields and the theme (D2); the layout is no longer a setting (D346: the classic layout was removed)');
+eq(run(`SETTINGS_DEFAULTS.workspace`), { grouping: 'course', collapse_others: true, font: 'system', menu: [], menu_hidden: [], menu_only: false, theme: 'system', text_size: 'normal', intro: true }, 'the defaults carry the two U2 fields and the theme (D2); the layout is no longer a setting (D346: the classic layout was removed)');
 // D2, D346: the five themes (the system's, light, and the dark in three depths: dim, dark, black), applied to the page as data-theme; anything else reads as the system's.
 context.document = { documentElement: { dataset: {} } };
 eq(run(`SETTINGS_THEMES`), ['system', 'light', 'dim', 'dark', 'black'], 'the five themes');
