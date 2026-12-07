@@ -103,7 +103,7 @@ Object.assign(chatWords.el,{members:'Μέλη',membersIn:'Άνθρωποι πο�
   nMsg1:'1 μήνυμα',nMsgN:'{n} μηνύματα',membersNone:'Κανείς δεν έχει γράψει εδώ ακόμα.',membersNote:'Αυτοί έγραψαν, όχι αυτοί που είναι συνδεδεμένοι τώρα: το chat δεν έχει παρουσία.',mention:'@',mentionTitle:'Γράψε {n} στο μήνυμα'});
 const cw=(k,vars)=>{let s=chatWords[typeof lang==='string'&&lang==='el'?'el':'en'][k];if(s===undefined)s=k;if(vars)for(const [a,b] of Object.entries(vars))s=s.split('{'+a+'}').join(String(b));return s;};
 const CHAT_GROUP_MS=7*60*1000; // consecutive messages of one author within 7 minutes form a group (as Discord)
-const chat={noKatex:false,state:null,current:null,messages:new Map(),drafts:new Map(),readAtOpen:new Map(),reply:null,edit:null,confirm:null,picker:null,menu:false,side:false,notice:'',loading:false,pending:null,failed:false,light:null,sig:'',lightAt:0};
+const chat={mode:'public',noKatex:false,state:null,current:null,messages:new Map(),drafts:new Map(),readAtOpen:new Map(),reply:null,edit:null,confirm:null,picker:null,menu:false,side:false,notice:'',loading:false,pending:null,failed:false,light:null,sig:'',lightAt:0};
 const chatPanels=new Set();
 
 // ---------------------------------------------------------------- pure helpers (tests/test_chat_js.js)
@@ -337,23 +337,27 @@ function chatBuild(panel){
   panel.replaceChildren(root);
   panel._chat={root,rail,side,head,banner,log,compose,input:null};
   chatBuildCompose(panel);
+  if(typeof pmBuild==='function')pmBuild(panel._chat);
 }
 function chatDraw(panel,scrollEnd=false){
   const v=panel._chat;if(!v)return;
   v.root.classList.toggle('side-open',chat.side);
+  v.root.classList.toggle('pm-mode',chat.mode==='pm');
   const focusKey=chatFocusKey(panel);
-  chatDrawRail(v);chatDrawSide(v);chatDrawHead(v);chatDrawBanner(v);chatDrawLog(v,scrollEnd);chatDrawCompose(panel);
+  if(chat.mode==='pm'&&typeof pmDraw==='function'){chatDrawRail(v);pmDraw(v,scrollEnd);}
+  else{chatDrawRail(v);chatDrawSide(v);chatDrawHead(v);chatDrawBanner(v);chatDrawLog(v,scrollEnd);chatDrawCompose(panel);}
   if(focusKey)chatRestoreFocus(panel,focusKey);
 }
 function chatFocusKey(panel){const a=panel.ownerDocument.activeElement;if(!a||!panel.contains(a)||a.classList.contains('chat-input'))return null;return a.dataset.focus||null;}
 function chatRestoreFocus(panel,key){const e=panel.querySelector('[data-focus="'+CSS.escape(key)+'"]');if(e&&panel.ownerDocument.activeElement!==e)e.focus();}
 function chatDrawRail(v){
-  const home=chatBtn('chat-server home','M',cw('home'));home.setAttribute('aria-current','true');home.dataset.focus='rail-home';
+  const home=chatBtn('chat-server home','M',cw('home'),chat.mode==='pm'&&typeof pmLeave==='function'?pmLeave:null);if(chat.mode!=='pm')home.setAttribute('aria-current','true');home.dataset.focus='rail-home';
   const sep=chatEl('span','chat-rail-sep');sep.setAttribute('aria-hidden','true');
   const dc=chatBtn('chat-server discord','',cw('discordHint'),chatDiscord);dc.append(chatIcon('bubbles'));dc.dataset.chatDiscord='1';dc.dataset.focus='rail-discord';
   const add=chatBtn('chat-server add','+',cw('createCategory'),()=>chatCategoryDialog(null));add.dataset.focus='rail-add';
   const explore=chatBtn('chat-server explore','#',cw('browse'),chatBrowseDialog);explore.dataset.focus='rail-browse';explore.dataset.chatBrowse='1';
-  v.rail.replaceChildren(home,sep,dc,add,explore);
+  const priv=typeof pmRailButton==='function'?pmRailButton():null;
+  v.rail.replaceChildren(home,...(priv?[priv]:[]),sep,dc,add,explore);
 }
 function chatDrawSide(v){
   const s=chat.state;
