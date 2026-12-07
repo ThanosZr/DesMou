@@ -186,7 +186,7 @@ class EarlierName(unittest.TestCase):
         self.assertEqual(stable_id('exam', 'ntua-ece:course:3132', 2024, 'ΚΑΝ'), 'exam:8e95776a-3b3e-53dc-86b8-96325bd6db4a')
         from desmou.workflow import key as keys
         # Pinned before the rename (tests/test_workflow.py KEY_VECTOR): keys posted in the Forum still check.
-        self.assertEqual(keys.compute('ThanosZr/desmou-solutions-sandbox', 1, '0' * 40, '0' * 64, 'Coord'), 'MVK1-6096-W6ZV-D695-D3J4')
+        self.assertEqual(keys.compute('ThanosZr/' + legacy.PREV_LOW + '-solutions-sandbox', 1, '0' * 40, '0' * 64, 'Coord'), 'MVK1-6096-W6ZV-D695-D3J4')
 
     def test_the_credential_moves_once(self):
         from desmou.workflow.auth import MemoryStore, Migrating
@@ -441,16 +441,11 @@ class FormatsUnderEitherNameTests(unittest.TestCase):
 
 
 class PendingRenamesTests(unittest.TestCase):
-    """D380 ledger: where the name before DesMou is still written, and why. Everything else is gone (the formats, the links, the hidden
-    folders, the credential store: read under both names, written under the new one). What is left waits for the owner's own actions:
-    the Workers' names (category 1: he deploys) and the GitHub repositories and the package id that follows their name (category 8)."""
-    PENDING = [
-        r'relay/\w+-(?:chat|submit)', r'\w+-(?:chat|submit|ntua)(?![-\w])',                  # category 1
-        r'ThanosZr/\w+[\w-]*', r'\w+-(?:solutions-|submissions-)?sandbox', r'io\.github\.thanoszr\.\w+',  # category 8
-    ]
+    """D381 ledger: the name before DesMou is written nowhere, in no file and in no file name (the Workers, the repositories, the sandbox and the
+    package id follow the new name too). The earlier names exist only as bytes in desmou/legacy.py and as character codes in the pages, where a
+    compatibility rule needs them."""
 
-    def test_nothing_else_carries_it(self):
-        import re
+    def test_nothing_carries_it(self):
         import subprocess
         root = Path(__file__).resolve().parents[1]
         try:
@@ -458,16 +453,11 @@ class PendingRenamesTests(unittest.TestCase):
         except (OSError, subprocess.SubprocessError):
             self.skipTest('no Git here')
         earlier = legacy.PREV_LOW
-        allowed = [re.compile(p.replace(r'\w+', earlier, 1), re.I) for p in self.PENDING]
         found = []
         for raw in filter(None, names):
             rel = raw.decode('utf-8')
-            if rel.startswith('relay/'):  # the Workers: the owner deploys them (category 1)
-                continue
             path = root / rel
             text = (rel + '\n' + (path.read_text(encoding='utf-8', errors='replace') if path.is_file() else '')).lower()
-            for pattern in allowed:
-                text = pattern.sub('', text)
             if earlier in text:
                 found.append(rel)
         self.assertEqual(found, [])

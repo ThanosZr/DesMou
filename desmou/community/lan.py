@@ -21,6 +21,7 @@ import threading
 import time
 from urllib.parse import parse_qs, urlsplit
 
+from desmou import legacy
 from desmou.community import chat as model
 from desmou.portable import pairs, reject
 
@@ -41,6 +42,9 @@ MAX_BUCKET_IDS = 8192
 BUCKET = re.compile(r'[0-9a-f]{2}')
 HEX16 = re.compile(r'[0-9a-f]{16}')
 PREFIX = '/desmou-chat/v1/'
+# D381: a copy of the version before the rename beacons and answers under the earlier name; it is understood, not spoken (a copy of this
+# version beacons under the new name only, so the older copy is pulled from, and pulls from this one after it is updated).
+APPS = {APP: PREFIX, legacy.PREV_LAN_APP: legacy.PREV_LAN_PREFIX}
 
 
 def private_address(host):
@@ -69,7 +73,7 @@ def parse_beacon(data):
         value = json.loads(data.decode('ascii'), object_pairs_hook=pairs, parse_float=reject, parse_constant=reject)
     except (ValueError, UnicodeDecodeError, RecursionError):
         return None
-    if (type(value) is not dict or set(value) != {'app', 'v', 'peer', 'port', 'events', 'digest'} or value['app'] != APP
+    if (type(value) is not dict or set(value) != {'app', 'v', 'peer', 'port', 'events', 'digest'} or value['app'] not in APPS
             or value['v'] != VERSION or type(value['peer']) is not str or not HEX16.fullmatch(value['peer'])
             or type(value['port']) is not int or not 1 <= value['port'] <= 65535
             or type(value['events']) is not int or not 0 <= value['events'] <= model.MAX['events']
@@ -108,14 +112,17 @@ class Handler(BaseHTTPRequestHandler):
             return self.deny(503)
         try:
             url = urlsplit(self.path)
+            path = url.path
+            if path.startswith(legacy.PREV_LAN_PREFIX):  # D381: the earlier name's path answers as the new one
+                path = PREFIX + path[len(legacy.PREV_LAN_PREFIX):]
             store = self.server.store
-            if url.path == PREFIX + 'summary' and not url.query:
+            if path == PREFIX + 'summary' and not url.query:
                 ids, _, digests = store.shared()
                 return self.reply(200, {'events': len(ids), 'buckets': digests})
-            if url.path.startswith(PREFIX + 'bucket/') and not url.query and BUCKET.fullmatch(url.path[len(PREFIX) + 7:]):
+            if path.startswith(PREFIX + 'bucket/') and not url.query and BUCKET.fullmatch(path[len(PREFIX) + 7:]):
                 _, buckets, _ = store.shared()
-                return self.reply(200, {'ids': buckets.get(url.path[len(PREFIX) + 7:], [])[:MAX_BUCKET_IDS]})
-            if url.path == PREFIX + 'events':
+                return self.reply(200, {'ids': buckets.get(path[len(PREFIX) + 7:], [])[:MAX_BUCKET_IDS]})
+            if path == PREFIX + 'events':
                 query = parse_qs(url.query, strict_parsing=True)
                 ids = query.get('ids', [''])[0].split(',') if set(query) == {'ids'} and len(query['ids']) == 1 else []
                 if not 1 <= len(ids) <= BATCH or not all(model.EVENT_ID.fullmatch(i) for i in ids):
@@ -267,7 +274,7 @@ class LanNode:
                 if len(self.peers) >= MAX_PEERS:
                     return
             self.peers[key] = {'peer': value['peer'], 'digest': value['digest'], 'events': value['events'], 'seen': now,
-                               'round': known['round'] if known else None}
+                               'round': known['round'] if known else None, 'prefix': APPS[value['app']]}
         self.wake.set()
 
     # ------------------------------------------------------------------ replication
@@ -320,8 +327,10 @@ class LanNode:
         return value
 
     def pull(self, ip, port):
-        """One round with a peer: what it has and this copy lacks, checked, then merged."""
-        added, _ = exchange(lambda name: self.get(ip, port, PREFIX + name), self.store)
+        """One round with a peer: what it has and this copy lacks, checked, then merged. The path is the one the peer beaconed under."""
+        with self.lock:
+            prefix = self.peers.get((ip, port), {}).get('prefix', PREFIX)
+        added, _ = exchange(lambda name: self.get(ip, port, prefix + name), self.store)
         self.received += added
         self.synced_at = int(time.time() * 1000)
         return added

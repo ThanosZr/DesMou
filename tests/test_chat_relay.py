@@ -16,6 +16,7 @@ import unittest
 from unittest import mock
 from urllib.request import Request, urlopen
 
+from desmou import legacy
 from desmou.api.chat import ChatAPI
 from desmou.community import chat as model
 from desmou.community import ed25519
@@ -70,7 +71,7 @@ class Fixtures(unittest.TestCase):
     def test_worker_fixtures_are_desmou_events(self):
         """relay/desmou-chat/test/fixtures.json: signed by DesMou's code with a fixed test seed."""
         fixtures = json.loads((RELAY / 'test' / 'fixtures.json').read_text(encoding='utf-8'))
-        seed = hashlib.sha256(b'desmou-chat relay test fixture (not a secret)').digest()
+        seed = hashlib.sha256((legacy.PREV_LAN_APP + ' relay test fixture (not a secret)').encode()).digest()  # D381: the seed's text is what it was when the events were signed
         self.assertEqual(fixtures['author'], ed25519.public_key(seed).hex())
         for eid, text in fixtures['valid'].items():
             event = model.parse(eid, text.encode('utf-8'), verify=True)

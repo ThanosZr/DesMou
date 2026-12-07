@@ -12,6 +12,7 @@ import time
 import unittest
 from unittest import mock
 
+from desmou import legacy
 from desmou.api.chat import ChatAPI
 from desmou.community import chat as model
 from desmou.community import ed25519
@@ -263,6 +264,18 @@ class ServerChecks(unittest.TestCase):
         self.assertEqual(self.request('GET', '/desmou-chat/v1/events?ids=../etc')[0], 400)
         self.assertEqual(self.request('GET', '/desmou-chat/v1/events?ids=%s&ids=%s' % ('a' * 64, 'b' * 64))[0], 400)
 
+    def test_the_earlier_name_still_answers(self):
+        """D381: a copy of the version before the rename asks under the earlier path and gets what the new path gives."""
+        for tail in ('summary', 'bucket/zz'):
+            self.assertEqual(self.request('GET', legacy.PREV_LAN_PREFIX + tail), self.request('GET', lan.PREFIX + tail), tail)
+        status, summary = self.request('GET', legacy.PREV_LAN_PREFIX + 'summary')
+        self.assertEqual((status, summary['events']), (200, 2))
+        bucket = next(iter(summary['buckets']))
+        self.assertEqual(self.request('GET', legacy.PREV_LAN_PREFIX + 'bucket/' + bucket)[0], 200)
+        self.assertEqual(self.request('GET', legacy.PREV_LAN_PREFIX + 'private')[0], 404)
+        self.assertEqual(self.request('POST', legacy.PREV_LAN_PREFIX + 'summary')[0], 405)
+        self.assertEqual(self.request('GET', legacy.PREV_LAN_PREFIX + 'summary', {'Origin': 'http://example.org'})[0], 403)
+
     def test_only_private_addresses(self):
         for ip in ('127.0.0.1', '10.0.0.7', '172.16.5.4', '192.168.1.20', '169.254.3.3', '::1', 'fe80::1%eth0', 'fd00::5', '::ffff:192.168.1.2'):
             self.assertTrue(lan.private_address(ip), ip)
@@ -284,7 +297,24 @@ class ServerChecks(unittest.TestCase):
             self.assertIsNone(lan.parse_beacon(json.dumps(dict(value, **change)).encode()), change)
         self.assertIsNone(lan.parse_beacon(b'x' * 400))
         self.assertIsNone(lan.parse_beacon(b'\xff\xfe'))
+        # D381: a beacon under the earlier name is understood (and its path remembered); the new copy itself speaks the new name only
+        earlier = lan.parse_beacon(json.dumps(dict(value, app=legacy.PREV_LAN_APP, peer='fedcba9876543210')).encode())
+        self.assertEqual(earlier['port'], 4000)
+        self.assertEqual(value['app'], lan.APP)
         node = self.api.lan
+        node.seen('127.0.0.1', earlier)
+        node.seen('127.0.0.2', dict(value, peer='0011223344556677'))
+        self.assertEqual({k[0]: p['prefix'] for k, p in node.peers.items()}, {'127.0.0.1': legacy.PREV_LAN_PREFIX, '127.0.0.2': lan.PREFIX})
+        used = {}  # by the peer's address: the node's own rounds thread pulls from the table too while this runs
+
+        def record(ip, port, path):
+            used.setdefault(ip, set()).add(path.rsplit('/v1/', 1)[0] + '/v1/')
+            return {'events': 0, 'buckets': {}}
+        with mock.patch.object(node, 'get', side_effect=record):
+            for host in ('127.0.0.1', '127.0.0.2', '127.0.0.9'):  # the last one is not in the table: the new path
+                node.pull(host, 4000)
+        self.assertEqual(used, {'127.0.0.1': {legacy.PREV_LAN_PREFIX}, '127.0.0.2': {lan.PREFIX}, '127.0.0.9': {lan.PREFIX}})
+        node.peers.clear()
         node.seen('8.8.8.8', lan.parse_beacon(good))  # not a local-network address
         node.seen('127.0.0.1', dict(value, peer=node.peer_id))  # its own beacon
         self.assertEqual(node.peers, {})

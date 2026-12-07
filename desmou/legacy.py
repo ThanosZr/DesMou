@@ -57,6 +57,8 @@ WINDOWS_TARGET = TITLE + '/github'
 # D380: the name before DesMou, as it was written into people's repositories, documents, links and services.
 # Read, never written.
 PREV_HIDDEN = '.' + PREV_LOW
+PREV_LAN_APP = PREV_LOW + '-chat'                       # D381: the chat's LAN beacon and path (a copy of the version before it still speaks them)
+PREV_LAN_PREFIX = '/' + PREV_LAN_APP + '/v1/'
 PREV_FOLDERS_MANIFEST = '.%s-folders.json' % PREV_LOW
 PREV_ROLES_PATH = '.%s/roles.json' % PREV_LOW
 PREV_ROLES_SCHEMA = PREV_LOW + '-roles-v1'
