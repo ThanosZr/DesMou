@@ -9,9 +9,17 @@ html[data-shell=new] .chat-server.pm:not([aria-current=true]):not(:hover) { back
 .chat-server.pm svg { width: 22px; height: 22px; }
 .pm-rail-badge { position: absolute; right: -4px; top: -4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--k-e5484d); color: var(--k-ffffff); font-size: .68rem; font-weight: 700; line-height: 18px; text-align: center; box-shadow: 0 0 0 3px var(--chat-rail); }
 
-/* the two columns only show in the private mode, and the public ones only outside it */
-.chat-root:not(.pm-mode) > .chat-priv { display: none; }
-.chat-root.pm-mode > .chat-side:not(.chat-priv), .chat-root.pm-mode > .chat-main:not(.chat-priv) { display: none; }
+/* the two columns only show in the private mode, and the public ones only outside it. They have names of their own (never .chat-side, .chat-main,
+   .chat-head, .chat-log): a page, a test or a script that looks for the chat's column finds one, so what they need of those rules is written here */
+.chat-root:not(.pm-mode) > .pm-side, .chat-root:not(.pm-mode) > .pm-main { display: none; }
+.chat-root.pm-mode > .chat-side, .chat-root.pm-mode > .chat-main { display: none; }
+.pm-side { position: relative; background: var(--chat-side); color: var(--chat-text); display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+html[data-shell=new] .pm-side { border-right: 1px solid var(--k-d2e0ec); }
+.pm-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--k-ffffff); }
+.pm-head { height: 48px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 12px 0 16px; border-bottom: 1px solid var(--line); box-shadow: 0 1px 3px var(--k-17344d12); min-width: 0; }
+html[data-shell=new] .pm-head { height: auto; min-height: 56px; flex-wrap: wrap; row-gap: 6px; box-shadow: none; border-bottom: 1px solid var(--k-d2e0ec); padding: 8px 14px 8px 20px; }
+.pm-log { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.pm-log:focus-visible { outline: 2px solid var(--k-7cc4f5); outline-offset: -2px; }
 .pm-main [hidden] { display: none !important; }
 .pm-slot:empty { display: none; }
 
@@ -147,6 +155,10 @@ html[data-shell=new] .chat-server.pm:not([aria-current=true]):not(:hover) { back
 .pm-kept-env { margin: 6px 0 0; max-height: 150px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: .7rem/1.35 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--k-20364a); }
 
 @container chat (max-width: 700px) {
+  .pm-side { position: absolute; z-index: 6; top: 0; bottom: 0; left: 64px; width: min(260px, calc(100% - 64px)); transform: translateX(calc(-100% - 80px)); visibility: hidden; transition: transform .2s, visibility 0s .2s; }
+  html[data-shell=new] .pm-side { left: 72px; width: min(260px, calc(100% - 72px)); }
+  .chat-root.side-open .pm-side { transform: none; visibility: visible; transition: transform .2s; }
+  .pm-main { grid-column: 1; }
   .pm-note { padding: 8px 12px; }
   .pm-log { padding: 8px 10px 12px; }
   .pm-col { max-width: 82%; }

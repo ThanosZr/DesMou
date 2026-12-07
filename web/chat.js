@@ -345,7 +345,7 @@ function chatDraw(panel,scrollEnd=false){
   v.root.classList.toggle('pm-mode',chat.mode==='pm');
   const focusKey=chatFocusKey(panel);
   if(chat.mode==='pm'&&typeof pmDraw==='function'){chatDrawRail(v);pmDraw(v,scrollEnd);}
-  else{chatDrawRail(v);chatDrawSide(v);chatDrawHead(v);chatDrawBanner(v);chatDrawLog(v,scrollEnd);chatDrawCompose(panel);}
+  else{if(v.pmDrawn&&typeof pmHide==='function')pmHide(v);chatDrawRail(v);chatDrawSide(v);chatDrawHead(v);chatDrawBanner(v);chatDrawLog(v,scrollEnd);chatDrawCompose(panel);}
   if(focusKey)chatRestoreFocus(panel,focusKey);
 }
 function chatFocusKey(panel){const a=panel.ownerDocument.activeElement;if(!a||!panel.contains(a)||a.classList.contains('chat-input'))return null;return a.dataset.focus||null;}

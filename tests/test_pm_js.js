@@ -24,6 +24,12 @@ for (const src of [...web('index.html').matchAll(/<script[^>]*\bsrc="\/([^"]+)"/
   for (const name of mine) ok(!others.has(name), name + ' is declared by pm.js and by ' + src);
 }
 
+// ---- the private columns never take the public columns' names: the chat's tests (and any script) look for `.chat-side`, `.chat-log`, `.chat-head`
+// and the like and must find exactly one; the first run of the existing chat test in CI found two (strict mode).
+const taken = new Set(['chat-side', 'chat-main', 'chat-head', 'chat-log', 'chat-compose', 'chat-input', 'chat-title', 'chat-rail', 'chat-root', 'chat-channels', 'chat-box', 'chat-send']);
+for (const [, classes] of source.matchAll(/chat(?:El|Btn)\('[a-z0-9]+',\s*'([^']*)'/g)) for (const c of classes.split(/\s+/).filter(Boolean)) ok(!taken.has(c), 'pm.js makes an element with the public class ' + c);
+ok(!/chat-priv/.test(source) && !/chat-priv/.test(web('pm.css')), 'no class borrowed from the public columns is left');
+
 // ---- the words: both languages say the same things, and every word the page asks for exists
 const words = run('pmWords');
 const keys = (l) => Object.keys(words[l]).sort();

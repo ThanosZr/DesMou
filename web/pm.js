@@ -125,10 +125,10 @@ function pmRailButton(){
 }
 // ---- the two columns
 function pmBuild(v){
-  const side=chatEl('div','chat-side chat-priv pm-side'),main=chatEl('div','chat-main chat-priv pm-main');
+  const side=chatEl('div','pm-side'),main=chatEl('div','pm-main');
   side.setAttribute('role','navigation');side.setAttribute('aria-label',pmw('title'));main.setAttribute('role','region');main.setAttribute('aria-label',pmw('title'));
   // The skeleton of the main column stays; only its slots are refilled, so a message being typed keeps its focus when a reply arrives.
-  const slots={head:chatEl('div','pm-slot'),note:chatEl('div','pm-slot'),warn:chatEl('div','pm-slot'),log:chatEl('div','chat-log pm-log'),empty:chatEl('div','pm-empty'),compose:chatEl('div','pm-compose-slot')};
+  const slots={head:chatEl('div','pm-slot'),note:chatEl('div','pm-slot'),warn:chatEl('div','pm-slot'),log:chatEl('div','pm-log'),empty:chatEl('div','pm-empty'),compose:chatEl('div','pm-compose-slot')};
   slots.log.setAttribute('role','log');slots.log.setAttribute('aria-live','polite');slots.log.tabIndex=0;
   main.append(slots.head,slots.note,slots.warn,slots.log,slots.empty,slots.compose);
   v.root.insertBefore(side,v.side);v.root.insertBefore(main,v.side);
@@ -137,12 +137,16 @@ function pmBuild(v){
 }
 function pmDraw(v,scrollEnd=false){
   if(!v.pmSide)return;
-  v.root.classList.add('pm-mode');v.root.classList.toggle('side-open',chat.side);
+  v.pmDrawn=true;v.root.classList.add('pm-mode');v.root.classList.toggle('side-open',chat.side);
   const key=typeof chatFocusKey==='function'?chatFocusKey(v.root):null;
   pmDrawSide(v.pmSide);pmDrawMain(v,scrollEnd);
   if(key&&typeof chatRestoreFocus==='function')chatRestoreFocus(v.root,key);
 }
 function pmAvatar(f,size){const a=chatEl('span','chat-avatar'+(size?' '+size:''),chatInitials(f.name));a.style.setProperty('--c',f.color);a.setAttribute('aria-hidden','true');if(f.unread)a.dataset.ring='1';return a;}
+// Leaving the private mode empties what it drew, so the public columns are the only ones with a head, a log and a composer in the page.
+function pmHide(v){
+  if(!v.pmSide)return;v.pmDrawn=false;v.pmSide.replaceChildren();for(const e of Object.values(v.pm))e.replaceChildren();v.pmComposeKey='';v.pmFor=null;
+}
 function pmDrawSide(side){
   const d=pmState.data,head=chatEl('div','pm-side-head');
   head.append(chatEl('h2','pm-side-title',pmw('inbox')));
@@ -181,7 +185,7 @@ function pmDrawMain(v,scrollEnd){
   const f=pmFriend(pmState.current),d=pmState.data,sl=v.pm;
   sl.note.replaceChildren(...(!pmState.noteGone&&pmStored('note')!=='1'?[pmNote()]:[]));
   if(!f){
-    const top=chatEl('div','chat-head pm-head');top.append(pmSideToggle(),chatEl('span','pm-head-title',pmw('title')));sl.head.replaceChildren(top);
+    const top=chatEl('div','pm-head');top.append(pmSideToggle(),chatEl('span','pm-head-title',pmw('title')));sl.head.replaceChildren(top);
     sl.warn.replaceChildren();sl.log.hidden=true;sl.compose.hidden=true;sl.empty.hidden=false;v.pmComposeKey='';v.pmFor=null;
     const lock=chatEl('div','pm-empty-lock');lock.append(chatIcon('lock'));
     const act=chatEl('div','pm-empty-actions');
@@ -218,7 +222,7 @@ function pmNote(){
 }
 function pmSideToggle(){const b=chatBtn('chat-icon-btn visible chat-side-toggle','☰',pmw('back'),()=>{chat.side=!chat.side;pmRedraw();});b.dataset.focus='pm-side-toggle';return b;}
 function pmHead(f){
-  const h=chatEl('div','chat-head pm-head');
+  const h=chatEl('div','pm-head');
   const who=chatEl('div','pm-who');who.append(pmAvatar(f,'pm-av'));
   const text=chatEl('div','pm-who-text');text.append(chatEl('span','pm-who-name',f.name+' #'+f.tag));
   const sub=chatEl('span','pm-who-sub');const lock=chatEl('span','pm-lock-ic');lock.append(chatIcon('lock'));sub.append(lock,chatEl('span','',f.verified?pmw('lock')+' · '+pmw('verified'):pmw('lock')));text.append(sub);who.append(text);

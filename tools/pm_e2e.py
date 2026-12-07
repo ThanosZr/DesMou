@@ -62,14 +62,14 @@ def run(browser, root, out):
             expect(rail).to_have_count(1)
             expect(rail).to_have_attribute('aria-label', 'Private messages')
             require(not asked, 'nothing of the private area is requested before it is opened: %r' % asked)
-            expect(chat.locator('.chat-side:not(.chat-priv)')).to_be_visible()
+            expect(chat.locator('.chat-side')).to_be_visible()
             expect(chat.locator('.pm-side')).to_be_hidden()
             out['rail'] = 'the private area is one button on the rail; nothing requested before it is opened'
 
             # --- Opened: the inbox, the honest note, the empty state with its three doors.
             rail.click()
             expect(chat).to_have_class(re.compile(r'\bpm-mode\b'))
-            expect(chat.locator('.chat-side:not(.chat-priv)')).to_be_hidden()
+            expect(chat.locator('.chat-side')).to_be_hidden()
             expect(chat.locator('.pm-side')).to_be_visible()
             note = chat.locator('.pm-note')
             expect(note).to_contain_text('relay is not connected')
