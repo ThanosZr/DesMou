@@ -53,6 +53,15 @@ PASTE = """async ([selector, name, w, h]) => {
 }""" % MAKE
 
 
+# Whether a paste made by a script carries a file to the page's listener. It does in Chromium; Firefox gives such an event no data
+# (as tools/e2e_engine.script_paste_carries says for text, USER D257), so there the same pictures are dropped instead and the report says so.
+PASTE_CARRIES = """() => { const i = document.createElement('div'); let n = -1;
+  i.addEventListener('paste', (e) => { n = e.clipboardData ? e.clipboardData.files.length : -1; });
+  const dt = new DataTransfer(); dt.items.add(new File(['x'], 'x.png', { type: 'image/png' }));
+  i.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+  return n === 1; }"""
+
+
 def run(browser, server):
     from playwright.sync_api import expect
     course, md, tex = seed_documents(server)
@@ -103,12 +112,16 @@ def run(browser, server):
     out['crop'] = 'a part: %s' % part
 
     # 4. A pasted screenshot waits in the queue; «Next» reads it.
-    page.evaluate(PASTE, ['[data-imgtex]', 'clipboard.png', 300, 120])
+    pastes = page.evaluate(PASTE_CARRIES)
+    if pastes:
+        page.evaluate(PASTE, ['[data-imgtex]', 'clipboard.png', 300, 120])
+    else:
+        page.evaluate(DROP, ['[data-imgtex-drop]', 'clipboard.png', 300, 120, 'image/png'])
     expect(box.locator('[data-imgtex-next]')).to_contain_text('(1)')
     box.locator('[data-imgtex-next]').click()
     expect(box.locator('[data-imgtex-size]')).to_contain_text('300 × 120')
     expect(latex).to_have_value(re.compile(r'^\\frac\{a\}\{b\} \+ \d$'))
-    out['paste'] = 'queued, then read'
+    out['paste'] = 'queued, then read' if pastes else 'a script cannot paste a file in this engine: dropped instead, queued, then read'
 
     # 5. «Insert» into the open Markdown solution, at its caret.
     page.locator('#docs').click()
@@ -132,10 +145,13 @@ def run(browser, server):
     panel = ed.locator('.dt-panel[data-dt-panel="eq"]')
     expect(panel).to_be_visible()
     expect(panel.locator('[data-dt-img-drop]')).to_be_visible()
-    page.evaluate(PASTE, ['.dt-panel[data-dt-panel="eq"]', 'builder.png', 400, 160])
+    if pastes:
+        page.evaluate(PASTE, ['.dt-panel[data-dt-panel="eq"]', 'builder.png', 400, 160])
+    else:
+        page.evaluate(DROP, ['.dt-panel[data-dt-panel="eq"]', 'builder.png', 400, 160, 'image/png'])
     expect(panel.locator('[data-dt-eq-code]')).to_have_value(re.compile(r'^\\frac\{a\}\{b\} \+ \d$'))
     expect(panel).to_contain_text('Διαβάστηκε από εικόνα')
-    out['builder'] = 'pasted on the builder, read into its code box'
+    out['builder'] = ('pasted' if pastes else 'dropped (no scripted paste here)') + ' on the builder, read into its code box'
 
     # 7. A picture dropped on the Markdown source opens the box with it; «Insert» goes back to that solution.
     before = src.input_value()
