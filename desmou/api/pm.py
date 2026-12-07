@@ -42,19 +42,22 @@ PAGE = 100
 LIKE = model.LIKE
 SKEW_MS = 5 * 60 * 1000
 ELENA_COLOR = '#db2777'
-PARTNERS = {'elena': ('Elena', ELENA_COLOR, 'pm-elena'), 'petros': ('Petros', '#0f766e', 'pm-petros')}
+# D385 (USER 07/12/2026 13:28, and «Ναι κάντο τώρα» at 20:17): the rehearsal partners are Despina and Ermioni, named in the language the rehearsal was
+# started in, so a name is the same in the list, the header and the text. The keys and the folders keep their first names: they hold the partners'
+# keys, and a rehearsal already on goes on with them (the name follows at the next sync, desmou.api.pm.PmAPI.sync).
+PARTNERS = {'elena': ({'el': 'Δέσποινα', 'en': 'Despina'}, ELENA_COLOR, 'pm-elena'), 'petros': ({'el': 'Ερμιόνη', 'en': 'Ermioni'}, '#0f766e', 'pm-petros')}
 HEX64 = model.HEX64
 GREEK = re.compile('[Ͱ-Ͽἀ-῿]')
 
 ELENA = {
     'el': {
-        'hello': 'Γεια! Είμαι η Ελένη, ένα δοκιμαστικό αντίγραφο του DesMou στον ίδιο υπολογιστή με εσένα. Δεν είμαι άνθρωπος: μιλάμε για πρόβα. '
+        'hello': 'Γεια! Είμαι η Δέσποινα, ένα δοκιμαστικό αντίγραφο του DesMou στον ίδιο υπολογιστή με εσένα. Δεν είμαι άνθρωπος: μιλάμε για πρόβα. '
                  'Κάθε μήνυμα που ανταλλάσσουμε κρυπτογραφείται με το δικό μου κλειδί και ανοίγει μόνο με το δικό σου.',
         'echo': 'Το έλαβα κρυπτογραφημένο: «%s». Δεν έφυγε τίποτα από τον υπολογιστή σου, γιατί το relay δεν είναι συνδεδεμένο.',
         'more': 'Δες το λουκέτο και τον αριθμό ασφαλείας στην κορυφή: είναι οι ίδιοι και στις δύο πλευρές.',
     },
     'en': {
-        'hello': 'Hi! I am Elena, a rehearsal copy of DesMou on this same computer. I am not a person: this is a rehearsal. '
+        'hello': 'Hi! I am Despina, a rehearsal copy of DesMou on this same computer. I am not a person: this is a rehearsal. '
                  'Every message we exchange is encrypted with my key and opens only with yours.',
         'echo': 'I received it encrypted: "%s". Nothing left your computer, because the relay is not connected.',
         'more': 'Look at the lock and the safety number at the top: they are the same on both sides.',
@@ -71,6 +74,7 @@ class PmAPI(GroupsMixin):
         self.clock = clock or time.time
         self.hub = hub or LocalHub(self.paths.private / 'pm-local.sqlite3', self.clock)
         self.name, self.color, self.partner = name, color, partner
+        self.partner_key = None  # 'elena' or 'petros' on a partner's own copy (D385)
         self.lock = threading.RLock()
         self._state = None
         self._dh = {}
@@ -353,6 +357,9 @@ class PmAPI(GroupsMixin):
             out = self._sync_once()
             if self.partner and self.state()['rehearsal']:
                 me = self.keys()[1].hex()
+                for partner in self._partners_on():  # D385: a partner's new name reaches the person's list (the same keys, a newer bundle)
+                    if self._add_friend(partner.keys()[3]):
+                        self._write()
                 for _ in range(4):  # keys and answers take a few turns between the copies; four are enough for a group of three
                     moved = False
                     for partner in self._partners_on():
@@ -369,11 +376,14 @@ class PmAPI(GroupsMixin):
         """A partner's own copy (its key, its folder under this person's private scope), made on first use."""
         if key not in self._partners:
             from desmou.api.chat import ChatAPI
-            name, color, folder = PARTNERS[key]
+            names, color, folder = PARTNERS[key]
             root = self.paths.private / folder
             directory(root)
-            self._partners[key] = PmAPI(root, ChatAPI(root), self.hub, self.clock, name=name, color=color, partner=False)
-        return self._partners[key]
+            self._partners[key] = PmAPI(root, ChatAPI(root), self.hub, self.clock, name=names['el'], color=color, partner=False)
+            self._partners[key].partner_key = key
+        partner = self._partners[key]
+        partner.name = PARTNERS[key][0][self.state().get('rlang', 'el')]  # keys() signs a new bundle when the name changes
+        return partner
 
     def elena(self):
         return self._partner('elena')
@@ -390,7 +400,7 @@ class PmAPI(GroupsMixin):
         """A partner's turn: open what the person sent and answer (Elena each message, Petros with a ♥ in the group); True if it wrote or received anything."""
         got = self._sync_once()
         wrote = bool(got['received'] or got['dirty'])
-        if self.name == 'Elena':
+        if self.partner_key == 'elena':
             for fid, text in got['new']:
                 if fid == me:
                     lang = ELENA['el'] if GREEK.search(text) else ELENA['en']
@@ -415,6 +425,7 @@ class PmAPI(GroupsMixin):
             state = self.state()
             me = self.keys()
             if data['on']:
+                state['rlang'] = data.get('lang', 'el')  # D385: the partners are named in this language
                 elena = self.elena()
                 theirs = elena.keys()
                 self._add_friend(theirs[3], rehearsal=True)

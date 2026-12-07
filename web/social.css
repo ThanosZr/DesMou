@@ -163,6 +163,14 @@ html[data-shell=new] aside>nav>#home{width:52px;height:52px;margin-bottom:6px;bo
 html[data-shell=new] aside>nav>#home:hover:not(:disabled),html[data-shell=new] aside>nav>#home[aria-pressed=true]{background:transparent;border-radius:16px}
 html[data-shell=new] aside>nav>#home .k-home-mark{width:44px;height:44px;filter:none}
 html[data-shell=new] aside>nav>button#cancel:not(:disabled){color:var(--k-ff3040)}
+/* D385 (USER 07/12/2026 20:20, «χρώματα αλλά όχι πολύ έντονα… εναλλακτική»): Settings ▸ Open views ▸ «Το καθένα με το δικό του απαλό χρώμα». Each symbol takes its
+   button's own accent (web/app.css, --accent) and a faint wash of it; hover and the open view deepen the wash, the bar at the left takes the colour too. One colour
+   (data-rail=mono, the default) is as before. */
+html[data-shell=new][data-rail=color] aside>nav>button:not(#home){color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,transparent)}
+html[data-shell=new][data-rail=color] aside>nav>button:not(#home):hover:not(:disabled){color:var(--accent);background:color-mix(in srgb,var(--accent) 16%,transparent)}
+html[data-shell=new][data-rail=color] aside>nav>button:not(#home)[aria-pressed=true]{color:var(--accent);background:color-mix(in srgb,var(--accent) 22%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 35%,transparent)}
+html[data-shell=new][data-rail=color] aside>nav>button:not(#home)::after{background:var(--accent)}
+html[data-shell=new][data-rail=color] aside>nav>button:not(#home):disabled{background:transparent}
 html[data-shell=new] aside>.menu-more-wrap{width:var(--s-rail);background:var(--k-ffffff);border-right:1px solid var(--k-d2e0ec);border-top:1px solid var(--k-d2e0ec)}
 html[data-shell=new] aside>.menu-more-wrap #menu-more{border-radius:999px;color:var(--k-536d81)}
 
@@ -237,6 +245,10 @@ html[data-shell=new] .tabs button:not(.dock-tool):not(.dock-chip),html[data-shel
 html[data-shell=new] .tabs button:not(.dock-tool):not(.dock-chip):hover:not(:disabled){background:transparent;color:var(--k-17344d)}
 html[data-shell=new] .tabs button:not(.dock-tool):not(.dock-chip)[aria-pressed=true],html[data-shell=new] .tabs button:not(.dock-tool):not(.dock-chip)[aria-selected=true],html[data-shell=new] .dock-tab[aria-current=true]{background:transparent;color:var(--k-17344d);border:0;box-shadow:inset 0 -2px 0 var(--k-17344d)}
 html[data-shell=new] .dock-tab.keyed{box-shadow:inset 0 -2px 0 var(--tg)}
+/* D385: with many views open a tab kept shrinking to one letter and an ellipsis; it now stops at a width that still reads (about ten letters) and the strip
+   scrolls sideways instead, with a thin scrollbar; the open tab is brought into view (web/docking.js) */
+html[data-shell=new] .dock-head>.tabs{overflow-x:auto;overflow-y:hidden;scrollbar-width:thin}
+html[data-shell=new] .dock-head>.tabs>.dock-tab{flex:0 1 auto;min-width:7.5rem}
 html[data-shell=new] .dock-chip{border-radius:999px!important;height:22px;align-self:center}
 html[data-shell=new] .dock-tool{width:34px;height:34px;min-width:0;padding:0;border:0;border-radius:50%;background:transparent;color:var(--k-536d81);font-size:.95rem}
 html[data-shell=new] .dock-tool:hover{background:var(--k-e0edf8);color:var(--k-17344d)}
@@ -555,5 +567,18 @@ html[data-nav-zone]::after{content:"";position:fixed;left:var(--k-nav-zx,0);top:
 .navigator-pop-btn .k-ico{width:18px;height:18px}
 .navigator-pop-body{flex:1;min-height:0;overflow:auto;padding:12px 14px 14px;overscroll-behavior:contain}
 .navigator-pop-body .navigator-root{min-height:0}
+/* D385: the head already says «Navigator»: the view's own title is not repeated inside the card (its line under the title stays) */
+.navigator-pop-body .navigator-root>.planner-head>h2{display:none}
+/* D385: the Navigator's own zoom (its content only: the head and its buttons keep their size) and its settings row */
+.navigator-pop-body{zoom:var(--k-nav-zoom,1)}
+.navigator-pop-settings{display:flex;flex-direction:column;gap:8px;flex:none;padding:10px 14px 12px 18px;border-bottom:1px solid var(--k-d2e0ec);background:var(--k-f6f9fc)}
+.navigator-pop-settings[hidden]{display:none}
+.navigator-pop-setting{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.navigator-pop-label{flex:1 1 9rem;font-size:.85rem;font-weight:600;color:var(--k-536d81)}
+.navigator-pop-step{min-width:2.4rem;height:2rem;padding:0 .6rem;border:1px solid var(--k-d2e0ec);border-radius:999px;background:var(--k-ffffff);color:var(--k-17344d);font-weight:700;cursor:pointer}
+.navigator-pop-step:hover:not(:disabled),.navigator-pop-step:focus-visible{background:var(--k-e0edf8)}
+.navigator-pop-step:disabled{opacity:.4;cursor:default}
+.navigator-pop-value{min-width:3.6rem;text-align:center;font-variant-numeric:tabular-nums;font-weight:700;color:var(--k-17344d)}
+.navigator-pop-setting select{flex:1 1 10rem;min-width:0;height:2rem;border:1px solid var(--k-d2e0ec);border-radius:10px;background:var(--k-ffffff);color:var(--k-17344d);padding:0 .5rem}
 @media (max-width:640px){.k-fab{right:14px;bottom:14px}.navigator-pop{right:8px;bottom:8px;border-radius:22px;height:min(40rem,calc(100vh - 24px))}}
 @media (prefers-reduced-motion:reduce){.navigator-pop-in{animation:none}.k-fab,.k-fab-label{transition:none}}

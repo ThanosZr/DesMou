@@ -51,7 +51,7 @@ for (const k of Object.keys(words.en)) {
   eq(holes('el'), holes('en'), 'the same placeholders in both languages: ' + k);
   ok(words.el[k].trim() && words.en[k].trim(), 'no empty word: ' + k);
 }
-eq(run("pmw('lockNote',{n:'Elena'})").includes('Elena'), true, 'a placeholder is filled');
+eq(run("pmw('lockNote',{n:'Despina'})").includes('Despina'), true, 'a placeholder is filled');
 eq(run("(lang='en', pmw('send'))"), 'Send', 'English');
 eq(run("(lang='el', pmw('send'))"), 'Αποστολή', 'Greek');
 eq(run("pmw('no such word')"), 'no such word', 'an unknown word shows itself, never an error');

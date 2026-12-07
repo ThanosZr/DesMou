@@ -39,7 +39,7 @@ class SettingsContract(unittest.TestCase):
         self.assertTrue(value['planner']['crash_safe_drafts'])
         self.assertEqual(value['forum'], {'url': 'https://shmmy.ntua.gr/forum/', 'search': '', 'courses': {}, 'window': 'app', 'keep_signin': False})  # USER 28/11/2026; R56 iteration 11; the window by default: USER D249
         self.assertEqual(value['workspace'], {'grouping': 'course', 'collapse_others': True, 'font': 'system', 'menu': [], 'menu_hidden': [], 'menu_only': False,
-                                              'theme': 'system', 'text_size': 'normal', 'intro': True})  # USER D247/D249; D2: the system's theme by default (USER D285 (2)); D346: no layout setting any more
+                                              'theme': 'system', 'text_size': 'normal', 'intro': True, 'rail': 'mono'})  # USER D247/D249; D2: the system's theme by default (USER D285 (2)); D346: no layout setting any more
 
     def test_a_value_saved_before_d249_moves_to_the_forum_window_once(self):
         from desmou.core.settings import upgrade
@@ -49,7 +49,7 @@ class SettingsContract(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate(old)
         new = validate(upgrade(old))
-        self.assertEqual((new['forum']['window'], new['workspace']), ('app', {'grouping': 'course', 'collapse_others': True, 'font': 'system', 'menu': [], 'menu_hidden': [], 'menu_only': False, 'theme': 'system', 'text_size': 'normal', 'intro': True}))
+        self.assertEqual((new['forum']['window'], new['workspace']), ('app', {'grouping': 'course', 'collapse_others': True, 'font': 'system', 'menu': [], 'menu_hidden': [], 'menu_only': False, 'theme': 'system', 'text_size': 'normal', 'intro': True, 'rail': 'mono'}))
         self.assertEqual(old['forum']['window'], 'browser')  # upgrade works on a copy
         # Saved after D249 (it has `workspace`), the person's choice of the browser stays.
         chosen = changed(forum__window='browser', workspace__grouping='manual')
@@ -213,6 +213,17 @@ class SettingsContract(unittest.TestCase):
         self.assertIs(validate(upgrade(older))['workspace']['intro'], True)
         off = changed(workspace__intro=False)
         self.assertIs(validate(upgrade(off))['workspace']['intro'], False)  # the person's choice is never overwritten
+
+    def test_the_left_menu_colours_are_one_of_two_and_older_values_read_mono(self):  # D385
+        from desmou.core.settings import upgrade
+        for ok in ('mono', 'color'):
+            validate(changed(workspace__rail=ok))
+        for bad in ('colour', '', None, True, ['color']):
+            with self.assertRaises(ValueError, msg=repr(bad)):
+                validate(changed(workspace__rail=bad))
+        older = default_settings()
+        del older['workspace']['rail']
+        self.assertEqual(validate(upgrade(older))['workspace']['rail'], 'mono')
 
     def test_only_the_current_record_is_stored(self):
         with tempfile.TemporaryDirectory() as root:

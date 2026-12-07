@@ -375,7 +375,7 @@ class Elena(unittest.TestCase):
     def test_elena_says_what_she_is_and_answers_through_the_real_envelopes(self):
         view = self.pm.set_rehearsal({'on': True, 'lang': 'en'})
         elena = view['friends'][0]
-        self.assertEqual((elena['name'], elena['rehearsal'], view['rehearsal']['on']), ('Elena', True, True))
+        self.assertEqual((elena['name'], elena['rehearsal'], view['rehearsal']['on']), ('Despina', True, True))  # D385: Elena became Despina
         first = self.pm.thread({'id': elena['id']})['messages'][0]['text']
         self.assertIn('rehearsal', first)
         self.assertIn('not a person', first)

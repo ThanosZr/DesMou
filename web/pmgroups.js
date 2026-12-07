@@ -6,7 +6,7 @@
 Object.assign(pmWords.en,{
   groupNew:'New group',groupNewTitle:'New group',groupName:'Group name',groupPick:'Members',groupCreate:'Create group',
   groupHelp:'Only the members can read what is written here. Each member holds a key of their own, and the keys change when somebody leaves or is removed.',
-  groupNoFriends:'A group is made of friends. Invite a friend first, or rehearse a group with Elena and Petros.',groupTag:'group',groupSub:'{n} members',
+  groupNoFriends:'A group is made of friends. Invite a friend first, or rehearse a group with Despina and Ermioni.',groupTag:'group',groupSub:'{n} members',
   groupLockNote:'Messages in this group are end-to-end encrypted: only its {n} members can read them. New keys are made when somebody leaves.',
   groupInvite:'You are invited to “{g}”',groupInviteBy:'Invitation from {n}',groupInviteBody:'Joining gives you the keys to read what is written from the moment you were added, and nothing before it. Nobody can read your messages until you join.',
   groupJoin:'Join',groupDecline:'Decline',members:'Members',admin:'admin',addMember:'Add a member',addMemberNone:'Every friend of yours is in this group already.',removeMember:'Remove',makeAdmin:'Make admin',
@@ -14,13 +14,13 @@ Object.assign(pmWords.en,{
   leaveLast:'You are the only admin: make somebody else an admin before you leave.',rename:'Rename group',newChannel:'New channel',channelName:'Channel name',nameField:'Name',save:'Save',
   groupOut:'You are no longer in this group. What you already had stays on this computer until you delete it.',groupForget:'Delete group from this computer',groupForgetAsk:'Delete this group and its messages from this computer?',
   groupRekey:'The removal is waiting for new keys: the first remaining admin makes them when they are online. Until then, the old keys are still in use.',
-  inChannel:'Message #{c}',groupLimit:'A group holds at most {n} members.',rehearseGroup:'Rehearse a group with Elena and Petros',
+  inChannel:'Message #{c}',groupLimit:'A group holds at most {n} members.',rehearseGroup:'Rehearse a group with Despina and Ermioni',
   chooserTitle:'Create',chooserCategory:'A public category in the chat',chooserCategoryHint:'Visible to everybody who uses this chat.',chooserGroup:'A private group',chooserGroupHint:'End to end: only its members can read it.',
   groupEmptyChannel:'No messages in this channel yet.',likedBy:'Liked by {n}'});
 Object.assign(pmWords.el,{
   groupNew:'Νέα ομάδα',groupNewTitle:'Νέα ομάδα',groupName:'Όνομα ομάδας',groupPick:'Μέλη',groupCreate:'Δημιουργία ομάδας',
   groupHelp:'Μόνο τα μέλη μπορούν να διαβάσουν ό,τι γράφεται εδώ. Κάθε μέλος έχει δικό του κλειδί, και τα κλειδιά αλλάζουν όταν κάποιος φεύγει ή αφαιρείται.',
-  groupNoFriends:'Μια ομάδα φτιάχνεται από φίλους. Κάλεσε πρώτα έναν φίλο ή κάνε πρόβα ομάδας με την Ελένη και τον Πέτρο.',groupTag:'ομάδα',groupSub:'{n} μέλη',
+  groupNoFriends:'Μια ομάδα φτιάχνεται από φίλους. Κάλεσε πρώτα έναν φίλο ή κάνε πρόβα ομάδας με τη Δέσποινα και την Ερμιόνη.',groupTag:'ομάδα',groupSub:'{n} μέλη',
   groupLockNote:'Τα μηνύματα αυτής της ομάδας είναι κρυπτογραφημένα από άκρο σε άκρο: μόνο τα {n} μέλη της μπορούν να τα διαβάσουν. Όταν κάποιος φεύγει, φτιάχνονται νέα κλειδιά.',
   groupInvite:'Σε προσκαλούν στην ομάδα «{g}»',groupInviteBy:'Πρόσκληση από τον/την {n}',groupInviteBody:'Η συμμετοχή σου δίνει τα κλειδιά για να διαβάζεις ό,τι γράφεται από τη στιγμή που προστέθηκες, και τίποτα πριν. Κανείς δεν μπορεί να διαβάσει τα μηνύματά σου ώσπου να συμμετάσχεις.',
   groupJoin:'Συμμετοχή',groupDecline:'Απόρριψη',members:'Μέλη',admin:'διαχειριστής',addMember:'Πρόσθεση μέλους',addMemberNone:'Όλοι οι φίλοι σου είναι ήδη σε αυτή την ομάδα.',removeMember:'Αφαίρεση',makeAdmin:'Να γίνει διαχειριστής',
@@ -28,7 +28,7 @@ Object.assign(pmWords.el,{
   leaveLast:'Είσαι ο μόνος διαχειριστής: κάνε πρώτα κάποιον άλλον διαχειριστή και μετά φύγε.',rename:'Μετονομασία ομάδας',newChannel:'Νέο κανάλι',channelName:'Όνομα καναλιού',nameField:'Όνομα',save:'Αποθήκευση',
   groupOut:'Δεν είσαι πια σε αυτή την ομάδα. Ό,τι είχες μένει σε αυτόν τον υπολογιστή ώσπου να το διαγράψεις.',groupForget:'Διαγραφή ομάδας από αυτόν τον υπολογιστή',groupForgetAsk:'Να διαγραφεί αυτή η ομάδα και τα μηνύματά της από αυτόν τον υπολογιστή;',
   groupRekey:'Η αφαίρεση περιμένει νέα κλειδιά: τα φτιάχνει ο πρώτος διαχειριστής που μένει, όταν συνδεθεί. Ως τότε χρησιμοποιούνται ακόμη τα παλιά.',
-  inChannel:'Μήνυμα στο #{c}',groupLimit:'Μια ομάδα χωράει το πολύ {n} μέλη.',rehearseGroup:'Πρόβα ομάδας με την Ελένη και τον Πέτρο',
+  inChannel:'Μήνυμα στο #{c}',groupLimit:'Μια ομάδα χωράει το πολύ {n} μέλη.',rehearseGroup:'Πρόβα ομάδας με τη Δέσποινα και την Ερμιόνη',
   chooserTitle:'Δημιουργία',chooserCategory:'Μια δημόσια κατηγορία στο chat',chooserCategoryHint:'Την βλέπει όποιος χρησιμοποιεί αυτό το chat.',chooserGroup:'Μια ιδιωτική ομάδα',chooserGroupHint:'Από άκρο σε άκρο: μόνο τα μέλη της τη διαβάζουν.',
   groupEmptyChannel:'Δεν υπάρχουν μηνύματα σε αυτό το κανάλι ακόμη.',likedBy:'Του άρεσε σε {n}'});
 if(typeof CHAT_ICONS!=='undefined')Object.assign(CHAT_ICONS,{

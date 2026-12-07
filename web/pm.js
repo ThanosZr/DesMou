@@ -3,7 +3,7 @@
 // A «Private» button under the chat's «M» switches the chat panel to an inbox in the feel of Instagram's
 // direct messages (the list of conversations, bubbles, a ♥ on a double click, replies as quotes) beside the
 // Discord-like rail. Everything the screen shows comes from /api/pm/* (desmou/api/pm.py): the real
-// encryption between this copy and a friend's, today through a LOCAL transport and, for a rehearsal, Elena.
+// encryption between this copy and a friend's, today through a LOCAL transport and, for a rehearsal, Despina (D385: the rehearsal partners are Despina and Ermioni, Δέσποινα and Ερμιόνη in Greek).
 // The relay is not connected and the page says so, so nothing here claims that a message crossed the
 // internet. Nothing is requested until the person opens the private area (or has used it before).
 const pmWords={en:{
@@ -11,8 +11,8 @@ const pmWords={en:{
   lockNote:'Messages in this conversation are end-to-end encrypted: only you and {n} can read them. Tap the lock to compare safety numbers.',
   demo:'Rehearsal mode: the relay is not connected yet, so nothing leaves this computer. What you see is real encryption between two copies of DesMou on one disk.',
   demoMore:'What the relay would keep',dismiss:'Got it',loading:'Loading…',error:'Could not load the private messages.',
-  emptyTitle:'Private messages, end to end',emptyBody:'Invite a friend with a link, or rehearse with Elena, a second copy of DesMou on this computer. Only the two of you can read what you write.',
-  invite:'Invite a friend',acceptLink:'Open an invitation',rehearse:'Rehearse with Elena',stopRehearse:'Send Elena away',
+  emptyTitle:'Private messages, end to end',emptyBody:'Invite a friend with a link, or rehearse with Despina, a second copy of DesMou on this computer. Only the two of you can read what you write.',
+  invite:'Invite a friend',acceptLink:'Open an invitation',rehearse:'Rehearse with Despina',stopRehearse:'Send Despina away',
   inviteTitle:'Invite a friend',inviteHelp:'Send this link to the person you want to talk to. It works once. Whoever holds it can ask to be your friend, so send it only to them.',
   inviteLocal:'The relay is not connected yet: an invitation can be opened only by a copy of DesMou on this computer for now.',copy:'Copy link',copied:'Copied',newInvite:'New invitation',revoke:'Revoke',
   open:'Pending invitations',noInvites:'No pending invitations.',
@@ -26,14 +26,14 @@ const pmWords={en:{
   relayTitle:'What the relay keeps',relayHelp:'This is exactly what a transport stores for this conversation: opaque envelopes in mailboxes named by the two keys. No names, no text, no public keys. Today it is a mailbox on this computer, not the relay.',
   relayNone:'Nothing is kept for this conversation yet.',relayOut:'You write to',relayIn:'They write to',relayBytes:'{n} bytes',relayNote:'The relay would also see who writes, when and how much, and from which address: encryption hides the content, not that.',
   gaps:'{n} message(s) did not arrive.',back:'Conversations',close:'Close',unreadN:'{n} unread',
-  elenaOn:'Elena is here for a rehearsal.',rehearsalTag:'rehearsal',today:'Today',yesterday:'Yesterday',now:'now'},
+  elenaOn:'Despina is here for a rehearsal.',rehearsalTag:'rehearsal',today:'Today',yesterday:'Yesterday',now:'now'},
  el:{
   title:'Ιδιωτικά μηνύματα',button:'Ιδιωτικά μηνύματα',inbox:'Μηνύματα',lock:'Κρυπτογραφημένο από άκρο σε άκρο',
   lockNote:'Τα μηνύματα αυτής της συνομιλίας είναι κρυπτογραφημένα από άκρο σε άκρο: μόνο εσύ και ο/η {n} μπορείτε να τα διαβάσετε. Πάτα το λουκέτο για να συγκρίνετε αριθμούς ασφαλείας.',
   demo:'Δοκιμαστική λειτουργία: το relay δεν είναι ακόμη συνδεδεμένο, οπότε τίποτα δεν φεύγει από αυτόν τον υπολογιστή. Αυτό που βλέπεις είναι πραγματική κρυπτογράφηση ανάμεσα σε δύο αντίγραφα του DesMou στον ίδιο δίσκο.',
   demoMore:'Τι θα κρατούσε ο relay',dismiss:'Εντάξει',loading:'Φόρτωση…',error:'Δεν φορτώθηκαν τα ιδιωτικά μηνύματα.',
-  emptyTitle:'Ιδιωτικά μηνύματα, από άκρο σε άκρο',emptyBody:'Κάλεσε έναν φίλο με ένα link ή κάνε πρόβα με την Ελένη, ένα δεύτερο αντίγραφο του DesMou σε αυτόν τον υπολογιστή. Μόνο εσείς οι δύο διαβάζετε ό,τι γράφετε.',
-  invite:'Κάλεσε έναν φίλο',acceptLink:'Άνοιγμα πρόσκλησης',rehearse:'Πρόβα με την Ελένη',stopRehearse:'Αποχαιρετισμός στην Ελένη',
+  emptyTitle:'Ιδιωτικά μηνύματα, από άκρο σε άκρο',emptyBody:'Κάλεσε έναν φίλο με ένα link ή κάνε πρόβα με τη Δέσποινα, ένα δεύτερο αντίγραφο του DesMou σε αυτόν τον υπολογιστή. Μόνο εσείς οι δύο διαβάζετε ό,τι γράφετε.',
+  invite:'Κάλεσε έναν φίλο',acceptLink:'Άνοιγμα πρόσκλησης',rehearse:'Πρόβα με τη Δέσποινα',stopRehearse:'Αποχαιρετισμός στη Δέσποινα',
   inviteTitle:'Κάλεσε έναν φίλο',inviteHelp:'Στείλε αυτό το link σε αυτόν που θέλεις να μιλήσεις. Ισχύει μία φορά. Όποιος το έχει μπορεί να ζητήσει να γίνει φίλος σου, γι’ αυτό στείλ’ το μόνο σε εκείνον.',
   inviteLocal:'Το relay δεν είναι ακόμη συνδεδεμένο: προς το παρόν μια πρόσκληση ανοίγει μόνο από αντίγραφο του DesMou σε αυτόν τον υπολογιστή.',copy:'Αντιγραφή link',copied:'Αντιγράφηκε',newInvite:'Νέα πρόσκληση',revoke:'Ακύρωση',
   open:'Εκκρεμείς προσκλήσεις',noInvites:'Καμία εκκρεμής πρόσκληση.',
@@ -47,7 +47,7 @@ const pmWords={en:{
   relayTitle:'Τι κρατά ο relay',relayHelp:'Αυτό ακριβώς αποθηκεύει ένα transport για αυτή τη συνομιλία: αδιαφανείς φάκελοι σε γραμματοκιβώτια που ονομάζονται από τα δύο κλειδιά. Χωρίς ονόματα, χωρίς κείμενο, χωρίς δημόσια κλειδιά. Σήμερα είναι ένα γραμματοκιβώτιο σε αυτόν τον υπολογιστή, όχι ο relay.',
   relayNone:'Δεν κρατιέται ακόμη τίποτα για αυτή τη συνομιλία.',relayOut:'Εσύ γράφεις στο',relayIn:'Εκείνοι γράφουν στο',relayBytes:'{n} bytes',relayNote:'Ο relay θα έβλεπε επίσης ποιος γράφει, πότε και πόσο, και από ποια διεύθυνση: η κρυπτογράφηση κρύβει το περιεχόμενο, όχι αυτά.',
   gaps:'{n} μήνυμα(τα) δεν έφτασαν.',back:'Συνομιλίες',close:'Κλείσιμο',unreadN:'{n} μη αναγνωσμένα',
-  elenaOn:'Η Ελένη είναι εδώ για πρόβα.',rehearsalTag:'πρόβα',today:'Σήμερα',yesterday:'Χθες',now:'τώρα'}};
+  elenaOn:'Η Δέσποινα είναι εδώ για πρόβα.',rehearsalTag:'πρόβα',today:'Σήμερα',yesterday:'Χθες',now:'τώρα'}};
 if(typeof CHAT_ICONS!=='undefined')Object.assign(CHAT_ICONS,{
   lock:['M6 11h12v9H6z','M8.5 11V8a3.5 3.5 0 0 1 7 0v3'],
   userplus:['M10 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z','M3 20c0-3.3 3.1-6 7-6s7 2.7 7 6','M19 8v6','M16 11h6'],

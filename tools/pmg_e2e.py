@@ -1,11 +1,11 @@
 """D377 (P4) browser acceptance of the private groups of the chat (web/pmgroups.js, desmou/api/pm_groups.py), fully offline, on the synthetic seeded snapshot.
 What is real here: the page, the routes, the encryption (the 1:1 channel of the keys and the group's own chains, signatures inside), the files of the private scope.
-What is not: there is no relay. The transport is a mailbox file on this computer; the partners are second copies of DesMou in temporary folders (Elena and Petros,
+What is not: there is no relay. The transport is a mailbox file on this computer; the partners are second copies of DesMou in temporary folders (Despina and Ermioni,
 the rehearsal partners of the page itself, and Zoe, who is a friend with a group of her own). This is NOT the proof of D270 (that a relay cannot read), which needs the
 Worker and the owner's yes (slice P6); the page says so and the test checks that it does.
 
-Checked: a group is made from the page (name, friends chosen) and the invited copy is asked before it can read or write; the rehearsal group (Elena and Petros greet,
-Elena answers a message, Petros puts a ♥); channels as tabs (a new one, unread on the tab, a message kept in its channel); the members (admin, removal) and that the
+Checked: a group is made from the page (name, friends chosen) and the invited copy is asked before it can read or write; the rehearsal group (Despina and Ermioni greet,
+Despina answers a message, Ermioni puts a ♥); channels as tabs (a new one, unread on the tab, a message kept in its channel); the members (admin, removal) and that the
 removed copy reads nothing written after; an invitation from a friend's group (the card, Join, the first message with the author's name); leaving; the rail's «+»
 that still opens the public category and now also the private group; Greek; the dark scheme; the narrow layout. The page makes no request outside its own origin,
 only POSTs to /api/pm/, and raises no error.
@@ -75,7 +75,7 @@ def run(browser, root, out):
             expect(page.locator('[data-pmg-create]')).to_be_disabled()
             page.keyboard.press('Escape')
 
-            # --- The rehearsal group: Elena and Petros greet, in the general channel, with their names.
+            # --- The rehearsal group: Despina and Ermioni greet, in the general channel, with their names.
             chat.locator('.pm-empty [data-pmg-rehearse="start"]').click()
             group = chat.locator('[data-pmg-group]')
             expect(group).to_have_count(1)
@@ -84,13 +84,13 @@ def run(browser, root, out):
             expect(chat.locator('.pm-tab.active')).to_contain_text('general')
             log = chat.locator('.pm-log')
             expect(log.locator('.pm-msg')).to_have_count(2)
-            expect(log.locator('.pm-author', has_text='Elena')).to_have_count(1)
-            expect(log.locator('.pm-author', has_text='Petros')).to_have_count(1)
+            expect(log.locator('.pm-author', has_text='Despina')).to_have_count(1)
+            expect(log.locator('.pm-author', has_text='Ermioni')).to_have_count(1)
             expect(chat.locator('.pm-note')).to_contain_text('relay is not connected')
             shot(page, 'pmg-1-rehearsal')
-            out['rehearsal'] = 'Elena and Petros greet in general, each with their name; the note says the relay is not connected'
+            out['rehearsal'] = 'Despina and Ermioni greet in general, each with their name; the note says the relay is not connected'
 
-            # --- A message: Elena answers that it came in encrypted, Petros puts a ♥.
+            # --- A message: Despina answers that it came in encrypted, Ermioni puts a ♥.
             composer = chat.locator('.pm-input')
             expect(composer).to_have_attribute('placeholder', 'Message #general')
             composer.fill('Hello both, can you read this?')
@@ -101,7 +101,7 @@ def run(browser, root, out):
             expect(log.locator('.pm-msg.mine .pm-heart')).to_have_count(1)
             expect(composer).to_be_focused()
             shot(page, 'pmg-2-answers')
-            out['answers'] = 'Elena answers in the channel; Petros puts a heart on the message'
+            out['answers'] = 'Despina answers in the channel; Ermioni puts a heart on the message'
 
             # --- Channels as tabs: a new one, a message that stays in it, unread on the tab of the channel not shown.
             chat.locator('[data-pmg-channel-add]').click()
@@ -121,25 +121,25 @@ def run(browser, root, out):
             expect(log.locator('.pm-bubble', has_text='only in exams')).to_have_count(0)
             out['channels'] = 'a new channel is a tab; what is written there stays there'
 
-            # --- The members, and the removal of Petros: a new epoch, and his copy reads nothing after it.
+            # --- The members, and the removal of Ermioni: a new epoch, and her copy reads nothing after it.
             chat.locator('[data-pmg-members]').click()
             members = page.locator('.chat-dialog [data-pmg-member]')
             expect(members).to_have_count(3)
             expect(page.locator('.chat-dialog .pm-tag', has_text='admin')).to_have_count(1)
             shot(page, 'pmg-3-members')
-            petros_id = next(m['id'] for m in server.pm.view()['groups'][0]['members'] if m['name'] == 'Petros')
+            petros_id = next(m['id'] for m in server.pm.view()['groups'][0]['members'] if m['name'] == 'Ermioni')
             page.locator('[data-pmg-remove="%s"]' % petros_id).click()
             expect(page.locator('.chat-dialog')).to_have_count(0)
             expect(chat.locator('.pm-who-sub')).to_contain_text('2 members')
             gid = server.pm.view()['groups'][0]['id']
             require(server.pm.view()['groups'][0]['epoch'] == 1, 'the removal made new keys')
-            chat.locator('.pm-input').fill('after Petros: only for Elena')
+            chat.locator('.pm-input').fill('after Ermioni: only for Despina')
             chat.locator('.pm-input').press('Enter')
-            expect(chat.locator('.pm-log .pm-bubble', has_text='I received it in "general": "after Petros')).to_have_count(1)
+            expect(chat.locator('.pm-log .pm-bubble', has_text='I received it in "general": "after Ermioni')).to_have_count(1)
             texts = [m['text'] for m in server.pm.petros().group_thread({'id': gid, 'ch': 'general'})['messages']]
-            require(not any('after Petros' in t for t in texts), 'the removed copy holds nothing written after the new keys: %r' % texts)
-            require(server.pm.petros().view()['groups'][0]['out'] is True, 'his copy knows it is out')
-            out['removal'] = 'removing Petros makes new keys (epoch 1); his copy is out and holds nothing of what was written after'
+            require(not any('after Ermioni' in t for t in texts), 'the removed copy holds nothing written after the new keys: %r' % texts)
+            require(server.pm.petros().view()['groups'][0]['out'] is True, 'her copy knows it is out')
+            out['removal'] = 'removing Ermioni makes new keys (epoch 1); her copy is out and holds nothing of what was written after'
 
             # --- A friend, and a group of hers that invites the person: the card, Join, the first message with her name.
             link = server.pm.invite({})['invites'][0]['link']

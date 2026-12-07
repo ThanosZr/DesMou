@@ -844,8 +844,8 @@ function navigatorPanel(panel,t){
 // USER 14:44: «ο Navigator να είναι και αναδυόμενο παράθυρο, να ρωτάμε εύκολα». The same Navigator (the same rules, the same answers, the same
 // model), in a card beside the page: opened from the compass in the header or the round button at the corner, the cursor already in the
 // question, Escape closes it. Its questions are its own; «↗» opens them as the Navigator's view.
-const navPop={state:{log:[],draft:'',panel:null},box:null,fab:null,back:null,place:{mode:'float',x:null,y:null,w:27},drag:null,grip:null,frame:0};
-function navPopWords(){return lang==='el'?{ask:'Ρώτα το Navigator',title:'Navigator',expand:'Άνοιγμα ως προβολή',close:'Κλείσιμο',left:'Στερέωση αριστερά, δίπλα στο περιεχόμενο',right:'Στερέωση δεξιά, δίπλα στο περιεχόμενο',float:'Αιωρούμενο: σύρε την κεφαλίδα όπου θέλεις',grip:'Αλλαγή πλάτους (βέλη αριστερά και δεξιά)',place:'Θέση του Navigator'}:{ask:'Ask the Navigator',title:'Navigator',expand:'Open as a view',close:'Close',left:'Dock on the left, beside the content',right:'Dock on the right, beside the content',float:'Floating: drag the head anywhere',grip:'Change the width (left and right arrows)',place:'Where the Navigator sits'};}
+const navPop={state:{log:[],draft:'',panel:null},box:null,fab:null,back:null,place:{mode:'float',x:null,y:null,w:27},drag:null,grip:null,frame:0,zoom:1};
+function navPopWords(){return lang==='el'?{ask:'Ρώτα το Navigator',title:'Navigator',expand:'Άνοιγμα ως προβολή',close:'Κλείσιμο',left:'Στερέωση αριστερά, δίπλα στο περιεχόμενο',right:'Στερέωση δεξιά, δίπλα στο περιεχόμενο',float:'Αιωρούμενο: σύρε την κεφαλίδα όπου θέλεις',grip:'Αλλαγή πλάτους (βέλη αριστερά και δεξιά)',place:'Θέση του Navigator',settings:'Μέγεθος γραμμάτων',zoom:'Γράμματα του Navigator',smaller:'Μικρότερα (zoom out)',larger:'Μεγαλύτερα (zoom in)',reset:'Επαναφορά στο 100 %',app:'Γράμματα όλης της εφαρμογής'}:{ask:'Ask the Navigator',title:'Navigator',expand:'Open as a view',close:'Close',left:'Dock on the left, beside the content',right:'Dock on the right, beside the content',float:'Floating: drag the head anywhere',grip:'Change the width (left and right arrows)',place:'Where the Navigator sits',settings:'Text size',zoom:'Navigator text',smaller:'Smaller (zoom out)',larger:'Larger (zoom in)',reset:'Back to 100 %',app:'Text of the whole app'};}
 // ---------------------------------------------------------------- D365: the pop-up moves, docks to the left or right of the content and follows the text size
 // USER 20:26: «ο navigator να μπορεί να μετακινείται με κλικ και να μεταφέρεται, και επίσης να μπορεί να πηγαίνει δεξιά ή αριστερά και να
 // ενσωματώνεται σε μέρος της εφαρμογής, καθολικά να αλλάζουν τα μεγέθη του font size». Three places: floating (the head is dragged anywhere in the
@@ -864,6 +864,24 @@ function navPlaceClean(raw,view){
 }
 // The edge a dragged head is let go at: within `edge` pixels of the content's left or right side (the nearer one when both).
 function navZoneAt(x,left,right,edge){const l=x-left,r=right-x;if(l>edge&&r>edge)return '';return l<=r?'left':'right';}
+// D385 (USER 07/12/2026 20:20, «στον navigator να υπάρχει ρυθμίσεις που αλλάζει το font size κλπ να μπορεί να κάνει zoom out»): the Navigator's own zoom,
+// 80 % to 150 %, on the content only (CSS zoom, so what is written in rem follows too); private to this browser like its place. The size of the whole app
+// stays Settings ▸ Text size, and the same choice is offered beside it.
+const NAV_ZOOM_KEY='desmou.navigator.zoom',NAV_ZOOMS=[0.8,0.9,1,1.1,1.25,1.4,1.5];
+function navZoomClean(z){return NAV_ZOOMS.includes(z)?z:1;}
+function navZoomLoad(){try{return navZoomClean(JSON.parse(localStorage.getItem(NAV_ZOOM_KEY)||'1'));}catch{return 1;}}
+function navZoomSave(z){try{localStorage.setItem(NAV_ZOOM_KEY,JSON.stringify(z));}catch{}}
+// The next zoom in a direction (-1, +1) or 0 for 100 %: steps along NAV_ZOOMS, held at its ends.
+function navZoomStep(z,dir){const i=NAV_ZOOMS.indexOf(navZoomClean(z));return dir===0?1:NAV_ZOOMS[Math.min(NAV_ZOOMS.length-1,Math.max(0,i+dir))];}
+function navZoomApply(){
+    const box=navPop.box;if(!box)return;
+    box.style.setProperty('--k-nav-zoom',String(navPop.zoom));
+    const out=box.querySelector('[data-nav-zoom-value]');if(out)out.textContent=Math.round(navPop.zoom*100)+' %';
+    const less=box.querySelector('[data-nav-zoom="-1"]'),more=box.querySelector('[data-nav-zoom="1"]');
+    if(less)less.disabled=navPop.zoom<=NAV_ZOOMS[0];if(more)more.disabled=navPop.zoom>=NAV_ZOOMS[NAV_ZOOMS.length-1];
+    const app=box.querySelector('[data-nav-app-size]');if(app&&typeof settingsValue!=='undefined'&&settingsValue?.workspace)app.value=settingsValue.workspace.text_size||'normal';
+}
+function navZoomSet(dir){navPop.zoom=navZoomStep(navPop.zoom,dir);navZoomSave(navPop.zoom);navZoomApply();}
 function navPlaceLoad(){try{return JSON.parse(localStorage.getItem(NAV_PLACE_KEY)||'null');}catch{return null;}}
 function navPlaceSave(p){try{localStorage.setItem(NAV_PLACE_KEY,JSON.stringify({mode:p.mode,x:p.x,y:p.y,w:p.w}));}catch{}}
 function navPopMain(){return document.querySelector('.layout>main');}
@@ -953,18 +971,35 @@ function navPopMake(){
     const close=button('',()=>navigatorPopToggle(false));close.className='navigator-pop-btn';close.dataset.navPopClose='1';close.setAttribute('aria-label',w.close);close.title=w.close;if(typeof shellIcon==='function')close.append(shellIcon('close'));
     const placed=[['left','sidebar'],['float','float'],['right','dockright']].map(([mode,icon])=>{const b=button('',()=>navPopSet(mode));b.className='navigator-pop-btn navigator-pop-place';b.dataset.navPlace=mode;b.setAttribute('aria-label',w[mode]);b.setAttribute('aria-pressed','false');b.title=w[mode];if(typeof shellIcon==='function')b.append(shellIcon(icon));return b;});
     const group=node('span');group.className='navigator-pop-places';group.setAttribute('role','group');group.setAttribute('aria-label',w.place);group.append(...placed);
-    head.append(grow,group,expand,close);
+    const tune=button('',()=>{const row=box.querySelector('.navigator-pop-settings');row.hidden=!row.hidden;tune.setAttribute('aria-expanded',String(!row.hidden));if(!row.hidden){navZoomApply();row.querySelector('button:not(:disabled)')?.focus();}});
+    tune.className='navigator-pop-btn';tune.dataset.navPopSettings='1';tune.setAttribute('aria-label',w.settings);tune.setAttribute('aria-expanded','false');tune.setAttribute('aria-controls','navigator-pop-settings');tune.title=w.settings;
+    if(typeof shellIcon==='function')tune.append(shellIcon('sliders'));
+    head.append(grow,group,tune,expand,close);
+    // D385: the settings row (hidden until the sliders button opens it): the Navigator's zoom, and the whole app's text size
+    const row=node('div');row.className='navigator-pop-settings';row.id='navigator-pop-settings';row.hidden=true;row.setAttribute('role','group');row.setAttribute('aria-label',w.settings);
+    const zl=node('span',w.zoom);zl.className='navigator-pop-label';
+    const step=(dir,text,label)=>{const b=button(text,()=>navZoomSet(dir));b.className='navigator-pop-step';b.dataset.navZoom=String(dir);b.setAttribute('aria-label',label);b.title=label;return b;};
+    const value=node('output','100 %');value.className='navigator-pop-value';value.dataset.navZoomValue='1';value.setAttribute('aria-live','polite');
+    const zoomRow=node('div');zoomRow.className='navigator-pop-setting';zoomRow.append(zl,step(-1,'A−',w.smaller),value,step(1,'A+',w.larger),step(0,'↺',w.reset));
+    const al=node('label',w.app);al.className='navigator-pop-label';al.htmlFor='navigator-pop-app-size';
+    const sel=node('select');sel.id='navigator-pop-app-size';sel.dataset.navAppSize='1';
+    const sizes=typeof sw==='function'?[['small','ts_small'],['normal','ts_normal'],['large','ts_large'],['larger','ts_larger'],['largest','ts_largest']].map(([v,k])=>[v,sw(k)]):[['normal','100 %']];
+    for(const [v,t] of sizes){const o=node('option',t);o.value=v;sel.append(o);}
+    sel.addEventListener('change',()=>{if(typeof settingsWorkspaceSave==='function')settingsWorkspaceSave({text_size:sel.value});});
+    const appRow=node('div');appRow.className='navigator-pop-setting';appRow.append(al,sel);
+    row.append(zoomRow,appRow);
     head.addEventListener('pointerdown',navPopDragStart);head.addEventListener('pointermove',navPopDragMove);head.addEventListener('pointerup',navPopDragEnd);head.addEventListener('pointercancel',navPopDragEnd);
     const body=node('div');body.className='navigator-pop-body';
     const grip=node('div');grip.className='navigator-pop-grip';grip.setAttribute('role','separator');grip.setAttribute('aria-orientation','vertical');grip.setAttribute('aria-label',w.grip);grip.setAttribute('aria-valuemin',String(NAV_REM.min));grip.setAttribute('aria-valuemax',String(NAV_REM.max));grip.tabIndex=0;grip.hidden=true;
     grip.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'&&e.button!==0)return;const r=navPop.box.getBoundingClientRect();navPop.grip={id:e.pointerId,off:(navPop.place.mode==='left'?r.right:r.left)-e.clientX};try{grip.setPointerCapture(e.pointerId);}catch{}e.preventDefault();});
     grip.addEventListener('pointermove',navGripMove);grip.addEventListener('pointerup',navGripEnd);grip.addEventListener('pointercancel',navGripEnd);grip.addEventListener('keydown',navGripKey);
-    box.append(head,body,grip);
+    box.append(head,row,body,grip);
     box.addEventListener('animationend',e=>{if(e.target===box)box.classList.remove('navigator-pop-in');});
     box.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();navigatorPopToggle(false);$('k-nav')?.focus();}});
     document.body.append(box);
     navPop.box=box;navPop.state.panel=body;
     navPop.place=navPlaceClean(navPlaceLoad());
+    navPop.zoom=navZoomLoad();navZoomApply();
     window.addEventListener('resize',navPopRefresh);
     if(typeof ResizeObserver==='function'){const m=navPopMain();if(m)new ResizeObserver(navPopRefresh).observe(m);} // the sidebar, the rail or the text size moved the content
     return box;

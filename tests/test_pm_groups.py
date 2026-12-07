@@ -472,35 +472,45 @@ class Rehearsal(unittest.TestCase):
 
     def test_the_rehearsal_group_has_elena_and_petros_and_real_keys(self):
         view = self.pm.group_rehearsal({'lang': 'en'})
-        self.assertEqual([f['name'] for f in view['friends']], ['Elena', 'Petros'] if view['friends'][0]['name'] == 'Elena' else ['Petros', 'Elena'])
+        self.assertEqual([f['name'] for f in view['friends']], ['Despina', 'Ermioni'] if view['friends'][0]['name'] == 'Despina' else ['Ermioni', 'Despina'])
         group = view['groups'][0]
-        self.assertEqual((group['name'], group['rehearsal'], group['joined'], sorted(m['name'] for m in group['members'])), ('Rehearsal group', True, True, ['Elena', 'Petros', 'Ruth Test']))
+        self.assertEqual((group['name'], group['rehearsal'], group['joined'], sorted(m['name'] for m in group['members'])), ('Rehearsal group', True, True, ['Despina', 'Ermioni', 'Ruth Test']))
         said = self.texts(self.pm, group['id'])
-        self.assertEqual(sorted(n for n, _ in said), ['Elena', 'Petros'])
+        self.assertEqual(sorted(n for n, _ in said), ['Despina', 'Ermioni'])
         self.assertEqual(group['unread'], 2)
         self.pm.group_send({'id': group['id'], 'ch': 'general', 'text': 'Hello both'})
         self.pm.sync({})
         got = self.texts(self.pm, group['id'])
         self.assertEqual(got[2], ('Ruth Test', 'Hello both'))
-        self.assertTrue(got[3][0] == 'Elena' and 'Hello both' in got[3][1])
+        self.assertTrue(got[3][0] == 'Despina' and 'Hello both' in got[3][1])
         mine = self.pm.group_thread({'id': group['id'], 'ch': 'general'})['messages'][2]
-        self.assertEqual((mine['likes'], mine['likers']), (1, ['Petros']))
+        self.assertEqual((mine['likes'], mine['likers']), (1, ['Ermioni']))
+
+    def test_the_partners_are_named_in_the_language_of_the_rehearsal_and_renamed_in_place(self):  # D385
+        view = self.pm.set_rehearsal({'on': True, 'lang': 'en'})
+        self.assertEqual([f['name'] for f in view['friends'] if f['rehearsal']], ['Despina'])
+        view = self.pm.group_rehearsal({'lang': 'el'})  # the same partners, their keys kept: only the name follows the language
+        self.pm.sync({})
+        names = sorted(f['name'] for f in self.pm.view()['friends'] if f['rehearsal'])
+        self.assertEqual(names, ['Δέσποινα', 'Ερμιόνη'])
+        self.assertEqual(sorted(f['verified'] for f in self.pm.view()['friends']), [False, False])  # a new name is not a key change
+        self.assertFalse(any(f.get('changed') for f in self.pm.state()['friends'].values()))
 
     def test_removing_petros_blinds_his_copy(self):
         group = self.pm.group_rehearsal({'lang': 'el'})['groups'][0]
         self.assertEqual(group['name'], 'Δοκιμαστική ομάδα')
         gid = group['id']
-        petros = next(m for m in group['members'] if m['name'] == 'Petros')
+        petros = next(m for m in group['members'] if m['name'] == 'Ερμιόνη')
         self.pm.group_remove({'id': gid, 'member': petros['id']})
         self.pm.sync({})
-        self.pm.group_send({'id': gid, 'ch': 'general', 'text': 'Δεν πρέπει να το διαβάσει ο Πέτρος'})
+        self.pm.group_send({'id': gid, 'ch': 'general', 'text': 'Δεν πρέπει να το διαβάσει η Ερμιόνη'})
         self.pm.sync({})
-        names = [n for n, t in self.texts(self.pm, gid) if 'Πέτρος' in t or 'Petros' in t]
+        names = [n for n, t in self.texts(self.pm, gid) if 'Ερμιόνη' in t]
         self.assertEqual(self.pm.view()['groups'][0]['epoch'], 1)
-        self.assertIn('Elena', [n for n, t in self.texts(self.pm, gid)])
+        self.assertIn('Δέσποινα', [n for n, t in self.texts(self.pm, gid)])
         pg_petros = self.pm.petros()
         self.assertTrue(pg_petros.view()['groups'][0]['out'])
-        self.assertNotIn('Δεν πρέπει να το διαβάσει ο Πέτρος', [t for _, t in self.texts(pg_petros, gid)])
+        self.assertNotIn('Δεν πρέπει να το διαβάσει η Ερμιόνη', [t for _, t in self.texts(pg_petros, gid)])
         self.assertTrue(any('Δεν πρέπει' in t for _, t in self.texts(self.pm.elena(), gid)))
 
     def test_turning_the_rehearsal_off_takes_the_group_with_it(self):

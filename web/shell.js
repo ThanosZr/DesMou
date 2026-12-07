@@ -391,7 +391,7 @@ function shellStoriesDraw() {
 // A row of «Νέα»'s list: the course's name in its own span, so it stays on one line with an ellipsis after the badge.
 function shellRow(row) {
   const b = row.querySelector?.('[data-cm-course]') || row, t = b.firstChild;
-  if (t && t.nodeType === 3) { const s = node('span', t.textContent); s.className = 'k-name'; t.replaceWith(s); }
+  if (t && t.nodeType === 3) { const s = node('span', t.textContent); s.className = 'k-name'; s.title = t.textContent; t.replaceWith(s); }  // D385: the whole name on hover
   if (b.dataset?.cmCourse && row !== b) { row.dataset.card = 'course'; row.dataset.cardId = b.dataset.cmCourse; } // D5
   return row;
 }

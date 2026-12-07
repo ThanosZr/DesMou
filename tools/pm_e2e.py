@@ -1,14 +1,14 @@
 """D375 (P3) browser acceptance of the private conversations of the chat (web/pm.js, desmou/api/pm.py), fully offline, on the synthetic seeded
 snapshot. What is real here: the page, the routes, the encryption (X25519, ChaCha20-Poly1305, Ed25519 inside), the files of the private scope. What is
-not: there is no relay. The transport is a mailbox file on this computer and the partners are second copies of DesMou in temporary folders (Elena, the
+not: there is no relay. The transport is a mailbox file on this computer and the partners are second copies of DesMou in temporary folders (Despina, the
 rehearsal partner of the page itself, and Zoe, who opens an invitation as a friend would). This is NOT the proof of D270 (that a relay cannot read), which
 needs the Worker and the owner's yes (slice P6); the page says so and the test checks that it does.
 
 Checked: nothing of the private area is requested before it is opened, and the rail shows it; the honest note and the empty state with its five doors;
-the rehearsal (Elena's hello, her answer to a message, the focus of the composer kept while she answers); the lock, the words and the same 60-digit safety
+the rehearsal (Despina's hello, her answer to a message, the focus of the composer kept while she answers); the lock, the words and the same 60-digit safety
 number on both copies, the ✔ of the verification in the list and the head; a double click is a ♥ and a reply is a quote; «What the relay keeps» shows
 ciphertext and none of the words written; an invitation link opened by a second copy makes a friend, whose message is counted on the rail and in the list
-and read when opened; block, unblock, deletion and Elena's goodbye; the choice after a reload (the conversations stay, the private mode does not); the narrow
+and read when opened; block, unblock, deletion and Despina's goodbye; the choice after a reload (the conversations stay, the private mode does not); the narrow
 layout (the list slides over the conversation); Greek; the dark scheme. The page makes no request outside its own origin, only POSTs to /api/pm/, and raises
 no error.
 """
@@ -81,23 +81,23 @@ def run(browser, root, out):
             shot(page, 'pm-1-empty')
             out['empty'] = 'the note says the relay is not connected; five doors: invite, open an invitation, new group, rehearse, rehearse a group'
 
-            # --- The rehearsal: Elena says hello; a message and her answer; the composer keeps its focus.
+            # --- The rehearsal: Despina says hello; a message and her answer; the composer keeps its focus.
             empty.locator('[data-pm-rehearse="start"]').click()
             row = chat.locator('[data-pm-friend]')
             expect(row).to_have_count(1)
-            expect(row.locator('.pm-row-name')).to_have_text('Elena')
+            expect(row.locator('.pm-row-name')).to_have_text('Despina')
             expect(row.locator('.pm-tag')).to_have_text('rehearsal')
-            expect(chat.locator('.pm-who-name')).to_contain_text('Elena')
+            expect(chat.locator('.pm-who-name')).to_contain_text('Despina')
             expect(chat.locator('.pm-who-sub')).to_contain_text('End-to-end encrypted')
-            expect(chat.locator('.pm-lock-note')).to_contain_text('only you and Elena can read them')
+            expect(chat.locator('.pm-lock-note')).to_contain_text('only you and Despina can read them')
             log = chat.locator('.pm-log')
             expect(log.locator('.pm-bubble')).to_have_count(1)
             expect(log.locator('.pm-bubble').first).to_contain_text('I am not a person')
             composer = chat.locator('.pm-input')
             composer.click()
-            composer.fill('Hello Elena, can you read this?')
+            composer.fill('Hello Despina, can you read this?')
             composer.press('Enter')
-            expect(log.locator('.pm-msg.mine .pm-bubble')).to_have_text('Hello Elena, can you read this?')
+            expect(log.locator('.pm-msg.mine .pm-bubble')).to_have_text('Hello Despina, can you read this?')
             expect(log.locator('.pm-bubble')).to_have_count(3)  # hello, mine, her answer
             expect(log.locator('.pm-msg.theirs .pm-bubble').last).to_contain_text('I received it encrypted')
             expect(composer).to_have_value('')
@@ -109,7 +109,7 @@ def run(browser, root, out):
             require(page.evaluate('() => document.activeElement && document.activeElement.classList.contains("pm-input")'), 'a sync does not take the focus')
             composer.fill('')
             shot(page, 'pm-2-rehearsal')
-            out['rehearsal'] = 'Elena says hello and answers a message; the half written line and the focus survive a sync'
+            out['rehearsal'] = 'Despina says hello and answers a message; the half written line and the focus survive a sync'
 
             # --- A double click is a ♥ (a sealed message of its own); a reply is a quote.
             elena_bubble = log.locator('.pm-msg.theirs .pm-bubble').last
@@ -124,7 +124,7 @@ def run(browser, root, out):
             composer.press('Enter')
             quoted = log.locator('.pm-quote')
             expect(quoted).to_have_count(1)
-            expect(quoted).to_contain_text('Hello Elena, can you read this?')
+            expect(quoted).to_contain_text('Hello Despina, can you read this?')
             expect(chat.locator('.pm-replybar')).to_have_count(0)
             out['likes'] = 'a double click is a heart; a reply is a quote of the message'
 
@@ -154,7 +154,7 @@ def run(browser, root, out):
             expect(kept.nth(1)).to_be_visible()
             require(kept.count() >= 2, 'envelopes in both mailboxes')
             text = page.locator('.chat-dialog').inner_text()
-            for word in ('Hello Elena', 'and this is a reply', 'not a person'):
+            for word in ('Hello Despina', 'and this is a reply', 'not a person'):
                 require(word not in text, 'the relay inspector shows no plaintext: %r' % word)
             require('"v":1' in text and '"ct"' in text, 'it shows the envelopes')
             page.locator('.chat-dialog .chat-icon-btn').first.click()
@@ -245,7 +245,7 @@ def run(browser, root, out):
             shot(page, 'pm-8-narrow-chat')
             out['narrow'] = 'the list slides over the conversation and closes when one is chosen'
 
-            # --- Elena's goodbye (and what it leaves).
+            # --- Despina's goodbye (and what it leaves).
             page.set_viewport_size({'width': 1440, 'height': 900})
             chat.locator('.pm-side [data-pm-rehearse="on"]').click()
             expect(chat.locator('[data-pm-friend]')).to_have_count(0)

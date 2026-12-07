@@ -1163,6 +1163,15 @@ function dockHead(g, t) {
   );
   for (const [action, symbol, label, fn] of tools) actions.append(dockTool(action, symbol, label, fn, t));
   head.append(tabs, actions);
+  // D385: tabs keep a width that reads and the strip scrolls sideways (web/social.css); the open tab is brought into view, only the strip scrolls.
+  if (typeof requestAnimationFrame === "function")
+    requestAnimationFrame(() => {
+      const open = tabs.querySelector(".dock-tab[aria-pressed=true]");
+      if (!open || !tabs.isConnected || tabs.scrollWidth <= tabs.clientWidth) return;
+      const r = open.getBoundingClientRect(), box = tabs.getBoundingClientRect();
+      if (r.left < box.left) tabs.scrollLeft -= box.left - r.left + 24;
+      else if (r.right > box.right) tabs.scrollLeft += r.right - box.right + 24;
+    });
   if (g.place === "float")
     head.addEventListener("pointerdown", (e) => {
       if (e.target === head || e.target === tabs) dockDragBegin(e, head, t.id, g.id, true);

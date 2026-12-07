@@ -31,16 +31,16 @@ HEX32 = frozenset('0123456789abcdef')
 GROUP_TALK = {
     'el': {
         'name': 'Δοκιμαστική ομάδα',
-        'elena': 'Γεια σε όλους! Είμαι η Ελένη, δοκιμαστικό αντίγραφο στον ίδιο υπολογιστή. Δεν είμαι άνθρωπος: η ομάδα είναι πρόβα. '
+        'elena': 'Γεια σε όλους! Είμαι η Δέσποινα, δοκιμαστικό αντίγραφο στον ίδιο υπολογιστή. Δεν είμαι άνθρωπος: η ομάδα είναι πρόβα. '
                  'Κάθε μήνυμα εδώ κρυπτογραφείται με κλειδί που έχει μόνο κάθε μέλος.',
-        'petros': 'Και εγώ ο Πέτρος, το δεύτερο δοκιμαστικό αντίγραφο. Δοκίμασε να με αφαιρέσεις από την ομάδα: τα επόμενα μηνύματα δεν θα μπορώ να τα διαβάσω.',
+        'petros': 'Κι εγώ η Ερμιόνη, το δεύτερο δοκιμαστικό αντίγραφο. Δοκίμασε να με αφαιρέσεις από την ομάδα: τα επόμενα μηνύματα δεν θα μπορώ να τα διαβάσω.',
         'echo': 'Το έλαβα στο «%s»: «%s». Δεν έφυγε τίποτα από τον υπολογιστή σου, γιατί το relay δεν είναι συνδεδεμένο.',
     },
     'en': {
         'name': 'Rehearsal group',
-        'elena': 'Hi everyone! I am Elena, a rehearsal copy on this same computer. I am not a person: this group is a rehearsal. '
+        'elena': 'Hi everyone! I am Despina, a rehearsal copy on this same computer. I am not a person: this group is a rehearsal. '
                  'Every message here is encrypted with a key that only each member holds.',
-        'petros': 'And I am Petros, the second rehearsal copy. Try removing me from the group: I will not be able to read the messages that follow.',
+        'petros': 'And I am Ermioni, the second rehearsal copy. Try removing me from the group: I will not be able to read the messages that follow.',
         'echo': 'I received it in "%s": "%s". Nothing left your computer, because the relay is not connected.',
     },
 }
@@ -611,6 +611,7 @@ class GroupsMixin:
             state = self.state()
             if not state['rehearsal']:
                 self.set_rehearsal({'on': True, 'lang': lang})
+            state['rlang'] = lang  # D385: the partners' names in the language of the page
             elena, petros = self.elena(), self.petros()
             me, e, p = self.keys(), elena.keys(), petros.keys()
             self._add_friend(p[3], rehearsal='petros')
@@ -626,7 +627,7 @@ class GroupsMixin:
             return self.view()
 
     def _rehearse_groups(self, me, got):
-        """A partner's turn in the groups: answer what the person wrote (Elena says it came in encrypted, Petros puts a ♥), and greet once."""
+        """A partner's turn in the groups: answer what the person wrote (Despina says it came in encrypted, Ermioni puts a ♥), and greet once."""
         wrote = False
         groups = self._groups()
         for gid, ch, author, text in got['gnew']:
@@ -634,7 +635,7 @@ class GroupsMixin:
             if G is None or author != me or not G['joined'] or G['out']:
                 continue
             talk = GROUP_TALK['el' if pg_greek(text) else 'en']
-            if self.name == 'Elena':
+            if self.partner_key == 'elena':
                 names = {c['id']: c['name'] for c in self._gfold(G)[0]['channels']}
                 self.group_send({'id': gid, 'ch': ch if ch in names else 'general', 'text': talk['echo'] % (names.get(ch, ch), _excerpt(text))})
             else:
@@ -650,7 +651,7 @@ class GroupsMixin:
             if G['joined'] and not G['out'] and not G['greeted']:
                 talk = GROUP_TALK['el' if pg_greek(G['base']['name']) else 'en']
                 G['greeted'] = True
-                self.group_send({'id': G['id'], 'ch': 'general', 'text': talk['elena' if self.name == 'Elena' else 'petros']})
+                self.group_send({'id': G['id'], 'ch': 'general', 'text': talk['elena' if self.partner_key == 'elena' else 'petros']})
                 wrote = True
         return wrote
 
