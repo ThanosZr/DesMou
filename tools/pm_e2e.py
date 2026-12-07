@@ -150,6 +150,8 @@ def run(browser, root, out):
             chat.locator('[data-pm-menu]').click()
             chat.locator('[data-pm-action="relay"]').click()
             kept = page.locator('.chat-dialog [data-pm-kept]')
+            expect(kept.first).to_be_visible()  # the dialog is filled by a request: wait for it before counting what it holds
+            expect(kept.nth(1)).to_be_visible()
             require(kept.count() >= 2, 'envelopes in both mailboxes')
             text = page.locator('.chat-dialog').inner_text()
             for word in ('Hello Elena', 'and this is a reply', 'not a person'):
