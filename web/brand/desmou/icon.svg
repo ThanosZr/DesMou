@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="dm-title dm-desc">
+<title id="dm-title">DesMou app icon</title><desc id="dm-desc">Interconnected d and m in a teal-blue rounded square.</desc>
+<defs><linearGradient id="dm-tile" x1="5%" y1="96%" x2="95%" y2="4%">
+  <stop stop-color="#1257A2"/><stop offset=".52" stop-color="#0F8A9F"/><stop offset="1" stop-color="#31D9C3"/>
+</linearGradient>
+<linearGradient id="dm-edge" x1="0" y1="0" x2="1" y2="1">
+  <stop stop-color="#B9FFF2" stop-opacity=".85"/><stop offset="1" stop-color="#0B2C4E" stop-opacity=".5"/>
+</linearGradient></defs>
+
+<rect x="3" y="3" width="122" height="122" rx="33" fill="url(#dm-tile)"/>
+<rect x="4.5" y="4.5" width="119" height="119" rx="31.5" fill="none" stroke="url(#dm-edge)" stroke-width="2"/>
+<g transform="translate(-3 3)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <g stroke="#113C59" stroke-opacity=".35" stroke-width="11" transform="translate(0 3)"><path d="M55 32V82H40C27 82 20 73 20 62S28 42 40 42 55 50 55 61"/><path d="M55 82V62C55 49 61 43 70 43S85 50 85 62V82M85 62C85 49 91 43 100 43S115 50 115 62V82"/></g>
+  <g stroke="#FFF7E8" stroke-width="9" class="dm-links"><path pathLength="1" d="M55 32V82H40C27 82 20 73 20 62S28 42 40 42 55 50 55 61"/><path pathLength="1" d="M55 82V62C55 49 61 43 70 43S85 50 85 62V82M85 62C85 49 91 43 100 43S115 50 115 62V82"/></g>
+  <circle class="dm-pad-a" cx="55" cy="32" r="5" fill="#FFD184" stroke="#E3F8E9" stroke-width="1.5"/>
+  <circle class="dm-pad-b" cx="115" cy="82" r="5" fill="#FFD184" stroke="#E3F8E9" stroke-width="1.5"/>
+</g>
+</svg>

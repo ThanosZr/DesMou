@@ -1,0 +1,23 @@
+{
+  "status": "design-proposal",
+  "displayName": "DesMou",
+  "handle": "desmou",
+  "tagline": "Connect. Study. Create.",
+  "palette": {
+    "navy": "#101E38",
+    "cream": "#FFF7E8",
+    "electricMint": "#46E6D0",
+    "deepTeal": "#087C83",
+    "signalBlue": "#1257A2",
+    "signalGold": "#FFD184"
+  },
+  "assets": {
+    "appIcon": "icon.svg",
+    "darkLockup": "logo-dark.svg",
+    "lightLockup": "logo-light.svg",
+    "darkWordmark": "wordmark-dark.svg",
+    "lightWordmark": "wordmark-light.svg",
+    "startupAnimation": "intro.svg"
+  },
+  "motion": {"durationMs": 1800, "loop": false, "reducedMotion": "static", "blocking": false}
+}

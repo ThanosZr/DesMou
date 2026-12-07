@@ -1,0 +1,90 @@
+# DesMou — brand and motion proposal
+
+**Display name:** DesMou  
+**Platform handle:** `desmou`  
+**Tagline:** Connect. Study. Create.
+
+Status: design proposal, not a product migration. The existing DesMou implementation and its internal identifiers are intentionally unchanged.
+
+![DesMou startup animation preview](../web/brand/desmou/intro-preview.gif)
+
+## Concept and positioning
+
+DesMou evokes the Greek word for a bond (δεσμός): an electrical connection, a link between learners, and the exchange of knowledge. The monogram interlocks a lowercase `d` and `m` as a single circuit, with terminal pads at its endpoints. The three verbs describe the product's social, academic and creative pillars — conversations and community; courses, exams and study; and making/sharing solutions and documents.
+
+The visual language is inspired by retro 1980s Miami neon signage: heavy italic letterforms, a precise offset shadow, a calligraphic signature and an underlining circuit trace. It is an original mark, not a reproduction of game artwork. A modern rounded app tile and a clean, content-led social interface give it a more contemporary character. The identity deliberately has **no pink or magenta**.
+
+### Visual decisions
+
+| Colour | Hex | Role |
+| --- | --- | --- |
+| Midnight navy | `#101E38` | Primary dark brand surface, dark text on light surfaces |
+| Warm cream | `#FFF7E8` | Dark-surface wordmark, monogram and warm cream backgrounds |
+| Electric mint | `#46E6D0` | Dark-surface circuit accent and highlighting |
+| Deep teal | `#087C83` | Light-surface wordmark and accent |
+| Signal blue | `#1257A2` | App icon gradient anchor |
+| Signal gold | `#FFD184` | Tiny contact pads; use sparingly, never for body text on light surfaces |
+
+The gradients belong to the app tile; keep most app chrome calm and readable. Use the darker teal for small text/actions on light surfaces, the mint for dark-surface accents. Do not blanket the actual feed, menus, editor, or course map in the splash gradient. Use existing theme/accessibility conventions for the interface.
+
+The supplied wordmark and calligraphic signature are outlined vector artwork, based on Noto Sans Display Bold and Z003 Medium Italic letterforms. No external fonts or network calls are required to render any asset. The lettering is not a general UI font; retain the existing accessible system/host UI font. The visual distinction is intentional.
+
+## Files and usage
+
+All design assets are at `web/brand/desmou/`. `preview.html` can be opened locally in a browser with no server or internet connection. It presents both lockups, various icon sizes, a compact social header and an animation replay control.
+
+| File | Use |
+| --- | --- |
+| `icon.svg` | App icon, favicon, compact navigation, installer artwork; render at 24–128px or rasterize at target platform sizes |
+| `wordmark-light.svg` | Compact header on light background; no tagline |
+| `wordmark-dark.svg` | Compact header on dark background; no tagline |
+| `logo-light.svg` | Full horizontal lockup (icon, wordmark, tagline) on light/sand/white surfaces |
+| `logo-dark.svg` | Full horizontal lockup on navy/dark surfaces |
+| `intro.svg` | Self-contained one-shot CSS/SVG startup animation, transparent; intended for dark surface |
+| `intro-preview.gif` | Raster review preview of the same motion and timing, for GitHub documentation; not the production animation |
+| `brand-tokens.css` | Scoped brand token examples; no modification to existing theme machinery |
+| `brand.json` | Machine-readable brand spelling, colour and asset inventory |
+| `preview.html`, `preview.css`, `preview.js` | Offline visual test page with replay |
+
+Use the icon alone when space is narrow. Try the wordmark at 100–180 CSS px in a desktop header; hide the tagline at small sizes. Preserve aspect ratio. Keep at least one mark stroke-width of clear space around the icon and about 20px around the hero lockup. Avoid stretching, rotating, recolouring the monogram, or pairing with a second icon of the same size. Supply the `DesMou` accessible name in application markup; if text is adjacent, mark the decorative icon as `alt=""`.
+
+## Animation: Signal → Connection → Identity
+
+The standalone `intro.svg` uses the exact same paths and colours as the dark lockup. Its final state is visually the same as `logo-dark.svg`. It is silent, one-shot, approximately 1.8 seconds, without flashes or infinite loops.
+
+| Time | Action |
+| --- | --- |
+| 0–0.45s | App tile settles into view |
+| 0.13–0.87s | Circuit strokes draw in; terminal pads appear |
+| 0.35–1.01s | Two-tone wordmark rises into position |
+| 0.93–1.59s | Underline traces across to the contact pad |
+| 1.28–1.76s | The tagline rises and resolves |
+| ≥1.8s | Final logo remains visible |
+
+The `prefers-reduced-motion: reduce` media query disables all motion and shows the final state. A host should additionally choose `logo-dark.svg` directly when reduced motion is enabled. The animation must never hold up app launch, sign-in or navigation. If loading finishes faster, reveal the app immediately; a screen reader should not have to wait. Do not replay on navigation, message arrival, or theme changes.
+
+```html
+<!-- Static compact header, on a dark background -->
+<img src="/brand/desmou/icon.svg" alt="" width="32" height="32">
+<img src="/brand/desmou/wordmark-dark.svg" alt="DesMou" width="120" height="30">
+
+<!-- Optional splash; choose the static logo if reduced motion is requested -->
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="/brand/desmou/logo-dark.svg">
+  <img src="/brand/desmou/intro.svg" alt="DesMou — Connect. Study. Create.">
+</picture>
+```
+
+## Integration plan for Claude
+
+1. Treat this branch as a design input, not a migration or a merge of application logic. Review `preview.html` and the SVG assets first.
+2. Introduce `DesMou` only as a **user-facing** presentation label at the agreed integration points: desktop/window title, legacy/new shell header, favicon, about/help, mobile/public viewer and installer surfaces as applicable. Preserve existing behavior and IDs. Keep `desmou` for a lowercase handle or short brand label, not a blanket rename of code.
+3. Keep the existing `desmou` Python package, API routes, storage paths, configuration keys, portable schemas, database tables and community/relay protocols unchanged. Do **not** perform a global search-and-replace. Audit user-visible labels separately from compatibility-sensitive internals. Do not alter the repository name or the MIT license.
+4. Existing `web/index.html` contains inline legacy wordmarks; replace or adapt only the brand presentation once its existing CSS/DOM dependencies have been inspected. `web/theme.css` is generated; if theme changes are separately approved, use source stylesheets and the existing theme builder rather than editing the generated file by hand. Keep the current light/dark/dim/black modes functioning.
+5. Prioritize a social-first, content-forward feel: clean feed, consistent header, prominent profile/avatar affordances, clear connection and chat entrypoints. Use the branding to identify the app, not to make every screen look like a splash screen. The existing planner, exams, courses, editor and community behavior remain unchanged.
+6. Make the startup mark optional, reduced-motion-aware, non-blocking and one-shot. Use the static variant as fallback when animation is disabled or unsupported. Test that the workspace opens correctly without the animation.
+7. Verify desktop and mobile layouts, dark/light rendering, 24/32px icon legibility, keyboard navigation, accessible labels, offline rendering, and an uninterrupted app startup. Run the existing front-end and integration tests before proposing a merge to `main`.
+
+### Suggested prompt to Claude
+
+> Review branch `design/desmou-branding` of `ThanosZr/DesMou`, especially `docs/DESMOU_BRAND_GUIDE.md` and `web/brand/desmou/preview.html`. Adopt DesMou — Connect. Study. Create. as the user-facing brand (original SVG icon, logo and animation supplied). Propose a separate, carefully scoped integration branch based on the latest `main`; preserve the existing DesMou code/data/protocol identifiers and all functionality. Start with a read-only audit of current branding touchpoints and provide the proposed edits before merging anything. Favor a clean, social-first UI with the provided mint/teal/navy identity, without pink. Do not delay startup for the splash or repeat animation during ordinary navigation; respect reduced motion. Verify both themes, mobile and desktop, accessibility and existing tests.
