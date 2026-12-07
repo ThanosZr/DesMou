@@ -288,6 +288,7 @@ def run(browser, server, root):
         lp.locator('[data-dt-block]').first.click()
         lp.locator('[data-dt-eq-mode]').select_option('numbered')
         lp.locator('[data-dt-eq-insert]').click()
+        expect(led.locator('.docs-source')).to_have_value(re.compile(r'\\begin\{equation\}\nH\(s\) = '))  # inserted before it is read (WebKit read it first, as for the table below)
         require('\\begin{equation}\nH(s) = ' in led.locator('.docs-source').input_value(), 'numbered equation')
         led.locator('[data-dt-open="table"]').click()
         lt = led.locator('.dt-panel[data-dt-panel="table"]')

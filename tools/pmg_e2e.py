@@ -165,6 +165,9 @@ def run(browser, root, out):
             zoe.sync({})
             chat.locator('.pm-input').fill('Joined, thank you')
             chat.locator('.pm-input').press('Enter')
+            # The page puts its own bubble up only after the server took the message (pmgSend awaits the call);
+            # the friend syncs after that, not before (CI, Firefox: the thread held only the friend's own message).
+            expect(chat.locator('.pm-log .pm-bubble', has_text='Joined, thank you')).to_have_count(1)
             zoe.sync({})
             texts = [m['text'] for m in zoe.group_thread({'id': zoe_gid, 'ch': 'general'})['messages']]
             require('Joined, thank you' in texts, 'the friend reads what the person wrote after joining: %r' % texts)
