@@ -1,0 +1,14 @@
+/* DesMou proposal — deliberately scoped; do not overwrite DesMou theme variables. */
+.desmou-brand {
+  --dm-navy: #101e38;
+  --dm-cream: #fff7e8;
+  --dm-mint: #46e6d0;
+  --dm-teal: #087c83;
+  --dm-blue: #1257a2;
+  --dm-gold: #ffd184;
+  --dm-light-bg: #ffffff;
+  --dm-dark-bg: #101e38;
+  --dm-ui-light-accent: #087c83;
+  --dm-ui-dark-accent: #46e6d0;
+  --dm-motion-duration: 1800ms;
+}
