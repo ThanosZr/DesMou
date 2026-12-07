@@ -77,7 +77,7 @@ ASSETS = {'/': ('index.html', 'text/html; charset=utf-8'), '/app.js': ('app.js',
           # USER D186: the chat with Discord-like channels (desmou.api.chat).
           '/chat.js': ('chat.js', 'text/javascript; charset=utf-8'), '/chat.css': ('chat.css', 'text/css; charset=utf-8'),
           # D375: the private conversations of the chat (desmou.api.pm).
-          '/pm.js': ('pm.js', 'text/javascript; charset=utf-8'), '/pm.css': ('pm.css', 'text/css; charset=utf-8'),
+          '/pm.js': ('pm.js', 'text/javascript; charset=utf-8'), '/pmgroups.js': ('pmgroups.js', 'text/javascript; charset=utf-8'), '/pm.css': ('pm.css', 'text/css; charset=utf-8'),
           # USER D216: "What DesMou does" (one registry for the view and the Navigator).
           '/features.js': ('features.js', 'text/javascript; charset=utf-8'), '/features.css': ('features.css', 'text/css; charset=utf-8'),
           '/connections.js': ('connections.js', 'text/javascript; charset=utf-8'), '/connections.css': ('connections.css', 'text/css; charset=utf-8'),  # D7: the map of connections

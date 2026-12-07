@@ -63,6 +63,7 @@ jobs:
           node --check web/srcsync.js
           node --check web/chat.js
           node --check web/pm.js
+          node --check web/pmgroups.js
           node --check web/features.js
           node --check web/navmodel.js
           node --check web/pdftools.js

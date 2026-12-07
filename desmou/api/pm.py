@@ -26,20 +26,23 @@ import threading
 import time
 
 from desmou.api import chat as chat_http
+from desmou.api.pm_groups import GroupsMixin, ROUTES as GROUP_ROUTES, _excerpt, _fields, _flag, _id
 from desmou.community import chat as model
-from desmou.community import pm, x25519
+from desmou.community import pm, pm_group as pg, x25519
 from desmou.community.pm_local import LocalHub
 from desmou.library import connect, directory, new_file, transaction
 from desmou.portable import pairs, reject
 
 POSTS = ('/api/pm/state', '/api/pm/thread', '/api/pm/send', '/api/pm/like', '/api/pm/sync', '/api/pm/verify', '/api/pm/block', '/api/pm/trust',
-         '/api/pm/invite', '/api/pm/revoke', '/api/pm/accept', '/api/pm/remove', '/api/pm/rehearsal', '/api/pm/relay')
+         '/api/pm/invite', '/api/pm/revoke', '/api/pm/accept', '/api/pm/remove', '/api/pm/rehearsal', '/api/pm/relay',
+         *('/api/pm/group/' + name for name in GROUP_ROUTES))
 MAX_FRIENDS = 200
 MAX_INVITES = 20
 PAGE = 100
 LIKE = model.LIKE
 SKEW_MS = 5 * 60 * 1000
 ELENA_COLOR = '#db2777'
+PARTNERS = {'elena': ('Elena', ELENA_COLOR, 'pm-elena'), 'petros': ('Petros', '#0f766e', 'pm-petros')}
 HEX64 = model.HEX64
 GREEK = re.compile('[Ͱ-Ͽἀ-῿]')
 
@@ -59,27 +62,7 @@ ELENA = {
 }
 
 
-def _fields(data, required, optional=()):
-    model.require(type(data) is dict and set(required) <= set(data) <= set(required) | set(optional), 'invalid private request')
-    return data
-
-
-def _id(value):
-    model.require(type(value) is str and HEX64.fullmatch(value) is not None, 'invalid id')
-    return value
-
-
-def _flag(value):
-    model.require(type(value) is bool, 'invalid flag')
-    return value
-
-
-def _excerpt(text, n=60):
-    text = ' '.join(text.split())
-    return text if len(text) <= n else text[:n - 1] + '…'
-
-
-class PmAPI:
+class PmAPI(GroupsMixin):
     def __init__(self, root, chat, hub=None, clock=None, name=None, color=None, partner=True):
         """`chat` is the person's desmou.api.chat.ChatAPI (the identity and the workspace paths: `root` is the same one, kept for the callers' symmetry
         with FeedAPI); `partner` False for Elena's own copy."""
@@ -91,7 +74,7 @@ class PmAPI:
         self.lock = threading.RLock()
         self._state = None
         self._dh = {}
-        self._elena = None
+        self._partners = {}
 
     # ------------------------------------------------------------------ storage
     @property
@@ -115,10 +98,11 @@ class PmAPI:
                    'like_them INTEGER NOT NULL DEFAULT 0)')
         db.execute('CREATE INDEX IF NOT EXISTS msgs_conv ON msgs (conv, seq)')
         db.execute('CREATE TABLE IF NOT EXISTS seen (id TEXT PRIMARY KEY)')
+        self._group_tables(db)
         return db
 
     def _fresh(self):
-        return {'v': 1, 'x': x25519.generate().hex(), 'at': self.now(), 'friends': {}, 'invites': {}, 'cursor': 0, 'rehearsal': False}
+        return {'v': 1, 'x': x25519.generate().hex(), 'at': self.now(), 'friends': {}, 'invites': {}, 'cursor': 0, 'rehearsal': False, 'groups': {}}
 
     def state(self):
         """The private state; on first use a new X25519 key, nothing to set up. A damaged file is kept aside, never overwritten."""
@@ -129,7 +113,7 @@ class PmAPI:
                     value = json.loads(self.state_path.read_bytes(), object_pairs_hook=pairs, parse_float=reject, parse_constant=reject)
                     model.require(type(value) is dict and value.get('v') == 1 and type(value.get('x')) is str and HEX64.fullmatch(value['x'])
                                   and type(value.get('friends')) is dict and type(value.get('invites')) is dict and type(value.get('cursor')) is int
-                                  and type(value.get('at')) is int and type(value.get('rehearsal')) is bool)
+                                  and type(value.get('at')) is int and type(value.get('rehearsal')) is bool and type(value.get('groups', {})) is dict)
             except (OSError, ValueError, UnicodeDecodeError, RecursionError):
                 try:
                     self.state_path.replace(self.state_path.with_name('pm.json.damaged-%d' % int(time.time())))
@@ -187,7 +171,7 @@ class PmAPI:
             self._dh[x] = x25519.shared(self.keys()[2], bytes.fromhex(x))
         return self._dh[x]
 
-    def _add_friend(self, bundle, rehearsal=False):
+    def _add_friend(self, bundle, rehearsal=False, peer=False):
         """Adds `bundle`'s owner; an existing friend whose key changed gets the new bundle as a candidate (never silently trusted)."""
         state = self.state()
         ed = bundle['ed']
@@ -197,7 +181,10 @@ class PmAPI:
         if friend is None:
             model.require(len(state['friends']) < MAX_FRIENDS, 'too many friends')
             state['friends'][ed] = {'bundle': bundle, 'verified': False, 'blocked': False, 'added': self.now(), 'out': 0, 'last_in': 0, 'gaps': 0,
-                                    'read': 0, 'changed': None, 'rehearsal': rehearsal}
+                                    'read': 0, 'changed': None, 'rehearsal': rehearsal, 'peer': peer, 'fresh': True}
+            return True
+        if friend.get('peer') and not peer and friend['bundle']['x'] == bundle['x']:
+            friend['peer'], friend['added'] = False, self.now()  # somebody from a group the person now knows as a friend
             return True
         if friend['bundle']['x'] != bundle['x'] and friend.get('changed') != bundle:
             friend['changed'] = bundle
@@ -278,17 +265,33 @@ class PmAPI:
             return set(p) == {'k', 't', 'r', 'at', 'n'} and pm.plain_text(p['t']) and (p['r'] is None or type(p['r']) is str and len(p['r']) == 64)
         if p['k'] == 'like':
             return set(p) == {'k', 'm', 'on', 'at', 'n'} and type(p['m']) is str and len(p['m']) == 64 and type(p['on']) is bool
+        if p['k'] in ('gi', 'sk', 'rk'):
+            return pg.valid_keys(p)
         return False
+
+    def _poll(self, mailboxes, start):
+        """[(seq, mailbox, raw)] in `mailboxes` after `start`, oldest first; the transport answers for at most 192 names at a time."""
+        names, rows = list(mailboxes), []
+        for i in range(0, len(names), 192):
+            rows += self.hub.poll(names[i:i + 192], start, 2000)
+        return sorted(rows, key=lambda r: r[0])
 
     def _sync_once(self):
         state = self.state()
-        out = {'received': 0, 'rejected': 0, 'added': [], 'new': []}
+        out = {'received': 0, 'rejected': 0, 'added': [], 'new': [], 'gnew': [], 'invited': [], 'dirty': False}
         seed, ed_pub, x, bundle = self.keys()
         start, top, db = state['cursor'], state['cursor'], self._db()
         try:
             for _ in range(3):
                 inbox, invites = self._mailboxes()
-                rows = self.hub.poll([*inbox, *invites], start, 2000)
+                rows = self._poll([*inbox, *invites], start)
+                # somebody added since the last turn is read from the start of the transport: what they wrote is older than the cursor
+                fresh = [fid for fid in set(inbox.values()) if state['friends'][fid].get('fresh')]
+                if fresh:
+                    rows = sorted({r[0]: r for r in rows + self._poll([mb for mb, fid in inbox.items() if fid in fresh], 0)}.values(), key=lambda r: r[0])
+                    for fid in fresh:
+                        state['friends'][fid]['fresh'] = False
+                    out['dirty'] = True
                 grew = False
                 for seq, mb, raw in rows:
                     top = max(top, seq)
@@ -316,7 +319,7 @@ class PmAPI:
                     except pm.SealError:
                         out['rejected'] += 1
                         continue
-                    if not self._valid_payload(p):
+                    if not self._valid_payload(p) or (friend.get('peer') and p['k'] in ('dm', 'like')):
                         out['rejected'] += 1
                         continue
                     db.execute('INSERT OR IGNORE INTO seen (id) VALUES (?)', (eid,))
@@ -329,13 +332,17 @@ class PmAPI:
                         reply = p['r'] if p['r'] and db.execute('SELECT 1 FROM msgs WHERE id = ? AND conv = ?', (p['r'], fid)).fetchone() else None
                         db.execute('INSERT OR IGNORE INTO msgs (id, conv, mine, at, n, text, reply) VALUES (?, ?, 0, ?, ?, ?, ?)', (eid, fid, at, p['n'], p['t'], reply))
                         out['new'].append((fid, p['t']))
-                    else:
+                    elif p['k'] == 'like':
                         db.execute('UPDATE msgs SET like_them = ? WHERE id = ? AND conv = ?', (1 if p['on'] else 0, p['m'], fid))
-                if not grew:
+                    else:
+                        self._group_keys(fid, friend, p, out)
+                for G in list(self._groups().values()):
+                    self._group_sync(G, db, out)
+                if not grew and not any(f.get('fresh') for f in state['friends'].values()):
                     break
         finally:
             db.close()
-        if top != state['cursor'] or out['received'] or out['added'] or out['rejected']:
+        if top != state['cursor'] or out['received'] or out['added'] or out['rejected'] or out['dirty']:
             state['cursor'] = top
             self._write()
         return out
@@ -345,37 +352,59 @@ class PmAPI:
         with self.lock:
             out = self._sync_once()
             if self.partner and self.state()['rehearsal']:
-                elena = self.elena()
-                if elena._rehearse(self.keys()[1].hex()):
+                me = self.keys()[1].hex()
+                for _ in range(4):  # keys and answers take a few turns between the copies; four are enough for a group of three
+                    moved = False
+                    for partner in self._partners_on():
+                        moved = partner._rehearse(me) or moved
                     again = self._sync_once()
                     out = {**out, 'received': out['received'] + again['received'], 'rejected': out['rejected'] + again['rejected'],
-                           'added': out['added'] + again['added'], 'new': out['new'] + again['new']}
-            return {'received': out['received'], 'rejected': out['rejected'], 'added': out['added']}
+                           'added': out['added'] + again['added'], 'new': out['new'] + again['new'], 'invited': out['invited'] + again['invited']}
+                    if not moved and not again['received'] and not again['dirty']:
+                        break
+            return {'received': out['received'], 'rejected': out['rejected'], 'added': out['added'], 'invited': out['invited']}
 
-    # ------------------------------------------------------------------ Elena, the rehearsal partner
-    def elena(self):
-        """Elena's own copy (her key, her folder under this person's private scope), made on first use."""
-        if self._elena is None:
+    # ------------------------------------------------------------------ Elena and Petros, the rehearsal partners
+    def _partner(self, key):
+        """A partner's own copy (its key, its folder under this person's private scope), made on first use."""
+        if key not in self._partners:
             from desmou.api.chat import ChatAPI
-            root = self.paths.private / 'pm-elena'
+            name, color, folder = PARTNERS[key]
+            root = self.paths.private / folder
             directory(root)
-            self._elena = PmAPI(root, ChatAPI(root), self.hub, self.clock, name='Elena', color=ELENA_COLOR, partner=False)
-        return self._elena
+            self._partners[key] = PmAPI(root, ChatAPI(root), self.hub, self.clock, name=name, color=color, partner=False)
+        return self._partners[key]
+
+    def elena(self):
+        return self._partner('elena')
+
+    def petros(self):
+        return self._partner('petros')
+
+    def _partners_on(self):
+        """The partner copies that are friends of the person right now (Elena always, Petros once there is a rehearsal group)."""
+        keys = {'elena' if f['rehearsal'] is True else f['rehearsal'] for f in self.state()['friends'].values() if f.get('rehearsal')}
+        return [self._partner(k) for k in ('elena', 'petros') if k in keys]
 
     def _rehearse(self, me):
-        """Elena's turn: open what the person sent her and answer each message; True if she wrote."""
+        """A partner's turn: open what the person sent and answer (Elena each message, Petros with a ♥ in the group); True if it wrote or received anything."""
         got = self._sync_once()
-        wrote = False
-        for fid, text in got['new']:
-            if fid == me:
-                lang = ELENA['el'] if GREEK.search(text) else ELENA['en']
-                seen = self._db()
-                try:
-                    count = seen.execute('SELECT COUNT(*) FROM msgs WHERE conv = ? AND mine = 1', (fid,)).fetchone()[0]
-                finally:
-                    seen.close()
-                self.send({'to': fid, 'text': lang['echo'] % _excerpt(text) + ('' if count % 3 else ' ' + lang['more'])})
-                wrote = True
+        wrote = bool(got['received'] or got['dirty'])
+        if self.name == 'Elena':
+            for fid, text in got['new']:
+                if fid == me:
+                    lang = ELENA['el'] if GREEK.search(text) else ELENA['en']
+                    seen = self._db()
+                    try:
+                        count = seen.execute('SELECT COUNT(*) FROM msgs WHERE conv = ? AND mine = 1', (fid,)).fetchone()[0]
+                    finally:
+                        seen.close()
+                    self.send({'to': fid, 'text': lang['echo'] % _excerpt(text) + ('' if count % 3 else ' ' + lang['more'])})
+                    wrote = True
+        if self._rehearse_groups(me, got):
+            wrote = True
+        if wrote:
+            self._write()
         return wrote
 
     def set_rehearsal(self, data):
@@ -397,9 +426,10 @@ class PmAPI:
                     elena.send({'to': me[1].hex(), 'text': ELENA[data.get('lang', 'el')]['hello']})
                 self._sync_once()
             else:
-                eid = next((k for k, f in state['friends'].items() if f.get('rehearsal')), None)
-                if eid:
+                for eid in [k for k, f in state['friends'].items() if f.get('rehearsal')]:
                     self._forget(eid)
+                for G in [G for G in self._groups().values() if G['rehearsal']]:
+                    self._group_delete(G)
                 state['rehearsal'] = False
                 self._write()
             return self.view()
@@ -437,8 +467,17 @@ class PmAPI:
     def remove(self, data):
         _fields(data, ('id',))
         with self.lock:
-            self._friend(data['id'])
-            self._forget(data['id'])
+            friend = self._friend(data['id'])
+            if any(data['id'] in self._gfold(G)[0]['members'] for G in self._groups().values() if G['joined'] and not G['out']):
+                # still in a group together: the conversation goes, the sealed channel for the group's keys stays (a hidden peer)
+                friend['peer'], friend['rehearsal'] = True, False
+                db = self._db()
+                try:
+                    db.execute('DELETE FROM msgs WHERE conv = ?', (data['id'],))
+                finally:
+                    db.close()
+            else:
+                self._forget(data['id'])
             self._write()
             return self.view()
 
@@ -513,6 +552,8 @@ class PmAPI:
             friends = []
             try:
                 for fid, f in state['friends'].items():
+                    if f.get('peer'):
+                        continue
                     b = f['bundle']
                     last = db.execute('SELECT text, at, mine FROM msgs WHERE conv = ? ORDER BY seq DESC LIMIT 1', (fid,)).fetchone()
                     unread = db.execute('SELECT COUNT(*) FROM msgs WHERE conv = ? AND mine = 0 AND seq > ?', (fid, f['read'])).fetchone()[0]
@@ -520,15 +561,16 @@ class PmAPI:
                                     'blocked': f['blocked'], 'changed': f.get('changed') is not None, 'rehearsal': bool(f.get('rehearsal')),
                                     'added': f['added'], 'unread': unread, 'gaps': f['gaps'], 'safety': pm.safety_number(mine, b),
                                     'last': {'text': _excerpt(last['text'], 90), 'at': last['at'], 'mine': bool(last['mine'])} if last else None})
+                groups = self.groups_view(db)
             finally:
                 db.close()
             friends.sort(key=lambda f: (-(f['last']['at'] if f['last'] else f['added']), f['name']))
             invites = [{'id': hashlib.sha256(bytes.fromhex(s)).hexdigest()[:16], 'created': v['created'], 'link': pm.make_link(mine, bytes.fromhex(s))}
                        for s, v in sorted(state['invites'].items(), key=lambda kv: -kv[1]['created'])]
             return {'me': {'author': ed_pub.hex(), 'name': mine['name'], 'color': mine['color'], 'tag': model.default_profile(ed_pub.hex())['tag']},
-                    'friends': friends, 'invites': invites, 'rehearsal': {'on': state['rehearsal']},
+                    'friends': friends, 'groups': groups, 'invites': invites, 'rehearsal': {'on': state['rehearsal']},
                     'transport': {**self.hub.status(), 'label': 'local'},
-                    'limits': {'text': model.MAX['text'], 'friends': MAX_FRIENDS, 'invites': MAX_INVITES}}
+                    'limits': {'text': model.MAX['text'], 'friends': MAX_FRIENDS, 'invites': MAX_INVITES, 'members': pg.MAX_MEMBERS, 'channels': pg.MAX_CHANNELS}}
 
     def relay(self, data):
         """«What the relay keeps»: the newest envelopes in the mailboxes of one conversation, exactly as the transport holds them."""
@@ -551,12 +593,15 @@ def handle(handler, method):
     s, path = handler.server, handler.path
     if method != 'POST' or path not in POSTS:
         return False
+    group = path.startswith('/api/pm/group/')
     if not s.pm_slot.acquire(timeout=2):
         handler.deny(429)
         return True
     try:
         data, pm_api, name = chat_http._body(handler), s.pm, path.rsplit('/', 1)[1]
-        if name == 'state':
+        if group:
+            result = getattr(pm_api, 'group_' + name)(data)
+        elif name == 'state':
             _fields(data, ())
             result = pm_api.view()
         elif name in ('send', 'thread', 'sync', 'trust', 'invite', 'revoke', 'accept', 'remove', 'relay', 'like', 'rehearsal'):

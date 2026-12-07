@@ -354,7 +354,7 @@ function chatDrawRail(v){
   const home=chatBtn('chat-server home','M',cw('home'),chat.mode==='pm'&&typeof pmLeave==='function'?pmLeave:null);if(chat.mode!=='pm')home.setAttribute('aria-current','true');home.dataset.focus='rail-home';
   const sep=chatEl('span','chat-rail-sep');sep.setAttribute('aria-hidden','true');
   const dc=chatBtn('chat-server discord','',cw('discordHint'),chatDiscord);dc.append(chatIcon('bubbles'));dc.dataset.chatDiscord='1';dc.dataset.focus='rail-discord';
-  const add=chatBtn('chat-server add','+',cw('createCategory'),()=>chatCategoryDialog(null));add.dataset.focus='rail-add';
+  const add=chatBtn('chat-server add','+',cw('createCategory'),typeof pmgChooser==='function'?pmgChooser:()=>chatCategoryDialog(null));add.dataset.focus='rail-add';
   const explore=chatBtn('chat-server explore','#',cw('browse'),chatBrowseDialog);explore.dataset.focus='rail-browse';explore.dataset.chatBrowse='1';
   const priv=typeof pmRailButton==='function'?pmRailButton():null;
   v.rail.replaceChildren(home,...(priv?[priv]:[]),sep,dc,add,explore);

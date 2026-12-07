@@ -166,3 +166,32 @@ html[data-shell=new] .pm-head { height: auto; min-height: 56px; flex-wrap: wrap;
   .pm-safety { grid-template-columns: repeat(3, 1fr); font-size: .95rem; }
 }
 @container chat (max-width: 460px) { .pm-who-sub { display: none; } }
+
+/* D377 (P4): groups. A group is a row of the inbox, a head with channel tabs, bubbles with an author, and a card for an invitation */
+.pm-group-av { border-radius: 14px !important; }
+.pm-tabs { flex: none; display: flex; gap: 4px; padding: 6px 12px 0; overflow-x: auto; border-bottom: 1px solid var(--line); background: var(--k-ffffff); }
+.pm-tab { flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 7px 12px; border: 0; border-bottom: 2px solid transparent; border-radius: 8px 8px 0 0; background: none; color: var(--k-4a6479) !important; font-size: .88rem; font-weight: 600; }
+.pm-tab svg { width: 14px; height: 14px; }
+.pm-tab:hover, .pm-tab:focus-visible { background: var(--k-f4f8fb); }
+.pm-tab.active { color: var(--k-1f72aa) !important; border-bottom-color: var(--k-2888c7); }
+.pm-tab .pm-badge { height: 16px; min-width: 16px; line-height: 16px; font-size: .64rem; padding: 0 4px; }
+.pm-tab-add { color: var(--k-2888c7) !important; }
+.pm-author { display: block; margin: 6px 0 2px 4px; color: var(--c, var(--k-2888c7)); font-size: .74rem; font-weight: 700; }
+.pm-group-card { max-width: 440px; margin: 0 auto; padding: 32px 20px; display: grid; gap: 12px; justify-items: center; text-align: center; color: var(--k-20364a); }
+.pm-group-card h2 { margin: 0; font-size: 1.3rem; }
+.pm-chips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.pm-chip { padding: 3px 10px; border-radius: 12px; background: var(--k-e6f0f8); color: var(--k-20364a); font-size: .82rem; font-weight: 600; }
+.pm-pick { display: grid; gap: 2px; max-height: 260px; overflow: auto; margin: 8px 0; }
+.pm-pick-row { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 8px; cursor: pointer; color: var(--k-20364a); }
+.pm-pick-row:hover { background: var(--k-f4f8fb); }
+.pm-pick-row input { width: 18px; height: 18px; accent-color: var(--k-2888c7); }
+.pm-pick-name { font-weight: 600; }
+.pm-name-in { width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid var(--k-cad7e4); border-radius: 8px; font: inherit; color: var(--k-20364a); background: var(--k-ffffff); }
+.pm-members { display: grid; gap: 4px; }
+.pm-member { display: flex; align-items: center; gap: 10px; padding: 6px 4px; color: var(--k-20364a); }
+.pm-member-name { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.pm-member .pm-secondary { padding: 4px 10px; font-size: .78rem; }
+.pm-choice { display: grid; gap: 2px; width: 100%; margin: 6px 0; padding: 12px 14px; border: 1px solid var(--k-cad7e4); border-radius: 10px; background: var(--k-f4f8fb); color: var(--k-20364a) !important; text-align: left; }
+.pm-choice:hover, .pm-choice:focus-visible { background: var(--k-e6f0f8); }
+.pm-choice span { color: var(--k-4a6479); font-size: .84rem; }
+@container chat (max-width: 700px) { .pm-tabs { padding: 4px 6px 0; } .pm-group-card { padding: 20px 12px; } }

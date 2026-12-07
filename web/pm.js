@@ -57,13 +57,13 @@ if(typeof CHAT_ICONS!=='undefined')Object.assign(CHAT_ICONS,{
   heart:['M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.6-7 10-7 10z'],
   reply:['M9 8L4 13l5 5','M4 13h9a6 6 0 0 1 6 6'],
   send:['M21 3L3 11l7 2 2 8z','M10 13l11-10']});
-const pmState={data:null,current:null,thread:{id:null,messages:[],more:false},loading:false,failed:false,reply:null,menu:false,timer:null,draft:new Map(),busy:false,noteGone:false,flash:null};
+const pmState={data:null,current:null,group:null,gch:{},gthread:{id:null,ch:null,messages:[],more:false},thread:{id:null,messages:[],more:false},loading:false,failed:false,reply:null,menu:false,timer:null,draft:new Map(),busy:false,noteGone:false,flash:null};
 const PM_SYNC_MS=2500,PM_GROUP_MS=5*60*1000;
 const pmw=(k,vars)=>{let s=pmWords[typeof lang==='string'&&lang==='el'?'el':'en'][k];if(s===undefined)s=k;if(vars)for(const [a,b] of Object.entries(vars))s=s.split('{'+a+'}').join(String(b));return s;};
 function pmStored(name){try{return localStorage.getItem('desmou.pm.'+name);}catch{return null;}}
 function pmStore(name,value){try{localStorage.setItem('desmou.pm.'+name,value);}catch{}}
 // ---- pure helpers (the contract test runs them without a page)
-function pmUnreadTotal(data){return (data?.friends||[]).reduce((n,f)=>n+(f.blocked?0:f.unread||0),0);}
+function pmUnreadTotal(data){return (data?.friends||[]).reduce((n,f)=>n+(f.blocked?0:f.unread||0),0)+(data?.groups||[]).reduce((n,g)=>n+(g.joined&&!g.out?g.unread||0:g.out?0:1),0);}
 function pmSafetyGroups(s){return typeof s==='string'?s.trim().split(/\s+/).filter(Boolean):[];}
 function pmLinkLooksRight(text){return typeof text==='string'&&/^desmou:\/\/invite\/[A-Za-z0-9_-]{40,4000}$/.test(text.trim());}
 function pmExcerpt(text,max=90){const s=String(text||'').replace(/\s+/g,' ').trim();return [...s].length>max?[...s].slice(0,max-1).join('')+'…':s;}
@@ -73,8 +73,8 @@ function pmPlan(messages,now=Date.now()){
   for(let i=0;i<messages.length;i++){
     const m=messages[i],k=typeof chatDayKey==='function'?chatDayKey(m.at):new Date(m.at).toDateString();
     if(k!==day){rows.push({type:'day',at:m.at,label:typeof chatDayLabel==='function'?chatDayLabel(m.at,now):new Date(m.at).toDateString()});day=k;prev=null;}
-    const next=messages[i+1],joinsPrev=prev&&prev.mine===m.mine&&m.at-prev.at<=PM_GROUP_MS;
-    const joinsNext=next&&next.mine===m.mine&&next.at-m.at<=PM_GROUP_MS&&(typeof chatDayKey==='function'?chatDayKey(next.at)===k:true);
+    const next=messages[i+1],joinsPrev=prev&&prev.mine===m.mine&&prev.author===m.author&&m.at-prev.at<=PM_GROUP_MS;
+    const joinsNext=next&&next.mine===m.mine&&next.author===m.author&&next.at-m.at<=PM_GROUP_MS&&(typeof chatDayKey==='function'?chatDayKey(next.at)===k:true);
     rows.push({type:'msg',m,first:!joinsPrev,last:!joinsNext});prev=m;
   }
   return rows;
@@ -84,7 +84,7 @@ function pmFriend(id){return (pmState.data?.friends||[]).find(f=>f.id===id)||nul
 async function pmCall(path,body){try{const r=await api(path,body||{});pmStore('used','1');return r;}catch(e){pmState.failed=true;throw e;}}
 async function pmLoad(){
   if(pmState.loading)return;pmState.loading=true;
-  try{pmState.data=await pmCall('/api/pm/state');pmState.failed=false;if(pmState.current&&!pmFriend(pmState.current))pmState.current=null;}
+  try{pmState.data=await pmCall('/api/pm/state');pmState.failed=false;if(pmState.current&&!pmFriend(pmState.current))pmState.current=null;if(pmState.group&&!pmgGroup(pmState.group))pmState.group=null;}
   catch{pmState.failed=true;}
   pmState.loading=false;pmRedraw();
 }
@@ -97,7 +97,7 @@ async function pmSync(){
   if(pmState.busy||(typeof document!=='undefined'&&document.hidden))return;pmState.busy=true;
   try{const r=await pmCall('/api/pm/sync');
     if(r.received||r.added.length||r.rejected){const before=pmUnreadTotal(pmState.data);pmState.data=await pmCall('/api/pm/state');
-      if(pmState.current&&pmFriend(pmState.current)){await pmThread(pmState.current,true);}else pmRedraw();
+      if(pmState.current&&pmFriend(pmState.current)){await pmThread(pmState.current,true);}else if(pmState.group&&pmgGroup(pmState.group)){await pmgThread(true);}else pmRedraw();
       if(pmUnreadTotal(pmState.data)!==before||r.added.length)pmRedraw();}}
   catch{}
   pmState.busy=false;
@@ -115,7 +115,7 @@ function pmRedraw(scrollEnd=false){
   if(typeof chatPanels==='undefined')return;
   for(const p of [...chatPanels]){const v=p._chat;if(!p.isConnected||!v)continue;chatDrawRail(v);if(chat.mode==='pm')pmDraw(v,scrollEnd);}
 }
-function pmOpen(id){pmState.current=id;pmState.thread={id,messages:[],more:false,loaded:false};pmState.reply=null;pmState.menu=false;chat.side=false;pmRedraw(true);pmThread(id);}
+function pmOpen(id){pmState.group=null;pmState.current=id;pmState.thread={id,messages:[],more:false,loaded:false};pmState.reply=null;pmState.menu=false;chat.side=false;pmRedraw(true);pmThread(id);}
 // ---- the rail's button (called by chat.js)
 function pmRailButton(){
   const b=chatBtn('chat-server pm','',pmw('button'),pmEnter);b.dataset.focus='rail-pm';b.dataset.pmRail='1';
@@ -128,9 +128,9 @@ function pmBuild(v){
   const side=chatEl('div','pm-side'),main=chatEl('div','pm-main');
   side.setAttribute('role','navigation');side.setAttribute('aria-label',pmw('title'));main.setAttribute('role','region');main.setAttribute('aria-label',pmw('title'));
   // The skeleton of the main column stays; only its slots are refilled, so a message being typed keeps its focus when a reply arrives.
-  const slots={head:chatEl('div','pm-slot'),note:chatEl('div','pm-slot'),warn:chatEl('div','pm-slot'),log:chatEl('div','pm-log'),empty:chatEl('div','pm-empty'),compose:chatEl('div','pm-compose-slot')};
+  const slots={head:chatEl('div','pm-slot'),tabs:chatEl('div','pm-slot'),note:chatEl('div','pm-slot'),warn:chatEl('div','pm-slot'),log:chatEl('div','pm-log'),empty:chatEl('div','pm-empty'),compose:chatEl('div','pm-compose-slot')};
   slots.log.setAttribute('role','log');slots.log.setAttribute('aria-live','polite');slots.log.tabIndex=0;
-  main.append(slots.head,slots.note,slots.warn,slots.log,slots.empty,slots.compose);
+  main.append(slots.head,slots.tabs,slots.note,slots.warn,slots.log,slots.empty,slots.compose);
   v.root.insertBefore(side,v.side);v.root.insertBefore(main,v.side);
   v.pmSide=side;v.pmMain=main;v.pm=slots;v.pmFor=null;v.pmComposeKey='';
   pmPoll();if(pmStored('used')==='1'&&!pmState.data)pmLoad();
@@ -153,17 +153,20 @@ function pmDrawSide(side){
   const tools=chatEl('div','pm-side-tools');
   const inv=chatBtn('chat-icon-btn visible pm-tool','',pmw('invite'),pmInviteDialog);inv.dataset.focus='pm-invite';inv.dataset.pmInvite='1';inv.append(chatIcon('userplus'));
   const acc=chatBtn('chat-icon-btn visible pm-tool','',pmw('acceptLink'),pmAcceptDialog);acc.dataset.focus='pm-accept';acc.dataset.pmAccept='1';acc.append(chatIcon('link'));
-  tools.append(inv,acc);head.append(tools);
+  tools.append(inv,acc);
+  if(typeof pmgCreateDialog==='function'){const grp=chatBtn('chat-icon-btn visible pm-tool','',pmw('groupNew'),pmgCreateDialog);grp.dataset.focus='pm-group-new';grp.dataset.pmGroupNew='1';grp.append(chatIcon('users'));tools.append(grp);}
+  head.append(tools);
   const list=chatEl('div','pm-list');list.setAttribute('role','list');
   if(!d){list.append(chatEl('p','chat-side-empty',pmState.failed?pmw('error'):pmw('loading')));}
   else{
-    for(const f of d.friends)list.append(pmRow(f));
+    for(const it of typeof pmgItems==='function'?pmgItems(d):d.friends.map(f=>({kind:'friend',item:f})))list.append(it.kind==='group'?pmgRow(it.item):pmRow(it.item));
     if(d.invites.length){const h=chatEl('div','pm-section',pmw('open')+' · '+d.invites.length);list.append(h);
       for(const i of d.invites){const r=chatBtn('pm-row pm-invite-row','',pmw('inviteTitle'),pmInviteDialog);r.dataset.focus='pm-inv-'+i.id;
         const ic=chatEl('span','pm-invite-icon');ic.append(chatIcon('link'));r.append(ic,chatEl('span','pm-row-body',pmw('inviteTitle')));list.append(r);}}
-    if(!d.friends.length&&!d.invites.length)list.append(chatEl('p','chat-side-empty',pmw('emptyBody')));
+    if(!d.friends.length&&!d.invites.length&&!(d.groups||[]).length)list.append(chatEl('p','chat-side-empty',pmw('emptyBody')));
     const el=d.friends.some(f=>f.rehearsal);
     const rb=chatBtn('pm-rehearse','',null,()=>pmRehearse(!el));rb.dataset.focus='pm-rehearse';rb.dataset.pmRehearse=el?'on':'off';rb.append(chatEl('span','',el?pmw('stopRehearse'):pmw('rehearse')));list.append(rb);
+    if(typeof pmgRehearse==='function'&&!(d.groups||[]).some(g=>g.rehearsal)){const gb=chatBtn('pm-rehearse','',null,pmgRehearse);gb.dataset.focus='pm-grehearse';gb.dataset.pmgRehearse='side';gb.append(chatEl('span','',pmw('rehearseGroup')));list.append(gb);}
   }
   side.replaceChildren(head,list);
 }
@@ -184,6 +187,10 @@ function pmRow(f){
 function pmDrawMain(v,scrollEnd){
   const f=pmFriend(pmState.current),d=pmState.data,sl=v.pm;
   sl.note.replaceChildren(...(!pmState.noteGone&&pmStored('note')!=='1'?[pmNote()]:[]));
+  const g=pmState.group&&typeof pmgGroup==='function'?pmgGroup(pmState.group):null;
+  if(pmState.group&&!g)pmState.group=null;
+  if(g){pmgDrawMain(v,g,scrollEnd);return;}
+  sl.tabs.replaceChildren();
   if(!f){
     const top=chatEl('div','pm-head');top.append(pmSideToggle(),chatEl('span','pm-head-title',pmw('title')));sl.head.replaceChildren(top);
     sl.warn.replaceChildren();sl.log.hidden=true;sl.compose.hidden=true;sl.empty.hidden=false;v.pmComposeKey='';v.pmFor=null;
@@ -192,6 +199,8 @@ function pmDrawMain(v,scrollEnd){
     const a=chatBtn('pm-primary','',null,pmInviteDialog);a.append(chatEl('span','',pmw('invite')));a.dataset.focus='pm-e-invite';a.dataset.pmEmptyInvite='1';
     const b=chatBtn('pm-secondary','',null,pmAcceptDialog);b.append(chatEl('span','',pmw('acceptLink')));b.dataset.focus='pm-e-accept';
     act.append(a,b);
+    if(typeof pmgCreateDialog==='function'){const c2=chatBtn('pm-secondary','',null,pmgCreateDialog);c2.append(chatEl('span','',pmw('groupNew')));c2.dataset.focus='pm-e-group';c2.dataset.pmEmptyGroup='1';act.append(c2);
+      if(d&&!(d.groups||[]).some(x=>x.rehearsal)){const c3=chatBtn('pm-secondary','',null,pmgRehearse);c3.append(chatEl('span','',pmw('rehearseGroup')));c3.dataset.focus='pm-e-grehearse';c3.dataset.pmgRehearse='start';act.append(c3);}}
     if(d&&!d.friends.some(x=>x.rehearsal)){const c=chatBtn('pm-secondary','',null,()=>pmRehearse(true));c.append(chatEl('span','',pmw('rehearse')));c.dataset.focus='pm-e-rehearse';c.dataset.pmRehearse='start';act.append(c);}
     sl.empty.replaceChildren(lock,chatEl('h2','',pmw('emptyTitle')),chatEl('p','',pmw('emptyBody')),act);
     return;
@@ -211,7 +220,7 @@ function pmDrawMain(v,scrollEnd){
   log.replaceChildren(...rows);v.pmFor=f.id;
   if(scrollEnd||wasFor!==f.id||near)log.scrollTop=log.scrollHeight;else log.scrollTop=top;
   const key=[f.id,pmState.reply?pmState.reply.id:'',f.blocked?1:0,typeof lang==='string'?lang:''].join('|');
-  if(key!==v.pmComposeKey){sl.compose.replaceChildren(pmCompose(f));v.pmComposeKey=key;}
+  if(key!==v.pmComposeKey){sl.compose.replaceChildren(pmCompose({key:f.id,blocked:!!f.blocked,name:f.name,ph:pmw('type'),send:ta=>pmSend(f.id,ta)}));v.pmComposeKey=key;}
 }
 function pmNote(){
   const n=chatEl('div','pm-note');n.setAttribute('role','note');
@@ -239,30 +248,31 @@ function pmHead(f){
   }
   return h;
 }
-function pmBubble(row,f){
-  const m=row.m,wrap=chatEl('div','pm-msg '+(m.mine?'mine':'theirs')+(row.first?' first':'')+(row.last?' last':''));wrap.dataset.pmMsg=m.id;
+function pmBubble(row,f,hooks){
+  const m=row.m,doLike=hooks&&hooks.like||(()=>pmLike(f.id,m)),wrap=chatEl('div','pm-msg '+(m.mine?'mine':'theirs')+(row.first?' first':'')+(row.last?' last':''));wrap.dataset.pmMsg=m.id;
   if(!m.mine&&row.last)wrap.append(pmAvatar({...f,unread:0},'pm-av-s'));else if(!m.mine)wrap.append(chatEl('span','pm-av-gap'));
   const col=chatEl('div','pm-col');
-  if(m.reply){const q=chatEl('div','pm-quote'+(m.reply.mine?' mine':''));q.append(chatEl('span','pm-quote-who',m.reply.mine?pmw('you'):f.name),chatEl('span','pm-quote-text',m.reply.text));col.append(q);}
+  if(row.label&&row.first){const who=chatEl('span','pm-author',row.label);who.style.setProperty('--c',f.color);col.append(who);}
+  if(m.reply){const q=chatEl('div','pm-quote'+(m.reply.mine?' mine':''));q.append(chatEl('span','pm-quote-who',m.reply.mine?pmw('you'):(m.reply.name||f.name)),chatEl('span','pm-quote-text',m.reply.text));col.append(q);}
   const b=chatEl('div','pm-bubble',m.text);b.title=chatClock(m.at);
-  b.ondblclick=()=>pmLike(f.id,m);
-  if(m.like_me||m.like_them){const h=chatEl('span','pm-heart',(m.like_me&&m.like_them?'❤️❤️':'❤️'));h.title=m.like_me?pmw('liked'):pmw('like');b.classList.add('liked');b.append(h);}
+  b.ondblclick=doLike;
+  if(m.like_me||m.like_them){const hh=hooks&&hooks.heart,h=chatEl('span','pm-heart',hh?'❤️'+(hh.n>1?' '+hh.n:''):(m.like_me&&m.like_them?'❤️❤️':'❤️'));h.title=hh?hh.title:m.like_me?pmw('liked'):pmw('like');b.classList.add('liked');b.append(h);}
   col.append(b);
   const tools=chatEl('div','pm-msg-tools');
-  const like=chatBtn('chat-icon-btn pm-mini','',m.like_me?pmw('liked'):pmw('like'),()=>pmLike(f.id,m));like.append(chatIcon('heart'));like.setAttribute('aria-pressed',m.like_me?'true':'false');like.dataset.pmLike=m.id;
+  const like=chatBtn('chat-icon-btn pm-mini','',m.like_me?pmw('liked'):pmw('like'),doLike);like.append(chatIcon('heart'));like.setAttribute('aria-pressed',m.like_me?'true':'false');like.dataset.pmLike=m.id;
   const rep=chatBtn('chat-icon-btn pm-mini','',pmw('reply'),()=>{pmState.reply=m;pmRedraw();pmFocus();});rep.append(chatIcon('reply'));rep.dataset.pmReply=m.id;
   tools.append(like,rep);wrap.append(col,tools);
   return wrap;
 }
-function pmCompose(f){
+function pmCompose(t){// t: {key (the draft), blocked, name, ph (the placeholder), send(ta)}: a conversation's composer and a group channel's are the same
   const box=chatEl('div','pm-compose');
-  if(pmState.reply){const r=chatEl('div','pm-replybar');r.append(chatEl('span','pm-replybar-text',pmw('replying',{n:pmState.reply.mine?pmw('you'):f.name})+': '+pmExcerpt(pmState.reply.text,80)),chatBtn('chat-icon-btn visible','✕',pmw('cancel'),()=>{pmState.reply=null;pmRedraw();}));box.append(r);}
-  const row=chatEl('div','pm-compose-row'),ta=chatEl('textarea','pm-input');ta.rows=1;ta.placeholder=pmw('type');ta.setAttribute('aria-label',pmw('type'));ta.maxLength=4000;ta.dataset.pmInput='1';ta.disabled=!!f.blocked;
-  ta.value=pmState.draft.get(f.id)||'';
+  if(pmState.reply){const r=chatEl('div','pm-replybar');r.append(chatEl('span','pm-replybar-text',pmw('replying',{n:pmState.reply.mine?pmw('you'):(pmState.reply.name||t.name||'')})+': '+pmExcerpt(pmState.reply.text,80)),chatBtn('chat-icon-btn visible','✕',pmw('cancel'),()=>{pmState.reply=null;pmRedraw();}));box.append(r);}
+  const row=chatEl('div','pm-compose-row'),ta=chatEl('textarea','pm-input');ta.rows=1;ta.placeholder=t.ph;ta.setAttribute('aria-label',t.ph);ta.maxLength=4000;ta.dataset.pmInput='1';ta.disabled=!!t.blocked;
+  ta.value=pmState.draft.get(t.key)||'';
   const grow=()=>{ta.style.height='auto';ta.style.height=Math.min(ta.scrollHeight,140)+'px';};
-  ta.addEventListener('input',()=>{pmState.draft.set(f.id,ta.value);grow();});
-  ta.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();pmSend(f.id,ta);}else if(e.key==='Escape'&&pmState.reply){pmState.reply=null;pmRedraw();pmFocus();}});
-  const send=chatBtn('pm-send','',pmw('send'),()=>pmSend(f.id,ta));send.append(chatIcon('send'));send.dataset.pmSend='1';send.disabled=!!f.blocked;
+  ta.addEventListener('input',()=>{pmState.draft.set(t.key,ta.value);grow();});
+  ta.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();t.send(ta);}else if(e.key==='Escape'&&pmState.reply){pmState.reply=null;pmRedraw();pmFocus();}});
+  const send=chatBtn('pm-send','',pmw('send'),()=>t.send(ta));send.append(chatIcon('send'));send.dataset.pmSend='1';send.disabled=!!t.blocked;
   row.append(ta,send);box.append(row);requestAnimationFrame(grow);
   return box;
 }

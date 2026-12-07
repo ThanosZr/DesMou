@@ -4,7 +4,7 @@ not: there is no relay. The transport is a mailbox file on this computer and the
 rehearsal partner of the page itself, and Zoe, who opens an invitation as a friend would). This is NOT the proof of D270 (that a relay cannot read), which
 needs the Worker and the owner's yes (slice P6); the page says so and the test checks that it does.
 
-Checked: nothing of the private area is requested before it is opened, and the rail shows it; the honest note and the empty state with its three doors;
+Checked: nothing of the private area is requested before it is opened, and the rail shows it; the honest note and the empty state with its five doors;
 the rehearsal (Elena's hello, her answer to a message, the focus of the composer kept while she answers); the lock, the words and the same 60-digit safety
 number on both copies, the ✔ of the verification in the list and the head; a double click is a ♥ and a reply is a quote; «What the relay keeps» shows
 ciphertext and none of the words written; an invitation link opened by a second copy makes a friend, whose message is counted on the rail and in the list
@@ -66,7 +66,7 @@ def run(browser, root, out):
             expect(chat.locator('.pm-side')).to_be_hidden()
             out['rail'] = 'the private area is one button on the rail; nothing requested before it is opened'
 
-            # --- Opened: the inbox, the honest note, the empty state with its three doors.
+            # --- Opened: the inbox, the honest note, the empty state with its five doors.
             rail.click()
             expect(chat).to_have_class(re.compile(r'\bpm-mode\b'))
             expect(chat.locator('.chat-side')).to_be_hidden()
@@ -77,9 +77,9 @@ def run(browser, root, out):
             empty = chat.locator('.pm-empty')
             expect(empty).to_be_visible()
             expect(empty.locator('h2')).to_have_text('Private messages, end to end')
-            expect(empty.locator('button')).to_have_count(3)
+            expect(empty.locator('button')).to_have_count(5)  # D377 added two: a new group, and a rehearsal group
             shot(page, 'pm-1-empty')
-            out['empty'] = 'the note says the relay is not connected; three doors: invite, open an invitation, rehearse'
+            out['empty'] = 'the note says the relay is not connected; five doors: invite, open an invitation, new group, rehearse, rehearse a group'
 
             # --- The rehearsal: Elena says hello; a message and her answer; the composer keeps its focus.
             empty.locator('[data-pm-rehearse="start"]').click()
