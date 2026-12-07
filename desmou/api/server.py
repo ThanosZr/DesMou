@@ -84,6 +84,7 @@ ASSETS = {'/': ('index.html', 'text/html; charset=utf-8'), '/app.js': ('app.js',
           # USER D216: "What DesMou does" (one registry for the view and the Navigator).
           '/features.js': ('features.js', 'text/javascript; charset=utf-8'), '/features.css': ('features.css', 'text/css; charset=utf-8'),
           '/connections.js': ('connections.js', 'text/javascript; charset=utf-8'), '/connections.css': ('connections.css', 'text/css; charset=utf-8'),  # D7: the map of connections
+          '/imgtex.js': ('imgtex.js', 'text/javascript; charset=utf-8'),  # D386: image → equation from anywhere
           '/feed.js': ('feed.js', 'text/javascript; charset=utf-8'), '/feed.css': ('feed.css', 'text/css; charset=utf-8'),  # D360: the «Τι νέο» feed
           '/navmodel.js': ('navmodel.js', 'text/javascript; charset=utf-8'),  # USER D222: the optional model
           '/workflow.js': ('workflow.js', 'text/javascript; charset=utf-8'), '/workflow.css': ('workflow.css', 'text/css; charset=utf-8'),

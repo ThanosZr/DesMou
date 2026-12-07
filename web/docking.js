@@ -262,7 +262,7 @@ function dockNormalize() {
 }
 function dockOpen(kind, ref = null, selection = null) {
   const mode = dockGrouping();
-  let t = ["home", "planner", "help", "navigator", "forum", "inbox", "coursemap", "organize", "github", "chat", "features", "connections", "feed"].includes(kind)
+  let t = ["home", "planner", "help", "navigator", "forum", "inbox", "coursemap", "organize", "github", "chat", "features", "connections", "feed", "imgtex"].includes(kind)
     ? dockTabs().find((v) => v.kind === kind)
     : kind === "docs"
       ? dockTabs().find((v) => v.kind === kind && (v.course || null) === (ref || null))
@@ -1039,6 +1039,7 @@ function dockMountContent(panel, t) {
   else if (t.kind === "features") featuresPanel(panel, t); // USER D216
   else if (t.kind === "connections") connectionsPanel(panel, t); // D7 (D325)
   else if (t.kind === "feed") feedPanel(panel, t); // plan D (D360)
+  else if (t.kind === "imgtex") imgtexPanel(panel, t); // image → equation (D386)
   else coursePanel(panel, t);
 }
 function dockUnmount(id) {

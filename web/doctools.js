@@ -25,7 +25,7 @@ const dtWords={en:{eq:'∑ Equation',table:'▦ Table',cover:'▭ Cover',close:'
     imgH:'📷 From an image (ChatGPT)',img1:'1. Take a picture of the equation: a screenshot of its region (Windows: Win+Shift+S, macOS: Cmd+Shift+4) or the image file.',
     img2:'2. Copy the instructions, open ChatGPT, paste them there with the picture.',img3:'3. Paste ChatGPT’s answer in the LaTeX box above: the preview shows whether it reads right.',
     imgCopy:'Copy the instructions',imgChat:'↗ Open ChatGPT',imgPrivacy:'DesMou sends nothing: the picture and the text go to ChatGPT only if you put them there, under its terms. Check the result against the image.',
-    imgCleaned:'The ``` / $ delimiters of the answer were removed.',imgFailed:'ChatGPT could not be opened.',
+    imgCleaned:'The ``` / $ delimiters of the answer were removed.',fromImage:'Read from a picture: check it in the preview, the model can make mistakes.',imgReading:'Reading the picture…',imgToBox:'The image → LaTeX model is not installed: “Image → equation” opened with your picture.',imgBusy:'Another formula is being read; try again in a moment.',imgReadFailed:'The picture could not be read.',imgDrop:'Paste (Ctrl+V) or drop a picture of an equation here to read it.',imgFailed:'ChatGPT could not be opened.',
     imgPrompt:'The image shows a mathematical equation (or a few). Write ONLY its LaTeX code, as it would go inside $$ … $$: no $ or \\[ \\], no explanation. Use commands KaTeX accepts (amsmath: \\frac, \\sqrt, \\int, \\sum, aligned, cases, pmatrix). Several lines: one aligned block. Write \\text{?} where something cannot be read.',
     tbTitle:'Table builder',rows:'Rows',cols:'Columns',header:'First row is the header',format:'Format',
     f_markdown:'Markdown table',f_tabular:'LaTeX tabular (text)',f_array:'LaTeX array (math)',f_bmatrix:'matrix [ ]',f_pmatrix:'matrix ( )',
@@ -54,7 +54,7 @@ el:{eq:'∑ Εξίσωση',table:'▦ Πίνακας',cover:'▭ Εξώφυλλ
     imgH:'📷 Από εικόνα (ChatGPT)',img1:'1. Πάρε εικόνα της εξίσωσης: στιγμιότυπο της περιοχής της (Windows: Win+Shift+S, macOS: Cmd+Shift+4) ή το αρχείο της εικόνας.',
     img2:'2. Αντίγραψε τις οδηγίες, άνοιξε το ChatGPT και επικόλλησέ τες εκεί μαζί με την εικόνα.',img3:'3. Επικόλλησε την απάντηση του ChatGPT στο πλαίσιο LaTeX παραπάνω: η προεπισκόπηση δείχνει αν διαβάστηκε σωστά.',
     imgCopy:'Αντιγραφή οδηγιών',imgChat:'↗ Άνοιγμα ChatGPT',imgPrivacy:'Το DesMou δεν στέλνει τίποτα: η εικόνα και το κείμενο πάνε στο ChatGPT μόνο αν τα βάλεις εσύ, με τους όρους του. Έλεγξε το αποτέλεσμα με την εικόνα.',
-    imgCleaned:'Αφαιρέθηκαν τα ``` / $ της απάντησης.',imgFailed:'Δεν άνοιξε το ChatGPT.',
+    imgCleaned:'Αφαιρέθηκαν τα ``` / $ της απάντησης.',fromImage:'Διαβάστηκε από εικόνα: έλεγξέ το στην προεπισκόπηση, το μοντέλο μπορεί να κάνει λάθος.',imgReading:'Διαβάζεται η εικόνα…',imgToBox:'Το μοντέλο εικόνας → LaTeX δεν είναι εγκατεστημένο: άνοιξε το «Εικόνα → εξίσωση» με την εικόνα σου.',imgBusy:'Διαβάζεται ήδη άλλος τύπος· δοκίμασε ξανά σε λίγο.',imgReadFailed:'Η εικόνα δεν διαβάστηκε.',imgDrop:'Επικόλλησε (Ctrl+V) ή σύρε εδώ μια εικόνα εξίσωσης για να διαβαστεί.',imgFailed:'Δεν άνοιξε το ChatGPT.',
     imgPrompt:'Στην εικόνα υπάρχει μια μαθηματική εξίσωση (ή λίγες). Γράψε ΜΟΝΟ τον κώδικα LaTeX της, όπως θα έμπαινε μέσα σε $$ … $$: χωρίς $ ή \\[ \\], χωρίς εξηγήσεις. Χρησιμοποίησε εντολές που δέχεται το KaTeX (amsmath: \\frac, \\sqrt, \\int, \\sum, aligned, cases, pmatrix). Πολλές γραμμές: ένα μπλοκ aligned. Γράψε \\text{?} όπου κάτι δεν διαβάζεται.',
     tbTitle:'Βοηθός πινάκων',rows:'Γραμμές',cols:'Στήλες',header:'Η πρώτη γραμμή είναι κεφαλίδα',format:'Μορφή',
     f_markdown:'πίνακας Markdown',f_tabular:'LaTeX tabular (κείμενο)',f_array:'LaTeX array (μαθηματικά)',f_bmatrix:'μητρώο [ ]',f_pmatrix:'μητρώο ( )',
@@ -443,6 +443,14 @@ function dtToolButtons(st){
     const b=button(dtw(kind),()=>dtToggle(st,kind));b.dataset.dtOpen=kind;b.setAttribute('aria-pressed',String(d.open===kind));out.push(b);}
   return out;
 }
+// D386: «Εικόνα → εξίσωση» sends a reading here (web/imgtex.js): the builder of this solution opens with it in its code box, as a new equation.
+function dtBuilderTake(st,latex){
+  if(!st?.meta||typeof latex!=='string'||!latex.trim())return false;
+  const d=dtState(st);d.eq.code=latex.trim().slice(0,DT_LIMIT.code);d.eq.target=null;d.eq.note='';d.eq.status=dtw('fromImage');
+  if(d.eq.mode==='keep')d.eq.mode='display';
+  if(d.open!=='eq')d.open='eq';
+  dtRefresh(st);return true;
+}
 function dtToggle(st,kind){
   const d=dtState(st);
   if(d.open===kind){d.open=null;}
@@ -506,6 +514,7 @@ function dtEquationPanel(st,box){
   search.addEventListener('input',()=>{d.q=search.value;d.all=false;drawChips();});
   search.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();chips.querySelector('[data-dt-block]')?.click();}});
   box.append(dtLabel(dtw('eqSearch'),search,'dt-search'),chips);
+  {const hint=node('p',dtw('imgDrop'));hint.className='dt-foot';hint.dataset.dtImgDrop='1';box.append(hint);} // D386
   // Symbols and structures
   const sym=node('details');sym.className='dt-symbols';sym.append(node('summary',dtw('symbols')));
   for(const [group,items] of Object.entries(DT_SYMBOLS)){const row=node('div');row.className='dt-symrow';row.append(node('span',dtw(group)));
@@ -555,6 +564,19 @@ function dtEquationPanel(st,box){
   const row=node('div');row.className='dt-row';row.append(dtLabel(dtw('mode'),mode,'dt-inline'),ins,cp);
   box.append(row,status,node('p',dtw('shortcut'),));box.lastChild.className='dt-foot';
   box.append(dtFromImage(say));
+  // D386 (USER D262, D264 S1): a picture pasted or dropped on the builder is read by the local model into the code box; without the model, the
+  // box «Εικόνα → εξίσωση» opens with the picture (its install button and the ChatGPT route are there). The shared piece is web/imgtex.js.
+  const takeImage=async(files)=>{
+    if(!files.length||typeof imgtexRecognize!=='function')return;
+    let ready=false;try{ready=imgtexReady(await imgtexModel());}catch{}
+    if(!ready){say(dtw('imgToBox'));imgtexOpenWith(files);return;}
+    say(dtw('imgReading'));
+    try{const image=await imgtexDecode(files[0]);try{const r=await imgtexRecognize(image,null,box.ownerDocument);d.code=r.latex||'';code.value=d.code;d.target=null;update();say(dtw('fromImage'));}finally{image.close?.();}}
+    catch(e){say(dtw(e?.status===429?'imgBusy':'imgReadFailed'));}
+  };
+  box.addEventListener('paste',e=>{const r=imgtexFiles(e.clipboardData);if(!r.files.length)return;e.preventDefault();takeImage(r.files);});
+  box.addEventListener('dragover',e=>{if(!imgtexHasFiles(e))return;e.preventDefault();e.stopPropagation();e.dataTransfer.dropEffect='copy';});
+  box.addEventListener('drop',e=>{if(!imgtexHasFiles(e))return;e.preventDefault();e.stopPropagation();const r=imgtexFiles(e.dataTransfer);if(r.files.length)takeImage(r.files);else say(itw('notImage'));});
   drawChips();update();
 }
 // T007 slice 8 (D144, USER D135 (4) "image → LaTeX after a measurement"): a local recognition

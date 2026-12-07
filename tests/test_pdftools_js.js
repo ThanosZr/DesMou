@@ -51,6 +51,7 @@ const context={lang:'en',api,crypto:require('node:crypto').webcrypto,console,set
     dockTabs:()=>[{id:'v-editor',kind:'editor',ref:'doc-'+'1'.repeat(32)}],dockGroupOf:(id)=>({id:id==='v-pdf'?'left':'left'}),dockMove:(id,side)=>moved.push([id,side])};
 vm.createContext(context);
 vm.runInContext(fs.readFileSync('web/findbar.js','utf8'),context);
+vm.runInContext(fs.readFileSync('web/imgtex.js','utf8'),context); // D386: the shared image → model pixels piece
 vm.runInContext(fs.readFileSync('web/pdftools.js','utf8'),context);
 const flush=async()=>{for(let i=0;i<20;i++)await new Promise(r=>setImmediate(r));};
 const box=(l,t,r,b)=>[l,t,r,b];

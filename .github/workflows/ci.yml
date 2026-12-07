@@ -68,6 +68,7 @@ jobs:
           node --check web/features.js
           node --check web/navmodel.js
           node --check web/pdftools.js
+          node --check web/imgtex.js
           node --check web/shell.js
           node --check web/connections.js
           node --check web/feed.js
@@ -96,6 +97,7 @@ jobs:
           node tests/test_feed_js.js
           node tests/test_navigator_place_js.js
           node tests/test_brand_js.js
+          node tests/test_imgtex_js.js
       - name: Portable contract parity fixtures
         run: node tests/test_portable_js.js
       - name: Contribution relay unit tests (R58; no network, no Cloudflare account, no npm install)

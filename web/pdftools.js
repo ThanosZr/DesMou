@@ -362,16 +362,10 @@ function ptMount(panel,t,ctx){
         }
     }
     // The box's pixels from the shown raster, resized to the model's input (as tools/ocr_model_eval.py does).
+    // D386: the shared piece (web/imgtex.js) does the drawing and the bytes; this box only turns its 0..10000 box into the page raster's pixels.
     function ocrPixels(a,b){
-        const img=ctx.image,W=img.naturalWidth,H=img.naturalHeight,S=ocrSize;
-        const x0=Math.min(a[0],b[0])/10000*W,y0=Math.min(a[1],b[1])/10000*H,w=Math.abs(b[0]-a[0])/10000*W,h=Math.abs(b[1]-a[1])/10000*H;
-        if(w<4||h<4)return null;
-        const canvas=doc().createElement('canvas');canvas.width=canvas.height=S;const c=canvas.getContext('2d');
-        c.fillStyle='#fff';c.fillRect(0,0,S,S);c.imageSmoothingEnabled=true;c.drawImage(img,x0,y0,w,h,0,0,S,S);
-        const rgba=c.getImageData(0,0,S,S).data,rgb=new Uint8Array(S*S*3);
-        for(let i=0,j=0;i<rgba.length;i+=4,j+=3){rgb[j]=rgba[i];rgb[j+1]=rgba[i+1];rgb[j+2]=rgba[i+2];}
-        let bin='';for(let i=0;i<rgb.length;i+=32768)bin+=String.fromCharCode(...rgb.subarray(i,i+32768));
-        return btoa(bin);
+        const img=ctx.image,W=img.naturalWidth,H=img.naturalHeight;
+        return imgtexPixels(img,{x:Math.min(a[0],b[0])/10000*W,y:Math.min(a[1],b[1])/10000*H,w:Math.abs(b[0]-a[0])/10000*W,h:Math.abs(b[1]-a[1])/10000*H},ocrSize,doc());
     }
     async function ocrRead(a,b){
         const pixels=ocrPixels(a,b);if(!pixels||ocrBusy)return;
@@ -386,12 +380,7 @@ function ptMount(panel,t,ctx){
         finally{ocrBusy=false;}
     }
     // Into the open solution, at its caret: $$…$$ in Markdown, \[…\] in LaTeX (docs.js; one undo step).
-    function ocrInsert(latex){
-        const tab=typeof dockTabs==='function'?dockTabs().filter(x=>x.kind==='editor').at(-1):null;
-        const st=tab&&typeof docsEditors!=='undefined'?docsEditors.get(tab.ref):null;
-        if(!st?.ui?.ta||typeof docsInsert!=='function'){say(ptWord('ocrNoEditor'));return;}
-        docsInsert(st,st.meta?.format==='latex'?'\\[\n'+latex+'\n\\]\n':'$$\n'+latex+'\n$$\n');say(ptWord('ocrInserted'));
-    }
+    function ocrInsert(latex){say(ptWord(imgtexInsert(latex)?'ocrInserted':'ocrNoEditor'));}  // D386: web/imgtex.js
     // -- a new solution beside this PDF (docs.js)
     async function newSolution(){
         const ref=t.ref,a=ref.path&&typeof data!=='undefined'?(data?.artifacts||[]).find(x=>x.path===ref.path):null;

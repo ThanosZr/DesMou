@@ -147,3 +147,20 @@ button.danger{border-color:var(--k-b9473a);color:var(--k-8d2a1f);background:var(
 @media print{.md-preview .sync-here,#docs-print-root .sync-here{outline:none!important;background:none!important}.sync-flash{display:none!important}}
 .mt-panel{display:grid;gap:8px;padding:8px 10px;background:var(--k-f7fafc);border:1px solid var(--line);border-radius:8px}
 .mt-panel p{margin:0}.mt-panel button.primary{background:var(--k-1f5f93);border-color:var(--k-1f5f93);color:var(--k-ffffff)}
+/* D386: «Εικόνα → εξίσωση» (web/imgtex.js): a drop zone, the picture with a box dragged on it, the LaTeX with its preview */
+.imgtex-root{display:flex;flex-direction:column;gap:12px;padding:16px 20px;max-width:980px}
+.imgtex-drop{display:flex;flex-direction:column;align-items:center;gap:6px;padding:22px 16px;border:2px dashed var(--k-a9c3d8);border-radius:16px;background:var(--k-f6f9fc);color:var(--k-536d81);text-align:center}
+.imgtex-drop strong{color:var(--k-17344d);font-size:1.05rem}
+.imgtex-drop.over,.imgtex-drop:focus-visible{border-color:var(--k-0e7c86);background:var(--k-e7f6f4);outline:none}
+.imgtex-drop .imgtex-choose{margin-top:4px}
+.imgtex-note{margin:0;color:var(--k-536d81);font-size:.9rem}
+.imgtex-stage{position:relative;align-self:flex-start;max-width:100%;border:1px solid var(--k-d2e0ec);border-radius:10px;overflow:hidden;background:var(--k-ffffff);cursor:crosshair;touch-action:none}
+.imgtex-stage canvas{display:block;max-width:100%;max-height:52vh;height:auto}
+.imgtex-sel{position:absolute;border:2px solid var(--k-0e7c86);background:var(--k-0e7c8622);pointer-events:none}
+.imgtex-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.imgtex-result{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.imgtex-result label,.imgtex-stack{display:flex;flex-direction:column;gap:4px;font-weight:600;color:var(--k-536d81);font-size:.9rem}
+.imgtex-latex{font:inherit;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.95rem;font-weight:400;color:var(--k-17344d);padding:8px;border:1px solid var(--k-d2e0ec);border-radius:10px;resize:vertical;min-height:4.5rem}
+.imgtex-preview{min-height:4.5rem;padding:8px 12px;border:1px solid var(--k-d2e0ec);border-radius:10px;background:var(--k-ffffff);font-weight:400;overflow-x:auto}
+.imgtex-status{margin:0;min-height:1.2em;color:var(--k-17344d)}
+@media (max-width:720px){.imgtex-result{grid-template-columns:1fr}}

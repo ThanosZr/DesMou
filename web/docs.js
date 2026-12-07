@@ -389,6 +389,12 @@ function docsEditorBuild(panel,st){
     ta.addEventListener('select',remember);ta.addEventListener('keyup',remember);ta.addEventListener('mouseup',remember);ta.addEventListener('scroll',()=>{st.scroll=ta.scrollTop;});
     if(latex){ta.addEventListener('dragover',e=>{if([...(e.dataTransfer?.types||[])].includes('Files')){e.preventDefault();e.stopPropagation();e.dataTransfer.dropEffect='copy';}});
         ta.addEventListener('drop',e=>{if(!e.dataTransfer?.files?.length)return;e.preventDefault();e.stopPropagation();docsAddImage(st,e.dataTransfer.files[0]);});}
+    // D386 (USER D262, D264 S1): a picture dropped on a Markdown source, or pasted on any source, is read as an equation in «Εικόνα → εξίσωση»
+    // (web/imgtex.js), whose «Insert» comes back to this solution's caret. A LaTeX source keeps taking a dropped picture as a figure, and offers the reading.
+    else{ta.addEventListener('dragover',e=>{if(typeof imgtexHasFiles==='function'&&imgtexHasFiles(e)){e.preventDefault();e.stopPropagation();e.dataTransfer.dropEffect='copy';}});
+        ta.addEventListener('drop',e=>{if(typeof imgtexFiles!=='function'||!imgtexHasFiles(e))return;e.preventDefault();e.stopPropagation();const r=imgtexFiles(e.dataTransfer);
+            if(r.files.length)imgtexOpenWith(r.files,st);else{st.message=itw('notImage');docsEditorUpdate(st);}});}
+    ta.addEventListener('paste',e=>{if(typeof imgtexFiles!=='function')return;const r=imgtexFiles(e.clipboardData);if(!r.files.length)return;e.preventDefault();imgtexOpenWith(r.files,st);});
     ui.ta=ta;body.append(ta);
     if(latex){ui.results=el('div','','docs-results');ui.results.setAttribute('aria-label',dsw('compile'));body.append(ui.results);}
     else if(st.preview){ui.preview=el('div','','md-preview docs-print');ui.preview.setAttribute('aria-label',dsw('preview'));ui.preview.tabIndex=0;body.append(ui.preview);}
@@ -474,7 +480,8 @@ function docsEditorUpdate(st){
             if(a)ui.message.append(node('small',' '+dsw('mathNote').replace('{n}',docsSize(a.download_bytes)).replace('{h}',a.hosts.join(', '))));
             if(job?.state==='failed')ui.message.append(node('span',' '+dsw('installFailed',job.error||'?')));}
     }
-    if(st.image){ui.message.append(node('span',dsw('imageAdded',st.image)+' '),button(dsw('insert'),()=>docsInsert(st,'\\includegraphics[width=0.7\\textwidth]{'+st.image+'}')));}
+    if(st.image){ui.message.append(node('span',dsw('imageAdded',st.image)+' '),button(dsw('insert'),()=>docsInsert(st,'\\includegraphics[width=0.7\\textwidth]{'+st.image+'}')));
+        if(st.imageFile&&typeof imgtexOpenWith==='function'){const r=button(itw('asEquation'),()=>imgtexOpenWith([st.imageFile],st));r.dataset.docsReadEquation='1';ui.message.append(' ',r);}}  // D386
     if(st.meta?.format==='latex'){
         const tex=docsTex?.tex,none=tex&&!tex.engines.length;
         ui.compile.disabled=st.compiling||!connected||none;ui.clean.disabled=ui.compile.disabled;ui.stop.disabled=!st.compiling;
@@ -603,7 +610,7 @@ function docsShowPdf(st){
     docsBeside(st,'document',ref);
 }
 async function docsAddImage(st,file){
-    st.image=null;
+    st.image=null;st.imageFile=/^image\//.test(file?.type||'')?file:null;  // D386: kept for «read it as an equation»
     if(!file||file.size>16*1024*1024||!/\.(png|jpe?g|pdf)$/i.test(file.name)){st.message=dsw('imageFailed');docsEditorUpdate(st);return;}
     try{const r=await fetch('/api/documents/import',{method:'POST',cache:'no-store',credentials:'omit',body:file,
             headers:{'X-DesMou-Session':session,'Content-Type':'application/octet-stream','X-DesMou-Name':encodeURIComponent(file.name),'X-DesMou-Document':st.id}});

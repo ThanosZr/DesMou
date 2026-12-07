@@ -98,6 +98,8 @@ jobs:
         run: python -m tools.pm_e2e
       - name: Private groups, sender keys and re-keying with two rehearsal partners, offline (D377)
         run: python -m tools.pmg_e2e
+      - name: Image to equation from anywhere (drop, paste, crop, builder, editor), MOCK recognizer, offline (D386)
+        run: python -m tools.imgtex_e2e
       - name: The Navigator moved, docked left and right, text size, offline (D365)
         run: python -m tools.navigator_place_e2e
       - name: The older screens in the feel of the new shell, offline (D368)
@@ -250,6 +252,9 @@ jobs:
       - name: Private groups (${{ matrix.engine }}) (D377)
         if: runner.os == 'Linux'
         run: python -m tools.pmg_e2e
+      - name: Image to equation from anywhere (${{ matrix.engine }}), MOCK recognizer (D386)
+        if: runner.os == 'Linux'
+        run: python -m tools.imgtex_e2e
       - name: The Navigator's place and the text size (${{ matrix.engine }}) (D365)
         if: runner.os == 'Linux'
         run: python -m tools.navigator_place_e2e
@@ -328,6 +333,9 @@ jobs:
       - name: Private groups (webkit, macOS) (D377)
         if: runner.os == 'macOS'
         run: python -m tools.pmg_e2e
+      - name: Image to equation from anywhere (webkit, macOS), MOCK recognizer (D386)
+        if: runner.os == 'macOS'
+        run: python -m tools.imgtex_e2e
       - name: The Navigator's place and the text size (webkit, macOS) (D365)
         if: runner.os == 'macOS'
         run: python -m tools.navigator_place_e2e
