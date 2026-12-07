@@ -270,3 +270,94 @@ class NoEarlierName(unittest.TestCase):
             elif path.is_file() and needle in path.read_bytes().lower():
                 found.append(raw.decode('utf-8'))
         self.assertEqual(found, [])
+
+
+class SecondEarlierNameTests(unittest.TestCase):
+    """D378: the name before DesMou is read, moved once, and written nowhere new."""
+
+    def test_it_is_only_bytes_in_the_package(self):
+        self.assertEqual(legacy.PREV_LOW.title(), legacy.PREV_TITLE)
+        self.assertEqual(len(legacy.PREV_LOW), 7)
+        self.assertNotIn(legacy.PREV_LOW, Path(legacy.__file__).read_text(encoding='utf-8').lower())
+
+    def test_the_data_folder_moves_once_from_each_earlier_name(self):
+        for earlier in (legacy.PREV_TITLE, legacy.DATA_FOLDER):
+            with tempfile.TemporaryDirectory() as tmp:
+                base = Path(tmp)
+                (base / earlier).mkdir()
+                (base / earlier / 'a.txt').write_text('x', encoding='utf-8')
+                self.assertEqual(legacy.data_folder(base), base / 'DesMou')
+                self.assertTrue((base / 'DesMou' / 'a.txt').is_file())
+                self.assertFalse((base / earlier).exists())
+                self.assertEqual(legacy.data_folder(base), base / 'DesMou')  # again: nothing to move
+
+    def test_the_new_folder_is_never_overwritten_and_nothing_is_created(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            self.assertEqual(legacy.data_folder(base), base / 'DesMou')
+            self.assertFalse((base / 'DesMou').exists())
+            (base / 'DesMou').mkdir()
+            (base / legacy.PREV_TITLE).mkdir()
+            self.assertEqual(legacy.data_folder(base), base / 'DesMou')
+            self.assertTrue((base / legacy.PREV_TITLE).is_dir())
+
+    def test_a_refused_move_reads_the_old_place(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            (base / legacy.PREV_TITLE).mkdir()
+            with mock.patch.object(legacy.os, 'replace', side_effect=PermissionError):
+                self.assertEqual(legacy.moved(base / 'DesMou', base / legacy.PREV_TITLE, replace=legacy.os.replace), base / legacy.PREV_TITLE)
+
+    def test_the_variables_of_the_earlier_prefix_are_read_under_the_new_one(self):
+        import desmou
+        environ = {legacy.PREV_ENV + 'BROWSER': '/x/browser', legacy.PREV_ENV + 'PY': '/old/py', 'DESMOU_PY': '/new/py', 'OTHER': '1'}
+        desmou._read_earlier_environment(environ)
+        self.assertEqual(environ['DESMOU_BROWSER'], '/x/browser')
+        self.assertEqual(environ['DESMOU_PY'], '/new/py')  # the new one wins
+        self.assertNotIn('DESMOU_OTHER', environ)
+
+    def test_both_earlier_package_folders_are_moved_from(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            package = root / 'desmou'
+            (package / 'api').mkdir(parents=True)
+            for name, item in ((legacy.PREV_LOW, 'api/pdfium.wasm'), (legacy.LOW, 'model-runtime')):
+                (root / name / Path(item).parent).mkdir(parents=True, exist_ok=True)
+                target = root / name / item
+                target.mkdir() if item == 'model-runtime' else target.write_bytes(b'w')
+            with mock.patch.object(legacy, 'packaged', return_value=False):
+                done = legacy.migrate(package)
+            self.assertEqual(sorted(done), [('api/pdfium.wasm', 'moved'), ('model-runtime', 'moved')])
+            self.assertTrue((package / 'api' / 'pdfium.wasm').is_file() and (package / 'model-runtime').is_dir())
+
+
+class PendingRenamesTests(unittest.TestCase):
+    """D378 stage 2B ledger: where the name before DesMou is still written, and why. Everything else is gone. The owner's yes on the exact diff removes an entry."""
+    PENDING = [  # protocol, deployed addresses, external repositories and names already inside people's documents and repositories
+        r'relay/\w+-(?:chat|submit)', r'\w+-(?:chat|submit|ntua)(?![-\w])', r'\w+[-.][a-z0-9.-]*[-.]v\d+\b', r'\w+://', r'\w+:\\/\\/', r'\(\?:\w+\|', r'\w+:cover', r'\.\w+(?![A-Za-z])',
+        r'\w+\.part', r'\w+\.json', r'\.well-known/\w+[\w.-]*', r'ThanosZr/\w+[\w-]*', r'\w+-(?:solutions-|submissions-)?sandbox', r'\w+-default-branch',
+        r'\w+-submission-branches', r'desmouta',
+    ]
+
+    def test_nothing_else_carries_it(self):
+        import re
+        import subprocess
+        root = Path(__file__).resolve().parents[1]
+        try:
+            names = subprocess.run(['git', 'ls-files', '-z'], cwd=root, capture_output=True, check=True, timeout=60).stdout.split(b'\0')
+        except (OSError, subprocess.SubprocessError):
+            self.skipTest('no Git here')
+        earlier = legacy.PREV_LOW
+        allowed = [re.compile(p.replace(r'\w+', earlier, 1), re.I) for p in self.PENDING]
+        found = []
+        for raw in filter(None, names):
+            rel = raw.decode('utf-8')
+            if rel.startswith('relay/') or rel == 'desmou/workflow/auth.py':  # the Workers (the owner deploys them); the credential store's entries
+                continue
+            path = root / rel
+            text = (rel + '\n' + (path.read_text(encoding='utf-8', errors='replace') if path.is_file() else '')).lower()
+            for pattern in allowed:
+                text = pattern.sub('', text)
+            if earlier in text:
+                found.append(rel)
+        self.assertEqual(found, [])

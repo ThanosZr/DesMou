@@ -1,4 +1,4 @@
-/* DesMou proposal — deliberately scoped; do not overwrite DesMou theme variables. */
+/* DesMou proposal — deliberately scoped; do not overwrite the application theme variables. */
 .desmou-brand {
   --dm-navy: #101e38;
   --dm-cream: #fff7e8;

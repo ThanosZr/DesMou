@@ -1,8 +1,14 @@
 """What versions before USER D330 wrote under the earlier name, read so that nothing is lost.
 
-Since D330 no file, text or identifier of DesMou carries the earlier name: it is kept here only
+Since D330 and D378 no file, text or identifier of DesMou carries an earlier name: they are kept here only
 as bytes, to find and read what older versions left on people's computers and in repositories.
-Everything is written under the new names; what can be moved is moved once (`moved`).
+Everything is written under the new names; what can be moved is moved once (`moved`). (D378: what
+is protocol, a deployed address, an external repository or a name already inside people's documents
+and repositories is not renamed yet: it waits, listed, for the owner's yes: tests/test_legacy.py.)
+
+D378, the second earlier name (`PREV_*`): the data folder moves once from it (`data_folder`), the
+environment variables that began with it are read under the new prefix (`desmou/__init__.py`), and
+the folders of a source copy that installs things inside the package are moved from it too (`migrate`).
 
 - `NAMESPACE`: the prefix of every stable ID (`catalogue.model.stable_id`), so no ID changes.
 - `KEY_TEXT`: the first line hashed by a confirmation key (`workflow.key`), so keys already posted
@@ -27,6 +33,9 @@ from pathlib import Path
 from . import packaged
 
 LOW = bytes.fromhex('6d6172766c').decode('ascii')
+PREV_LOW = bytes.fromhex('6b796b6c6f6d61').decode('ascii')      # D378: the name before DesMou
+PREV_TITLE = bytes.fromhex('4b796b6c6f6d61').decode('ascii')
+PREV_ENV = bytes.fromhex('4b594b4c4f4d415f').decode('ascii')    # the prefix of its environment variables
 TITLE = bytes.fromhex('4d6172566c').decode('ascii')
 
 NAMESPACE = LOW + ':'
@@ -59,34 +68,46 @@ def moved(new, old, replace=os.replace):
     return new
 
 
+def data_folder(base):
+    """DesMou's data folder under `base`, moved once from the one named after the name before it, and from
+    the first earlier one (D330); when a move is refused (a file in use) the old place is read as it is."""
+    new = Path(base) / 'DesMou'
+    first = moved(new, Path(base) / PREV_TITLE)
+    if first != new:
+        return first
+    return moved(new, Path(base) / DATA_FOLDER)
+
+
 def hidden(folder):
-    """A document folder's own hidden folder (`.desmou`: the last PDF, SyncTeX, the submission)."""
-    return moved(Path(folder) / '.desmou', Path(folder) / HIDDEN)
+    """A document folder's own hidden folder (the last PDF, SyncTeX, the submission)."""
+    return moved(Path(folder) / ('.' + PREV_LOW), Path(folder) / HIDDEN)
 
 
 def migrate(package=PACKAGE, old=None, replace=os.replace):
-    """Move ITEMS from the old package folder into `package`; returns [(item, outcome)], where
-    outcome is 'moved', 'kept' (the new one exists, the old one is left as it is) or the error."""
+    """Move ITEMS from the old package folders into `package`; returns [(item, outcome)], where
+    outcome is 'moved', 'kept' (the new one exists, the old one is left as it is) or the error.
+    The old folders are the one named after the name before DesMou (D378) and the first earlier one (R1)."""
     if packaged():
         return []
-    old = (package.parent / LOW) if old is None else old
-    if not old.is_dir() or old.resolve() == package.resolve():
-        return []
+    olds = (package.parent / PREV_LOW, package.parent / LOW) if old is None else (old,)
     done = []
-    for item in ITEMS:
-        source, target = old / item, package / item
-        if not (source.is_file() or source.is_dir()) or source.is_symlink():
+    for folder in olds:
+        if not folder.is_dir() or folder.resolve() == package.resolve():
             continue
-        if target.exists() or target.is_symlink():
-            done.append((item, 'kept'))
-            continue
-        try:
-            target.parent.mkdir(parents=True, exist_ok=True)
-            replace(source, target)
-        except OSError as error:
-            done.append((item, '%s: %s' % (type(error).__name__, error)))
-        else:
-            done.append((item, 'moved'))
+        for item in ITEMS:
+            source, target = folder / item, package / item
+            if not (source.is_file() or source.is_dir()) or source.is_symlink():
+                continue
+            if target.exists() or target.is_symlink():
+                done.append((item, 'kept'))
+                continue
+            try:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                replace(source, target)
+            except OSError as error:
+                done.append((item, '%s: %s' % (type(error).__name__, error)))
+            else:
+                done.append((item, 'moved'))
     return done
 
 
@@ -94,7 +115,7 @@ def report(done, stream):
     """One line per item moved or failed, for the terminal; nothing when there was nothing."""
     for item, outcome in done:
         if outcome == 'moved':
-            print('DesMou: moved %s from the old package folder to desmou/ (R1); nothing to install again.' % item, file=stream)
+            print('DesMou: moved %s from the old package folder to desmou/; nothing to install again.' % item, file=stream)
         elif outcome != 'kept':
             print('DesMou: could not move %s from the old package folder to desmou/ (%s); install it again from DesMou.'
                   % (item, outcome), file=stream)

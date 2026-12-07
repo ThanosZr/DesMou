@@ -45,7 +45,7 @@ def default_root():
     else:
         candidate = Path(os.environ.get('XDG_DATA_HOME') or Path.home() / '.local' / 'share')
         base = candidate if candidate.is_absolute() else Path.home() / '.local' / 'share'
-    return legacy.moved(base / 'DesMou', base / legacy.DATA_FOLDER)  # D330: moved once, on first use
+    return legacy.data_folder(base)  # D330, D378: moved once, on first use, from the earlier folders
 
 
 @dataclass(frozen=True)

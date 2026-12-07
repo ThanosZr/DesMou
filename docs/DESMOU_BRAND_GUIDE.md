@@ -4,7 +4,7 @@
 **Platform handle:** `desmou`  
 **Tagline:** Connect. Study. Create.
 
-Status: design proposal, not a product migration. The existing DesMou implementation and its internal identifiers are intentionally unchanged.
+Status: design proposal, adopted by the owner in D378: the application, its package and its identifiers are named DesMou; what is protocol, a deployed address, an external repository or already stored in people's documents and repositories is renamed only with the owner's explicit approval of the exact diff (`docs/DESMOU_DECISIONS_06.md`, D378).
 
 ![DesMou startup animation preview](../web/brand/desmou/intro-preview.gif)
 
@@ -79,7 +79,7 @@ The `prefers-reduced-motion: reduce` media query disables all motion and shows t
 
 1. Treat this branch as a design input, not a migration or a merge of application logic. Review `preview.html` and the SVG assets first.
 2. Introduce `DesMou` only as a **user-facing** presentation label at the agreed integration points: desktop/window title, legacy/new shell header, favicon, about/help, mobile/public viewer and installer surfaces as applicable. Preserve existing behavior and IDs. Keep `desmou` for a lowercase handle or short brand label, not a blanket rename of code.
-3. Keep the existing `desmou` Python package, API routes, storage paths, configuration keys, portable schemas, database tables and community/relay protocols unchanged. Do **not** perform a global search-and-replace. Audit user-visible labels separately from compatibility-sensitive internals. Do not alter the repository name or the MIT license.
+3. *(Superseded by D378, the owner's order.)* The package, API routes, storage paths and configuration keys were renamed with the product, the earlier ones read and moved once (`desmou/legacy.py`); the portable schemas, the community/relay protocols and the names inside people's repositories and documents are not renamed without the owner's approval of the exact diff. Audit user-visible labels separately from internal identifiers.
 4. Existing `web/index.html` contains inline legacy wordmarks; replace or adapt only the brand presentation once its existing CSS/DOM dependencies have been inspected. `web/theme.css` is generated; if theme changes are separately approved, use source stylesheets and the existing theme builder rather than editing the generated file by hand. Keep the current light/dark/dim/black modes functioning.
 5. Prioritize a social-first, content-forward feel: clean feed, consistent header, prominent profile/avatar affordances, clear connection and chat entrypoints. Use the branding to identify the app, not to make every screen look like a splash screen. The existing planner, exams, courses, editor and community behavior remain unchanged.
 6. Make the startup mark optional, reduced-motion-aware, non-blocking and one-shot. Use the static variant as fallback when animation is disabled or unsupported. Test that the workspace opens correctly without the animation.
@@ -87,4 +87,4 @@ The `prefers-reduced-motion: reduce` media query disables all motion and shows t
 
 ### Suggested prompt to Claude
 
-> Review branch `design/desmou-branding` of `ThanosZr/DesMou`, especially `docs/DESMOU_BRAND_GUIDE.md` and `web/brand/desmou/preview.html`. Adopt DesMou — Connect. Study. Create. as the user-facing brand (original SVG icon, logo and animation supplied). Propose a separate, carefully scoped integration branch based on the latest `main`; preserve the existing DesMou code/data/protocol identifiers and all functionality. Start with a read-only audit of current branding touchpoints and provide the proposed edits before merging anything. Favor a clean, social-first UI with the provided mint/teal/navy identity, without pink. Do not delay startup for the splash or repeat animation during ordinary navigation; respect reduced motion. Verify both themes, mobile and desktop, accessibility and existing tests.
+> Review branch `design/desmou-branding` of `ThanosZr/DesMou`, especially `docs/DESMOU_BRAND_GUIDE.md` and `web/brand/desmou/preview.html`. Adopt DesMou — Connect. Study. Create. as the user-facing brand (original SVG icon, logo and animation supplied). Propose a separate, carefully scoped integration branch based on the latest `main`; preserve all functionality (the identifiers: see item 3 above, D378). Start with a read-only audit of current branding touchpoints and provide the proposed edits before merging anything. Favor a clean, social-first UI with the provided mint/teal/navy identity, without pink. Do not delay startup for the splash or repeat animation during ordinary navigation; respect reduced motion. Verify both themes, mobile and desktop, accessibility and existing tests.
