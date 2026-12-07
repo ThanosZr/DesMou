@@ -124,10 +124,14 @@ def check_repo(reader, repo, report):
 def check_files(reader, repo, report):
     """Step 4: the files of `sandbox.kit` on the default branch. Returns the roles file or None."""
     roles = None
-    status, text, _ = reader.text(repo, '.desmou/roles.json')
-    if text is None:  # a sandbox made before D330: the roles file under the earlier name
-        status, text, _ = reader.text(repo, legacy.ROLES_PATH)
-    elif reader.text(repo, legacy.ROLES_PATH)[1] is not None:
+    status, text, found = None, None, 0
+    for path in ('.desmou/roles.json', legacy.PREV_ROLES_PATH, legacy.ROLES_PATH):  # a sandbox made before keeps an earlier name
+        code, body, _ = reader.text(repo, path)
+        status = code if status is None else status
+        if body is not None:
+            found += 1
+            text = body if text is None else text
+    if found > 1:
         report.add('F1', 'FAIL', 'one roles file (D330)', 'two roles files', 'one')
         return None
     if text is None:
@@ -195,7 +199,9 @@ def check_rulesets(reader, repo, required, report):
         return
     report.add('S0', 'INFO', 'rulesets', [{'name': r.get('name'), 'enforcement': r.get('enforcement'), 'source': r.get('source')} for r in items])
     for check, expected in (('S1', sandbox.ruleset_main(required)), ('S2', sandbox.ruleset_branches())):
-        found = [r for r in items if r.get('name') == expected['name']]
+        # a sandbox set up before the rename has its rulesets under the earlier names: the same rules, read the same
+        names = {expected['name']} | {earlier + expected['name'][len('DesMou'):] for earlier in (legacy.PREV_TITLE, legacy.TITLE)}
+        found = [r for r in items if r.get('name') in names]
         if not found:
             report.add(check, 'FAIL', 'ruleset "%s" imported (step 5)' % expected['name'], 'missing', 'present')
             continue
@@ -280,7 +286,7 @@ def check_pull(reader, client, repo, number, default, report):
     reviews = client.reviews(repo, number)
     files = client.files(repo, number)
     paths = [f['path'] for f in files]
-    touched = [p for p in paths if p.startswith(('.github/', '.desmou/', legacy.HIDDEN + '/'))]
+    touched = [p for p in paths if p.startswith(('.github/', '.desmou/', legacy.PREV_HIDDEN + '/', legacy.HIDDEN + '/'))]
     report.add('P4', 'PASS' if not touched else 'FAIL', 'the submission changes no rule or role file', touched or '%d files' % len(paths))
     report.add('P5', 'INFO', 'files of the pull request', [{'path': f['path'], 'status': f['status'], 'blob': (f['blob'] or '-')[:12]} for f in files])
     state = model.evaluate(pr, reviews, roles)

@@ -267,7 +267,7 @@ class CourseFolders:
     # -------------------------------------------------------------- writing
     def _manifest(self):
         try:
-            value = json.loads(legacy.moved(self.base / MANIFEST, self.base / legacy.FOLDERS_MANIFEST).read_text(encoding='utf-8'))
+            value = json.loads(legacy.folders_manifest(self.base).read_text(encoding='utf-8'))
             files = value.get('files') if type(value) is dict else None
             return {k: v for k, v in files.items() if type(k) is str and type(v) is str} if type(files) is dict else {}
         except (OSError, ValueError):

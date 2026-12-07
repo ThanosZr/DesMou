@@ -262,11 +262,11 @@ class CommandStore:
 
 
 class Migrating:
-    """A store under the new names. An entry saved before D330 under the earlier names is read
-    once, saved under the new one and removed from the old place; signing out removes both."""
+    """A store under the new names. An entry saved under an earlier name (the newest first: D378's, then
+    D330's) is read once, saved under the new one and removed from the old place; signing out removes all."""
 
-    def __init__(self, store, old):
-        self.store, self.old, self.name = store, old, store.name
+    def __init__(self, store, *olds):
+        self.store, self.olds, self.name = store, olds, store.name
 
     def save(self, text):
         self.store.save(text)
@@ -275,39 +275,45 @@ class Migrating:
         text = self.store.load()
         if text is not None:
             return text
-        try:
-            text = self.old.load()
-        except OSError:
-            return None
-        if text is not None:
+        for old in self.olds:
+            try:
+                text = old.load()
+            except OSError:
+                continue
+            if text is None:
+                continue
             try:
                 self.store.save(text)
-                self.old.delete()
+                old.delete()
             except OSError:
                 pass  # read again from the old place next time; nothing is lost
-        return text
+            return text
+        return None
 
     def delete(self):
         self.store.delete()
-        try:
-            self.old.delete()
-        except OSError:
-            pass
+        for old in self.olds:
+            try:
+                old.delete()
+            except OSError:
+                pass
 
 
 def system_store():
     """The operating system's credential store, or a MemoryStore when there is none."""
     try:
         if sys.platform == 'win32':
-            return Migrating(WindowsStore(), WindowsStore(legacy.WINDOWS_TARGET))
+            return Migrating(WindowsStore(), WindowsStore(legacy.PREV_WINDOWS_TARGET), WindowsStore(legacy.WINDOWS_TARGET))
         if sys.platform == 'darwin' and shutil.which('security'):
             exe = shutil.which('security')
-            return Migrating(CommandStore('keychain', exe), CommandStore('keychain', exe, service=legacy.KEYCHAIN_SERVICE))
+            return Migrating(CommandStore('keychain', exe), CommandStore('keychain', exe, service=legacy.PREV_KEYCHAIN_SERVICE),
+                             CommandStore('keychain', exe, service=legacy.KEYCHAIN_SERVICE))
         exe = shutil.which('secret-tool')
         if exe:
             probe = subprocess.run([exe, 'lookup', 'service', 'desmou-probe', 'account', 'none'], capture_output=True, timeout=10)
             if probe.returncode in (0, 1) and b'org.freedesktop' not in probe.stderr:
-                return Migrating(CommandStore('secret-tool', exe), CommandStore('secret-tool', exe, service=legacy.SECRET_SERVICE))
+                return Migrating(CommandStore('secret-tool', exe), CommandStore('secret-tool', exe, service=legacy.PREV_SECRET_SERVICE),
+                                 CommandStore('secret-tool', exe, service=legacy.SECRET_SERVICE))
     except (OSError, subprocess.SubprocessError, AttributeError):
         pass
     return MemoryStore()

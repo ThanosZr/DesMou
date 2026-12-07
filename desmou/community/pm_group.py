@@ -20,12 +20,13 @@ import json
 import secrets
 import struct
 
+from desmou import legacy
 from desmou.community import aead, ed25519, pm
 from desmou.community.chat import COLORS, HEX64, MAX, _plain, canonical
 
 VERSION = 1
-SALT = b'desmou-pg-v1'
-DOMAIN = b'desmou-pg-v1\0'
+SALT = legacy.PG_SALT  # never changes (D380, 2a)
+DOMAIN = legacy.PG_DOMAIN
 MAX_MEMBERS = 16  # a re-key is n·(n−1) envelopes; raised only by a measurement
 MAX_CHANNELS = 20
 SKIP_MAX = 256  # message keys kept for envelopes that arrive out of order

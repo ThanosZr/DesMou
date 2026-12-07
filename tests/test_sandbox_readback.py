@@ -128,6 +128,17 @@ class ReadBack(unittest.TestCase):
         report, _, code = rb.run(pull=(REPO, pull['number']), key_text=forged)
         self.assertEqual((code, results(report)['K1']), (1, 'FAIL'))
 
+    def test_rulesets_imported_under_an_earlier_name_still_count(self):
+        from desmou import legacy
+        kit = self.set_up(rulesets=False)
+        for file, tail in (('rulesets/desmou-default-branch.json', ': default branch'), ('rulesets/desmou-submission-branches.json', ': submission branches')):
+            ruleset = json.loads(kit[file])
+            ruleset['name'] = legacy.PREV_TITLE + tail  # imported by the owner before the rename
+            self.fake.import_ruleset(REPO, ruleset)
+        report, _, code = rb.run(repo=REPO)
+        got = results(report)
+        self.assertEqual((got['S1'], got['S2']), ('PASS', 'PASS'))
+
     def test_rules_not_enforced(self):
         kit = self.set_up(rulesets=False)
         disabled = json.loads(kit['rulesets/desmou-default-branch.json'])

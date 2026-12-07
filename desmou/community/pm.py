@@ -25,12 +25,13 @@ import json
 import secrets
 import struct
 
+from desmou import legacy
 from desmou.community import aead, ed25519, x25519
 from desmou.community.chat import COLORS, MAX, _plain, canonical
 
 VERSION = 1
-SALT = b'desmou-pm-v1'
-DOMAIN = b'desmou-pm-v1\0'
+SALT = legacy.PM_SALT  # never changes (D380, 2a): a new label would make every existing key and mailbox unreadable
+DOMAIN = legacy.PM_DOMAIN
 BUCKETS = (256, 1024, 4096, 16384)  # the plaintext's size classes: the relay sees the class, not the length
 EPOCH_MS = 30 * 24 * 3600 * 1000  # the mailbox names change every 30 days
 MAX_ENVELOPE = 32768
@@ -90,7 +91,7 @@ def safety_number(a, b):
     """60 digits in twelve groups of five, the same for both people: from the two identity keys and the
     two X25519 keys (a changed key of either changes it). Read aloud or compare as a QR."""
     keys = sorted(bytes.fromhex(x['ed']) + bytes.fromhex(x['x']) for x in (a, b))
-    digest = hashlib.sha512(b'desmou-safety-v1' + keys[0] + keys[1]).digest()
+    digest = hashlib.sha512(legacy.PM_SAFETY + keys[0] + keys[1]).digest()
     return ' '.join('%05d' % (int.from_bytes(digest[i * 5:i * 5 + 5], 'big') % 100000) for i in range(12))
 
 
@@ -105,7 +106,7 @@ def mailbox(dh2, sender_x, recipient_x, epoch):
 
 def invite_mailbox(secret):
     """The mailbox where the answer to an invitation link goes: only holders of the link's secret know it."""
-    return hmac.new(secret, b'desmou-pm-invite', hashlib.sha256).digest()[:16].hex()
+    return hmac.new(secret, legacy.PM_INVITE, hashlib.sha256).digest()[:16].hex()
 
 
 # ----------------------------------------------------------------------------- the sealed message
@@ -220,7 +221,7 @@ def seal_secret():
 
 
 # ----------------------------------------------------------------------------- invitation links
-LINK_PREFIX = 'desmou://invite/'
+LINK_PREFIX = 'desmou://invite/'  # written; links already sent under the earlier name are read too (D380)
 
 
 def make_link(bundle, secret):
@@ -229,8 +230,10 @@ def make_link(bundle, secret):
 
 def parse_link(link):
     """(bundle, secret) of an invitation link whose bundle is signed by its own key; ValueError otherwise."""
-    require(type(link) is str and link.startswith(LINK_PREFIX) and len(link) <= 4096)
-    body = json.loads(unb64(link[len(LINK_PREFIX):]))
+    require(type(link) is str and len(link) <= 4096)
+    prefix = next((p for p in (LINK_PREFIX, legacy.PREV_INVITE_PREFIX) if link.startswith(p)), None)
+    require(prefix is not None)
+    body = json.loads(unb64(link[len(prefix):]))
     require(type(body) is dict and set(body) == {'b', 's'})
     return check_bundle(body['b']), hex_of(body['s'], 32)
 

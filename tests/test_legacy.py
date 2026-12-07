@@ -159,6 +159,14 @@ class EarlierName(unittest.TestCase):
         self.assertEqual(keep, self.root / '.desmou')
         self.assertEqual((keep / 'last.pdf').read_bytes(), b'%PDF-x')
 
+    def test_a_documents_hidden_folder_moves_from_the_name_before_desmou_too(self):
+        (self.root / legacy.PREV_HIDDEN).mkdir()
+        (self.root / legacy.PREV_HIDDEN / 'last.pdf').write_bytes(b'%PDF-y')
+        keep = legacy.hidden(self.root)
+        self.assertEqual((keep, (keep / 'last.pdf').read_bytes()), (self.root / '.desmou', b'%PDF-y'))
+        self.assertFalse((self.root / legacy.PREV_HIDDEN).exists())
+        self.assertEqual(legacy.hidden(self.root), self.root / '.desmou')  # again: nothing to move
+
     def test_the_data_folder_moves_on_first_use(self):
         base = self.root.resolve()
         env = {'LOCALAPPDATA': str(base), 'HOME': str(base), 'USERPROFILE': str(base), 'XDG_DATA_HOME': str(base)}
@@ -196,22 +204,31 @@ class EarlierName(unittest.TestCase):
         from desmou.workflow import model, sandbox
         roles = sandbox.roles_file(['Coord'], ['RevA', 'RevB'], maintainers=['Owner'])
         self.assertEqual(roles['schema'], 'desmou-roles-v1')
-        self.assertEqual(model.validate_roles(dict(roles, schema=legacy.ROLES_SCHEMA))['schema'], legacy.ROLES_SCHEMA)
+        for earlier in (legacy.PREV_ROLES_SCHEMA, legacy.ROLES_SCHEMA):
+            self.assertEqual(model.validate_roles(dict(roles, schema=earlier))['schema'], earlier)
         with self.assertRaises(ValueError):
             model.validate_roles(dict(roles, schema='other-roles-v1'))
         files = sandbox.kit('Org/Sandbox', 'Owner', ['Coord'], ['RevA', 'RevB'])
         self.assertIn('.desmou/roles.json', files)
         for path, text in files.items():
-            self.assertNotIn(legacy.LOW, (path + text).lower())
+            for earlier in (legacy.LOW, legacy.PREV_LOW):
+                self.assertNotIn(earlier, (path + text).lower())
 
     def test_the_folders_manifest_moves(self):
         from desmou.api.organize import MANIFEST
         self.assertEqual(MANIFEST, '.desmou-folders.json')
+        for earlier in (legacy.PREV_FOLDERS_MANIFEST, legacy.FOLDERS_MANIFEST):
+            with tempfile.TemporaryDirectory() as tmp:
+                base = Path(tmp)
+                (base / earlier).write_text('{"files": {}}', encoding='utf-8')
+                self.assertEqual(legacy.folders_manifest(base), base / MANIFEST)
+                self.assertEqual((base / MANIFEST).read_text(encoding='utf-8'), '{"files": {}}')
+                self.assertFalse((base / earlier).exists())
 
 
 class RolesUnderEitherName(unittest.TestCase):
-    """D330: a sandbox made before keeps its roles file under the earlier name; one file is read,
-    two are refused (a pull request adding the other name must never stand in for the maintainer's)."""
+    """D330, D380: a sandbox made before keeps its roles file under an earlier name; one file is read,
+    two are refused (a pull request adding another name must never stand in for the maintainer's)."""
 
     def setUp(self):
         import json
@@ -232,19 +249,32 @@ class RolesUnderEitherName(unittest.TestCase):
         from desmou.workflow.github import Client
         return Client('ghu_' + 'x' * 36).roles('Org/Sandbox', 'main')
 
-    def test_earlier_name_only(self):
-        self.fake.put_file('Org/Sandbox', legacy.ROLES_PATH, self.data, 'Owner')
-        self.assertEqual(self.roles()['coordinators'], ['Coord'])
+    def roles_of(self, repo):
+        from desmou.workflow.github import Client
+        return Client('ghu_' + 'x' * 36).roles(repo, 'main')
+
+    def test_each_earlier_name_only(self):
+        for n, path in enumerate((legacy.ROLES_PATH, legacy.PREV_ROLES_PATH)):
+            repo = 'Org/Earlier%d' % n
+            self.fake.add_repo(repo, 'Owner')
+            self.fake.put_file(repo, path, self.data, 'Owner')
+            self.assertEqual(self.roles_of(repo)['coordinators'], ['Coord'])
 
     def test_new_name_only(self):
         self.fake.put_file('Org/Sandbox', '.desmou/roles.json', self.data, 'Owner')
         self.assertEqual(self.roles()['reviewers'], ['RevA', 'RevB'])
 
-    def test_both_are_refused(self):
-        self.fake.put_file('Org/Sandbox', legacy.ROLES_PATH, self.data, 'Owner')
-        self.fake.put_file('Org/Sandbox', '.desmou/roles.json', self.data, 'Owner')
-        with self.assertRaisesRegex(ValueError, 'two roles files'):
-            self.roles()
+    def test_any_two_are_refused(self):
+        paths = ('.desmou/roles.json', legacy.PREV_ROLES_PATH, legacy.ROLES_PATH)
+        pairs = [(a, b) for i, a in enumerate(paths) for b in paths[i + 1:]]
+        self.assertEqual(len(pairs), 3)
+        for n, (first, second) in enumerate(pairs):
+            repo = 'Org/Two%d' % n
+            self.fake.add_repo(repo, 'Owner')
+            self.fake.put_file(repo, first, self.data, 'Owner')
+            self.fake.put_file(repo, second, self.data, 'Owner')
+            with self.assertRaisesRegex(ValueError, 'two roles files'):
+                self.roles_of(repo)
 
     def test_none(self):
         with self.assertRaisesRegex(ValueError, 'no .desmou/roles.json'):
@@ -331,12 +361,92 @@ class SecondEarlierNameTests(unittest.TestCase):
             self.assertTrue((package / 'api' / 'pdfium.wasm').is_file() and (package / 'model-runtime').is_dir())
 
 
+class FormatsUnderEitherNameTests(unittest.TestCase):
+    """D380 (the owner's yes to the list): what the name before DesMou left in links, services and the credential store is
+    read under both names, and only the new one is written. The private chat's labels never change."""
+
+    def test_the_private_chat_labels_never_change(self):
+        from desmou.community import pm, pm_group
+        # pinned as bytes: a different value would make every existing identity, key, mailbox and group unreadable
+        self.assertEqual(pm.SALT.hex(), '6b796b6c6f6d612d706d2d7631')
+        self.assertEqual(pm.DOMAIN.hex(), '6b796b6c6f6d612d706d2d763100')
+        self.assertEqual(legacy.PM_SAFETY.hex(), '6b796b6c6f6d612d7361666574792d7631')
+        self.assertEqual(pm_group.SALT.hex(), '6b796b6c6f6d612d70672d7631')
+        self.assertEqual(pm_group.DOMAIN.hex(), '6b796b6c6f6d612d70672d763100')
+        # the mailbox of the answer to an invitation: derived with the first versions' label, so a link already sent still gets its answer
+        self.assertEqual(pm.invite_mailbox(b'\0' * 32), '62153d6dfb37ac9adb37c23d83599a18')
+
+    def test_grade_files_and_the_infrastructure_read_both_formats(self):
+        from desmou.core import gradestats, infra
+        exam = {'year': 2025, 'period': 'regular', 'month': 2, 'scale': {'max': 10, 'pass': 5, 'step': 0.5},
+                'histogram': [[0, 2], [3, 3], [4.5, 2], [5, 4], [6.5, 3], [8, 2], [10, 1]],
+                'source': {'kind': 'official', 'url': 'https://www.ece.ntua.gr/stats/2025-02.csv', 'date': '2025-03-10', 'licence': 'CC-BY-4.0'}}
+        for fmt in (gradestats.FORMAT, legacy.PREV_GRADESTATS_FORMAT):
+            gradestats.validate({'format': fmt, 'course': '3173', 'exams': [exam]})
+        with self.assertRaises(ValueError):
+            gradestats.validate({'format': 'other-gradestats-v1', 'course': '3173', 'exams': [exam]})
+        self.assertEqual((gradestats.FORMAT, infra.FORMAT, infra.WELL_KNOWN), ('desmou-gradestats-v1', 'desmou-infra-v1', '/.well-known/desmou-infra.json'))
+        for fmt, service in ((infra.FORMAT, gradestats.FORMAT), (legacy.PREV_INFRA_FORMAT, legacy.PREV_GRADESTATS_FORMAT)):
+            info = infra.parse_well_known({'format': fmt, 'name': 'School', 'version': '1', 'services': {'grades': {'path': '/grades/v1/', 'format': service}}})
+            self.assertEqual(info['services']['grades']['path'], '/grades/v1/')
+
+    def test_an_infrastructure_that_still_has_the_earlier_address_is_found(self):
+        import json
+        import threading
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+        from desmou.core import infra
+
+        class Earlier(BaseHTTPRequestHandler):
+            def log_message(self, *a): pass
+
+            def do_GET(self):
+                if self.path != legacy.PREV_WELL_KNOWN:
+                    self.send_response(404)
+                    self.send_header('Content-Length', '0')
+                    self.end_headers()
+                    return
+                body = json.dumps({'format': legacy.PREV_INFRA_FORMAT, 'name': 'School', 'version': '1', 'services': {}}).encode()
+                self.send_response(200)
+                self.send_header('Content-Length', str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+        httpd = ThreadingHTTPServer(('127.0.0.1', 0), Earlier)
+        threading.Thread(target=httpd.serve_forever, daemon=True).start()
+        try:
+            with tempfile.TemporaryDirectory() as root:
+                status = infra.Infra(lambda: 'http://127.0.0.1:%d' % httpd.server_address[1], root, env={}).status()
+            self.assertEqual((status['state'], status['name']), ('found', 'School'))
+        finally:
+            httpd.shutdown()
+            httpd.server_close()
+
+    def test_the_credential_moves_from_the_newest_earlier_name_first(self):
+        from desmou.workflow.auth import MemoryStore, Migrating
+        new, before, first = MemoryStore(), MemoryStore(), MemoryStore()
+        first.save('{"login":"oldest"}')
+        before.save('{"login":"before"}')
+        store = Migrating(new, before, first)
+        self.assertEqual(store.load(), '{"login":"before"}')
+        self.assertEqual((new.load(), before.load(), first.load()), ('{"login":"before"}', None, '{"login":"oldest"}'))
+        store.delete()
+        self.assertEqual((new.load(), before.load(), first.load()), (None, None, None))  # signing out removes every copy
+        first.save('{"login":"oldest"}')
+        self.assertEqual(Migrating(MemoryStore(), MemoryStore(), first).load(), '{"login":"oldest"}')  # only the oldest left
+
+    def test_the_credential_names_written_are_desmous(self):
+        from desmou.workflow import auth
+        self.assertEqual((auth.SERVICE, auth.SECRET_SERVICE, auth.TARGET), ('DesMou', 'desmou', 'DesMou/github'))
+        self.assertEqual((legacy.PREV_KEYCHAIN_SERVICE, legacy.PREV_SECRET_SERVICE, legacy.PREV_WINDOWS_TARGET),
+                         (legacy.PREV_TITLE, legacy.PREV_LOW, legacy.PREV_TITLE + '/github'))
+
+
 class PendingRenamesTests(unittest.TestCase):
-    """D378 stage 2B ledger: where the name before DesMou is still written, and why. Everything else is gone. The owner's yes on the exact diff removes an entry."""
-    PENDING = [  # protocol, deployed addresses, external repositories and names already inside people's documents and repositories
-        r'relay/\w+-(?:chat|submit)', r'\w+-(?:chat|submit|ntua)(?![-\w])', r'\w+[-.][a-z0-9.-]*[-.]v\d+\b', r'\w+://', r'\w+:\\/\\/', r'\(\?:\w+\|', r'\w+:cover', r'\.\w+(?![A-Za-z])',
-        r'\w+\.part', r'\w+\.json', r'\.well-known/\w+[\w.-]*', r'ThanosZr/\w+[\w-]*', r'\w+-(?:solutions-|submissions-)?sandbox', r'\w+-default-branch',
-        r'\w+-submission-branches', r'desmouta',
+    """D380 ledger: where the name before DesMou is still written, and why. Everything else is gone (the formats, the links, the hidden
+    folders, the credential store: read under both names, written under the new one). What is left waits for the owner's own actions:
+    the Workers' names (category 1: he deploys) and the GitHub repositories and the package id that follows their name (category 8)."""
+    PENDING = [
+        r'relay/\w+-(?:chat|submit)', r'\w+-(?:chat|submit|ntua)(?![-\w])',                  # category 1
+        r'ThanosZr/\w+[\w-]*', r'\w+-(?:solutions-|submissions-)?sandbox', r'io\.github\.thanoszr\.\w+',  # category 8
     ]
 
     def test_nothing_else_carries_it(self):
@@ -352,7 +462,7 @@ class PendingRenamesTests(unittest.TestCase):
         found = []
         for raw in filter(None, names):
             rel = raw.decode('utf-8')
-            if rel.startswith('relay/') or rel == 'desmou/workflow/auth.py':  # the Workers (the owner deploys them); the credential store's entries
+            if rel.startswith('relay/'):  # the Workers: the owner deploys them (category 1)
                 continue
             path = root / rel
             text = (rel + '\n' + (path.read_text(encoding='utf-8', errors='replace') if path.is_file() else '')).lower()

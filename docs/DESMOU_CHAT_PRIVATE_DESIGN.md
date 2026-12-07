@@ -23,7 +23,7 @@ Python has no X25519 or AEAD in its standard library. Plain Python, written from
 
 **A sealed message (1:1, phase 1).** Sender A, recipient B, ephemeral X25519 key `e` made for this message.
 1. `dh1 = X25519(e, xB)`, `dh2 = X25519(xA, xB)`.
-2. `okm = HKDF-SHA256(salt = "desmou-pm-v1", ikm = dh1 ‖ dh2, info = e_pub ‖ xA_pub ‖ xB_pub, 44 bytes)`: a 32-byte key and a 12-byte nonce (the key is unique per message, so the nonce cannot repeat).
+2. `okm = HKDF-SHA256(salt = the label of the first versions («…-pm-v1», bytes in `desmou/legacy.py`: it never changes, D380), ikm = dh1 ‖ dh2, info = e_pub ‖ xA_pub ‖ xB_pub, 44 bytes)`: a 32-byte key and a 12-byte nonce (the key is unique per message, so the nonce cannot repeat).
 3. The plaintext is `{kind, text, at, counter, …}` in canonical JSON **plus A's Ed25519 signature over it and over both bundles' keys** (non-repudiation: a report can carry the message, and anybody can check who wrote it; the price is deniability, not claimed), **padded** to a bucket (256, 1 024, 4 096, 16 384 bytes), then ChaCha20-Poly1305 with the header as additional data.
 4. The envelope is `{"v":1,"mb":<mailbox>,"e":<e_pub>,"ct":<ciphertext>}`: nothing in it names A or B.
 Phase 1 uses static keys: **forward secrecy is not claimed** (the key of B opens every earlier message to B). Phase 2 is a double ratchet, its own slice with its own tests.

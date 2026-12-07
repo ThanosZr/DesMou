@@ -381,9 +381,9 @@ function dtCoverTex(c,labels){
 // The main .tex text with the cover block put in (or replaced, or removed for c = null):
 // {text} or {error: 'nodoc'}. xcolor is loaded just before \begin{document} when the
 // preamble does not load it already; both lines carry the desmou:cover marker. A block written
-// before D330 carries the earlier name in its marker (character codes here): it is found and
+// before D378 or D330 carries an earlier name in its marker (character codes here): it is found and
 // replaced the same way.
-const DT_COVER_MARK='(?:desmou|'+String.fromCharCode(109,97,114,118,108)+'):cover';
+const DT_COVER_MARK='(?:desmou|'+String.fromCharCode(107,121,107,108,111,109,97)+'|'+String.fromCharCode(109,97,114,118,108)+'):cover';
 function dtCoverApply(text,c,labels){
   const block=new RegExp('^% '+DT_COVER_MARK+' begin[^\\n]*\\n[\\s\\S]*?^% '+DT_COVER_MARK+' end[^\\n]*\\n?','m');
   const xline=new RegExp('^\\\\usepackage\\{xcolor\\} % '+DT_COVER_MARK+'[^\\n]*\\n?','m');

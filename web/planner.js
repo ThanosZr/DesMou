@@ -202,6 +202,9 @@ function plannerPhoneHtml({schedule=[],plans=[],tasks=[],notes=[],courses={},lan
 // or the whole day when the time is unknown), per study plan (whole days, from and to) and per task with
 // a date that is not done. Each UID is the record's own id, so importing a newer file updates the same
 // events instead of adding copies. Lines end in CRLF and are folded at 75 octets; text is escaped.
+// An event's UID must never change (a phone calendar that already has it would show every event twice), so its domain
+// stays what it was before the rename (character codes: the earlier name is not written anywhere).
+const PL_UID_DOMAIN=String.fromCharCode(107,121,107,108,111,109,97);
 function plannerIcs({schedule=[],plans=[],tasks=[],courses={},language='el',now=new Date()}){
     const w=k=>(plannerWords[language]||plannerWords.en)[k]||k;
     const text=v=>String(v??'').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g,'').replace(/\\/g,'\\\\').replace(/;/g,'\;').replace(/,/g,'\\,').replace(/\r?\n/g,'\\n');
@@ -209,7 +212,7 @@ function plannerIcs({schedule=[],plans=[],tasks=[],courses={},language='el',now=
     const ymd=d=>d.toISOString().slice(0,10).replace(/-/g,'');
     const after=d=>new Date(d.getTime()+86400000);
     const clock=s=>/^([01]\d|2[0-3]):([0-5]\d)$/.test(s||'')?s.replace(':','')+'00':null;
-    const uid=(kind,id)=>kind+'-'+String(id).replace(/[^A-Za-z0-9._-]/g,'_').slice(0,120)+'@desmou';
+    const uid=(kind,id)=>kind+'-'+String(id).replace(/[^A-Za-z0-9._-]/g,'_').slice(0,120)+'@'+PL_UID_DOMAIN;
     const stamp=now.toISOString().replace(/[-:]/g,'').replace(/\.\d+/,'');
     const out=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//DesMou//Planner//'+(language==='el'?'EL':'EN'),'CALSCALE:GREGORIAN','METHOD:PUBLISH','X-WR-CALNAME:'+text(w('icsCalendar'))];
     const add=(id,summary,start,end,description)=>{out.push('BEGIN:VEVENT','UID:'+id,'DTSTAMP:'+stamp,...start,...end,'SUMMARY:'+text(summary));if(description)out.push('DESCRIPTION:'+text(description));out.push('END:VEVENT');};

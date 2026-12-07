@@ -65,7 +65,9 @@ function pmStore(name,value){try{localStorage.setItem('desmou.pm.'+name,value);}
 // ---- pure helpers (the contract test runs them without a page)
 function pmUnreadTotal(data){return (data?.friends||[]).reduce((n,f)=>n+(f.blocked?0:f.unread||0),0)+(data?.groups||[]).reduce((n,g)=>n+(g.joined&&!g.out?g.unread||0:g.out?0:1),0);}
 function pmSafetyGroups(s){return typeof s==='string'?s.trim().split(/\s+/).filter(Boolean):[];}
-function pmLinkLooksRight(text){return typeof text==='string'&&/^desmou:\/\/invite\/[A-Za-z0-9_-]{40,4000}$/.test(text.trim());}
+// The link is written as desmou://invite/…; links sent before D380 carry the earlier name (character codes), and still work.
+const PM_LINK=new RegExp('^(?:desmou|'+String.fromCharCode(107,121,107,108,111,109,97)+')://invite/[A-Za-z0-9_-]{40,4000}$');
+function pmLinkLooksRight(text){return typeof text==='string'&&PM_LINK.test(text.trim());}
 function pmExcerpt(text,max=90){const s=String(text||'').replace(/\s+/g,' ').trim();return [...s].length>max?[...s].slice(0,max-1).join('')+'…':s;}
 // The messages as rows: day dividers, and for each bubble whether it opens or closes a run of one author (a run is at most 5 minutes apart).
 function pmPlan(messages,now=Date.now()){

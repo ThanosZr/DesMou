@@ -97,16 +97,16 @@
    ]
   },
   {
-   "text": "desmouta",
-   "norm": "desmouta",
+   "text": "dynamiki",
+   "norm": "dynamiki",
    "words": [
     {
-     "word": "desmouta",
-     "latin": "kiklomata",
+     "word": "dynamiki",
+     "latin": "dinamiki",
      "variants": [
-      "kiklomata"
+      "dinamiki"
      ],
-     "stem": "kyklom"
+     "stem": "dynam"
     }
    ]
   },

@@ -1,10 +1,13 @@
 """What versions before USER D330 wrote under the earlier name, read so that nothing is lost.
 
-Since D330 and D378 no file, text or identifier of DesMou carries an earlier name: they are kept here only
-as bytes, to find and read what older versions left on people's computers and in repositories.
-Everything is written under the new names; what can be moved is moved once (`moved`). (D378: what
-is protocol, a deployed address, an external repository or a name already inside people's documents
-and repositories is not renamed yet: it waits, listed, for the owner's yes: tests/test_legacy.py.)
+Since D330, D378 and D380 no file, text or identifier of DesMou carries an earlier name: they are kept here
+only as bytes, to find and read what older versions left on people's computers, in repositories, in links
+and on servers. Everything is written under the new names; what can be moved is moved once (`moved`), what
+cannot (a link already sent, a roles file in a repository, a grade file on a server) is read under both names.
+(D380, the owner's yes to the list: the formats, the invitation links, the cover marker, the hidden folders, the
+solution and roles files, the infrastructure's address and the credential store follow this rule; the
+cryptographic labels of the private chat never change, they are bytes here and nowhere else. What
+still waits, listed, for the owner's own actions (the Workers' names, the GitHub repositories): tests/test_legacy.py.)
 
 D378, the second earlier name (`PREV_*`): the data folder moves once from it (`data_folder`), the
 environment variables that began with it are read under the new prefix (`desmou/__init__.py`), and
@@ -51,6 +54,33 @@ KEYCHAIN_SERVICE = TITLE
 SECRET_SERVICE = LOW
 WINDOWS_TARGET = TITLE + '/github'
 
+# D380: the name before DesMou, as it was written into people's repositories, documents, links and services.
+# Read, never written.
+PREV_HIDDEN = '.' + PREV_LOW
+PREV_FOLDERS_MANIFEST = '.%s-folders.json' % PREV_LOW
+PREV_ROLES_PATH = '.%s/roles.json' % PREV_LOW
+PREV_ROLES_SCHEMA = PREV_LOW + '-roles-v1'
+PREV_SOLUTION_MANIFEST = PREV_LOW + '.json'
+PREV_SOLUTION_SCHEMA = PREV_LOW + '-solution-v1'
+PREV_INFRA_FORMAT = PREV_LOW + '-infra-v1'
+PREV_WELL_KNOWN = '/.well-known/%s-infra.json' % PREV_LOW
+PREV_GRADESTATS_FORMAT = PREV_LOW + '-gradestats-v1'
+PREV_GRADESTATS_INDEX_FORMAT = PREV_LOW + '-gradestats-index-v1'
+PREV_INVITE_PREFIX = PREV_LOW + '://invite/'
+PREV_COVER_MARK = PREV_LOW + ':cover'
+PREV_KEYCHAIN_SERVICE = PREV_TITLE
+PREV_SECRET_SERVICE = PREV_LOW
+PREV_WINDOWS_TARGET = PREV_TITLE + '/github'
+
+# The private chat's labels never change: they are hashed into every identity, key and mailbox, so a new
+# value would make everything already written unreadable (D380, category 2a).
+PM_SALT = (PREV_LOW + '-pm-v1').encode('ascii')
+PM_DOMAIN = PM_SALT + b'\0'
+PM_SAFETY = (PREV_LOW + '-safety-v1').encode('ascii')
+PM_INVITE = (PREV_LOW + '-pm-invite').encode('ascii')  # the mailbox of the answer to an invitation link
+PG_SALT = (PREV_LOW + '-pg-v1').encode('ascii')
+PG_DOMAIN = PG_SALT + b'\0'
+
 PACKAGE = Path(__file__).resolve().parent
 ITEMS = ('api/pdf-runtime', 'api/pdfium.wasm', 'api/pdfium-notices', 'model-runtime')
 
@@ -68,19 +98,35 @@ def moved(new, old, replace=os.replace):
     return new
 
 
+def moved_first(new, *olds):
+    """`new`, after moving the first of `olds` that exists there once; when a move is refused (a file in use)
+    that old place, so the data is read where it is. The newest earlier name goes first."""
+    new = Path(new)
+    for old in olds:
+        place = moved(new, old)
+        if place != new:
+            return place
+    return new
+
+
 def data_folder(base):
     """DesMou's data folder under `base`, moved once from the one named after the name before it, and from
     the first earlier one (D330); when a move is refused (a file in use) the old place is read as it is."""
-    new = Path(base) / 'DesMou'
-    first = moved(new, Path(base) / PREV_TITLE)
-    if first != new:
-        return first
-    return moved(new, Path(base) / DATA_FOLDER)
+    base = Path(base)
+    return moved_first(base / 'DesMou', base / PREV_TITLE, base / DATA_FOLDER)
 
 
 def hidden(folder):
-    """A document folder's own hidden folder (the last PDF, SyncTeX, the submission)."""
-    return moved(Path(folder) / ('.' + PREV_LOW), Path(folder) / HIDDEN)
+    """A document folder's own hidden folder (the last PDF, SyncTeX, the submission), `.desmou`, moved once
+    from the two earlier names."""
+    folder = Path(folder)
+    return moved_first(folder / '.desmou', folder / PREV_HIDDEN, folder / HIDDEN)
+
+
+def folders_manifest(base):
+    """The organized course folders' manifest under `base`, moved once from the two earlier names."""
+    base = Path(base)
+    return moved_first(base / '.desmou-folders.json', base / PREV_FOLDERS_MANIFEST, base / FOLDERS_MANIFEST)
 
 
 def migrate(package=PACKAGE, old=None, replace=os.replace):

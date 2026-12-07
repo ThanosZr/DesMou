@@ -14,6 +14,7 @@ import threading
 import unittest
 from pathlib import Path
 
+from desmou import legacy
 from desmou.api.chat import ChatAPI
 from desmou.api.pm import PmAPI
 from desmou.api.server import Server
@@ -123,6 +124,8 @@ class Model(unittest.TestCase):
         secret = pm.seal_secret()
         link = pm.make_link(self.a, secret)
         self.assertEqual(pm.parse_link(link), (self.a, secret))
+        self.assertTrue(link.startswith('desmou://invite/'))  # written under the new name
+        self.assertEqual(pm.parse_link(legacy.PREV_INVITE_PREFIX + link[len(pm.LINK_PREFIX):]), (self.a, secret))  # a link sent before D380 still opens
         for bad in (link + 'x', link[:-4], 'http://x', pm.LINK_PREFIX + 'eyJ', '', None, pm.LINK_PREFIX + pm.b64(json.dumps({'b': {**self.a, 'name': 'X Y'}, 's': secret.hex()}, separators=(',', ':')).encode())):
             with self.assertRaises(ValueError):
                 pm.parse_link(bad)

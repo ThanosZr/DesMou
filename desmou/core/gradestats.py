@@ -20,8 +20,11 @@ An exam with fewer than ``MIN_GROUP`` participants is published without its dist
 import math
 import re
 
+from desmou import legacy
+
 FORMAT = 'desmou-gradestats-v1'
 INDEX_FORMAT = 'desmou-gradestats-index-v1'
+FORMATS = (FORMAT, legacy.PREV_GRADESTATS_FORMAT)  # a file written before D380 reads the same
 PERIODS = ('regular', 'resit', 'degree')  # κανονική, επαναληπτική, επί πτυχίω
 SOURCES = ('official', 'teacher', 'contribution')
 MIN_GROUP = 10
@@ -113,7 +116,7 @@ def validate_exam(e):
 def validate(value):
     """Return ``value`` if it is a valid course file of the format, else raise ValueError."""
     require(type(value) is dict and set(value) <= {'format', 'course', 'title', 'exams'} and {'format', 'course', 'exams'} <= set(value))
-    require(value['format'] == FORMAT, 'unknown format')
+    require(value['format'] in FORMATS, 'unknown format')
     require(type(value['course']) is str and COURSE.fullmatch(value['course']) is not None)
     require('title' not in value or (type(value['title']) is str and 0 < len(value['title']) <= 200))
     exams = value['exams']

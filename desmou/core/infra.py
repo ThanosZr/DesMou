@@ -22,11 +22,14 @@ import urllib.request
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from desmou import legacy
 from desmou.core import gradestats
 from desmou.portable import pairs, reject
 
 FORMAT = 'desmou-infra-v1'
+FORMATS = (FORMAT, legacy.PREV_INFRA_FORMAT)  # an infrastructure that still runs the earlier version reads the same
 WELL_KNOWN = '/.well-known/desmou-infra.json'
+WELL_KNOWNS = (WELL_KNOWN, legacy.PREV_WELL_KNOWN)  # tried in this order
 ENV = 'DESMOU_INFRA_URL'
 SERVICES = ('grades',)  # the services this DesMou knows; others an infrastructure lists are ignored
 STATUS_TTL = 60.0
@@ -109,7 +112,7 @@ def _json(raw):
 
 def parse_well_known(value):
     """The infrastructure's own description, reduced to what this DesMou knows."""
-    if value.get('format') != FORMAT:
+    if value.get('format') not in FORMATS:
         raise ValueError('unknown format')
     name, version, services = value.get('name'), value.get('version'), value.get('services')
     if not (type(name) is str and 0 < len(name) <= 80 and type(version) is str and 0 < len(version) <= 40 and type(services) is dict):
@@ -119,7 +122,7 @@ def parse_well_known(value):
         s = services.get(key)
         if s is None:
             continue
-        if not (type(s) is dict and type(s.get('path')) is str and PATH.fullmatch(s['path']) and s.get('format') == gradestats.FORMAT):
+        if not (type(s) is dict and type(s.get('path')) is str and PATH.fullmatch(s['path']) and s.get('format') in gradestats.FORMATS):
             raise ValueError('invalid service')
         known[key] = {'path': s['path'], 'format': s['format']}
     return {'name': name, 'version': version, 'services': known}
@@ -150,8 +153,16 @@ class Infra:
             if not fresh and self._status and self._for == base and self._clock() - self._checked < STATUS_TTL:
                 return self._status
             try:
-                code, raw, _ = _read(base + WELL_KNOWN, MAX_WELL_KNOWN, opener=self._opener)
-                if code != 200:
+                for address in WELL_KNOWNS:
+                    try:
+                        code, raw, _ = _read(base + address, MAX_WELL_KNOWN, opener=self._opener)
+                    except urllib.error.HTTPError:
+                        if address == WELL_KNOWNS[-1]:
+                            raise
+                        continue  # the infrastructure still runs the earlier version: its address is tried next
+                    if code == 200:
+                        break
+                else:
                     raise ValueError('unexpected status')
                 info = parse_well_known(_json(raw))
                 result = {'state': 'found', 'url': base, **info}

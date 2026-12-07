@@ -505,7 +505,7 @@ class WorkflowAPI:
         if len(pdfs) != 1:
             raise Problem(409, 'the submission must have exactly one lysi*.pdf')
         pdf = pdfs[0]
-        manifest = [f for f in files if f['path'].endswith(('/desmou.json', '/' + legacy.SOLUTION_MANIFEST))]  # before D330 too
+        manifest = [f for f in files if f['path'].endswith(('/desmou.json', '/' + legacy.PREV_SOLUTION_MANIFEST, '/' + legacy.SOLUTION_MANIFEST))]  # written before D378 and D330 too
         meta = {}
         if manifest:
             try:

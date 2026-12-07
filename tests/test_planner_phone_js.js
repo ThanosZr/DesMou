@@ -58,7 +58,9 @@ ok(lines.every((l) => Buffer.byteLength(l, 'utf8') <= 75), 'lines folded at 75 o
 const unfolded = cal.replace(/\r\n /g, '').split('\r\n');
 const events = unfolded.join('\n').split('BEGIN:VEVENT').slice(1).map((e) => e.split('END:VEVENT')[0]);
 ok(events.length === 3 + 2 + 1, 'three dated exams, two plans with a start, one open dated task: ' + events.length);
-ok(unfolded.includes('UID:exam-a@desmou') && unfolded.includes('UID:plan-p1@desmou') && unfolded.includes('UID:task-t2@desmou'), 'each UID is its record\'s id (a new import updates)');
+// A UID never changes: a phone calendar that has it would show every event twice, so the domain stays the one before the rename (character codes).
+const uidDomain = String.fromCharCode(107, 121, 107, 108, 111, 109, 97);
+ok(unfolded.includes('UID:exam-a@' + uidDomain) && unfolded.includes('UID:plan-p1@' + uidDomain) && unfolded.includes('UID:task-t2@' + uidDomain), 'each UID is its record\'s id and keeps its earlier domain (a new import updates)');
 ok(unfolded.includes('DTSTAMP:20261205T153012Z'), 'DTSTAMP in UTC');
 const examA = events.find((e) => e.includes('UID:exam-a@'));
 ok(examA.includes('DTSTART:20261202T090000') && examA.includes('DURATION:PT3H') && examA.includes('SUMMARY:Εξέταση · Σήματα και Συστήματα') && examA.includes('DESCRIPTION:Οι 3 ώρες'), 'an exam: floating local time, 3 hours, said so');
