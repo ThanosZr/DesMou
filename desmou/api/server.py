@@ -76,6 +76,9 @@ ASSETS = {'/': ('index.html', 'text/html; charset=utf-8'), '/app.js': ('app.js',
           '/pdftools.js': ('pdftools.js', 'text/javascript; charset=utf-8'),  # USER D231 (4)
           # USER D186: the chat with Discord-like channels (desmou.api.chat).
           '/chat.js': ('chat.js', 'text/javascript; charset=utf-8'), '/chat.css': ('chat.css', 'text/css; charset=utf-8'),
+          # D378: DesMou's identity: the stylesheet and the script of the mark, the startup motion, and the pictures (all outlined vector artwork, served from here).
+          '/brand.css': ('brand.css', 'text/css; charset=utf-8'), '/brand.js': ('brand.js', 'text/javascript; charset=utf-8'),
+          **{'/brand/desmou/' + n: ('brand/desmou/' + n, 'image/svg+xml') for n in ('icon.svg', 'wordmark-light.svg', 'wordmark-dark.svg', 'logo-light.svg', 'logo-dark.svg', 'intro.svg', 'scene-miami.svg', 'scene-miami-still.svg')},
           # D375: the private conversations of the chat (desmou.api.pm).
           '/pm.js': ('pm.js', 'text/javascript; charset=utf-8'), '/pmgroups.js': ('pmgroups.js', 'text/javascript; charset=utf-8'), '/pm.css': ('pm.css', 'text/css; charset=utf-8'),
           # USER D216: "What DesMou does" (one registry for the view and the Navigator).

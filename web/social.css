@@ -12,7 +12,7 @@
    graphite feed). `:where(html[data-shell=new])` has no weight, so it sets defaults that any class overrides;
    `html[data-shell=new] …` overrides shell.css and the view stylesheets, which load before this one. */
 
-html[data-shell=new]{--s-r:20px;--s-rail:72px;--s-ring:linear-gradient(45deg,var(--k-feda75),var(--k-fa7e1e) 28%,var(--k-d62976) 55%,var(--k-962fbf) 78%,var(--k-4f5bd5));--s-ease:cubic-bezier(.2,.8,.2,1)}
+html[data-shell=new]{--s-r:20px;--s-rail:72px;--s-ring:linear-gradient(45deg,var(--k-ffd184),var(--k-46e6d0) 32%,var(--k-0f8a9f) 62%,var(--k-1257a2));--s-ease:cubic-bezier(.2,.8,.2,1)}
 html[data-shell=new],html[data-shell=new] body{background:var(--k-eaf0f6);color:var(--k-17344d)}
 
 /* ------------------------------------------------------------------ defaults for every view
@@ -520,7 +520,7 @@ html[data-shell=new] .chat-member-count{white-space:nowrap}
 
 /* ------------------------------------------------------------------ D346/D347: the Navigator at hand, on every page */
 .k-fab{position:fixed;right:22px;bottom:22px;z-index:50;display:flex;align-items:center;gap:0;height:56px;min-width:56px;padding:0;border:0;border-radius:999px;color:var(--k-ffffff);font:inherit;font-weight:750;cursor:pointer;
-  background:linear-gradient(135deg,var(--k-4f5bd5),var(--k-962fbf) 40%,var(--k-d62976) 70%,var(--k-fa7e1e));box-shadow:0 10px 30px var(--k-0b1a2859),inset 0 0 0 1px var(--k-ffffff40);transition:transform .2s var(--s-ease,ease),box-shadow .2s}
+  background:linear-gradient(135deg,var(--k-1257a2),var(--k-0f8a9f) 55%,var(--k-31d9c3));box-shadow:0 10px 30px var(--k-0b1a2859),inset 0 0 0 1px var(--k-ffffff40);transition:transform .2s var(--s-ease,ease),box-shadow .2s}
 .k-fab[hidden]{display:none}
 .k-fab .k-ico{display:grid;place-items:center;width:56px;height:56px;flex:none}
 .k-fab .k-ico svg{width:26px;height:26px}

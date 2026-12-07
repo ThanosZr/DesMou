@@ -5,7 +5,7 @@
 .feat-section{padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--k-f8fbfd);min-width:0}
 .feat-section>h3{margin:0 0 .6rem;font-size:1.05rem}
 .feat-list{list-style:none;margin:0;padding:0;display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(280px,1fr))}
-.feat-item{display:flex;flex-direction:column;gap:4px;padding:10px 11px;background:var(--k-ffffff);border:1px solid color-mix(in srgb,var(--k-c026d3) 18%,var(--k-cad7e4));border-left:4px solid var(--k-c026d3);border-radius:8px;min-width:0}
+.feat-item{display:flex;flex-direction:column;gap:4px;padding:10px 11px;background:var(--k-ffffff);border:1px solid color-mix(in srgb,var(--k-1257a2) 18%,var(--k-cad7e4));border-left:4px solid var(--k-1257a2);border-radius:8px;min-width:0}
 .feat-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
 .feat-name{font-size:.95rem;overflow-wrap:anywhere}
 .feat-text{margin:0;font-size:.86rem;line-height:1.4}
@@ -33,7 +33,7 @@
 .navigator-next>small{color:var(--k-536d81);font-weight:600}
 .navigator-next .navigator-chips{margin:0}
 /* D222: the model's suggestion under a weak answer. */
-.navigator-suggestion{margin-top:6px;padding:6px 8px;border-left:3px solid var(--k-c026d3);background:var(--k-fdf4ff);border-radius:6px}
+.navigator-suggestion{margin-top:6px;padding:6px 8px;border-left:3px solid var(--k-1257a2);background:var(--k-eef5fc);border-radius:6px}
 .navigator-suggestion>small{display:block;color:var(--k-6b21a8);margin-bottom:4px}
 @media(max-width:720px){.feat-list{grid-template-columns:1fr}}
 /* D222: the Navigator's model choice; D223: GPU acceleration shown greyed out, as planned. */

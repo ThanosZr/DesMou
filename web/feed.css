@@ -46,7 +46,7 @@ html[data-shell=new] .feed-file-meta{margin-left:auto;flex:none;color:var(--k-6f
 html[data-shell=new] .feed-more{justify-self:start;padding:6px 14px;border:1px solid var(--k-d2e0ec);border-radius:999px;background:var(--k-ffffff);font:inherit;font-weight:600;cursor:pointer}
 /* the ring on an avatar: a person who replied to you or named you, until you have read it */
 html[data-shell=new] .chat-avatar[data-ring]{position:relative;isolation:isolate;box-shadow:0 0 0 2px var(--k-ffffff)}
-html[data-shell=new] .chat-avatar[data-ring]::before{content:"";position:absolute;inset:-5px;border-radius:50%;background:var(--s-ring,linear-gradient(45deg,var(--k-feda75),var(--k-d62976),var(--k-4f5bd5)));z-index:-1}
+html[data-shell=new] .chat-avatar[data-ring]::before{content:"";position:absolute;inset:-5px;border-radius:50%;background:var(--s-ring,linear-gradient(45deg,var(--k-ffd184),var(--k-46e6d0) 32%,var(--k-0f8a9f) 62%,var(--k-1257a2)));z-index:-1}
 /* the home's three rows */
 html[data-shell=new] .home-feed{margin:18px 0 4px}
 html[data-shell=new] .home-feed-head{display:flex;align-items:center;gap:10px;margin:0 0 8px}

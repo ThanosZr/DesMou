@@ -4,25 +4,13 @@
    («Κλασική») stays a choice. The colours are written here as literals and turned
    into variables of web/theme.css by tools/theme_build.py, so the dark theme follows. */
 
-/* The mark: the classic one in «Κλασική», the new one (the M ribbon on the sky-blue tile, the name, who it is for) in «Νέα». */
+/* D378: the header's brand is DesMou's icon and wordmark, two pictures (web/brand/desmou/, web/brand.css); only their place is set here. */
 .brand-k{display:none}
-html[data-shell=new] header .brand-mark,html[data-shell=new] header .brand-word{display:none}
-html[data-shell=new] header .brand-k{display:flex;align-items:center;gap:9px}
-.brand-k .mk{width:38px;height:38px;flex:none;display:block}
-.kword{display:flex;flex-direction:column;justify-content:center;font-weight:800;letter-spacing:-.02em;white-space:nowrap;line-height:1.02}
-.kword .kgrad{--g1:var(--k-56b4e9);--g2:var(--k-1d5ea8);--g3:var(--k-d6a066);--g4:var(--k-8b4a2b);font-size:1.45rem;font-style:italic;background:linear-gradient(90deg,var(--g1),var(--g2) 36%,var(--g3) 68%,var(--g4));-webkit-background-clip:text;background-clip:text;color:transparent}
-.kword .k3{color:var(--k-1f86c7);font-weight:700;font-size:.66rem;letter-spacing:.02em;font-style:normal}
-/* On hover the mark «takes current» (D299): a sheen across the tile, the traces light up, the circle turns. */
-.mk .sheen{opacity:0}
-.mk .traces{transition:stroke-opacity .25s}
-.mk .orbit{transform-origin:24px 24.5px}
-html[data-shell=new] header .brand:hover .mk .sheen{opacity:1;animation:mk-sheen 1.7s ease-in-out infinite}
-html[data-shell=new] header .brand:hover .mk .traces{stroke-opacity:.8}
-html[data-shell=new] header .brand:hover .mk .orbit{animation:mk-spin 7s linear infinite}
-@keyframes mk-sheen{from{transform:translateX(0)}to{transform:translateX(90px)}}
-@keyframes mk-spin{to{transform:rotate(360deg)}}
-@media (prefers-reduced-motion:reduce){html[data-shell=new] header .brand:hover .mk .sheen{animation:none;transform:translateX(45px)}html[data-shell=new] header .brand:hover .mk .orbit{animation:none}}
-@media (max-width:1100px){html[data-shell=new] header .kword .k3{display:none}}
+html[data-shell=new] header .brand-k{display:flex;align-items:center;gap:10px}
+.brand-k .mk{width:36px;height:36px;flex:none;display:block;transition:transform .2s ease}
+html[data-shell=new] header .kword{display:flex;align-items:center}
+html[data-shell=new] header .brand:hover .mk{transform:translateY(-1px) scale(1.04)}
+@media (prefers-reduced-motion:reduce){html[data-shell=new] header .brand:hover .mk{transform:none}}
 
 /* The top bar in sky blue (D296, D297 (3)); the sidebar in the mockup's own light blue. */
 html[data-shell=new] header{background:linear-gradient(180deg,var(--k-e3f3fd),var(--k-c6e4f8));border-bottom-color:var(--k-b3d6ee)}
@@ -43,8 +31,8 @@ html[data-shell=new] aside>nav>button:hover:not(:disabled){transform:translateY(
 html[data-shell=new] aside>nav>button:active:not(:disabled){transform:translateY(2px);box-shadow:0 1px 0 var(--k-b9d4e8),0 2px 6px var(--k-17344d1f)}
 html[data-shell=new] aside>nav>button:focus-visible{outline:2px solid var(--k-1f86c7);outline-offset:2px}
 /* DesMou's pink for «active» (D290 (2)), with the mockup's mark at the left. */
-html[data-shell=new] aside>nav>button[aria-pressed=true]{background:linear-gradient(180deg,var(--k-fdf2f8),var(--k-fbcfe8));border-color:var(--k-db2777)}
-html[data-shell=new] aside>nav>button[aria-pressed=true]::after{content:"";position:absolute;left:-12px;top:10px;bottom:10px;width:4px;border-radius:0 4px 4px 0;background:var(--k-db2777)}
+html[data-shell=new] aside>nav>button[aria-pressed=true]{background:linear-gradient(180deg,var(--k-e8f8f6),var(--k-bdeee7));border-color:var(--k-087c83)}
+html[data-shell=new] aside>nav>button[aria-pressed=true]::after{content:"";position:absolute;left:-12px;top:10px;bottom:10px;width:4px;border-radius:0 4px 4px 0;background:var(--k-087c83)}
 html[data-shell=new] aside>nav>button.menu-peek{outline-offset:3px}
 /* U2's ▾ at the foot of the rail; its menu opens upwards, beside the rail. */
 html[data-shell=new] aside>.menu-more-wrap{position:fixed;left:0;bottom:0;z-index:31;width:70px;height:38px;margin:0;justify-content:center;align-items:center;background:var(--k-d3e6f5);border-right:1px solid var(--k-c2dcee);border-top:1px solid var(--k-c2dcee)}
@@ -128,14 +116,14 @@ html[data-shell=new] header .strip-item.tg-orange .strip-tab::before{background:
 .k-btn{display:inline-flex;align-items:center;gap:6px;min-height:0;padding:6px 11px;border:1px solid var(--k-d2e0ec);border-radius:9px;background:var(--k-ffffff);box-shadow:none;color:var(--k-17344d);font-size:.82rem;font-weight:600}
 .k-btn::before{display:none!important}
 .k-btn:hover:not(:disabled){background:var(--k-e0edf8)}
-.k-btn.k-primary{background:var(--k-db2777);border-color:var(--k-db2777);color:var(--k-ffffff)}
-.k-btn.k-primary:hover{background:var(--k-be185d)}
+.k-btn.k-primary{background:var(--k-087c83);border-color:var(--k-087c83);color:var(--k-ffffff)}
+.k-btn.k-primary:hover{background:var(--k-066a70)}
 .k-btn.k-star{min-width:2.4em;justify-content:center;font-size:1rem}
 .k-btn.k-star[aria-pressed=true]{color:var(--k-c2700a);border-color:var(--k-e9b25d)}
 .k-subtabs{display:flex;gap:18px;flex-wrap:wrap;border-bottom:1px solid var(--k-d2e0ec);margin:4px 0 14px}
 .k-subtabs>[role=tab]{min-height:0;padding:8px 0;border:0;border-radius:0;background:transparent;box-shadow:none;color:var(--k-4c677c);font-size:.86rem;font-weight:500}
 .k-subtabs>[role=tab]::before{display:none!important}
-.k-subtabs>[role=tab][aria-selected=true]{color:var(--k-17344d);font-weight:650;box-shadow:inset 0 -2px 0 var(--k-db2777)}
+.k-subtabs>[role=tab][aria-selected=true]{color:var(--k-17344d);font-weight:650;box-shadow:inset 0 -2px 0 var(--k-087c83)}
 .k-subtabs>[role=tab]:focus-visible{outline:2px solid var(--k-1f86c7);outline-offset:2px}
 .k-tabpanel:focus-visible{outline:2px solid var(--k-1f86c7);outline-offset:4px;border-radius:4px}
 .k-tabpanel h3{font-size:.95rem;margin:16px 0 8px}
@@ -150,7 +138,7 @@ table.k-grid{border-collapse:separate;border-spacing:0;width:100%;font-size:.82r
 .k-thread{display:inline-flex;align-items:center;gap:5px;min-height:0;padding:2px 8px;border:1px dashed var(--k-9db8cc);border-radius:999px;background:transparent;box-shadow:none;color:var(--k-4c677c);font-weight:600;font-size:.76rem;white-space:nowrap}
 .k-thread:hover,.k-thread:focus-visible{background:var(--k-e0eefa);color:var(--k-1f75b0)}
 .k-thread.k-has{border-style:solid;border-color:var(--k-b3d6ee);background:var(--k-e0eefa);color:var(--k-1f75b0)}
-.k-thread.k-unread{border-color:var(--k-db2777);color:var(--k-9d174d)}
+.k-thread.k-unread{border-color:var(--k-087c83);color:var(--k-075b61)}
 .k-sol{display:inline-flex;align-items:center;gap:5px;min-height:0;font-size:.75rem;font-weight:650;border-radius:999px;padding:1px 9px;white-space:nowrap;box-shadow:none}
 .k-sol.k-own{border:1.5px dashed var(--k-d97706);color:var(--k-a85b05);background:transparent}
 .k-note{color:var(--k-6f889c);font-size:.78rem;margin-top:12px;max-width:80ch}
@@ -176,7 +164,7 @@ table.k-dates{border-collapse:collapse;font-size:.8rem;width:100%}
 .k-bar-pass{fill:var(--k-1f75b0)}
 .k-bar-fail{fill:var(--k-d97706)}
 .k-bar:hover{opacity:.8}
-.k-passline{stroke:var(--k-db2777);stroke-width:1.5;stroke-dasharray:4 3}
+.k-passline{stroke:var(--k-087c83);stroke-width:1.5;stroke-dasharray:4 3}
 table.k-stats-table{border-collapse:collapse;font-size:.8rem;margin:12px 0;width:100%}
 .k-stats-table caption{text-align:left;color:var(--k-4c677c);font-size:.78rem;padding-bottom:4px}
 .k-stats-table th,.k-stats-table td{text-align:left;padding:4px 6px;border-bottom:1px solid var(--k-d2e0ec)}
@@ -202,7 +190,7 @@ html[data-shell=new] aside>nav>button{width:46px;height:46px;border:0;border-rad
 html[data-shell=new] aside>nav>button::before{width:auto;height:auto;background:transparent;font-size:21px;border-radius:0}
 html[data-shell=new] aside>nav>button:hover:not(:disabled){transform:translateY(-1px);border-radius:12px;background:var(--k-ffffff);box-shadow:0 5px 0 var(--k-b5cee3)}
 html[data-shell=new] aside>nav>button:active:not(:disabled){transform:translateY(2px);box-shadow:0 2px 0 var(--k-b5cee3)}
-html[data-shell=new] aside>nav>button[aria-pressed=true]{border-radius:13px;background:linear-gradient(180deg,var(--k-fbcfe8),var(--k-f472b6) 55%,var(--k-db2777));box-shadow:0 4px 0 var(--k-831843)}
+html[data-shell=new] aside>nav>button[aria-pressed=true]{border-radius:13px;background:linear-gradient(180deg,var(--k-bdeee7),var(--k-46e6d0) 55%,var(--k-087c83));box-shadow:0 4px 0 var(--k-054a50)}
 html[data-shell=new] aside>nav>button[aria-pressed=true]::after{left:-11px;top:9px;bottom:auto;height:28px;width:5px}
 html[data-shell=new] aside>nav>#home{background:transparent;box-shadow:none;width:52px;height:52px;margin-bottom:4px}
 html[data-shell=new] aside>nav>#home[aria-pressed=true]{background:transparent;box-shadow:none}
@@ -245,49 +233,3 @@ html[data-shell=new] .k-more-pop #lang,html[data-shell=new] .k-more-pop #exit{wi
 @media (prefers-reduced-motion:reduce){.k-card{animation:none}}
 html[data-shell=new] .k-more-pop .toolbar>button,html[data-shell=new] .k-more-pop #view-menu>summary,html[data-shell=new] .k-more-pop #window-menu>#window-summary,html[data-shell=new] .k-more-pop #exit{width:100%;height:auto;min-height:34px;padding:5px 10px 5px 7px;justify-content:flex-start;gap:8px;font-size:.82rem;font-weight:600}
 
-/* USER 20:21: the header's name is the mockup's own wordmark (D299–D305), and it «takes current»: smoothly and faintly
-   on its own, now and then, without drawing attention; strongly on hover: the current runs through every letter, the
-   end of the A's trace sparks, the glow flickers, the M's tile lights up too. With «reduce motion»: a still glow only. */
-.kw{display:none}
-html[data-shell=new] header .kword .kgrad{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-html[data-shell=new] header .kw-light{display:block;height:36px;width:auto;overflow:visible}
-html[data-shell=new]:is([data-theme=dim],[data-theme=dark],[data-theme=black]) header .kw-light{display:none}
-html[data-shell=new]:is([data-theme=dim],[data-theme=dark],[data-theme=black]) header .kw-dark{display:block;height:36px;width:auto;overflow:visible}
-@media (prefers-color-scheme:dark){html[data-shell=new][data-theme=system] header .kw-light{display:none}html[data-shell=new][data-theme=system] header .kw-dark{display:block;height:36px;width:auto;overflow:visible}}
-html[data-shell=new] header .kword{gap:0}
-.kw .pulse{opacity:0;stroke-dasharray:16 110;stroke-dashoffset:126}
-.kw .kw-spark{fill:none;stroke:var(--k-fff8d6);stroke-width:3.2;stroke-linecap:round;stroke-dasharray:3 97;stroke-dashoffset:100;opacity:0}
-.kw .kw-node{fill:var(--k-fff3c4);opacity:0;transform-box:fill-box;transform-origin:center}
-.kw .kw-bolt{fill:none;stroke:var(--k-fff3a0);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;opacity:0}
-/* On its own: a faint current crosses the letters once every ten seconds or so. */
-html[data-shell=new] header .kw .kw-spark{animation:kw-idle 11s ease-in-out 2s infinite}
-html[data-shell=new] header .mk .traces{animation:mk-idle 11s ease-in-out 2s infinite}
-@keyframes kw-idle{0%{stroke-dashoffset:100;opacity:0}4%{opacity:.4}28%{stroke-dashoffset:0;opacity:.4}34%,100%{stroke-dashoffset:0;opacity:0}}
-@keyframes mk-idle{0%,100%{stroke-opacity:.26}6%{stroke-opacity:.45}14%{stroke-opacity:.26}}
-/* On hover: the current runs fast through every letter and along the A's trace, sparks at its end, the glow flickers. */
-html[data-shell=new] header .brand:hover .kw .kw-spark{opacity:1;stroke-dasharray:4 21;animation:kw-run 1.5s linear infinite}
-html[data-shell=new] header .brand:hover .kw .pulse{opacity:1;animation:kw-trace 1.1s linear infinite}
-html[data-shell=new] header .brand:hover .kw .kw-node{animation:kw-node .8s ease-in-out infinite}
-html[data-shell=new] header .brand:hover .kw .kw-bolt{animation:kw-bolt .9s steps(1,end) infinite}
-html[data-shell=new] header .brand:hover .kw .kw-bolt2{animation-delay:.45s}
-/* D330: K, L, M are the circuit's nodes (DesMou); on hover they light one after another. */
-.kw .kw-pin{transform-box:fill-box;transform-origin:center}
-html[data-shell=new] header .brand:hover .kw .kw-pin{animation:kw-pin 1.2s ease-in-out infinite}
-html[data-shell=new] header .brand:hover .kw .kw-pin2{animation-delay:.2s}
-html[data-shell=new] header .brand:hover .kw .kw-pin3{animation-delay:.4s}
-html[data-shell=new] header .brand:hover .kw,html[data-shell=new] header .brand:hover .mk,html[data-shell=new] aside>nav>#home:hover .k-home-mark{animation:kw-glow 2.4s steps(1,end) infinite}
-html[data-shell=new] header .brand:hover .mk .traces,html[data-shell=new] aside>nav>#home:hover .k-home-mark .traces{animation:none;stroke-opacity:.9}
-html[data-shell=new] aside>nav>#home:hover .k-home-mark .sheen{opacity:1;animation:mk-sheen 1.7s ease-in-out infinite}
-html[data-shell=new] aside>nav>#home:hover .k-home-mark .orbit{animation:mk-spin 7s linear infinite}
-@keyframes kw-run{from{stroke-dashoffset:100}to{stroke-dashoffset:0}}
-@keyframes kw-pin{0%,60%,100%{transform:scale(1)}25%{transform:scale(1.4)}}
-@keyframes kw-trace{from{stroke-dashoffset:126}to{stroke-dashoffset:0}}
-@keyframes kw-node{0%,100%{opacity:.5;transform:scale(.8)}50%{opacity:1;transform:scale(1.5)}}
-@keyframes kw-bolt{0%{opacity:1}14%{opacity:0}24%{opacity:.9}36%,100%{opacity:0}}
-@keyframes kw-glow{0%{filter:drop-shadow(0 0 2px var(--k-8fdcff))}10%{filter:drop-shadow(0 0 5px var(--k-c9f0ff)) drop-shadow(0 0 11px var(--k-56b4e9))}14%{filter:drop-shadow(0 0 1px var(--k-8fdcff))}20%{filter:drop-shadow(0 0 6px var(--k-e8f9ff)) drop-shadow(0 0 13px var(--k-56b4e9))}34%,100%{filter:drop-shadow(0 0 3px var(--k-8fdcff)) drop-shadow(0 0 7px var(--k-56b4e966))}}
-@media (prefers-reduced-motion:reduce){
-  html[data-shell=new] header .kw .kw-spark,html[data-shell=new] header .mk .traces{animation:none!important}
-  html[data-shell=new] header .brand:hover .kw .kw-pin{animation:none!important}
-  html[data-shell=new] header .brand:hover .kw .kw-spark,html[data-shell=new] header .brand:hover .kw .pulse,html[data-shell=new] header .brand:hover .kw .kw-node,html[data-shell=new] header .brand:hover .kw .kw-bolt{animation:none!important;opacity:0}
-  html[data-shell=new] header .brand:hover .kw,html[data-shell=new] header .brand:hover .mk,html[data-shell=new] aside>nav>#home:hover .k-home-mark{animation:none!important;filter:drop-shadow(0 0 4px var(--k-8fdcff))}
-}

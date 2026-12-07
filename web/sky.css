@@ -31,7 +31,7 @@ html:is([data-theme=dim],[data-theme=dark],[data-theme=black]) .hero{--poster:li
 .home-story{flex:none;width:78px;display:grid;justify-items:center;gap:6px;padding:0;border:0;background:transparent;color:var(--k-17344d);font-size:.74rem;font-weight:600;border-radius:14px}
 .home-story:hover:not(:disabled){background:transparent}
 .home-story-ring{display:grid;place-items:center;width:66px;height:66px;border-radius:50%;padding:3px;background:var(--k-cad7e4);transition:transform .2s cubic-bezier(.2,.8,.2,1)}
-.home-story[data-story] .home-story-ring,.home-story.k-ask-story .home-story-ring{background:linear-gradient(45deg,var(--k-feda75),var(--k-fa7e1e) 28%,var(--k-d62976) 55%,var(--k-962fbf) 78%,var(--k-4f5bd5))}
+.home-story[data-story] .home-story-ring,.home-story.k-ask-story .home-story-ring{background:linear-gradient(45deg,var(--k-ffd184),var(--k-46e6d0) 32%,var(--k-0f8a9f) 62%,var(--k-1257a2))}
 .home-story:hover .home-story-ring{transform:scale(1.06)}
 .home-story-av{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;border:3px solid var(--k-ffffff);background:var(--cm,var(--k-2f6f9f));color:var(--k-ffffff);font-size:1.3rem;font-weight:800}
 .home-story.k-ask-story .home-story-av{background:var(--k-17344d)}

@@ -446,20 +446,17 @@ async function shellThemeNext() {
 function shellInfraChanged() { shellMe(); }
 
 // ---------------------------------------------------------------- D3e: the header's search field and icons
-// The rail's home tile shows DesMou's own mark (the header's, copied without its ids) in «Νέα».
+// The rail's home tile shows the application's own mark: the header's picture of DesMou's icon (D378), a picture of its own, the same file.
 function shellHomeMark() {
   const home = $('home'), mark = document.querySelector('header .brand-k .mk');
   if (!home || !mark || home.querySelector('.k-home-mark')) return;
-  const svg = mark.cloneNode(true);
-  const ids = new Map();
-  for (const el of svg.querySelectorAll('[id]')) { const id = el.id, fresh = 'h' + id; ids.set(id, fresh); el.id = fresh; }
-  for (const el of svg.querySelectorAll('*')) for (const a of ['fill', 'stroke', 'clip-path']) {
-    const v = el.getAttribute(a), m = v && /^url\(#(.+)\)$/.exec(v);
-    if (m && ids.has(m[1])) el.setAttribute(a, `url(#${ids.get(m[1])})`);
-  }
-  svg.setAttribute('class', 'k-home-mark');
-  svg.setAttribute('aria-hidden', 'true');
-  home.prepend(svg);
+  const img = document.createElement('img');
+  img.className = 'k-home-mark';
+  img.src = mark.getAttribute('src');
+  img.alt = '';
+  img.width = img.height = 44;
+  img.setAttribute('aria-hidden', 'true');
+  home.prepend(img);
 }
 function shellHeader() {
   shellHomeMark();

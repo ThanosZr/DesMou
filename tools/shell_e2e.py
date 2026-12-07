@@ -78,11 +78,15 @@ def run(browser, server, out):
     # D346: «Νέα» is the only layout (the classic one was removed on the owner's order): the rail, the mark, the name, from the first paint.
     expect(page.locator('html')).to_have_attribute('data-shell', 'new')
     require(page.evaluate('settingsValue.workspace.shell') is None, 'the layout is not a setting any more')
-    expect(page.locator('header .brand-word')).to_be_hidden()
+    # D378: the name is DesMou's mark and wordmark (pictures of web/brand/desmou/), its line in the title, and «ECE NTUA» is the platform's current orientation, a chip of its own, not part of the logo.
     expect(page.locator('header .brand-k')).to_be_visible()
-    expect(page.locator('header .brand-k .kgrad')).to_have_text('DesMou')
-    expect(page.locator('header .brand-k .k3')).to_have_text('για φοιτητές ΣΗΜΜΥ ΕΜΠ')
-    require(page.title() == 'DesMou — για φοιτητές ΣΗΜΜΥ ΕΜΠ', 'the window title: %r' % page.title())
+    expect(page.locator('header .brand-k img.mk')).to_have_attribute('src', '/brand/desmou/icon.svg')
+    expect(page.locator('header .brand-k img.dm-word-light')).to_have_attribute('alt', 'DesMou')
+    expect(page.locator('header .dm-orient')).to_have_text('ECE NTUA')
+    require('ΣΗΜΜΥ' not in (page.locator('header .brand').get_attribute('title') or '') and 'ΣΗΜΜΥ' not in (page.get_attribute('header .brand img.mk', 'src') or ''), 'the logo does not carry the orientation')
+    require('Σχολή Ηλεκτρολόγων' in (page.locator('header .dm-orient').get_attribute('title') or ''), 'the orientation explains itself')
+    require(page.title() == 'DesMou — Connect. Study. Create.', 'the window title: %r' % page.title())
+    require(page.evaluate("!!document.getElementById('dm-intro')") is False, 'no startup mark under automation, nothing covers the page')
     require(page.evaluate("getComputedStyle(document.querySelector('aside nav')).position") == 'fixed', 'the rail is fixed')
     rail = tiles(page)
     shown = [t for t in rail if t['y'] + t['h'] <= 900 - 38]  # the rail scrolls; the tiles in view are checked
@@ -115,8 +119,9 @@ def run(browser, server, out):
     expect(page.locator('#menu-more-pop')).to_have_count(0)
     # English.
     tool(page, '#lang').select_option('en')
-    expect(page.locator('header .brand-k .k3')).to_have_text('for ECE NTUA students')
-    require(page.title() == 'DesMou — for ECE NTUA students', 'the title in English: %r' % page.title())
+    expect(page.locator('header .dm-orient')).to_have_text('ECE NTUA')
+    require('School of Electrical and Computer Engineering' in (page.locator('header .dm-orient').get_attribute('title') or ''), 'the orientation in English')
+    require(page.title() == 'DesMou — Connect. Study. Create.', 'the title in English: %r' % page.title())
     tool(page, '#lang').select_option('el')
     page.keyboard.press('Escape')
     # A separate window takes the shell and the name.
@@ -183,7 +188,7 @@ def run(browser, server, out):
     context.close()
     require(not errors, 'page errors: %r' % errors)
     require(not foreign, 'requests outside DesMou: %r' % foreign)
-    out.update({'tiles': len(rail), 'tiles_in_view': len(shown), 'title': 'DesMou — για φοιτητές ΣΗΜΜΥ ΕΜΠ', 'separate_window': 'follows', 'reload': 'kept'})
+    out.update({'tiles': len(rail), 'tiles_in_view': len(shown), 'title': 'DesMou — Connect. Study. Create.', 'separate_window': 'follows', 'reload': 'kept'})
 
 
 def tip_of(page, selector):
@@ -215,20 +220,15 @@ def run_d3(browser, server, out, infra_url, theme):
     shown = "(id) => [...document.querySelectorAll('.k-course')].some(e => e.dataset.course === id && e.getClientRects().length)"
     wait_js(page, "() => !!document.getElementById('k-me')")
     wait_js(page, shown, first_id)
-    # USER 20:21: the header's name is the mockup's wordmark; a faint current on its own, a strong one on hover, none with «reduce motion».
-    kw = "header .kw-%s" % ('dark' if theme == 'dark' else 'light')
-    require(page.locator(kw).is_visible() and page.locator('header .kgrad').text_content() == 'DesMou', 'the wordmark in the header, the name still read')
-    spark = "getComputedStyle(document.querySelector('%s .kw-spark')).animationName" % kw
-    require(page.evaluate(spark) == 'kw-idle', 'a faint current on its own: %r' % page.evaluate(spark))
+    # D378: the header's name is the identity's wordmark, the one for the theme shown (the other is hidden), and the mark lifts a little on hover, still with «reduce motion».
+    kw = "header .dm-word-%s" % ('dark' if theme == 'dark' else 'light')
+    other = "header .dm-word-%s" % ('light' if theme == 'dark' else 'dark')
+    require(page.locator(kw).is_visible() and not page.locator(other).is_visible(), 'the wordmark of the theme in the header')
+    require(page.evaluate("document.querySelector('header .brand-k img.mk').getAttribute('src')") == '/brand/desmou/icon.svg', 'the mark is the identity\'s icon')
     page.locator('header .brand').hover()
-    wait_js(page, "() => %s === 'kw-run'" % spark)
-    require(page.evaluate("getComputedStyle(document.querySelector('%s')).animationName" % kw) == 'kw-glow', 'the glow flickers on hover')
-    # D330: the logo reads DesMou; K, L, M (DesMou) are the circuit's nodes and light in turn on hover.
-    pins = page.evaluate("() => [...document.querySelectorAll('%s .kw-pin')].map(p => getComputedStyle(p).animationName)" % kw)
-    require(pins == ['kw-pin'] * 3, "K, L, M light on hover: %r" % pins)
-    require('DesMou' in (page.locator('header .brand').get_attribute('title') or ''), 'the logo explains its K, L, M')
+    wait_js(page, "() => getComputedStyle(document.querySelector('header .brand-k .mk')).transform !== 'none'")
     page.emulate_media(reduced_motion='reduce')
-    wait_js(page, "() => %s === 'none'" % spark)
+    wait_js(page, "() => getComputedStyle(document.querySelector('header .brand-k .mk')).transform === 'none'")
     page.emulate_media(reduced_motion='no-preference')
     page.mouse.move(700, 600)
     # D3b: every rail tile and the symbols «Νέα» adds are explained on hover.

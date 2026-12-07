@@ -308,7 +308,7 @@ def run(browser, server, root, refs):
             const h = document.querySelector('header'), r = h.getBoundingClientRect();
             const kids = [...h.querySelectorAll('.toolbar>button, .toolbar summary, #exit')];
             return {strip: !!h.querySelector('#strip'), toolbar: !!h.querySelector('.toolbar'), height: r.height,
-                    text: h.querySelector('.brand .brand-word').textContent, words: h.textContent.includes('Open Engineering Workspace'),
+                    text: h.querySelector('.brand img.dm-word-light').alt, words: h.textContent.includes('Open Engineering Workspace'),
                     desmou: getComputedStyle(h.querySelector('.brand .brand-k')).display,  // D3, D346: the logo's word is always shown
                     tips: kids.map(b => [b.id, b.title, b.textContent.trim()]),
                     outside: kids.filter(b => { const k = b.getBoundingClientRect(); return k.right > r.right + 1 || k.bottom > r.bottom + 1; }).map(b => b.id)};

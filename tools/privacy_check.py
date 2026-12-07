@@ -8,6 +8,9 @@ ROOTS = {'desmou', 'web', 'tests', 'tools', 'docs', 'fixtures', '.github', 'rela
 TOP = {'run.py', 'pyproject.toml', 'requirements.txt', 'requirements-pdf.txt', 'requirements-models.txt', 'requirements-window.txt', 'LICENSE', 'readme.md', 'README.md', '.gitignore'}
 DENY = {'private', 'workspace', 'outbox', 'cache', 'backups', 'browser-profile', '__pycache__', '.venv', 'screenshots', 'node_modules', '.wrangler'}
 SUFFIX = {'.py', '.md', '.html', '.css', '.js', '.json', '.toml', '.txt', '.yml', '.yaml'}
+# D378: the identity's pictures (web/brand/): vector files are read as text and scanned like any source; the one raster preview (a GIF) is checked by its signature and size and
+# scanned byte for byte as latin-1, because a GIF can carry a comment. Nothing else outside SUFFIX, and nothing outside web/brand/, is allowed.
+BRAND_DIR, BRAND_SUFFIX, RASTER_SUFFIX = 'web/brand/', {'.svg'}, {'.gif'}
 RULES = {
     'credential': re.compile(r'\b(?:gh[pousr]_|github_pat_|sk-[a-zA-Z0-9_-]{8,})[a-zA-Z0-9_\-]{16,}|AKIA[A-Z0-9]{16}|-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----'),
     'literal secret': re.compile(r'''(?im)\b(?:password|client_secret|access_token|api_key)\s*[:=]\s*['"][^'"\n]{8,}['"]'''),
@@ -21,10 +24,16 @@ def inspect(path, data):
     p = PurePosixPath(path)
     if (p.is_absolute() or '..' in p.parts or '\\' in path or not p.parts
             or any(x.lower() in DENY or x.lower().startswith('.env') for x in p.parts)
-            or (path not in TOP and (p.parts[0] not in ROOTS or p.suffix.lower() not in SUFFIX))):
+            or (path not in TOP and (p.parts[0] not in ROOTS or not (p.suffix.lower() in SUFFIX or (path.startswith(BRAND_DIR) and p.suffix.lower() in BRAND_SUFFIX | RASTER_SUFFIX))))):
         return ['path not allowed']
-    if len(data) > 1_000_000 or b'\0' in data:
+    raster = path.startswith(BRAND_DIR) and p.suffix.lower() in RASTER_SUFFIX
+    if len(data) > 1_000_000 or (b'\0' in data and not raster):
         return ['binary or size limit']
+    if raster:
+        if not data.startswith((b'GIF87a', b'GIF89a')):
+            return ['not a GIF']
+        source = data.decode('latin-1')
+        return [name for name, pattern in RULES.items() if pattern.search(source)]
     try:
         source = data.decode('utf-8')
     except UnicodeError:

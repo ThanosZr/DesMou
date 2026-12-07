@@ -41,10 +41,10 @@ aside nav button[aria-pressed=true],.toolbar>button[aria-pressed=true],.course-c
 aside nav button:disabled{filter:grayscale(.75);box-shadow:none}
 #home{--accent:var(--k-2563eb);--icon:"🏠"}#help{--accent:var(--k-7c3aed);--icon:"💡"}#reload{--accent:var(--k-0f766e);--icon:"📂"}#sync{--accent:var(--k-16a34a);--icon:"🔄"}
 #cancel{--accent:var(--k-dc2626);--icon:"⏹️"}#planner{--accent:var(--k-ea580c);--icon:"📅"}#navigator{--accent:var(--k-4f46e5);--icon:"🧭"}#forum{--accent:var(--k-b45309);--icon:"📰"}
-#discord{--accent:var(--k-5865f2);--icon:"🎧"}#chat{--accent:var(--k-059669);--icon:"💬"}#inbox{--accent:var(--k-0284c7);--icon:"📥"}#docs{--accent:var(--k-be185d);--icon:"📝"}
+#discord{--accent:var(--k-5865f2);--icon:"🎧"}#chat{--accent:var(--k-059669);--icon:"💬"}#inbox{--accent:var(--k-0284c7);--icon:"📥"}#docs{--accent:var(--k-066a70);--icon:"📝"}
 #organize{--accent:var(--k-a16207);--icon:"🗂️"}#github{--accent:var(--k-334155);--icon:"🔀"}
 /* USER D216: Mplas's button with the basic features. */
-#features{--accent:var(--k-c026d3);--icon:"✨"}#feed{--accent:var(--k-e11d48);--icon:"♥"} /* plan D (D360): «What's new», rose, a heart */
+#features{--accent:var(--k-1257a2);--icon:"✨"}#feed{--accent:var(--k-e11d48);--icon:"♥"} /* plan D (D360): «What's new», rose, a heart */
 #discovery-launch{--accent:var(--k-2563eb);--icon:"🔍"}#static{--accent:var(--k-0891b2);--icon:"🖼️"}#view-menu>summary{--accent:var(--k-7c3aed);--icon:"🧩"}#window-summary{--accent:var(--k-0d9488);--icon:"🪟"}
 #settings-open{--accent:var(--k-475569)}#settings-open::before{display:none}
 header #exit{--accent:var(--k-dc2626);--icon:"⏻";color:var(--k-17344d)}
@@ -58,9 +58,6 @@ header #exit{--accent:var(--k-dc2626);--icon:"⏻";color:var(--k-17344d)}
    light blue ("πιο διακριτικό προς γαλάζιο"), the active tab the colour of the page below it. */
 header{gap:10px;padding:0 10px 0 12px;color:var(--k-17344d);background:linear-gradient(180deg,var(--k-e6f4fd),var(--k-d3e9f8));border-bottom:1px solid var(--k-c2dcee)}
 header .brand{display:flex;align-items:center;gap:8px;flex:none;font-size:1.5rem;font-weight:800;letter-spacing:-.04em;color:var(--k-17344d);line-height:1}
-header .brand-mark{width:36px;height:36px;flex:none;filter:drop-shadow(0 3px 4px var(--k-9d174d40))}
-header .brand-word{text-shadow:0 1px 0 var(--k-ffffff)}
-header .brand-word span{color:var(--k-db2777)}
 header .strip{align-self:stretch;flex:1 1 auto;min-width:96px;min-height:0;margin:0 4px -1px 6px;padding:0 4px;gap:1px;align-items:flex-end;scrollbar-color:var(--k-17344d40) transparent}
 header .strip-item,header .strip-home{height:36px;flex-basis:200px;background:transparent;border:0;border-radius:10px 10px 0 0;color:var(--k-2b4a63)}
 header .strip-home.strip-tab{background:transparent!important;border:0!important;color:var(--k-2b4a63);font-weight:600}
@@ -91,7 +88,6 @@ header #exit{--accent:var(--k-ef4444)}
 header .view-menu-body{color:var(--k-20364a);font-size:.85rem;top:calc(100% + 9px)}
 header #window-menu .view-menu-body{right:0;left:auto}
 @media(max-width:1500px){header #dock-status{display:none}}
-@media(max-width:1100px){header .brand-word{display:none}}
 @media(max-width:900px){header .toolbar{margin-left:auto}header{height:auto;flex-wrap:wrap;row-gap:0;padding-top:6px}header .strip{order:9;flex-basis:100%;margin:4px 0 -1px}.layout{height:calc(100dvh - 92px)}}
 
 /* USER D250: the font of the whole interface (Settings ▸ Open views ▸ Font). "system" (the
