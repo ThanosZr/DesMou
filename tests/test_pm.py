@@ -78,7 +78,8 @@ class Model(unittest.TestCase):
         big = pm.seal(SEEDS[0], self.xa, self.b, {'k': 'dm', 't': 'b' * 3000, 'r': None, 'at': NOW, 'n': 3}, NOW)
         self.assertGreater(len(big), len(short))
         for raw in (short, mid, longer, big):
-            for secret in (b'Ruth', b'Noor', self.xa.hex().encode(), bytes.fromhex(self.a['ed']).hex().encode(), b'aaaaaaaaaa', b'bbbbbbbbbb'):
+            # a name is looked for whole: four letters are in a few kilobytes of base64 by chance now and then (a 1 in 400 failure of the first CI run of D376)
+            for secret in (b'Ruth Test', b'Noor Test', self.xa.hex().encode(), bytes.fromhex(self.a['ed']).hex().encode(), b'aaaaaaaaaa', b'bbbbbbbbbb'):
                 self.assertNotIn(secret, raw)
             self.assertLess(len(raw), pm.MAX_ENVELOPE)
         with self.assertRaises(ValueError):
@@ -198,7 +199,7 @@ class Copies(unittest.TestCase):
         db.close()
         self.assertGreaterEqual(len(rows), 3)  # the hello and the two messages
         for raw in rows:
-            for needle in (b'private sentence', b'another secret', b'Ruth', b'Noor', a_id.encode(), b_id.encode(), self.a.state()['x'].encode(), self.b.state()['x'].encode()):
+            for needle in (b'private sentence', b'another secret', b'Ruth Test', b'Noor Test', a_id.encode(), b_id.encode(), self.a.state()['x'].encode(), self.b.state()['x'].encode()):
                 self.assertNotIn(needle, raw)
 
     def test_a_replayed_envelope_is_not_shown_twice(self):

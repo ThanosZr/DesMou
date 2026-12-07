@@ -22,6 +22,10 @@ class Base(unittest.TestCase):
         self.me = ChatAPI(Path(self.temp.name) / 'me')
         self.elena = ChatAPI(Path(self.temp.name) / 'elena')
         self.me_key, self.elena_key = self.me.prefs()['author'], self.elena.prefs()['author']
+        # The search also reads the author's name, and a new pseudonym is a random scientist's (desmou.community.chat.NAMES, Laplace among them): fixed
+        # names keep a message by Laplace from being found by «laplace» in the test of words (a 1 in 30 failure of the first CI run of D376).
+        self.me.op({'kind': 'profile.set', 'body': {'name': 'Tester', 'color': model.COLORS[1]}})
+        self.elena.op({'kind': 'profile.set', 'body': {'name': 'Partner', 'color': model.COLORS[2]}})
 
     def tearDown(self):
         self.me.shutdown()
