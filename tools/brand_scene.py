@@ -324,15 +324,20 @@ def palm(s, foot, crown, scale, width, delay, flip=False):
 
 
 def car(s):
+    # D391 (USER 08/12 18:03: «το αμάξι πάει ανάποδα»): the car drives to the right, so its front is the right: a long low bonnet and a raked
+    # windscreen on the right, the cabin towards the rear, a short tail with a small spoiler on the left, the lamp and its beam on the right, the
+    # tail lamp and the streak behind it on the left. (Before, the cabin sat to the right of a long sloping left end: it read as a car facing left
+    # that drove backwards, whatever its lamps said.)
     body = ('<g transform="translate(0 790)">'
             '<path d="M214 40L460 14V70L214 48Z" fill="url(#head)"/>'
             '<path d="M-60 36H6" stroke="#FF5FA8" stroke-width="4" stroke-linecap="round" opacity=".7"/>'
-            '<path d="M4 50V40Q4 34 12 32L70 22L104 10Q110 7 118 7H150Q158 7 164 11L190 26L206 30Q214 32 214 40V50Z" fill="#0B0618" stroke="%s" stroke-width="2.4" stroke-linejoin="round"/>'
-            '<path d="M108 13H132L134 26H84ZM140 13H150Q156 13 160 17L172 26H142Z" fill="#3A1E62"/>'
+            '<path d="M4 50V40Q4 34 11 33L38 31L70 12Q74 9 82 9H112Q118 9 124 12L164 28L202 32Q214 34 214 41V50Z" fill="#0B0618" stroke="%s" stroke-width="2.4" stroke-linejoin="round"/>'
+            '<path d="M-2 26H22M10 27V33" stroke="%s" stroke-width="2.4" stroke-linecap="round"/>'
+            '<path d="M67 27L79 13H96V27ZM101 13H112L141 27H101Z" fill="#3A1E62"/>'
             '<path d="M20 38H200" stroke="%s" stroke-width="1.6" opacity=".8"/>'
             '<circle cx="46" cy="50" r="12" fill="#0B0618" stroke="%s" stroke-width="2.2"/><circle cx="172" cy="50" r="12" fill="#0B0618" stroke="%s" stroke-width="2.2"/>'
             '<circle cx="209" cy="38" r="4" fill="#FFF7E8"/><rect x="2" y="34" width="6" height="5" rx="2" fill="#FF5FA8"/>'
-            '<path d="M30 66H190" stroke="%s" stroke-width="3" stroke-linecap="round" opacity=".35"/></g>') % (MINT, PINK, MINT, MINT, MINT)
+            '<path d="M30 66H190" stroke="%s" stroke-width="3" stroke-linecap="round" opacity=".35"/></g>') % (MINT, MINT, PINK, MINT, MINT, MINT)
     if s.hero:  # it crosses every 25 s; the still picture has no car
         if s.loops:
             s.add('<g class="car">%s</g>' % body)
