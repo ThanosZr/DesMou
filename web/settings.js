@@ -216,7 +216,8 @@ function settingsBoot(){
         fieldset('settings-contribution',...choice('settings-route'),relayLabel,relay,...choice('settings-license'),hint('settings-contrib-hint')),
         fieldset('settings-forum',...text('settings-forum-url','url','https://forum.example.org'),...text('settings-forum-search','url','https://forum.example.org/search?q={q}'),...choice('settings-forum-window'),check('settings-forum-keep'),hint('settings-forum-hint')),
         fieldset('settings-chat',...(typeof chatNotifySetting==='function'?[chatNotifySetting()]:[]),...(typeof feedRingSetting==='function'?[feedRingSetting()]:[])),
-        fieldset('settings-infra',...text('settings-infra-url','url','https://desmou.example.org'),hint('settings-infra-hint'),settingsInfraRow()));
+        fieldset('settings-infra',...text('settings-infra-url','url','https://desmou.example.org'),hint('settings-infra-hint'),settingsInfraRow()),
+        fieldset('settings-testdump',hint('settings-dump-hint'),settingsDumpRow()));
     const status=node('p');status.id='settings-status';status.setAttribute('role','status');
     const actions=node('div');actions.className='settings-actions';
     const save=button('',e=>{e.preventDefault();settingsSave(settingsRead());});save.id='settings-save';
@@ -228,12 +229,36 @@ function settingsBoot(){
     settingsLabels();
     settingsMenuBoot();
 }
+// ---------------------------------------------------------------- D394 (USER 08/12/2026): «test dump to be deleted», one PDF per course
+Object.assign(settingsWords.en,{testdump:'Test data',dumpHint:'Adds one random PDF titled «test dump to be deleted» to the private files of every course, so you can see how files look. Nothing leaves this device; the second button deletes them all (your own files stay).',dumpMake:'Add a test PDF to every course',dumpRemove:'Delete all test PDFs',dumpMade:'{n} test PDF(s) added; {m} course(s) already had one.',dumpRemoved:'{n} test PDF(s) deleted.',dumpError:'Could not do that.',dumpNoCourses:'The course list is not loaded yet.',dumpBusy:'Working…'});
+Object.assign(settingsWords.el,{testdump:'Δεδομένα δοκιμής',dumpHint:'Βάζει από ένα τυχαίο PDF με τίτλο «test dump to be deleted» στα ιδιωτικά αρχεία κάθε μαθήματος, για να βλέπεις πώς φαίνονται τα αρχεία. Τίποτα δεν φεύγει από τη συσκευή· το δεύτερο κουμπί τα σβήνει όλα (τα δικά σου αρχεία μένουν).',dumpMake:'Πρόσθεσε test PDF σε κάθε μάθημα',dumpRemove:'Διαγραφή όλων των test PDF',dumpMade:'Προστέθηκαν {n} test PDF· {m} μαθήματα είχαν ήδη.',dumpRemoved:'Διαγράφηκαν {n} test PDF.',dumpError:'Δεν έγινε.',dumpNoCourses:'Η λίστα μαθημάτων δεν έχει φορτώσει ακόμη.',dumpBusy:'Σε εξέλιξη…'});
+let settingsDumpBusy=false;
+function settingsDumpRow(){
+    const row=node('div');row.className='settings-infra-row';
+    const make=button('',e=>{e.preventDefault();settingsDump(true);});make.id='settings-dump-make';make.type='button';
+    const remove=button('',e=>{e.preventDefault();settingsDump(false);});remove.id='settings-dump-remove';remove.type='button';
+    const state=node('p');state.id='settings-dump-state';state.setAttribute('role','status');
+    row.append(make,remove,state);return row;
+}
+async function settingsDump(make){
+    const state=$('settings-dump-state');if(!state||settingsDumpBusy)return;
+    const ids=(typeof data!=='undefined'&&data?.courses||[]).map(c=>c.id).filter(id=>typeof id==='string');
+    if(make&&!ids.length){state.textContent=sw('dumpNoCourses');return;}
+    settingsDumpBusy=true;state.textContent=sw('dumpBusy');
+    try{
+        if(make){const r=await api('/api/inbox/test-dump',{courses:ids.slice(0,500)});state.textContent=sw('dumpMade').replace('{n}',r.created).replace('{m}',r.existing);}
+        else{const r=await api('/api/inbox/test-dump-remove',{});state.textContent=sw('dumpRemoved').replace('{n}',r.removed);}
+        if(typeof inboxRefresh==='function')await inboxRefresh();
+    }catch{state.textContent=sw('dumpError');}
+    finally{settingsDumpBusy=false;}
+}
 function settingsOptions(id,values,current){const s=$(id);if(!s)return;s.replaceChildren(...values.map(([v,l])=>{const o=node('option',l);o.value=v;return o;}));s.value=current;}
 function settingsLabels(){
     if(!$('settings-dialog'))return;
     $('settings-open').textContent='⚙ '+sw('open');
     $('settings-title').textContent=sw('title');$('settings-local').textContent=sw('local');
-    for(const [id,key] of [['settings-courses','courses'],['settings-planner','planner'],['settings-experimental','experimental'],['settings-contribution','contribution'],['settings-forum','forum'],['settings-workspace','workspace'],['settings-infra','infra']])$(id).querySelector('legend').textContent=sw(key);
+    for(const [id,key] of [['settings-courses','courses'],['settings-planner','planner'],['settings-experimental','experimental'],['settings-contribution','contribution'],['settings-forum','forum'],['settings-workspace','workspace'],['settings-infra','infra'],['settings-testdump','testdump']])$(id).querySelector('legend').textContent=sw(key);
+    $('settings-dump-hint').textContent=sw('dumpHint');$('settings-dump-make').textContent=sw('dumpMake');$('settings-dump-remove').textContent=sw('dumpRemove');
     for(const [id,key] of [['settings-group','group'],['settings-basis','basis'],['settings-filter','filter'],['settings-attach','attach'],['settings-route','route'],['settings-license','license'],['settings-forum-window','forumWindow'],['settings-grouping','grouping'],['settings-font','font'],['settings-textsize','textsize'],['settings-theme','theme'],['settings-rail','rail']])$(id+'-label').textContent=sw(key);
     for(const [id,key] of [['settings-drafts','drafts'],['settings-cache','cache'],['settings-omnibox','omnibox'],['settings-forum-keep','forumKeep'],['settings-fold','fold'],['settings-intro','intro']])$(id+'-label').querySelector('span').textContent=' '+sw(key);
     $('settings-relay-label').textContent=sw('relay');$('settings-forum-url-label').textContent=sw('forumUrl');$('settings-forum-search-label').textContent=sw('forumSearch');$('settings-forum-hint').textContent=sw('forumHint');$('settings-menu-hint').textContent=sw('menu');$('settings-menu-reset').textContent=sw('menuReset');$('settings-fav-hint').textContent=sw('favHint');$('settings-contrib-hint').textContent=sw('contribHint');$('settings-infra-url-label').textContent=sw('infraUrl');$('settings-infra-hint').textContent=sw('infraHint');$('settings-infra-check').textContent=sw('infraCheck');settingsInfraDraw();

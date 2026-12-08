@@ -527,6 +527,65 @@ class Inbox:
             self.release(sha)
             return {'removed': request['id']}
 
+    # ------------------------------------------------------------ test data (D394)
+    def _keep_bytes(self, data):
+        """Store `data` in the private store under its SHA-256; returns the SHA-256."""
+        sha = hashlib.sha256(data).hexdigest()
+        directory(self.paths.private)
+        directory(self.store)
+        if self._stored(sha):
+            return sha
+        part, _, _ = _private_write(self.store / sha, iter([data]))
+        try:
+            os.replace(part, self.store / sha)
+        except BaseException:
+            part.unlink(missing_ok=True)
+            raise
+        return sha
+
+    def test_dump(self, request):
+        """D394 (USER 08/12/2026): one small random PDF titled «test dump to be deleted» as a private attachment of every
+        listed course that has none yet. Request {courses: [ids]}; returns {created, existing}."""
+        from desmou.library.records import ident
+        from desmou import testdump
+        if type(request) is not dict or set(request) != {'courses'}:
+            raise ValueError('invalid test dump request')
+        if type(request['courses']) is not list or len(request['courses']) > 500:  # the body limit is 16 KiB
+            raise ValueError('invalid test dump request')
+        for course in request['courses']:
+            ident(course)
+        ids = list(dict.fromkeys(request['courses']))
+        with self.lock:
+            rows = self.library.list('attachment')
+            have = {r.value['course_id'] for r in rows if r.value['name'] == testdump.NAME and r.value['problem'] == testdump.PROBLEM}
+            todo = [c for c in ids if c not in have]
+            if len(rows) + len(todo) > MAX_ATTACHMENTS:
+                raise OverflowError('too many attachments')
+            for course in todo:
+                data = testdump.pdf(course)
+                sha = self._keep_bytes(data)
+                value = {'course_id': course, 'sha256': sha, 'name': testdump.NAME, 'size': len(data), 'media': 'pdf', 'year': '',
+                         'period': '', 'problem': testdump.PROBLEM, 'source': '', 'forum': False}
+                try:
+                    self.library.save('attachment', 'attachment:' + uuid4().hex, value)
+                except BaseException:
+                    self.release(sha)
+                    raise
+            return {'created': len(todo), 'existing': len(ids) - len(todo)}
+
+    def test_dump_remove(self):
+        """Remove every attachment made by test_dump (the exact name and marker, no host) and the stored files nothing else uses."""
+        from desmou import testdump
+        with self.lock:
+            removed = 0
+            for row in self.library.list('attachment'):
+                v = row.value
+                if v['name'] == testdump.NAME and v['problem'] == testdump.PROBLEM and v['source'] == '':
+                    self.library.save('attachment', row.entity_id, None, row.revision)
+                    self.release(v['sha256'])
+                    removed += 1
+            return {'removed': removed}
+
     def in_use(self, sha):
         """Whether an attachment or the statement of a document (T007 slice 2) refers to the
         stored file `sha`."""

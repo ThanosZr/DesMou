@@ -105,6 +105,7 @@ ASSETS = {'/': ('index.html', 'text/html; charset=utf-8'), '/app.js': ('app.js',
 ROOT = Path(__file__).resolve().parents[2] / 'web'
 # R56 (iteration 11): small JSON requests of the Inbox, attachments and Forum window.
 INBOX_POSTS = ('/api/inbox/discard', '/api/inbox/attach', '/api/inbox/reveal', '/api/attachments/remove', '/api/forum-window/forget',
+               '/api/inbox/test-dump', '/api/inbox/test-dump-remove',  # D394: one random «test dump to be deleted» PDF per course, and their removal
                '/api/discord/open', '/api/discord/status', '/api/discord/forget')  # D180: the ΣΗΜΜΥ Discord window
 
 
@@ -537,6 +538,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, s.inbox.reveal())
             if self.path == '/api/attachments/remove':
                 return self.reply(200, s.inbox.detach(data))
+            if self.path == '/api/inbox/test-dump':
+                return self.reply(200, s.inbox.test_dump(data))
+            if self.path == '/api/inbox/test-dump-remove' and not data:
+                return self.reply(200, s.inbox.test_dump_remove())
             if self.path == '/api/forum-window/forget' and not data:
                 return self.reply(200, s.forum_window.forget())
             if self.path == '/api/discord/open' and set(data) == {'keep'} and type(data['keep']) is bool:

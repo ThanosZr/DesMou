@@ -248,6 +248,54 @@ class Attachments(unittest.TestCase):
         self.assertFalse((Path(self.temp.name) / 'private' / 'files').exists())
         self.assertEqual(self.inbox.attachments()['attachments'], [])
 
+    def test_test_dump_makes_one_random_pdf_per_course_and_removes_only_them(self):
+        """D394: «test dump to be deleted», one valid and different PDF per course, removable all at once."""
+        from desmou import testdump
+        keep = self.inbox.attach(self.request(), None)  # a real attachment of the owner's must survive the removal
+        courses = [COURSE, 'ntua-ece:course:1', 'ntua-ece:course:2']
+        self.assertEqual(self.inbox.test_dump({'courses': courses}), {'created': 3, 'existing': 0})
+        self.assertEqual(self.inbox.test_dump({'courses': courses + ['ntua-ece:course:3', COURSE]}), {'created': 1, 'existing': 3})  # idempotent
+        listed = self.inbox.attachments()
+        dumps = [a for a in listed['attachments'] if a['name'] == testdump.NAME]
+        self.assertEqual(sorted(a['course_id'] for a in dumps), sorted(courses + ['ntua-ece:course:3']))
+        self.assertEqual({(a['media'], a['problem'], a['source'], a['forum']) for a in dumps}, {('pdf', testdump.PROBLEM, '', False)})
+        self.assertEqual(len({a['sha256'] for a in dumps}), 4)  # random: every course has its own file
+        for a in dumps:
+            data = self.inbox.pdf(a['sha256'])
+            self.assertTrue(data.startswith(b'%PDF-1.4') and data.rstrip().endswith(b'%%EOF'))
+            self.assertEqual((len(data), sha(data)), (a['size'], a['sha256']))
+            self.assertIn(b'test dump to be deleted', data)
+            self.assertIn(a['course_id'].encode(), data)
+        if importlib.util.find_spec('pypdfium2'):
+            import pypdfium2
+            doc = pypdfium2.PdfDocument(self.inbox.pdf(dumps[0]['sha256']))
+            self.assertEqual(len(doc), 1)
+            self.assertIn('test dump to be deleted', doc[0].get_textpage().get_text_range())
+            doc.close()
+        self.assertEqual(self.inbox.test_dump_remove(), {'removed': 4})
+        left = self.inbox.attachments()
+        self.assertEqual([a['id'] for a in left['attachments']], [keep['id']])
+        self.assertEqual(left['stored'], [sha(self.data)])  # their stored files went, the owner's stayed
+        self.assertEqual(self.inbox.test_dump_remove(), {'removed': 0})
+        for bad in ({}, {'courses': 'x'}, {'courses': ['bad id']}, {'courses': [], 'x': 1}, [], {'courses': [COURSE] * 501}):
+            with self.assertRaises(ValueError, msg=repr(bad)[:60]):
+                self.inbox.test_dump(bad)
+        # Only the exact name and marker go: the owner's own file of any other name or problem stays.
+        self.inbox.test_dump({'courses': [COURSE]})
+        library = Library(self.temp.name)
+        value = {'course_id': COURSE, 'sha256': sha(self.data), 'name': 'test dump to be deleted.pdf', 'size': 10, 'media': 'pdf',
+                 'year': '', 'period': '', 'problem': 'Θέμα 1', 'source': '', 'forum': False}
+        library.save('attachment', 'attachment:keep-me', value)
+        self.assertEqual(self.inbox.test_dump_remove(), {'removed': 1})
+        self.assertEqual(sorted(a['id'] for a in self.inbox.attachments()['attachments']), sorted([keep['id'], 'attachment:keep-me']))
+
+    def test_test_dump_pdf_survives_awkward_course_ids(self):
+        from desmou import testdump
+        data = testdump.pdf('a(b)c\\d\u03b1')
+        self.assertIn(b'(course: a_b_c_d_) Tj', data)  # no character that could end the PDF string
+        self.assertEqual(data.count(b' 0 obj\n'), 6)
+        self.assertEqual(len({testdump.pdf(COURSE) for _ in range(5)}), 5)
+
     def test_attachment_records_are_private_and_validated(self):
         library = Library(self.temp.name)
         value = {'course_id': COURSE, 'sha256': sha(self.data), 'name': 'exam.pdf', 'size': 10, 'media': 'pdf', 'year': '',
@@ -578,6 +626,18 @@ class HTTP(unittest.TestCase):
         self.assertEqual(self.req('/api/inbox', headers=self.auth)[1]['entries'], [])
         self.assertEqual(self.req('/api/attachments/remove', 'POST', json.dumps({'id': row['id'], 'expected': None}), self.write)[0], 409)
         self.assertEqual(self.req('/api/attachments/remove', 'POST', json.dumps({'id': row['id'], 'expected': row['revision']}), self.write)[0], 200)
+        # D394: the test dump routes need the session and the Origin, and one course id each.
+        dump = lambda body, headers=None: self.req('/api/inbox/test-dump', 'POST', json.dumps(body), headers or self.write)
+        self.assertEqual(dump({'courses': [COURSE]}, {**self.auth, 'Content-Type': 'application/json'})[0], 403)  # no Origin
+        self.assertEqual(dump({'courses': [COURSE, 'bad id']})[0], 400)
+        self.assertEqual(dump({'courses': [COURSE], 'x': 1})[0], 400)
+        self.assertEqual(dump({'courses': [COURSE, 'ntua-ece:course:1']}), (200, {'created': 2, 'existing': 0}))
+        self.assertEqual(dump({'courses': [COURSE]}), (200, {'created': 0, 'existing': 1}))
+        status, rows = self.req('/api/attachments', headers=self.auth)
+        self.assertEqual((status, [r['name'] for r in rows['attachments']]), (200, ['test dump to be deleted.pdf'] * 2))
+        self.assertEqual(self.req('/api/inbox/test-dump-remove', 'POST', '{"x":1}', self.write)[0], 400)
+        self.assertEqual(self.req('/api/inbox/test-dump-remove', 'POST', '{}', self.write), (200, {'removed': 2}))
+        self.assertEqual(self.req('/api/attachments', headers=self.auth)[1]['attachments'], [])
         revealed = []
         self.server.inbox.revealer = revealed.append
         self.assertEqual(self.req('/api/inbox/reveal', 'POST', '{}', self.write), (200, {'revealed': True}))

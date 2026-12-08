@@ -127,6 +127,32 @@ def headless(browser, server, root):
         files.get_by_role('button', name='Remove').click()
         expect(files).to_contain_text('No files yet.')
         require(not stored.exists(), 'unreferenced private copy removed')
+        # D394 (USER 08/12/2026): Settings > Test data adds one «test dump to be deleted» PDF to every course, and removes them all.
+        total = page.evaluate('() => data.courses.length')
+        tool(page, '#settings-open').click()
+        page.locator('#settings-dump-make').click()
+        expect(page.locator('#settings-dump-state')).to_have_text('%d test PDF(s) added; 0 course(s) already had one.' % total)
+        page.locator('#settings-dump-make').click()
+        expect(page.locator('#settings-dump-state')).to_have_text('0 test PDF(s) added; %d course(s) already had one.' % total)
+        page.locator('#settings-close').click()
+        page.locator('#courses button[data-cm-course]', has_text=course_title).first.click()
+        course_tab(page, 'files')
+        files = page.locator('.k-course .course-files >> visible=true').first
+        expect(files.locator('.course-file')).to_have_count(1)
+        expect(files.locator('.course-file')).to_contain_text('test dump to be deleted.pdf')
+        files.get_by_role('button', name='Preview').click()
+        expect(page.locator('.panel[data-pdf-ready]').first).to_have_attribute('data-pdf-ready', '1:100')
+        store = Path(root) / 'private' / 'files'
+        require(len([x for x in store.iterdir() if not x.name.startswith('.')]) == total, 'one private file per course')
+        tool(page, '#settings-open').click()
+        page.locator('#settings-dump-remove').click()
+        expect(page.locator('#settings-dump-state')).to_have_text('%d test PDF(s) deleted.' % total)
+        page.locator('#settings-close').click()
+        page.locator('#courses button[data-cm-course]', has_text=course_title).first.click()
+        course_tab(page, 'files')
+        files = page.locator('.k-course .course-files >> visible=true').first
+        expect(files).to_contain_text('No files yet.')
+        require(not [x for x in store.iterdir() if not x.name.startswith('.')], 'the test files are gone from the private store')
         # Forum window settings.
         tool(page, '#settings-open').click()
         page.locator('#settings-forum-window').select_option('app')

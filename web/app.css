@@ -7,6 +7,7 @@
 .course-context span{font-size:.85rem;color:var(--k-536d81)}
 .panel [data-artifact]:focus{outline:2px solid var(--k-2888c7);outline-offset:3px}
 #settings-dialog{width:min(720px,94vw);max-height:88dvh;overflow:auto;color:var(--k-20364a);background:var(--k-f7fafc);border:1px solid var(--k-cad7e4);border-radius:12px;padding:20px;box-shadow:0 20px 70px var(--k-17344d55)}#settings-dialog::backdrop{background:var(--k-17344d90)}#settings-dialog h2{margin-top:0}#settings-local,.settings-hint{font-size:.82rem;color:var(--k-536d81);margin:4px 0}
+#settings-testdump .settings-infra-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}#settings-testdump #settings-dump-state{flex-basis:100%;margin:4px 0 0} /* D394 */
 #settings-dialog fieldset{display:grid;gap:5px;margin:0 0 12px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--k-ffffff)}#settings-dialog legend{font-weight:600;padding:0 4px}#settings-dialog select,#settings-dialog input[type=url]{width:100%}#settings-dialog fieldset>label{font-size:.88rem;margin-top:4px}
 .settings-actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}#settings-save{font-weight:600}#settings-status{min-height:1.2em;font-size:.85rem}
 #courses .course-group{font-size:.8rem;color:var(--k-536d81);margin:8px 0 0;font-weight:600}.course-favorite{min-width:2.4em;font-size:1.05rem;line-height:1}.planner-recovered{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:.88rem;padding:6px 8px;background:var(--k-fff7e0);border:1px solid var(--k-e8cf8a);border-radius:6px}
