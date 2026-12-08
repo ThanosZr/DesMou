@@ -4,6 +4,7 @@ import socket
 import subprocess
 import time
 import tempfile
+import threading
 from contextlib import nullcontext
 
 
@@ -46,7 +47,15 @@ def supervise(command, data, output, env, cancelled, timeout=12, buffered_input=
         with subprocess.Popen(command, stdin=source if source is not None else subprocess.PIPE,
                               stdout=output, stderr=subprocess.DEVNULL if errors is None else errors,
                               env=env) as child:
-            pending = None if source is not None else data
+            # D398: the input is written by a thread of its own, never through `communicate(input=...)`:
+            # up to Python 3.12 a `communicate` that times out and is called again without the input
+            # drops what is still unwritten, so a PDF larger than the pipe (64 KiB) hung until the
+            # deadline whenever the worker was slower than 15 ms to start reading. The thread ends
+            # when everything is written or the pipe is broken (the child ended or was killed).
+            feeder = None
+            if source is None:
+                feeder = threading.Thread(target=_feed, args=(child.stdin, data), daemon=True)
+                feeder.start()
             try:
                 while True:
                     if cancelled():
@@ -57,9 +66,8 @@ def supervise(command, data, output, env, cancelled, timeout=12, buffered_input=
                     try:
                         # Short bounded waits reduce cancellation and completion quantization
                         # without adding a permanent polling thread or weakening isolation.
-                        child.communicate(input=pending, timeout=min(.015, remaining))
+                        child.wait(timeout=min(.015, remaining))
                     except subprocess.TimeoutExpired:
-                        pending = None
                         continue
                     if cancelled():
                         raise RenderCancelled('PDF request cancelled')
@@ -68,3 +76,17 @@ def supervise(command, data, output, env, cancelled, timeout=12, buffered_input=
                 if child.poll() is None:
                     child.kill()
                 child.wait()
+                if feeder is not None:
+                    feeder.join(5)
+
+
+def _feed(stdin, data):
+    """Write `data` to the child's stdin and close it; a child that ended early is not an error."""
+    try:
+        stdin.write(data)
+        stdin.close()
+    except (OSError, ValueError):
+        try:
+            stdin.close()
+        except (OSError, ValueError):
+            pass

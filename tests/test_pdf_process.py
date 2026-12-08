@@ -42,6 +42,29 @@ class PDFProcess(unittest.TestCase):
                 supervise([sys.executable, '-I', '-c', 'import time; time.sleep(30)'],
                           b'', output, None, lambda: False, timeout=.2)
 
+    def test_input_larger_than_the_pipe_reaches_a_child_that_starts_late(self):
+        # D398: on Python 3.12 `communicate(input=...)` called again after a timeout lost the unwritten rest,
+        # so a PDF over the pipe's 64 KiB hung until the deadline when the worker read stdin late.
+        data = bytes(range(256)) * 4096  # 1 MiB
+        late = ('import sys, time; time.sleep(.3); d = sys.stdin.buffer.read(); '
+                'sys.stdout.buffer.write(str(len(d)).encode() + b":" + str(sum(d) % 65521).encode())')
+        with tempfile.TemporaryFile() as output:
+            start = time.monotonic()
+            self.assertEqual(supervise([sys.executable, '-I', '-c', late], data, output, None, lambda: False, timeout=10), 0)
+            output.seek(0)
+            self.assertEqual(output.read(), ('%d:%d' % (len(data), sum(data) % 65521)).encode())
+            self.assertLess(time.monotonic() - start, 8)
+
+    def test_a_child_that_never_reads_does_not_hang_the_writer(self):
+        data = b'x' * (4 * 1024 * 1024)
+        with tempfile.TemporaryFile() as output:
+            self.assertEqual(supervise([sys.executable, '-I', '-c', 'pass'], data, output, None, lambda: False, timeout=10), 0)
+        with tempfile.TemporaryFile() as output:
+            start = time.monotonic()
+            with self.assertRaisesRegex(OSError, 'timed out'):
+                supervise([sys.executable, '-I', '-c', 'import time; time.sleep(30)'], data, output, None, lambda: False, timeout=.3)
+            self.assertLess(time.monotonic() - start, 5)  # the killed child breaks the pipe, the writer ends
+
     def test_pre_cancel(self):
         with tempfile.TemporaryFile() as output:
             with self.assertRaises(RenderCancelled):

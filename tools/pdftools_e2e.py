@@ -11,7 +11,7 @@ message, "Install the PDF renderer" (pip replaced by a fake) and "Open in Chromi
 PDF served once to a window of its own as application/pdf); after the install the page renders.
 No page errors, no foreign requests.
 """
-from tools.e2e_engine import clipboard_permissions, launch as launch_engine  # USER D257: chromium, firefox or webkit
+from tools.e2e_engine import clipboard_permissions, launch as launch_engine, script_paste_carries  # USER D257: chromium, firefox or webkit
 import base64
 import io
 import json
@@ -332,14 +332,18 @@ def run(browser, server, root, headed=False):
         wait_js(page, "k => api('/api/ink/read', {key: k}).then(r => r.value.items.filter(i => i.kind === 'image').length === 2)", key)
         dropped = [i for i in ink(key) if i['kind'] == 'image' and i['file'] != picture['file']][0]
         require(abs((dropped['points'][0] + dropped['points'][2]) / 2 - 8000) < 80 and abs((dropped['points'][1] + dropped['points'][3]) / 2 - 1500) < 80, 'dropped where it was let go: %r' % dropped)
-        green = base64.b64encode(solid_png(60, 30, (0, 160, 0))).decode()
-        page.evaluate("""b64 => { const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0)), dt = new DataTransfer();
-            dt.items.add(new File([bytes], 'image.png', {type: 'image/png'}));
-            const view = [...document.querySelectorAll('.pdf-viewport')].pop();
-            view.dispatchEvent(new ClipboardEvent('paste', {clipboardData: dt, bubbles: true, cancelable: true})); }""", green)
-        wait_js(page, "k => api('/api/ink/read', {key: k}).then(r => r.value.items.filter(i => i.kind === 'image').length === 3)", key)
-        pasted = [i for i in ink(key) if i['kind'] == 'image' and i['file'] not in (picture['file'], dropped['file'])][0]
-        require(abs((pasted['points'][0] + pasted['points'][2]) / 2 - 5000) < 80, 'pasted in the middle: %r' % pasted)
+        # USER D257: where the engine gives a script-made paste its data (Firefox in the CI does not), the paste is measured;
+        # elsewhere the test says so instead of passing it.
+        paste_measured = script_paste_carries(page)
+        if paste_measured:
+            green = base64.b64encode(solid_png(60, 30, (0, 160, 0))).decode()
+            page.evaluate("""b64 => { const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0)), dt = new DataTransfer();
+                dt.items.add(new File([bytes], 'image.png', {type: 'image/png'}));
+                const view = [...document.querySelectorAll('.pdf-viewport')].pop();
+                view.dispatchEvent(new ClipboardEvent('paste', {clipboardData: dt, bubbles: true, cancelable: true})); }""", green)
+            wait_js(page, "k => api('/api/ink/read', {key: k}).then(r => r.value.items.filter(i => i.kind === 'image').length === 3)", key)
+            pasted = [i for i in ink(key) if i['kind'] == 'image' and i['file'] not in (picture['file'], dropped['file'])][0]
+            require(abs((pasted['points'][0] + pasted['points'][2]) / 2 - 5000) < 80, 'pasted in the middle: %r' % pasted)
         bar.locator('[data-pt-mode=select]').click()
         viewer.locator('.pdf-viewport').evaluate('v => { v.scrollTop = 0; }')
         viewer.screenshot(path=str(Path(tempfile.gettempdir()) / 'desmou-pdftools-pictures.png'))
@@ -372,9 +376,10 @@ def run(browser, server, root, headed=False):
         lower_left = (grown['points'][0] + 0.2 * (grown['points'][2] - grown['points'][0]), grown['points'][3] - 0.12 * (grown['points'][3] - grown['points'][1]))
         require(close(pixel(lower_left), (255, 0, 255)), 'the resized picture is on page 3 of the new PDF: %r' % (pixel(lower_left),))
         require(close(pixel(centre(dropped)), (0, 0, 255)), 'the dropped picture too: %r' % (pixel(centre(dropped)),))
-        require(close(pixel((5000, 4500)), (0, 160, 0)), 'the pasted picture, over the older one: %r' % (pixel((5000, 4500)),))
+        if paste_measured:
+            require(close(pixel((5000, 4500)), (0, 160, 0)), 'the pasted picture, over the older one: %r' % (pixel((5000, 4500)),))
         require(close(pixel((1400, 5650)), (255, 239, 162), 30), 'the highlighter stroke (translucent yellow on white): %r' % (pixel((1400, 5650)),))
-        out['pictures'] = 'chosen, moved, resized, stored, reloaded, deleted, undone, dropped, pasted; exported PDF %d pages, %d bytes' % (first['pages'], len(data))
+        out['pictures'] = 'chosen, moved, resized, stored, reloaded, deleted, undone, dropped, %s; exported PDF %d pages, %d bytes' % ('pasted' if paste_measured else 'paste not measurable in this engine (a script-made paste carries no data)', first['pages'], len(data))
         # The renderer missing (simulated on the server); install with pip replaced; Chromium's viewer.
         from desmou.api import pdf_http, pdf_runtime, server as server_module
         state = {'installed': False}
