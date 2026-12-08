@@ -1,47 +1,124 @@
-"""Offline visual lifecycle smoke; software/GPU availability is reported honestly."""
+"""Offline visual lifecycle smoke of the home hero's living scene (D390); software/GPU availability is reported honestly.
+
+The hero is the startup picture's Miami scene in four SVG files (web/brand/desmou/hero-miami-*.svg): a still twin that is always there, and three layers
+(sky, city, street) that move on their own and shift with the pointer. The test checks, in the real page and the engine's own browser, that: the poster
+is in CSS at once; reduced motion shows the still twin and no layer; with motion the layers sit ABOVE the still twin (a still painted over them hides the
+motion, which is how D390's first build looked) and the hero's pixels really change from one moment to the next; the pointer moves the layers; a redraw of the
+home keeps the very same scene; the static home takes the layers out and keeps the still; nothing is fetched from elsewhere.
+"""
 from tools.e2e_engine import launch as launch_engine  # USER D257: chromium, firefox or webkit
 import json
 import tempfile
 from pathlib import Path
 from tools.browser_e2e import running_server, tool
 
+ORDER = "()=>[...document.querySelector('.hero .sky-scene').children].map(e=>e.className.replace(/\\s*\\bon\\b/,'').trim())"
+
+
+def distinct_frames(page, count=6, gap=500):
+    """How many different pictures of the hero the engine produced over count*gap ms (the same bytes twice in a row mean nothing moved)."""
+    shots = []
+    for _ in range(count):
+        shots.append(page.locator('.hero').screenshot())
+        page.wait_for_timeout(gap)
+    return len(set(shots))
+
 
 def main():
     from playwright.sync_api import sync_playwright, expect
     with tempfile.TemporaryDirectory(prefix='desmou-sky-e2e-') as root, sync_playwright() as pw, running_server(Path(root).resolve()) as server:
-        browser=launch_engine(pw)
+        browser = launch_engine(pw)
         try:
-            context=browser.new_context(viewport={'width':1280,'height':800},reduced_motion='reduce');page=context.new_page();errors=[];foreign=[]
-            page.on('pageerror',lambda _:errors.append(True));page.on('request',lambda r:foreign.append(True) if not r.url.startswith(server.origin+'/') else None)
-            page.goto(server.origin+'/#'+server.secret+':en');expect(page.locator('.hero-card')).to_be_visible()
-            # D346: the sky is a poster in CSS at once (never an empty box, never a blur), and a 2D canvas fades in over it with its first picture.
-            # (the home is drawn again several times while the program starts: the page's own hero is asked each time, never a handle that
-            # a redraw has taken out of the page)
-            poster=page.evaluate("()=>getComputedStyle(document.querySelector('.hero')).backgroundImage.includes('gradient')")
-            assert poster, 'the poster is there before the canvas'
-            expect(page.locator('.hero.sky-live .sky-clouds')).to_have_count(1,timeout=8000)
-            page.wait_for_timeout(1900)  # the fade lasts 1.6 s
-            result=page.evaluate("()=>{const e=document.querySelector('.hero');const c=e.querySelector('canvas.sky-clouds');return {live:e.classList.contains('sky-live'),fallback:getComputedStyle(e).backgroundImage.includes('gradient'),canvas:c?.width||0,rendered:c?.dataset.rendered==='true',opacity:c?+getComputedStyle(c).opacity:0,filter:getComputedStyle(e).filter+getComputedStyle(c).filter}}")
-            assert result['fallback'] and result['live'] and result['canvas']>0 and result['rendered'] and result['opacity']>0.95, result
-            assert 'blur' not in result['filter'], result
-            # Dusk for the dark themes (the three depths), the day for light: the poster and the canvas follow the theme.
-            tops={}
-            for theme in ('light','dim','dark','black'):
-                page.evaluate("t=>{document.documentElement.dataset.theme=t}",theme)
+            errors = []
+            foreign = []
+            fetched = []
+
+            def watch(page):
+                page.on('pageerror', lambda _: errors.append(True))
+                page.on('request', lambda r: foreign.append(r.url) if not r.url.startswith(server.origin + '/') else fetched.append(r.url.rsplit('/', 1)[-1]) if '/brand/desmou/hero-miami' in r.url else None)
+
+            # 1. Reduce motion: the poster in CSS at once, the still twin over it, no layer, nothing moves.
+            quiet = browser.new_context(viewport={'width': 1280, 'height': 800}, reduced_motion='reduce')
+            page = quiet.new_page()
+            watch(page)
+            page.goto(server.origin + '/#' + server.secret + ':en')
+            expect(page.locator('.hero-card')).to_be_visible()
+            assert page.evaluate("()=>getComputedStyle(document.querySelector('.hero')).backgroundImage.includes('gradient')"), 'the poster is there before the picture'
+            expect(page.locator('.hero.sky-live .sky-scene > img.sky-still')).to_have_count(1, timeout=8000)
+            page.wait_for_timeout(1500)  # the fade lasts 1.2 s (none under reduce motion)
+            still = page.evaluate("()=>{const s=document.querySelector('.hero .sky-scene');const i=s.querySelector('img.sky-still');return {opacity:+getComputedStyle(s).opacity,w:i.naturalWidth,layers:s.querySelectorAll('.sky-layer').length,canvas:document.querySelectorAll('canvas.sky-clouds').length}}")
+            assert still['opacity'] > 0.95 and still['w'] > 0 and still['layers'] == 0 and still['canvas'] == 0, still
+            assert distinct_frames(page, 3, 400) == 1, 'reduce motion: the hero holds still'
+            assert page.evaluate("()=>document.querySelector('.hero .sky-scene').style.getPropertyValue('--px')") == ''
+            quiet.close()
+
+            # 2. Motion: three layers over the still twin, in order; the picture changes; the pointer moves them.
+            context = browser.new_context(viewport={'width': 1280, 'height': 800}, reduced_motion='no-preference')
+            page = context.new_page()
+            watch(page)
+            page.goto(server.origin + '/#' + server.secret + ':en')
+            expect(page.locator('.hero-card')).to_be_visible()
+            expect(page.locator('.hero.sky-live .sky-layer.on')).to_have_count(3, timeout=12000)
+            page.wait_for_timeout(1500)  # the fades
+            order = page.evaluate(ORDER)
+            # the still twin first (beneath), then back to front; whichever the page reached first, the layers are never under the still
+            assert order == ['sky-still', 'sky-layer', 'sky-layer', 'sky-layer'], order
+            assert page.evaluate("()=>[...document.querySelectorAll('.hero .sky-layer')].map(i=>i.currentSrc.split('/').pop())") == ['hero-miami-sky.svg', 'hero-miami-city.svg', 'hero-miami-street.svg']
+            opaque = page.evaluate("()=>{const s=document.querySelector('.hero .sky-scene');return {scene:+getComputedStyle(s).opacity,layers:[...s.querySelectorAll('.sky-layer')].map(i=>+getComputedStyle(i).opacity)}}")
+            assert opaque['scene'] > 0.95 and min(opaque['layers']) > 0.95, opaque
+            moving = distinct_frames(page)
+            assert moving >= 3, 'the hero must change from one moment to the next (' + str(moving) + ' different pictures)'
+            box = page.locator('.hero').bounding_box()
+            before = page.evaluate("()=>getComputedStyle(document.querySelector('.hero .sky-layer:last-of-type')).transform")
+            page.mouse.move(box['x'] + 40, box['y'] + 40)
+            page.mouse.move(box['x'] + 60, box['y'] + 50)
+            page.wait_for_timeout(900)
+            after = page.evaluate("()=>({t:getComputedStyle(document.querySelector('.hero .sky-layer:last-of-type')).transform,px:document.querySelector('.hero .sky-scene').style.getPropertyValue('--px')})")
+            assert after['px'] != '' and float(after['px']) < 0 and after['t'] != before, (before, after)  # pointer at the left: the near layer leans the other way
+            page.mouse.move(box['x'] + box['width'] + 5, box['y'] + box['height'] + 5)
+            page.wait_for_timeout(700)
+            assert page.evaluate("()=>document.querySelector('.hero .sky-scene').style.getPropertyValue('--px')") == '', 'the layers come back to rest when the pointer leaves'
+
+            # The scene is the identity's picture (the same dusk in every theme); the card over it follows the theme and stays legible.
+            posters = {}
+            cards = {}
+            for theme in ('light', 'dim', 'dark', 'black'):
+                page.evaluate("t=>{document.documentElement.dataset.theme=t}", theme)
                 page.wait_for_timeout(250)
-                tops[theme]=page.locator('.hero').evaluate("e=>getComputedStyle(e).getPropertyValue('--poster')")
-            assert tops['light']!=tops['dark']==tops['dim']==tops['black'], tops
-            page.evaluate("t=>{document.documentElement.dataset.theme=t}",'system')
-            # A redraw of the home takes the sky over: the same canvas, already live, nothing restarts (D346).
-            page.evaluate("()=>{window.__sky=document.querySelector('canvas.sky-clouds')}")
-            tool(page,'#static').click();expect(page.locator('#static')).to_have_attribute('aria-pressed','true')
-            kept=page.evaluate("()=>{const e=document.querySelector('.hero');const c=e.querySelector('canvas.sky-clouds');return {same:c===window.__sky,live:e.classList.contains('sky-live'),opacity:+getComputedStyle(c).opacity}}")
-            assert kept['same'] and kept['live'] and kept['opacity']>0.95, kept
-            page.locator('#help').click();expect(page.locator('.hero')).to_have_count(0)
-            page.locator('#home').click();expect(page.locator('.hero-card')).to_be_visible()
-            assert not errors and not foreign
-            print(json.dumps({'sky_ui':'passed','canvas_live':result['live'],'css_poster':result['fallback'],'reduced_motion':True,'external_requests':0}))
-        finally:browser.close()
+                posters[theme] = page.locator('.hero').evaluate("e=>getComputedStyle(e).backgroundImage")
+                cards[theme] = page.locator('.hero-card').evaluate("e=>getComputedStyle(e).backgroundColor")
+            assert len(set(posters.values())) == 1 and 'gradient' in posters['light'], posters
+            assert cards['light'] != cards['dark'], cards
+            page.evaluate("t=>{document.documentElement.dataset.theme=t}", 'system')
+
+            # 3. A redraw of the home takes the scene over: the same elements, already live, nothing restarts (D346, D390). The static home takes the layers out
+            #    and leaves the still twin; leaving the static home brings them back.
+            page.evaluate("()=>{window.__sky=document.querySelector('.hero .sky-scene');window.__still=document.querySelector('.hero .sky-still')}")
+            tool(page, '#static').click()
+            expect(page.locator('#static')).to_have_attribute('aria-pressed', 'true')
+            expect(page.locator('.hero .sky-layer')).to_have_count(0, timeout=5000)
+            kept = page.evaluate("()=>{const e=document.querySelector('.hero');const s=e.querySelector('.sky-scene');return {same:s===window.__sky,still:e.querySelector('.sky-still')===window.__still,live:e.classList.contains('sky-live'),opacity:+getComputedStyle(s).opacity}}")
+            assert kept['same'] and kept['still'] and kept['live'] and kept['opacity'] > 0.95, kept
+            page.wait_for_timeout(1300)  # the card's own entrance (.7 s after .15 s) runs again after every redraw of the home
+            assert distinct_frames(page, 3, 400) == 1, 'the static home holds still'
+            tool(page, '#static').click()
+            expect(page.locator('#static')).to_have_attribute('aria-pressed', 'false')
+            expect(page.locator('.hero .sky-layer.on')).to_have_count(3, timeout=12000)
+            assert page.evaluate(ORDER) == ['sky-still', 'sky-layer', 'sky-layer', 'sky-layer'], 'the order after the static home'
+            page.locator('#help').click()
+            expect(page.locator('.hero')).to_have_count(0)
+            page.locator('#home').click()
+            expect(page.locator('.hero-card')).to_be_visible()
+            expect(page.locator('.hero .sky-still')).to_have_count(1, timeout=8000)
+            context.close()
+
+            assert not errors, 'page errors'
+            assert not foreign, foreign
+            assert sorted(set(fetched)) == ['hero-miami-city.svg', 'hero-miami-sky.svg', 'hero-miami-still.svg', 'hero-miami-street.svg'], fetched
+            print(json.dumps({'sky_ui': 'passed', 'layers': 3, 'distinct_frames_in_3s': moving, 'reduced_motion_holds_still': True, 'static_home_holds_still': True, 'css_poster': True, 'external_requests': 0}))
+        finally:
+            browser.close()
 
 
-if __name__=='__main__':main()
+if __name__ == '__main__':
+    main()

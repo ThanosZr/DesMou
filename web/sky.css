@@ -1,19 +1,14 @@
-/* D346: the home page. The hero is a sky (web/sky.js paints it on a canvas): this stylesheet paints the same sky at once as a
-   poster, so the page is never empty while the canvas is made, and the canvas fades in over it (never a blur, never a jump).
-   Light theme = the day, dark theme = the hour after sunset. Colours are rgb(), not tokens: a sky has the same colours in both
-   themes' own way and does not go through the theme's mapping. */
-.hero{--poster:linear-gradient(180deg,rgb(42 116 214) 0%,rgb(95 180 242) 38%,rgb(183 226 248) 72%,rgb(255 232 204) 100%);
-  position:relative;isolation:isolate;overflow:hidden;min-height:clamp(320px,50vh,560px);padding:clamp(18px,3.4vw,44px);display:flex;align-items:flex-end;border-radius:24px;color:var(--k-17344d);
-  background:radial-gradient(circle at 20% 20%,rgb(255 244 214 / .95) 0,rgb(255 244 214 / .55) 5%,rgb(255 244 214 / .16) 20%,transparent 52%),
-    radial-gradient(ellipse 70% 20% at 22% 104%,rgb(88 132 194) 0 62%,transparent 63%),radial-gradient(ellipse 62% 16% at 80% 106%,rgb(128 166 218) 0 62%,transparent 63%),var(--poster)}
-html:is([data-theme=dim],[data-theme=dark],[data-theme=black]) .hero{--poster:linear-gradient(180deg,rgb(8 13 43) 0%,rgb(42 47 114) 38%,rgb(138 79 149) 72%,rgb(255 155 119) 100%);
-  background:radial-gradient(circle at 72% 66%,rgb(255 170 118 / .85) 0,rgb(255 170 118 / .4) 8%,rgb(255 170 118 / .12) 28%,transparent 60%),
-    radial-gradient(ellipse 70% 20% at 22% 104%,rgb(64 50 112) 0 62%,transparent 63%),radial-gradient(ellipse 62% 16% at 80% 106%,rgb(120 88 156) 0 62%,transparent 63%),var(--poster)}
-@media (prefers-color-scheme:dark){html:not([data-theme=light]):not([data-theme=dim]):not([data-theme=dark]):not([data-theme=black]) .hero{--poster:linear-gradient(180deg,rgb(8 13 43) 0%,rgb(42 47 114) 38%,rgb(138 79 149) 72%,rgb(255 155 119) 100%);
-  background:radial-gradient(circle at 72% 66%,rgb(255 170 118 / .85) 0,rgb(255 170 118 / .4) 8%,rgb(255 170 118 / .12) 28%,transparent 60%),
-    radial-gradient(ellipse 70% 20% at 22% 104%,rgb(64 50 112) 0 62%,transparent 63%),radial-gradient(ellipse 62% 16% at 80% 106%,rgb(120 88 156) 0 62%,transparent 63%),var(--poster)}}
-.sky-clouds{position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none;opacity:0;transition:opacity 1.6s ease}
-.hero.sky-live .sky-clouds{opacity:1}
+/* D390: the home page's hero is the startup scene (web/sky.js puts it in, tools/brand_scene.py writes its files). This stylesheet paints the dusk's sky at once, so
+   the page is never empty while the pictures load, and the scene fades in over it (never a blur, never a jump). The scene is the same in every theme: it is the
+   identity's picture, not the theme's; the card over it follows the theme. */
+.hero{position:relative;isolation:isolate;overflow:hidden;min-height:clamp(320px,50vh,560px);padding:clamp(18px,3.4vw,44px);display:flex;align-items:flex-end;border-radius:24px;color:var(--k-17344d);
+  background:radial-gradient(ellipse 34% 40% at 71% 80%,rgb(255 196 120 / .9) 0,rgb(255 138 92 / .5) 40%,transparent 100%),linear-gradient(180deg,rgb(10 15 42) 0%,rgb(26 24 71) 28%,rgb(58 30 98) 50%,rgb(123 44 126) 68%,rgb(210 73 127) 84%,rgb(255 138 92) 94%,rgb(255 196 120) 100%)}
+.sky-scene{position:absolute;inset:0;z-index:-1;pointer-events:none;overflow:hidden;opacity:0;transition:opacity 1.2s ease}
+.hero.sky-live .sky-scene{opacity:1}
+/* the pictures are a little larger than the hero, so that the layers can move against each other without showing an edge; they are all the same size, so they line up */
+.sky-still,.sky-layer{position:absolute;left:-30px;top:-12px;width:calc(100% + 60px);height:calc(100% + 24px);max-width:none;user-select:none}
+.sky-layer{opacity:0;transition:opacity .9s ease,transform .45s cubic-bezier(.2,.7,.2,1);will-change:transform;transform:translate3d(calc(var(--px,0) * var(--k,0) * -40px),calc(var(--py,0) * var(--k,0) * -14px),0)}
+.sky-layer.on{opacity:1}
 /* the card: it rises into place once, a little after the sky is there */
 .hero-card{position:relative;width:min(560px,100%);padding:clamp(20px,2.6vw,30px);border:1px solid var(--k-ffffff99);border-radius:24px;background:color-mix(in srgb,var(--k-ffffff) 90%,transparent);box-shadow:0 18px 50px rgb(8 22 60 / .22);color:var(--k-17344d);animation:hero-in .7s cubic-bezier(.2,.8,.2,1) both .15s}
 @keyframes hero-in{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
@@ -46,4 +41,4 @@ html:is([data-theme=dim],[data-theme=dark],[data-theme=black]) .hero{--poster:li
 .hero-workflow .work-steps span{counter-increment:step;display:inline-flex;align-items:center;gap:7px;padding:5px 12px 5px 6px;border-radius:999px;background:var(--k-eef3f8);color:var(--k-17344d);font-size:.8rem;font-weight:600}
 .hero-workflow .work-steps span::before{content:counter(step);display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--k-17344d);color:var(--k-ffffff);font-size:.7rem;font-weight:800}
 @media(max-width:720px){.hero{min-height:380px;padding:14px;border-radius:20px}.hero-card{padding:18px}}
-@media(prefers-reduced-motion:reduce){.hero-card{animation:none}.sky-clouds{transition:none}}
+@media(prefers-reduced-motion:reduce){.hero-card{animation:none}.sky-scene,.sky-layer{transition:none}}

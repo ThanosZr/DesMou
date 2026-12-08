@@ -78,7 +78,7 @@ ASSETS = {'/': ('index.html', 'text/html; charset=utf-8'), '/app.js': ('app.js',
           '/chat.js': ('chat.js', 'text/javascript; charset=utf-8'), '/chat.css': ('chat.css', 'text/css; charset=utf-8'),
           # D378: DesMou's identity: the stylesheet and the script of the mark, the startup motion, and the pictures (all outlined vector artwork, served from here).
           '/brand.css': ('brand.css', 'text/css; charset=utf-8'), '/brand.js': ('brand.js', 'text/javascript; charset=utf-8'),
-          **{'/brand/desmou/' + n: ('brand/desmou/' + n, 'image/svg+xml') for n in ('icon.svg', 'wordmark-light.svg', 'wordmark-dark.svg', 'logo-light.svg', 'logo-dark.svg', 'intro.svg', 'scene-miami.svg', 'scene-miami-still.svg')},
+          **{'/brand/desmou/' + n: ('brand/desmou/' + n, 'image/svg+xml') for n in ('icon.svg', 'wordmark-light.svg', 'wordmark-dark.svg', 'logo-light.svg', 'logo-dark.svg', 'intro.svg', 'scene-miami.svg', 'scene-miami-still.svg', 'hero-miami-sky.svg', 'hero-miami-city.svg', 'hero-miami-street.svg', 'hero-miami-still.svg')},
           # D375: the private conversations of the chat (desmou.api.pm).
           '/pm.js': ('pm.js', 'text/javascript; charset=utf-8'), '/pmgroups.js': ('pmgroups.js', 'text/javascript; charset=utf-8'), '/pm.css': ('pm.css', 'text/css; charset=utf-8'),
           # USER D216: "What DesMou does" (one registry for the view and the Navigator).
