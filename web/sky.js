@@ -50,8 +50,10 @@ function mountSky(heroNow, isStaticNow, isUsableNow = () => true) {
     layers = SKY_LAYERS.map(([name, k]) => {
       const img = skyImage(name, 'sky-layer');
       img.style.setProperty('--k', k);
-      const on = () => { if (layers.includes(img)) img.classList.add('on'); };  // fades in over the still picture, which is the same picture
-      if (typeof img.decode === 'function') img.decode().then(on, () => {}); else img.addEventListener('load', on, { once: true });
+      const on = () => { if (layers.includes(img)) img.classList.add('on'); };  // fades in over the still picture, which is the same picture, so an early start shows nothing
+      // The load event as well as decode(): an SVG that has only a viewBox has no natural size in Firefox, and a decode() that does not answer must not keep the layer out.
+      img.addEventListener('load', on, { once: true });
+      if (typeof img.decode === 'function') img.decode().then(on, () => {});
       scene.append(img);
       return img;
     });

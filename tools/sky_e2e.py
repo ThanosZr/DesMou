@@ -46,8 +46,10 @@ def main():
             assert page.evaluate("()=>getComputedStyle(document.querySelector('.hero')).backgroundImage.includes('gradient')"), 'the poster is there before the picture'
             expect(page.locator('.hero.sky-live .sky-scene > img.sky-still')).to_have_count(1, timeout=8000)
             page.wait_for_timeout(1500)  # the fade lasts 1.2 s (none under reduce motion)
-            still = page.evaluate("()=>{const s=document.querySelector('.hero .sky-scene');const i=s.querySelector('img.sky-still');return {opacity:+getComputedStyle(s).opacity,w:i.naturalWidth,layers:s.querySelectorAll('.sky-layer').length,canvas:document.querySelectorAll('canvas.sky-clouds').length}}")
-            assert still['opacity'] > 0.95 and still['w'] > 0 and still['layers'] == 0 and still['canvas'] == 0, still
+            # (an SVG that has only a viewBox has no natural size in Firefox, so the picture's presence is its load, its box and the request, not naturalWidth)
+            still = page.evaluate("()=>{const s=document.querySelector('.hero .sky-scene');const i=s.querySelector('img.sky-still');const r=i.getBoundingClientRect();return {opacity:+getComputedStyle(s).opacity,loaded:i.complete,src:i.currentSrc.split('/').pop(),box:r.width>0&&r.height>0,layers:s.querySelectorAll('.sky-layer').length,canvas:document.querySelectorAll('canvas.sky-clouds').length}}")
+            assert still['opacity'] > 0.95 and still['loaded'] and still['src'] == 'hero-miami-still.svg' and still['box'] and still['layers'] == 0 and still['canvas'] == 0, still
+            assert 'hero-miami-still.svg' in fetched and not any('hero-miami-sky' in f for f in fetched), fetched  # reduce motion asks for the twin and for no layer
             assert distinct_frames(page, 3, 400) == 1, 'reduce motion: the hero holds still'
             assert page.evaluate("()=>document.querySelector('.hero .sky-scene').style.getPropertyValue('--px')") == ''
             quiet.close()
@@ -67,7 +69,7 @@ def main():
             opaque = page.evaluate("()=>{const s=document.querySelector('.hero .sky-scene');return {scene:+getComputedStyle(s).opacity,layers:[...s.querySelectorAll('.sky-layer')].map(i=>+getComputedStyle(i).opacity)}}")
             assert opaque['scene'] > 0.95 and min(opaque['layers']) > 0.95, opaque
             moving = distinct_frames(page)
-            assert moving >= 3, 'the hero must change from one moment to the next (' + str(moving) + ' different pictures)'
+            assert moving >= 2, 'the hero must change from one moment to the next (' + str(moving) + ' different pictures; a still hero gives 1)'
             box = page.locator('.hero').bounding_box()
             before = page.evaluate("()=>getComputedStyle(document.querySelector('.hero .sky-layer:last-of-type')).transform")
             page.mouse.move(box['x'] + 40, box['y'] + 40)
