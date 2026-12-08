@@ -409,8 +409,14 @@ def run(browser, server, root, headed=False):
             with context.expect_page() as opened:
                 external.click()
             window = opened.value
-            wait_js(page, '() => true')
-            require(window.url.startswith(server.origin + '/pdf-external/') or any(s == (200, 'application/pdf') for s in served), 'Chromium window: %r %r' % (window.url, served))
+            # The window is opened during the click and sent to the ticket's URL only after the server's answer (D231 (3)):
+            # wait, bounded, until the PDF has been served to it, instead of asking at the instant it exists (D399).
+            for _ in range(100):
+                if (200, 'application/pdf') in served or window.url.startswith(server.origin + '/pdf-external/'):
+                    break
+                page.wait_for_timeout(100)
+            require(window.url.startswith(server.origin + '/pdf-external/') or any(s == (200, 'application/pdf') for s in served),
+                    'Chromium window: %r %r the view said %r (%r)' % (window.url, served, status.text_content(), later.get_attribute('data-pdf-error')))
             require((200, 'application/pdf') in served, 'the PDF was served to the window: %r' % served)
             if headed:
                 # A real Chrome: its own PDF viewer (an extension frame) shows the PDF.
