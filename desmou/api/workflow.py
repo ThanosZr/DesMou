@@ -35,7 +35,14 @@ POSTS = ('/api/github/status', '/api/github/config', '/api/github/login/start', 
          '/api/workflow/verify', '/api/workflow/forum', '/api/workflow/kit', '/api/workflow/qr')
 PDF_ROUTE = '/api/workflow/pdf'
 LIMIT = 65536
-DEFAULT_CONFIG = {'repo': '', 'client_id': '', 'app': '', 'window': 'browser', 'keep_signin': False}
+# D393 (USER 08/12/2026 18:07-18:08: «να είναι έτοιμο και να μπορώ επίσης να κάνω sign in», «σκοπός είναι να μπαίνει κάποιος βρε και να μπορεί να κάνει
+# τη δουλειά του»): the sandbox, its GitHub App and the App's public name ship with DesMou, so that a person opens the screen and signs in without
+# typing anything. The Client ID is public (no secret, no private key exists for this App: device code only). A field the person leaves empty, or saves
+# empty, means «not set» and takes these values; a value they save replaces them.
+SANDBOX_REPO = 'desmou-sandbox/desmou-solutions-sandbox'
+SANDBOX_CLIENT_ID = 'Iv23liETx4vwbWzeFHz3'
+SANDBOX_APP = 'desmou-sandbox-desmou-sandbox'
+DEFAULT_CONFIG = {'repo': SANDBOX_REPO, 'client_id': SANDBOX_CLIENT_ID, 'app': SANDBOX_APP, 'window': 'browser', 'keep_signin': False}
 MAX_PULLS = 30
 # The owner's sandbox setup pages (DESMOU_SANDBOX_SETUP.md, D143): fixed addresses, pre-filled with
 # the configured repository; the page sends only the kind.
@@ -121,7 +128,11 @@ class WorkflowAPI:
         row = self.library.get('github', 'current')
         if row is None or row.value is None:
             return dict(DEFAULT_CONFIG), row.revision if row else None
-        return {'app': '', **row.value}, row.revision  # a record kept before the App's name existed has none
+        saved = {'app': '', **row.value}  # a record kept before the App's name existed has none
+        for key in ('repo', 'client_id', 'app'):
+            if not saved.get(key):
+                saved[key] = DEFAULT_CONFIG[key]
+        return saved, row.revision
 
     def set_config(self, request):
         if type(request) is not dict or set(request) != {'value', 'expected'}:

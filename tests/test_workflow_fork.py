@@ -10,6 +10,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -316,6 +317,7 @@ class ForkRoute(unittest.TestCase):
         self.assertEqual((c.exception.status, c.exception.reason), (409, 'this submission was already published; prepare a new one'))
 
     # ------------------------------------------------------------ the pages that open, the records
+    @mock.patch.dict('desmou.api.workflow.DEFAULT_CONFIG', {'repo': '', 'client_id': '', 'app': ''})  # D393: the shipped defaults off, to test the empty case
     def test_the_pages_that_open(self):
         a = self.api('Newbie')
         opened = []
@@ -329,6 +331,7 @@ class ForkRoute(unittest.TestCase):
             a.open({'what': 'install'})
         self.assertEqual(c.exception.status, 409)
 
+    @mock.patch.dict('desmou.api.workflow.DEFAULT_CONFIG', {'repo': '', 'client_id': '', 'app': ''})  # D393: the shipped defaults off, to test the empty case
     def test_the_configuration_and_the_outbox_record(self):
         base = {'repo': REPO, 'client_id': '', 'window': 'browser', 'keep_signin': False}
         validate_config('current', base)  # a record kept before the App's name existed

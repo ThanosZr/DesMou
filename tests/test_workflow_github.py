@@ -215,6 +215,7 @@ class Workflow(unittest.TestCase):
         self.assertNotEqual(fresh, stored['access'])
         self.assertEqual(self.fake.tokens[fresh], 'RevA')
 
+    @mock.patch.dict('desmou.api.workflow.DEFAULT_CONFIG', {'repo': '', 'client_id': '', 'app': ''})  # D393: the shipped defaults off, to test the empty case
     def test_device_errors(self):
         a = self.api('Solver')
         a.set_config({'value': {'repo': REPO, 'client_id': '', 'window': 'browser', 'keep_signin': False}, 'expected': a.config()[1]})
@@ -222,6 +223,29 @@ class Workflow(unittest.TestCase):
             a.login_start()
         self.assertEqual(c.exception.status, 409)
         self.assertEqual(auth.device_poll('Iv23liFAKEFAKEFAKE00', 'nope')[0], 'error')
+
+    def test_the_shipped_defaults(self):
+        # D393: the sandbox, its GitHub App and the App's public name come with DesMou; what the person saves replaces them, an empty field means «not set».
+        from desmou.api import workflow as wf
+        from desmou.workflow.store import APP_SLUG, REPO, validate_config
+        self.assertEqual((wf.SANDBOX_REPO, wf.SANDBOX_CLIENT_ID, wf.SANDBOX_APP),
+                         ('desmou-sandbox/desmou-solutions-sandbox', 'Iv23liETx4vwbWzeFHz3', 'desmou-sandbox-desmou-sandbox'))
+        self.assertTrue(auth.valid_client_id(wf.SANDBOX_CLIENT_ID) and REPO.fullmatch(wf.SANDBOX_REPO) and APP_SLUG.fullmatch(wf.SANDBOX_APP))
+        validate_config('current', wf.DEFAULT_CONFIG)
+        with tempfile.TemporaryDirectory() as tmp:
+            a = WorkflowAPI(Path(tmp), Documents(Path(tmp)), credentials=Credentials(MemoryStore()))
+            value, revision = a.config()
+            self.assertEqual({k: value[k] for k in ('repo', 'client_id', 'app')},
+                             {'repo': wf.SANDBOX_REPO, 'client_id': wf.SANDBOX_CLIENT_ID, 'app': wf.SANDBOX_APP})
+            self.assertIsNone(revision)
+            self.assertEqual(a.status()['config']['client_id'], wf.SANDBOX_CLIENT_ID)  # the page sees it: the sign-in button is not disabled
+            self.assertEqual(a._repo(), wf.SANDBOX_REPO)
+            a.set_config({'value': {'repo': 'Org/Other', 'client_id': 'Iv23liOTHEROTHEROTH0', 'app': '', 'window': 'browser', 'keep_signin': False}, 'expected': revision})
+            value, revision = a.config()
+            self.assertEqual((value['repo'], value['client_id'], value['app']), ('Org/Other', 'Iv23liOTHEROTHEROTH0', wf.SANDBOX_APP))  # saved values win, the empty one takes the default
+            a.set_config({'value': {'repo': '', 'client_id': '', 'app': '', 'window': 'app', 'keep_signin': True}, 'expected': revision})
+            value, _ = a.config()
+            self.assertEqual((value['repo'], value['client_id'], value['window'], value['keep_signin']), (wf.SANDBOX_REPO, wf.SANDBOX_CLIENT_ID, 'app', True))
 
     def test_device_code_refusals_are_reasons(self):
         # Checks of T008 (D152): the owner forgets "Enable Device Flow" (sandbox step 6) or
@@ -281,6 +305,7 @@ class Workflow(unittest.TestCase):
         a.open({'what': 'upload'})
         self.assertEqual(opened[3], self.fake.base + '/Org/Sandbox/upload/main')
 
+    @mock.patch.dict('desmou.api.workflow.DEFAULT_CONFIG', {'repo': '', 'client_id': '', 'app': ''})  # D393: the shipped defaults off, to test the empty case
     def test_setup_pages(self):
         from urllib.parse import parse_qs, urlsplit
         from desmou.api.workflow import SETUP_PAGES, setup_page

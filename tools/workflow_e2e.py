@@ -153,6 +153,14 @@ def run(browser, server, fake, root):
         view = page.locator('[data-wf-root]')
         expect(view.locator('h2')).to_have_text('Ροή GitHub (Mplas)')
         settings = view.locator('.wf-settings')
+        # D393: on a fresh start the sign-in is ready: its button is enabled and no «the owner has not set…» note is shown.
+        expect(view.locator('[data-wf-signin]')).to_be_enabled()
+        expect(view.get_by_text('δεν έχει ορίσει ακόμη το client ID')).to_have_count(0)
+        # D393: the sandbox, its App and the Client ID ship as defaults, so the box starts closed; the owner's own values are typed over them.
+        if not settings.evaluate('e => e.open'):
+            settings.locator('summary').click()
+        assert settings.get_by_label('Sandbox repository (owner/όνομα)').input_value() == 'desmou-sandbox/desmou-solutions-sandbox'
+        assert settings.get_by_label('Client ID του GitHub App (δημόσιο· όχι μυστικό)').input_value() == 'Iv23liETx4vwbWzeFHz3'
         settings.get_by_label('Sandbox repository (owner/όνομα)').fill(REPO)
         settings.get_by_label('Client ID του GitHub App (δημόσιο· όχι μυστικό)').fill('Iv23liFAKEFAKEFAKE00')
         settings.get_by_role('button', name='Αποθήκευση').click()
