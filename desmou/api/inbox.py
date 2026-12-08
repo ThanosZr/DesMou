@@ -27,6 +27,7 @@ import unicodedata
 from urllib.parse import urlsplit
 from uuid import uuid4
 
+from desmou.core.ink import files_of
 from desmou.library import Library, WorkspacePaths, default_root, directory
 from desmou.library.records import ATTACHMENT_MEDIA, MAX_ATTACHMENT_SIZE
 
@@ -528,20 +529,23 @@ class Inbox:
             return {'removed': request['id']}
 
     # ------------------------------------------------------------ test data (D394)
-    def _keep_bytes(self, data):
-        """Store `data` in the private store under its SHA-256; returns the SHA-256."""
-        sha = hashlib.sha256(data).hexdigest()
-        directory(self.paths.private)
-        directory(self.store)
-        if self._stored(sha):
+    def keep_bytes(self, data):
+        """Store `data` in the private store under its SHA-256; returns the SHA-256 (D394; D397: a picture on a PDF page)."""
+        with self.lock:
+            sha = hashlib.sha256(data).hexdigest()
+            directory(self.paths.private)
+            directory(self.store)
+            if self._stored(sha):
+                return sha
+            part, _, _ = _private_write(self.store / sha, iter([data]))
+            try:
+                os.replace(part, self.store / sha)
+            except BaseException:
+                part.unlink(missing_ok=True)
+                raise
             return sha
-        part, _, _ = _private_write(self.store / sha, iter([data]))
-        try:
-            os.replace(part, self.store / sha)
-        except BaseException:
-            part.unlink(missing_ok=True)
-            raise
-        return sha
+
+    _keep_bytes = keep_bytes
 
     def test_dump(self, request):
         """D394 (USER 08/12/2026): one small random PDF titled «test dump to be deleted» as a private attachment of every
@@ -587,11 +591,13 @@ class Inbox:
             return {'removed': removed}
 
     def in_use(self, sha):
-        """Whether an attachment or the statement of a document (T007 slice 2) refers to the
+        """Whether an attachment, the statement of a document (T007 slice 2) or a picture on a PDF page (D397) refers to the
         stored file `sha`."""
         if any(r.value['sha256'] == sha for r in self.library.list('attachment')):
             return True
-        return any((r.value.get('statement') or {}).get('sha256') == sha for r in self.library.list('document'))
+        if any((r.value.get('statement') or {}).get('sha256') == sha for r in self.library.list('document')):
+            return True
+        return any(sha in files_of(r.value) for r in self.library.list('ink'))
 
     def keep_statement(self, name, sha):
         """Copy a listed Inbox PDF into the private store (for a document's statement);

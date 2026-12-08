@@ -20,7 +20,9 @@ class Element{
     getBoundingClientRect(){return {left:0,top:0,width:1000,height:1400};}
 }
 let canvas2d=null;
-const doc={createElement:(tag)=>tag==='canvas'?{getContext:()=>canvas2d}:new Element(tag),createElementNS:(ns,tag)=>new Element(tag),createTextNode:(t)=>t,getSelection:()=>''};
+const docListeners={};
+const doc={createElement:(tag)=>tag==='canvas'?{getContext:()=>canvas2d}:new Element(tag),createElementNS:(ns,tag)=>new Element(tag),createTextNode:(t)=>t,getSelection:()=>'',
+    addEventListener:(k,f)=>{(docListeners[k]??=[]).push(f);},removeEventListener:(k,f)=>{docListeners[k]=(docListeners[k]||[]).filter(x=>x!==f);},fire:(k,e)=>{for(const f of [...(docListeners[k]||[])])f(e);}};
 const ocrSent=[];let ocrState={installed:true,runtime_missing:[],pinned:true,size:4,bytes:0};
 const calls=[];let ink={revision:null,items:[]},texts={},conflictOnce=false,clipboard=null;
 const api=async(path,body)=>{
@@ -40,8 +42,12 @@ const api=async(path,body)=>{
     }
     throw new Error('unexpected '+path);
 };
-const moved=[],statements=[];
-const context={lang:'en',api,crypto:require('node:crypto').webcrypto,console,setTimeout,clearTimeout,document:doc,
+const moved=[],statements=[],uploads=[],PICTURE_SHA='e'.repeat(64);
+const fetchStub=async(path,options)=>{
+    if(path==='/api/ink/image'){uploads.push(options.body);return {ok:true,status:200,json:async()=>({sha256:PICTURE_SHA,mime:'image/png',width:400,height:300})};}
+    throw new Error('unexpected fetch '+path);
+};
+const context={lang:'en',api,TextEncoder,fetch:fetchStub,session:'s',URL:{createObjectURL:()=>'blob:x',revokeObjectURL(){}},fvPost:async()=>({ok:true,blob:async()=>({size:1})}),crypto:require('node:crypto').webcrypto,console,setTimeout,clearTimeout,document:doc,
     navigator:{clipboard:{writeText:async t=>{clipboard=t;}}},
     node:(tag,text)=>new Element(tag,text),button:(text,fn)=>Object.assign(new Element('button',text),{onclick:fn}),
     annKey:(ref)=>'pdf:'+ref.blob,annName:()=>'Θέμα 1.pdf',annCourseOf:()=>null,
@@ -83,7 +89,7 @@ const plain=x=>JSON.parse(JSON.stringify(x));  // values of the vm realm compare
     const bar=tools.element,byKey=k=>bar.children.find(x=>x.dataset?.pt===k);
     assert.ok(['find','select','highlight','pen','text','erase','undo','copyPage','solution'].every(k=>byKey(k)),'toolbar');
     assert.equal(stage.dataset.ptMode,'select');assert.equal(byKey('solution').hidden,false);checks+=3;
-    const [hits,layer,svg,notes]=stage.children;
+    const [pics,hits,layer,svg,notes]=stage.children;
     // Find: nothing on page 1, the next page with a match is read in a range and shown.
     texts={1:{text:'Thevenin',boxes:[...Array(32)].map((_,i)=>[100,100,120,140][i%4]+(i%4%2?0:20*Math.floor(i/4)))},3:{text:'Νόμος Νομος',boxes:Array(44).fill(0).map((_,i)=>[100,100,120,140][i%4]+(i%4%2?0:20*Math.floor(i/4)))}};
     await tools.draw();
@@ -141,6 +147,68 @@ const plain=x=>JSON.parse(JSON.stringify(x));  // values of the vm realm compare
     // Not pinned yet: it says so, and no box is read.
     ocrState={installed:false,runtime_missing:['onnxruntime'],pinned:false,size:384};bar.children.find(x=>x.dataset.ptMode==='select').onclick();bar.children.find(x=>x.dataset.ptMode==='ocr').onclick();await flush();
     assert.match(ocrPanel.children[0].textContent,/not available in this version yet/);svg.fire('pointerdown',{button:0,clientX:1,clientY:1,preventDefault(){}});svg.fire('pointerup',{});await flush();assert.equal(ocrSent.length,1);checks+=2;
+    // Pictures (D397): chosen, placed in the middle with their own proportions, moved, resized, deleted, put back by Undo.
+    bar.children.find(x=>x.dataset.ptMode==='select').onclick();
+    assert.equal(byKey('imageChoose').hidden,true,'the chooser is for the picture mode');
+    bar.children.find(x=>x.dataset.ptMode==='image').onclick();assert.equal(stage.dataset.ptMode,'image');assert.equal(byKey('imageChoose').hidden,false);checks+=3;
+    const chooser=byKey('imageFile'),before=ink.items.length;
+    chooser.files=[{type:'image/webp',size:100}];chooser.onchange();await flush();
+    assert.match(status.textContent,/Only PNG or JPEG/);assert.equal(ink.items.length,before,'a WebP is refused');assert.equal(uploads.length,0);
+    chooser.files=[{type:'image/png',size:9*1024*1024}];chooser.onchange();await flush();assert.equal(ink.items.length,before,'over 8 MB is refused');checks+=3;
+    chooser.files=[{type:'image/png',size:100}];chooser.onchange();await flush();
+    const picture=ink.items.find(i=>i.kind==='image');
+    assert.ok(picture,'the picture is an item of the record');assert.equal(picture.file,PICTURE_SHA);assert.equal(picture.color,'black');assert.equal(picture.width,5);assert.equal(picture.text,'');
+    assert.deepEqual(plain(picture.points),[3000,3929,7000,6072],'4000 wide, 400:300 on a 1000×1400 page, centred');assert.equal(uploads.length,1);checks+=6;
+    const shown=()=>pics.children.find(c=>c.dataset.ptItem===picture.id);
+    assert.ok(shown().children.some(c=>c.dataset?.ptHandle==='se'),'a new picture is selected, with its corners');assert.equal(shown().style.left,'30%');checks++;
+    // Move: the box keeps its size and stays inside the page.
+    shown().fire('pointerdown',{button:0,clientX:500,clientY:700,target:{dataset:{}},preventDefault(){},stopPropagation(){}});
+    doc.fire('pointermove',{clientX:600,clientY:700});assert.equal(shown().style.left,'40%','live while dragging');doc.fire('pointerup',{});await flush();
+    assert.deepEqual(plain(ink.items.find(i=>i.id===picture.id).points),[4000,3929,8000,6072]);
+    shown().fire('pointerdown',{button:0,clientX:500,clientY:700,target:{dataset:{}},preventDefault(){},stopPropagation(){}});
+    doc.fire('pointermove',{clientX:5000,clientY:-5000});doc.fire('pointerup',{});await flush();
+    assert.deepEqual(plain(ink.items.find(i=>i.id===picture.id).points),[6000,0,10000,2143],'never outside the page');checks+=3;
+    // Resize by a corner: the opposite corner stays, the proportions stay.
+    shown().fire('pointerdown',{button:0,clientX:500,clientY:700,target:{dataset:{}},preventDefault(){},stopPropagation(){}});doc.fire('pointermove',{clientX:100,clientY:0});doc.fire('pointerup',{});await flush();
+    const handle=shown().children.find(c=>c.dataset?.ptHandle==='sw');
+    shown().fire('pointerdown',{button:0,clientX:600,clientY:300,target:handle,preventDefault(){},stopPropagation(){}});
+    doc.fire('pointermove',{clientX:100,clientY:300});doc.fire('pointerup',{});await flush();
+    const grown=ink.items.find(i=>i.id===picture.id).points;
+    assert.equal(grown[2]-grown[0],5000,'the corner followed the pointer');assert.deepEqual([grown[1],grown[2]],[0,6000],'the opposite corner stayed');assert.equal(Math.round((grown[3]-grown[1])*4000/ (grown[2]-grown[0])),2143,'the proportions are kept');checks+=3;
+    // A pointer that did not move changes nothing; the Delete key removes the selected picture, Undo brings it back (and puts a released file back).
+    const revision=ink.revision;shown().fire('pointerdown',{button:0,clientX:300,clientY:300,target:{dataset:{}},preventDefault(){},stopPropagation(){}});doc.fire('pointerup',{});await flush();assert.equal(ink.revision,revision);checks++;
+    panel.fire('keydown',{key:'Delete',target:{tagName:'DIV'},preventDefault(){}});await flush();
+    assert.ok(!ink.items.some(i=>i.kind==='image'),'deleted');checks++;
+    byKey('undo').onclick();await flush();assert.ok(ink.items.some(i=>i.kind==='image'&&i.id===picture.id),'Undo brings it back');
+    assert.equal(uploads.length,2,'its file was put back before the write that names it again');checks+=2;
+    // The eraser takes a picture by its box when no stroke is near; the Delete key is for the shown page only.
+    assert.equal(context.ptPictureAt(plain(ink.items.filter(i=>i.page===1)),[ink.items.find(i=>i.kind==='image').points[0]+10,ink.items.find(i=>i.kind==='image').points[1]+10]),picture.id);
+    assert.equal(context.ptPictureAt(plain(ink.items),[1,9999]),null);checks+=2;
+    bar.children.find(x=>x.dataset.ptMode==='select').onclick();assert.ok(!shown()?.children.some(c=>c.dataset?.ptHandle),'leaving the picture mode deselects');checks++;
+    assert.ok(context.ptNearest([picture],[picture.points[0],picture.points[1]],{w:1000,h:1400})===null,'a picture is not a stroke');checks++;
+    // Export (D397): the writer's bytes are a PDF whose offsets are right, whose pages have the sizes and pictures given; the paint order is
+    // pictures, strokes, text; text is wrapped at 60% of the page.
+    const jpegs=[Uint8Array.from([0xff,0xd8,1,2,3,0xff,0xd9]),Uint8Array.from([0xff,0xd8,9,8,0xff,0xd9])];
+    const bytes=Buffer.from(context.ptPdfBuild([{jpeg:jpegs[0],width:20,height:30,wpt:595.28,hpt:841.89},{jpeg:jpegs[1],width:40,height:10,wpt:300,hpt:75}],'Θέμα 1'));
+    const asText=bytes.toString('latin1');
+    assert.ok(asText.startsWith('%PDF-1.4\n')&&asText.endsWith('%%EOF\n'));assert.match(asText,/\/Count 2 /);assert.match(asText,/\/MediaBox \[0 0 595\.28 841\.89\]/);assert.match(asText,/\/MediaBox \[0 0 300 75\]/);
+    assert.match(asText,/\/Title <FEFF039803AD03BC03B100200031>/);checks+=5;
+    const startxref=Number(/startxref\n(\d+)\n/.exec(asText)[1]);assert.equal(asText.slice(startxref,startxref+5),'xref\n');
+    const size=Number(/\/Size (\d+)/.exec(asText)[1]),table=asText.slice(startxref).split('\n').slice(3,3+size-1);
+    assert.equal(size,3+3*2+1);assert.equal(table.length,size-1);
+    table.forEach((line,i)=>{assert.equal(line.length,19);assert.equal(line.slice(11),'00000 n ');const at=Number(line.slice(0,10));assert.equal(asText.slice(at,at+((i+1)+' 0 obj').length),(i+1)+' 0 obj','offset of object '+(i+1));});checks+=4;
+    for(const j of jpegs)assert.ok(bytes.indexOf(Buffer.from(j))>0,'the JPEG bytes are in the file, whole');checks++;
+    assert.ok(/\/Length 7 >>\nstream\n\xff\xd8\x01\x02\x03\xff\xd9\nendstream/.test(asText),'stream length is the JPEG’s');checks++;
+    const log=[],c2={save(){log.push('save');},restore(){log.push('restore');},beginPath(){},moveTo(x,y){log.push('M'+x+','+y);},lineTo(x,y){log.push('L'+x+','+y);},stroke(){log.push('stroke '+this.globalAlpha+' '+this.strokeStyle+' '+this.lineWidth+' '+this.lineCap);},
+        drawImage(d,...a){log.push('image '+d+' '+a.join(','));},fillText(x,px,py){log.push('text '+x+' '+px+','+Math.round(py));},measureText:x=>({width:x.length*60}),set font(v){this._font=v;},get font(){return this._font;}};
+    context.ptPaint(c2,1000,1400,plain([{id:'1',page:1,kind:'text',color:'blue',width:200,points:[100,100],text:'aaa bbb ccc ddd\nx',created:0},
+        {id:'2',page:1,kind:'highlight',color:'yellow',width:180,points:[1000,1000,2000,1000],text:'',created:0},
+        {id:'3',page:1,kind:'image',color:'black',width:5,points:[0,0,5000,5000],text:'',created:0,file:'f'.repeat(64)},
+        {id:'4',page:1,kind:'pen',color:'red',width:25,points:[0,0,10000,10000],text:'',created:0}]),new Map([['f'.repeat(64),'PIC']]));
+    assert.deepEqual(log.filter(x=>!/^(save|restore|M|L)/.test(x)).map(x=>x.split(' ')[0]),['image','stroke','stroke','text','text','text'],'pictures, strokes, then text');
+    assert.equal(log[0],'image PIC 0,0,500,700');assert.ok(log.includes('stroke 0.38 #ffd60a 18 butt'),'the highlighter is translucent, 1.8% of the width');assert.ok(log.includes('stroke 1 #d62828 2.5 round'));
+    assert.ok(log.includes('text aaa bbb 10,14')&&log.includes('text ccc ddd 10,38')&&log.includes('text x 10,62'),'wrapped at 60% of the page, lines 1.2 apart');checks+=4;
+    assert.deepEqual(plain(context.ptWrap(x=>x.length,'one two three',9)),['one two','three']);assert.deepEqual(plain(context.ptWrap(x=>x.length,'a\n\nb',9)),['a','','b']);checks+=2;
     tools.cleanup();
     // In a separate window (native child) there is no drawing or solution; a compiled document has no solution.
     context.nativeChild=true;const p2=new Element('div');p2.ownerDocument=doc;

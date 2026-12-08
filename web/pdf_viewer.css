@@ -41,5 +41,14 @@
 .ann-stage[data-pt-mode=highlight] .pt-ink,.ann-stage[data-pt-mode=pen] .pt-ink,.ann-stage[data-pt-mode=text] .pt-ink,.ann-stage[data-pt-mode=ocr] .pt-ink{pointer-events:auto;cursor:crosshair}
 .ann-stage[data-pt-mode=highlight] .pt-text span,.ann-stage[data-pt-mode=pen] .pt-text span,.ann-stage[data-pt-mode=text] .pt-text span,.ann-stage[data-pt-mode=erase] .pt-text span,.ann-stage[data-pt-mode=ocr] .pt-text span{pointer-events:none}
 .ann-stage[data-pt-mode=erase] .pt-ink{pointer-events:auto;cursor:pointer}.ann-stage[data-pt-mode=erase] .pt-note{pointer-events:auto;cursor:pointer}
+/* D397: pictures on the page, under the text layer and the strokes; only movable in the picture mode */
+.pt-pics{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}
+.pt-pic{position:absolute;box-sizing:border-box;pointer-events:none;touch-action:none}.pt-pic img{display:block;width:100%;height:100%;object-fit:fill;user-select:none;-webkit-user-drag:none}
+.ann-stage[data-pt-mode=image] .pt-pic{pointer-events:auto;cursor:move}.ann-stage[data-pt-mode=image] .pt-text span{pointer-events:none}
+.pt-pic.pt-selected{outline:2px solid var(--k-2888c7)}
+.pt-handle{position:absolute;width:12px;height:12px;box-sizing:border-box;background:var(--k-ffffff);border:2px solid var(--k-2888c7);border-radius:2px}
+.pt-handle[data-pt-handle=nw]{left:-7px;top:-7px;cursor:nwse-resize}.pt-handle[data-pt-handle=ne]{right:-7px;top:-7px;cursor:nesw-resize}
+.pt-handle[data-pt-handle=sw]{left:-7px;bottom:-7px;cursor:nesw-resize}.pt-handle[data-pt-handle=se]{right:-7px;bottom:-7px;cursor:nwse-resize}
+.pt-pic.pt-missing{border:1px dashed var(--k-536d81);background:rgba(255,255,255,.7)}.pt-pic-note{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:.8rem;text-align:center;color:var(--k-536d81)}
 .ann-stage.ann-picking .pt-text span,.ann-stage.ann-picking .pt-ink,.ann-stage.ann-picking .pt-stroke,.ann-stage.ann-picking .pt-note{pointer-events:none!important}
 .pt-rect{position:absolute;z-index:4;border:2px dashed var(--k-2888c7);background:rgba(40,136,199,.08);pointer-events:none}.pt-ocr{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0}.pt-ocr[hidden]{display:none}.pt-latex{flex:1 1 100%;font-family:monospace}

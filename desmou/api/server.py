@@ -164,7 +164,7 @@ class Server(ThreadingHTTPServer):
         # T007 slice 5 (D127): private comments on PDF pages, also copied into the course folders.
         self.annotations_slot = threading.BoundedSemaphore(1)
         self.annotations = annotations_http.AnnotationsAPI(workspace_root)
-        self.ink = ink_http.InkAPI(workspace_root)  # USER D231 (4): drawings on PDF pages
+        self.ink = ink_http.InkAPI(workspace_root, self.inbox)  # USER D231 (4): drawings on PDF pages
         self.folders.annotations = self.annotations
         # T008/T009 (USER D135): the Mplas GitHub workflow (sign-in, submissions, reviews, key,
         # Forum post); GitHub is called from the backend only, after the person's action.
