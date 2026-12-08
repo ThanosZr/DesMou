@@ -27,6 +27,7 @@ from desmou.api.pdf_raster_cache import RasterCache
 from desmou.api.pdf_compile_cache import CompiledPDF
 from desmou.api.native_windows import NativeWindows
 from desmou.api.inbox import MAX_FILE as MAX_IMPORT, Inbox
+from desmou.api.community import CommunityFiles
 from desmou.api.forum_window import DiscordWindow, ForumWindow, GitHubWindow
 from desmou.api.pdf_preview import renderer_missing
 from desmou.api.features import state as features_state
@@ -144,6 +145,7 @@ class Server(ThreadingHTTPServer):
         # unavailable and links keep opening in the system browser.
         self.inbox_slot = threading.BoundedSemaphore(1)
         self.inbox = Inbox(workspace_root)
+        self.community = CommunityFiles(workspace_root)  # public PDFs opened from the GitHub view's other-people list
         self.forum_window = ForumWindow(workspace_root)
         self.discord_window = DiscordWindow(workspace_root)  # D180
         self.browser_exe = None
@@ -172,6 +174,7 @@ class Server(ThreadingHTTPServer):
         self.workflow = workflow_http.WorkflowAPI(workspace_root, self.documents, self.settings)
         self.workflow.open_link = lambda url: threading.Thread(target=self.opener, args=(url,), daemon=True).start()
         self.workflow.revealer = lambda folder: self.inbox.revealer(folder)
+        self.workflow.community = self.community
         self.github_window = GitHubWindow(workspace_root)
         self.workflow.open_window = lambda url, keep: self.github_window.open(self.browser_exe, url, keep) if self.browser_exe else None
         # USER D186: the chat (Discord-like categories and channels); its log is community data,

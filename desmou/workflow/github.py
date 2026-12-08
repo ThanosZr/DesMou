@@ -210,6 +210,15 @@ class Client:
             raise GitHubError(status, _message(value))
         return value['object']['sha']
 
+    def listing(self, repo, ref):
+        """Every file of the tree of branch `ref`: {sha, truncated, entries: [{path, sha, size}]} (files only)."""
+        value = self._call('GET', self._repo(repo) + '/git/trees/' + urllib.parse.quote(ref, safe='') + '?recursive=1')
+        if type(value) is not dict or type(value.get('tree')) is not list or not model.SHA1.fullmatch(str(value.get('sha'))):
+            raise GitHubError(0, 'unexpected answer')
+        entries = [{'path': e['path'], 'sha': e['sha'], 'size': e.get('size', 0)} for e in value['tree']
+                   if type(e) is dict and e.get('type') == 'blob' and type(e.get('path')) is str and type(e.get('sha')) is str]
+        return {'sha': value['sha'], 'truncated': value.get('truncated') is True, 'entries': entries}
+
     def commit(self, repo, sha):
         value = self._call('GET', self._repo(repo) + '/git/commits/' + sha)
         return {'sha': value['sha'], 'tree': value['tree']['sha']}

@@ -37,3 +37,9 @@
 .wf-step { margin: .3rem 0 .7rem; }
 .wf-step > p { margin: .15rem 0 .3rem; max-width: 60rem; opacity: .9; }
 .wf-step.wf-done > strong { color: var(--k-1e7d32); }
+/* D401: what others published (grouped by course) and the person's own submissions marked in the list. */
+.wf-pub { gap: .35rem; }
+.wf-pub > strong { min-width: 8.5rem; }
+.wf-root h4 { margin: .8rem 0 .1rem; }
+.wf-mine { border-left: 4px solid var(--k-1e7d32); padding-left: .5rem; }
+.wf-root input[type="search"] { max-width: 22rem; width: 100%; box-sizing: border-box; }

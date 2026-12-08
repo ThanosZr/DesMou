@@ -53,6 +53,10 @@ const wfWords={en:{
     rs2:'Let the App work on your fork',rs2h:'On the GitHub page choose your account, then «Only select repositories», your fork and «Install».',rs2b:'Open the App\'s installation page',
     rs3:'Press «Send as pull request» above',noAppName:'First write the GitHub App\'s name in the Settings (the owner gives it).',
     routeReady:'Everything is ready: your solution will be sent from your fork {n}.',checkAgain:'Check again',viaFork:'from the fork {n}',
+    published:'Published solutions',pubHint:'What other people have published in the sandbox. To read it and open a solution you do not need to sign in.',pubFilter:'Filter: course, year, period',
+    pubCount:'Solutions: {n} · exams: {b}',pubNone:'Nothing has been published yet.',pubNoMatch:'Nothing matches the filter.',pubTruncated:'The repository is too large for GitHub to list in one answer: this list is incomplete.',
+    pubStatement:'Statement',pubSolution:'Solution',pubProblem:'Problem {n}',pubSources:'{n} source files',pubOnGitHub:'On GitHub',pubMore:'Show more',pubError:'The list could not be read: {n}',
+    pullsHint:'The open submissions of everyone; yours are marked.',mine:'yours',
     failed:'Failed: {n}',busy:'Working…'},
 el:{
     title:'Ροή GitHub (Mplas)',intro:'Λύσε, έλεγξε και δημοσίευσε λύσεις θεμάτων με τη ροή Git του Mplas, χωρίς git: το DesMou κάνει για σένα τα commits και τα pull requests. Τους κανόνες τους επιβάλλει το GitHub· το DesMou διαβάζει τα αρχεία του GitHub.',
@@ -99,6 +103,10 @@ el:{
     rs2:'Άφησε το App να δουλεύει στο fork σου',rs2h:'Στη σελίδα του GitHub διάλεξε τον λογαριασμό σου, μετά «Only select repositories», το fork σου και «Install».',rs2b:'Άνοιγμα της σελίδας εγκατάστασης του App',
     rs3:'Πάτα «Αποστολή ως pull request» πιο πάνω',noAppName:'Γράψε πρώτα στις Ρυθμίσεις το όνομα του GitHub App (το δίνει ο ιδιοκτήτης).',
     routeReady:'Όλα έτοιμα: η λύση σου θα σταλεί από το fork σου, {n}.',checkAgain:'Έλεγχος ξανά',viaFork:'από το fork {n}',
+    published:'Δημοσιευμένες λύσεις',pubHint:'Ό,τι έχουν δημοσιεύσει οι άλλοι στο sandbox. Για να το δεις και να ανοίξεις μια λύση δεν χρειάζεται σύνδεση.',pubFilter:'Φίλτρο: μάθημα, έτος, περίοδος',
+    pubCount:'Λύσεις: {n} · εξετάσεις: {b}',pubNone:'Δεν έχει δημοσιευτεί τίποτα ακόμη.',pubNoMatch:'Τίποτα δεν ταιριάζει με το φίλτρο.',pubTruncated:'Το repository είναι πολύ μεγάλο για να το δώσει το GitHub σε μία απάντηση: η λίστα είναι ελλιπής.',
+    pubStatement:'Θέμα',pubSolution:'Λύση',pubProblem:'Πρόβλημα {n}',pubSources:'{n} αρχεία πηγής',pubOnGitHub:'Στο GitHub',pubMore:'Περισσότερα',pubError:'Δεν διαβάστηκε η λίστα: {n}',
+    pullsHint:'Οι ανοιχτές υποβολές όλων· οι δικές σου έχουν σήμανση.',mine:'δική σου',
     failed:'Απέτυχε: {n}',busy:'Γίνεται…'}};
 const wfw=(k,n,m)=>{const s=(wfWords[typeof lang==='string'&&lang==='el'?'el':'en'][k])??wfWords.en[k]??k;return s.replace('{n}',n===undefined?'':String(n)).replace('{a}',n===undefined?'':String(n)).replace('{b}',m===undefined?'':String(m));};
 // The backend's reasons are English (logs, tests); in Greek they are shown with these renderings.
@@ -151,11 +159,14 @@ const WF_EL=[
     [/^you cannot write to your fork$/,'Δεν μπορείς να γράψεις στο fork σου'],[/^this submission lives in a fork of another account$/,'Αυτή η υποβολή βρίσκεται σε fork άλλου λογαριασμού'],
     [/^GitHub did not let the App open the pull request on (.*) from your fork \(the owner has to install the App on the sandbox and allow it on any account\)$/,'Το GitHub δεν άφησε το App να ανοίξει το pull request στο $1 από το fork σου (ο ιδιοκτήτης πρέπει να έχει εγκαταστήσει το App στο sandbox και να το επιτρέπει σε οποιονδήποτε λογαριασμό)'],
     [/^the GitHub App's name is not set \(GitHub workflow → Settings; the owner gives it\)$/,'Δεν έχει οριστεί το όνομα του GitHub App (Ροή GitHub → Ρυθμίσεις· το δίνει ο ιδιοκτήτης)'],
+    [/^that file is not in the repository any more$/,'Αυτό το αρχείο δεν υπάρχει πια στο repository· πάτα «Ανανέωση»'],[/^the file is too large to open here$/,'Το αρχείο είναι πολύ μεγάλο για να ανοίξει εδώ'],
+    [/^the file is not a PDF$/,'Το αρχείο δεν είναι PDF'],[/^that folder is not in the last list$/,'Αυτός ο φάκελος δεν είναι στην τελευταία λίστα· πάτα «Ανανέωση»'],
+    [/^not available$/,'Δεν είναι διαθέσιμο εδώ'],
     [/^start again$/,'ξεκίνα ξανά'],[/^refused$/,'απορρίφθηκε'],[/^no answer$/,'καμία απάντηση από το GitHub'],
 ];
 function wfTr(text){if(typeof text!=='string'||lang!=='el')return text;for(const [re,el] of WF_EL)if(re.test(text))return text.replace(re,el);return text;}
 const wfPanels=new Set();
-const wf={status:null,docs:null,doc:null,folder:'',license:'',preview:null,consent:false,outbox:null,pulls:null,detail:null,message:'',busy:false,post:null,verify:null,kit:null,login:null,timer:null,update:null,reviewText:'',verifyText:'',tokenText:'',settingsDraft:null,qr:null,ownerOpen:false,route:undefined,routeTimer:null};
+const wf={status:null,docs:null,doc:null,folder:'',license:'',preview:null,consent:false,outbox:null,pulls:null,detail:null,message:'',busy:false,post:null,verify:null,kit:null,login:null,timer:null,update:null,reviewText:'',verifyText:'',tokenText:'',settingsDraft:null,qr:null,ownerOpen:false,route:undefined,routeTimer:null,published:null,pubAuto:false,pubError:'',pubFilter:'',pubLimit:60,pullsAuto:false,pullsError:''};
 // Typed text lives here, not only in the inputs: the view is drawn again on every change.
 // The local API with the reason of a refusal (the shared api() keeps only the status).
 async function wfApi(path,body){
@@ -191,7 +202,9 @@ function wfRender(panel){
     const status=node('p',wf.message);status.className='planner-status';status.setAttribute('role','status');status.dataset.wfMessage='1';root.append(status);
     const s=wf.status;
     if(!s){root.append(node('p',wfw('busy')));panel.replaceChildren(root);return;}
-    wfAccountCard(root,s);wfSettingsCard(root,s);wfSubmitCard(root,s);wfOutboxCard(root,s);wfReviewCard(root,s);wfVerifyCard(root);wfOwnerCard(root,s);
+    // What the person does comes first (send, see what others published, review); the one-time setup (settings, the owner's guide) comes last,
+    // except while no sandbox is set, when the settings are the first thing needed.
+    wfAccountCard(root,s);if(!s.config.repo)wfSettingsCard(root,s);wfSubmitCard(root,s);wfOutboxCard(root,s);wfPublishedCard(root,s);wfReviewCard(root,s);wfVerifyCard(root);if(s.config.repo)wfSettingsCard(root,s);wfOwnerCard(root,s);
     // While an action runs its buttons are disabled (a click is never dropped silently), and the
     // field being typed in keeps the focus and the caret across the new drawing.
     if(wf.busy)for(const b of root.querySelectorAll('button'))b.disabled=true;
@@ -233,7 +246,7 @@ function wfSettingsCard(root,s){
         wfField(wfw('window'),wfSelect([['browser',wfw('w_browser')],['app',wfw('w_app')]],v.window,x=>{v.window=x;edit();})));
     const keep=node('input');keep.type='checkbox';keep.checked=v.keep_signin;keep.onchange=()=>{v.keep_signin=keep.checked;edit();};
     const kl=node('label');kl.append(keep,node('span',' '+wfw('keep')));card.append(kl);
-    card.append(button(wfw('save'),()=>wfRun(async()=>{await wfApi('/api/github/config',{value:v,expected:s.revision});wf.settingsDraft=null;await wfRefreshStatus();wf.message=wfw('saved');})));
+    card.append(button(wfw('save'),()=>wfRun(async()=>{await wfApi('/api/github/config',{value:v,expected:s.revision});wf.settingsDraft=null;wf.published=null;wf.pubAuto=false;wf.pubError='';wf.pulls=null;wf.pullsAuto=false;wf.pullsError='';await wfRefreshStatus();wf.message=wfw('saved');})));
 }
 function wfWarning(w){const i=w.indexOf(':');return i<0?wfw('w_'+w):wfw('w_'+w.slice(0,i),w.slice(i+1));}
 function wfSubmitCard(root,s){
@@ -308,6 +321,41 @@ function wfOutboxCard(root,s){
         row.append(actions);card.append(row);
     }
 }
+// USER 08/12/2026 (D401): what other people have published, from GitHub's tree of the sandbox (no sign-in). A solution opens in
+// the PDF viewer through the backend's bounded public cache; the page never talks to GitHub.
+async function wfLoadPublished(){wf.published=await wfApi('/api/workflow/published');wf.pubError='';}
+const wfNorm=t=>String(t).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+function wfCourseTitle(folder){const [semester,course]=folder.split('/');return semester.replace(/_/g,' ')+' · '+(course||'').replace(/_/g,' ');}
+function wfOpenPublished(path){return wfRun(async()=>{const ref=await wfApi('/api/workflow/published/open',{path});workspaceOpen('document',ref);});}
+function wfPublishedCard(root,s){
+    const card=plannerCard(root,wfw('published'));card.dataset.wfPublished='1';
+    if(!s.config.repo)return;
+    card.append(node('p',wfw('pubHint')));
+    const filter=wfInput(wf.pubFilter,60,x=>{wf.pubFilter=x;wf.pubLimit=60;wfDraw();},'search');filter.placeholder=wfw('pubFilter');filter.setAttribute('aria-label',wfw('pubFilter'));filter.dataset.wfPubFilter='1';
+    const bar=node('div');bar.className='wf-actions';bar.append(filter,button(wfw('refresh'),()=>wfRun(wfLoadPublished)));card.append(bar);
+    if(wf.published===null&&!wf.pubAuto){wf.pubAuto=true;wfLoadPublished().then(wfDraw,e=>{wf.pubError=wfw('pubError',wfTr(e.message));wfDraw();});}
+    if(wf.pubError)card.append(node('p',wf.pubError));
+    const p=wf.published;if(!p)return;
+    if(p.truncated)card.append(node('p',wfw('pubTruncated')));
+    if(!p.exams.length){card.append(node('p',wfw('pubNone')));return;}
+    const q=wfNorm(wf.pubFilter).trim();
+    const shown=p.exams.filter(e=>!q||wfNorm(wfCourseTitle(e.folder)+' '+e.year+' '+e.period).includes(q));
+    card.append(node('p',wfw('pubCount',shown.reduce((n,e)=>n+e.solutions.length,0),shown.length)));
+    if(!shown.length){card.append(node('p',wfw('pubNoMatch')));return;}
+    let course=null;
+    for(const e of shown.slice(0,wf.pubLimit)){
+        const title=wfCourseTitle(e.folder);if(title!==course){course=title;card.append(node('h4',title));}
+        const row=node('div');row.className='wf-row wf-pub';row.dataset.wfExam=e.folder;
+        row.append(node('strong',e.year+' · '+e.period));
+        if(e.statement){const b=button(wfw('pubStatement'),()=>wfOpenPublished(e.statement.path));b.dataset.wfOpenPublished=e.statement.path;row.append(b);}
+        for(const sol of e.solutions){
+            const b=button(sol.problem?wfw('pubSolution')+' · '+wfw('pubProblem',sol.problem):wfw('pubSolution'),()=>wfOpenPublished(sol.path));
+            b.dataset.wfOpenPublished=sol.path;if(sol.sources)b.title=wfw('pubSources',sol.sources);row.append(b);}
+        row.append(button(wfw('pubOnGitHub'),()=>wfRun(async()=>{await wfApi('/api/github/open',{what:'folder',path:e.folder});})));
+        card.append(row);
+    }
+    if(shown.length>wf.pubLimit){const more=button(wfw('pubMore'),()=>{wf.pubLimit+=60;wfDraw();});more.dataset.wfPubMore='1';card.append(more);}
+}
 async function wfShow(number){wfSetDetail(await wfApi('/api/workflow/pull',{number}));wf.post=null;}
 // The list row of a pull request follows its detail (one source: GitHub's records just read).
 function wfSetDetail(d){wf.detail=d;const row=wf.pulls?.find(x=>x.pull.number===d.pull.number);if(row){row.pull=d.pull;row.evaluation=d.evaluation;}}
@@ -324,10 +372,16 @@ function wfSummary(e){
 function wfReviewCard(root,s){
     const card=plannerCard(root,wfw('review'));card.dataset.wfReview='1';
     if(!s.config.repo)return;
-    card.append(button(wfw('refresh'),()=>wfRun(async()=>{wf.pulls=(await wfApi('/api/workflow/pulls')).items;})));
+    card.append(node('p',wfw('pullsHint')));
+    // Reading needs no sign-in: the list is loaded once when the view opens, and again when the person asks.
+    if(wf.pulls===null&&!wf.pullsAuto){wf.pullsAuto=true;wfApi('/api/workflow/pulls').then(r=>{wf.pulls=r.items;wf.pullsError='';wfDraw();},e=>{wf.pullsError=wfw('failed',wfTr(e.message));wfDraw();});}
+    card.append(button(wfw('refresh'),()=>wfRun(async()=>{wf.pulls=(await wfApi('/api/workflow/pulls')).items;wf.pullsError='';})));
+    if(wf.pullsError)card.append(node('p',wf.pullsError));
+    const myLogin=(s.account.login||'').toLowerCase();
     if(wf.pulls){if(!wf.pulls.length)card.append(node('p',wfw('noPulls')));
         for(const it of wf.pulls){const row=node('div');row.className='wf-row';row.dataset.wfPull=String(it.pull.number);
-            row.append(node('strong','#'+it.pull.number+' '+it.pull.title),wfStateChip(it.evaluation),node('small',' @'+it.pull.author+' · '+wfSummary(it.evaluation)+wfFromFork(it.pull,s)),button(wfw('open'),()=>wfRun(()=>wfShow(it.pull.number))));card.append(row);}}
+            const mine=!!myLogin&&it.pull.author.toLowerCase()===myLogin;if(mine){row.classList.add('wf-mine');row.dataset.wfMine='1';}
+            row.append(node('strong','#'+it.pull.number+' '+it.pull.title),wfStateChip(it.evaluation),node('small',' @'+it.pull.author+(mine?' ('+wfw('mine')+')':'')+' · '+wfSummary(it.evaluation)+wfFromFork(it.pull,s)),button(wfw('open'),()=>wfRun(()=>wfShow(it.pull.number))));card.append(row);}}
     const d=wf.detail;if(!d)return;
     const box=node('section');box.className='wf-detail';box.dataset.wfDetail=String(d.pull.number);
     box.append(node('h4','#'+d.pull.number+' '+d.pull.title),wfStateChip(d.evaluation),node('p',wfSummary(d.evaluation)+wfFromFork(d.pull,s)),

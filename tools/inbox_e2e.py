@@ -81,7 +81,7 @@ def headless(browser, server, root):
         # A first render may compile the portable renderer (macOS in the CI): the viewer's own 35 s (USER D257).
         expect(viewer).to_have_attribute('data-pdf-ready', '1:100', timeout=35000)
         out['inbox_preview_ms'] = round((time.perf_counter() - t0) * 1000)
-        expect(page.locator('.panel', has_text='Private file (Inbox or attached)').first).to_be_visible()
+        expect(page.locator('.panel', has_text='File on this device (Inbox, attached, or opened from the GitHub list)').first).to_be_visible()
         # Attach to the first course of the list (favourites and open courses come first).
         page.locator('#inbox').click()
         entry = page.locator('.inbox-root .inbox-entry', has_text='Θέματα 2024.pdf')

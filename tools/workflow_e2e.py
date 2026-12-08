@@ -10,10 +10,11 @@ confirmation key; the publication (merge); the Forum post text with the key; the
 request to anywhere but DesMou (GitHub is called only by the backend).
 """
 from tools.e2e_engine import launch as launch_engine  # USER D257: chromium, firefox or webkit
+import hashlib
 import json
 import os
 import tempfile
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 from tools.browser_e2e import foreign_request, require, running_server
 from tools.e2e_wait import wait_js
@@ -133,6 +134,79 @@ def fork_route(page, server, fake, view):
     return 'steps shown in Greek and ticking by themselves, nothing written until they are done; pull request #2 from Newbie/Sandbox, read and approved there'
 
 
+def published_view(page, server, fake, view, root):
+    """USER 08/12/2026 (D401): what other people have published, read without any sign-in, filtered, opened in the PDF
+    viewer through the bounded public cache (never the private store), and the exam's folder on GitHub. MOCK GitHub."""
+    from playwright.sync_api import expect
+    from tools.pdftools_e2e import text_pdf
+    opened = server.opener.__self__
+    other = '5ο_Εξάμηνο/Ηλεκτρομαγνητισμός/2024/ΕΠΑΝ'
+    solution = text_pdf([[(72, 700, 14, 'Published solution of somebody else')]])
+    fake.put_file(REPO, other + '/thema.pdf', text_pdf([[(72, 700, 14, 'Statement')]]), 'Other')
+    fake.put_file(REPO, other + '/lysi_2.pdf', solution, 'Other')
+    fake.put_file(REPO, other + '/lysi_2/main.md', b'# solution', 'Other')
+    fake.put_file(REPO, 'README.md', b'# sandbox', 'Owner')
+    page.locator('#github').click()
+    require(page.evaluate('() => wf.status.account.signed_in') is False, 'the list is read signed out')
+    card = view.locator('[data-wf-published]')
+    card.get_by_role('button', name='Ανανέωση').click()
+    exams = card.locator('[data-wf-exam]')
+    expect(exams).to_have_count(2)  # the one the merge published + the one of somebody else
+    expect(card.locator('h4')).to_have_text(['3ο Εξάμηνο · Σήματα και Συστήματα', '5ο Εξάμηνο · Ηλεκτρομαγνητισμός'])
+    expect(card).to_contain_text('Λύσεις: 2 · εξετάσεις: 2')
+    expect(card.locator('[data-wf-exam="%s"] .wf-pub > strong, [data-wf-exam="%s"] > strong' % (other, other))).to_have_text('2024 · ΕΠΑΝ')
+    card.screenshot(path=os.path.join(tempfile.gettempdir(), 'desmou-workflow-published-list.png'))
+    # The filter ignores accents and case, says when nothing matches, and the count follows it.
+    flt = card.locator('[data-wf-pub-filter]')
+    flt.fill('ΗΛΕΚΤΡΟΜΑΓΝΗΤΙΣΜΟΣ')
+    expect(exams).to_have_count(1)
+    expect(card).to_contain_text('Λύσεις: 1 · εξετάσεις: 1')
+    flt.fill('zzz')
+    expect(card).to_contain_text('Τίποτα δεν ταιριάζει με το φίλτρο.')
+    flt.fill('2025')
+    expect(exams).to_have_count(1)
+    expect(card.locator('[data-wf-exam="%s"]' % FOLDER)).to_be_visible()
+    flt.fill('')
+    expect(exams).to_have_count(2)
+    # A too large tree is said to be incomplete.
+    repo = fake.repos['org/sandbox']
+    repo.truncate_at = 1
+    card.get_by_role('button', name='Ανανέωση').click()
+    expect(card).to_contain_text('η λίστα είναι ελλιπής')
+    repo.truncate_at = None
+    card.get_by_role('button', name='Ανανέωση').click()
+    expect(card).not_to_contain_text('η λίστα είναι ελλιπής')
+    # The folder on GitHub: a fixed page of the last list, never an address the page sends.
+    row = card.locator('[data-wf-exam="%s"]' % other)
+    before = len(opened)
+    row.get_by_role('button', name='Στο GitHub').click()
+    wait_js(page, '() => !wf.busy')
+    for _ in range(50):
+        if len(opened) > before:
+            break
+        page.wait_for_timeout(100)
+    require(opened[before:] == [fake.base + '/' + REPO + '/tree/main/' + quote(other, safe='/')], 'folder page %r' % opened[before:])
+    # A solution opens in the PDF viewer, from the public cache and not the private store.
+    row.get_by_role('button', name='Λύση · Πρόβλημα 2').click()
+    wait_js(page, "() => dockTabs().some(t => t.kind === 'document' && t.ref && /^[0-9a-f]{64}$/.test(t.ref.file || ''))")
+    ref = page.evaluate("() => dockTabs().find(t => t.kind === 'document' && t.ref && t.ref.file).ref")
+    require(ref['file'] == hashlib.sha256(solution).hexdigest(), 'the ref names the bytes %r' % ref)
+    require(ref['name'] == other.replace('_', ' ').replace('/', ' · ') + ' · lysi_2.pdf', 'the viewer title %r' % ref['name'])
+    require(server.community.pdf(ref['file']) == solution, 'the public cache holds the checked bytes')
+    require(not os.path.exists(os.path.join(root, 'private', 'files', ref['file'])), 'not in the private store')
+    from desmou.api.pdf_preview import renderer_missing
+    if renderer_missing() is None:
+        viewer = page.locator('.panel', has=page.locator('h2', has_text='lysi_2.pdf')).last
+        expect(viewer).to_have_attribute('data-pdf-ready', '1:100')
+        viewer.screenshot(path=os.path.join(tempfile.gettempdir(), 'desmou-workflow-published-viewer.png'))
+        shown = 'rendered in the PDF viewer'
+    else:
+        shown = 'ref opened (no PDF renderer installed here)'
+    page.locator('#github').click()
+    expect(view.locator('[data-wf-published]')).to_be_visible()
+    return 'listed signed out (2 exams, 2 solutions), accent-insensitive filter, truncation notice, folder page, solution %s from the public cache' % shown
+
+
 def run(browser, server, fake, root):
     from playwright.sync_api import expect
     context = browser.new_context(viewport={'width': 1400, 'height': 1000}, service_workers='block')
@@ -226,10 +300,17 @@ def run(browser, server, fake, root):
         detail = view.locator('[data-wf-detail="1"]')
         expect(detail).to_contain_text('υποβλήθηκε')
         out['pull_request'] = 1
+        # Everybody sees the open submissions; the person's own is marked (D401).
+        review = view.locator('[data-wf-review]')
+        review.get_by_role('button', name='Ανανέωση').first.click()
+        expect(view.locator('[data-wf-pull="1"]')).to_have_attribute('data-wf-mine', '1')
+        expect(view.locator('[data-wf-pull="1"]')).to_contain_text('(δική σου)')
+        review.screenshot(path=os.path.join(tempfile.gettempdir(), 'desmou-workflow-mine.png'))
         # Two reviewers and the coordinator approve the same revision, each signed in on this DesMou.
         for login in ('RevA', 'RevB', 'Coord'):
             sign_in(page, fake, login)
             view.locator('[data-wf-review]').get_by_role('button', name='Ανανέωση').first.click()
+            expect(view.locator('[data-wf-pull="1"]')).not_to_have_attribute('data-wf-mine', '1')  # somebody else's submission: visible, not marked
             view.locator('[data-wf-pull="1"]').get_by_role('button', name='Άνοιγμα').click()
             detail = view.locator('[data-wf-detail="1"]')
             expect(detail).to_contain_text('Οι ρόλοι σου: ' + ('συντονιστής' if login == 'Coord' else 'ελεγκτής'))
@@ -278,6 +359,7 @@ def run(browser, server, fake, root):
         expect(verify.locator('[data-wf-verdict]')).to_have_attribute('data-wf-verdict', 'invalid')
         page.screenshot(path=os.path.join(tempfile.gettempdir(), 'desmou-workflow-published.png'), full_page=True)
         out['key'] = k
+        out['published'] = published_view(page, server, fake, view, root)
         out['fork_route'] = fork_route(page, server, fake, view)
         require(not errors, 'page errors %r' % errors[:3])
         require(not foreign, 'non-local requests from the page %r' % foreign[:3])

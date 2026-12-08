@@ -282,6 +282,17 @@ class FakeGitHub:
             return 200, value
         if rest[:2] == ['rules', 'branches'] and len(rest) > 2 and method == 'GET':
             return 200, self.branch_rules(repo, '/'.join(rest[2:]))
+        if rest[:2] == ['git', 'trees'] and len(rest) == 3 and method == 'GET':
+            # MOCK of GET /git/trees/{branch}?recursive=1 (GitHub also takes a tree sha); `truncate_at` simulates a too large tree.
+            commit = repo.commits.get(repo.refs.get(rest[2], rest[2]))
+            tree_sha = commit['tree'] if commit else rest[2]
+            if tree_sha not in repo.trees:
+                return 404, {'message': 'Not Found'}
+            paths = sorted(repo.trees[tree_sha])
+            limit = getattr(repo, 'truncate_at', None)
+            entries = [{'path': k, 'mode': '100644', 'type': 'blob', 'sha': repo.trees[tree_sha][k], 'size': len(repo.blobs[repo.trees[tree_sha][k]])}
+                       for k in paths[:limit]]
+            return 200, {'sha': tree_sha, 'tree': entries, 'truncated': limit is not None and len(paths) > limit}
         if rest[:2] == ['git', 'ref'] and method == 'GET':
             branch = '/'.join(rest[3:])
             return (200, {'object': {'sha': repo.refs[branch]}}) if branch in repo.refs else (404, {'message': 'Not Found'})

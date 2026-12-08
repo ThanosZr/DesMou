@@ -64,6 +64,21 @@ eq(run(`wfTr('make your own fork of Org/Sandbox on GitHub, then send again')`), 
 eq(run(`wfTr('install the GitHub App on your fork Newbie/Sandbox, then send again')`), 'Εγκατάστησε το GitHub App στο fork σου Newbie/Sandbox και μετά ξαναπάτα την αποστολή', 'App missing on the fork');
 eq(run(`wfFromFork({head_repo: 'Newbie/Sandbox'}, {config: {repo: 'Org/Sandbox'}})`), ' · από το fork Newbie/Sandbox', 'a head in a fork is said');
 eq(run(`wfFromFork({head_repo: 'org/sandbox'}, {config: {repo: 'Org/Sandbox'}})`), '', 'a head in the sandbox itself says nothing');
+// D401: what others published. The course title from the folder, the filter that ignores accents and case, the words of the card in both languages.
+eq(run(`wfCourseTitle('3ο_Εξάμηνο/Σήματα_και_Συστήματα/2025/ΚΑΝ')`), '3ο Εξάμηνο · Σήματα και Συστήματα', 'course title');
+eq(run(`wfCourseTitle('x')`), 'x · ', 'a folder without a course does not throw');
+eq(run(`wfNorm('Σήματα')`), 'σηματα', 'accents and case are ignored in the filter');
+eq(run(`wfNorm('ΣΉΜΑΤΑ') === wfNorm('σημάτα')`), true, 'the same word with other accents matches');
+for (const l of ['el', 'en']) {
+  const w = run(`wfWords.${l}`);
+  for (const k of ['published', 'pubHint', 'pubFilter', 'pubCount', 'pubNone', 'pubNoMatch', 'pubTruncated', 'pubStatement', 'pubSolution', 'pubProblem', 'pubSources', 'pubOnGitHub', 'pubMore', 'pubError', 'pullsHint', 'mine'])
+    { assert.ok(typeof w[k] === 'string' && w[k].length > 2, l + ' ' + k); checks++; }
+  assert.ok(w.pubCount.includes('{n}') && w.pubCount.includes('{b}') && w.pubProblem.includes('{n}') && w.pubSources.includes('{n}') && w.pubError.includes('{n}'), l + ' placeholders'); checks++;
+}
+context.lang = 'el';
+eq(run(`wfw('pubCount', 5, 3)`), 'Λύσεις: 5 · εξετάσεις: 3', 'the count says solutions and exams');
+for (const x of ['that file is not in the repository any more', 'the file is too large to open here', 'the file is not a PDF', 'that folder is not in the last list'])
+  { assert.notEqual(run(`wfTr(${JSON.stringify(x)})`), x, x); checks++; }
 context.lang = 'en';
 eq(run(`wfTr('sign in to GitHub first')`), 'sign in to GitHub first', 'English stays');
 console.log(`workflow: ${checks} checks passed`);

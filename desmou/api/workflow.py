@@ -17,13 +17,14 @@ import secrets
 import sqlite3
 import threading
 import time
+import urllib.parse
 from pathlib import Path
 
 from desmou import legacy
 from desmou.documents import Documents
 from desmou.library import Library, RevisionConflict, default_root
 from desmou.portable import pairs, reject
-from desmou.workflow import forum, github, key as keys, model, package, qr, sandbox
+from desmou.workflow import forum, github, key as keys, model, package, published, qr, sandbox
 from desmou.workflow.auth import Credentials, DeviceLogin, token_link, valid_client_id, valid_token
 from desmou.workflow.github import Client, GitHubError, Waiting
 from desmou.workflow.store import OUTBOX_ID, validate_config
@@ -31,7 +32,7 @@ from desmou.workflow.store import OUTBOX_ID, validate_config
 POSTS = ('/api/github/status', '/api/github/config', '/api/github/login/start', '/api/github/login/state', '/api/github/login/cancel',
          '/api/github/token', '/api/github/logout', '/api/github/open',
          '/api/workflow/preview', '/api/workflow/prepare', '/api/workflow/outbox', '/api/workflow/send', '/api/workflow/discard',
-         '/api/workflow/route', '/api/workflow/pulls', '/api/workflow/pull', '/api/workflow/review', '/api/workflow/merge', '/api/workflow/key',
+         '/api/workflow/route', '/api/workflow/pulls', '/api/workflow/pull', '/api/workflow/published', '/api/workflow/published/open', '/api/workflow/review', '/api/workflow/merge', '/api/workflow/key',
          '/api/workflow/verify', '/api/workflow/forum', '/api/workflow/kit', '/api/workflow/qr')
 PDF_ROUTE = '/api/workflow/pdf'
 LIMIT = 65536
@@ -114,6 +115,8 @@ class WorkflowAPI:
         self.open_link = None      # set by the server: opens an address in the system browser
         self.open_window = None    # set by the server: (url, keep) -> opens the GitHub window, or None
         self.revealer = None       # set by the server: opens a folder in the file manager
+        self.community = None      # set by the server: the bounded cache of PDFs opened from other people's solutions
+        self._published = None     # the last listing: {repo, branch, tree, truncated, exams, files}
         self.http = None           # tests may inject a transport
         self.poll_interval = None  # tests against the fake GitHub only
 
@@ -238,6 +241,13 @@ class WorkflowAPI:
                 raise Problem(409, 'no sandbox repository set (GitHub workflow → Settings)')
         elif what == 'pull' and repo and type(request.get('number')) is int and 0 < request['number'] < 10 ** 9:
             url = '%s/%s/pull/%d' % (web, repo, request['number'])
+        elif what == 'folder' and repo and type(request.get('path')) is str:
+            # A published exam folder, only one of the last listing (the page never sends an address).
+            with self.lock:
+                last = self._published
+            if not last or last['repo'] != repo or request['path'] not in {e['folder'] for e in last['exams']}:
+                raise Problem(404, 'that folder is not in the last list')
+            url = '%s/%s/tree/%s/%s' % (web, repo, urllib.parse.quote(last['branch'], safe='/'), urllib.parse.quote(request['path'], safe='/'))
         else:
             raise ValueError('invalid page')
         if config['window'] == 'app' and self.open_window is not None:
@@ -462,6 +472,63 @@ class WorkflowAPI:
             out.append({'pull': pr, 'evaluation': model.evaluate(pr, self._gh(client.reviews, repo, pr['number']), roles)})
         return {'repo': repo, 'items': out, 'me': self.credentials.public().get('login')}
 
+    def published(self, refresh=False):
+        """USER 08/12/2026: what other people have published in the sandbox repository, from GitHub's tree of the default
+        branch (public: no sign-in needed). Two small calls; the tree is read again only when it changed."""
+        repo = self._repo()
+        client = self.client(required=False)
+        info = self._gh(client.repo, repo)
+        branch = info.get('default_branch') if type(info) is dict else None
+        if type(branch) is not str or not branch:
+            raise Problem(502, 'unexpected answer')
+        with self.lock:
+            last = self._published
+        listing = self._gh(client.listing, repo, branch)
+        if last and last['repo'] == repo and last['branch'] == branch and last['tree'] == listing['sha'] and last['truncated'] == listing['truncated']:
+            exams, files = last['exams'], last['files']
+        else:
+            try:
+                exams = published.parse(listing['entries'])
+            except ValueError as e:
+                raise Problem(502, str(e))
+            files = {s['path']: s for e in exams for s in e['solutions']}
+            last = {'repo': repo, 'branch': branch, 'tree': listing['sha'], 'truncated': listing['truncated'], 'exams': exams, 'files': files}
+            with self.lock:
+                self._published = last
+        return {'repo': repo, 'branch': branch, 'tree': last['tree'], 'truncated': last['truncated'], 'exams': exams,
+                'count': sum(len(e['solutions']) for e in exams), 'me': self.credentials.public().get('login')}
+
+    def published_open(self, request):
+        """Fetch one published solution PDF (a path of the last listing, bytes checked against its blob id) into the
+        public, bounded cache and name it for the PDF viewer. Never stored with the person's private files."""
+        if type(request) is not dict or set(request) != {'path'} or type(request['path']) is not str:
+            raise ValueError('invalid request')
+        repo = self._repo()
+        with self.lock:
+            last = self._published
+        if not last or last['repo'] != repo or request['path'] not in last['files']:
+            self.published()
+            with self.lock:
+                last = self._published
+        item = last['files'].get(request['path'])
+        if item is None:
+            raise Problem(404, 'that file is not in the repository any more')
+        if item['size'] > published.MAX_PDF:
+            raise Problem(409, 'the file is too large to open here')
+        client = self.client(required=False)
+        try:
+            data = self._gh(client.blob_bytes, repo, item['sha'], published.MAX_PDF)
+        except ValueError as e:
+            raise Problem(502, str(e))
+        if self.community is None:
+            raise Problem(503, 'not available')
+        try:
+            sha256 = self.community.keep(data)
+        except ValueError:
+            raise Problem(409, 'the file is not a PDF')
+        exam = request['path'].rsplit('/', 1)[0].replace('_', ' ').replace('/', ' · ')
+        return {'file': sha256, 'name': (exam + ' · ' + request['path'].rsplit('/', 1)[1])[:255]}
+
     def pull(self, request):
         number = request.get('number')
         if type(number) is not int or not 0 < number < 10 ** 9:
@@ -661,6 +728,8 @@ def handle(handler, method):
             '/api/workflow/route': lambda: api.route(),
             '/api/workflow/pulls': lambda: api.pulls(),
             '/api/workflow/pull': lambda: api.pull(data),
+            '/api/workflow/published': lambda: api.published(),
+            '/api/workflow/published/open': lambda: api.published_open(data),
             '/api/workflow/review': lambda: api.review(data),
             '/api/workflow/merge': lambda: api.merge(data),
             '/api/workflow/key': lambda: api.key(data),
