@@ -37,6 +37,9 @@ implementation:
   layout since D346 (USER, 06/12/2026: «βγάλε το [παλιό], άσε μόνο το νέο»): the classic layout is gone and the new
   shell is the only one; a ``shell`` saved by D3–D345 (a choice, or the default written along with another setting)
   is dropped when a value is read, never judged.
+- ``imgtex`` (D396, I4 of D370, USER D307): where the box «Εικόνα → εξίσωση» opens (``place``: a floating in-app window beside the
+  page, the default; a tab; or a window of its own) and what follows a reading (``after``: ``show``, the default, never inserting by itself, or
+  ``insert`` at the caret of the open solution).
 - ``infra`` (track G, USER D322): the address of DesMou's infrastructure on the School's machine, empty
   by default («Δεν βρέθηκε υποδομή»); https, or http to this computer only (a local test infrastructure).
 """
@@ -56,6 +59,8 @@ LICENSES = ('CC-BY-SA-4.0', 'CC-BY-4.0', 'CC0-1.0')
 FORUM_WINDOWS = ('browser', 'app')
 GROUPINGS = ('course', 'kind', 'manual')  # USER D247/D249
 FONTS = ('system', 'classic', 'legible')  # USER D250: the system's UI font, Calibri as before, Verdana
+IMGTEX_PLACES = ('float', 'tab', 'window')  # D396 (I4, D307): where the box «Εικόνα → εξίσωση» opens: a floating in-app window beside the page, a tab, or a window of its own
+IMGTEX_AFTER = ('show', 'insert')  # D396: after a reading, only show it (default), or also put it at the caret of the open solution
 RAILS = ('mono', 'color')  # D385 (USER 07/12/2026 20:20): the left menu's symbols in one colour (as before) or each in its own soft colour
 TEXT_SIZES = ('small', 'normal', 'large', 'larger', 'largest')  # USER D365 (20:26): the size of the text of the whole interface; web/app.css scales the root (90, 100, 112.5, 125, 150 %)
 THEMES = ('system', 'light', 'dim', 'dark', 'black')  # D2 (USER D285 (2), D308): the system's light or dark, or one chosen; D346 (USER 14:56): and the dark in three depths, dim, dark, black; web/theme.css
@@ -88,13 +93,14 @@ DEFAULTS = {
     'workspace': {'grouping': 'course', 'collapse_others': True, 'font': 'system', 'menu': [], 'menu_hidden': [], 'menu_only': False,
                   'theme': 'system', 'text_size': 'normal', 'intro': True, 'rail': 'mono'},  # font, menu: USER D250; theme: D2; text_size: D365; intro: D384 (the startup picture, shown unless turned off); rail: D385
     'infra': {'url': ''},  # track G (USER D322): DesMou's infrastructure; '' = none (or DESMOU_INFRA_URL)
+    'imgtex': {'place': 'float', 'after': 'show'},  # D396 (I4, D307, D370 §3.2): the box «Εικόνα → εξίσωση»: floating beside the page by default; a reading is shown, never inserted by itself
 }
 # Keys added to v1 after a value could have been saved (iteration 10 -> 11): filled with
 # their defaults when read, so a saved iteration 10 value stays valid instead of unsupported.
 ADDED = {'forum': ('window', 'keep_signin'), 'course_list': ('view',), 'workspace': ('menu_hidden', 'menu_only', 'theme', 'text_size', 'intro', 'rail')}  # view: slice 4; workspace: U2 (D272), D2, D365, D384, D385
 # Sections added to v1 after a value could have been saved (USER D249): filled with their
 # defaults when read. Their absence also marks a value saved before D249 (see upgrade).
-ADDED_SECTIONS = ('workspace', 'infra')  # infra: track G (D322)
+ADDED_SECTIONS = ('workspace', 'infra', 'imgtex')  # infra: track G (D322); imgtex: D396
 
 
 def require(condition):
@@ -135,7 +141,7 @@ def upgrade(value):
 
 def validate(value):
     """Return `value` if it is a complete, valid v1 settings object, else raise ValueError."""
-    fields(value, 'schema_version course_list planner experimental contribution forum workspace infra')
+    fields(value, 'schema_version course_list planner experimental contribution forum workspace infra imgtex')
     require(type(value['schema_version']) is int and value['schema_version'] == SCHEMA_VERSION)
     c = value['course_list']
     fields(c, 'group year_basis filter favorites view')
@@ -178,6 +184,9 @@ def validate(value):
     require(type(w['theme']) is str and w['theme'] in THEMES)
     require(type(w['intro']) is bool)  # D384
     require(type(w['rail']) is str and w['rail'] in RAILS)  # D385
+    fields(value['imgtex'], 'place after')  # D396
+    require(type(value['imgtex']['place']) is str and value['imgtex']['place'] in IMGTEX_PLACES)
+    require(type(value['imgtex']['after']) is str and value['imgtex']['after'] in IMGTEX_AFTER)
     fields(value['infra'], 'url')
     url = value['infra']['url']
     require(type(url) is str and (url == '' or infra_address(url)))

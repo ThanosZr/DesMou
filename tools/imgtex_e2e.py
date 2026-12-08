@@ -23,7 +23,7 @@ import time
 import zlib
 from urllib.parse import urlsplit
 
-from tools.browser_e2e import require, running_server
+from tools.browser_e2e import require, running_server, tool
 from tools.doctools_e2e import seed_documents
 from tools.e2e_engine import launch as launch_engine
 from tools.e2e_wait import wait_js
@@ -94,6 +94,12 @@ def run(browser, server):
     inbox_before = len(server.inbox.list()['entries'])
     page.goto(server.origin + '/#' + server.secret + ':el')
     expect(page.locator('#state')).to_have_text('Φορτώθηκε η τοπική cache')
+
+    # The steps below were written for the box as a tab (the place before D396); the default is now a floating window beside the page, which covers
+    # part of the editor, so they run with «as a tab» (in the page's memory, nothing saved) and the placements have their own step 11.
+    wait_js(page, '() => settingsLoaded === true')
+    require(page.evaluate('() => settingsValue.imgtex') == {'place': 'float', 'after': 'show'}, 'the defaults of the box: floating, show only')
+    page.evaluate("() => { settingsValue.imgtex.place = 'tab'; }")
 
     # 1. The box opens from the feature («What DesMou does» / Ctrl+K), with the MOCK model said as such.
     page.evaluate("() => workspaceOpen('imgtex')")
@@ -257,6 +263,73 @@ def run(browser, server):
     require(server.inbox.attachments()['attachments'] == [], 'reading an Inbox image attaches nothing')
     require(pic.is_file(), 'the Inbox file is still there')
     out['inbox'] = 'an Inbox image: «Διάβασέ το ως εξίσωση» opens the box with it (240 × 90)'
+
+    # 11. Where the box opens and what follows a reading are settings (D396, I4 of D370, D307): floating beside the page (the default), a tab, a
+    # window of its own; «after a reading» shows only, or also puts the equation at the caret of the open solution. Chosen in the Settings dialog.
+    def settings_choose(place=None, after=None):
+        tool(page, '#settings-open').click()
+        if place:
+            page.locator('#settings-imgtex-place').select_option(place)
+        if after:
+            page.locator('#settings-imgtex-after').select_option(after)
+        page.locator('#settings-save').click()
+        expect(page.locator('#settings-status')).to_have_text('Αποθηκεύτηκε τοπικά')
+        page.locator('#settings-close').click()
+
+    def box_place():
+        return page.evaluate("() => { const t = dockTabs().find((v) => v.kind === 'imgtex'); const g = t && dockGroupOf(t.id); return t ? {place: g.place, geometry: g.geometry || null, id: g.id} : null; }")
+
+    def close_box():
+        page.evaluate("() => { const t = dockTabs().find((v) => v.kind === 'imgtex'); if (t) dockPlace(t.id, 'close'); }")
+        page.wait_for_function("() => !dockTabs().some((v) => v.kind === 'imgtex')")
+
+    page.evaluate("() => { settingsValue.imgtex.place = 'float'; }")  # the saved default again, before the dialog chooses
+    close_box()
+    page.evaluate("() => workspaceOpen('imgtex')")
+    placed = box_place()
+    require(placed and placed['place'] == 'float', 'default: a floating window: %r' % placed)
+    width, height = page.evaluate('() => [innerWidth, innerHeight]')
+    g = placed['geometry']
+    require(g['x'] + g['width'] <= width and g['y'] + g['height'] <= height and g['x'] > width * 0.4, 'beside the page, at its right, inside the screen: %r' % g)
+    expect(page.locator('#floats [data-imgtex]')).to_be_visible()
+    out['place_float'] = 'default: a floating window at the right of the page'
+    close_box()
+    settings_choose(place='tab')
+    page.evaluate("() => workspaceOpen('imgtex')")
+    placed = box_place()
+    require(placed and placed['place'] not in ('float', 'window'), 'as a tab: %r' % placed)
+    expect(page.locator('#floats [data-imgtex]')).to_have_count(0)
+    out['place_tab'] = 'as a tab, in the workspace'
+    close_box()
+    settings_choose(place='window')
+    with context.expect_page() as info:
+        page.evaluate("() => workspaceOpen('imgtex')")
+    placed = box_place()
+    require(placed and placed['place'] == 'window', 'in a window of its own: %r' % placed)
+    popup = info.value
+    popup.wait_for_load_state()
+    expect(popup.locator('[data-imgtex]')).to_be_visible()
+    out['place_window'] = 'a window of its own, the box drawn in it'
+    popup.close()
+    page.wait_for_timeout(300)
+    close_box()
+    # After a reading: «show only» leaves the solution alone; «also insert» writes the equation at its caret.
+    settings_choose(place='tab', after='insert')
+    require(page.evaluate('() => settingsValue.imgtex') == {'place': 'tab', 'after': 'insert'}, 'saved')
+    page.evaluate("(id) => dockOpen('editor', id)", md['id'])
+    expect(src).to_be_visible()
+    src.evaluate('(ta) => { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); ta.dispatchEvent(new Event("select")); }')
+    before = src.input_value()
+    page.evaluate(DROP, ['.docs-editor-panel .docs-source', 'auto.png', 420, 160, 'image/png'])
+    ask = ed.locator('[data-docs-picture]')
+    expect(ask).to_be_visible()
+    ask.locator('[data-docs-as-equation]').click()
+    expect(box.locator('[data-imgtex-size]')).to_contain_text('420 × 160')
+    expect(box.locator('[data-imgtex-status]')).to_contain_text('κέρσορα')  # inserted by itself, said
+    page.evaluate("(id) => dockOpen('editor', id)", md['id'])
+    require(len(src.input_value()) > len(before) and src.input_value().rstrip().endswith('$$'), 'inserted at the caret after the reading: %r -> %r' % (before[-60:], src.input_value()[-120:]))
+    settings_choose(after='show')
+    out['after_reading'] = 'show only by default; «also insert» put the equation at the solution\'s caret by itself'
 
     require(not errors, 'no page error: %r' % errors)
     require(not foreign, 'no foreign request: %r' % foreign[:3])

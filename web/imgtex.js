@@ -93,7 +93,9 @@ async function imgtexRecognize(image, rect, doc) {
 // The open solution (the last editor tab) and the equation as its format writes it: $$…$$ in Markdown, \[…\] in LaTeX (docs.js; one undo step).
 let imgtexTarget = null;  // the solution a picture came from (its «Insert» goes back there while it is open)
 function imgtexEditor() {
-  if (imgtexTarget?.ui?.ta?.isConnected && typeof docsInsert === 'function') return imgtexTarget;
+  // The solution a picture came from, while its tab is open: also when the box covers or replaces it (as a tab the editor is not on screen, and
+  // an insertion must still go to it, not to whichever solution was opened last) (D396).
+  if (imgtexTarget?.ui?.ta && typeof docsInsert === 'function' && typeof dockTabs === 'function' && dockTabs().some((x) => x.kind === 'editor' && x.ref === imgtexTarget.id)) return imgtexTarget;
   const tab = typeof dockTabs === 'function' ? dockTabs().filter((x) => x.kind === 'editor').at(-1) : null;
   const st = tab && typeof docsEditors !== 'undefined' ? docsEditors.get(tab.ref) : null;
   return st?.ui?.ta && typeof docsInsert === 'function' ? st : null;
@@ -107,6 +109,16 @@ function imgtexInsert(latex) {
 function imgtexToBuilder(latex) {
   const st = imgtexEditor(); if (!st || typeof dtBuilderTake !== 'function') return false;
   return dtBuilderTake(st, latex);
+}
+// D396 (I4 of D370, USER D307): where a new box opens is a setting: floating at the right of the page (default; the page and the solution stay in
+// view), a tab, or a window of its own (when the window cannot open, it floats). Dragging it elsewhere is always possible (web/docking.js).
+function imgtexPlaced(id) {
+  const place = typeof settingsValue === 'object' && settingsValue ? settingsValue.imgtex?.place : 'float';
+  if (place === 'tab' || typeof dockPlace !== 'function') return;
+  if (place === 'window' && dockPlace(id, 'window')) return;
+  const view = typeof dockViewport === 'function' ? dockViewport() : { width: 1280, height: 800 };
+  const width = Math.round(Math.min(Math.max(view.width * 0.36, 340), 560)), height = Math.round(Math.min(Math.max(view.height * 0.7, 360), Math.max(240, view.height - 96)));
+  dockPlace(id, 'float', { x: Math.max(0, view.width - width - 16), y: 72, width, height });
 }
 // Open the box with pictures already in it (from the editor, the builder, the Inbox, the PDF view).
 const imgtexPending = [];
@@ -145,7 +157,11 @@ async function imgtexRead(b) {
   if (!b.cur) return;
   if (!imgtexReady(b.model || imgtexModelState)) { imgtexDraw(b); return; }
   b.status = itw('reading'); imgtexDraw(b);
-  try { const r = await imgtexRecognize(b.cur.image, b.rect, b.panel.ownerDocument); b.latex = r.latex || ''; b.status = ''; }
+  try {
+    const r = await imgtexRecognize(b.cur.image, b.rect, b.panel.ownerDocument); b.latex = r.latex || ''; b.status = '';
+    // D396: «after a reading» is a setting: shown only (default), or also put at the caret of the open solution when there is one.
+    if (b.latex.trim() && typeof settingsValue === 'object' && settingsValue?.imgtex?.after === 'insert' && imgtexInsert(b.latex)) b.status = itw('inserted');
+  }
   catch (e) { b.status = itw(e?.status === 429 ? 'busy' : 'error'); }
   imgtexDraw(b);
 }

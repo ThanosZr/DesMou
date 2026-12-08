@@ -214,6 +214,24 @@ class SettingsContract(unittest.TestCase):
         off = changed(workspace__intro=False)
         self.assertIs(validate(upgrade(off))['workspace']['intro'], False)  # the person's choice is never overwritten
 
+    def test_the_image_box_settings_have_their_defaults_and_alternatives(self):  # D396 (I4)
+        from desmou.core.settings import upgrade
+        self.assertEqual(default_settings()['imgtex'], {'place': 'float', 'after': 'show'})  # floating beside the page; show, never insert by itself
+        for place in ('float', 'tab', 'window'):
+            for after in ('show', 'insert'):
+                validate(changed(imgtex__place=place, imgtex__after=after))
+        for key, bad in (('place', 'dock'), ('place', ''), ('place', None), ('place', ['float']), ('after', 'auto'), ('after', True), ('after', None)):
+            with self.assertRaises(ValueError, msg=(key, bad)):
+                validate(changed(**{'imgtex__' + key: bad}))
+        for broken in ({}, {'place': 'float'}, {'place': 'float', 'after': 'show', 'x': 1}):
+            value = default_settings()
+            value['imgtex'] = broken
+            with self.assertRaises(ValueError):
+                validate(value)
+        older = default_settings()
+        del older['imgtex']  # a value saved before this round
+        self.assertEqual(validate(upgrade(older))['imgtex'], {'place': 'float', 'after': 'show'})
+
     def test_the_left_menu_colours_are_one_of_two_and_older_values_read_mono(self):  # D385
         from desmou.core.settings import upgrade
         for ok in ('mono', 'color'):

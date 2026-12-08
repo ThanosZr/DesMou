@@ -262,6 +262,7 @@ function dockNormalize() {
 }
 function dockOpen(kind, ref = null, selection = null) {
   const mode = dockGrouping();
+  let created = false;
   let t = ["home", "planner", "help", "navigator", "forum", "inbox", "coursemap", "organize", "github", "chat", "features", "connections", "feed", "imgtex"].includes(kind)
     ? dockTabs().find((v) => v.kind === kind)
     : kind === "docs"
@@ -281,6 +282,7 @@ function dockOpen(kind, ref = null, selection = null) {
       return;
     }
     t = dockNew(kind, ref);
+    created = true;
     const strip = dockStrip.shown && dockGroup(STRIP_ID);
     if (mode !== "manual" && dockPlaceNew(t, mode)) {
       // USER D249: beside the views of its course (or kind), wherever they are.
@@ -304,6 +306,7 @@ function dockOpen(kind, ref = null, selection = null) {
   render();
   dockChanged();
   windowsReveal(dockGroupOf(t.id));
+  if (created && kind === "imgtex" && typeof imgtexPlaced === "function") imgtexPlaced(t.id); // D396 (I4): where the box opens is a setting
 }
 function dockMove(id, target, before = null) {
   const from = dockGroupOf(id),
