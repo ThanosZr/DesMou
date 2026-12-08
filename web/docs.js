@@ -62,6 +62,9 @@ el:{title:'Έγγραφα',intro:'Τα ιδιωτικά σου πρόχειρα 
     statementOf:'📌 Εκφώνηση: {n}',statementClear:'— χωρίς εκφώνηση',statementGone:'Το αρχείο της εκφώνησης δεν είναι πια διαθέσιμο.',statementFact:'εκφώνηση: {n}',
     search:'Αναζήτηση στα έγγραφά σου',searchPh:'π.χ. fourier, συνέλιξη, kuklwmata',searchNone:'Δεν βρέθηκε τίποτα στα έγγραφά σου.',didYouMean:'Μήπως εννοείς «{n}»;',lineN:'γραμμή {n}',syncPdf:'γραμμή στο PDF',syncPreview:'γραμμή στην προεπισκόπηση'}};
 const dsw=(k,n)=>{const s=(docsWords[typeof lang==='string'&&lang==='el'?'el':'en'][k])??k;return n===undefined?s:s.replace('{n}',String(n));};
+// D395: a Markdown solution takes pictures as figures.
+Object.assign(docsWords.en,{pictureAsk:'Picture «{n}»: ',asFigure:'Put it in the solution as a figure',asEquation:'Read it as an equation',cancel:'Cancel',figureMissing:'This picture is not in the solution’s folder.'});
+Object.assign(docsWords.el,{pictureAsk:'Εικόνα «{n}»: ',asFigure:'Βάλ’ την στη λύση ως εικόνα',asEquation:'Διάβασέ την ως εξίσωση',cancel:'Άκυρο',figureMissing:'Αυτή η εικόνα δεν είναι στον φάκελο της λύσης.'});
 const DOCS_SAVE={debounce:700,maxWait:4000,retry:3000};
 const DOCS_LINUX=[['Debian / Ubuntu','sudo apt install texlive-xetex texlive-lang-greek texlive-latex-extra texlive-fonts-extra texlive-science texlive-pictures latexmk'],
     ['Fedora','sudo dnf install texlive-scheme-full'],['Arch','sudo pacman -S texlive texlive-langgreek']];
@@ -393,8 +396,8 @@ function docsEditorBuild(panel,st){
     // (web/imgtex.js), whose «Insert» comes back to this solution's caret. A LaTeX source keeps taking a dropped picture as a figure, and offers the reading.
     else{ta.addEventListener('dragover',e=>{if(typeof imgtexHasFiles==='function'&&imgtexHasFiles(e)){e.preventDefault();e.stopPropagation();e.dataTransfer.dropEffect='copy';}});
         ta.addEventListener('drop',e=>{if(typeof imgtexFiles!=='function'||!imgtexHasFiles(e))return;e.preventDefault();e.stopPropagation();const r=imgtexFiles(e.dataTransfer);
-            if(r.files.length)imgtexOpenWith(r.files,st);else{st.message=itw('notImage');docsEditorUpdate(st);}});}
-    ta.addEventListener('paste',e=>{if(typeof imgtexFiles!=='function')return;const r=imgtexFiles(e.clipboardData);if(!r.files.length)return;e.preventDefault();imgtexOpenWith(r.files,st);});
+            docsPicture(st,r.files);}); }  // D395: «as a figure» or «as an equation», asked in the message line
+    ta.addEventListener('paste',e=>{if(typeof imgtexFiles!=='function')return;const r=imgtexFiles(e.clipboardData);if(!r.files.length)return;e.preventDefault();docsPicture(st,r.files);});
     ui.ta=ta;body.append(ta);
     if(latex){ui.results=el('div','','docs-results');ui.results.setAttribute('aria-label',dsw('compile'));body.append(ui.results);}
     else if(st.preview){ui.preview=el('div','','md-preview docs-print');ui.preview.setAttribute('aria-label',dsw('preview'));ui.preview.tabIndex=0;body.append(ui.preview);}
@@ -480,6 +483,7 @@ function docsEditorUpdate(st){
             if(a)ui.message.append(node('small',' '+dsw('mathNote').replace('{n}',docsSize(a.download_bytes)).replace('{h}',a.hosts.join(', '))));
             if(job?.state==='failed')ui.message.append(node('span',' '+dsw('installFailed',job.error||'?')));}
     }
+    if(st.picture)docsPictureAsk(st,ui);  // D395
     if(st.image){ui.message.append(node('span',dsw('imageAdded',st.image)+' '),button(dsw('insert'),()=>docsInsert(st,'\\includegraphics[width=0.7\\textwidth]{'+st.image+'}')));
         if(st.imageFile&&typeof imgtexOpenWith==='function'){const r=button(itw('asEquation'),()=>imgtexOpenWith([st.imageFile],st));r.dataset.docsReadEquation='1';ui.message.append(' ',r);}}  // D386
     if(st.meta?.format==='latex'){
@@ -565,6 +569,7 @@ function docsPreview(st,now=false){
     const run=async()=>{const box=st.ui?.preview;if(!box||!box.isConnected)return;
         const t0=performance.now(),cover=typeof dtCoverShown==='function'?dtCoverShown(st):null;
         box.replaceChildren(...(cover?[dtCoverSheet(box.ownerDocument,cover)]:[]),mdRender(st.content,box.ownerDocument));
+        docsFigures(st,box);  // D395: the pictures of the solution's folder, loaded beside the math
         const r=await mdMath(box);st.math={...r,ms:Math.round(performance.now()-t0)};box.dataset.math=String(r.math);box.dataset.katex=String(r.katex);
         st.mathMissing=!!(r.math&&!r.katex);docsEditorUpdate(st);};
     if(now)run();else st.previewTimer=setTimeout(run,200);
@@ -608,6 +613,52 @@ function docsShowPdf(st){
     const open=dockTabs().find(t=>t.kind==='document'&&t.ref?.doc===st.id);
     if(open){if(open.ref.pdf!==sha){open.ref=ref;open.page=Math.max(1,open.page||1);dockUnmount(open.id);}open.visible=true;dockActivate(dockGroupOf(open.id).id,open.id);return;}
     docsBeside(st,'document',ref);
+}
+// D395 (I3, D370 §3.3 entry 2): the pictures of a Markdown solution. `![](figures/x.png)` is drawn in the preview from the document's own
+// folder (POST /api/documents/figure: PNG or JPEG only, the type sniffed by the engine), kept as a blob URL for the life of the page.
+const docsFigureUrls=new Map();  // `${doc}/${path}` -> {at, url, promise}
+function docsFigureUrl(id,path){
+    const key=id+'/'+path,hit=docsFigureUrls.get(key);
+    if(hit&&(hit.url||Date.now()-hit.at<5000))return hit.promise;  // a missing file is asked again after 5 s, not at every key stroke
+    const entry={at:Date.now(),url:null};
+    entry.promise=fetch('/api/documents/figure',{method:'POST',cache:'no-store',credentials:'omit',body:JSON.stringify({id,path}),
+        headers:{'X-DesMou-Session':session,'Content-Type':'application/json'}}).then(async r=>{if(!r.ok)throw Error('figure');entry.url=URL.createObjectURL(await r.blob());return entry.url;});
+    entry.promise.catch(()=>{});docsFigureUrls.set(key,entry);return entry.promise;
+}
+async function docsFigures(st,box){
+    for(const span of [...box.querySelectorAll('[data-figure]')]){
+        const path=span.dataset.figure;
+        try{
+            const url=await docsFigureUrl(st.id,path);
+            if(!span.isConnected)continue;  // the preview was drawn again meanwhile
+            const img=box.ownerDocument.createElement('img');img.className='md-figure';img.src=url;img.dataset.figure=path;
+            img.alt=span.textContent.replace(/^🖼 /,'');if(span.dataset.line)img.dataset.line=span.dataset.line;
+            span.replaceWith(img);
+        }catch{span.title=dsw('figureMissing');span.classList.add('md-missing');}
+    }
+    box.dataset.figures=String(box.querySelectorAll('img.md-figure').length);
+}
+// A picture dropped on a Markdown source, or pasted on any source, asks one small question: a figure of the solution, or an equation to read.
+function docsPicture(st,files){
+    const file=files?.[0];if(!file){st.message=itw('notImage');st.picture=null;docsEditorUpdate(st);return;}
+    st.picture=file;st.message='';docsEditorUpdate(st);
+}
+function docsPictureAsk(st,ui){
+    const file=st.picture;if(!file)return;
+    const box=node('span');box.className='docs-picture';box.dataset.docsPicture='1';
+    box.append(node('span',dsw('pictureAsk').replace('{n}',()=>file.name||'image')+' '));
+    if(/^image\/(png|jpeg)$/.test(file.type||'')){  // the engine keeps PNG and JPEG; a WebP, GIF or BMP can only be read as an equation
+        const f=button(dsw('asFigure'),()=>{st.picture=null;docsAddFigure(st,file);});f.dataset.docsAsFigure='1';box.append(f,' ');}
+    if(typeof imgtexOpenWith==='function'){const r=button(dsw('asEquation'),()=>{st.picture=null;imgtexOpenWith([file],st);docsEditorUpdate(st);});r.dataset.docsAsEquation='1';box.append(r,' ');}
+    box.append(button(dsw('cancel'),()=>{st.picture=null;docsEditorUpdate(st);}));
+    ui.message.append(' ',box);
+}
+// Save the picture beside the document and, in a Markdown solution, put `![](figures/…)` at the caret (a LaTeX one offers the Insert button, as before).
+async function docsAddFigure(st,file){
+    await docsAddImage(st,file);
+    if(st.image&&st.meta?.format==='markdown'){const path=st.image;st.image=null;
+        const ta=st.ui?.ta,before=ta?ta.value.slice(0,ta.selectionStart):'';  // a picture is a paragraph of its own: a blank line before and after
+        docsInsert(st,(before===''||before.endsWith('\n\n')?'':before.endsWith('\n')?'\n':'\n\n')+'![]('+path+')\n\n');if(st.preview)docsPreview(st,true);docsEditorUpdate(st);}
 }
 async function docsAddImage(st,file){
     st.image=null;st.imageFile=/^image\//.test(file?.type||'')?file:null;  // D386: kept for «read it as an equation»

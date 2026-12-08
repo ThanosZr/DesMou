@@ -51,6 +51,9 @@ button.danger{border-color:var(--k-b9473a);color:var(--k-8d2a1f);background:var(
 .md-preview .md-center{text-align:center}.md-preview .md-right{text-align:right}.md-preview .md-left{text-align:left}
 .md-preview .md-link{color:var(--k-1f5f93);text-decoration:underline;text-decoration-style:dotted;cursor:help}
 .md-preview .md-img{display:inline-block;padding:2px 6px;border:1px dashed var(--k-9cc3e0);border-radius:4px;font-size:.85em;color:var(--k-536d81)}
+.md-preview img.md-figure{display:block;max-width:100%;height:auto;margin:.5em auto;break-inside:avoid} /* D395 */
+.md-preview .md-img.md-missing{border-color:var(--k-815215);color:var(--k-815215)}
+.docs-picture{display:inline-flex;flex-wrap:wrap;gap:6px;align-items:center}
 .md-preview .md-display{margin:.6em 0;overflow-x:auto;overflow-y:hidden;text-align:center}
 .md-preview .md-math:not(.md-done),.md-preview .md-raw{font-family:ui-monospace,Consolas,Menlo,monospace;font-size:.88em;color:var(--k-5a4a7a);white-space:pre-wrap}
 #docs-print-root{display:none}

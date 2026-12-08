@@ -26,7 +26,7 @@ POSTS = ('/api/documents/create', '/api/documents/files', '/api/documents/read',
          # T007 slice 4 (D124): a Markdown solution from pasted text (e.g. the answer of ChatGPT).
          '/api/documents/from-text',
          # T007 slice 8 (D144): a Markdown solution exported to LaTeX; SyncTeX (PDF <-> source).
-         '/api/documents/to-latex', '/api/documents/synctex')
+         '/api/documents/to-latex', '/api/documents/synctex', '/api/documents/figure')
 FROM_INBOX = {'name', 'sha256', 'title', 'course_id', 'course_title', 'year', 'period', 'exam_label', 'problem', 'lang'}
 # Install guides opened in the system browser by key; the client never sends an address.
 GUIDES = {'miktex': 'https://miktex.org/download', 'texlive': 'https://tug.org/texlive/',
@@ -97,6 +97,9 @@ def handle(handler, method):
             result = docs.latex_from_markdown(data)
         elif path == '/api/documents/synctex':
             result = docs.synctex(data)
+        elif path == '/api/documents/figure':
+            mime, raw = docs.figure(data)  # D395: a PNG or JPEG of the document, for the Markdown preview
+            return handler.reply(200, raw, mime=mime) or True
         elif path == '/api/documents/compile' and set(data) == {'id', 'engine', 'clean'} and type(data['clean']) is bool:
             folder, main = docs.compile_target(data['id'])
             result = s.latex.start(data['id'], folder, main, data['engine'], data['clean'])

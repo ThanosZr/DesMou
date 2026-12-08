@@ -41,6 +41,8 @@ el:{title:'Εισερχόμενα (Inbox)',intro:'Αρχεία που κατεβ
     noDocs:'Δεν υπάρχουν ακόμη έγγραφα: φτιάξε ένα στα Έγγραφα.',noLatex:'Δεν υπάρχει ακόμη λύση LaTeX: φτιάξε μία στα Έγγραφα.',statementOk:'Ορίστηκε η εκφώνηση της «{n}»· ανοίγει δίπλα στον editor.',figureOk:'Προστέθηκε το {n}.',mdOk:'Νέα λύση: {n}',
     mdTooLarge:'Πολύ μεγάλο για επεξεργασία (έως 1 MiB).',statementOf:'Εκφώνηση της: {n}',optional:'(προαιρετικά)'}};
 const iw=(k,n)=>{const s=(inboxWords[typeof lang==='string'&&lang==='el'?'el':'en'][k])||k;return n===undefined?s:s.replace('{n}',String(n));};
+Object.assign(inboxWords.en,{asEquation:'Read as an equation'});  // D395
+Object.assign(inboxWords.el,{asEquation:'Διάβασέ το ως εξίσωση'});
 const inboxPanels=new Set(),inboxCourseBoxes=new Set();
 let inboxState=null,inboxFiles=null,inboxMessage='',inboxMessageN='',inboxLoading=null,inboxTimer=0,inboxConfirm=null,inboxForm=null;
 
@@ -175,6 +177,7 @@ function inboxEntry(e){
     if(usable&&e.media==='pdf'&&e.warning!=='mismatch'){const b=button(iw('asStatement'),docForm('statement'));b.dataset.inboxAction='statement';actions.append(b);}
     if(usable&&inboxFigureOk(e)){const b=button(iw('toFigures'),docForm('figure'));b.dataset.inboxAction='figure';actions.append(b);}
     if(usable&&inboxTextOk(e)){const b=button(iw('mdNew'),docForm('markdown'));b.dataset.inboxAction='markdown';actions.append(b);}
+    if(usable&&inboxEquationOk(e)){const b=button(iw('asEquation'),()=>inboxReadEquation(e));b.dataset.inboxAction='equation';actions.append(b);}  // D395 (I3, D370 §3.3 entry 5)
     if(e.sha256){
         if(inboxConfirm===key){actions.append(node('span',iw('confirm')+' '),button(iw('discard'),()=>{inboxConfirm=null;inboxCall('/api/inbox/discard',{name:e.name,sha256:e.sha256},'discarded');}),button(iw('keep'),()=>{inboxConfirm=null;inboxDrawAll();}));}
         else actions.append(button(iw('discard'),()=>{inboxConfirm=key;inboxForm=null;inboxDrawAll();}));
@@ -185,6 +188,17 @@ function inboxEntry(e){
 }
 const INBOX_ASSET=16*1024*1024,INBOX_TEXT=1024*1024; // = desmou.documents.MAX_ASSET, MAX_TEXT
 function inboxFigureOk(e){return (e.media==='image'||e.media==='pdf')&&e.warning!=='mismatch'&&/\.(png|jpe?g|pdf)$/i.test(e.name)&&e.size<=INBOX_ASSET;}
+// D395: an image of the Inbox is read as an equation in the box «Εικόνα → εξίσωση» (web/imgtex.js), like a dropped or pasted one. The bytes come
+// from the same route the image viewer uses (the Inbox or private copy by its SHA-256); nothing is saved, attached or sent anywhere.
+const INBOX_EQUATION_TYPES={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp',gif:'image/gif',bmp:'image/bmp'};
+function inboxEquationOk(e){return typeof imgtexOpenWith==='function'&&e.media==='image'&&e.warning!=='mismatch'&&e.size>0&&e.size<=INBOX_ASSET&&!!INBOX_EQUATION_TYPES[(/\.([a-z0-9]+)$/i.exec(e.name)||[])[1]?.toLowerCase()];}
+async function inboxReadEquation(e){
+    try{
+        const r=await fvPost('/api/file-bytes',{file:e.sha256,name:e.name});if(!r.ok)throw Error('bytes');
+        const blob=await r.blob(),type=INBOX_EQUATION_TYPES[/\.([a-z0-9]+)$/i.exec(e.name)[1].toLowerCase()];
+        imgtexOpenWith([new File([blob],e.name,{type:blob.type||type})]);
+    }catch{inboxSay('error');inboxDrawAll();}
+}
 function inboxTextOk(e){return e.media==='text'&&/\.(md|markdown|txt)$/i.test(e.name)&&e.size<=INBOX_TEXT;}
 function inboxDocForm(e){
     const f=inboxForm,form=node('form');form.className='inbox-attach';form.dataset.inboxForm=f.mode;

@@ -291,8 +291,10 @@ class DocumentsInbox(unittest.TestCase):
         out = self.docs.import_bytes(tex['id'], name, data)
         self.assertTrue(out['path'].startswith('figures/') and out['path'].endswith('.png'))
         self.assertIn(out['path'], [f['path'] for f in self.docs.files(tex['id'])['files']])
+        self.assertTrue(self.docs.import_bytes(md['id'], name, data)['path'].endswith('.png'))  # D395: a Markdown solution takes PNG and JPEG too
+        pdf = self.inbox.import_stream('page.pdf', io.BytesIO(PDF), len(PDF))
         with self.assertRaises(ValueError):
-            self.docs.import_bytes(md['id'], name, data)  # figures are for LaTeX documents
+            self.docs.import_bytes(md['id'], *self.inbox.read(pdf['name'], pdf['sha256'], 1 << 24))  # but not a PDF page
         fake = self.inbox.import_stream('fake.png', io.BytesIO(PDF), len(PDF))
         with self.assertRaises(ValueError):
             self.docs.import_bytes(tex['id'], *self.inbox.read(fake['name'], fake['sha256'], 1 << 24))

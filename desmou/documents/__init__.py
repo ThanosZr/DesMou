@@ -29,7 +29,7 @@ from desmou.library.records import COVER_FIELDS, DOCUMENT_FORMATS, DOCUMENT_TEMP
 
 MAX_DOCUMENTS = 500
 MAX_TEXT = 1024 * 1024          # bytes of one editable file
-MAX_ASSET = 16 * 1024 * 1024    # an image or PDF added to a LaTeX project
+MAX_ASSET = 16 * 1024 * 1024    # an image or PDF added to a LaTeX project, a PNG or JPEG to a Markdown one (D395)
 MAX_ENTRIES = 400
 MAX_DEPTH = 4
 MAX_PDF = 32 * 1024 * 1024
@@ -254,8 +254,10 @@ class Documents:
             raise ValueError('the content is not the named type')
         with self.lock:
             row = self._record(doc_id)
-            if row.value['format'] != 'latex':
-                raise ValueError('figures are for LaTeX documents')
+            if row.value['format'] == 'markdown' and sniffed == '.pdf':
+                raise ValueError('a figure of a Markdown solution is a PNG or JPEG')  # D395: the preview draws pictures, not PDF pages
+            if row.value['format'] not in DOCUMENT_FORMATS:
+                raise ValueError('figures are for LaTeX and Markdown documents')
             figures = self._dir(doc_id) / 'figures'
             if figures.is_symlink():
                 raise ValueError('invalid folder')
@@ -267,6 +269,24 @@ class Documents:
                 target = figures / ('%s-%d%s' % (stem, n, ext))
             _atomic_write(target, data)
             return {'path': 'figures/' + target.name, 'size': length, 'sha256': _sha(data)}
+
+    def figure(self, request):
+        """D395: the bytes of one PNG or JPEG of a document's folder, for the Markdown preview of `![](figures/x.png)`.
+        Request {id, path}; returns (media type, bytes). The type is the sniffed one, never the file name's."""
+        if type(request) is not dict or set(request) != {'id', 'path'}:
+            raise ValueError('invalid figure request')
+        if type(request['path']) is not str or os.path.splitext(request['path'])[1].lower() not in ('.png', '.jpg', '.jpeg'):
+            raise ValueError('a figure is a PNG or JPEG')
+        with self.lock:
+            target = self._find(request['id'], request['path'], 'asset')
+            with open(target, 'rb') as stream:
+                data = stream.read(MAX_ASSET + 1)
+        if len(data) > MAX_ASSET:
+            raise OverflowError('figure too large')
+        for magic, ext in IMAGE_MAGIC:
+            if data.startswith(magic) and ext != '.pdf':
+                return ('image/png' if ext == '.png' else 'image/jpeg'), data
+        raise ValueError('the content is not a PNG or JPEG')
 
     # ------------------------------------------------------------ create/update
     def create(self, request):

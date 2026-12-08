@@ -2,6 +2,7 @@
 address): sign-in with a device code, a document submitted as a pull request, two reviewers and
 the coordinator, the confirmation key, the merge, the Forum post and the key check. These results
 are mock results; they are not evidence of a working integration with github.com."""
+import hashlib
 import json
 import os
 import sys
@@ -73,6 +74,22 @@ class Workflow(unittest.TestCase):
         d = self.docs.create({'title': 'Σήματα 2025 ΚΑΝ', 'format': 'markdown', 'template': 'solution', 'course_id': None, 'course_title': 'Σήματα',
                               'year': '2025', 'period': 'ΚΑΝ', 'exam_label': '', 'problem': '', 'lang': 'el'})
         return d['id']
+
+    def test_a_figure_of_a_markdown_solution_travels_in_lysi(self):
+        """D395: `![](figures/x.png)` of a Markdown solution is saved in the document's folder and goes with the submission as
+        lysi/figures/x.png (the package build is local: no GitHub behaviour is claimed here, fake or real)."""
+        solver = self.sign_in('Solver')
+        doc = self.document()
+        folder = '3ο_Εξάμηνο/Σήματα/2025/ΚΑΝ'
+        png = b'\x89PNG\r\n\x1a\n' + bytes(range(64))
+        figure = self.docs.import_bytes(doc, 'διάγραμμα.png', png)
+        self.assertEqual(figure['path'], 'figures/διάγραμμα.png')
+        solver.upload_pdf(doc, PDF)
+        pv = solver.preview({'doc': doc, 'folder': folder, 'license': 'CC-BY-SA-4.0'})
+        self.assertTrue(pv['ok'], pv)
+        paths = [f['path'] for f in pv['files']]
+        self.assertIn(folder + '/lysi/figures/διάγραμμα.png', paths)
+        self.assertEqual(next(f['sha256'] for f in pv['files'] if f['path'].endswith('/figures/διάγραμμα.png')), hashlib.sha256(png).hexdigest())
 
     def test_full_workflow(self):
         solver = self.sign_in('Solver')

@@ -216,9 +216,48 @@ class Store(unittest.TestCase):
         for name, data in [('x.png', b'%PDF-1.4'), ('x.exe', png), ('x.jpg', png), ('.png', png), ('x.svg', b'<svg/>')]:
             with self.subTest(name=name), self.assertRaises(ValueError):
                 self.docs.import_asset(tex['id'], name, io.BytesIO(data), len(data))
+        # D395: a Markdown solution takes a PNG or JPEG as a figure (its preview draws it); a PDF page it cannot draw.
         md = create(self.docs)
-        with self.assertRaises(ValueError):
-            self.docs.import_asset(md['id'], 'x.png', io.BytesIO(png), len(png))
+        saved = self.docs.import_asset(md['id'], 'x.png', io.BytesIO(png), len(png))
+        self.assertEqual(saved['path'], 'figures/x.png')
+        jpg = b'\xff\xd8\xff\xe0' + b'0' * 16
+        self.assertEqual(self.docs.import_asset(md['id'], 'photo.JPG', io.BytesIO(jpg), len(jpg))['path'], 'figures/photo.JPG')
+        pdf = b'%PDF-1.4\n%%EOF\n'
+        for name, data in [('x.pdf', pdf), ('x.png', pdf), ('x.svg', b'<svg/>'), ('x.jpg', png)]:
+            with self.subTest(markdown=name), self.assertRaises(ValueError):
+                self.docs.import_asset(md['id'], name, io.BytesIO(data), len(data))
+        self.assertEqual(self.docs.import_asset(tex['id'], 'x.pdf', io.BytesIO(pdf), len(pdf))['path'], 'figures/x.pdf')  # LaTeX keeps PDF figures
+
+    def test_figure_bytes_for_the_markdown_preview(self):
+        """D395: POST /api/documents/figure answers the sniffed type and the bytes of a PNG or JPEG of the document, nothing else."""
+        md, other = create(self.docs), create(self.docs)
+        png = b'\x89PNG\r\n\x1a\n' + bytes(range(40))
+        jpg = b'\xff\xd8\xff\xe0' + bytes(range(40))
+        a = self.docs.import_bytes(md['id'], 'a.png', png)['path']
+        b = self.docs.import_bytes(md['id'], 'b.jpeg', jpg)['path']
+        self.assertEqual(self.docs.figure({'id': md['id'], 'path': a}), ('image/png', png))
+        self.assertEqual(self.docs.figure({'id': md['id'], 'path': b}), ('image/jpeg', jpg))
+        folder = Path(self.temp.name) / 'private' / 'documents' / md['id']
+        (folder / 'figures' / 'fake.png').write_bytes(b'<script>alert(1)</script>')  # a name is not a type
+        (folder / 'figures' / 'note.txt').write_bytes(b'x')
+        (folder / 'figures' / 'doc.pdf').write_bytes(b'%PDF-1.4\n')
+        for path in ('figures/fake.png', 'figures/note.txt', 'figures/doc.pdf', 'figures/none.png', '../a.png', 'figures/../../a.png',
+                     '/etc/passwd.png', 'figures\\a.png', '', None, 5):
+            with self.subTest(path=path), self.assertRaises((ValueError, KeyError)):
+                self.docs.figure({'id': md['id'], 'path': path})
+        with self.assertRaises(KeyError):
+            self.docs.figure({'id': other['id'], 'path': a})  # another document's folder has no such file
+        for bad in ({'id': md['id']}, {'id': md['id'], 'path': a, 'x': 1}, [], None):
+            with self.assertRaises(ValueError):
+                self.docs.figure(bad)
+        link = folder / 'figures' / 'link.png'
+        try:
+            link.symlink_to(folder / 'figures' / 'a.png')
+        except OSError:
+            link = None
+        if link is not None:
+            with self.assertRaises(KeyError):
+                self.docs.figure({'id': md['id'], 'path': 'figures/link.png'})  # never through a link
 
     def test_cover_is_set_replaced_and_removed_with_the_revision(self):
         doc = create(self.docs)
@@ -682,6 +721,18 @@ class HTTP(unittest.TestCase):
         self.assertEqual((status, added['path']), (200, 'figures/σχήμα.png'))
         self.assertEqual(self.req('/api/documents/import', 'POST', png, {**headers, 'Origin': 'https://evil.example.org'})[0], 403)
         self.assertEqual(self.req('/api/documents/import', 'POST', b'MZ', {**headers, 'X-DesMou-Name': 'x.png'})[0], 400)
+        # D395: a figure of a Markdown solution is drawn by its preview from this route (PNG/JPEG, the sniffed type, no cache).
+        mheaders = {**headers, 'X-DesMou-Document': doc['id']}
+        self.assertEqual(self.req('/api/documents/import', 'POST', png, mheaders)[1]['path'], 'figures/σχήμα.png')
+        status, raw = self.post('/api/documents/figure', {'id': doc['id'], 'path': 'figures/σχήμα.png'})
+        self.assertEqual((status, raw), (200, png))
+        self.assertEqual((self.last_headers['Content-Type'], self.last_headers['Cache-Control'], self.last_headers['X-Content-Type-Options']),
+                         ('image/png', 'no-store', 'nosniff'))
+        self.assertEqual(self.req('/api/documents/figure', 'POST', json.dumps({'id': doc['id'], 'path': 'figures/σχήμα.png'}), {**self.auth, 'Content-Type': 'application/json'})[0], 403)  # no Origin
+        self.assertEqual(self.post('/api/documents/figure', {'id': doc['id'], 'path': 'figures/none.png'})[0], 404)
+        self.assertEqual(self.post('/api/documents/figure', {'id': doc['id'], 'path': '../x.png'})[0], 400)
+        self.assertEqual(self.post('/api/documents/figure', {'id': doc['id'], 'path': 'main.md'})[0], 400)
+        self.assertEqual(self.post('/api/documents/figure', {'id': doc['id']})[0], 400)
         self.assertEqual(self.post('/api/documents/delete', {'id': doc['id'], 'expected': None})[0], 409)
         self.assertEqual(self.post('/api/documents/delete', {'id': doc['id'], 'expected': doc['revision']})[0], 200)
 

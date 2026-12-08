@@ -17,7 +17,10 @@ import argparse
 import json
 import os
 import re
+import struct
 import tempfile
+import time
+import zlib
 from urllib.parse import urlsplit
 
 from tools.browser_e2e import require, running_server
@@ -60,6 +63,17 @@ PASTE_CARRIES = """() => { const i = document.createElement('div'); let n = -1;
   const dt = new DataTransfer(); dt.items.add(new File(['x'], 'x.png', { type: 'image/png' }));
   i.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
   return n === 1; }"""
+
+
+def png_bytes(width, height):
+    """A real PNG (white, black bars) written here, so the Inbox has a file the page can decode."""
+    rows = b''
+    for y in range(height):
+        rows += b'\x00' + bytes(0 if (x // 12) % 2 == 0 and 10 < y < height - 10 else 255 for x in range(width))
+    def chunk(kind, data):
+        body = kind + data
+        return struct.pack('>I', len(data)) + body + struct.pack('>I', zlib.crc32(body) & 0xffffffff)
+    return b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', width, height, 8, 0, 0, 0, 0)) + chunk(b'IDAT', zlib.compress(rows)) + chunk(b'IEND', b'')
 
 
 def run(browser, server):
@@ -153,16 +167,61 @@ def run(browser, server):
     expect(panel).to_contain_text('Διαβάστηκε από εικόνα')
     out['builder'] = ('pasted' if pastes else 'dropped (no scripted paste here)') + ' on the builder, read into its code box'
 
-    # 7. A picture dropped on the Markdown source opens the box with it; «Insert» goes back to that solution.
+    # 7. A picture dropped on the Markdown source asks one question (D395): «as an equation» opens the box with it, «Insert» goes back.
     before = src.input_value()
     page.evaluate(DROP, ['.docs-editor-panel .docs-source', 'dropped.png', 500, 200, 'image/png'])
+    ask = ed.locator('[data-docs-picture]')
+    expect(ask).to_be_visible()
+    expect(ask).to_contain_text('dropped.png')
+    expect(ask.locator('[data-docs-as-figure]')).to_be_visible()
+    ask.locator('[data-docs-as-equation]').click()
     expect(box.locator('[data-imgtex-size]')).to_contain_text('500 × 200')
     expect(latex).to_have_value(re.compile(r'^\\frac\{a\}\{b\} \+ \d$'))
     box.locator('[data-imgtex-insert]').click()
     expect(box.locator('[data-imgtex-status]')).to_contain_text('κέρσορα')
     page.evaluate("(id) => dockOpen('editor', id)", md['id'])
     require(len(src.input_value()) > len(before), 'inserted back into the solution it came from')
-    out['md_source'] = 'dropped on the Markdown source, read in the box, inserted back'
+    require('figures/dropped.png' not in json.dumps(server.documents.files(md['id'])), 'read as an equation: no figure was saved')
+    out['md_source'] = 'dropped on the Markdown source: asked, read as an equation in the box, inserted back'
+
+    # 7b. The same drop answered «as a figure»: saved beside the solution, `![](figures/…)` at the caret, drawn in the preview (D395, I3).
+    src.evaluate('(ta) => { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); ta.dispatchEvent(new Event("select")); }')
+    page.evaluate(DROP, ['.docs-editor-panel .docs-source', 'diagram.png', 360, 140, 'image/png'])
+    ask = ed.locator('[data-docs-picture]')
+    expect(ask).to_be_visible()
+    ask.locator('[data-docs-as-figure]').click()
+    expect(src).to_have_value(re.compile(r'!\[\]\(figures/diagram\.png\)\n\n$'))
+    require('figures/diagram.png' in json.dumps(server.documents.files(md['id'])), 'the figure is in the solution\'s folder')
+    require((server.documents._dir(md['id']) / 'figures' / 'diagram.png').read_bytes().startswith(b'\x89PNG'), 'a PNG on disk')
+    picture = ed.locator('.md-preview img.md-figure')
+    expect(picture).to_have_count(1)
+    expect(picture).to_have_js_property('naturalWidth', 360)  # really loaded from the engine, not a label
+    expect(picture).to_have_attribute('data-figure', 'figures/diagram.png')
+    expect(ed.locator('.md-preview .md-img')).to_have_count(0)
+    out['md_figure'] = 'a picture dropped on the Markdown source, answered «as a figure»: saved, inserted, drawn in the preview (360 px wide)'
+    # A picture of another type than the engine keeps (a WebP) can only be read as an equation: no «as a figure» button.
+    page.evaluate("""async () => {
+      const c = document.createElement('canvas'); c.width = 40; c.height = 20; c.getContext('2d').fillRect(0, 0, 20, 10);
+      const blob = await new Promise((r) => c.toBlob(r, 'image/webp'));
+      const type = blob && blob.type === 'image/webp' ? 'image/webp' : 'image/gif';
+      const dt = new DataTransfer(); dt.items.add(new File([blob || new Blob(['GIF89a'])], 'odd.' + type.split('/')[1], { type }));
+      const target = document.querySelector('.docs-editor-panel .docs-source');
+      for (const kind of ['dragenter', 'dragover', 'drop']) target.dispatchEvent(new DragEvent(kind, { bubbles: true, cancelable: true, dataTransfer: dt }));
+    }""")
+    expect(ed.locator('[data-docs-picture] [data-docs-as-equation]')).to_be_visible()
+    expect(ed.locator('[data-docs-picture] [data-docs-as-figure]')).to_have_count(0)
+    ed.locator('[data-docs-picture]').get_by_role('button', name='Άκυρο').click()
+    expect(ed.locator('[data-docs-picture]')).to_have_count(0)
+    # A pasted screenshot asks the same question (a drop stands in where a script cannot paste a file).
+    if pastes:
+        page.evaluate(PASTE, ['.docs-editor-panel .docs-source', 'screenshot.png', 280, 120])
+    else:
+        page.evaluate(DROP, ['.docs-editor-panel .docs-source', 'screenshot.png', 280, 120, 'image/png'])
+    expect(ed.locator('[data-docs-picture]')).to_contain_text('screenshot.png')
+    ed.locator('[data-docs-picture] [data-docs-as-figure]').click()
+    expect(src).to_have_value(re.compile(r'!\[\]\(figures/screenshot\.png\)\n\n$'))
+    expect(ed.locator('.md-preview img.md-figure')).to_have_count(2)
+    out['md_paste'] = ('pasted' if pastes else 'dropped (no scripted paste here)') + ' screenshot: asked, kept as a figure; a WebP offers only the equation'
 
     # 8. A picture dropped on a LaTeX source: a figure, and the offer to read it.
     page.locator('#docs').click()
@@ -183,6 +242,22 @@ def run(browser, server):
     out['refused'] = 'a PDF dropped on the box: refused with a message'
 
     require(len(server.inbox.list()['entries']) == inbox_before, 'the Inbox took none of the drops')
+    # 10. The Inbox: an image entry has «Διάβασέ το ως εξίσωση» and it opens the box with the file; nothing is attached or saved (D395, I3).
+    pic = server.inbox._folder() / 'equation.png'
+    pic.write_bytes(png_bytes(240, 90))
+    stamp = time.time() - 60
+    os.utime(pic, (stamp, stamp))
+    page.locator('#inbox').click()
+    page.evaluate('() => inboxRefresh()')
+    entry = page.locator('.inbox-root .inbox-entry', has_text='equation.png')
+    expect(entry).to_have_count(1)
+    entry.locator('[data-inbox-action="equation"]').click()
+    expect(box.locator('[data-imgtex-size]')).to_contain_text('240 × 90')
+    expect(latex).to_have_value(re.compile(r'^\\frac\{a\}\{b\} \+ \d$'))
+    require(server.inbox.attachments()['attachments'] == [], 'reading an Inbox image attaches nothing')
+    require(pic.is_file(), 'the Inbox file is still there')
+    out['inbox'] = 'an Inbox image: «Διάβασέ το ως εξίσωση» opens the box with it (240 × 90)'
+
     require(not errors, 'no page error: %r' % errors)
     require(not foreign, 'no foreign request: %r' % foreign[:3])
     context.close()

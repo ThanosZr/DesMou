@@ -126,7 +126,9 @@ function mdInlineDom(doc,parent,nodes){
     else if(n.t==='math'){const e=mdEl(doc,n.display?'div':'span','md-math'+(n.display?' md-display':''),n.v);e.dataset.tex=n.v;parent.append(e);}
     else if(n.t==='em'||n.t==='strong'||n.t==='del'){const e=doc.createElement(n.t);mdInlineDom(doc,e,n.c);parent.append(e);}
     else if(n.t==='link'){const e=mdEl(doc,'span','md-link');e.title=n.href;mdInlineDom(doc,e,n.c);parent.append(e);}
-    else if(n.t==='img')parent.append(mdEl(doc,'span','md-img','🖼 '+(n.alt||n.src)));
+    else if(n.t==='img'){const e=mdEl(doc,'span','md-img','🖼 '+(n.alt||n.src));
+      // D395: a picture of the solution's own folder (`![](figures/x.png)`) is named for the page that can fetch it (web/docs.js); anywhere else it stays a label.
+      const f=/^(?:\.\/)?(figures\/[^\/\\\u0000-\u001f]+\.(?:png|jpe?g))$/i.exec(n.src||'');if(f)e.dataset.figure=f[1];parent.append(e);}
   }
 }
 // T007 slice 8 (D144): every block element carries data-line / data-line-end (1-based source
