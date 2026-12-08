@@ -76,7 +76,7 @@ eq([C('imgtexScreenshotKey')('Win32'), C('imgtexScreenshotKey')('MacIntel'), C('
 eq([C('imgtexBlock')('x^2', 'markdown'), C('imgtexBlock')('x^2', 'latex')], ['$$\nx^2\n$$\n', '\\[\nx^2\n\\]\n'], 'Markdown $$…$$, LaTeX \\[…\\]');
 const put = [];
 context.docsInsert = (st, text) => put.push([st.id, text]);
-context.dockTabs = () => [{ kind: 'editor', ref: 'last' }];
+context.dockTabs = () => [{ kind: 'editor', ref: 'from' }, { kind: 'editor', ref: 'last' }];  // D396: the picture's own solution is kept while its tab is open
 context.docsEditors = new Map([['last', { id: 'last', meta: { format: 'markdown' }, ui: { ta: { isConnected: true } } }]]);
 context.workspaceOpen = () => {};
 eq(C('imgtexInsert')('a+b'), true, 'into the last open solution');
@@ -84,6 +84,10 @@ const source2 = { id: 'from', meta: { format: 'latex' }, ui: { ta: { isConnected
 C('imgtexOpenWith')([], source2);
 C('imgtexInsert')('c');
 eq(put, [['last', '$$\na+b\n$$\n'], ['from', '\\[\nc\n\\]\n']], 'then into the solution the picture came from');
+// D396: with the box as a tab the solution is not on screen, but its tab is open: the insertion still goes to it, not to the last one opened.
+context.dockTabs = () => [{ kind: 'editor', ref: 'last' }];
+C('imgtexInsert')('d');
+eq(put.at(-1), ['last', '$$\nd\n$$\n'], 'a picture whose solution was closed goes to the last open one');
 source2.ui.ta.isConnected = false;
 C('imgtexInsert')('d');
 eq(put.at(-1), ['last', '$$\nd\n$$\n'], 'that solution closed: the last open one');
