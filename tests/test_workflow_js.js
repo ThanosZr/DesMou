@@ -53,6 +53,17 @@ for (const l of ['el', 'en']) {
   assert.ok(w.after.includes('sandbox_readback --pull') && !/github_pat_|ghp_/.test(w.after), l + ' after'); checks++;
   assert.ok(w.s5.includes('Bypass list') && w.s5.includes('Import'), l + ' s5'); checks++;
 }
+// D387 (slice G1): the steps of sending through the person's own fork, in both languages, and the names kept in the Greek reasons.
+for (const l of ['el', 'en']) {
+  const w = run(`wfWords.${l}`);
+  for (const k of ['appName', 'routeTitle', 'routeWhy', 'rs1', 'rs1h', 'rs1b', 'rs2', 'rs2h', 'rs2b', 'rs3', 'noAppName', 'routeReady', 'checkAgain', 'viaFork']) { assert.ok(typeof w[k] === 'string' && w[k].length > 3, l + ' ' + k); checks++; }
+  assert.ok(w.routeReady.includes('{n}') && w.viaFork.includes('{n}'), l + ' fork name placeholder'); checks++;
+  assert.ok(w.rs1h.includes('Create fork') && w.rs2h.includes('Install'), l + ' the words on the GitHub pages stay as GitHub writes them'); checks++;
+}
+eq(run(`wfTr('make your own fork of Org/Sandbox on GitHub, then send again')`), 'Φτιάξε πρώτα το δικό σου fork του Org/Sandbox στο GitHub και μετά ξαναπάτα την αποστολή', 'fork missing');
+eq(run(`wfTr('install the GitHub App on your fork Newbie/Sandbox, then send again')`), 'Εγκατάστησε το GitHub App στο fork σου Newbie/Sandbox και μετά ξαναπάτα την αποστολή', 'App missing on the fork');
+eq(run(`wfFromFork({head_repo: 'Newbie/Sandbox'}, {config: {repo: 'Org/Sandbox'}})`), ' · από το fork Newbie/Sandbox', 'a head in a fork is said');
+eq(run(`wfFromFork({head_repo: 'org/sandbox'}, {config: {repo: 'Org/Sandbox'}})`), '', 'a head in the sandbox itself says nothing');
 context.lang = 'en';
 eq(run(`wfTr('sign in to GitHub first')`), 'sign in to GitHub first', 'English stays');
 console.log(`workflow: ${checks} checks passed`);

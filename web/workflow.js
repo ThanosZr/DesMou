@@ -47,6 +47,12 @@ const wfWords={en:{
     maintainer:'Maintainer (you)',coordinators:'Coordinators',reviewersIn:'Reviewers (at least 2)',solvers:'Solvers (empty: anyone with write access)',makeKit:'Create the files',kitDone:'Created in {n}',
     newRepo:'New repository',newOrg:'New organization (free)',newApp:'New GitHub App (in the organization)',rulesets:'Rulesets of the sandbox',access:'Collaborators of the sandbox',
     qr:'QR for a phone',qrHint:'Scan it with the phone: the pull request opens in GitHub Mobile or the browser, where you can review and approve.',
+    appName:'GitHub App name (the one in github.com/apps/<name>; the owner gives it)',
+    routeTitle:'Sending through your own fork',routeWhy:'You have no role in the sandbox, so your solution is sent from your own copy (a fork) of the repository. The two steps below are done once.',
+    rs1:'Make your own fork',rs1h:'Press the button, then «Create fork» on the GitHub page.',rs1b:'Open the Fork page on GitHub',
+    rs2:'Let the App work on your fork',rs2h:'On the GitHub page choose your account, then «Only select repositories», your fork and «Install».',rs2b:'Open the App\'s installation page',
+    rs3:'Press «Send as pull request» above',noAppName:'First write the GitHub App\'s name in the Settings (the owner gives it).',
+    routeReady:'Everything is ready: your solution will be sent from your fork {n}.',checkAgain:'Check again',viaFork:'from the fork {n}',
     failed:'Failed: {n}',busy:'Working…'},
 el:{
     title:'Ροή GitHub (Mplas)',intro:'Λύσε, έλεγξε και δημοσίευσε λύσεις θεμάτων με τη ροή Git του Mplas, χωρίς git: το DesMou κάνει για σένα τα commits και τα pull requests. Τους κανόνες τους επιβάλλει το GitHub· το DesMou διαβάζει τα αρχεία του GitHub.',
@@ -87,6 +93,12 @@ el:{
     maintainer:'Maintainer (εσύ)',coordinators:'Συντονιστές',reviewersIn:'Ελεγκτές (τουλάχιστον 2)',solvers:'Λύτες (κενό: όποιος έχει δικαίωμα εγγραφής)',makeKit:'Δημιουργία αρχείων',kitDone:'Δημιουργήθηκαν στο {n}',
     newRepo:'Νέο repository',newOrg:'Νέο organization (δωρεάν)',newApp:'Νέο GitHub App (στο organization)',rulesets:'Rulesets του sandbox',access:'Συνεργάτες του sandbox',
     qr:'QR για κινητό',qrHint:'Σκάναρέ το με το κινητό: το pull request ανοίγει στο GitHub Mobile ή στον browser, όπου μπορείς να ελέγξεις και να εγκρίνεις.',
+    appName:'Όνομα του GitHub App (αυτό που φαίνεται στο github.com/apps/<όνομα>· το δίνει ο ιδιοκτήτης)',
+    routeTitle:'Αποστολή μέσω του δικού σου fork',routeWhy:'Δεν έχεις ρόλο στο sandbox, οπότε η λύση σου θα σταλεί από ένα δικό σου αντίγραφο (fork) του repository. Τα δύο βήματα παρακάτω γίνονται μία φορά.',
+    rs1:'Φτιάξε το δικό σου fork',rs1h:'Πάτα το κουμπί και, στη σελίδα του GitHub, πάτα «Create fork».',rs1b:'Άνοιγμα της σελίδας Fork στο GitHub',
+    rs2:'Άφησε το App να δουλεύει στο fork σου',rs2h:'Στη σελίδα του GitHub διάλεξε τον λογαριασμό σου, μετά «Only select repositories», το fork σου και «Install».',rs2b:'Άνοιγμα της σελίδας εγκατάστασης του App',
+    rs3:'Πάτα «Αποστολή ως pull request» πιο πάνω',noAppName:'Γράψε πρώτα στις Ρυθμίσεις το όνομα του GitHub App (το δίνει ο ιδιοκτήτης).',
+    routeReady:'Όλα έτοιμα: η λύση σου θα σταλεί από το fork σου, {n}.',checkAgain:'Έλεγχος ξανά',viaFork:'από το fork {n}',
     failed:'Απέτυχε: {n}',busy:'Γίνεται…'}};
 const wfw=(k,n,m)=>{const s=(wfWords[typeof lang==='string'&&lang==='el'?'el':'en'][k])??wfWords.en[k]??k;return s.replace('{n}',n===undefined?'':String(n)).replace('{a}',n===undefined?'':String(n)).replace('{b}',m===undefined?'':String(m));};
 // The backend's reasons are English (logs, tests); in Greek they are shown with these renderings.
@@ -130,11 +142,20 @@ const WF_EL=[
     [/^the App has no device flow \(owner: enable it\)$/,'Το GitHub App δεν έχει Device Flow (ο ιδιοκτήτης τσεκάρει «Enable Device Flow» στις ρυθμίσεις του App)'],
     [/^wrong client ID$/,'Λάθος client ID του GitHub App (Ροή GitHub → Ρυθμίσεις· ξεκινά με Iv και δεν είναι το App ID)'],
     [/^GitHub refused the sign-in \((.*)\)$/,'Το GitHub αρνήθηκε τη σύνδεση ($1)'],[/^the code expired; start again$/,'ο κωδικός έληξε· ξεκίνα ξανά'],
+    [/^the fork route needs the sign-in with the GitHub App \(device code\), not a token$/,'Η αποστολή μέσω fork θέλει σύνδεση με το GitHub App (κωδικός συσκευής), όχι με token'],
+    [/^make your own fork of (.*) on GitHub, then send again$/,'Φτιάξε πρώτα το δικό σου fork του $1 στο GitHub και μετά ξαναπάτα την αποστολή'],
+    [/^install the GitHub App on your fork (.*), then send again$/,'Εγκατάστησε το GitHub App στο fork σου $1 και μετά ξαναπάτα την αποστολή'],
+    [/^your fork's (.*) has changes of its own that conflict with the sandbox's: make a new fork$/,'Το fork σου έχει δικές του αλλαγές στον κλάδο $1 που συγκρούονται με το sandbox: διέγραψε το fork στο GitHub και φτιάξε νέο'],
+    [/^your fork's (.*) differs from the sandbox's \(it has changes of its own, or the sandbox has just changed\): send again, and if it repeats make a new fork$/,'Ο κλάδος $1 του fork σου διαφέρει από του sandbox (έχει δικές του αλλαγές ή το sandbox μόλις άλλαξε): ξαναπάτα την αποστολή· αν επαναληφθεί, φτιάξε νέο fork'],
+    [/^GitHub could not bring your fork up to date \((.*)\)$/,'Το GitHub δεν μπόρεσε να ενημερώσει το fork σου ($1)'],
+    [/^you cannot write to your fork$/,'Δεν μπορείς να γράψεις στο fork σου'],[/^this submission lives in a fork of another account$/,'Αυτή η υποβολή βρίσκεται σε fork άλλου λογαριασμού'],
+    [/^GitHub did not let the App open the pull request on (.*) from your fork \(the owner has to install the App on the sandbox and allow it on any account\)$/,'Το GitHub δεν άφησε το App να ανοίξει το pull request στο $1 από το fork σου (ο ιδιοκτήτης πρέπει να έχει εγκαταστήσει το App στο sandbox και να το επιτρέπει σε οποιονδήποτε λογαριασμό)'],
+    [/^the GitHub App's name is not set \(GitHub workflow → Settings; the owner gives it\)$/,'Δεν έχει οριστεί το όνομα του GitHub App (Ροή GitHub → Ρυθμίσεις· το δίνει ο ιδιοκτήτης)'],
     [/^start again$/,'ξεκίνα ξανά'],[/^refused$/,'απορρίφθηκε'],[/^no answer$/,'καμία απάντηση από το GitHub'],
 ];
 function wfTr(text){if(typeof text!=='string'||lang!=='el')return text;for(const [re,el] of WF_EL)if(re.test(text))return text.replace(re,el);return text;}
 const wfPanels=new Set();
-const wf={status:null,docs:null,doc:null,folder:'',license:'',preview:null,consent:false,outbox:null,pulls:null,detail:null,message:'',busy:false,post:null,verify:null,kit:null,login:null,timer:null,update:null,reviewText:'',verifyText:'',tokenText:'',settingsDraft:null,qr:null,ownerOpen:false};
+const wf={status:null,docs:null,doc:null,folder:'',license:'',preview:null,consent:false,outbox:null,pulls:null,detail:null,message:'',busy:false,post:null,verify:null,kit:null,login:null,timer:null,update:null,reviewText:'',verifyText:'',tokenText:'',settingsDraft:null,qr:null,ownerOpen:false,route:undefined,routeTimer:null};
 // Typed text lives here, not only in the inputs: the view is drawn again on every change.
 // The local API with the reason of a refusal (the shared api() keeps only the status).
 async function wfApi(path,body){
@@ -146,11 +167,11 @@ async function wfApi(path,body){
 function wfPanel(panel){wfPanels.add(panel);wfDraw();if(!wf.status)wfRefreshStatus();}
 function wfDraw(){for(const p of [...wfPanels]){if(!p.isConnected&&!dockMounts.has(p.dataset.panelView)){wfPanels.delete(p);continue;}wfRender(p);}}
 async function wfRun(fn){if(wf.busy)return;wf.busy=true;wf.message=wfw('busy');wfDraw();try{await fn();if(wf.message===wfw('busy'))wf.message='';}catch(e){wf.message=wfw('failed',wfTr(e.message))+(e.details&&Array.isArray(e.details)?' · '+e.details.map(wfTr).join(' · '):'');}finally{wf.busy=false;wfDraw();}}
-async function wfRefreshStatus(){try{wf.status=await wfApi('/api/github/status');wf.login=wf.status.login;}catch(e){wf.message=wfw('failed',e.message);}wfDraw();if(wf.login?.status==='waiting')wfPoll();}
+async function wfRefreshStatus(){wf.route=undefined;try{wf.status=await wfApi('/api/github/status');wf.login=wf.status.login;}catch(e){wf.message=wfw('failed',e.message);}wfDraw();if(wf.login?.status==='waiting')wfPoll();}
 function wfPoll(){clearTimeout(wf.timer);wf.timer=setTimeout(async()=>{try{wf.login=await wfApi('/api/github/login/state');}catch{wf.login=null;}if(wf.login?.status==='waiting')wfPoll();else await wfRefreshStatus();wfDraw();},2000);}
 // The editor's "Submit" button opens this view with the document chosen.
 function wfSubmitButton(st){const b=button('⇪ '+(lang==='el'?'Υποβολή':'Submit'),()=>wfSubmitDoc(st.id));b.dataset.wfSubmit='1';b.title=wfw('submit');return b;}
-async function wfSubmitDoc(id){if(typeof docsFlushAll==='function')await docsFlushAll();wf.doc=id;wf.preview=null;wf.consent=false;wf.update=null;wf.folder='';workspaceOpen('github');await wfLoadDocs();wfDraw();}
+async function wfSubmitDoc(id){if(typeof docsFlushAll==='function')await docsFlushAll();wf.doc=id;wf.preview=null;wf.consent=false;wf.update=null;wf.folder='';wf.docs=null;/* a list read earlier may not hold a document made since: the card would fall back to the first one */workspaceOpen('github');await wfLoadDocs();wfDraw();}
 async function wfLoadDocs(){try{wf.docs=(await api('/api/documents')).documents.filter(d=>!d.missing);}catch{wf.docs=[];}if(!wf.doc&&wf.docs.length)wf.doc=wf.docs[0].id;if(!wf.folder)wf.folder=wfDefaultFolder(wf.docs.find(d=>d.id===wf.doc));}
 // The exam folder a document most likely belongs to (desmou.workflow.package.default_folder).
 function wfDefaultFolder(d){
@@ -208,6 +229,7 @@ function wfSettingsCard(root,s){
     const card=node('details');card.className='planner-card wf-settings';card.open=!s.config.repo||!!wf.settingsDraft;card.append(node('summary',wfw('settings')));root.append(card);
     const v=wf.settingsDraft||(wf.settingsDraft=null,{...s.config});const edit=()=>{wf.settingsDraft=v;};
     card.append(wfField(wfw('repo'),wfInput(v.repo,141,x=>{v.repo=x.trim();edit();})),wfField(wfw('client'),wfInput(v.client_id,60,x=>{v.client_id=x.trim();edit();})),
+        wfField(wfw('appName'),wfInput(v.app||'',63,x=>{v.app=x.trim().toLowerCase();edit();})),
         wfField(wfw('window'),wfSelect([['browser',wfw('w_browser')],['app',wfw('w_app')]],v.window,x=>{v.window=x;edit();})));
     const keep=node('input');keep.type='checkbox';keep.checked=v.keep_signin;keep.onchange=()=>{v.keep_signin=keep.checked;edit();};
     const kl=node('label');kl.append(keep,node('span',' '+wfw('keep')));card.append(kl);
@@ -242,16 +264,44 @@ function wfSubmitCard(root,s){
     prep.disabled=!wf.consent||!s.config.repo;prep.dataset.wfPrepare='1';card.append(prep);
 }
 async function wfPreview(){if(typeof docsFlushAll==='function')await docsFlushAll();wf.preview=await wfApi('/api/workflow/preview',{doc:wf.doc,folder:wf.folder,license:wf.license});}
+// D387 (slice G1): without a role the solution goes through the person's own fork. The route is asked with reads only, and
+// while a step is still theirs the question is asked again every few seconds, so the steps tick themselves.
+async function wfLoadRoute(){
+    clearTimeout(wf.routeTimer);
+    try{wf.route=await wfApi('/api/workflow/route');}catch(e){wf.route={route:'error',error:wfTr(e.message)};}
+    if(wf.route?.route==='fork'&&wf.route.step)wf.routeTimer=setTimeout(()=>{if([...wfPanels].some(p=>p.isConnected))wfLoadRoute().then(wfDraw);},4000);
+}
+function wfRouteBox(card,s){
+    if(!s.account.signed_in||!s.config.repo||!wf.outbox?.some(i=>i.state==='prepared'))return;
+    if(wf.route===undefined){wf.route=null;wfLoadRoute().then(wfDraw);}
+    const r=wf.route;if(!r||r.route==='direct')return;
+    const box=node('section');box.className='wf-route';box.dataset.wfRoute=r.route==='error'?'error':(r.step||'ready');card.append(box);
+    if(r.route==='error'){box.append(node('p',r.error));return;}
+    box.append(node('h4',wfw('routeTitle')),node('p',wfw('routeWhy')));
+    const list=node('ol');list.className='wf-steps';
+    const step=(n,done,title,hint,action)=>{const li=node('li');li.className='wf-step'+(done?' wf-done':'');li.dataset.wfRouteStep=String(n);li.dataset.done=done?'1':'';
+        const t=node('strong',(done?'✓ ':'○ ')+title);li.append(t,node('p',hint));if(action&&!done)li.append(action);list.append(li);};
+    const fork=button(wfw('rs1b'),()=>wfOpen('fork'));fork.dataset.wfOpenFork='1';
+    const install=button(wfw('rs2b'),()=>wfOpen('install'));install.dataset.wfOpenInstall='1';install.disabled=!r.fork||!r.app;
+    step(1,!!r.fork,wfw('rs1'),wfw('rs1h'),fork);
+    step(2,!!r.fork&&!r.step,wfw('rs2'),r.app?wfw('rs2h'):wfw('noAppName'),install);
+    step(3,false,wfw('rs3'),r.step?'':wfw('routeReady',r.fork),null);
+    box.append(list,button(wfw('checkAgain'),()=>wfRun(async()=>{await wfLoadRoute();})));
+}
 async function wfLoadOutbox(){wf.outbox=(await wfApi('/api/workflow/outbox')).items;}
 function wfOutboxCard(root,s){
     const card=plannerCard(root,wfw('outbox'));card.dataset.wfOutbox='1';
     if(wf.outbox===null){wfLoadOutbox().then(wfDraw,()=>{});return;}
     if(!wf.outbox.length){card.append(node('p',wfw('empty')));return;}
+    wfRouteBox(card,s);
     for(const item of wf.outbox){
         const row=node('div');row.className='wf-row';row.dataset.wfItem=item.id;
-        row.append(node('strong',item.doc_title||item.title),node('span',' · '+item.folder+' · '+(item.state==='sent'||item.pull?wfw('s_sent',item.pull.number):wfw('s_prepared'))));
+        row.append(node('strong',item.doc_title||item.title),node('span',' · '+item.folder+' · '+(item.state==='sent'||item.pull?wfw('s_sent',item.pull.number):wfw('s_prepared'))+(item.pull?.fork?' · '+wfw('viaFork',item.pull.fork):'')));
         const actions=node('div');actions.className='wf-actions';
-        if(item.state==='prepared'){const b=button(item.pull?wfw('sendUpdate'):wfw('send'),()=>wfRun(async()=>{const r=await wfApi('/api/workflow/send',{id:item.id,fingerprint:item.fingerprint});await wfLoadOutbox();await wfShow(r.pull.number);}));b.dataset.wfSend='1';b.disabled=!s.account.signed_in;actions.append(b);}
+        if(item.state==='prepared'){const b=button(item.pull?wfw('sendUpdate'):wfw('send'),()=>wfRun(async()=>{let r;
+            try{r=await wfApi('/api/workflow/send',{id:item.id,fingerprint:item.fingerprint});}
+            catch(e){if(e.details?.step){await wfLoadRoute();wf.message=wfTr(e.message);return;}throw e;}  // a step that is the person's: the box above shows it
+            wf.route=undefined;await wfLoadOutbox();await wfShow(r.pull.number);}));b.dataset.wfSend='1';b.disabled=!s.account.signed_in;actions.append(b);}
         if(item.pull){actions.append(button(wfw('status'),()=>wfRun(()=>wfShow(item.pull.number))),button(wfw('openPr'),()=>wfOpen('pull',item.pull.number)));
             if(item.state==='sent')actions.append(button(wfw('newVersion'),()=>{wf.doc=item.doc_id;wf.folder=item.folder;wf.update=item.id;wf.preview=null;wfDraw();}));}
         actions.append(button(wfw('discard'),()=>wfRun(async()=>{await wfApi('/api/workflow/discard',{id:item.id});await wfLoadOutbox();})));
@@ -261,6 +311,8 @@ function wfOutboxCard(root,s){
 async function wfShow(number){wfSetDetail(await wfApi('/api/workflow/pull',{number}));wf.post=null;}
 // The list row of a pull request follows its detail (one source: GitHub's records just read).
 function wfSetDetail(d){wf.detail=d;const row=wf.pulls?.find(x=>x.pull.number===d.pull.number);if(row){row.pull=d.pull;row.evaluation=d.evaluation;}}
+// A submission of a person without a role has its head in their fork: said where it is read from.
+function wfFromFork(pull,s){return pull.head_repo&&s.config.repo&&pull.head_repo.toLowerCase()!==s.config.repo.toLowerCase()?' · '+wfw('viaFork',pull.head_repo):'';}
 function wfStateChip(e){const c=node('span',wfw('st_'+e.state));c.className='wf-state wf-'+e.state.toLowerCase();return c;}
 function wfSummary(e){
     const out=[wfw('reviewers',e.reviewers.length,e.required_reviews)+(e.reviewers.length?' ('+e.reviewers.map(x=>'@'+x).join(', ')+')':''),wfw('coordinator')+': '+(e.coordinator?'@'+e.coordinator+' '+wfw('ok'):wfw('missing'))];
@@ -275,10 +327,10 @@ function wfReviewCard(root,s){
     card.append(button(wfw('refresh'),()=>wfRun(async()=>{wf.pulls=(await wfApi('/api/workflow/pulls')).items;})));
     if(wf.pulls){if(!wf.pulls.length)card.append(node('p',wfw('noPulls')));
         for(const it of wf.pulls){const row=node('div');row.className='wf-row';row.dataset.wfPull=String(it.pull.number);
-            row.append(node('strong','#'+it.pull.number+' '+it.pull.title),wfStateChip(it.evaluation),node('small',' @'+it.pull.author+' · '+wfSummary(it.evaluation)),button(wfw('open'),()=>wfRun(()=>wfShow(it.pull.number))));card.append(row);}}
+            row.append(node('strong','#'+it.pull.number+' '+it.pull.title),wfStateChip(it.evaluation),node('small',' @'+it.pull.author+' · '+wfSummary(it.evaluation)+wfFromFork(it.pull,s)),button(wfw('open'),()=>wfRun(()=>wfShow(it.pull.number))));card.append(row);}}
     const d=wf.detail;if(!d)return;
     const box=node('section');box.className='wf-detail';box.dataset.wfDetail=String(d.pull.number);
-    box.append(node('h4','#'+d.pull.number+' '+d.pull.title),wfStateChip(d.evaluation),node('p',wfSummary(d.evaluation)),
+    box.append(node('h4','#'+d.pull.number+' '+d.pull.title),wfStateChip(d.evaluation),node('p',wfSummary(d.evaluation)+wfFromFork(d.pull,s)),
         node('p',wfw('myRoles',(d.my_roles.length?d.my_roles:['none']).map(r=>wfw('r_'+r)).join(', '))));
     const top=node('div');top.className='wf-actions';top.append(button(wfw('openPr'),()=>wfOpen('pull',d.pull.number)),button(wfw('refresh'),()=>wfRun(()=>wfShow(d.pull.number))),
         button(wfw('qr'),()=>wfRun(async()=>{wf.qr=wf.qr?.number===d.pull.number?null:{number:d.pull.number,...await wfApi('/api/workflow/qr',{number:d.pull.number})};})));box.append(top);

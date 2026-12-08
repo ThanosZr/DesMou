@@ -29,3 +29,11 @@
 .wf-guide { padding-left: 1.4rem; margin: .4rem 0; }
 .wf-guide > li { margin: .2rem 0 .8rem; }
 .wf-guide > li > p { margin: .2rem 0; max-width: 60rem; }
+/* D387 (slice G1): the steps of sending through the person's own fork. */
+.wf-route { margin: .5rem 0; padding: .5rem .8rem; border: 1px solid color-mix(in srgb, currentColor 18%, transparent); border-left: 4px solid var(--k-a36b00); border-radius: .5rem; }
+.wf-route > h4 { margin: .1rem 0 .3rem; }
+.wf-route > p { margin: .2rem 0; max-width: 60rem; }
+.wf-steps { margin: .4rem 0; padding-left: 1.4rem; }
+.wf-step { margin: .3rem 0 .7rem; }
+.wf-step > p { margin: .15rem 0 .3rem; max-width: 60rem; opacity: .9; }
+.wf-step.wf-done > strong { color: var(--k-1e7d32); }

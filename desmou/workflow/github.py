@@ -10,6 +10,14 @@ A submission is one commit made through the Git Database API (blobs, a tree, a c
 ``submissions/<id>``), then one pull request into the default branch, so no git executable is
 needed. It is idempotent: the same package on the same branch makes no second commit and no
 second pull request, and every blob id GitHub returns is checked against the one computed locally.
+
+Two routes (D387, slice G1). With push access (a role) the branch is made in the sandbox itself. Without
+it, the person's own fork of the sandbox is used: the person presses GitHub's Fork button and installs the
+App on the fork (steps only they can do: ``Waiting`` says which), the fork's default branch is brought up
+to date (``merge-upstream``), the same commit is written on ``submissions/<id>`` in the fork, and the pull
+request is opened on the sandbox from ``<login>:submissions/<id>``. Which repositories the App reaches is
+read from ``/user/installations`` (an App user token only). Against ``tools/fake_github.py`` this is MOCK:
+what GitHub does with an App's user token for a pull request from a fork is settled only by the real run.
 """
 import base64
 import json
@@ -34,6 +42,15 @@ MAX_PAGES = 30
 TEST_BASE = re.compile(r'http://127\.0\.0\.1:[0-9]{2,5}')
 REPO = re.compile(r'[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})/[A-Za-z0-9._-]{1,100}')
 BRANCH = re.compile(r'submissions/[0-9a-f]{12}')
+
+
+class Waiting(Exception):
+    """Not a failure: a step only the person can do (`step` 'fork' or 'install', `fork` the repository named
+    when there is one) before the submission can go on; the page shows it, and sending again continues."""
+
+    def __init__(self, step, reason, fork=None):
+        super().__init__('%s %s' % (step, reason))
+        self.step, self.reason, self.fork = step, reason, fork
 
 
 class GitHubError(Exception):
@@ -129,11 +146,13 @@ class Client:
             raise GitHubError(status, _message(value))
         return value
 
-    def _pages(self, path):
+    def _pages(self, path, key=None):
         out = []
         sep = '&' if '?' in path else '?'
         for page in range(1, MAX_PAGES + 1):
             items = self._call('GET', '%s%sper_page=%d&page=%d' % (path, sep, PAGE, page))
+            if key is not None:
+                items = items.get(key) if type(items) is dict else None
             if type(items) is not list:
                 raise GitHubError(0, 'unexpected answer')
             out.extend(items)
@@ -152,6 +171,35 @@ class Client:
 
     def repo(self, repo):
         return self._call('GET', self._repo(repo))
+
+    def repo_or_none(self, repo):
+        """The repository, or None when GitHub says it does not exist (or cannot be seen)."""
+        status, value = self.http.request('GET', bases()[0] + self._repo(repo), token=self.token)
+        if status == 404:
+            return None
+        if status != 200 or type(value) is not dict:
+            raise GitHubError(status, _message(value))
+        return value
+
+    def forks(self, repo):
+        """[{full_name, owner}] of the forks of `repo` (newest first, as GitHub lists them)."""
+        return [{'full_name': f['full_name'], 'owner': f['owner']['login']} for f in self._pages(self._repo(repo) + '/forks')]
+
+    def app_repos(self):
+        """The repositories (lower-case full names) that the person and the GitHub App both reach: the App is
+        installed there and the person has access of their own. Only an App's user token may ask
+        (GitHubError 403 for anything else)."""
+        out = set()
+        for installation in self._pages('/user/installations', 'installations'):
+            if type(installation.get('id')) is not int:
+                raise GitHubError(0, 'unexpected answer')
+            for r in self._pages('/user/installations/%d/repositories' % installation['id'], 'repositories'):
+                out.add(r['full_name'].lower())
+        return out
+
+    def merge_upstream(self, repo, branch):
+        """Bring `branch` of a fork up to date with its upstream (the App needs Contents: write on the fork)."""
+        return self._call('POST', self._repo(repo) + '/merge-upstream', {'branch': branch})
 
     def ref(self, repo, branch):
         status, value = self.http.request('GET', bases()[0] + self._repo(repo) + '/git/ref/heads/' + urllib.parse.quote(branch, safe='/'),
@@ -198,9 +246,9 @@ class Client:
         items = self._call('GET', self._repo(repo) + '/pulls?state=all&head=' + urllib.parse.quote('%s:%s' % (owner, branch), safe=''))
         return [normalize_pull(p) for p in items or []]
 
-    def create_pull(self, repo, title, head, base, body):
+    def create_pull(self, repo, title, head, base, body, maintainer_can_modify=True):
         return normalize_pull(self._call('POST', self._repo(repo) + '/pulls', {'title': title, 'head': head, 'base': base, 'body': body,
-                                                                               'maintainer_can_modify': True}, ok=(201,)))
+                                                                               'maintainer_can_modify': maintainer_can_modify}, ok=(201,)))
 
     def pull(self, repo, number):
         return normalize_pull(self._call('GET', '%s/pulls/%d' % (self._repo(repo), number)))
@@ -250,47 +298,128 @@ class Client:
         return self._call('PUT', '%s/pulls/%d/merge' % (self._repo(repo), number), {'sha': sha, 'merge_method': method})
 
 
-def submit(client, repo, package, branch, message, previous=()):
+def find_fork(client, repo, login):
+    """The person's own fork of `repo`, as GitHub describes it, or None: the repository of the same name
+    under their account if it is a fork of `repo`, else any fork of `repo` of theirs (a renamed fork)."""
+    same = '%s/%s' % (login, repo.split('/')[1])
+    if REPO.fullmatch(same):
+        value = client.repo_or_none(same)
+        if value and value.get('fork') and ((value.get('parent') or {}).get('full_name') or '').lower() == repo.lower():
+            return value
+    for f in client.forks(repo):
+        if f['owner'].lower() == login.lower() and REPO.fullmatch(f['full_name']):
+            value = client.repo_or_none(f['full_name'])
+            if value:
+                return value
+    return None
+
+
+def route(client, repo, fork_ok=True, info=None, login=None, fork=None):
+    """How this person submits to `repo`; reads only, nothing is written.
+
+    {'route': 'direct'}: push access (a role), the branch is made in the sandbox itself.
+    {'route': 'fork', 'step': None, 'fork': 'login/name'}: the person's fork is ready.
+    {'route': 'fork', 'step': 'fork'}: the person has no fork of the sandbox yet.
+    {'route': 'fork', 'step': 'install', 'fork': ...}: the GitHub App does not reach the fork yet.
+    `fork_ok` is false for a sign-in that is not the App's (a fine-grained token cannot do the fork route: the
+    old refusal); `fork`: the fork where this submission already lives (always that one, never the sandbox)."""
+    info = info or client.repo(repo)
+    login = login or client.user()['login']
+    base = {'login': login, 'default_branch': info['default_branch']}
+    if fork is None and (info.get('permissions') or {}).get('push'):
+        return {**base, 'route': 'direct', 'step': None, 'fork': None}
+    if not fork_ok:
+        raise GitHubError(403, 'no write access to the repository (accept the invitation first)')
+    if fork is not None:
+        if fork.split('/')[0].lower() != login.lower():
+            raise GitHubError(409, 'this submission lives in a fork of another account')
+        mine = client.repo_or_none(fork)
+    else:
+        mine = find_fork(client, repo, login)
+    if mine is None:
+        return {**base, 'route': 'fork', 'step': 'fork', 'fork': None}
+    full = mine['full_name']
+    try:
+        reach = client.app_repos()
+    except GitHubError as e:
+        if e.status == 403:
+            raise GitHubError(403, 'the fork route needs the sign-in with the GitHub App (device code), not a token')
+        raise
+    if full.lower() not in reach:
+        return {**base, 'route': 'fork', 'step': 'install', 'fork': full}
+    if not (mine.get('permissions') or {}).get('push'):
+        raise GitHubError(403, 'you cannot write to your fork')
+    return {**base, 'route': 'fork', 'step': None, 'fork': full}
+
+
+def submit(client, repo, package, branch, message, previous=(), fork_ok=True, fork=None):
     """Send `package` (desmou.workflow.package.build) as one commit on `branch` and one pull
     request; `previous`: paths of the earlier version of this submission that are no longer in
-    the package (removed in the new commit). Returns {pull, commit, created, unchanged}."""
+    the package (removed in the new commit). Returns {pull, commit, created, unchanged, login, fork}
+    (`fork`: the person's fork when the submission went through it, else None); raises Waiting when
+    the person has still to make their fork or install the App on it. `fork`: the fork where this
+    submission already lives (an update goes where the first version went)."""
     if not BRANCH.fullmatch(branch):
         raise GitHubError(0, 'invalid branch')
     info = client.repo(repo)
-    if not (info.get('permissions') or {}).get('push'):
-        raise GitHubError(403, 'no write access to the repository (accept the invitation first)')
-    base = info['default_branch']
     login = client.user()['login']
-    existing = client.ref(repo, branch)
+    base = info['default_branch']
+    state = route(client, repo, fork_ok, info, login, fork)
+    if state['step'] == 'fork':
+        raise Waiting('fork', 'make your own fork of %s on GitHub, then send again' % repo)
+    if state['step'] == 'install':
+        raise Waiting('install', 'install the GitHub App on your fork %s, then send again' % state['fork'], state['fork'])
+    target = repo if state['route'] == 'direct' else state['fork']
+    if target != repo:
+        try:
+            client.merge_upstream(target, base)
+        except GitHubError as e:
+            if e.status == 409:
+                raise GitHubError(409, "your fork's %s has changes of its own that conflict with the sandbox's: make a new fork" % base)
+            if e.status in (401, 403):
+                raise
+            raise GitHubError(409 if e.status == 422 else e.status, 'GitHub could not bring your fork up to date (%s)' % e.reason)
+    existing = client.ref(target, branch)
     if existing:
         parent = existing
     else:
-        parent = client.ref(repo, base)
+        parent = client.ref(target, base)
         if parent is None:
             raise GitHubError(404, 'the default branch has no commit')
-    parent_tree = client.commit(repo, parent)['tree']
+        if target != repo and parent != client.ref(repo, base):
+            raise GitHubError(409, "your fork's %s differs from the sandbox's (it has changes of its own, or the sandbox has just changed): "
+                                   'send again, and if it repeats make a new fork' % base)
+    parent_tree = client.commit(target, parent)['tree']
     entries = []
     for f in package['files']:
-        sha = client.blob(repo, f['data'])
+        sha = client.blob(target, f['data'])
         if sha != f['blob']:
             raise GitHubError(0, 'GitHub stored different bytes for %s' % f['path'])
         entries.append({'path': f['path'], 'mode': '100644', 'type': 'blob', 'sha': sha})
     paths = {f['path'] for f in package['files']}
     entries.extend({'path': p, 'mode': '100644', 'type': 'blob', 'sha': None} for p in sorted(set(previous) - paths))
-    tree = client.tree(repo, parent_tree, entries)
+    tree = client.tree(target, parent_tree, entries)
     unchanged = tree == parent_tree and existing is not None
-    commit = parent if unchanged else client.create_commit(repo, message, tree, [parent])
+    commit = parent if unchanged else client.create_commit(target, message, tree, [parent])
     if not unchanged:
         if existing:
-            client.update_ref(repo, branch, commit)
+            client.update_ref(target, branch, commit)
         else:
-            client.create_ref(repo, branch, commit)
-    owner = repo.split('/')[0]
-    pulls = [p for p in client.find_pull(repo, owner, branch) if p['head_ref'] == branch]
+            client.create_ref(target, branch, commit)
+    owner = target.split('/')[0]
+    mine = {'login': login, 'fork': None if target == repo else target}
+    pulls = [p for p in client.find_pull(repo, owner, branch) if p['head_ref'] == branch and (p['head_repo'] or target).lower() == target.lower()]
     open_ = [p for p in pulls if p['state'] == 'open']
     if open_:
-        return {'pull': open_[0], 'commit': commit, 'created': False, 'unchanged': unchanged, 'login': login}
+        return {'pull': open_[0], 'commit': commit, 'created': False, 'unchanged': unchanged, **mine}
     if any(p['merged'] for p in pulls):
         raise GitHubError(409, 'this submission was already published; prepare a new one')
-    pull = client.create_pull(repo, package['title'], branch, base, package['body'])
-    return {'pull': pull, 'commit': commit, 'created': True, 'unchanged': unchanged, 'login': login}
+    try:
+        pull = client.create_pull(repo, package['title'], branch if target == repo else '%s:%s' % (owner, branch), base, package['body'],
+                                  maintainer_can_modify=target == repo)
+    except GitHubError as e:
+        if target != repo and e.status in (403, 404):
+            raise GitHubError(403, 'GitHub did not let the App open the pull request on %s from your fork (the owner has to install the App on the sandbox '
+                                   'and allow it on any account)' % repo)
+        raise
+    return {'pull': pull, 'commit': commit, 'created': True, 'unchanged': unchanged, **mine}

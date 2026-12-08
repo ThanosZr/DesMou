@@ -41,7 +41,7 @@ FIELDS = {
     'ink': 'ref name items',
     # T008/T009 (USER D135): the GitHub configuration (sandbox repository, the App's client ID,
     # where GitHub pages open) and the outbox of prepared submissions; desmou.workflow.store.
-    'github': 'repo client_id window keep_signin',
+    'github': 'repo client_id app window keep_signin',  # app (D387): the GitHub App's name, '' in a record kept before it existed
     'outbox': 'doc_id repo folder base branch license title fingerprint files created state pull sent_at previous',
 }
 DOCUMENT_FORMATS = ('markdown', 'latex')
@@ -120,7 +120,10 @@ def encode(kind, entity_id, value):
     if desktop_layout:
         validate_docking(value)
     else:
-        p.object_fields(value, FIELDS[kind].split())
+        fields = FIELDS[kind].split()
+        if kind == 'github' and type(value) is dict and 'app' not in value:
+            fields.remove('app')  # written before the App's name existed
+        p.object_fields(value, fields)
     v = value
     if kind == 'course':
         text(v['title']); boolean(v['selected']); source_list(v['sources'], True)

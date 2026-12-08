@@ -37,6 +37,102 @@ def sign_in(page, fake, login):
     expect(out).to_contain_text('Συνδεδεμένος ως @' + login, timeout=20000)
 
 
+FOLDER_FORK = '3ο_Εξάμηνο/Σήματα_και_Συστήματα/2025/ΣΕΠ'
+
+
+def fork_route(page, server, fake, view):
+    """D387 (slice G1): a person without a role (Newbie) sends a solution through their own fork. The steps are shown in
+    Greek and tick themselves (the person's clicks on GitHub are the fake's `fork` and `install_app`); nothing is written
+    to any repository while a step is missing; then the pull request comes from the fork, and is read from there."""
+    from playwright.sync_api import expect
+    opened = server.opener.__self__
+    repo, base = fake.repos['org/sandbox'], len(fake.calls)
+    writes = lambda: [c for c in fake.calls[base:] if c[0] != 'GET' and c[1].startswith('/repos/')]  # only what this route did
+    settings = view.locator('.wf-settings')
+    settings.locator('summary').click()
+    settings.get_by_label('Όνομα του GitHub App (αυτό που φαίνεται στο github.com/apps/<όνομα>· το δίνει ο ιδιοκτήτης)').fill('desmou-test-app')
+    settings.get_by_role('button', name='Αποθήκευση').click()
+    expect(view.locator('[data-wf-message]')).to_have_text('Αποθηκεύτηκε.')
+    sign_in(page, fake, 'Newbie')
+    doc = page.evaluate("""() => api('/api/documents/create', {title: 'Σήματα 2025 ΣΕΠ θέμα 2', format: 'markdown', template: 'solution',
+        course_id: null, course_title: 'Σήματα και Συστήματα', year: '2025', period: 'ΣΕΠ', exam_label: '', problem: '', lang: 'el'})""")
+    page.evaluate("id => dockOpen('editor', id)", doc['id'])
+    page.locator('[data-wf-submit]:visible').first.click()  # the editor's own button of the new document (a list of documents read earlier is stale)
+    view = page.locator('[data-wf-root]')
+    card = view.locator('[data-wf-submit-card]')
+    expect(card.locator('select').first).to_have_value(doc['id'])
+    card.locator('[data-wf-folder]').fill(FOLDER_FORK)
+    card.locator('[data-wf-pdf-input]').set_input_files(files=[{'name': 'lysi.pdf', 'mimeType': 'application/pdf', 'buffer': PDF + b'% second\n'}])
+    card.locator('[data-wf-preview]').click()
+    expect(card.locator('[data-wf-files] tr')).to_have_count(3)
+    card.locator('[data-wf-consent]').check()
+    card.locator('[data-wf-prepare]').click()
+    item = view.locator('[data-wf-outbox] .wf-row', has_text='θέμα 2')
+    expect(item).to_contain_text('έτοιμο, δεν στάλθηκε')
+    # Step 1 is the person's: the box says so, in plain Greek, and sending changes nothing on GitHub.
+    route = view.locator('[data-wf-route]')
+    expect(route).to_have_attribute('data-wf-route', 'fork')
+    expect(route).to_contain_text('Αποστολή μέσω του δικού σου fork')
+    expect(route).to_contain_text('Δεν έχεις ρόλο στο sandbox')
+    expect(route.locator('[data-wf-route-step="1"]')).to_have_attribute('data-done', '')
+    expect(route.locator('[data-wf-open-install]')).to_be_disabled()
+    page.screenshot(path=os.path.join(tempfile.gettempdir(), 'desmou-workflow-fork-1.png'), full_page=True)
+    item.locator('[data-wf-send]').click()
+    expect(view.locator('[data-wf-message]')).to_have_text('Φτιάξε πρώτα το δικό σου fork του Org/Sandbox στο GitHub και μετά ξαναπάτα την αποστολή')
+    require(not writes(), 'nothing was written while the fork was missing: %r' % writes())
+    before = len(opened)
+    route.locator('[data-wf-open-fork]').click()
+    for _ in range(50):
+        if len(opened) > before:
+            break
+        page.wait_for_timeout(100)
+    require(opened[before:] == [fake.base + '/' + REPO + '/fork'], 'the Fork page %r' % opened[before:])
+    # The person presses «Create fork» on GitHub: the step ticks by itself (the page asks again every few seconds).
+    fork = fake.fork(REPO, 'Newbie')
+    expect(route).to_have_attribute('data-wf-route', 'install', timeout=15000)
+    expect(route.locator('[data-wf-route-step="1"]')).to_have_attribute('data-done', '1')
+    expect(route.locator('[data-wf-open-install]')).to_be_enabled()
+    item.locator('[data-wf-send]').click()
+    expect(view.locator('[data-wf-message]')).to_have_text('Εγκατάστησε το GitHub App στο fork σου Newbie/Sandbox και μετά ξαναπάτα την αποστολή')
+    require(not writes(), 'nothing was written while the App was not on the fork: %r' % writes())
+    before = len(opened)
+    route.locator('[data-wf-open-install]').click()
+    for _ in range(50):
+        if len(opened) > before:
+            break
+        page.wait_for_timeout(100)
+    require(opened[before:] == [fake.base + '/apps/desmou-test-app/installations/new'], 'the installation page %r' % opened[before:])
+    page.screenshot(path=os.path.join(tempfile.gettempdir(), 'desmou-workflow-fork-2.png'), full_page=True)
+    fake.install_app(fork.full_name)  # «Install» on GitHub
+    route.get_by_role('button', name='Έλεγχος ξανά').click()
+    expect(route).to_have_attribute('data-wf-route', 'ready')
+    expect(route).to_contain_text('Όλα έτοιμα: η λύση σου θα σταλεί από το fork σου, Newbie/Sandbox.')
+    page.screenshot(path=os.path.join(tempfile.gettempdir(), 'desmou-workflow-fork-3.png'), full_page=True)
+    item.locator('[data-wf-send]').click()
+    expect(item).to_contain_text('pull request #2')
+    expect(item).to_contain_text('από το fork Newbie/Sandbox')
+    pull = repo.pulls[1]
+    branch = pull['head_ref']
+    require((pull['author'], pull['head_repo']) == ('Newbie', 'Newbie/Sandbox') and branch in fork.refs and branch not in repo.refs,
+            'the pull request comes from the fork: %r' % ((pull['author'], pull['head_repo'], sorted(fork.refs), sorted(repo.refs)),))
+    require(any(c == ('POST', '/repos/Newbie/Sandbox/merge-upstream') for c in fake.calls), 'the fork was brought up to date')
+    require(not [c for c in writes() if c[1].startswith('/repos/Org/Sandbox/git/')], 'nothing written to the sandbox itself: %r' % writes())
+    files = sorted(fork.trees[fork.commits[fork.refs[branch]]['tree']])
+    require(FOLDER_FORK + '/lysi.pdf' in files and FOLDER_FORK + '/lysi/main.md' in files, 'files in the fork: %r' % files)
+    # A reviewer sees where the submission comes from, and approves a head that lives in the fork.
+    sign_in(page, fake, 'RevA')
+    view.locator('[data-wf-review]').get_by_role('button', name='Ανανέωση').first.click()
+    row = view.locator('[data-wf-pull="2"]')
+    expect(row).to_contain_text('από το fork Newbie/Sandbox')
+    row.get_by_role('button', name='Άνοιγμα').click()
+    detail = view.locator('[data-wf-detail="2"]')
+    detail.locator('[data-wf-approve]').click()
+    expect(detail).to_contain_text('@RevA · APPROVED')
+    expect(detail).to_contain_text('από το fork Newbie/Sandbox')
+    page.screenshot(path=os.path.join(tempfile.gettempdir(), 'desmou-workflow-fork-4.png'), full_page=True)
+    return 'steps shown in Greek and ticking by themselves, nothing written until they are done; pull request #2 from Newbie/Sandbox, read and approved there'
+
+
 def run(browser, server, fake, root):
     from playwright.sync_api import expect
     context = browser.new_context(viewport={'width': 1400, 'height': 1000}, service_workers='block')
@@ -174,6 +270,7 @@ def run(browser, server, fake, root):
         expect(verify.locator('[data-wf-verdict]')).to_have_attribute('data-wf-verdict', 'invalid')
         page.screenshot(path=os.path.join(tempfile.gettempdir(), 'desmou-workflow-published.png'), full_page=True)
         out['key'] = k
+        out['fork_route'] = fork_route(page, server, fake, view)
         require(not errors, 'page errors %r' % errors[:3])
         require(not foreign, 'non-local requests from the page %r' % foreign[:3])
         out['github_calls_by_backend'] = len(fake.calls)

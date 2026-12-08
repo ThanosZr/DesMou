@@ -189,6 +189,23 @@ class ReadBack(unittest.TestCase):
         report, _, code = rb.run(pull=(REPO, 99))
         self.assertEqual((code, results(report)['P0']), (2, 'FAIL'))
 
+    def test_pull_request_from_a_fork_of_the_sandbox(self):
+        # D387: a person without a role submits through their own fork; the read-back accepts a head in a fork of the sandbox only.
+        self.set_up()
+        fork = self.fake.fork(REPO, 'Newbie')
+        self.fake.install_app(fork.full_name)
+        package = {'files': [{'path': FOLDER + 'lysi.pdf', 'data': PDF, 'blob': keys.git_blob_sha(PDF)}], 'title': 'Λύση', 'body': 'synthetic'}
+        result = github.submit(github.Client(self.fake.token_for('Newbie')), REPO, package, 'submissions/0123456789ab', 'Submission')
+        self.assertEqual(result['fork'], 'Newbie/desmou-solutions-sandbox')
+        report, calls, code = rb.run(pull=(REPO, result['pull']['number']))
+        got = results(report)
+        self.assertEqual((code, got['P1'], got['P2'], got['P3'], got['P4']), (0, 'PASS', 'PASS', 'PASS', 'PASS'), rb.as_text(report))
+        self.assertEqual(next(r for r in report.rows if r['check'] == 'P2')['observed'], 'Newbie/desmou-solutions-sandbox')
+        self.assertTrue(calls and all(c['method'] == 'GET' for c in calls))
+        fork.parent = 'Someone/Else'  # a head in a repository that is not a fork of the sandbox is not a submission of DesMou
+        report, _, code = rb.run(pull=(REPO, result['pull']['number']))
+        self.assertEqual((code, results(report)['P2']), (1, 'FAIL'))
+
     def test_read_only_and_addresses(self):
         http = rb.LoggingHttp()
         for method in ('POST', 'PUT', 'PATCH', 'DELETE'):

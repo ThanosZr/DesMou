@@ -12,6 +12,20 @@ are kept and read back (list, detail, rules in force on a branch name); the merg
 describe is ``Repo.required`` / ``Repo.code_owners``, which a test sets. A pull request reports
 ``mergeable_state`` ``blocked`` or ``clean`` from that rule.
 Tree and commit ids are opaque SHA-1s of a canonical form (not git's object format).
+
+Forks (D387, slice G1; MOCK like the rest, written from GitHub's documentation, none of it measured
+against github.com): ``FakeGitHub.fork`` is the person pressing GitHub's Fork button (a repository of
+their own with the parent's objects and default branch); an App user token (device code sign-in) writes
+only to repositories where ``Repo.app_installed`` is true (a new fork has none: ``install_app`` is the
+person's click on the App's installation page), reads of public repositories need no installation,
+and ``GET /user/installations`` with its repositories lists what both the person and the App reach;
+``POST .../merge-upstream`` brings a fork's branch up to date (a fork that is only ahead answers
+``none``; a branch that diverged always answers 409, which GitHub does only on a real conflict);
+``GET .../forks`` lists forks; a pull request may name its head ``<login>:<branch>`` in a fork and then
+needs no write access to the base repository (assumed from how pull requests from forks work: the real run
+on the sandbox decides it); its files are the difference from the merge base, its head is read from the
+fork, and a merge adopts the objects of the head into the base. Blobs the base has not got are not served
+by it (no cross-fork object reads are modelled: the code must read a fork's head from the fork).
 """
 import base64
 import hashlib
@@ -34,6 +48,7 @@ class Repo:
         self.blobs, self.trees, self.commits, self.refs = {}, {}, {}, {}
         self.pulls, self.reviews, self.code_owners, self.required = [], {}, set(), 3
         self.owner_login, self.owner_type, self.rulesets = full_name.split('/')[0], 'Organization', []
+        self.parent, self.forks, self.app_installed = None, [], True  # parent: full name of the repository this is a fork of
         tree = self.put_tree({})
         self.refs['main'] = self.put_commit(tree, [], 'init', owner_login)
 
@@ -59,12 +74,43 @@ class Repo:
     def write(self, login):
         return self.permissions.get(login.lower()) in ('write', 'admin', 'maintain')
 
+    def adopt(self, other, sha):
+        """Take the commit `sha` of `other` with its history, trees and blobs (a fork network shares its objects)."""
+        stack = [sha]
+        while stack:
+            c = stack.pop()
+            if c in self.commits:
+                continue
+            commit = other.commits[c]
+            self.commits[c] = dict(commit)
+            tree = other.trees[commit['tree']]
+            self.trees[commit['tree']] = dict(tree)
+            for blob in tree.values():
+                self.blobs[blob] = other.blobs[blob]
+            stack.extend(commit['parents'])
+
+    def merge_base(self, other, head, base):
+        """The first commit of `head`'s history (in `other`) that is also in `base`'s history (here)."""
+        known, queue, seen = self.ancestors(base), [head], set()
+        while queue:
+            c = queue.pop(0)
+            if c in seen:
+                continue
+            seen.add(c)
+            if c in known:
+                return c
+            queue.extend(other.commits[c]['parents'])
+        return None
+
 
 class FakeGitHub:
     """Start with `start()`; `base` is the address for DESMOU_GITHUB_TEST_BASE."""
 
     def __init__(self):
         self.tokens, self.devices, self.refresh_tokens = {}, {}, {}
+        self.app_tokens = set()  # the tokens of the device code sign-in: a GitHub App's user tokens
+        self.app_slug = 'desmou-test-app'
+        self.app_call = False    # whether the request being served carries an App user token
         self.repos, self.pull_seq, self.review_seq = {}, 0, 1000
         self.lock = threading.RLock()
         self.calls = []
@@ -75,11 +121,33 @@ class FakeGitHub:
     def token_for(self, login, prefix='ghu_'):
         token = prefix + secrets.token_hex(18)
         self.tokens[token] = login
+        if prefix == 'ghu_':  # an App user token; github_pat_ is a fine-grained token
+            self.app_tokens.add(token)
         return token
 
     def add_repo(self, full_name, owner_login):
         self.repos[full_name.lower()] = Repo(full_name, owner_login)
         return self.repos[full_name.lower()]
+
+    def fork(self, parent_full_name, login, name=None):
+        """The person presses GitHub's Fork button: a repository of their own with the parent's objects and
+        default branch, owned by `login`, the App not installed on it."""
+        parent = self.repos[parent_full_name.lower()]
+        full = '%s/%s' % (login, name or parent.full_name.split('/')[1])
+        if full.lower() in self.repos:
+            raise ValueError('the repository exists')
+        fork = Repo(full, login)
+        fork.owner_type, fork.parent, fork.app_installed = 'User', parent.full_name, False
+        fork.default_branch = parent.default_branch
+        fork.blobs, fork.trees, fork.commits = dict(parent.blobs), dict(parent.trees), dict(parent.commits)
+        fork.refs = {parent.default_branch: parent.refs[parent.default_branch]}
+        parent.forks.append(fork.full_name)
+        self.repos[full.lower()] = fork
+        return fork
+
+    def install_app(self, full_name, installed=True):
+        """The person's click on the App's installation page, for one repository."""
+        self.repos[full_name.lower()].app_installed = installed
 
     def import_ruleset(self, full_name, ruleset):
         """The owner's "Import a ruleset" (step 5): stored as GitHub lists it, with an id."""
@@ -130,6 +198,7 @@ class FakeGitHub:
                 auth = self.headers.get('Authorization', '')
                 login = fake.tokens.get(auth[7:]) if auth.startswith('Bearer ') else None
                 with fake.lock:
+                    fake.app_call = auth[7:] in fake.app_tokens if auth.startswith('Bearer ') else False
                     fake.calls.append((method, parts.path))
                     status, value = fake.route(method, parts.path, parse_qs(parts.query), body, login)
                 self._send(status, value)
@@ -183,6 +252,8 @@ class FakeGitHub:
         if path == '/user':
             return (200, {'login': login}) if login else (401, {'message': 'Requires authentication'})
         parts = [unquote(p) for p in path.split('/')[1:]]
+        if parts[:2] == ['user', 'installations'] and method == 'GET':
+            return self._installations(parts, query, login)
         if len(parts) < 3 or parts[0] != 'repos':
             return 404, {'message': 'Not Found'}
         repo = self.repos.get(('%s/%s' % (parts[1], parts[2])).lower())
@@ -194,7 +265,11 @@ class FakeGitHub:
         if not rest and method == 'GET':
             return 200, {'full_name': repo.full_name, 'default_branch': repo.default_branch, 'private': False, 'visibility': 'public',
                          'owner': {'login': repo.owner_login, 'type': repo.owner_type},
+                         'fork': repo.parent is not None, 'parent': {'full_name': repo.parent} if repo.parent else None,
                          'permissions': {'push': writer, 'admin': admin}}
+        if rest == ['forks'] and method == 'GET':
+            page, per = int(query.get('page', ['1'])[0]), int(query.get('per_page', ['30'])[0])
+            return 200, [self._brief(self.repos[f.lower()]) for f in repo.forks[(page - 1) * per:page * per]]
         if rest == ['rulesets'] and method == 'GET':
             return 200, [{k: r[k] for k in ('id', 'name', 'target', 'source_type', 'source', 'enforcement')} for r in repo.rulesets]
         if rest[:1] == ['rulesets'] and len(rest) == 2 and method == 'GET':
@@ -217,10 +292,15 @@ class FakeGitHub:
             data = repo.blobs.get(rest[2])
             return (200, {'sha': rest[2], 'size': len(data), 'encoding': 'base64', 'content': base64.b64encode(data).decode()}) if data is not None else (404, {'message': 'Not Found'})
         review_post = rest[:1] == ['pulls'] and rest[2:] == ['reviews']  # anyone may review a public repository
-        if method in ('POST', 'PATCH', 'PUT') and not writer and not review_post:
+        if method in ('POST', 'PATCH', 'PUT'):
             if login is None:
                 return 401, {'message': 'Requires authentication'}
-            return 403, {'message': 'Resource not accessible by integration'}
+            if self.app_call and not repo.app_installed:  # an App user token reaches only what the App is installed on
+                return 403, {'message': 'Resource not accessible by integration'}
+            if not writer and not review_post and not self._fork_pull(repo, rest, body, login):
+                return 403, {'message': 'Resource not accessible by integration'}
+        if rest == ['merge-upstream'] and method == 'POST':
+            return self._merge_upstream(repo, body)
         if rest == ['git', 'blobs'] and method == 'POST':
             data = base64.b64decode(body['content'])
             sha = blob_id(data)
@@ -262,17 +342,19 @@ class FakeGitHub:
             items = [p for p in repo.pulls if query.get('state', ['open'])[0] in ('all', p['state'])]
             if 'head' in query:
                 owner, branch = query['head'][0].split(':', 1)
-                items = [p for p in items if p['head_ref'] == branch]
+                items = [p for p in items if p['head_ref'] == branch and self._hr(repo, p).owner_login.lower() == owner.lower()]
             page, per = int(query.get('page', ['1'])[0]), int(query.get('per_page', ['30'])[0])
             return 200, [self._pull(repo, p) for p in items[(page - 1) * per:page * per]]
         if rest == ['pulls'] and method == 'POST':
-            if body['head'] not in repo.refs:
+            head_repo, head_ref = self._head_of(repo, body['head'])
+            if head_repo is None or head_ref not in head_repo.refs:
                 return 422, {'message': 'head not found'}
-            if any(p['head_ref'] == body['head'] and p['state'] == 'open' for p in repo.pulls):
+            if any(p['head_ref'] == head_ref and p['head_repo'] == head_repo.full_name and p['state'] == 'open' for p in repo.pulls):
                 return 422, {'message': 'A pull request already exists'}
             self.pull_seq += 1
-            p = {'number': self.pull_seq, 'state': 'open', 'merged': False, 'author': login, 'head_ref': body['head'], 'base_ref': body['base'],
-                 'start': repo.refs[body['base']], 'title': body['title'], 'body': body.get('body', ''), 'merge_commit': None}
+            p = {'number': self.pull_seq, 'state': 'open', 'merged': False, 'author': login, 'head_ref': head_ref, 'head_repo': head_repo.full_name,
+                 'base_ref': body['base'], 'start': repo.refs[body['base']], 'title': body['title'], 'body': body.get('body', ''), 'merge_commit': None,
+                 'maintainer_can_modify': bool(body.get('maintainer_can_modify')) and head_repo is not repo}
             repo.pulls.append(p)
             repo.reviews[p['number']] = []
             return 201, self._pull(repo, p)
@@ -330,6 +412,79 @@ class FakeGitHub:
                     out.append(item)
         return out
 
+    # ---------------------------------------------------------------- forks and the App's reach
+    @staticmethod
+    def _brief(repo):
+        return {'full_name': repo.full_name, 'owner': {'login': repo.owner_login, 'type': repo.owner_type}, 'default_branch': repo.default_branch,
+                'fork': repo.parent is not None, 'private': False, 'visibility': 'public'}
+
+    def _reach(self, login):
+        """The repositories the person and the App both reach: the App installed there and the person with a permission of their own."""
+        return sorted((r for r in self.repos.values() if r.app_installed and login.lower() in r.permissions), key=lambda r: r.full_name.lower())
+
+    def _installations(self, parts, query, login):
+        if login is None:
+            return 401, {'message': 'Requires authentication'}
+        if not self.app_call:
+            return 403, {'message': 'You must authenticate with a GitHub App user access token to list installations'}
+        owners = sorted({r.owner_login for r in self._reach(login)}, key=str.lower)
+        page, per = int(query.get('page', ['1'])[0]), int(query.get('per_page', ['30'])[0])
+        if len(parts) == 2:
+            items = [{'id': 5000 + i, 'app_slug': self.app_slug, 'account': {'login': o}, 'target_type': 'Organization' if o.lower() in {r.owner_login.lower() for r in self.repos.values() if r.owner_type == 'Organization'} else 'User',
+                      'repository_selection': 'selected'} for i, o in enumerate(owners)]
+            return 200, {'total_count': len(items), 'installations': items[(page - 1) * per:page * per]}
+        if len(parts) == 4 and parts[3] == 'repositories' and parts[2].isdigit():
+            index = int(parts[2]) - 5000
+            if not 0 <= index < len(owners):
+                return 404, {'message': 'Not Found'}
+            items = [dict(self._brief(r), permissions={'push': r.write(login), 'admin': r.permissions.get(login.lower()) == 'admin', 'pull': True})
+                     for r in self._reach(login) if r.owner_login == owners[index]]
+            return 200, {'total_count': len(items), 'repositories': items[(page - 1) * per:page * per]}
+        return 404, {'message': 'Not Found'}
+
+    def _merge_upstream(self, repo, body):
+        parent = self.repos.get((repo.parent or '').lower())
+        branch = (body or {}).get('branch')
+        if parent is None:
+            return 422, {'message': 'Sync failed: this repository is not a fork'}
+        if branch not in repo.refs or branch not in parent.refs:
+            return 422, {'message': 'Sync failed: no such branch on the fork or its upstream'}
+        mine, theirs = repo.refs[branch], parent.refs[branch]
+        upstream = '%s:%s' % (parent.owner_login, branch)
+        if mine == theirs:
+            return 200, {'message': 'This branch is not behind the upstream %s.' % upstream, 'merge_type': 'none', 'base_branch': upstream}
+        repo.adopt(parent, theirs)
+        if mine in repo.ancestors(theirs):
+            repo.refs[branch] = theirs
+            return 200, {'message': 'Successfully fetched and fast-forwarded from upstream %s.' % upstream, 'merge_type': 'fast-forward', 'base_branch': upstream}
+        if theirs in repo.ancestors(mine):  # only ahead
+            return 200, {'message': 'This branch is not behind the upstream %s.' % upstream, 'merge_type': 'none', 'base_branch': upstream}
+        return 409, {'message': 'There are merge conflicts'}  # GitHub merges when it can; the fake never does
+
+    def _head_of(self, repo, head):
+        """(the repository holding a pull request's head, the branch) for `branch` or `owner:branch`."""
+        if ':' not in head:
+            return repo, head
+        owner, ref = head.split(':', 1)
+        if owner.lower() == repo.owner_login.lower():
+            return repo, ref
+        for name in repo.forks:
+            fork = self.repos[name.lower()]
+            if fork.owner_login.lower() == owner.lower():
+                return fork, ref
+        return None, ref
+
+    def _fork_pull(self, repo, rest, body, login):
+        """A pull request on `repo` from the person's own fork needs no write access to `repo`."""
+        if rest != ['pulls'] or type(body) is not dict or ':' not in str(body.get('head', '')):
+            return False
+        head_repo, _ = self._head_of(repo, body['head'])
+        return head_repo is not None and head_repo is not repo and head_repo.write(login)
+
+    def _hr(self, repo, p):
+        """The repository that holds the head of pull request `p` of `repo`."""
+        return self.repos[p['head_repo'].lower()] if p.get('head_repo') else repo
+
     def _issue(self, login):
         token, refresh = self.token_for(login), 'ghr_' + secrets.token_hex(30)
         self.refresh_tokens[refresh] = login
@@ -337,21 +492,24 @@ class FakeGitHub:
                 'scope': '', 'token_type': 'bearer'}
 
     def _pull(self, repo, p):
-        head = repo.refs.get(p['head_ref']) if not p['merged'] else p['head_at_merge']
+        hr = self._hr(repo, p)
+        head = hr.refs.get(p['head_ref']) if not p['merged'] else p['head_at_merge']
         blocked = self.mergeable(repo, p) if p['state'] == 'open' else None
         return {'number': p['number'], 'state': p['state'], 'merged': p['merged'], 'merged_at': '2026-11-28T00:00:00Z' if p['merged'] else None,
                 'mergeable': None if p['state'] != 'open' else True,
                 'mergeable_state': 'unknown' if p['state'] != 'open' else ('blocked' if blocked else 'clean'),
                 'draft': False, 'user': {'login': p['author']}, 'title': p['title'],
-                'head': {'sha': head, 'ref': p['head_ref'], 'repo': {'full_name': repo.full_name}},
+                'head': {'sha': head, 'ref': p['head_ref'], 'repo': {'full_name': hr.full_name}},
                 'base': {'sha': repo.refs[p['base_ref']], 'ref': p['base_ref']},
                 'merge_commit_sha': p['merge_commit'], 'html_url': '%s/%s/pull/%d' % (self.base, repo.full_name, p['number']),
                 'updated_at': '2026-11-28T00:00:00Z'}
 
     def _files(self, repo, p):
-        head = repo.refs.get(p['head_ref']) if not p['merged'] else p['head_at_merge']
-        new = repo.trees[repo.commits[head]['tree']]
-        old = repo.trees[repo.commits[p['start']]['tree']]
+        hr = self._hr(repo, p)
+        head = hr.refs.get(p['head_ref']) if not p['merged'] else p['head_at_merge']
+        new = hr.trees[hr.commits[head]['tree']]
+        start = p['start'] if hr is repo else repo.merge_base(hr, head, p['start'])  # from a fork: the difference from the merge base
+        old = repo.trees[repo.commits[start]['tree']]
         out = []
         for path in sorted(set(new) | set(old)):
             if path not in old:
@@ -378,7 +536,7 @@ class FakeGitHub:
 
     def mergeable(self, repo, p):
         """The ruleset of desmou.workflow.sandbox, as GitHub would apply it (mock)."""
-        head = repo.refs[p['head_ref']]
+        head = self._hr(repo, p).refs[p['head_ref']]
         latest = {}
         for r in repo.reviews[p['number']]:
             if r['state'] in ('APPROVED', 'CHANGES_REQUESTED', 'DISMISSED'):
@@ -396,15 +554,19 @@ class FakeGitHub:
     def _merge(self, repo, p, body, login):
         if p['state'] != 'open':
             return 405, {'message': 'Pull Request is not mergeable'}
-        head = repo.refs[p['head_ref']]
+        hr = self._hr(repo, p)
+        head = hr.refs[p['head_ref']]
         if body.get('sha') != head:
             return 409, {'message': 'Head branch was modified. Review and try the merge again.'}
         why = self.mergeable(repo, p)
         if why:
             return 405, {'message': why}
         base = repo.refs[p['base_ref']]
+        files = self._files(repo, p)
+        if hr is not repo:
+            repo.adopt(hr, head)  # the objects of the fork's head join the base
         mapping = dict(repo.trees[repo.commits[base]['tree']])
-        for f in self._files(repo, p):
+        for f in files:
             if f['status'] == 'removed':
                 mapping.pop(f['filename'], None)
             else:

@@ -275,7 +275,16 @@ def check_pull(reader, client, repo, number, default, report):
     report.add('P0', 'INFO', 'pull request #%d' % number, {k: pr[k] for k in ('state', 'merged', 'draft', 'author', 'head', 'head_ref', 'base', 'url')})
     report.add('P1', 'PASS' if github.BRANCH.fullmatch(pr['head_ref']) else 'FAIL', 'branch made by DesMou (%s + 12 hex)' % sandbox.BRANCH_PREFIX, pr['head_ref'])
     same = (pr['head_repo'] or '').lower() == repo.lower()
-    report.add('P2', 'PASS' if same else 'FAIL', 'branch in the sandbox itself (not a fork)', pr['head_repo'])
+    if same:
+        report.add('P2', 'PASS', 'branch in the sandbox itself (a person with a role)', pr['head_repo'])
+    else:
+        # The fork route (D387): the branch may live in the submitter's own fork of the sandbox, and in no other repository.
+        fork, parent = None, None
+        if github.REPO.fullmatch(pr['head_repo'] or ''):
+            fork_status, fork = reader.get(_path(pr['head_repo']))
+            parent = ((fork or {}).get('parent') or {}).get('full_name') if type(fork) is dict and fork_status == 200 else None
+        through = type(fork) is dict and fork.get('fork') is True and (parent or '').lower() == repo.lower()
+        report.add('P2', 'PASS' if through else 'FAIL', 'branch in the sandbox itself, or in a fork of it (the fork route)', pr['head_repo'])
     report.add('P3', 'PASS' if pr['base'] == default else 'FAIL', 'into the default branch', pr['base'], default)
     try:
         roles = client.roles(repo, pr['base_sha'])

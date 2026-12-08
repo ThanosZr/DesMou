@@ -19,6 +19,7 @@ OUTBOX_ID = re.compile(r'sub-[0-9a-f]{12}')
 DOC_ID = re.compile(r'doc-[0-9a-f]{32}')
 SHA256 = re.compile(r'[0-9a-f]{64}')
 SHA1 = re.compile(r'[0-9a-f]{40}')
+APP_SLUG = re.compile(r'[a-z0-9](?:[a-z0-9-]{0,62})')  # the App's name in github.com/apps/<name> (public, given by the owner)
 WINDOWS = ('browser', 'app')
 STATES = ('prepared', 'sent')
 
@@ -29,7 +30,8 @@ def require(condition):
 
 
 def validate_config(entity_id, v):
-    require(entity_id == 'current' and type(v) is dict and set(v) == {'repo', 'client_id', 'window', 'keep_signin'})
+    require(entity_id == 'current' and type(v) is dict and {'repo', 'client_id', 'window', 'keep_signin'} <= set(v) <= {'repo', 'client_id', 'app', 'window', 'keep_signin'})
+    require(v.get('app', '') == '' or (type(v['app']) is str and APP_SLUG.fullmatch(v['app']) is not None))
     require(v['repo'] == '' or (type(v['repo']) is str and REPO.fullmatch(v['repo']) is not None))
     require(v['client_id'] == '' or valid_client_id(v['client_id']))
     require(v['window'] in WINDOWS and type(v['keep_signin']) is bool)
@@ -59,7 +61,8 @@ def validate_outbox(entity_id, v):
     require(v['state'] == 'prepared' or pull is not None)
     require((pull is None) == (v['sent_at'] is None))
     if pull is not None:
-        require(type(pull) is dict and set(pull) == {'number', 'url', 'commit'} and type(pull['number']) is int and 0 < pull['number'] < 10 ** 9
+        require(type(pull) is dict and {'number', 'url', 'commit'} <= set(pull) <= {'number', 'url', 'commit', 'fork'} and type(pull['number']) is int and 0 < pull['number'] < 10 ** 9
                 and type(pull['url']) is str and pull['url'].startswith(('https://github.com/', 'http://127.0.0.1:'))
                 and len(pull['url']) <= 300 and SHA1.fullmatch(pull['commit']) is not None and type(v['sent_at']) is int)
+        require(pull.get('fork') is None or (type(pull['fork']) is str and REPO.fullmatch(pull['fork']) is not None))
     return v

@@ -178,10 +178,16 @@ class Workflow(unittest.TestCase):
         with self.assertRaises(Problem) as c:
             solver.send({'id': prep['id'], 'fingerprint': pv['fingerprint']})
         self.assertEqual(c.exception.status, 409)
-        # Without write access (an invitation not accepted yet) GitHub refuses; DesMou says so.
+        # Without write access (an invitation not accepted yet): with the GitHub App's sign-in the fork route
+        # asks for the person's fork (D387, tests/test_workflow_fork.py); with a token, which has no fork route,
+        # GitHub refuses and DesMou says so.
         self.fake.repos['org/sandbox'].permissions.pop('solver')
         pv = solver.preview({'doc': doc, 'folder': folder, 'license': 'CC0-1.0'})
         prep = solver.prepare({'doc': doc, 'folder': folder, 'license': 'CC0-1.0', 'fingerprint': pv['fingerprint']})
+        with self.assertRaises(Problem) as c:
+            solver.send({'id': prep['id'], 'fingerprint': pv['fingerprint']})
+        self.assertEqual((c.exception.status, c.exception.details), (409, {'step': 'fork', 'fork': None}))
+        solver.set_token(self.fake.token_for('Solver', prefix='github_pat_'))
         with self.assertRaises(Problem) as c:
             solver.send({'id': prep['id'], 'fingerprint': pv['fingerprint']})
         self.assertEqual(c.exception.status, 403)
@@ -304,7 +310,9 @@ class Workflow(unittest.TestCase):
         for what in ('upload', 'rulesets', 'collaborators', 'people', 'apps', 'repo', 'new-app'):
             self.assertIsNone(setup_page(web, what, ''), what)
         self.assertEqual(set(SETUP_PAGES), {'new-org', 'new-repo', 'upload', 'rulesets', 'new-app', 'new-app-personal', 'apps',
-                                            'people', 'collaborators', 'repo'})
+                                            'people', 'collaborators', 'repo', 'fork'})
+        self.assertEqual(setup_page(web, 'fork', repo), web + '/' + repo + '/fork')  # D387: the person's Fork button (a fork route, G1)
+        self.assertIsNone(setup_page(web, 'fork', ''))
         a = self.api('Solver')
         a.open_link = lambda url: None
         a.set_config({'value': {**a.config()[0], 'repo': ''}, 'expected': a.config()[1]})

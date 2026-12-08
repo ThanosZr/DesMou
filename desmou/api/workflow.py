@@ -25,22 +25,22 @@ from desmou.library import Library, RevisionConflict, default_root
 from desmou.portable import pairs, reject
 from desmou.workflow import forum, github, key as keys, model, package, qr, sandbox
 from desmou.workflow.auth import Credentials, DeviceLogin, token_link, valid_client_id, valid_token
-from desmou.workflow.github import Client, GitHubError
+from desmou.workflow.github import Client, GitHubError, Waiting
 from desmou.workflow.store import OUTBOX_ID, validate_config
 
 POSTS = ('/api/github/status', '/api/github/config', '/api/github/login/start', '/api/github/login/state', '/api/github/login/cancel',
          '/api/github/token', '/api/github/logout', '/api/github/open',
          '/api/workflow/preview', '/api/workflow/prepare', '/api/workflow/outbox', '/api/workflow/send', '/api/workflow/discard',
-         '/api/workflow/pulls', '/api/workflow/pull', '/api/workflow/review', '/api/workflow/merge', '/api/workflow/key',
+         '/api/workflow/route', '/api/workflow/pulls', '/api/workflow/pull', '/api/workflow/review', '/api/workflow/merge', '/api/workflow/key',
          '/api/workflow/verify', '/api/workflow/forum', '/api/workflow/kit', '/api/workflow/qr')
 PDF_ROUTE = '/api/workflow/pdf'
 LIMIT = 65536
-DEFAULT_CONFIG = {'repo': '', 'client_id': '', 'window': 'browser', 'keep_signin': False}
+DEFAULT_CONFIG = {'repo': '', 'client_id': '', 'app': '', 'window': 'browser', 'keep_signin': False}
 MAX_PULLS = 30
 # The owner's sandbox setup pages (DESMOU_SANDBOX_SETUP.md, D143): fixed addresses, pre-filled with
 # the configured repository; the page sends only the kind.
 SETUP_PAGES = ('new-org', 'new-repo', 'upload', 'rulesets', 'new-app', 'new-app-personal', 'apps', 'people',
-               'collaborators', 'repo')
+               'collaborators', 'repo', 'fork')
 HOMEPAGE = 'https://github.com/ThanosZr/DesMou'
 APP_NAME_MAX = 34  # GitHub App names
 
@@ -70,7 +70,7 @@ def setup_page(web, what, repo):
     if not repo:
         return None
     return web + {'upload': '/%s/upload/main' % repo, 'rulesets': '/%s/settings/rules' % repo,
-                  'collaborators': '/%s/settings/access' % repo, 'repo': '/' + repo,
+                  'collaborators': '/%s/settings/access' % repo, 'repo': '/' + repo, 'fork': '/%s/fork' % repo,
                   'apps': '/organizations/%s/settings/apps' % quote(owner), 'people': '/orgs/%s/people' % quote(owner)}[what]
 
 
@@ -121,12 +121,12 @@ class WorkflowAPI:
         row = self.library.get('github', 'current')
         if row is None or row.value is None:
             return dict(DEFAULT_CONFIG), row.revision if row else None
-        return dict(row.value), row.revision
+        return {'app': '', **row.value}, row.revision  # a record kept before the App's name existed has none
 
     def set_config(self, request):
         if type(request) is not dict or set(request) != {'value', 'expected'}:
             raise ValueError('invalid request')
-        value = validate_config('current', request['value'])
+        value = {'app': '', **validate_config('current', request['value'])}
         with self.lock:
             row = self.library.save('github', 'current', value, request['expected'])
         return {'value': row.value, 'revision': row.revision}
@@ -216,6 +216,11 @@ class WorkflowAPI:
             url = web + '/login/device'
         elif what == 'token':
             url = token_link(repo.split('/')[0] if repo else '')
+        elif what == 'install':
+            # The App's own page, where the person installs it on their fork (the owner gives the App's name: it is in github.com/apps/<name>).
+            if not config.get('app'):
+                raise Problem(409, "the GitHub App's name is not set (GitHub workflow → Settings; the owner gives it)")
+            url = '%s/apps/%s/installations/new' % (web, config['app'])
         elif what in SETUP_PAGES:
             url = setup_page(web, what, repo)
             if url is None:
@@ -369,15 +374,32 @@ class WorkflowAPI:
         client = self.client()
         message = '%s\n\n%s/%s · %s · DesMou' % (built['title'], built['folder'], built['base'], v['license'])
         try:
-            result = github.submit(client, v['repo'], built, v['branch'], message, previous=v['previous'])
+            # An update goes where the first version went (a fork, if it went through one).
+            result = github.submit(client, v['repo'], built, v['branch'], message, previous=v['previous'], fork_ok=self._app_signin(),
+                                   fork=(v['pull'] or {}).get('fork'))
+        except Waiting as e:  # a step only the person can do: the page shows it; sending again continues
+            raise Problem(409, e.reason, {'step': e.step, 'fork': e.fork})
         except GitHubError as e:
             raise Problem(502 if e.status == 0 else 409 if e.status in (409, 422) else 403 if e.status in (401, 403, 404) else 502, e.reason)
         pull = result['pull']
-        value = {**v, 'state': 'sent', 'pull': {'number': pull['number'], 'url': pull['url'], 'commit': result['commit']},
+        value = {**v, 'state': 'sent', 'pull': {'number': pull['number'], 'url': pull['url'], 'commit': result['commit'],
+                                                **({'fork': result['fork']} if result['fork'] else {})},
                  'sent_at': int(time.time()), 'previous': []}
         with self.lock:
             saved = self.library.save('outbox', request['id'], value, row.revision)
-        return {'id': request['id'], 'revision': saved.revision, 'pull': pull, 'created': result['created'], 'unchanged': result['unchanged']}
+        return {'id': request['id'], 'revision': saved.revision, 'pull': pull, 'created': result['created'], 'unchanged': result['unchanged'],
+                'fork': result['fork']}
+
+    def _app_signin(self):
+        """The fork route needs the GitHub App's user token (the device code sign-in): it alone can list where the App reaches."""
+        return self.credentials.public().get('method') == 'app'
+
+    def route(self):
+        """How the signed-in person would submit now (reads only): in the sandbox itself (a role), or through their fork, and
+        which step is still theirs (make the fork, install the App on it). The page asks while it waits, so the steps tick themselves."""
+        repo, client = self._repo(), self.client()
+        state = self._gh(github.route, client, repo, self._app_signin())
+        return {'route': state['route'], 'step': state['step'], 'fork': state['fork'], 'login': state['login'], 'app': bool(self.config()[0].get('app'))}
 
     def discard(self, request):
         row = self._outbox(request.get('id'))
@@ -509,10 +531,10 @@ class WorkflowAPI:
         meta = {}
         if manifest:
             try:
-                meta = json.loads(self._gh(client.blob_bytes, repo, manifest[0]['blob'], 65536).decode('utf-8'))
+                meta = json.loads(self._gh(client.blob_bytes, self._blob_repo(pr, repo), manifest[0]['blob'], 65536).decode('utf-8'))
             except (ValueError, UnicodeDecodeError):
                 meta = {}
-        data = self._gh(client.blob_bytes, repo, pdf['blob'])
+        data = self._gh(client.blob_bytes, self._blob_repo(pr, repo), pdf['blob'])
         e = detail['evaluation']
         source = pdf['path'][:-4]
         info = {'key': detail['key']['key'], 'repo': repo, 'number': number, 'head': pr['head'], 'merge_commit': pr['merge_commit'],
@@ -532,6 +554,12 @@ class WorkflowAPI:
         if request.get('reveal') and self.revealer:
             self.revealer(folder)
         return {**post, 'folder': str(folder), 'pdf_name': pdf['path'].rsplit('/', 1)[1]}
+
+    @staticmethod
+    def _blob_repo(pr, repo):
+        """Where the files of a pull request can be read: a head in a fork, until it is merged, lives only there."""
+        head = pr.get('head_repo')
+        return head if head and not pr['merged'] and head.lower() != repo.lower() else repo
 
     def qr(self, request):
         """The QR code of a pull request's page, to open it on a phone (GitHub Mobile or the
@@ -619,6 +647,7 @@ def handle(handler, method):
             '/api/workflow/outbox': lambda: api.outbox(),
             '/api/workflow/send': lambda: api.send(data),
             '/api/workflow/discard': lambda: api.discard(data),
+            '/api/workflow/route': lambda: api.route(),
             '/api/workflow/pulls': lambda: api.pulls(),
             '/api/workflow/pull': lambda: api.pull(data),
             '/api/workflow/review': lambda: api.review(data),
