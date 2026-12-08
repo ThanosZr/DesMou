@@ -117,6 +117,7 @@ class WorkflowAPI:
         self.revealer = None       # set by the server: opens a folder in the file manager
         self.community = None      # set by the server: the bounded cache of PDFs opened from other people's solutions
         self._published = None     # the last listing: {repo, branch, tree, truncated, exams, files}
+        self._branches = {}        # D404: a repository's default branch, read once per session (one call less per press)
         self.http = None           # tests may inject a transport
         self.poll_interval = None  # tests against the fake GitHub only
 
@@ -165,7 +166,15 @@ class WorkflowAPI:
         with self.lock:
             login = self.login.state() if self.login else None
         return {'config': value, 'revision': revision, 'account': self.credentials.public(), 'login': login,
-                'window': self.open_window is not None}
+                'window': self.open_window is not None, 'rate': self._rate()}
+
+    def _rate(self, client=None):
+        """D404: what GitHub last said is left of this kind of reading (None before any answer)."""
+        token = self.credentials.stored_access() if client is None else client.token  # the status never refreshes a token (no network)
+        value = github.rate(token)
+        if value is not None:
+            value['signed_in'] = bool(token)
+        return value
 
     # ------------------------------------------------------------ sign-in
     def login_start(self):
@@ -248,6 +257,13 @@ class WorkflowAPI:
             if not last or last['repo'] != repo or request['path'] not in {e['folder'] for e in last['exams']}:
                 raise Problem(404, 'that folder is not in the last list')
             url = '%s/%s/tree/%s/%s' % (web, repo, urllib.parse.quote(last['branch'], safe='/'), urllib.parse.quote(request['path'], safe='/'))
+        elif what == 'file' and repo and type(request.get('path')) is str:
+            # D404: a statement or solution of the last list on GitHub's own page (one too large to open here).
+            with self.lock:
+                last = self._published
+            if not last or last['repo'] != repo or request['path'] not in last['files']:
+                raise Problem(404, 'that file is not in the last list')
+            url = '%s/%s/blob/%s/%s' % (web, repo, urllib.parse.quote(last['branch'], safe='/'), urllib.parse.quote(request['path'], safe='/'))
         else:
             raise ValueError('invalid page')
         if config['window'] == 'app' and self.open_window is not None:
@@ -433,7 +449,7 @@ class WorkflowAPI:
         try:
             return call(*args)
         except GitHubError as e:
-            raise Problem(502 if e.status == 0 else 404 if e.status == 404 else 403 if e.status in (401, 403) else 409 if e.status in (409, 422) else 502, e.reason)
+            raise _problem(e)
 
     def _detail(self, client, repo, number):
         pr = self._gh(client.pull, repo, number)
@@ -470,20 +486,30 @@ class WorkflowAPI:
                 except (ValueError, GitHubError) as e:
                     raise Problem(409, str(e))
             out.append({'pull': pr, 'evaluation': model.evaluate(pr, self._gh(client.reviews, repo, pr['number']), roles)})
-        return {'repo': repo, 'items': out, 'me': self.credentials.public().get('login')}
+        return {'repo': repo, 'items': out, 'me': self.credentials.public().get('login'), 'rate': self._rate(client)}
 
-    def published(self, refresh=False):
+    def published(self):
         """USER 08/12/2026: what other people have published in the sandbox repository, from GitHub's tree of the default
-        branch (public: no sign-in needed). Two small calls; the tree is read again only when it changed."""
+        branch (public: no sign-in needed). One call per press (D404): the default branch is read once per session, then the
+        whole tree of that branch; only its parsing is skipped when the tree id did not change."""
         repo = self._repo()
         client = self.client(required=False)
-        info = self._gh(client.repo, repo)
-        branch = info.get('default_branch') if type(info) is dict else None
-        if type(branch) is not str or not branch:
-            raise Problem(502, 'unexpected answer')
         with self.lock:
-            last = self._published
-        listing = self._gh(client.listing, repo, branch)
+            last, branch = self._published, self._branches.get(repo)
+        try:
+            listing = client.listing(repo, branch) if branch else None
+        except GitHubError as e:
+            if e.status != 404:
+                raise _problem(e)
+            listing = None  # the default branch was renamed or deleted: read it again
+        if listing is None:
+            info = self._gh(client.repo, repo)
+            branch = info.get('default_branch') if type(info) is dict else None
+            if type(branch) is not str or not branch:
+                raise Problem(502, 'unexpected answer')
+            listing = self._gh(client.listing, repo, branch)
+            with self.lock:
+                self._branches[repo] = branch
         if last and last['repo'] == repo and last['branch'] == branch and last['tree'] == listing['sha'] and last['truncated'] == listing['truncated']:
             exams, files = last['exams'], last['files']
         else:
@@ -491,12 +517,15 @@ class WorkflowAPI:
                 exams = published.parse(listing['entries'])
             except ValueError as e:
                 raise Problem(502, str(e))
-            files = {s['path']: s for e in exams for s in e['solutions']}
+            # Every file a button opens: the solutions and the statements (D404: D401 listed only the solutions here, so
+            # «Θέμα» always answered «not in the repository any more»).
+            files = {s['path']: s for e in exams for s in e['solutions'] + ([e['statement']] if e['statement'] else [])}
             last = {'repo': repo, 'branch': branch, 'tree': listing['sha'], 'truncated': listing['truncated'], 'exams': exams, 'files': files}
             with self.lock:
                 self._published = last
         return {'repo': repo, 'branch': branch, 'tree': last['tree'], 'truncated': last['truncated'], 'exams': exams,
-                'count': sum(len(e['solutions']) for e in exams), 'me': self.credentials.public().get('login')}
+                'count': sum(len(e['solutions']) for e in exams), 'me': self.credentials.public().get('login'),
+                'max_pdf': published.MAX_PDF, 'rate': self._rate(client)}
 
     def published_open(self, request):
         """Fetch one published solution PDF (a path of the last listing, bytes checked against its blob id) into the
@@ -514,7 +543,9 @@ class WorkflowAPI:
         if item is None:
             raise Problem(404, 'that file is not in the repository any more')
         if item['size'] > published.MAX_PDF:
-            raise Problem(409, 'the file is too large to open here')
+            # D404 (USER 08/12/2026 23:36: «για μεγάλα pdf βάλε όριο»): the same 10 MiB as a submission; larger files are
+            # opened on GitHub's own page, and later through DesMou's Worker or infrastructure (D402 G3), not here.
+            raise Problem(413, 'the file is larger than 10 MiB: open it on GitHub')
         client = self.client(required=False)
         try:
             data = self._gh(client.blob_bytes, repo, item['sha'], published.MAX_PDF)
@@ -696,6 +727,13 @@ def _upload(handler, api):
     if len(data) != int(length):
         raise ValueError('short body')
     return api.upload_pdf(doc, data)
+
+
+def _problem(e):
+    """The page's answer to a refused or failed GitHub call (D404: GitHub's rate limit is a 429 of its own)."""
+    status = (502 if e.status == 0 else 404 if e.status == 404 else 429 if e.status == 429 else 403 if e.status in (401, 403)
+              else 409 if e.status in (409, 422) else 502)
+    return Problem(status, e.reason)
 
 
 def handle(handler, method):

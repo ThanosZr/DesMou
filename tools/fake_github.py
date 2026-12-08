@@ -116,6 +116,9 @@ class FakeGitHub:
         self.calls = []
         self.server = None
         self.device_refusal = None  # (status, body) for /login/device/code, e.g. Device Flow off
+        # D404, MOCK of GitHub's primary rate limit for calls without a sign-in (the documented headers and the 403 when
+        # none is left; GitHub's own numbers and wording are settled only on github.com). None: no limit, no headers.
+        self.anon_limit, self.anon_used, self.anon_reset = None, 0, 0
 
     # ---------------------------------------------------------------- set-up
     def token_for(self, login, prefix='ghu_'):
@@ -179,11 +182,13 @@ class FakeGitHub:
             def log_message(self, *args):
                 pass
 
-            def _send(self, status, value):
+            def _send(self, status, value, extra=None):
                 data = json.dumps(value).encode()
                 self.send_response(status)
                 self.send_header('Content-Type', 'application/json')
                 self.send_header('Content-Length', str(len(data)))
+                for k, v in (extra or {}).items():
+                    self.send_header(k, v)
                 self.end_headers()
                 self.wfile.write(data)
 
@@ -200,8 +205,18 @@ class FakeGitHub:
                 with fake.lock:
                     fake.app_call = auth[7:] in fake.app_tokens if auth.startswith('Bearer ') else False
                     fake.calls.append((method, parts.path))
-                    status, value = fake.route(method, parts.path, parse_qs(parts.query), body, login)
-                self._send(status, value)
+                    extra = None
+                    if fake.anon_limit is not None and not auth and not parts.path.startswith('/login/'):
+                        if fake.anon_used >= fake.anon_limit:
+                            status, value = 403, {'message': 'API rate limit exceeded for 127.0.0.1. (MOCK)'}
+                        else:
+                            fake.anon_used += 1
+                            status, value = fake.route(method, parts.path, parse_qs(parts.query), body, login)
+                        extra = {'X-RateLimit-Limit': str(fake.anon_limit), 'X-RateLimit-Remaining': str(max(0, fake.anon_limit - fake.anon_used)),
+                                 'X-RateLimit-Reset': str(fake.anon_reset), 'X-RateLimit-Used': str(fake.anon_used)}
+                    else:
+                        status, value = fake.route(method, parts.path, parse_qs(parts.query), body, login)
+                self._send(status, value, extra)
 
             def do_GET(self):
                 self._go('GET')

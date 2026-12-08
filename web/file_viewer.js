@@ -40,7 +40,7 @@ async function fvPost(path,ref,signal){
 }
 function filePanel(panel,t){
     let objectURL=null,disposed=false,controller=new AbortController(),info=null,fit=true,rotate=0,rendered=true,wrap=true;
-    const source=t.ref.file?iw('privateSource'):dw('source')+': '+t.ref.path;
+    const source=t.ref.file?iw('deviceSource'):dw('source')+': '+t.ref.path;
     panel.append(node('h2',dockTitle(t)),node('p',source));
     const controls=node('div');controls.className='pdf-controls';
     const status=node('p');status.className='pdf-status';status.setAttribute('role','status');

@@ -77,8 +77,37 @@ for (const l of ['el', 'en']) {
 }
 context.lang = 'el';
 eq(run(`wfw('pubCount', 5, 3)`), 'Λύσεις: 5 · εξετάσεις: 3', 'the count says solutions and exams');
-for (const x of ['that file is not in the repository any more', 'the file is too large to open here', 'the file is not a PDF', 'that folder is not in the last list'])
+for (const x of ['that file is not in the repository any more', 'the file is larger than 10 MiB: open it on GitHub', 'the file is not a PDF', 'that folder is not in the last list'])
   { assert.notEqual(run(`wfTr(${JSON.stringify(x)})`), x, x); checks++; }
 context.lang = 'en';
 eq(run(`wfTr('sign in to GitHub first')`), 'sign in to GitHub first', 'English stays');
+// D404: GitHub's rate limit said in both languages with the time it ends (24 hours), the new refusals in Greek, the bar's words,
+// the round letter's colour fixed by the text, the sizes.
+const reset = Math.floor(Date.UTC(2026, 11, 8, 22, 20) / 1000);
+for (const l of ['el', 'en']) {
+  context.lang = l;
+  const said = run(`wfTr('GitHub rate limit reached (resets at ${reset})')`);
+  const clock = new Date(reset * 1000).toLocaleTimeString(l === 'el' ? 'el-GR' : 'en-GB', {hour: '2-digit', minute: '2-digit', hourCycle: 'h23'});
+  assert.ok(said.includes(clock) && !/[πμ]\.μ\./.test(said) && said.includes(l === 'el' ? 'Συνδέσου' : 'Sign in'), l + ' rate limit: ' + said); checks++;
+  assert.ok(!said.includes('GitHub rate limit reached'), l + ' the backend\'s words are not shown'); checks++;
+  const w = run(`wfWords.${l}`);
+  for (const k of ['navLabel', 'navSubmit', 'navMine', 'navPublished', 'navReview', 'navSettings', 'signedOutChip', 'repoChip', 'rateChip', 'rateChipUser', 'rateLimited',
+    'rateLimitedUser', 'pubLoading', 'pubNoneHint', 'pubBig', 'pubOne', 'pubMany', 'pubStatementOnly', 'sizeMB', 'sizeKB', 'openTitle', 'onGitHubTitle'])
+    { assert.ok(typeof w[k] === 'string' && w[k].length > 1, l + ' ' + k); checks++; }
+  assert.ok(w.rateChip.includes('{n}') && w.rateChip.includes('{b}') && w.rateLimited.includes('{n}') && w.pubBig.includes('{n}') && w.pubMany.includes('{n}'), l + ' D404 placeholders'); checks++;
+}
+context.lang = 'el';
+eq(run(`wfTr('the file is larger than 10 MiB: open it on GitHub')`), 'Το αρχείο είναι μεγαλύτερο από 10 MB· άνοιξέ το στο GitHub', 'the size limit in Greek');
+eq(run(`wfTr('the PDF is larger than 10 MiB: send one solution per problem (each is its own pull request) or lower the resolution of scanned pages')`),
+  'Το PDF είναι μεγαλύτερο από 10 MB· στείλε μία λύση ανά πρόβλημα (η καθεμία με δικό της pull request, «Πρόβλημα» στο έγγραφο) ή μείωσε την ανάλυση των σαρωμένων σελίδων', 'a submission over the limit says how to split it');
+eq(run(`wfTr('that file is not in the last list')`), 'Αυτό το αρχείο δεν είναι στην τελευταία λίστα· πάτα «Ανανέωση»', 'a file not in the list');
+eq(run(`wfTr('GitHub rate limit reached (resets at 12345678901234)')`), 'GitHub rate limit reached (resets at 12345678901234)', 'a malformed time is not rendered');
+eq(run(`wfw('rateChip', 54, 60)`), 'GitHub: απομένουν 54 από 60 αναγνώσεις αυτή την ώρα', 'the readings left');
+eq(run(`wfHue('Σήματα και Συστήματα') === wfHue('Σήματα και Συστήματα')`), true, 'the same text, the same colour');
+eq(run(`[...new Set(['Σήματα', 'Ηλεκτρομαγνητισμός', 'Φυσική', 'Solver', 'RevA', 'Coord', 'Newbie', 'Ανάλυση'].map(wfHue))].length > 2`), true, 'the colours differ between texts');
+eq(run(`['a', 'Σ', '😀x', ''].map(wfHue).every(h => Number.isInteger(h) && h >= 0 && h < WF_AV)`), true, 'always one of the six');
+eq(run(`wfSize(900)`), '1 KB', 'a small file');
+eq(run(`wfSize(1536 * 1024)`), '1,5 MB', 'MB with a Greek decimal comma');
+context.lang = 'en';
+eq(run(`wfSize(1536 * 1024)`), '1.5 MB', 'MB in English');
 console.log(`workflow: ${checks} checks passed`);

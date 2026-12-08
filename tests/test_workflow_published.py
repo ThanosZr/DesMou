@@ -218,6 +218,136 @@ class Api(unittest.TestCase):
         with self.assertRaises(Problem):
             api.published()
 
+    # ---------------------------------------------------------------- D404 (the review D403)
+    def calls(self):
+        return [c for c in self.fake.calls if c[1].startswith('/repos/')]
+
+    def test_a_statement_opens_like_a_solution(self):
+        # D403 found that D401 kept only the solutions as openable files: «Θέμα» always answered 404.
+        listing = self.api.published()
+        statement = listing['exams'][0]['statement']['path']
+        ref = self.api.published_open({'path': statement})
+        self.assertEqual(self.api.community.pdf(ref['file']), PDF + b'%statement\n')
+        self.assertTrue(ref['name'].endswith(' · thema.pdf'))
+
+    def test_the_size_limit_is_a_submissions_and_fits_the_client(self):
+        from desmou.workflow import github, package
+        self.assertEqual(published.MAX_PDF, package.MAX_FILE)  # what DesMou publishes, DesMou opens
+        self.assertLess(4 * -(-published.MAX_PDF // 3) + 4096, github.MAX_RESPONSE)  # its base64 JSON is within the bounded answer
+        big = b'%PDF-1.7\n' + b'0' * (published.MAX_PDF - 8)  # one byte over the limit
+        self.put(C + '/lysi.pdf', big)
+        self.api.published()
+        before = len(self.calls())
+        with self.assertRaises(Problem) as caught:
+            self.api.published_open({'path': C + '/lysi.pdf'})
+        self.assertEqual((caught.exception.status, caught.exception.reason), (413, 'the file is larger than 10 MiB: open it on GitHub'))
+        self.assertEqual(len(self.calls()), before)  # refused from the list's size: the blob is never asked for
+        just = b'%PDF-1.7\n' + b'1' * (published.MAX_PDF - 9)  # exactly the limit
+        self.put(C + '/lysi.pdf', just)
+        self.api.published()
+        ref = self.api.published_open({'path': C + '/lysi.pdf'})
+        self.assertEqual(len(self.api.community.pdf(ref['file'])), published.MAX_PDF)
+        self.assertEqual(self.api.published()['max_pdf'], published.MAX_PDF)
+
+    def test_one_call_per_press_after_the_first(self):
+        self.api.published()
+        self.assertEqual([p for _, p in self.calls()], ['/repos/' + REPO, '/repos/' + REPO + '/git/trees/main'])  # the repository, then the tree
+        self.api.published()
+        self.assertEqual(len(self.calls()), 3)  # the tree only: the default branch is known
+        self.assertIn('/git/trees/', self.calls()[-1][1])
+        # the default branch renamed: the tree of the old name is not found, the repository is read again, once
+        self.api._branches[REPO] = 'gone'
+        listing = self.api.published()
+        self.assertEqual(listing['branch'], 'main')
+        self.assertEqual(len(self.calls()), 6)  # the missing tree, the repository, the tree
+        self.assertEqual(self.api._branches[REPO], 'main')
+
+    def test_the_file_page_is_a_fixed_page_of_the_last_list(self):
+        opened = []
+        self.api.open_link = opened.append
+        with self.assertRaises(Problem):
+            self.api.open({'what': 'file', 'path': A + '/lysi.pdf'})  # nothing listed yet
+        self.api.published()
+        self.api.open({'what': 'file', 'path': A + '/thema.pdf'})
+        self.assertEqual(opened, [self.fake.base + '/' + REPO + '/blob/main/' + '3%CE%BF_%CE%95%CE%BE%CE%AC%CE%BC%CE%B7%CE%BD%CE%BF/%CE%A3%CE%AE%CE%BC%CE%B1%CF%84%CE%B1/2025/%CE%9A%CE%91%CE%9D/thema.pdf'])
+        for bad in ('README.md', A, A + '/lysi/main.tex', '../x', ''):
+            with self.assertRaises(Problem):
+                self.api.open({'what': 'file', 'path': bad})
+        self.assertEqual(len(opened), 1)
+
+    def test_the_viewer_reads_the_public_cache_without_listing_the_inbox(self):
+        from desmou.api import pdf_http
+
+        class Server:
+            pass
+
+        server = Server()
+        server.inbox, server.community = Inbox(self.root), self.api.community
+
+        def no_listing():
+            raise AssertionError('the Inbox was listed')
+        server.inbox.list = no_listing
+        sha = server.community.keep(PDF)
+        self.assertEqual(pdf_http.pdf_bytes(server, {'file': sha, 'name': 'x.pdf'}), PDF)
+
+    def test_githubs_rate_limit_is_counted_said_and_respected(self):
+        import time
+        from desmou.workflow import github
+        self.addCleanup(github.rate_forget)
+        self.fake.anon_limit, self.fake.anon_used, self.fake.anon_reset = 3, 0, int(time.time()) + 900
+        self.assertIsNone(self.api.status()['rate'])  # nothing seen yet
+        first = self.api.published()  # 2 calls
+        self.assertEqual(first['rate'], {'limit': 3, 'remaining': 1, 'reset': self.fake.anon_reset, 'signed_in': False})
+        self.api.published()  # 1 call: none left now
+        self.assertEqual(self.api.status()['rate']['remaining'], 0)
+        before = len(self.fake.calls)
+        with self.assertRaises(Problem) as caught:
+            self.api.published()
+        self.assertEqual(caught.exception.status, 429)
+        self.assertEqual(caught.exception.reason, github.RATE_LIMITED % self.fake.anon_reset)
+        self.assertEqual(len(self.fake.calls), before)  # GitHub said none is left: DesMou did not ask again
+        with self.assertRaises(Problem) as caught:
+            self.api.pulls()
+        self.assertEqual(caught.exception.status, 429)
+        self.assertEqual(len(self.fake.calls), before)
+        # GitHub's own refusal (the count was not known, or was used elsewhere on the same address) is the same answer
+        github.rate_forget()
+        with self.assertRaises(Problem) as caught:
+            self.api.published()
+        self.assertEqual((caught.exception.status, caught.exception.reason), (429, github.RATE_LIMITED % self.fake.anon_reset))
+        self.assertEqual(len(self.fake.calls), before + 1)
+        # after the reset, it asks again
+        github.rate_forget()
+        self.fake.anon_limit = None
+        self.assertEqual(self.api.published()['count'], 2)
+
+    def test_the_status_names_the_count_without_refreshing_a_token(self):
+        import time
+        from desmou.workflow import github
+        self.addCleanup(github.rate_forget)
+
+        class NoNetwork:
+            def request(self, *args, **kwargs):
+                raise AssertionError('the status asked the network')
+        self.api.http = NoNetwork()
+        # an expired App user token that could be refreshed: the status must not do it
+        self.api.credentials.set({'access': 'ghu_expired', 'method': 'device', 'login': 'Someone', 'expires_at': int(time.time()) - 3600,
+                                  'refresh': 'ghr_x', 'client_id': 'Iv23liFAKEFAKEFAKE00', 'refresh_expires_at': int(time.time()) + 3600})
+        self.assertIsNone(self.api.status()['rate'])
+        github._note_rate(github._rate_kind('ghu_expired'), {'X-RateLimit-Limit': '5000', 'X-RateLimit-Remaining': '4999', 'X-RateLimit-Reset': '2000000000'}, 200)
+        self.assertEqual(self.api.status()['rate'], {'limit': 5000, 'remaining': 4999, 'reset': 2000000000, 'signed_in': True})
+
+    def test_a_secondary_limit_says_how_long_to_wait(self):
+        import time
+        from desmou.workflow import github
+        self.addCleanup(github.rate_forget)
+        headers = {'Retry-After': '60', 'X-RateLimit-Limit': '60', 'X-RateLimit-Remaining': '12', 'X-RateLimit-Reset': '2000000000'}
+        until = github._note_rate('k', headers, 403)
+        self.assertTrue(int(time.time()) + 59 <= until <= int(time.time()) + 61)
+        self.assertIsNone(github._note_rate('k', {'X-RateLimit-Remaining': '5', 'X-RateLimit-Limit': '60', 'X-RateLimit-Reset': '2000000000'}, 403))  # a plain 403
+        for bad in ({'X-RateLimit-Remaining': '-1'}, {'X-RateLimit-Remaining': '٣'}, {'X-RateLimit-Remaining': '9' * 20}, {}, None):
+            self.assertIsNone(github._note_rate('k', bad, 200))
+
 
 if __name__ == '__main__':
     unittest.main()

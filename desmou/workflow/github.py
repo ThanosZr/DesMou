@@ -20,10 +20,13 @@ read from ``/user/installations`` (an App user token only). Against ``tools/fake
 what GitHub does with an App's user token for a pull request from a fork is settled only by the real run.
 """
 import base64
+import hashlib
 import json
 import os
 import re
 import ssl
+import threading
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -35,7 +38,7 @@ from desmou.workflow.key import git_blob_sha
 API = 'https://api.github.com'
 WEB = 'https://github.com'
 API_VERSION = '2022-11-28'
-MAX_RESPONSE = 16 * 1024 * 1024  # a 10 MiB PDF blob as base64 JSON
+MAX_RESPONSE = 16 * 1024 * 1024  # a 10 MiB PDF blob as base64 JSON (desmou.workflow.package.MAX_FILE, D404)
 TIMEOUT = 25
 PAGE = 100
 MAX_PAGES = 30
@@ -59,6 +62,61 @@ class GitHubError(Exception):
     def __init__(self, status, reason):
         super().__init__('%s %s' % (status, reason))
         self.status, self.reason = status, reason
+
+
+# D404 (the review D403 (b)): GitHub's own count of what is left. Every answer of the API carries
+# X-RateLimit-Limit / -Remaining / -Reset; without a sign-in the limit is per network address (60 an
+# hour, documented), with one it is the account's. The last values seen are kept per kind ('anon', or
+# the account's token by its hash), so the page can say how many readings are left and, once GitHub says
+# none, DesMou stops asking until the reset instead of being refused again (GitHub's advice).
+RATE_LIMITED = 'GitHub rate limit reached (resets at %d)'
+_rate = {}
+_rate_lock = threading.Lock()
+
+
+def _rate_kind(token):
+    """One count per API address and per kind: without a sign-in, or one account's token (by its hash)."""
+    who = 'user:' + hashlib.sha256(token.encode('utf-8')).hexdigest()[:16] if token else 'anon'
+    return bases()[0] + '|' + who
+
+
+def rate(token=None):
+    """The last {limit, remaining, reset} GitHub sent for this kind of call (None before any answer)."""
+    with _rate_lock:
+        value = _rate.get(_rate_kind(token))
+        return dict(value) if value else None
+
+
+def rate_forget():
+    """Tests, and a sign-out: forget what was seen."""
+    with _rate_lock:
+        _rate.clear()
+
+
+def _header_int(headers, name, high):
+    value = headers.get(name) if headers is not None else None
+    if type(value) is not str or not value.isascii() or not value.isdecimal() or len(value) > 12:
+        return None
+    value = int(value)
+    return value if value <= high else None
+
+
+def _note_rate(kind, headers, status):
+    """Keep GitHub's count; return the reset time (epoch seconds) when this answer is a rate-limit refusal."""
+    limit = _header_int(headers, 'X-RateLimit-Limit', 10 ** 6)
+    remaining = _header_int(headers, 'X-RateLimit-Remaining', 10 ** 6)
+    reset = _header_int(headers, 'X-RateLimit-Reset', 2 ** 40)
+    retry = _header_int(headers, 'Retry-After', 86400)
+    if limit is not None and remaining is not None and reset is not None and remaining <= limit:
+        with _rate_lock:
+            _rate[kind] = {'limit': limit, 'remaining': remaining, 'reset': reset}
+    if status not in (403, 429):
+        return None
+    if retry is not None:  # a secondary limit says how long to wait
+        return int(time.time()) + retry
+    if remaining == 0 and reset is not None:
+        return reset
+    return None
 
 
 def bases():
@@ -100,15 +158,25 @@ class Http:
                 headers['Content-Type'] = 'application/json'
         if token:
             headers['Authorization'] = 'Bearer ' + token
+        counted = url.startswith(api + '/')  # the API's own count (the device sign-in on github.com has none)
+        kind = _rate_kind(token)
+        if counted:
+            seen = rate(token)
+            if seen and seen['remaining'] == 0 and seen['reset'] > time.time():
+                raise GitHubError(429, RATE_LIMITED % seen['reset'])  # GitHub said none is left: not asked again before the reset
         req = urllib.request.Request(url, data=data, method=method, headers=headers)
         try:
             with self.opener.open(req, timeout=TIMEOUT) as r:
                 raw = r.read(MAX_RESPONSE + 1)
-                status = r.status
+                status, answer = r.status, r.headers
         except urllib.error.HTTPError as e:
-            raw, status = e.read(65536), e.code
+            raw, status, answer = e.read(65536), e.code, e.headers
         except (urllib.error.URLError, OSError, ValueError) as e:
             raise GitHubError(0, 'network: %s' % type(e).__name__)
+        if counted:
+            until = _note_rate(kind, answer, status)
+            if until is not None:
+                raise GitHubError(429, RATE_LIMITED % until)
         if len(raw) > MAX_RESPONSE:
             raise GitHubError(status, 'response too large')
         try:

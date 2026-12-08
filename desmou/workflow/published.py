@@ -20,7 +20,11 @@ STATEMENT = 'thema.pdf'
 MAX_ENTRIES = 50000
 MAX_EXAMS = 3000
 MAX_SOLUTIONS = 60
-MAX_PDF = 32 * 1024 * 1024
+# D404 (USER 08/12/2026 23:36: «για μεγάλα pdf βάλε όριο»): a published PDF is opened here up to the size a submission may
+# have (desmou.workflow.package.MAX_FILE), which is also what the GitHub client's bounded answer carries as base64 JSON
+# (desmou.workflow.github.MAX_RESPONSE). A larger one is opened on GitHub's own page; later through DesMou's Worker or
+# infrastructure (D402 G3), never by raising this bound.
+MAX_PDF = 10 * 1024 * 1024
 SHA1 = re.compile(r'[0-9a-f]{40}')
 
 

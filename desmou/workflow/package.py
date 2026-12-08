@@ -123,7 +123,9 @@ def build(document, files, pdf, folder, license_id, client='DesMou', pdf_stale=F
     elif not pdf.startswith(b'%PDF-'):
         problems.append('the chosen PDF is not a PDF file')
     elif len(pdf) > MAX_FILE:
-        problems.append('the PDF is larger than 10 MiB')
+        # D404 (USER 08/12/2026 23:36, 23:52: «βάλε όριο ή δυνατότητα συμπίεσης», «ή τη σπάς σε δύο pull ή σε περισσότερα»): the limit
+        # stays, and the way under it is said: one solution per problem is its own pull request (lysi_<problem>.pdf), each within it.
+        problems.append('the PDF is larger than 10 MiB: send one solution per problem (each is its own pull request) or lower the resolution of scanned pages')
     if pdf_stale:
         warnings.append('pdf_stale')
     out, seen = [], set()

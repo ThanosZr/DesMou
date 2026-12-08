@@ -152,9 +152,13 @@ def published_view(page, server, fake, view, root):
     card.get_by_role('button', name='Ανανέωση').click()
     exams = card.locator('[data-wf-exam]')
     expect(exams).to_have_count(2)  # the one the merge published + the one of somebody else
-    expect(card.locator('h4')).to_have_text(['3ο Εξάμηνο · Σήματα και Συστήματα', '5ο Εξάμηνο · Ηλεκτρομαγνητισμός'])
+    # D404: a group per course (its round letter, the semester above the course's name), a tile per exam (the year, the period).
+    expect(card.locator('.wf-pub-group h4')).to_have_text(['Σήματα και Συστήματα', 'Ηλεκτρομαγνητισμός'])
+    expect(card.locator('.wf-pub-names > small')).to_have_text(['3ο Εξάμηνο', '5ο Εξάμηνο'])
+    expect(card.locator('.wf-pub-ghead > .wf-av')).to_have_text(['Σ', 'Η'])
     expect(card).to_contain_text('Λύσεις: 2 · εξετάσεις: 2')
-    expect(card.locator('[data-wf-exam="%s"] .wf-pub > strong, [data-wf-exam="%s"] > strong' % (other, other))).to_have_text('2024 · ΕΠΑΝ')
+    expect(card.locator('[data-wf-exam="%s"] .wf-pub-when' % other)).to_have_text('2024ΕΠΑΝ')
+    expect(card.locator('[data-wf-exam="%s"] .wf-file-solution > small' % other)).to_have_text(__import__('re').compile(r'^[0-9]+ KB$'))
     card.screenshot(path=os.path.join(tempfile.gettempdir(), 'desmou-workflow-published-list.png'))
     # The filter ignores accents and case, says when nothing matches, and the count follows it.
     flt = card.locator('[data-wf-pub-filter]')
@@ -204,7 +208,62 @@ def published_view(page, server, fake, view, root):
         shown = 'ref opened (no PDF renderer installed here)'
     page.locator('#github').click()
     expect(view.locator('[data-wf-published]')).to_be_visible()
-    return 'listed signed out (2 exams, 2 solutions), accent-insensitive filter, truncation notice, folder page, solution %s from the public cache' % shown
+    # D404 (the review D403): the statement opens too (D401 kept only the solutions as openable files).
+    card.locator('[data-wf-exam="%s"]' % other).get_by_role('button', name='Θέμα').click()
+    wait_js(page, "() => dockTabs().some(t => t.kind === 'document' && t.ref && / · thema\\.pdf$/.test(t.ref.name || ''))")
+    page.locator('#github').click()
+    # D404: over the 10 MiB of a submission a file is not fetched: its button says so and opens GitHub's own page of it.
+    large = '7ο_Εξάμηνο/Μεγάλα_αρχεία/2023/ΣΕΠ'
+    fake.put_file(REPO, large + '/lysi.pdf', b'%PDF-1.7\n' + b'0' * (10 * 1024 * 1024), 'Other')
+    card.locator('[data-wf-pub-refresh]').click()
+    big = card.locator('[data-wf-exam="%s"] [data-wf-big]' % large)
+    expect(big).to_contain_text('πάνω από 10 MB: ανοίγει στο GitHub')
+    blobs = len([c for c in fake.calls if '/git/blobs/' in c[1]])
+    before = len(opened)
+    big.click()
+    wait_js(page, '() => !wf.busy')
+    for _ in range(50):
+        if len(opened) > before:
+            break
+        page.wait_for_timeout(100)
+    require(opened[before:] == [fake.base + '/' + REPO + '/blob/main/' + quote(large, safe='/') + '/lysi.pdf'], 'file page %r' % opened[before:])
+    require(len([c for c in fake.calls if '/git/blobs/' in c[1]]) == blobs, 'a file over the limit is never fetched')
+    # D404: GitHub's rate limit (MOCK of its headers and refusal): the bar says what is left, then the card says until when.
+    import time
+    from desmou.workflow import github
+    fake.anon_limit, fake.anon_used, fake.anon_reset = 2, 0, int(time.time()) + 1800
+    card.locator('[data-wf-pub-refresh]').click()
+    expect(view.locator('[data-wf-rate]')).to_have_text('GitHub: απομένουν 1 από 2 αναγνώσεις αυτή την ώρα')
+    card.locator('[data-wf-pub-refresh]').click()
+    expect(view.locator('[data-wf-rate]')).to_have_attribute('data-wf-rate', '0')
+    expect(view.locator('[data-wf-rate]')).to_have_class(__import__('re').compile(r'wf-empty-rate'))
+    calls = len(fake.calls)
+    card.locator('[data-wf-pub-refresh]').click()
+    expect(card.locator('[data-wf-pub-error]')).to_contain_text('Χωρίς σύνδεση το GitHub δεν δέχεται άλλες αναγνώσεις από αυτό το δίκτυο έως τις')
+    expect(card.locator('[data-wf-pub-error]')).to_contain_text('Συνδέσου για να συνεχίσεις τώρα')
+    require(len(fake.calls) == calls, 'GitHub said none is left: DesMou did not ask again')
+    expect(exams).to_have_count(3)  # the last list stays on the page
+    view.locator('[data-wf-bar]').screenshot(path=os.path.join(tempfile.gettempdir(), 'desmou-workflow-bar-limited.png'))
+    card.screenshot(path=os.path.join(tempfile.gettempdir(), 'desmou-workflow-published-limited.png'))
+    fake.anon_limit = None
+    github.rate_forget()
+    card.locator('[data-wf-pub-refresh]').click()
+    expect(card.locator('[data-wf-pub-error]')).to_have_count(0)
+    # The same card in the dark theme (looked at, D404).
+    page.evaluate("() => { document.documentElement.dataset.theme = 'dark'; }")
+    page.wait_for_timeout(600)  # the buttons' and fields' colour transitions end first
+    card.screenshot(path=os.path.join(tempfile.gettempdir(), 'desmou-workflow-published-dark.png'))
+    view.locator('[data-wf-bar]').screenshot(path=os.path.join(tempfile.gettempdir(), 'desmou-workflow-bar-dark.png'))
+    page.evaluate("() => { document.documentElement.dataset.theme = 'light'; }")
+    # The bar's pills take the view to each card.
+    view.locator('[data-wf-nav="navReview"]').click()
+    wait_js(page, "() => { const r = document.querySelector('[data-wf-review]').getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight; }")
+    view.locator('[data-wf-nav="navSettings"]').click()
+    wait_js(page, "() => document.querySelector('[data-wf-settings]').open === true")
+    view.locator('[data-wf-settings] > summary').click()  # closed again, as the next steps find it
+    wait_js(page, "() => document.querySelector('[data-wf-settings]').open === false && wf.settingsOpen === false")
+    return ('listed signed out (2 exams, 2 solutions), accent-insensitive filter, truncation notice, folder page, solution %s from the public cache; '
+            'statement opened; a file over 10 MiB opens on GitHub and is never fetched; rate limit (MOCK) counted, said and respected' % shown)
 
 
 def run(browser, server, fake, root):
@@ -304,7 +363,7 @@ def run(browser, server, fake, root):
         review = view.locator('[data-wf-review]')
         review.get_by_role('button', name='Ανανέωση').first.click()
         expect(view.locator('[data-wf-pull="1"]')).to_have_attribute('data-wf-mine', '1')
-        expect(view.locator('[data-wf-pull="1"]')).to_contain_text('(δική σου)')
+        expect(view.locator('[data-wf-pull="1"] .wf-pill-mine')).to_have_text('δική σου')
         review.screenshot(path=os.path.join(tempfile.gettempdir(), 'desmou-workflow-mine.png'))
         # Two reviewers and the coordinator approve the same revision, each signed in on this DesMou.
         for login in ('RevA', 'RevB', 'Coord'):

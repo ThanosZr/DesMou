@@ -35,10 +35,13 @@ def pdf_bytes(server, ref):
     if type(ref) is dict and 'file' in ref:
         # R56: a private file (attached or in the Inbox), looked up by its SHA-256.
         document_ref(ref)
+        # D401: a PDF opened from other people's published solutions is in a public, bounded cache. D404: that cache is asked
+        # first, because a miss in the private store lists the whole Inbox; both are addressed by SHA-256 and check it on every
+        # read, so whichever holds the file gives the same bytes.
         try:
-            return server.inbox.pdf(ref['file'])
-        except KeyError:  # USER 08/12/2026: a PDF opened from other people's published solutions (public, bounded cache)
             return server.community.pdf(ref['file'])
+        except (KeyError, ValueError):
+            return server.inbox.pdf(ref['file'])
     if type(ref) is dict and 'doc' in ref:
         # T007 (D099): the last successful PDF of a private LaTeX document.
         document_ref(ref)

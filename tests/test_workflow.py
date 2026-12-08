@@ -189,6 +189,19 @@ class Package(unittest.TestCase):
         with self.assertRaises(package.Refused):
             self.build(document={**self.DOC, 'problem': 'a/b'})
 
+    def test_a_pdf_over_the_limit_says_how_to_split_it(self):
+        # D404 (USER 08/12/2026 23:52: «ή τη σπάς σε δύο pull ή σε περισσότερα»): the limit stays and the refusal names the split that
+        # the layout already has: one document per problem is one pull request (lysi_<problem>.pdf), each within the limit.
+        big = b'%PDF-1.7\n' + b'0' * package.MAX_FILE
+        with self.assertRaises(package.Refused) as c:
+            self.build(pdf=big)
+        self.assertIn('the PDF is larger than 10 MiB: send one solution per problem (each is its own pull request) or lower the resolution of '
+                      'scanned pages', c.exception.problems)
+        half = b'%PDF-1.7\n' + b'1' * (package.MAX_FILE // 2)
+        parts = [self.build(document={**self.DOC, 'problem': n}, pdf=half) for n in ('1', '2')]
+        self.assertEqual([p['files'][0]['path'].rsplit('/', 1)[1] for p in parts], ['lysi_1.pdf', 'lysi_2.pdf'])
+        self.assertNotEqual(*[package.fingerprint(p) for p in parts])  # two submissions, so two pull requests
+
     def test_refusals(self):
         cases = [({'pdf': None}, 'no PDF'), ({'pdf': b'not a pdf'}, 'not a PDF'), ({'folder': '../x'}, 'exam folder'),
                  ({'folder': ''}, 'exam folder'), ({'license_id': 'MIT'}, 'licence'),

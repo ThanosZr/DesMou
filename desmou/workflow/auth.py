@@ -371,6 +371,12 @@ class Credentials:
             return None
         return value['access']
 
+    def stored_access(self):
+        """The stored access token as it is, never refreshed (no network): D404 only uses it to name whose GitHub count to show."""
+        with self.lock:
+            value = self._read()
+        return value.get('access') if value else None
+
     def public(self):
         with self.lock:
             value = self._read()

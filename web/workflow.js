@@ -108,11 +108,22 @@ el:{
     pubStatement:'Θέμα',pubSolution:'Λύση',pubProblem:'Πρόβλημα {n}',pubSources:'{n} αρχεία πηγής',pubOnGitHub:'Στο GitHub',pubMore:'Περισσότερα',pubError:'Δεν διαβάστηκε η λίστα: {n}',
     pullsHint:'Οι ανοιχτές υποβολές όλων· οι δικές σου έχουν σήμανση.',mine:'δική σου',
     failed:'Απέτυχε: {n}',busy:'Γίνεται…'}};
+// D404: the view's bar (where to go, who you are, what GitHub still allows), the published card's new words, the rate limit.
+Object.assign(wfWords.en,{navLabel:'Sections of this view',navSubmit:'Submit',navMine:'My submissions',navPublished:'Published',navReview:'To review',navSettings:'Settings',
+    signedOutChip:'Not signed in',repoChip:'The sandbox on GitHub',rateChip:'GitHub: {n} of {b} readings left this hour',rateChipUser:'GitHub: {n} of {b} calls left this hour',
+    rateLimited:'Without a sign-in GitHub accepts no more readings from this network until {n}. Sign in to go on now (5,000 an hour).',rateLimitedUser:'GitHub accepts no more calls from your account until {n}.',
+    pubLoading:'Reading the list from GitHub…',pubNoneHint:'An approved submission appears here once the coordinator publishes it.',pubBig:'over {n} MB: opens on GitHub',
+    pubOne:'1 solution',pubMany:'{n} solutions',pubStatementOnly:'statement only',sizeMB:'{n} MB',sizeKB:'{n} KB',openTitle:'Open in the PDF viewer',onGitHubTitle:'The exam\'s folder on GitHub'});
+Object.assign(wfWords.el,{navLabel:'Ενότητες της προβολής',navSubmit:'Υποβολή',navMine:'Οι υποβολές μου',navPublished:'Δημοσιευμένες',navReview:'Για έλεγχο',navSettings:'Ρυθμίσεις',
+    signedOutChip:'Χωρίς σύνδεση',repoChip:'Το sandbox στο GitHub',rateChip:'GitHub: απομένουν {n} από {b} αναγνώσεις αυτή την ώρα',rateChipUser:'GitHub: απομένουν {n} από {b} κλήσεις αυτή την ώρα',
+    rateLimited:'Χωρίς σύνδεση το GitHub δεν δέχεται άλλες αναγνώσεις από αυτό το δίκτυο έως τις {n}. Συνδέσου για να συνεχίσεις τώρα (5.000 την ώρα).',rateLimitedUser:'Το GitHub δεν δέχεται άλλες κλήσεις από τον λογαριασμό σου έως τις {n}.',
+    pubLoading:'Διαβάζω τη λίστα από το GitHub…',pubNoneHint:'Μια εγκεκριμένη υποβολή εμφανίζεται εδώ μόλις τη δημοσιεύσει ο συντονιστής.',pubBig:'πάνω από {n} MB: ανοίγει στο GitHub',
+    pubOne:'1 λύση',pubMany:'{n} λύσεις',pubStatementOnly:'μόνο εκφώνηση',sizeMB:'{n} MB',sizeKB:'{n} KB',openTitle:'Άνοιγμα στον προβολέα PDF',onGitHubTitle:'Ο φάκελος της εξέτασης στο GitHub'});
 const wfw=(k,n,m)=>{const s=(wfWords[typeof lang==='string'&&lang==='el'?'el':'en'][k])??wfWords.en[k]??k;return s.replace('{n}',n===undefined?'':String(n)).replace('{a}',n===undefined?'':String(n)).replace('{b}',m===undefined?'':String(m));};
 // The backend's reasons are English (logs, tests); in Greek they are shown with these renderings.
 const WF_EL=[
     [/^no PDF: compile the LaTeX document or choose the PDF you printed \(Print \/ PDF\)$/,'Δεν υπάρχει PDF: μεταγλώττισε το LaTeX ή διάλεξε το PDF που τύπωσες (Εκτύπωση / PDF)'],
-    [/^the chosen PDF is not a PDF file$/,'Το αρχείο που διάλεξες δεν είναι PDF'],[/^the PDF is larger than 10 MiB$/,'Το PDF είναι μεγαλύτερο από 10 MiB'],
+    [/^the chosen PDF is not a PDF file$/,'Το αρχείο που διάλεξες δεν είναι PDF'],[/^the PDF is larger than 10 MiB: send one solution per problem \(each is its own pull request\) or lower the resolution of scanned pages$/,'Το PDF είναι μεγαλύτερο από 10 MB· στείλε μία λύση ανά πρόβλημα (η καθεμία με δικό της pull request, «Πρόβλημα» στο έγγραφο) ή μείωσε την ανάλυση των σαρωμένων σελίδων'],
     [/^choose a licence$/,'Διάλεξε άδεια'],[/^choose the exam folder of the repository \(e\.g\. (.*)\)$/,'Γράψε τον φάκελο του θέματος στο repository (π.χ. $1)'],
     [/^the problem label can only have letters, digits, - and _ \(up to 40\)$/,'Η ετικέτα θέματος έχει μόνο γράμματα, ψηφία, - και _ (έως 40)'],
     [/^file name not allowed in the repository: (.*) \(letters, digits, spaces, _ - \. \( \) only\)$/,'Όνομα αρχείου που δεν επιτρέπεται στο repository: $1 (μόνο γράμματα, ψηφία, κενά, _ - . ( ))'],
@@ -159,14 +170,21 @@ const WF_EL=[
     [/^you cannot write to your fork$/,'Δεν μπορείς να γράψεις στο fork σου'],[/^this submission lives in a fork of another account$/,'Αυτή η υποβολή βρίσκεται σε fork άλλου λογαριασμού'],
     [/^GitHub did not let the App open the pull request on (.*) from your fork \(the owner has to install the App on the sandbox and allow it on any account\)$/,'Το GitHub δεν άφησε το App να ανοίξει το pull request στο $1 από το fork σου (ο ιδιοκτήτης πρέπει να έχει εγκαταστήσει το App στο sandbox και να το επιτρέπει σε οποιονδήποτε λογαριασμό)'],
     [/^the GitHub App's name is not set \(GitHub workflow → Settings; the owner gives it\)$/,'Δεν έχει οριστεί το όνομα του GitHub App (Ροή GitHub → Ρυθμίσεις· το δίνει ο ιδιοκτήτης)'],
-    [/^that file is not in the repository any more$/,'Αυτό το αρχείο δεν υπάρχει πια στο repository· πάτα «Ανανέωση»'],[/^the file is too large to open here$/,'Το αρχείο είναι πολύ μεγάλο για να ανοίξει εδώ'],
+    [/^that file is not in the repository any more$/,'Αυτό το αρχείο δεν υπάρχει πια στο repository· πάτα «Ανανέωση»'],
     [/^the file is not a PDF$/,'Το αρχείο δεν είναι PDF'],[/^that folder is not in the last list$/,'Αυτός ο φάκελος δεν είναι στην τελευταία λίστα· πάτα «Ανανέωση»'],
     [/^not available$/,'Δεν είναι διαθέσιμο εδώ'],
+    [/^the file is larger than 10 MiB: open it on GitHub$/,'Το αρχείο είναι μεγαλύτερο από 10 MB· άνοιξέ το στο GitHub'],[/^that file is not in the last list$/,'Αυτό το αρχείο δεν είναι στην τελευταία λίστα· πάτα «Ανανέωση»'],
     [/^start again$/,'ξεκίνα ξανά'],[/^refused$/,'απορρίφθηκε'],[/^no answer$/,'καμία απάντηση από το GitHub'],
 ];
-function wfTr(text){if(typeof text!=='string'||lang!=='el')return text;for(const [re,el] of WF_EL)if(re.test(text))return text.replace(re,el);return text;}
+// D404: GitHub's rate limit, said with the time it ends (the backend sends it as seconds since 1970), in both languages.
+const WF_RATE=/^GitHub rate limit reached \(resets at ([0-9]{1,12})\)$/;
+function wfClock(seconds){return new Date(seconds*1000).toLocaleTimeString(lang==='el'?'el-GR':'en-GB',{hour:'2-digit',minute:'2-digit',hourCycle:'h23'});}
+// The application's own symbols (web/shell.js) where the page has them; the contract tests load this file alone.
+function wfIco(el,name){if(typeof shellIconize==='function')shellIconize(el,name);return el;}
+function wfRateText(text){const m=WF_RATE.exec(text);return m?wfw(wf.status?.account?.signed_in?'rateLimitedUser':'rateLimited',wfClock(+m[1])):null;}
+function wfTr(text){if(typeof text!=='string')return text;const rate=wfRateText(text);if(rate)return rate;if(lang!=='el')return text;for(const [re,el] of WF_EL)if(re.test(text))return text.replace(re,el);return text;}
 const wfPanels=new Set();
-const wf={status:null,docs:null,doc:null,folder:'',license:'',preview:null,consent:false,outbox:null,pulls:null,detail:null,message:'',busy:false,post:null,verify:null,kit:null,login:null,timer:null,update:null,reviewText:'',verifyText:'',tokenText:'',settingsDraft:null,qr:null,ownerOpen:false,route:undefined,routeTimer:null,published:null,pubAuto:false,pubError:'',pubFilter:'',pubLimit:60,pullsAuto:false,pullsError:''};
+const wf={status:null,docs:null,doc:null,folder:'',license:'',preview:null,consent:false,outbox:null,pulls:null,detail:null,message:'',busy:false,post:null,verify:null,kit:null,login:null,timer:null,update:null,reviewText:'',verifyText:'',tokenText:'',settingsDraft:null,qr:null,ownerOpen:false,route:undefined,routeTimer:null,published:null,pubAuto:false,pubError:'',pubFilter:'',pubLimit:60,pullsAuto:false,pullsError:'',rate:null,settingsOpen:false,pubLimited:false};
 // Typed text lives here, not only in the inputs: the view is drawn again on every change.
 // The local API with the reason of a refusal (the shared api() keeps only the status).
 async function wfApi(path,body){
@@ -178,7 +196,7 @@ async function wfApi(path,body){
 function wfPanel(panel){wfPanels.add(panel);wfDraw();if(!wf.status)wfRefreshStatus();}
 function wfDraw(){for(const p of [...wfPanels]){if(!p.isConnected&&!dockMounts.has(p.dataset.panelView)){wfPanels.delete(p);continue;}wfRender(p);}}
 async function wfRun(fn){if(wf.busy)return;wf.busy=true;wf.message=wfw('busy');wfDraw();try{await fn();if(wf.message===wfw('busy'))wf.message='';}catch(e){wf.message=wfw('failed',wfTr(e.message))+(e.details&&Array.isArray(e.details)?' · '+e.details.map(wfTr).join(' · '):'');}finally{wf.busy=false;wfDraw();}}
-async function wfRefreshStatus(){wf.route=undefined;try{wf.status=await wfApi('/api/github/status');wf.login=wf.status.login;}catch(e){wf.message=wfw('failed',e.message);}wfDraw();if(wf.login?.status==='waiting')wfPoll();}
+async function wfRefreshStatus(){wf.route=undefined;try{wf.status=await wfApi('/api/github/status');wf.login=wf.status.login;if(wf.status.rate)wf.rate=wf.status.rate;}catch(e){wf.message=wfw('failed',e.message);}wfDraw();if(wf.login?.status==='waiting')wfPoll();}
 function wfPoll(){clearTimeout(wf.timer);wf.timer=setTimeout(async()=>{try{wf.login=await wfApi('/api/github/login/state');}catch{wf.login=null;}if(wf.login?.status==='waiting')wfPoll();else await wfRefreshStatus();wfDraw();},2000);}
 // The editor's "Submit" button opens this view with the document chosen.
 function wfSubmitButton(st){const b=button('⇪ '+(lang==='el'?'Υποβολή':'Submit'),()=>wfSubmitDoc(st.id));b.dataset.wfSubmit='1';b.title=wfw('submit');return b;}
@@ -199,9 +217,10 @@ function wfCopy(text){try{navigator.clipboard.writeText(text);wf.message=wfw('co
 function wfRender(panel){
     const root=node('div');root.className='wf-root';root.dataset.wfRoot='1';
     const head=node('div');head.className='planner-head';head.append(node('h2',wfw('title')),node('p',wfw('intro')));root.append(head);
-    const status=node('p',wf.message);status.className='planner-status';status.setAttribute('role','status');status.dataset.wfMessage='1';root.append(status);
+    const status=node('p',wf.message);status.className='planner-status';status.setAttribute('role','status');status.dataset.wfMessage='1';root.append(status);  // moved under the bar once the status is known
     const s=wf.status;
     if(!s){root.append(node('p',wfw('busy')));panel.replaceChildren(root);return;}
+    wfBar(root,s);root.append(status);  // D404: the bar under the title, the status line under it
     // What the person does comes first (send, see what others published, review); the one-time setup (settings, the owner's guide) comes last,
     // except while no sandbox is set, when the settings are the first thing needed.
     wfAccountCard(root,s);if(!s.config.repo)wfSettingsCard(root,s);wfSubmitCard(root,s);wfOutboxCard(root,s);wfPublishedCard(root,s);wfReviewCard(root,s);wfVerifyCard(root);if(s.config.repo)wfSettingsCard(root,s);wfOwnerCard(root,s);
@@ -228,7 +247,7 @@ function wfAccountCard(root,s){
             button(wfw('cancel'),()=>wfRun(async()=>{await wfApi('/api/github/login/cancel');wf.login=null;})));card.append(row,node('p',wfw('waiting')));
     }else{
         if(l&&l.status!=='done')card.append(node('p',wfw('l_'+l.status,wfTr(l.reason||''))));
-        const start=button(wfw('signIn'),()=>wfRun(async()=>{wf.login=await wfApi('/api/github/login/start');wfPoll();}));start.dataset.wfSignin='1';
+        const start=button(wfw('signIn'),()=>wfRun(async()=>{wf.login=await wfApi('/api/github/login/start');wfPoll();}));start.dataset.wfSignin='1';start.classList.add('wf-primary');
         start.disabled=!s.config.client_id;card.append(start);if(!s.config.client_id)card.append(node('p',wfw('needClient')));
     }
     const t=node('details');t.append(node('summary',wfw('withToken')),node('p',wfw('tokenHelp')));
@@ -239,7 +258,8 @@ function wfAccountCard(root,s){
     card.append(t);
 }
 function wfSettingsCard(root,s){
-    const card=node('details');card.className='planner-card wf-settings';card.open=!s.config.repo||!!wf.settingsDraft;card.append(node('summary',wfw('settings')));root.append(card);
+    const card=node('details');card.className='planner-card wf-settings';card.dataset.wfSettings='1';card.open=!s.config.repo||!!wf.settingsDraft||wf.settingsOpen;card.append(node('summary',wfw('settings')));root.append(card);
+    card.addEventListener('toggle',()=>{wf.settingsOpen=card.open;});
     const v=wf.settingsDraft||(wf.settingsDraft=null,{...s.config});const edit=()=>{wf.settingsDraft=v;};
     card.append(wfField(wfw('repo'),wfInput(v.repo,141,x=>{v.repo=x.trim();edit();})),wfField(wfw('client'),wfInput(v.client_id,60,x=>{v.client_id=x.trim();edit();})),
         wfField(wfw('appName'),wfInput(v.app||'',63,x=>{v.app=x.trim().toLowerCase();edit();})),
@@ -262,7 +282,7 @@ function wfSubmitCard(root,s){
     const file=node('input');file.type='file';file.accept='application/pdf,.pdf';file.hidden=true;file.dataset.wfPdfInput='1';
     file.onchange=()=>{const f=file.files[0];file.value='';if(!f)return;wfRun(async()=>{const r=await fetch('/api/workflow/pdf',{method:'POST',headers:{'X-DesMou-Session':session,'Content-Type':'application/pdf','X-DesMou-Doc':doc.id},body:f,cache:'no-store',credentials:'omit'});if(!r.ok){let v=null;try{v=await r.json();}catch{}throw Error(v?.error||'HTTP '+r.status);}reset();await wfPreview();});};
     const actions=node('div');actions.className='wf-actions';
-    const pv=button(wfw('preview'),()=>wfRun(wfPreview));pv.dataset.wfPreview='1';
+    const pv=button(wfw('preview'),()=>wfRun(wfPreview));pv.dataset.wfPreview='1';if(!wf.preview)pv.classList.add('wf-primary');
     actions.append(button(wfw('choosePdf'),()=>file.click()),pv,file);card.append(actions);
     const p=wf.preview;if(!p)return;
     if(!p.ok){const box=node('div');box.className='wf-problems';box.append(node('strong',wfw('problems')));const ul=node('ul');for(const x of p.problems)ul.append(node('li',wfTr(x)));box.append(ul);card.append(box);return;}
@@ -274,7 +294,7 @@ function wfSubmitCard(root,s){
     const c=node('input');c.type='checkbox';c.checked=wf.consent;c.dataset.wfConsent='1';c.onchange=()=>{wf.consent=c.checked;wfDraw();};
     const cl=node('label');cl.className='wf-consent';cl.append(c,node('span',' '+wfw('consent',p.license)));card.append(cl);
     const prep=button(wfw('prepare'),()=>wfRun(async()=>{const body={doc:doc.id,folder:wf.folder,license:p.license,fingerprint:p.fingerprint};if(wf.update)body.id=wf.update;await wfApi('/api/workflow/prepare',body);wf.preview=null;wf.consent=false;wf.update=null;await wfLoadOutbox();}));
-    prep.disabled=!wf.consent||!s.config.repo;prep.dataset.wfPrepare='1';card.append(prep);
+    prep.disabled=!wf.consent||!s.config.repo;prep.dataset.wfPrepare='1';prep.classList.add('wf-primary');card.append(prep);
 }
 async function wfPreview(){if(typeof docsFlushAll==='function')await docsFlushAll();wf.preview=await wfApi('/api/workflow/preview',{doc:wf.doc,folder:wf.folder,license:wf.license});}
 // D387 (slice G1): without a role the solution goes through the person's own fork. The route is asked with reads only, and
@@ -323,38 +343,89 @@ function wfOutboxCard(root,s){
 }
 // USER 08/12/2026 (D401): what other people have published, from GitHub's tree of the sandbox (no sign-in). A solution opens in
 // the PDF viewer through the backend's bounded public cache; the page never talks to GitHub.
-async function wfLoadPublished(){wf.published=await wfApi('/api/workflow/published');wf.pubError='';}
+async function wfLoadPublished(){wf.published=await wfApi('/api/workflow/published');wf.rate=wf.published.rate||wf.rate;wf.pubError='';}
+// A refusal is said in the card itself (GitHub's rate limit with the time it ends), not only in the view's status line.
+async function wfReloadPublished(){try{await wfLoadPublished();wf.pubLimited=false;}catch(e){const rate=wfRateText(e.message);wf.pubLimited=!!rate;wf.pubError=rate||wfw('pubError',wfTr(e.message));if(e.status===429)await wfRefreshRate();}}
 const wfNorm=t=>String(t).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
 function wfCourseTitle(folder){const [semester,course]=folder.split('/');return semester.replace(/_/g,' ')+' · '+(course||'').replace(/_/g,' ');}
 function wfOpenPublished(path){return wfRun(async()=>{const ref=await wfApi('/api/workflow/published/open',{path});workspaceOpen('document',ref);});}
+// D404: a small round letter in one of six soft colours chosen by the text (a course, an author): the feed's avatars, without a profile.
+const WF_AV=6;
+function wfHue(text){let h=0;for(const c of String(text))h=(Math.imul(h,31)+c.codePointAt(0))>>>0;return h%WF_AV;}
+function wfAvatar(text,extra){const a=node('span',(String(text).trim()[0]||'?').toLocaleUpperCase(lang==='el'?'el':'en'));a.className='wf-av wf-av-'+wfHue(text)+(extra?' '+extra:'');a.setAttribute('aria-hidden','true');return a;}
+function wfSize(bytes){const loc=lang==='el'?'el-GR':'en-GB';return bytes>=1048576?wfw('sizeMB',(bytes/1048576).toLocaleString(loc,{maximumFractionDigits:1})):wfw('sizeKB',Math.max(1,Math.round(bytes/1024)).toLocaleString(loc));}
+function wfPubFile(item,label,kind,max){
+    const big=item.size>max;  // D404: over the limit of a submission it is opened on GitHub's own page, never fetched here
+    const b=button(label,big?()=>wfRun(async()=>{await wfApi('/api/github/open',{what:'file',path:item.path});}):()=>wfOpenPublished(item.path));
+    b.className='wf-file wf-file-'+kind+(big?' wf-file-big':'');b.dataset.wfOpenPublished=item.path;if(big)b.dataset.wfBig='1';
+    const size=node('small',big?wfw('pubBig',Math.round(max/1048576)):wfSize(item.size));b.append(' ',size);
+    b.title=big?wfw('pubBig',Math.round(max/1048576)):(item.sources?wfw('pubSources',item.sources)+' · ':'')+wfw('openTitle');
+    return b;
+}
 function wfPublishedCard(root,s){
-    const card=plannerCard(root,wfw('published'));card.dataset.wfPublished='1';
+    const card=plannerCard(root,wfw('published'));card.dataset.wfPublished='1';card.classList.add('wf-pub-card');
     if(!s.config.repo)return;
     card.append(node('p',wfw('pubHint')));
     const filter=wfInput(wf.pubFilter,60,x=>{wf.pubFilter=x;wf.pubLimit=60;wfDraw();},'search');filter.placeholder=wfw('pubFilter');filter.setAttribute('aria-label',wfw('pubFilter'));filter.dataset.wfPubFilter='1';
-    const bar=node('div');bar.className='wf-actions';bar.append(filter,button(wfw('refresh'),()=>wfRun(wfLoadPublished)));card.append(bar);
-    if(wf.published===null&&!wf.pubAuto){wf.pubAuto=true;wfLoadPublished().then(wfDraw,e=>{wf.pubError=wfw('pubError',wfTr(e.message));wfDraw();});}
-    if(wf.pubError)card.append(node('p',wf.pubError));
-    const p=wf.published;if(!p)return;
-    if(p.truncated)card.append(node('p',wfw('pubTruncated')));
-    if(!p.exams.length){card.append(node('p',wfw('pubNone')));return;}
+    const search=node('label');search.className='wf-search';search.append(filter);wfIco(search,'search');
+    const refresh=wfIco(button(wfw('refresh'),()=>wfRun(wfReloadPublished)),'refresh');refresh.className='wf-refresh';refresh.dataset.wfPubRefresh='1';
+    const bar=node('div');bar.className='wf-actions wf-pub-bar';bar.append(search,refresh);card.append(bar);
+    if(wf.published===null&&!wf.pubAuto){wf.pubAuto=true;wfReloadPublished().then(wfDraw);}
+    if(wf.pubError){const n=node('div');n.className='wf-notice';n.dataset.wfPubError='1';n.append(node('span',wf.pubError));
+        // GitHub's limit without a sign-in: the way on is to sign in (5,000 an hour), one click away.
+        if(wf.pubLimited&&!s.account.signed_in){const go=button(wfw('signIn'),wfJump('[data-wf-account]'));go.className='wf-notice-act';n.append(go);}
+        card.append(n);}
+    const p=wf.published;
+    if(!p){if(!wf.pubError){const sk=node('div');sk.className='wf-skeleton';sk.setAttribute('aria-hidden','true');for(let i=0;i<3;i++)sk.append(node('span'));
+        const l=node('p',wfw('pubLoading'));l.className='wf-muted';card.append(l,sk);}return;}
+    if(p.truncated){const n=node('p',wfw('pubTruncated'));n.className='wf-notice';card.append(n);}
+    if(!p.exams.length){const e=node('div');e.className='wf-empty';e.append(node('strong',wfw('pubNone')),node('span',wfw('pubNoneHint')));card.append(e);return;}
     const q=wfNorm(wf.pubFilter).trim();
     const shown=p.exams.filter(e=>!q||wfNorm(wfCourseTitle(e.folder)+' '+e.year+' '+e.period).includes(q));
-    card.append(node('p',wfw('pubCount',shown.reduce((n,e)=>n+e.solutions.length,0),shown.length)));
-    if(!shown.length){card.append(node('p',wfw('pubNoMatch')));return;}
-    let course=null;
-    for(const e of shown.slice(0,wf.pubLimit)){
-        const title=wfCourseTitle(e.folder);if(title!==course){course=title;card.append(node('h4',title));}
-        const row=node('div');row.className='wf-row wf-pub';row.dataset.wfExam=e.folder;
-        row.append(node('strong',e.year+' · '+e.period));
-        if(e.statement){const b=button(wfw('pubStatement'),()=>wfOpenPublished(e.statement.path));b.dataset.wfOpenPublished=e.statement.path;row.append(b);}
-        for(const sol of e.solutions){
-            const b=button(sol.problem?wfw('pubSolution')+' · '+wfw('pubProblem',sol.problem):wfw('pubSolution'),()=>wfOpenPublished(sol.path));
-            b.dataset.wfOpenPublished=sol.path;if(sol.sources)b.title=wfw('pubSources',sol.sources);row.append(b);}
-        row.append(button(wfw('pubOnGitHub'),()=>wfRun(async()=>{await wfApi('/api/github/open',{what:'folder',path:e.folder});})));
-        card.append(row);
+    const count=node('p',wfw('pubCount',shown.reduce((n,e)=>n+e.solutions.length,0),shown.length));count.className='wf-count';card.append(count);
+    if(!shown.length){const e=node('div');e.className='wf-empty';e.append(node('strong',wfw('pubNoMatch')));card.append(e);return;}
+    const max=p.max_pdf||10485760,visible=shown.slice(0,wf.pubLimit);
+    let course=null,grid=null;
+    for(const e of visible){
+        const title=wfCourseTitle(e.folder);
+        if(title!==course){
+            course=title;const name=e.course.replace(/_/g,' '),n=visible.filter(x=>wfCourseTitle(x.folder)===title).reduce((k,x)=>k+x.solutions.length,0);
+            const group=node('section');group.className='wf-pub-group';group.dataset.wfCourse=e.semester+'/'+e.course;
+            const head=node('div');head.className='wf-pub-ghead';
+            const names=node('div');names.className='wf-pub-names';names.append(node('small',e.semester.replace(/_/g,' ')),node('h4',name));  // the title last: no fold arrow (web/docking.js foldEnhance)
+            const pill=node('span',n===1?wfw('pubOne'):wfw('pubMany',n));pill.className='wf-pill';
+            head.append(wfAvatar(name),names,pill);grid=node('div');grid.className='wf-pub-grid';group.append(head,grid);card.append(group);
+        }
+        const tile=node('article');tile.className='wf-pub';tile.dataset.wfExam=e.folder;
+        const when=node('div');when.className='wf-pub-when';const period=node('span',e.period.replace(/_/g,' '));period.className='wf-pill';when.append(node('strong',e.year),period);
+        const files=node('div');files.className='wf-pub-files';
+        if(e.statement)files.append(wfPubFile(e.statement,wfw('pubStatement'),'statement',max));
+        for(const sol of e.solutions)files.append(wfPubFile(sol,sol.problem?wfw('pubSolution')+' · '+wfw('pubProblem',sol.problem):wfw('pubSolution'),'solution',max));
+        if(!e.solutions.length){const only=node('span',wfw('pubStatementOnly'));only.className='wf-muted';files.append(only);}
+        const gh=button(wfw('pubOnGitHub'),()=>wfRun(async()=>{await wfApi('/api/github/open',{what:'folder',path:e.folder});}));gh.className='wf-link';gh.title=wfw('onGitHubTitle');wfIco(gh,'external');
+        tile.append(when,files,gh);grid.append(tile);
     }
-    if(shown.length>wf.pubLimit){const more=button(wfw('pubMore'),()=>{wf.pubLimit+=60;wfDraw();});more.dataset.wfPubMore='1';card.append(more);}
+    if(shown.length>wf.pubLimit){const more=button(wfw('pubMore'),()=>{wf.pubLimit+=60;wfDraw();});more.className='wf-more';more.dataset.wfPubMore='1';card.append(more);}
+}
+// D404: the bar under the title: the sandbox, who is signed in, what GitHub still allows, and the view's sections (one click to each card).
+async function wfRefreshRate(){try{const s=await wfApi('/api/github/status');wf.rate=s.rate||wf.rate;if(wf.status)wf.status.rate=s.rate;}catch{}}
+function wfJump(selector,open){return e=>{const target=e.currentTarget.closest('.wf-root')?.querySelector(selector);if(!target)return;
+    if(open&&target.tagName==='DETAILS'){target.open=true;wf.settingsOpen=true;}
+    target.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});};}
+function wfBar(root,s){
+    const bar=node('div');bar.className='wf-bar';bar.dataset.wfBar='1';
+    const chips=node('div');chips.className='wf-chips';
+    if(s.config.repo){const repo=wfIco(button(s.config.repo,()=>wfOpen('repo')),'branch');repo.className='wf-chip wf-chip-repo';repo.title=wfw('repoChip');chips.append(repo);}
+    const a=s.account,who=button(a.signed_in?'@'+a.login:wfw('signedOutChip'),wfJump('[data-wf-account]'));who.className='wf-chip wf-chip-who'+(a.signed_in?' wf-on':'');who.dataset.wfWho=a.signed_in?a.login:'';chips.append(who);
+    const r=wf.rate||s.rate;
+    if(r&&typeof r.remaining==='number'&&typeof r.limit==='number'){
+        const c=node('span',wfw(r.signed_in?'rateChipUser':'rateChip',r.remaining.toLocaleString(lang==='el'?'el-GR':'en-GB'),r.limit.toLocaleString(lang==='el'?'el-GR':'en-GB')));
+        c.className='wf-chip wf-chip-rate'+(r.remaining===0?' wf-empty-rate':r.remaining*6<=r.limit?' wf-low':'');c.dataset.wfRate=String(r.remaining);c.title='↻ '+wfClock(r.reset);chips.append(c);
+    }
+    const nav=node('nav');nav.className='wf-nav';nav.setAttribute('aria-label',wfw('navLabel'));
+    for(const [k,sel] of [['navSubmit','[data-wf-submit-card]'],['navMine','[data-wf-outbox]'],['navPublished','[data-wf-published]'],['navReview','[data-wf-review]'],['navSettings','[data-wf-settings]']]){
+        const b=button(wfw(k),wfJump(sel,k==='navSettings'));b.className='wf-navpill';b.dataset.wfNav=k;nav.append(b);}
+    bar.append(chips,nav);root.append(bar);
 }
 async function wfShow(number){wfSetDetail(await wfApi('/api/workflow/pull',{number}));wf.post=null;}
 // The list row of a pull request follows its detail (one source: GitHub's records just read).
@@ -374,14 +445,18 @@ function wfReviewCard(root,s){
     if(!s.config.repo)return;
     card.append(node('p',wfw('pullsHint')));
     // Reading needs no sign-in: the list is loaded once when the view opens, and again when the person asks.
-    if(wf.pulls===null&&!wf.pullsAuto){wf.pullsAuto=true;wfApi('/api/workflow/pulls').then(r=>{wf.pulls=r.items;wf.pullsError='';wfDraw();},e=>{wf.pullsError=wfw('failed',wfTr(e.message));wfDraw();});}
-    card.append(button(wfw('refresh'),()=>wfRun(async()=>{wf.pulls=(await wfApi('/api/workflow/pulls')).items;wf.pullsError='';})));
-    if(wf.pullsError)card.append(node('p',wf.pullsError));
+    if(wf.pulls===null&&!wf.pullsAuto){wf.pullsAuto=true;wfApi('/api/workflow/pulls').then(r=>{wf.pulls=r.items;wf.rate=r.rate||wf.rate;wf.pullsError='';wfDraw();},async e=>{wf.pullsError=wfw('failed',wfTr(e.message));if(e.status===429)await wfRefreshRate();wfDraw();});}
+    const refresh=wfIco(button(wfw('refresh'),()=>wfRun(async()=>{try{const r=await wfApi('/api/workflow/pulls');wf.pulls=r.items;wf.rate=r.rate||wf.rate;wf.pullsError='';}catch(e){if(e.status===429)await wfRefreshRate();throw e;}})),'refresh');
+    refresh.className='wf-refresh';card.append(refresh);
+    if(wf.pullsError){const n=node('p',wf.pullsError);n.className='wf-notice';card.append(n);}
     const myLogin=(s.account.login||'').toLowerCase();
     if(wf.pulls){if(!wf.pulls.length)card.append(node('p',wfw('noPulls')));
         for(const it of wf.pulls){const row=node('div');row.className='wf-row';row.dataset.wfPull=String(it.pull.number);
             const mine=!!myLogin&&it.pull.author.toLowerCase()===myLogin;if(mine){row.classList.add('wf-mine');row.dataset.wfMine='1';}
-            row.append(node('strong','#'+it.pull.number+' '+it.pull.title),wfStateChip(it.evaluation),node('small',' @'+it.pull.author+(mine?' ('+wfw('mine')+')':'')+' · '+wfSummary(it.evaluation)+wfFromFork(it.pull,s)),button(wfw('open'),()=>wfRun(()=>wfShow(it.pull.number))));card.append(row);}}
+            const body=node('div');body.className='wf-pull-body';const top=node('div');top.className='wf-pull-top';top.append(node('strong','#'+it.pull.number+' '+it.pull.title),wfStateChip(it.evaluation));
+            if(mine){const m=node('span',wfw('mine'));m.className='wf-pill wf-pill-mine';top.append(m);}
+            body.append(top,node('small','@'+it.pull.author+' · '+wfSummary(it.evaluation)+wfFromFork(it.pull,s)));
+            row.classList.add('wf-pull');row.append(wfAvatar(it.pull.author),body,button(wfw('open'),()=>wfRun(()=>wfShow(it.pull.number))));card.append(row);}}
     const d=wf.detail;if(!d)return;
     const box=node('section');box.className='wf-detail';box.dataset.wfDetail=String(d.pull.number);
     box.append(node('h4','#'+d.pull.number+' '+d.pull.title),wfStateChip(d.evaluation),node('p',wfSummary(d.evaluation)+wfFromFork(d.pull,s)),
