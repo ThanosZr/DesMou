@@ -5,7 +5,7 @@
 // ⌘[ / ⌘] on macOS, never in a field), which closed places open again, and where a dragged rail lands. Not browser acceptance
 // (tools/nav_history_e2e.py is).
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
-const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8').replace(/\r\n/g, '\n'); // a Windows checkout writes CRLF
 let checks = 0;
 const eq = (a, b, m) => { assert.deepEqual(a, b, m); checks++; };
 const ok = (v, m) => { assert.ok(v, m); checks++; };
