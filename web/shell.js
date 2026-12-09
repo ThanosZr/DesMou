@@ -159,7 +159,7 @@ function shellTipShow(t) {
   box.style.left = '0px'; box.style.top = '0px';
   const r = t.getBoundingClientRect(), vw = doc.documentElement.clientWidth, vh = doc.documentElement.clientHeight, bw = box.offsetWidth, bh = box.offsetHeight;
   let x, y;
-  if (t.closest('aside>nav') || t.id === 'menu-more') { x = r.right + 10; y = r.top + r.height / 2 - bh / 2; box.dataset.side = 'right'; }
+  if ((t.closest('aside>nav') || t.id === 'menu-more') && doc.documentElement.dataset.railPlace !== 'top') { x = r.right + 10; y = r.top + r.height / 2 - bh / 2; box.dataset.side = 'right'; }
   else { x = r.left + r.width / 2 - bw / 2; y = r.bottom + 8; box.dataset.side = 'below'; if (y + bh > vh - 4) { y = r.top - bh - 8; box.dataset.side = 'above'; } }
   box.style.left = Math.round(Math.max(4, Math.min(x, vw - bw - 4))) + 'px';
   box.style.top = Math.round(Math.max(4, Math.min(y, vh - bh - 4))) + 'px';
@@ -454,14 +454,16 @@ function shellHomeMark() {
   if (!home || !mark || home.querySelector('.k-home-mark')) return;
   const img = document.createElement('img');
   img.className = 'k-home-mark';
-  img.src = mark.getAttribute('src');
+  img.src = mark.getAttribute('src') || mark.dataset.src || '/brand/desmou/icon.svg'; // D421: the header's mark may already be inline (web/brand.js)
   img.alt = '';
   img.width = img.height = 44;
   img.setAttribute('aria-hidden', 'true');
   home.prepend(img);
+  if (typeof dmMarkUpgrade === 'function') dmMarkUpgrade(img); // D421: the same mark, inline, so it answers the pointer
 }
 function shellHeader() {
   shellHomeMark();
+  if (typeof dmMarkInstall === 'function') dmMarkInstall(); // D421: the header's mark inline (web/brand.js, tools/brand_mark.py)
   const head = document.querySelector('body>header');
   if (!head || $('k-tools')) return;
   const tools = node('div');
@@ -490,6 +492,7 @@ function shellLabels() {
   $('k-inbox')?.setAttribute('aria-label', SHELL_TIPS['k-inbox'][typeof lang === 'string' && lang === 'el' ? 0 : 1][0]);
   const q = $('query');
   if (q) q.placeholder = shw('findCourse');
+  if (typeof histLabels === 'function') histLabels(); // S2a
   shellMe();
 }
 // USER 19:55: in «Νέα» the header's tools (the split, the static home, the views and windows menus, ⚙, the language
@@ -568,7 +571,7 @@ function shellApply() {
   shellIcons();
   if (typeof navPopInstall === 'function') navPopInstall(); // D346
   const docs = typeof windowsDocs === 'function' ? windowsDocs() : [document];
-  for (const doc of docs) { shellTipsInstall(doc); shellCardsInstall(doc); }
+  for (const doc of docs) { shellTipsInstall(doc); shellCardsInstall(doc); if (typeof histInstallDoc === 'function') histInstallDoc(doc); } // S2a: the keys and the mouse in every DesMou window
   shellLabels();
 }
 
@@ -678,6 +681,7 @@ function shellCoursePage(panel, t, c) {
     body.dataset.tab = key;
     body.replaceChildren();
     shellTabDraw(body, key, c, t);
+    if (typeof histNote === 'function') histNote(); // S2a: a course's tab is a place (web/navhistory.js)
   };
   for (const key of SHELL_TABS) {
     const b = button(words[key], () => select(key));

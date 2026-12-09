@@ -37,4 +37,14 @@ eq([w('', false), w('', false, undefined), w('', false, 'off'), w('#native', fal
 // A deliberate call (force) is not stopped by the switch: it is how a later «show it again» would play it.
 p = load({ intro: 'off' });
 eq(p.context.dmIntroPlay(true), true, 'a forced call plays');
+// D421: the inline mark's ids are renamed per copy, with every reference to them; nothing else in the text changes, and loading the file fetches nothing.
+const ids = p.context.dmMarkIds;
+eq(ids('<x id="dm-a" fill="url(#dm-a)"/><use href="#dm-a"/><y id="dm-b" stroke="url(#dm-b)"/>', 'm1'),
+  '<x id="dm-a-m1" fill="url(#dm-a-m1)"/><use href="#dm-a-m1"/><y id="dm-b-m1" stroke="url(#dm-b-m1)"/>', 'dmMarkIds renames ids and references');
+eq(ids('<x class="dm-a" data-id="q"/>', 'm2'), '<x class="dm-a" data-id="q"/>', 'a class or data attribute is not an id');
+const icon = fs.readFileSync(path.join(__dirname, '../web/brand/desmou/icon.svg'), 'utf8'), renamed = ids(icon, 'm9');
+eq([...renamed.matchAll(/\sid="([^"]+)"/g)].every((m) => m[1].endsWith('-m9')), true, 'every id of icon.svg renamed');
+eq([...renamed.matchAll(/url\(#([^)]+)\)/g)].every((m) => m[1].endsWith('-m9')), true, 'every url(#…) of icon.svg follows');
+eq(typeof load().context.dmMarkText, 'undefined', 'a let is not on the context'); // loading brand.js calls no fetch (the context has none)
+eq(load().context.dmMarkNode(null), null, 'no text, no node');
 console.log('test_brand_js: %d checks passed', checks);

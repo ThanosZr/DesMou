@@ -64,6 +64,7 @@ ASSETS = {'/': ('index.html', 'text/html; charset=utf-8'), '/app.js': ('app.js',
           '/shell.css': ('shell.css', 'text/css; charset=utf-8'),  # D3: the shell (the only layout since D346)
           '/social.css': ('social.css', 'text/css; charset=utf-8'),  # D346: the social look (Threads, Discord, Instagram) over the shell
           '/shell.js': ('shell.js', 'text/javascript; charset=utf-8'),  # D3b–D3e, G3: the mockup's screens in «Νέα», the statistics
+          '/navhistory.js': ('navhistory.js', 'text/javascript; charset=utf-8'),  # S2a (D420): back and forward, the rail at the top
           '/planner.js': ('planner.js', 'text/javascript; charset=utf-8'),
           '/planner.css': ('planner.css', 'text/css; charset=utf-8'),
           '/docking.js': ('docking.js', 'text/javascript; charset=utf-8'),
@@ -230,10 +231,18 @@ class Server(ThreadingHTTPServer):
         (each launch has its own profile and port). The attribute is a constant, nothing the person typed; a setting that cannot be
         read leaves the picture on."""
         try:
-            off = self.settings.read()['value']['workspace']['intro'] is False
+            w = self.settings.read()['value']['workspace']
+            off = w['intro'] is False
         except Exception:
             return data
-        return data.replace(*self.INTRO_OFF, 1) if off else data
+        # S2 (D414 (b), D412 (3)): the rail in one colour, or at the top, is also known from the first paint, so the menu does not jump
+        # when the settings arrive; the colour and the left are the defaults and write nothing. Constants only, as above.
+        extra = (b' data-rail="mono"' if w.get('rail') == 'mono' else b'') + (b' data-rail-place="top"' if w.get('rail_place') == 'top' else b'')
+        page = data.replace(*self.INTRO_OFF, 1) if off else data
+        if extra:
+            head = self.INTRO_OFF[1] if off else self.INTRO_OFF[0]
+            page = page.replace(head, head[:-1] + extra + b'>', 1)
+        return page
 
     def server_bind(self):
         """Bind without http.server's `socket.getfqdn(host)`: that reverse DNS lookup of

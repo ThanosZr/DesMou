@@ -12,12 +12,17 @@ Status: design proposal, adopted by the owner in D378: the application, its pack
 
 DesMou evokes the Greek word for a bond (δεσμός): an electrical connection, a link between learners, and the exchange of knowledge. The monogram interlocks a lowercase `d` and `m` as a single circuit, with terminal pads at its endpoints. The three verbs describe the product's social, academic and creative pillars — conversations and community; courses, exams and study; and making/sharing solutions and documents.
 
-The visual language is inspired by retro 1980s Miami neon signage: heavy italic letterforms, a precise offset shadow, a calligraphic signature and an underlining circuit trace. It is an original mark, not a reproduction of game artwork. A modern rounded app tile and a clean, content-led social interface give it a more contemporary character. The identity deliberately has **no pink or magenta**.
+The visual language is inspired by retro 1980s Miami neon signage: heavy italic letterforms, a precise offset shadow, a calligraphic signature and an underlining circuit trace. It is an original mark, not a reproduction of game artwork. A modern rounded app tile and a clean, content-led social interface give it a more contemporary character.
+
+**D421 (the owner, 09/12/2026 22:21): the mark redrawn, the same everywhere.** «βελτιωσε ποιοτικά και ασιθητικά το logo να φαίνεται advanced διαδραστικό όχι κλασικό γραφικό αλλά και διακριτικό», «το ίδιο παντού», «να έχει κόκκινο προς ροζ και γαλάζιο προς βαθύ μπλε»: the earlier rule of no pink is replaced. The d and the m are one circuit on a night tile with a faint grid of solder points: the d in **light blue deepening to deep blue**, the m in **red turning to pink**, leaving the d's stem where its bowl closes; three nodes mark where the circuit starts, joins and ends, with a soft neon glow. «Mou» of the wordmark takes the same red to pink; the trace under the name the light blue to deep blue. Every file that shows the mark (`icon.svg`, both lockups, both wordmarks, `intro.svg`) is written by `python -m tools.brand_mark --write`, never by hand, and `tests/test_brand_mark.py` fails when one is not what the script writes or when the mark differs between them. **Interactive, and discreet:** nothing in the mark moves by itself; in the application the same `icon.svg` is put inline in the header and on the rail's home tile (`web/brand.js`), and there a pulse of light runs along the circuit under the pointer and a soft light follows the pointer across the tile; while DesMou is working (a job that can be cancelled) the pulse runs slowly; «reduce motion» stops all of it. The rules live in `web/brand.css` (the page allows only its own stylesheets), written there by the same script. As a picture (the window's icon, the board, the documentation) it is still.
 
 ### Visual decisions
 
 | Colour | Hex | Role |
 | --- | --- | --- |
+| Light blue → deep blue (D421) | `#8FD6F4` → `#2D4FD2` | The mark's d; the trace under the name (on light surfaces `#3C9FD6` → `#2846B8`) |
+| Red → pink (D421) | `#EE4A62` → `#EE8CC2` | The mark's m; «Mou» of the wordmark (on light surfaces `#D23A52` → `#C94A8E`) |
+| Night tile (D421) | `#16244A` → `#0C1428` | The mark's tile |
 | Midnight navy | `#101E38` | Primary dark brand surface, dark text on light surfaces |
 | Warm cream | `#FFF7E8` | Dark-surface wordmark, monogram and warm cream backgrounds |
 | Electric mint | `#46E6D0` | Dark-surface circuit accent and highlighting |
@@ -35,13 +40,13 @@ All design assets are at `web/brand/desmou/`. `preview.html` can be opened local
 
 | File | Use |
 | --- | --- |
-| `icon.svg` | App icon, favicon, compact navigation, installer artwork; render at 24–128px or rasterize at target platform sizes |
+| `icon.svg` | App icon, favicon, compact navigation, installer artwork; render at 24–128px or rasterize at target platform sizes. Since D421 also the inline, interactive mark of the header and the rail (web/brand.js) |
 | `wordmark-light.svg` | Compact header on light background; no tagline |
 | `wordmark-dark.svg` | Compact header on dark background; no tagline |
 | `logo-light.svg` | Full horizontal lockup (icon, wordmark, tagline) on light/sand/white surfaces |
 | `logo-dark.svg` | Full horizontal lockup on navy/dark surfaces |
 | `intro.svg` | Self-contained one-shot CSS/SVG startup animation, transparent; intended for dark surface |
-| `intro-preview.gif` | Raster review preview of the same motion and timing, for GitHub documentation; not the production animation |
+| `intro-preview.gif` | Raster review preview of the same motion and timing, for GitHub documentation; not the production animation. Rendered again for D421 from `intro.svg` in Chromium, its animations paused frame by frame |
 | `brand-tokens.css` | Scoped brand token examples; no modification to existing theme machinery |
 | `brand.json` | Machine-readable brand spelling, colour and asset inventory |
 | `preview.html`, `preview.css`, `preview.js` | Offline visual test page with replay |
@@ -55,7 +60,9 @@ The standalone `intro.svg` uses the exact same paths and colours as the dark loc
 | Time | Action |
 | --- | --- |
 | 0–0.45s | App tile settles into view |
-| 0.13–0.87s | Circuit strokes draw in; terminal pads appear |
+| 0.12–0.91s | The d draws in light blue to deep blue, then the m in red to pink (D421) |
+| 0.55–1.05s | The neon glow comes up; the three nodes pop in |
+| 0.85–1.90s | One pulse of light runs along the d, then the m |
 | 0.35–1.01s | Two-tone wordmark rises into position |
 | 0.93–1.59s | Underline traces across to the contact pad |
 | 1.28–1.76s | The tagline rises and resolves |

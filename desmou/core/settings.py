@@ -33,7 +33,10 @@ implementation:
   (Segoe UI on Windows; the default), Calibri as before, or the wide, legible Verdana; and the
   order of the left menu's buttons, as the person drags them; and (D2) the theme: the system's
   light or dark (the default), or light or dark chosen, in every DesMou window; and (D384) whether the startup picture is shown when DesMou
-  opens (``intro``, on by default); and (D385) the left menu's symbols in one colour or each in its own soft colour (``rail``). There is no setting for the
+  opens (``intro``, on by default); and (D385) the left menu's symbols in one colour or each in its own soft colour (``rail``; since S2, D414 (b),
+  D420, each in its own colour by default: a value saved before S2 cannot tell the old default from a choice, so it moves once to ``color``, as the
+  Forum window did in D249, and ``rail_chosen`` marks that the person has chosen since); and (D412 (3), S2) where the left menu stands
+  (``rail_place``: ``left``, the column, by default, or ``top``, a bar under the header that stays while a view scrolls). There is no setting for the
   layout since D346 (USER, 06/12/2026: «βγάλε το [παλιό], άσε μόνο το νέο»): the classic layout is gone and the new
   shell is the only one; a ``shell`` saved by D3–D345 (a choice, or the default written along with another setting)
   is dropped when a value is read, never judged.
@@ -61,7 +64,8 @@ GROUPINGS = ('course', 'kind', 'manual')  # USER D247/D249
 FONTS = ('system', 'classic', 'legible')  # USER D250: the system's UI font, Calibri as before, Verdana
 IMGTEX_PLACES = ('float', 'tab', 'window')  # D396 (I4, D307): where the box «Εικόνα → εξίσωση» opens: a floating in-app window beside the page, a tab, or a window of its own
 IMGTEX_AFTER = ('show', 'insert')  # D396: after a reading, only show it (default), or also put it at the caret of the open solution
-RAILS = ('mono', 'color')  # D385 (USER 07/12/2026 20:20): the left menu's symbols in one colour (as before) or each in its own soft colour
+RAILS = ('mono', 'color')  # D385 (USER 07/12/2026 20:20): the left menu's symbols in one colour (as before) or each in its own soft colour; colour by default since S2 (D414 (b))
+RAIL_PLACES = ('left', 'top')  # D412 (3), S2 (D420): the left menu as the column at the left, or dragged to a bar at the top
 TEXT_SIZES = ('small', 'normal', 'large', 'larger', 'largest')  # USER D365 (20:26): the size of the text of the whole interface; web/app.css scales the root (90, 100, 112.5, 125, 150 %)
 THEMES = ('system', 'light', 'dim', 'dark', 'black')  # D2 (USER D285 (2), D308): the system's light or dark, or one chosen; D346 (USER 14:56): and the dark in three depths, dim, dark, black; web/theme.css
 # USER D250: the buttons of the left menu (web/index.html), in the order the person put them;
@@ -91,13 +95,13 @@ DEFAULTS = {
     # menu_hidden, menu_only: USER D271, U1/U2 (D272): the left menu's buttons the person hides, and
     # whether only the chosen ones are shown (False: all, the selection kept for later).
     'workspace': {'grouping': 'course', 'collapse_others': True, 'font': 'system', 'menu': [], 'menu_hidden': [], 'menu_only': False,
-                  'theme': 'system', 'text_size': 'normal', 'intro': True, 'rail': 'mono'},  # font, menu: USER D250; theme: D2; text_size: D365; intro: D384 (the startup picture, shown unless turned off); rail: D385
+                  'theme': 'system', 'text_size': 'normal', 'intro': True, 'rail': 'color', 'rail_chosen': False, 'rail_place': 'left'},  # font, menu: USER D250; theme: D2; text_size: D365; intro: D384 (the startup picture, shown unless turned off); rail: D385, colour by default since S2 (D414 (b)); rail_chosen, rail_place: S2 (D420)
     'infra': {'url': ''},  # track G (USER D322): DesMou's infrastructure; '' = none (or DESMOU_INFRA_URL)
     'imgtex': {'place': 'float', 'after': 'show'},  # D396 (I4, D307, D370 §3.2): the box «Εικόνα → εξίσωση»: floating beside the page by default; a reading is shown, never inserted by itself
 }
 # Keys added to v1 after a value could have been saved (iteration 10 -> 11): filled with
 # their defaults when read, so a saved iteration 10 value stays valid instead of unsupported.
-ADDED = {'forum': ('window', 'keep_signin'), 'course_list': ('view',), 'workspace': ('menu_hidden', 'menu_only', 'theme', 'text_size', 'intro', 'rail')}  # view: slice 4; workspace: U2 (D272), D2, D365, D384, D385
+ADDED = {'forum': ('window', 'keep_signin'), 'course_list': ('view',), 'workspace': ('menu_hidden', 'menu_only', 'theme', 'text_size', 'intro', 'rail', 'rail_chosen', 'rail_place')}  # view: slice 4; workspace: U2 (D272), D2, D365, D384, D385, S2 (D420)
 # Sections added to v1 after a value could have been saved (USER D249): filled with their
 # defaults when read. Their absence also marks a value saved before D249 (see upgrade).
 ADDED_SECTIONS = ('workspace', 'infra', 'imgtex')  # infra: track G (D322); imgtex: D396
@@ -127,6 +131,12 @@ def upgrade(value):
         # cannot tell the old default from a choice, so it moves once; saved again, it keeps
         # whatever the person chooses afterwards.
         value['forum']['window'] = 'app'
+    w = value.get('workspace')
+    if type(w) is dict and 'rail_chosen' not in w and w.get('rail', 'mono') == 'mono':
+        # S2 (D414 (b), D420): the coloured rail is the default. A value saved before S2 says «mono» whether the person chose it or not
+        # (every save writes every key), so it moves once, as the Forum window did (D249); rail_chosen, added below, marks it as moved,
+        # and whatever the person picks afterwards stays.
+        w['rail'] = 'color'
     for section in ADDED_SECTIONS:
         value.setdefault(section, copy.deepcopy(DEFAULTS[section]))
     for section, names in ADDED.items():
@@ -174,7 +184,7 @@ def validate(value):
     for course, link in links.items():
         require(ID.fullmatch(course) is not None and forum_host(link) == host)
     w = value['workspace']
-    fields(w, 'grouping collapse_others font menu menu_hidden menu_only theme text_size intro rail')
+    fields(w, 'grouping collapse_others font menu menu_hidden menu_only theme text_size intro rail rail_chosen rail_place')
     require(w['grouping'] in GROUPINGS and type(w['collapse_others']) is bool and w['font'] in FONTS and w['text_size'] in TEXT_SIZES)
     menu = w['menu']
     require(type(menu) is list and len(menu) <= len(MENU_IDS) and all(type(x) is str and x in MENU_IDS for x in menu) and len(set(menu)) == len(menu))
@@ -184,6 +194,8 @@ def validate(value):
     require(type(w['theme']) is str and w['theme'] in THEMES)
     require(type(w['intro']) is bool)  # D384
     require(type(w['rail']) is str and w['rail'] in RAILS)  # D385
+    require(type(w['rail_chosen']) is bool)  # S2 (D420)
+    require(type(w['rail_place']) is str and w['rail_place'] in RAIL_PLACES)  # S2 (D412 (3))
     fields(value['imgtex'], 'place after')  # D396
     require(type(value['imgtex']['place']) is str and value['imgtex']['place'] in IMGTEX_PLACES)
     require(type(value['imgtex']['after']) is str and value['imgtex']['after'] in IMGTEX_AFTER)

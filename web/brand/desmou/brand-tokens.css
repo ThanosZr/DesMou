@@ -6,6 +6,10 @@
   --dm-teal: #087c83;
   --dm-blue: #1257a2;
   --dm-gold: #ffd184;
+  --dm-light-blue: #8fd6f4; /* D421: the mark's d, light blue to deep blue */
+  --dm-deep-blue: #2d4fd2;
+  --dm-red: #ee4a62; /* D421: the mark's m, red to pink */
+  --dm-pink: #ee8cc2;
   --dm-light-bg: #ffffff;
   --dm-dark-bg: #101e38;
   --dm-ui-light-accent: #087c83;

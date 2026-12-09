@@ -69,3 +69,76 @@ function dmWordmark(cls) {
   return wrap;
 }
 dmIntroPlay(false);
+
+// D421 (USER 09/12/2026 22:21: the logo «advanced διαδραστικό … αλλά και διακριτικό», «το ίδιο παντού»): the mark of tools/brand_mark.py, the same file as the
+// window's icon, is put inline where the page shows it (the header and the rail's home tile), so it can answer: under the pointer a pulse of light runs along
+// the circuit and a soft light follows the pointer; while DesMou is working (a job that can be cancelled) the pulse runs slowly. The rules are in the file
+// itself (scoped to .dm-mark) and none of them moves with «reduce motion». Its ids are renamed per copy, so two copies never share a gradient. Until the file
+// is read (one request to this page's own server) the picture stays; if it cannot be read, the picture stays for good.
+let dmMarkText = null, dmMarkSerial = 0, dmMarkWatch = null;
+function dmMarkSource() {
+  if (!dmMarkText) dmMarkText = fetch(DM_BRAND + 'icon.svg').then((r) => (r.ok ? r.text() : null)).catch(() => null);
+  return dmMarkText;
+}
+// Pure: the file's text with every id it defines renamed to id-suffix, and every reference to one of them (url(#…), href="#…") with it.
+function dmMarkIds(text, suffix) {
+  const ids = [...String(text).matchAll(/\sid="([A-Za-z][\w-]*)"/g)].map((m) => m[1]);
+  let out = String(text);
+  for (const id of ids) out = out.split('id="' + id + '"').join('id="' + id + '-' + suffix + '"').split('url(#' + id + ')').join('url(#' + id + '-' + suffix + ')').split('href="#' + id + '"').join('href="#' + id + '-' + suffix + '"');
+  return out;
+}
+// The inline copy, or null: only an <svg> root is accepted, and nothing in it that runs or reaches outside (a script, a foreign object, an event attribute, an outside link).
+function dmMarkNode(text, doc) {
+  if (typeof text !== 'string' || !text.includes('<svg') || typeof DOMParser !== 'function') return null;
+  const parsed = new DOMParser().parseFromString(dmMarkIds(text, 'm' + ++dmMarkSerial), 'image/svg+xml'), svg = parsed.documentElement;
+  if (!svg || svg.localName !== 'svg' || parsed.querySelector('parsererror')) return null;
+  for (const el of svg.querySelectorAll('script,style,foreignObject,title,desc,a')) el.remove(); // the page's own policy refuses an inline style; the rules are in brand.css
+  for (const el of [svg, ...svg.querySelectorAll('*')]) for (const a of [...el.attributes]) if (/^on/i.test(a.name) || (/href$/i.test(a.name) && !a.value.startsWith('#'))) el.removeAttribute(a.name);
+  svg.removeAttribute('role');
+  svg.removeAttribute('aria-labelledby');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('focusable', 'false');
+  return (doc || document).importNode(svg, true);
+}
+function dmMarkPointer(e) {
+  const svg = e.currentTarget, r = svg.getBoundingClientRect();
+  if (!r.width || !r.height) return;
+  svg.style.setProperty('--dm-x', Math.round(((e.clientX - r.left) / r.width - 0.5) * 70) + 'px');
+  svg.style.setProperty('--dm-y', Math.round(((e.clientY - r.top) / r.height - 0.5) * 70) + 'px');
+  svg.style.setProperty('--dm-o', '1');
+}
+function dmMarkLeave(e) { e.currentTarget.style.setProperty('--dm-o', '0'); }
+// The picture <img> of the mark is replaced by its inline copy, with the same classes and size; data-src keeps the file's address.
+function dmMarkUpgrade(img) {
+  if (!img || img.localName !== 'img' || img.dataset.dmMark) return Promise.resolve(null);
+  img.dataset.dmMark = 'pending';
+  const src = img.getAttribute('src') || DM_BRAND + 'icon.svg';
+  return dmMarkSource().then((text) => {
+    const svg = img.isConnected ? dmMarkNode(text, img.ownerDocument) : null;
+    if (!svg) { img.dataset.dmMark = 'picture'; return null; }
+    svg.setAttribute('class', (img.getAttribute('class') || '') + ' dm-mark dm-live');
+    svg.setAttribute('width', img.getAttribute('width') || '36');
+    svg.setAttribute('height', img.getAttribute('height') || '36');
+    svg.dataset.src = src;
+    svg.dataset.dmMark = 'inline';
+    svg.addEventListener('pointermove', dmMarkPointer);
+    svg.addEventListener('pointerleave', dmMarkLeave);
+    img.replaceWith(svg);
+    dmMarkBusy();
+    return svg;
+  });
+}
+// DesMou is working while the rail's «Cancel» can be pressed (a running job); the marks then carry .dm-busy.
+function dmMarkBusy() {
+  const cancel = document.getElementById('cancel'), on = !!cancel && !cancel.disabled;
+  for (const svg of document.querySelectorAll('svg.dm-mark.dm-live')) svg.classList.toggle('dm-busy', on);
+  return on;
+}
+function dmMarkInstall() {
+  for (const img of document.querySelectorAll('header .brand-k img.mk,#home img.k-home-mark')) dmMarkUpgrade(img);
+  const cancel = document.getElementById('cancel');
+  if (cancel && !dmMarkWatch && typeof MutationObserver === 'function') {
+    dmMarkWatch = new MutationObserver(dmMarkBusy);
+    dmMarkWatch.observe(cancel, { attributes: true, attributeFilter: ['disabled'] });
+  }
+}

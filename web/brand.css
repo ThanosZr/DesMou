@@ -24,3 +24,14 @@ html:is([data-theme=dim],[data-theme=dark],[data-theme=black]) .dm-orient{color:
 #dm-intro .dm-orient-line{font:700 clamp(.8rem,2.3vw,1.2rem)/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:.5em;word-spacing:-.25em;padding-left:.5em;color:rgb(255 209 132);text-shadow:0 1px 10px rgb(7 21 37/.8);animation:dm-line .5s 1.45s both}
 @keyframes dm-line{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){#dm-intro{transition:none}#dm-intro .dm-orient-line{animation:none}}
+/* D421: the mark's interaction, written by python -m tools.brand_mark --write (do not edit by hand) */
+.dm-mark .dm-pulse{fill:none;stroke-dasharray:.14 3;stroke-dashoffset:.14;opacity:0}
+.dm-mark .dm-sheen{opacity:var(--dm-o,0);transform:translate(var(--dm-x,0px),var(--dm-y,0px));transition:opacity .35s ease}
+.dm-mark .dm-node{transition:stroke-width .25s ease}
+.dm-mark.dm-live:hover .dm-pulse,.dm-mark.dm-busy .dm-pulse{animation:dm-run 1.8s cubic-bezier(.45,0,.25,1) infinite}
+.dm-mark.dm-busy .dm-pulse{animation-duration:2.6s}
+.dm-mark.dm-live:hover .dm-pulse-m,.dm-mark.dm-busy .dm-pulse-m{animation-delay:.6s}
+.dm-mark.dm-live:hover .dm-node{stroke-width:2.6}
+@keyframes dm-run{0%{stroke-dashoffset:.14;opacity:0}12%{opacity:1}78%{opacity:1}100%{stroke-dashoffset:-1;opacity:0}}
+@media (prefers-reduced-motion:reduce){.dm-mark .dm-pulse{animation:none!important;opacity:0!important}.dm-mark *{transition:none!important}}
+/* end of the mark's interaction */

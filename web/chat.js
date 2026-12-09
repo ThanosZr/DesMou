@@ -233,6 +233,7 @@ async function chatLoadNow(){
     chat.state=await api('/api/chat/state',{});chat.failed=false;
     if(!chat.current){const last=chatStored('chat.channel');chat.current=last&&chatChannel(last)?last:'ch:general';}
     if(!chatChannel(chat.current))chat.current='ch:general';
+    if(typeof histNote==='function')histNote(); // S2a: the channel the chat opened at completes its place
     await chatLoadMessages(chat.current);
   }catch{chat.failed=true;}
   finally{chat.loading=false;}
@@ -268,6 +269,7 @@ async function chatMarkRead(){
 async function chatSelect(ch){
   if(!chatChannel(ch))return;
   chat.current=ch;chat.reply=null;chat.edit=null;chat.confirm=null;chat.picker=null;chat.side=false;chat.menu=false;
+  if(typeof histNote==='function')histNote(); // S2a: a channel is a place (web/navhistory.js)
   try{localStorage.setItem('desmou.chat.channel',ch);}catch{}
   chat.readAtOpen.set(ch,chat.state?.prefs?.read?.[ch]??0);
   chatDrawAll();

@@ -307,6 +307,7 @@ function dockOpen(kind, ref = null, selection = null) {
   dockChanged();
   windowsReveal(dockGroupOf(t.id));
   if (created && kind === "imgtex" && typeof imgtexPlaced === "function") imgtexPlaced(t.id); // D396 (I4): where the box opens is a setting
+  if (typeof histNote === "function") histNote(); // S2a: back and forward (web/navhistory.js)
 }
 function dockMove(id, target, before = null) {
   const from = dockGroupOf(id),
@@ -327,6 +328,7 @@ function dockMove(id, target, before = null) {
   render();
   dockChanged();
   windowsReveal(to);
+  if (typeof histNote === "function") histNote(); // S2a: back and forward (web/navhistory.js)
   return true;
 }
 function dockActivate(group, id) {
@@ -338,6 +340,7 @@ function dockActivate(group, id) {
   dockNormalize();
   render();
   dockChanged();
+  if (typeof histNote === "function") histNote(); // S2a: back and forward (web/navhistory.js)
 }
 function dockClose(group, t) {
   if (windowRecords.has(t.id)) {
@@ -363,6 +366,7 @@ function dockClose(group, t) {
   dockNormalize();
   render();
   dockChanged();
+  if (typeof histNote === "function") histNote(); // S2a: back and forward (web/navhistory.js)
 }
 function dockToggle(kind) {
   const tabs = dockTabs().filter((t) => t.kind === kind);
@@ -2343,6 +2347,7 @@ function dockShowView(id) {
   render();
   dockChanged();
   windowsReveal(g);
+  if (typeof histNote === "function") histNote(); // S2a: back and forward (web/navhistory.js)
 }
 function dockFold(key, on) {
   dockCollapsed.set(key, on);

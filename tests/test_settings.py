@@ -39,7 +39,7 @@ class SettingsContract(unittest.TestCase):
         self.assertTrue(value['planner']['crash_safe_drafts'])
         self.assertEqual(value['forum'], {'url': 'https://shmmy.ntua.gr/forum/', 'search': '', 'courses': {}, 'window': 'app', 'keep_signin': False})  # USER 28/11/2026; R56 iteration 11; the window by default: USER D249
         self.assertEqual(value['workspace'], {'grouping': 'course', 'collapse_others': True, 'font': 'system', 'menu': [], 'menu_hidden': [], 'menu_only': False,
-                                              'theme': 'system', 'text_size': 'normal', 'intro': True, 'rail': 'mono'})  # USER D247/D249; D2: the system's theme by default (USER D285 (2)); D346: no layout setting any more
+                                              'theme': 'system', 'text_size': 'normal', 'intro': True, 'rail': 'color', 'rail_chosen': False, 'rail_place': 'left'})  # USER D247/D249; D2: the system's theme by default (USER D285 (2)); D346: no layout setting any more; S2 (D414 (b), D420): the coloured rail, at the left
 
     def test_a_value_saved_before_d249_moves_to_the_forum_window_once(self):
         from desmou.core.settings import upgrade
@@ -49,7 +49,7 @@ class SettingsContract(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate(old)
         new = validate(upgrade(old))
-        self.assertEqual((new['forum']['window'], new['workspace']), ('app', {'grouping': 'course', 'collapse_others': True, 'font': 'system', 'menu': [], 'menu_hidden': [], 'menu_only': False, 'theme': 'system', 'text_size': 'normal', 'intro': True, 'rail': 'mono'}))
+        self.assertEqual((new['forum']['window'], new['workspace']), ('app', {'grouping': 'course', 'collapse_others': True, 'font': 'system', 'menu': [], 'menu_hidden': [], 'menu_only': False, 'theme': 'system', 'text_size': 'normal', 'intro': True, 'rail': 'color', 'rail_chosen': False, 'rail_place': 'left'}))
         self.assertEqual(old['forum']['window'], 'browser')  # upgrade works on a copy
         # Saved after D249 (it has `workspace`), the person's choice of the browser stays.
         chosen = changed(forum__window='browser', workspace__grouping='manual')
@@ -241,7 +241,34 @@ class SettingsContract(unittest.TestCase):
                 validate(changed(workspace__rail=bad))
         older = default_settings()
         del older['workspace']['rail']
-        self.assertEqual(validate(upgrade(older))['workspace']['rail'], 'mono')
+        self.assertEqual(validate(upgrade(older))['workspace']['rail'], 'color')  # S2 (D414 (b)): the default is the colour now
+
+    def test_s2_the_coloured_rail_once_and_the_rail_place(self):
+        # D414 (b), D420, the design's §5: a value saved before S2 says «mono» whether the person chose it or not, so it moves once to «color»;
+        # rail_chosen marks the move, and afterwards the person's choice stays, «mono» included.
+        from desmou.core.settings import upgrade
+        before = default_settings()
+        for key in ('rail_chosen', 'rail_place'):
+            del before['workspace'][key]
+        before['workspace']['rail'] = 'mono'
+        with self.assertRaises(ValueError):
+            validate(before)
+        moved = validate(upgrade(before))
+        self.assertEqual((moved['workspace']['rail'], moved['workspace']['rail_chosen'], moved['workspace']['rail_place']), ('color', False, 'left'))
+        self.assertEqual(before['workspace']['rail'], 'mono')  # on a copy
+        self.assertEqual(upgrade(moved), moved)  # once: saved again, nothing moves
+        chosen = changed(workspace__rail='mono', workspace__rail_chosen=True)
+        self.assertEqual(validate(upgrade(chosen))['workspace']['rail'], 'mono')
+        kept = changed(workspace__rail='mono')  # saved after S2 without a choice recorded: still not moved again (the marker is there)
+        self.assertEqual(validate(upgrade(kept))['workspace']['rail'], 'mono')
+        for ok in ('left', 'top'):
+            validate(changed(workspace__rail_place=ok))
+        for bad in ('Top', 'right', '', None, 1, ['top']):
+            with self.assertRaises(ValueError, msg=repr(bad)):
+                validate(changed(workspace__rail_place=bad))
+        for bad in (None, 0, 1, 'true'):
+            with self.assertRaises(ValueError, msg=repr(bad)):
+                validate(changed(workspace__rail_chosen=bad))
 
     def test_only_the_current_record_is_stored(self):
         with tempfile.TemporaryDirectory() as root:
@@ -407,6 +434,16 @@ class SettingsHTTP(unittest.TestCase):
                 revision = server.settings.read()['revision']
                 server.settings.write({'expected': revision, 'value': changed(workspace__intro=True)})
                 self.assertEqual(get('/')[2], page)  # turned on again
+                # S2 (D414 (b), D412 (3)): the rail in one colour or at the top is on the page from its first byte too; the defaults write nothing
+                revision = server.settings.read()['revision']
+                server.settings.write({'expected': revision, 'value': changed(workspace__rail='mono', workspace__rail_place='top', workspace__intro=False)})
+                self.assertEqual(get('/')[2], page.replace(Server.INTRO_OFF[0], b'<html lang="en" data-shell="new" data-intro="off" data-rail="mono" data-rail-place="top">', 1))
+                revision = server.settings.read()['revision']
+                server.settings.write({'expected': revision, 'value': changed(workspace__rail_place='top')})
+                self.assertEqual(get('/')[2], page.replace(Server.INTRO_OFF[0], b'<html lang="en" data-shell="new" data-rail-place="top">', 1))
+                revision = server.settings.read()['revision']
+                server.settings.write({'expected': revision, 'value': changed()})
+                self.assertEqual(get('/')[2], page)
                 server.settings.read = lambda: (_ for _ in ()).throw(sqlite3.Error('unreadable'))  # a setting that cannot be read leaves the picture on
                 self.assertEqual(get('/')[2], page)
             finally:

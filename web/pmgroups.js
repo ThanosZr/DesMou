@@ -52,6 +52,7 @@ function pmgPending(data){return (data?.groups||[]).filter(g=>!g.joined&&!g.out)
 function pmgOpen(id){
   pmState.group=id;pmState.current=null;pmState.reply=null;pmState.menu=false;chat.side=false;
   pmState.gthread={id,ch:null,messages:[],more:false,loaded:false};pmRedraw(true);pmgThread();
+  if(typeof histNote==='function')histNote(); // S2a: a group is a place
 }
 async function pmgThread(quiet){
   const g=pmgGroup(pmState.group);if(!g||!g.joined&&!g.out)return;

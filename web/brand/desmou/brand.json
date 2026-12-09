@@ -9,7 +9,12 @@
     "electricMint": "#46E6D0",
     "deepTeal": "#087C83",
     "signalBlue": "#1257A2",
-    "signalGold": "#FFD184"
+    "signalGold": "#FFD184",
+    "lightBlue": "#8FD6F4",
+    "deepBlue": "#2D4FD2",
+    "red": "#EE4A62",
+    "pink": "#EE8CC2",
+    "nightTile": "#0C1428"
   },
   "assets": {
     "appIcon": "icon.svg",
@@ -19,5 +24,25 @@
     "lightWordmark": "wordmark-light.svg",
     "startupAnimation": "intro.svg"
   },
-  "motion": {"durationMs": 1800, "loop": false, "reducedMotion": "static", "blocking": false}
+  "motion": {
+    "durationMs": 1800,
+    "loop": false,
+    "reducedMotion": "static",
+    "blocking": false
+  },
+  "mark": {
+    "source": "tools/brand_mark.py",
+    "decision": "D421",
+    "gradients": {
+      "d": [
+        "#8FD6F4",
+        "#2D4FD2"
+      ],
+      "m": [
+        "#EE4A62",
+        "#EE8CC2"
+      ]
+    },
+    "interactive": "inline in the application only: a pulse under the pointer, a light that follows it, a slow pulse while working; still with reduced motion"
+  }
 }

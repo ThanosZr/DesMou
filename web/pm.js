@@ -110,14 +110,14 @@ function pmPoll(){
 }
 let pmTick=0;
 function pmNarrow(){return [...chatPanels].some(p=>p.isConnected&&p._chat&&p._chat.root.clientWidth>0&&p._chat.root.clientWidth<=700);}
-function pmEnter(){chat.mode='pm';chat.side=!pmState.current&&pmNarrow();pmPoll();if(!pmState.data)pmLoad();else pmSync();chatDrawAll();}
-function pmLeave(){chat.mode='public';chat.side=false;chatDrawAll();}
+function pmEnter(){chat.mode='pm';chat.side=!pmState.current&&pmNarrow();pmPoll();if(!pmState.data)pmLoad();else pmSync();chatDrawAll();if(typeof histNote==='function')histNote();} // S2a
+function pmLeave(){chat.mode='public';chat.side=false;chatDrawAll();if(typeof histNote==='function')histNote();}
 // Draws what changed in the private area only: the rail (its badge) always, the two private columns when they are showing.
 function pmRedraw(scrollEnd=false){
   if(typeof chatPanels==='undefined')return;
   for(const p of [...chatPanels]){const v=p._chat;if(!p.isConnected||!v)continue;chatDrawRail(v);if(chat.mode==='pm')pmDraw(v,scrollEnd);}
 }
-function pmOpen(id){pmState.group=null;pmState.current=id;pmState.thread={id,messages:[],more:false,loaded:false};pmState.reply=null;pmState.menu=false;chat.side=false;pmRedraw(true);pmThread(id);}
+function pmOpen(id){pmState.group=null;pmState.current=id;pmState.thread={id,messages:[],more:false,loaded:false};pmState.reply=null;pmState.menu=false;chat.side=false;pmRedraw(true);pmThread(id);if(typeof histNote==='function')histNote();} // S2a: a conversation is a place
 // ---- the rail's button (called by chat.js)
 function pmRailButton(){
   const b=chatBtn('chat-server pm','',pmw('button'),pmEnter);b.dataset.focus='rail-pm';b.dataset.pmRail='1';

@@ -133,7 +133,7 @@ eq(run(`settingsMenuHiddenNow({menu_only: true, menu_hidden: ['sync', 'forum']},
 eq(run(`settingsMenuHiddenNow({menu_only: true, menu_hidden: ['home', 'help', 'sync', 'cancel']}, ${present})`), [], 'never an empty menu');
 eq(run(`settingsMenuHiddenNow(null, ${present})`), [], 'no settings yet: all shown');
 eq(run(`[settingsMenuFold('Βοήθεια'), settingsMenuFold('  ΑΝΑΝΈΩΣΗ '), settingsMenuFold('Documents · Editor')]`), ['βοηθεια', 'ανανεωση', 'documents · editor'], 'folded for matching');
-eq(run(`SETTINGS_DEFAULTS.workspace`), { grouping: 'course', collapse_others: true, font: 'system', menu: [], menu_hidden: [], menu_only: false, theme: 'system', text_size: 'normal', intro: true, rail: 'mono' }, 'the defaults carry the two U2 fields and the theme (D2); the layout is no longer a setting (D346: the classic layout was removed)');
+eq(run(`SETTINGS_DEFAULTS.workspace`), { grouping: 'course', collapse_others: true, font: 'system', menu: [], menu_hidden: [], menu_only: false, theme: 'system', text_size: 'normal', intro: true, rail: 'color', rail_chosen: false, rail_place: 'left' }, 'the defaults carry the two U2 fields and the theme (D2); the layout is no longer a setting (D346: the classic layout was removed); S2: the coloured rail at the left');
 // D2, D346: the five themes (the system's, light, and the dark in three depths: dim, dark, black), applied to the page as data-theme; anything else reads as the system's.
 context.document = { documentElement: { dataset: {} } };
 eq(run(`SETTINGS_THEMES`), ['system', 'light', 'dim', 'dark', 'black'], 'the five themes');
@@ -160,4 +160,16 @@ context.lang = 'el';
 eq(run(`[settingsStarLabel('Σήματα και Συστήματα'), settingsStarLabel(), settingsStarLabel('')]`), ['Αγαπημένο: Σήματα και Συστήματα', 'Αγαπημένο μάθημα', 'Αγαπημένο μάθημα'], 'star labels (el)');
 context.lang = 'en';
 eq(run(`[settingsStarLabel('Signals $& Systems'), sw('favoriteAdd'), sw('favoriteRemove')]`), ['Favourite: Signals $& Systems', 'Add to favourites', 'Remove from favourites'], 'star labels (en), a title with $& kept as it is');
+// S2 (D414 (b), D412 (3)): the rail's colour and place are put on the page; an unknown value reads as the default (colour, left).
+{
+  const doc = { documentElement: { dataset: {} } };
+  context.document = doc;
+  context.windowsDocs = () => [doc];
+  for (const [w, want] of [[{ rail: 'color', rail_place: 'left' }, ['color', 'left']], [{ rail: 'mono', rail_place: 'top' }, ['mono', 'top']], [{ rail: 'x', rail_place: 'y' }, ['color', 'left']], [{}, ['color', 'left']]]) {
+    context.__w = w;
+    run(`settingsValue = Object.assign(JSON.parse(JSON.stringify(SETTINGS_DEFAULTS)), { workspace: Object.assign({}, SETTINGS_DEFAULTS.workspace, { rail: undefined, rail_place: undefined }, __w) }); settingsFontApply()`);
+    eq([doc.documentElement.dataset.rail, doc.documentElement.dataset.railPlace], want, 'rail and place applied: ' + JSON.stringify(w));
+  }
+  delete context.windowsDocs;
+}
 console.log(`settings JS contract: ${checks} checks passed`);

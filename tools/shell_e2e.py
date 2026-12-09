@@ -81,10 +81,13 @@ def run(browser, server, out):
     require(page.evaluate('settingsValue.workspace.shell') is None, 'the layout is not a setting any more')
     # D378: the name is DesMou's mark and wordmark (pictures of web/brand/desmou/), its line in the title, and «ECE NTUA» is the platform's current orientation, a chip of its own, not part of the logo.
     expect(page.locator('header .brand-k')).to_be_visible()
-    expect(page.locator('header .brand-k img.mk')).to_have_attribute('src', '/brand/desmou/icon.svg')
+    # D421: the mark is web/brand/desmou/icon.svg put inline (web/brand.js), the same file as the window's icon, in the header and on the rail's home tile
+    expect(page.locator('header .brand-k svg.mk.dm-mark.dm-live')).to_have_attribute('data-src', '/brand/desmou/icon.svg')
+    expect(page.locator('#home svg.k-home-mark.dm-mark.dm-live')).to_have_attribute('data-src', '/brand/desmou/icon.svg')
+    require(page.evaluate("[...document.querySelectorAll('svg.dm-mark [id]')].map(e => e.id).length === new Set([...document.querySelectorAll('svg.dm-mark [id]')].map(e => e.id)).size"), 'two copies of the mark share no id')
     expect(page.locator('header .brand-k img.dm-word-light')).to_have_attribute('alt', 'DesMou')
     expect(page.locator('header .dm-orient')).to_have_text('ECE NTUA')
-    require('ΣΗΜΜΥ' not in (page.locator('header .brand').get_attribute('title') or '') and 'ΣΗΜΜΥ' not in (page.get_attribute('header .brand img.mk', 'src') or ''), 'the logo does not carry the orientation')
+    require('ΣΗΜΜΥ' not in (page.locator('header .brand').get_attribute('title') or '') and 'ΣΗΜΜΥ' not in (page.get_attribute('header .brand .mk', 'data-src') or ''), 'the logo does not carry the orientation')
     require('Σχολή Ηλεκτρολόγων' in (page.locator('header .dm-orient').get_attribute('title') or ''), 'the orientation explains itself')
     require(page.title() == 'DesMou — Connect. Study. Create.', 'the window title: %r' % page.title())
     require(page.evaluate("!!document.getElementById('dm-intro')") is False, 'no startup mark under automation, nothing covers the page')
@@ -225,11 +228,16 @@ def run_d3(browser, server, out, infra_url, theme):
     kw = "header .dm-word-%s" % ('dark' if theme == 'dark' else 'light')
     other = "header .dm-word-%s" % ('light' if theme == 'dark' else 'dark')
     require(page.locator(kw).is_visible() and not page.locator(other).is_visible(), 'the wordmark of the theme in the header')
-    require(page.evaluate("document.querySelector('header .brand-k img.mk').getAttribute('src')") == '/brand/desmou/icon.svg', 'the mark is the identity\'s icon')
+    require(page.evaluate("document.querySelector('header .brand-k .mk').dataset.src") == '/brand/desmou/icon.svg', 'the mark is the identity\'s icon')
     page.locator('header .brand').hover()
+    # D421: under the pointer a pulse runs along the circuit and the light follows the pointer; with «reduce motion» nothing runs
+    page.locator('header .brand-k .mk').hover()
+    wait_js(page, "() => getComputedStyle(document.querySelector('header .brand-k .mk .dm-pulse')).animationName === 'dm-run'")
+    wait_js(page, "() => document.querySelector('header .brand-k .mk').style.getPropertyValue('--dm-o') === '1'")
     wait_js(page, "() => getComputedStyle(document.querySelector('header .brand-k .mk')).transform !== 'none'")
     page.emulate_media(reduced_motion='reduce')
     wait_js(page, "() => getComputedStyle(document.querySelector('header .brand-k .mk')).transform === 'none'")
+    wait_js(page, "() => getComputedStyle(document.querySelector('header .brand-k .mk .dm-pulse')).animationName === 'none'")
     page.emulate_media(reduced_motion='no-preference')
     page.mouse.move(700, 600)
     # D3b: every rail tile and the symbols «Νέα» adds are explained on hover.
