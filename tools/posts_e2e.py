@@ -136,7 +136,9 @@ def run(browser, root, out):
             expect(removed).to_contain_text('removed from the address')
             c.locator('[data-pp-link-title]').fill('How I applied')
             c.locator('[data-pp-file]').set_input_files(files=[{'name': 'IMG_2026_lab.jpg', 'mimeType': 'image/jpeg', 'buffer': photo_with_location()}])
-            expect(c.locator('.pp-thumb')).to_have_count(1)
+            wait_js(page, "() => document.querySelectorAll('dialog[data-pp-dialog=compose] .pp-thumb').length === 1 || /pp-error/.test(document.querySelector('dialog[data-pp-dialog=compose] .pp-compose-tools small')?.className || '')",
+                    timeout=30000, debug="() => document.querySelector('dialog[data-pp-dialog=compose] .pp-compose-tools small')?.textContent")
+            require(c.locator('.pp-thumb').count() == 1, 'the photo is in the composer: %r' % c.locator('.pp-compose-tools small').first.text_content())
             expect(c.locator('[data-pp-photo-note]')).to_contain_text('location and camera data of the photo were removed')
             c.locator('[data-pp-pick="%s"]' % friends['Despina']).check()
             expect(c.locator('.pp-lock')).to_have_attribute('data-pp-count', '1')

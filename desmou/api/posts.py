@@ -258,6 +258,10 @@ class PostsMixin:
             url, _ = P.clean_url(link['url'].strip() if type(link['url']) is str else link['url'])
             links.append({'site': P.site_of(url), 'url': url})
         card = {**card, 'links': links, 'bio': card['bio'].strip() if type(card['bio']) is str else card['bio']}
+        avatar = card['avatar']
+        if type(avatar) is dict and set(avatar) == {'t', 'd'} and type(avatar['d']) is str:  # the same pass as a post's pictures
+            data = P.strip_meta(P.unb64(avatar['d'], P.MAX_AVATAR * 2))
+            card['avatar'] = {'t': P.image_type(data), 'd': P.b64(data)}
         with self.lock:
             s = self.pstate()
             P.check_vis(vis)
@@ -270,14 +274,17 @@ class PostsMixin:
 
     # ------------------------------------------------------------------ pictures from the page
     def posts_media(self, raw):
-        """The bytes of one picture the page re-encoded (canvas): JPEG, PNG or WebP with no location or camera data; kept until posted."""
+        """The bytes of one picture the page re-encoded (canvas): a JPEG, PNG or WebP; any metadata segment still in it (some encoders write
+        EXIF of their own) is taken out here, so no place or camera is kept or sent. Kept until posted."""
         kind = P.image_type(raw)
-        model.require(kind is not None and P.meta_free(raw, kind) and len(raw) <= P.MAX_CONTAINER, 'not a clean picture')
+        model.require(kind is not None and len(raw) <= P.MAX_CONTAINER, 'not a picture')
+        stripped = P.strip_meta(raw)
+        raw, removed = stripped, len(raw) - len(stripped)
         with self.lock:
             h = self._media_put(raw)
             self._staged = {k: v for k, v in getattr(self, '_staged', {}).items() if self.now() - v < MAX_STAGED_MS}
             self._staged[h] = self.now()
-            return {'h': h, 't': kind, 'size': len(raw)}
+            return {'h': h, 't': kind, 'size': len(raw), 'removed': removed}
 
     def posts_file(self, data):
         """(bytes, type) of a picture a post here holds (mine or received), or one staged for the composer."""

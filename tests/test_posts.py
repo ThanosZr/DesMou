@@ -81,6 +81,22 @@ class Model(unittest.TestCase):
         for bad in (b'<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>', b'GIF89a', b'', b'%PDF-1.7', b'\xff\xd8\xff', None):
             self.assertFalse(P.meta_free(bad), bad)
         self.assertFalse(P.meta_free(clean['png'], 'image/jpeg'), 'a type that does not match its bytes')
+        # the backend's own pass: every metadata segment out, the picture otherwise byte for byte
+        for name, data in clean.items():
+            self.assertEqual(P.strip_meta(data), data, name)
+        for name, data in dirty.items():
+            stripped = P.strip_meta(data)
+            self.assertTrue(P.meta_free(stripped), name)
+            for word in (b'Exif', b'GPS', b'Athens', b'xmpmeta', b'XML:com.adobe.xmp'):
+                self.assertNotIn(word, stripped, name)
+        self.assertEqual(P.strip_meta(jpeg(b'Exif\x00\x00MM\x00*GPS')), jpeg())
+        flagged = webp(b'EXIF' + struct.pack('<I', 4) + b'GPS!')
+        vp8x = b'VP8X' + struct.pack('<I', 10) + bytes([0x08]) + b'\x00' * 9
+        flagged = b'RIFF' + struct.pack('<I', 4 + len(vp8x) + len(flagged) - 12) + b'WEBP' + vp8x + flagged[12:]
+        self.assertEqual(P.strip_meta(flagged)[20] & 0x0C, 0, 'the VP8X flags no longer announce EXIF or XMP')
+        for bad in (b'<svg xmlns="http://www.w3.org/2000/svg"/>', b'GIF89a', b'', b'%PDF-1.7'):
+            with self.assertRaises(ValueError):
+                P.strip_meta(bad)
 
     def test_a_card_and_what_friends_get_of_it(self):
         card = {'v': 1, 'rev': 3, 'name': 'Ruth Test', 'color': '#2888c7', **CARD, 'school': 'ece', 'role': 'student', 'year': 3, 'bio': 'γεια',
@@ -176,6 +192,14 @@ class Copies(unittest.TestCase):
             chat.close()
         self.temp.cleanup()
 
+    def transport(self):
+        """Every envelope the local transport holds (the connection closed again: Windows keeps an open file from being deleted)."""
+        db = sqlite3.connect(self.root / 'hub.sqlite3')
+        try:
+            return [bytes(r[0]) for r in db.execute('SELECT env FROM mail')]
+        finally:
+            db.close()
+
     def copy(self, key, name):
         chat = ChatAPI(self.root / key)
         self.chats.append(chat)
@@ -200,7 +224,7 @@ class Copies(unittest.TestCase):
         self.assertEqual((card['school'], card['role'], card['links'][0]), ('ece', 'student', {'site': 'LinkedIn', 'url': 'https://www.linkedin.com/in/ruth'}))
         self.assertNotIn('year', card)
         self.assertNotIn('bio', card)
-        rows = [bytes(r[0]) for r in sqlite3.connect(self.root / 'hub.sqlite3').execute('SELECT env FROM mail')]
+        rows = self.transport()
         self.assertFalse(any(b'Ruth' in r or b'linkedin' in r for r in rows), 'the transport holds ciphertext only')
         # an older revision does not replace a newer one; a new revision does
         self.a.posts_card({'card': {**CARD, 'school': 'chem'}, 'vis': VIS})
@@ -344,9 +368,14 @@ class Copies(unittest.TestCase):
         with self.assertRaises(ValueError):  # Mika never got it: no such picture for her
             self.c.posts_file({'h': staged['h']})
 
-    def test_pictures_must_be_clean_and_the_post_within_bounds(self):
-        with self.assertRaises(ValueError):
-            self.a.posts_media(jpeg(b'Exif\x00\x00MM\x00*GPS'))
+    def test_pictures_leave_without_metadata_and_the_post_within_bounds(self):
+        photo = self.a.posts_media(jpeg(b'Exif\x00\x00MM\x00*GPS 37.97 23.73'))
+        self.assertGreater(photo['removed'], 0)
+        kept = (self.a.media_dir / photo['h']).read_bytes()
+        self.assertTrue(b'Exif' not in kept and b'GPS' not in kept and P.meta_free(kept), 'the backend took the EXIF out')
+        card = {**CARD, 'avatar': {'t': 'image/jpeg', 'd': P.b64(jpeg(b'Exif\x00\x00GPS'))}}
+        saved = self.a.posts_card({'card': card, 'vis': VIS})['me']['card']['avatar']
+        self.assertNotIn(b'Exif', P.unb64(saved['d'], P.MAX_AVATAR), 'and out of an avatar too')
         with self.assertRaises(ValueError):
             self.a.posts_media(b'<svg xmlns="http://www.w3.org/2000/svg"/>')
         ok = self.a.posts_media(jpeg())
@@ -367,7 +396,7 @@ class Copies(unittest.TestCase):
     def test_saved_audiences_stay_here(self):
         view = self.a.posts_audiences({'save': {'id': None, 'name': 'Κοντινοί', 'members': [self.bid]}})
         self.assertEqual([(a['name'], a['members']) for a in view['audiences']], [('Κοντινοί', [self.bid])])
-        rows = [bytes(r[0]) for r in sqlite3.connect(self.root / 'hub.sqlite3').execute('SELECT env FROM mail')]
+        rows = self.transport()
         self.assertFalse(any('Κοντινοί'.encode() in r for r in rows))
         with self.assertRaises(ValueError):
             self.a.posts_audiences({'save': {'id': None, 'name': 'x', 'members': ['f' * 64]}})
@@ -455,7 +484,8 @@ class HTTP(unittest.TestCase):
         picture = _png(64, 40, (1, 2, 3), (200, 210, 220))
         status, staged = self.req('/api/posts/media', picture, raw)
         self.assertEqual((status, staged['t']), (200, 'image/png'))
-        self.assertEqual(self.req('/api/posts/media', jpeg(b'Exif\x00\x00GPS'), raw)[0], 400)
+        status, cleaned = self.req('/api/posts/media', jpeg(b'Exif\x00\x00GPS'), raw)
+        self.assertEqual((status, cleaned['t'], cleaned['removed'] > 0), (200, 'image/jpeg', True))
         self.assertEqual(self.req('/api/posts/media', b'<svg/>' * 4, raw)[0], 400)
         status, made = self.req('/api/posts/create', {'text': 'γεια', 'share': {'url': 'https://www.instagram.com/p/x/?igsh=1', 'title': '', 'note': ''},
                                                       'media': [{'h': staged['h']}], 'audience': [despina]})

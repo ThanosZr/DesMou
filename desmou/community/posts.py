@@ -16,8 +16,8 @@ transport cannot tell a piece from a long private message. K goes to each chosen
 (``h`` the SHA-256 of the container). ``pd {id}`` asks the audience to delete; ``pl {id, on}`` is a ♥ to the author.
 
 **Sharing** builds a card from what the person brings and fetches nothing: the site is read from the address, tracking parameters are
-removed (and said), pictures are re-encoded by the page (canvas) and refused here if they still carry location or camera data (EXIF,
-XMP). SVG is never a picture here.
+removed (and said), pictures are re-encoded by the page (canvas), and the backend takes out any metadata segment that is still there
+(`strip_meta`: EXIF, XMP, IPTC, text); a picture received from a friend that carries one is refused. SVG is never a picture here.
 
 Not constant-time (see x25519.py).
 """
@@ -200,6 +200,72 @@ def meta_free(data, kind=None):
         return {'image/jpeg': _jpeg_clean, 'image/png': _png_clean, 'image/webp': _webp_clean}[found](data)
     except struct.error:
         return False
+
+
+def _jpeg_strip(data):
+    out, i = [data[:2]], 2
+    while i + 4 <= len(data):
+        require(data[i] == 0xFF, 'invalid picture')
+        marker = data[i + 1]
+        if marker == 0xFF:
+            i += 1
+            continue
+        if marker in (0xD9, 0xDA):
+            out.append(data[i:])
+            return b''.join(out)
+        if marker == 0x01 or 0xD0 <= marker <= 0xD7:
+            out.append(data[i:i + 2])
+            i += 2
+            continue
+        (size,) = struct.unpack('>H', data[i + 2:i + 4])
+        require(size >= 2, 'invalid picture')
+        if marker not in (0xE1, 0xED, 0xFE):  # APP1 (EXIF, XMP), APP13 (IPTC) and comments go; the rest is the picture
+            out.append(data[i:i + 2 + size])
+        i += 2 + size
+    raise ValueError('invalid picture')
+
+
+def _png_strip(data):
+    out, i = [data[:8]], 8
+    while i + 12 <= len(data):
+        (size,) = struct.unpack('>I', data[i:i + 4])
+        kind = data[i + 4:i + 8]
+        if kind not in (b'eXIf', b'tEXt', b'zTXt', b'iTXt', b'tIME'):
+            out.append(data[i:i + 12 + size])
+        if kind == b'IEND':
+            return b''.join(out)
+        i += 12 + size
+    raise ValueError('invalid picture')
+
+
+def _webp_strip(data):
+    out, i = [], 12
+    while i + 8 <= len(data):
+        kind = data[i:i + 4]
+        (size,) = struct.unpack('<I', data[i + 4:i + 8])
+        whole = data[i:i + 8 + size + (size & 1)]
+        if kind == b'VP8X' and size >= 1:
+            whole = whole[:8] + bytes([whole[8] & ~0x0C & 0xFF]) + whole[9:]  # the EXIF and XMP flags
+        if kind not in (b'EXIF', b'XMP '):
+            out.append(whole)
+        i += 8 + size + (size & 1)
+    require(i == len(data), 'invalid picture')
+    body = b'WEBP' + b''.join(out)
+    return b'RIFF' + struct.pack('<I', len(body)) + body
+
+
+def strip_meta(data):
+    """The same picture without its metadata segments (EXIF, XMP, IPTC, comments, text chunks), byte for byte otherwise: the backend's own
+    pass after the page's re-encoding, so that whatever an encoder wrote (some write EXIF of their own) or a page that did not re-encode
+    never takes a place or a camera along. ValueError for anything that is not a JPEG, PNG or WebP."""
+    kind = image_type(data)
+    require(kind is not None, 'not a picture')
+    try:
+        clean = {'image/jpeg': _jpeg_strip, 'image/png': _png_strip, 'image/webp': _webp_strip}[kind](data)
+    except struct.error:
+        raise ValueError('invalid picture')
+    require(meta_free(clean, kind), 'invalid picture')
+    return clean
 
 
 def b64(data):
