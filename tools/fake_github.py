@@ -170,6 +170,53 @@ class FakeGitHub:
         mapping[path] = sha
         r.refs['main'] = r.put_commit(r.put_tree(mapping), [head], 'set-up ' + path, login)
 
+    # ---------------------------------------------------------------- D407: submissions made straight on the fake (tests)
+    def open_pull(self, full_name, login, files, title='Λύση'):
+        """A submission as DesMou makes it, without going through DesMou: a branch submissions/<12 hex> with one commit on the
+        default branch that adds `files` ({path: bytes}), and its pull request into the default branch."""
+        r = self.repos[full_name.lower()]
+        base = r.refs[r.default_branch]
+        mapping = dict(r.trees[r.commits[base]['tree']])
+        for path, data in files.items():
+            sha = blob_id(data)
+            r.blobs[sha] = data
+            mapping[path] = sha
+        branch = 'submissions/' + secrets.token_hex(6)
+        r.refs[branch] = r.put_commit(r.put_tree(mapping), [base], title, login)
+        with self.lock:
+            self.pull_seq += 1
+            p = {'number': self.pull_seq, 'state': 'open', 'merged': False, 'author': login, 'head_ref': branch, 'head_repo': r.full_name,
+                 'base_ref': r.default_branch, 'start': base, 'title': title, 'body': '', 'merge_commit': None, 'maintainer_can_modify': False}
+            r.pulls.append(p)
+            r.reviews[p['number']] = []
+        return p
+
+    def add_review(self, full_name, number, login, state, body=''):
+        """A review given on github.com (or GitHub Mobile) on the pull request's current head."""
+        r = self.repos[full_name.lower()]
+        p = next(x for x in r.pulls if x['number'] == number)
+        event = {'APPROVED': 'APPROVE', 'CHANGES_REQUESTED': 'REQUEST_CHANGES', 'COMMENTED': 'COMMENT'}[state]
+        status, value = self._review(r, p, {'event': event, 'body': body, 'commit_id': self._hr(r, p).refs[p['head_ref']]}, login)
+        if status != 200:
+            raise ValueError(value)
+        return value
+
+    def merge_pull(self, full_name, number, login, check=True):
+        """The coordinator's merge on github.com; `check=False` merges past the rules (a merge by an administrator)."""
+        r = self.repos[full_name.lower()]
+        p = next(x for x in r.pulls if x['number'] == number)
+        status, value = self._merge(r, p, {'sha': self._hr(r, p).refs[p['head_ref']]}, login, check)
+        if status != 200:
+            raise ValueError(value)
+        return value
+
+    def close_pull(self, full_name, number):
+        """Closed without merging (withdrawn)."""
+        r = self.repos[full_name.lower()]
+        p = next(x for x in r.pulls if x['number'] == number)
+        p['state'] = 'closed'
+        p['updated'] = p.get('updated', 0) + 1
+
     def approve_device(self, user_code, login):
         for d in self.devices.values():
             if d['user_code'] == user_code:
@@ -528,7 +575,16 @@ class FakeGitHub:
                 'head': {'sha': head, 'ref': p['head_ref'], 'repo': {'full_name': hr.full_name}},
                 'base': {'sha': repo.refs[p['base_ref']], 'ref': p['base_ref']},
                 'merge_commit_sha': p['merge_commit'], 'html_url': '%s/%s/pull/%d' % (self.base, repo.full_name, p['number']),
-                'updated_at': '2026-11-28T00:00:00Z'}
+                'updated_at': self._updated(p, head)}
+
+    @staticmethod
+    def _updated(p, head):
+        """MOCK of GitHub's `updated_at`: it moves with every review, push (a new head), merge or close of the pull request."""
+        if p.get('seen_head') != head:
+            p['seen_head'] = head
+            p['updated'] = p.get('updated', 0) + 1
+        n = p.get('updated', 0)
+        return '2026-11-28T%02d:%02d:%02dZ' % (n // 3600 % 24, n // 60 % 60, n % 60)
 
     def _files(self, repo, p):
         hr = self._hr(repo, p)
@@ -558,6 +614,7 @@ class FakeGitHub:
         review = {'id': self.review_seq, 'user': {'login': login}, 'state': state, 'commit_id': body['commit_id'], 'body': body.get('body', ''),
                   'submitted_at': '2026-11-28T00:00:00Z'}
         repo.reviews[p['number']].append(review)
+        p['updated'] = p.get('updated', 0) + 1
         return 200, review
 
     def mergeable(self, repo, p):
@@ -577,14 +634,14 @@ class FakeGitHub:
             return 'Waiting on code owner review'
         return None
 
-    def _merge(self, repo, p, body, login):
+    def _merge(self, repo, p, body, login, check=True):
         if p['state'] != 'open':
             return 405, {'message': 'Pull Request is not mergeable'}
         hr = self._hr(repo, p)
         head = hr.refs[p['head_ref']]
         if body.get('sha') != head:
             return 409, {'message': 'Head branch was modified. Review and try the merge again.'}
-        why = self.mergeable(repo, p)
+        why = self.mergeable(repo, p) if check else None
         if why:
             return 405, {'message': why}
         base = repo.refs[p['base_ref']]
@@ -599,5 +656,5 @@ class FakeGitHub:
                 mapping[f['filename']] = f['sha']
         merge = repo.put_commit(repo.put_tree(mapping), [base, head], 'Merge pull request #%d' % p['number'], login)
         repo.refs[p['base_ref']] = merge
-        p.update({'state': 'closed', 'merged': True, 'merge_commit': merge, 'head_at_merge': head})
+        p.update({'state': 'closed', 'merged': True, 'merge_commit': merge, 'head_at_merge': head, 'updated': p.get('updated', 0) + 1})
         return 200, {'sha': merge, 'merged': True, 'message': 'Pull Request successfully merged'}

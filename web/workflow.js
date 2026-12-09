@@ -524,3 +524,176 @@ function wfOwnerCard(root,s){
     step(10,go(wfw('openRepo'),'repo'));
     const after=node('p');after.dataset.wfAfter='1';after.append(node('strong',wfw('afterT')+': '),wfw('after'));card.append(after);
 }
+// ---------------------------------------------------------------- D407: the solutions repository on the course pages
+// USER 09/12/2026 (D406 (a)): «να διαβάζεται το repo και να ενημερώνονται τα μαθήματα με και χωρίς σφραγίδα λύτη ή κάποιο στάδιο,
+// σχόλια λύσης», «απλώς να πατά αρχεία». The board (/api/workflow/board) is what the backend last read from GitHub, kept on this
+// device: a course page draws it with no call to GitHub, and it is read again once per page load (and on «Ενημέρωση»), where only
+// what changed costs calls. Every text in it is somebody else's (titles, logins, comments): it is put on the page as text only.
+Object.assign(wfWords.en,{bTitle:'Solutions in the repository',bIntro:'What {n} holds for this course: published solutions with or without a solver’s stamp, and submissions at every stage with the reviews’ comments. No git: press a file to open it.',
+    bRead:'Read from GitHub {n}',bNever:'Not read from GitHub yet.',bRefresh:'Update from GitHub',bReading:'Reading the repository…',bFailed:'Not read: {n}',
+    bAll:'All',bStampedF:'With a stamp',bUnstampedF:'Without a stamp',bWaitingF:'In review',bFilterLabel:'Show',
+    b_stamped:'✓ Stamped',b_published:'Published · no stamp',b_ready:'Approved · awaiting publication',b_changes:'Changes requested',b_review:'In review · {n}/{b}',b_submitted:'Submitted',
+    bSolver:'Solver',bReviewers:'Reviewers',bCoordinator:'Coordinator',bKey:'Key',bCopyKey:'Copy the key line',bNoPull:'No approved submission brought this file: it was put in the repository without one, or changed after it.',
+    bMergedNoStamp:'Published by #{n} without the approvals of the published version.',bComments:'Comments ({n})',bOld:'on an earlier version',
+    c_APPROVED:'approved',c_CHANGES_REQUESTED:'requested changes',c_COMMENTED:'commented',c_DISMISSED:'dismissed',
+    bPull:'On GitHub',bPullTitle:'The submission’s pull request on GitHub',bEmpty:'Nothing for this course in the repository yet.',bEmptyHint:'Write a solution («New solution») and press «Publish»: it shows here from its submission on.',
+    bNoMatch:'Nothing with this filter.',bPending:'{n} submissions were not read this time (GitHub’s limit). Press «Update» later, or sign in.',bOutdated:'older picture',
+    bSignIn:'Sign in to GitHub',bSignHint:'Without a sign-in GitHub allows 60 readings an hour per network; signed in, 5,000.',bNoCatalogue:'No course catalogue here yet: refresh the public sources first, then the solutions find their courses.',
+    bChip:'Solutions · {n}',bChipTitle:'{n} published, {b} in review: open the course’s «Solutions»',bTruncated:'GitHub sent only part of the repository’s list: some files may be missing.',
+    bCopied:'Copied.',bBig:'over {n} MB: opens on GitHub',bExam:'{n} · {b}'});
+Object.assign(wfWords.el,{bTitle:'Λύσεις στο repository',bIntro:'Ό,τι έχει το {n} για αυτό το μάθημα: δημοσιευμένες λύσεις με ή χωρίς σφραγίδα λύτη, και υποβολές σε κάθε στάδιο με τα σχόλια των ελέγχων. Χωρίς git: πάτα ένα αρχείο για να ανοίξει.',
+    bRead:'Διαβάστηκε από το GitHub {n}',bNever:'Δεν έχει διαβαστεί ακόμη από το GitHub.',bRefresh:'Ενημέρωση από το GitHub',bReading:'Διαβάζω το repository…',bFailed:'Δεν διαβάστηκε: {n}',
+    bAll:'Όλες',bStampedF:'Με σφραγίδα',bUnstampedF:'Χωρίς σφραγίδα',bWaitingF:'Σε έλεγχο',bFilterLabel:'Εμφάνιση',
+    b_stamped:'✓ Με σφραγίδα',b_published:'Δημοσιευμένη · χωρίς σφραγίδα',b_ready:'Εγκρίθηκε · περιμένει δημοσίευση',b_changes:'Ζητήθηκαν αλλαγές',b_review:'Υπό έλεγχο · {n}/{b}',b_submitted:'Υποβλήθηκε',
+    bSolver:'Λύτης',bReviewers:'Έλεγχος',bCoordinator:'Συντονιστής',bKey:'Κλειδί',bCopyKey:'Αντιγραφή της γραμμής του κλειδιού',bNoPull:'Καμία εγκεκριμένη υποβολή δεν έφερε αυτό το αρχείο: μπήκε στο repository χωρίς υποβολή ή άλλαξε μετά.',
+    bMergedNoStamp:'Δημοσιεύτηκε από το #{n} χωρίς τις εγκρίσεις της έκδοσης που δημοσιεύτηκε.',bComments:'Σχόλια ({n})',bOld:'σε παλιότερη έκδοση',
+    c_APPROVED:'ενέκρινε',c_CHANGES_REQUESTED:'ζήτησε αλλαγές',c_COMMENTED:'σχόλιο',c_DISMISSED:'αποσύρθηκε',
+    bPull:'Στο GitHub',bPullTitle:'Το pull request της υποβολής στο GitHub',bEmpty:'Δεν υπάρχει ακόμη τίποτα για αυτό το μάθημα στο repository.',bEmptyHint:'Γράψε μια λύση («Νέα λύση») και πάτα «Δημοσίευση»: εμφανίζεται εδώ από την υποβολή της.',
+    bNoMatch:'Τίποτα με αυτό το φίλτρο.',bPending:'{n} υποβολές δεν διαβάστηκαν αυτή τη φορά (όριο του GitHub). Πάτα «Ενημέρωση» αργότερα ή συνδέσου.',bOutdated:'παλιότερη εικόνα',
+    bSignIn:'Σύνδεση στο GitHub',bSignHint:'Χωρίς σύνδεση το GitHub δίνει 60 αναγνώσεις την ώρα ανά δίκτυο· με σύνδεση 5.000.',bNoCatalogue:'Δεν υπάρχει ακόμη κατάλογος μαθημάτων εδώ: ενημέρωσε πρώτα τις δημόσιες πηγές και οι λύσεις θα βρουν τα μαθήματά τους.',
+    bChip:'Λύσεις · {n}',bChipTitle:'{n} δημοσιευμένες, {b} σε έλεγχο: άνοιγμα των «Λύσεων» του μαθήματος',bTruncated:'Το GitHub έστειλε μόνο μέρος της λίστας του repository: μπορεί να λείπουν αρχεία.',
+    bCopied:'Αντιγράφηκε.',bBig:'πάνω από {n} MB: ανοίγει στο GitHub',bExam:'{n} · {b}'});
+Object.assign(wf,{board:null,boardLoading:false,boardAuto:false,boardWant:false,boardError:'',boardFilter:'all',boardMsg:'',boardFocus:null});
+const WF_STAGES=['stamped','published','ready','changes','review','submitted'];
+const WF_WAITING=new Set(['ready','changes','review','submitted']);
+const wfBoardMounts=new Set(),wfBoardCells=new Set();
+// The items of one course, and the rows of one exam (its published solutions, then its open submissions), approved first (D301).
+function wfBoardItems(board,courseId){return(board?.items||[]).filter(i=>i.course_id&&i.course_id===courseId);}
+function wfBoardRows(item){
+    const rows=[...item.solutions.map(s=>({kind:'solution',stage:s.stage,item:s})),...item.submissions.map(s=>({kind:'submission',stage:s.stage,item:s}))];
+    return rows.sort((a,b)=>WF_STAGES.indexOf(a.stage)-WF_STAGES.indexOf(b.stage)||(a.kind===b.kind?0:a.kind==='solution'?-1:1));
+}
+function wfBoardKeep(row,filter){return filter==='stamped'?row.stage==='stamped':filter==='unstamped'?row.stage==='published':filter==='waiting'?WF_WAITING.has(row.stage):true;}
+function wfStageText(row){return row.stage==='review'?wfw('b_review',row.item.reviewers.length,row.item.required):wfw('b_'+row.stage);}
+// One cell of the course page's grid (a year and a catalogue period): how much is published and how much waits.
+function wfBoardCount(items,year,periodId){let published=0,waiting=0;for(const i of items){if(String(i.year)!==String(year)||i.period_id!==periodId)continue;published+=i.solutions.length;waiting+=i.submissions.length;}return{published,waiting};}
+function wfWhen(seconds){const d=new Date(seconds*1000),loc=lang==='el'?'el-GR':'en-GB';return d.toLocaleDateString(loc,{day:'numeric',month:'numeric'})+' '+d.toLocaleTimeString(loc,{hour:'2-digit',minute:'2-digit',hourCycle:'h23'});}
+function wfStampText(s){return wfw('bSolver')+' @'+s.solver+' · '+wfw('bReviewers')+' '+s.reviewers.map(x=>'@'+x).join(', ')+' · '+wfw('bCoordinator')+' @'+s.coordinator;}
+// Loading: what is kept (no call to GitHub), then, once per page load, a refresh in the background.
+// `auto`: the «Λύσεις» tab was opened, the person's own act of looking at the repository (as the GitHub view's «Για έλεγχο»): then,
+// once per page load, GitHub is read again. The grid's chips only draw what is kept: drawing a course page calls nobody.
+async function wfBoardEnsure(auto){
+    if(auto)wf.boardWant=true;
+    if(!wf.board&&!wf.boardError){
+        if(wf.boardLoading)return;  // the reading in flight sees boardWant when it ends
+        wf.boardLoading=true;
+        try{wf.board=await wfApi('/api/workflow/board',{refresh:false});wf.boardError='';}catch(e){wf.boardError=wfw('bFailed',wfTr(e.message));}
+        finally{wf.boardLoading=false;}
+        wfBoardDrawAll();
+    }
+    if(wf.boardWant&&!wf.boardAuto&&wf.board&&!wf.boardLoading){wf.boardAuto=true;wfBoardRefresh();}
+}
+async function wfBoardRefresh(){
+    if(wf.boardLoading)return;
+    wf.boardLoading=true;wfBoardDrawAll();
+    try{const b=await wfApi('/api/workflow/board',{refresh:true});wf.board=b;wf.rate=b.rate||wf.rate;wf.boardError='';}
+    catch(e){wf.boardError=wfRateText(e.message)||wfw('bFailed',wfTr(e.message));if(e.status===429)await wfRefreshRate();}
+    finally{wf.boardLoading=false;}
+    wfBoardDrawAll();
+}
+function wfBoardRun(fn){return(async()=>{wf.boardMsg='';try{await fn();}catch(e){wf.boardMsg=wfRateText(e.message)||wfw('failed',wfTr(e.message));}wfBoardDrawAll();})();}
+function wfBoardDrawAll(){
+    for(const m of [...wfBoardMounts]){if(!m.el.isConnected){wfBoardMounts.delete(m);continue;}wfBoardDraw(m.el,m.c);}
+    for(const s of [...wfBoardCells]){if(!s.td.isConnected){wfBoardCells.delete(s);continue;}wfBoardCellFill(s);}
+}
+// The course page's tab (web/shell.js shellTabDraw 'solutions').
+function wfBoardTab(body,c){const el=node('section');el.className='wf-board';el.dataset.wfBoard=c.id;body.append(el);wfBoardMounts.add({el,c});wfBoardDraw(el,c);wfBoardEnsure(true);}
+function wfBoardFile(label,kind,big,max,open,onGitHub){
+    const b=button(label,big?()=>wfBoardRun(onGitHub):()=>wfBoardRun(open));b.className='wf-file wf-file-'+kind+(big?' wf-file-big':'');
+    if(big){b.dataset.wfBig='1';b.append(' ',node('small',wfw('bBig',Math.round(max/1048576))));}
+    b.title=big?wfw('bBig',Math.round(max/1048576)):wfw('openTitle');return b;
+}
+async function wfBoardOpenPublished(path){const ref=await wfApi('/api/workflow/published/open',{path});workspaceOpen('document',ref);}
+async function wfBoardOpenPull(number,path){const ref=await wfApi('/api/workflow/board/open',{number,path});workspaceOpen('document',ref);}
+const wfBoardOpen=new Set();  // which comment lists are open: kept across the redraws of the board
+function wfBoardComments(list,key){
+    const d=node('details');d.className='wf-bcomments';d.dataset.wfComments=String(list.length);d.open=wfBoardOpen.has(key);d.ontoggle=()=>{if(d.open)wfBoardOpen.add(key);else wfBoardOpen.delete(key);};
+    d.append(node('summary',wfw('bComments',list.length)));
+    const ul=node('ul');
+    for(const c of list){const li=node('li'),head=node('div');head.className='wf-bc-head';
+        const who=node('strong','@'+c.user),state=node('span',wfw('c_'+c.state));state.className='wf-pill wf-bc-'+c.state.toLowerCase();
+        head.append(wfAvatar(c.user,'wf-av-s'),who,state);if(c.at){const t=node('time',wfWhen(Date.parse(c.at)/1000));t.dateTime=c.at;head.append(t);}
+        if(!c.current){const o=node('small',wfw('bOld'));o.className='wf-muted';head.append(o);}
+        li.append(head);if(c.body){const p=node('p',c.body);p.className='wf-bc-body';li.append(p);}ul.append(li);}
+    d.append(ul);return d;
+}
+function wfBoardRow(row,item,max){
+    const r=row.item,el=node('div');el.className='wf-brow';el.dataset.wfStage=row.stage;el.dataset.wfKind=row.kind;
+    const stage=node('span',wfStageText(row));stage.className='wf-bstage wf-b-'+row.stage;
+    const body=node('div');body.className='wf-brow-body';const top=node('div');top.className='wf-brow-top';
+    const files=node('div');files.className='wf-pub-files';
+    if(row.kind==='solution'){
+        el.dataset.wfPath=r.path;
+        top.append(node('strong',r.problem?wfw('pubSolution')+' · '+wfw('pubProblem',r.problem):wfw('pubSolution')),stage);
+        files.append(wfBoardFile(wfw('pubSolution'),'solution',r.size>max,max,()=>wfBoardOpenPublished(r.path),()=>wfApi('/api/github/open',{what:'file',path:r.path})));
+        body.append(top);
+        if(r.stamp){const s=node('small',wfStampText(r.stamp));s.className='wf-bstamp';s.dataset.wfStamp=r.stamp.key;body.append(s);
+            const k=node('div');k.className='wf-bkey';const code=node('code',r.stamp.key);code.title=r.stamp.line;
+            const copy=button(wfw('copy'),()=>wfBoardRun(async()=>{await navigator.clipboard.writeText(r.stamp.line);wf.boardMsg=wfw('bCopied');}));copy.className='wf-link';copy.title=wfw('bCopyKey');
+            k.append(node('span',wfw('bKey')+':'),code,copy);body.append(k);}
+        else{const n=node('small',r.pull?wfw('bMergedNoStamp',r.pull):wfw('bNoPull'));n.className='wf-muted';body.append(n);}
+        el.append(r.stamp?wfAvatar(r.stamp.solver):wfAvatar('·','wf-av-none'),body);
+    }else{
+        el.dataset.wfPull=String(r.number);
+        top.append(node('strong','#'+r.number+' · '+r.title),stage);
+        if(r.outdated){const o=node('span',wfw('bOutdated'));o.className='wf-pill';top.append(o);}
+        body.append(top,node('small','@'+r.author+' · '+wfSummary({reviewers:r.reviewers,required_reviews:r.required,coordinator:r.coordinator,
+            stale:r.stale.map(login=>({login})),blocking:r.blocking.map(login=>({login})),objections:r.objections.map(login=>({login}))})));
+        for(const p of r.pdfs)files.append(wfBoardFile(p.name==='thema.pdf'?wfw('pubStatement'):p.problem?wfw('pubSolution')+' · '+wfw('pubProblem',p.problem):wfw('pubSolution'),
+            p.name==='thema.pdf'?'statement':'solution',false,max,()=>wfBoardOpenPull(r.number,p.path),null));
+        el.append(wfAvatar(r.author),body);
+    }
+    const number=row.kind==='solution'?r.pull:r.number;
+    if(number){const gh=button(wfw('bPull'),()=>wfBoardRun(()=>wfApi('/api/github/open',{what:'pull',number})));gh.className='wf-link';gh.title=wfw('bPullTitle');wfIco(gh,'external');files.append(gh);}
+    body.append(files);
+    if(r.comments?.length)body.append(wfBoardComments(r.comments,row.kind==='solution'?'s:'+r.path:'p:'+r.number));
+    return el;
+}
+function wfBoardDraw(el,c){
+    const b=wf.board,items=wfBoardItems(b,c.id),max=b?.max_pdf||10485760;
+    const head=node('div');head.className='wf-bhead';
+    const titles=node('div');titles.append(node('h3',wfw('bTitle')),node('p',wfw('bIntro',b?.repo||'GitHub')));
+    const when=node('p',wf.boardLoading?wfw('bReading'):b?.read_at?wfw('bRead',wfWhen(b.read_at)):wfw('bNever'));when.className='wf-muted';when.dataset.wfRead=b?.read_at?'1':'';titles.append(when);
+    const refresh=wfIco(button(wfw('bRefresh'),()=>wfBoardRefresh()),'refresh');refresh.className='wf-refresh';refresh.dataset.wfBoardRefresh='1';refresh.disabled=wf.boardLoading;
+    head.append(titles,refresh);
+    const parts=[head];
+    const filters=node('div');filters.className='wf-chips wf-bfilters';filters.setAttribute('role','group');filters.setAttribute('aria-label',wfw('bFilterLabel'));
+    for(const [k,w] of [['all','bAll'],['stamped','bStampedF'],['unstamped','bUnstampedF'],['waiting','bWaitingF']]){
+        const f=button(wfw(w),()=>{wf.boardFilter=k;wfBoardDrawAll();});f.className='wf-chip';f.dataset.wfFilter=k;f.setAttribute('aria-pressed',String(wf.boardFilter===k));filters.append(f);}
+    parts.push(filters);
+    const notice=(text,act)=>{const n=node('div');n.className='wf-notice';n.append(node('span',text));if(act)n.append(act);parts.push(n);return n;};
+    if(wf.boardError){const n=notice(wf.boardError,!wf.status?.account?.signed_in?(()=>{const s=button(wfw('bSignIn'),()=>workspaceOpen('github'));s.className='wf-notice-act';return s;})():null);n.dataset.wfBoardError='1';}
+    if(wf.boardMsg){const n=notice(wf.boardMsg);n.dataset.wfBoardMsg='1';}
+    if(b&&b.pending){const n=notice(wfw('bPending',b.pending));n.dataset.wfPending=String(b.pending);}
+    if(b?.truncated)notice(wfw('bTruncated'));
+    if(b&&!b.catalogue&&b.read_at)notice(wfw('bNoCatalogue'));
+    if(b&&!b.me&&b.read_at){const n=node('p',wfw('bSignHint'));n.className='wf-muted';parts.push(n);}
+    if(!b&&wf.boardLoading){const sk=node('div');sk.className='wf-skeleton';sk.setAttribute('aria-hidden','true');for(let i=0;i<2;i++)sk.append(node('span'));parts.push(sk);}
+    else if(!items.length){const e=node('div');e.className='wf-empty';e.dataset.wfBoardEmpty='1';e.append(node('strong',wfw('bEmpty')),node('span',wfw('bEmptyHint')));parts.push(e);}
+    else{
+        let shown=0;
+        for(const item of items){
+            const rows=wfBoardRows(item).filter(r=>wfBoardKeep(r,wf.boardFilter));
+            if(!rows.length&&!(wf.boardFilter==='all'&&item.statement))continue;
+            shown++;
+            const ex=node('article');ex.className='wf-bexam';ex.dataset.wfBexam=item.folder;
+            const eh=node('div');eh.className='wf-pub-when';const period=node('span',item.period.replace(/_/g,' '));period.className='wf-pill';eh.append(node('strong',item.year),period);
+            if(item.statement)eh.append(wfBoardFile(wfw('pubStatement'),'statement',item.statement.size>max,max,()=>wfBoardOpenPublished(item.statement.path),()=>wfApi('/api/github/open',{what:'file',path:item.statement.path})));
+            ex.append(eh);for(const r of rows)ex.append(wfBoardRow(r,item,max));parts.push(ex);
+            const f=wf.boardFocus;if(f&&f.course===c.id&&String(item.year)===String(f.year)&&item.period_id===f.period){ex.classList.add('wf-focus');wf.boardFocus=null;requestAnimationFrame(()=>ex.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'}));}
+        }
+        if(!shown){const e=node('div');e.className='wf-empty';e.append(node('strong',wfw('bNoMatch')));parts.push(e);}
+    }
+    el.replaceChildren(...parts);
+}
+// The grid of the course page (web/shell.js shellGrid): a chip in a cell that has something in the repository; drawn again when the board changes.
+function wfBoardWatch(td,c,y,p){const s={td,c,y,p};wfBoardCells.add(s);wfBoardCellFill(s);wfBoardEnsure(false);}
+function wfBoardCellFill(s){
+    const old=s.td.querySelector(':scope .k-repo');if(old)old.remove();
+    const n=wfBoardCount(wfBoardItems(wf.board,s.c.id),s.y,s.p);if(!n.published&&!n.waiting)return;
+    const chip=button(wfw('bChip',n.published+n.waiting),()=>{wf.boardFocus={course:s.c.id,year:s.y,period:s.p};if(typeof shellOpenCourse==='function')shellOpenCourse(s.c.id,'solutions');});
+    chip.className='k-repo'+(n.waiting?' k-repo-waiting':'');chip.dataset.repo=n.published+'/'+n.waiting;chip.title=wfw('bChipTitle',n.published,n.waiting);wfIco(chip,'branch');
+    let cell=s.td.querySelector(':scope>.k-cell');
+    if(!cell){cell=node('div');cell.className='k-cell';cell.dataset.card='exam';cell.dataset.cardId=[s.c.id,s.y,s.p].join('\n');s.td.className='';s.td.replaceChildren(cell);}
+    cell.append(chip);
+}

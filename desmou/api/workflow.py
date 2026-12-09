@@ -24,7 +24,7 @@ from desmou import legacy
 from desmou.documents import Documents
 from desmou.library import Library, RevisionConflict, default_root
 from desmou.portable import pairs, reject
-from desmou.workflow import forum, github, key as keys, model, package, published, qr, sandbox
+from desmou.workflow import board, forum, github, key as keys, model, package, published, qr, sandbox
 from desmou.workflow.auth import Credentials, DeviceLogin, token_link, valid_client_id, valid_token
 from desmou.workflow.github import Client, GitHubError, Waiting
 from desmou.workflow.store import OUTBOX_ID, validate_config
@@ -33,7 +33,7 @@ POSTS = ('/api/github/status', '/api/github/config', '/api/github/login/start', 
          '/api/github/token', '/api/github/logout', '/api/github/open',
          '/api/workflow/preview', '/api/workflow/prepare', '/api/workflow/outbox', '/api/workflow/send', '/api/workflow/discard',
          '/api/workflow/route', '/api/workflow/pulls', '/api/workflow/pull', '/api/workflow/published', '/api/workflow/published/open', '/api/workflow/review', '/api/workflow/merge', '/api/workflow/key',
-         '/api/workflow/verify', '/api/workflow/forum', '/api/workflow/kit', '/api/workflow/qr')
+         '/api/workflow/verify', '/api/workflow/forum', '/api/workflow/kit', '/api/workflow/qr', '/api/workflow/board', '/api/workflow/board/open')
 PDF_ROUTE = '/api/workflow/pdf'
 LIMIT = 65536
 # D393 (USER 08/12/2026 18:07-18:08: «να είναι έτοιμο και να μπορώ επίσης να κάνω sign in», «σκοπός είναι να μπαίνει κάποιος βρε και να μπορεί να κάνει
@@ -51,6 +51,17 @@ SETUP_PAGES = ('new-org', 'new-repo', 'upload', 'rulesets', 'new-app', 'new-app-
                'collaborators', 'repo', 'fork')
 HOMEPAGE = 'https://github.com/ThanosZr/DesMou'
 APP_NAME_MAX = 34  # GitHub App names
+# D407 (USER 09/12/2026, D406 (a)): the solutions repository on the course pages. The last board is kept on this device
+# (public data only: what the repository shows to anyone) so that opening a course page costs no call; a refresh reads
+# the tree, the list of pull requests and, per pull request that changed since, its reviews, files and roles. GitHub's
+# count is respected: no detail is read once fewer than BOARD_RESERVE calls are left (those are kept for opening files),
+# and at most BOARD_DETAILS pull requests are read again per refresh; the rest are said to be waiting.
+BOARD_FILE = 'board.json'
+BOARD_SCHEMA = 'desmou-board-v1'
+BOARD_RESERVE = 8
+BOARD_DETAILS = 60
+BOARD_ROLES = 32           # roles files kept by the commit they were read at
+BOARD_MAX_BYTES = 8 * 1024 * 1024
 
 
 def setup_page(web, what, repo):
@@ -118,6 +129,10 @@ class WorkflowAPI:
         self.community = None      # set by the server: the bounded cache of PDFs opened from other people's solutions
         self._published = None     # the last listing: {repo, branch, tree, truncated, exams, files}
         self._branches = {}        # D404: a repository's default branch, read once per session (one call less per press)
+        self._board = None         # D407: the last board (also kept in <root>/community/board.json)
+        self._board_refresh = threading.Lock()
+        self._board_done = 0.0     # D407: when the last refresh ended (monotonic): a press made while it read gets its result
+        self._catalogue = None     # D407: (public snapshot id, catalogue) to name the course of an exam folder
         self.http = None           # tests may inject a transport
         self.poll_interval = None  # tests against the fake GitHub only
 
@@ -252,15 +267,13 @@ class WorkflowAPI:
             url = '%s/%s/pull/%d' % (web, repo, request['number'])
         elif what == 'folder' and repo and type(request.get('path')) is str:
             # A published exam folder, only one of the last listing (the page never sends an address).
-            with self.lock:
-                last = self._published
+            last = self._last_listing(repo)
             if not last or last['repo'] != repo or request['path'] not in {e['folder'] for e in last['exams']}:
                 raise Problem(404, 'that folder is not in the last list')
             url = '%s/%s/tree/%s/%s' % (web, repo, urllib.parse.quote(last['branch'], safe='/'), urllib.parse.quote(request['path'], safe='/'))
         elif what == 'file' and repo and type(request.get('path')) is str:
             # D404: a statement or solution of the last list on GitHub's own page (one too large to open here).
-            with self.lock:
-                last = self._published
+            last = self._last_listing(repo)
             if not last or last['repo'] != repo or request['path'] not in last['files']:
                 raise Problem(404, 'that file is not in the last list')
             url = '%s/%s/blob/%s/%s' % (web, repo, urllib.parse.quote(last['branch'], safe='/'), urllib.parse.quote(request['path'], safe='/'))
@@ -560,6 +573,212 @@ class WorkflowAPI:
         exam = request['path'].rsplit('/', 1)[0].replace('_', ' ').replace('/', ' · ')
         return {'file': sha256, 'name': (exam + ' · ' + request['path'].rsplit('/', 1)[1])[:255]}
 
+    # ------------------------------------------------------------ the board: the repository on the course pages (D407)
+    def _board_path(self):
+        return self.root / 'community' / BOARD_FILE
+
+    def _last_listing(self, repo):
+        """The last list of the repository's files that this DesMou read: the GitHub view's, else the board kept on this
+        device (D407: a course page's «Στο GitHub» after a restart needs no new call)."""
+        with self.lock:
+            last = self._published
+        if last and last['repo'] == repo:
+            return last
+        kept = self._board_load(repo)
+        if kept is None:
+            return None
+        files = {s['path']: s for e in kept['exams'] for s in e['solutions'] + ([e['statement']] if e['statement'] else [])}
+        return {'repo': repo, 'branch': kept['branch'], 'exams': kept['exams'], 'files': files}
+
+    def _course_resolver(self):
+        """A function of `<semester>/<course>` to the catalogue's course id, from the public snapshot DesMou already has
+        (desmou.sync, the same one the course pages are drawn from), or None when there is none. Nothing is created or
+        fetched by asking: a cache that does not exist stays so."""
+        from desmou.sync import SyncService
+        if not (self.root / 'cache' / 'public-v1.sqlite3').is_file():
+            return None
+        try:
+            service = SyncService(self.root)
+            sid, manifest = service.cache.head()
+            if sid is None:
+                return None
+            with self.lock:
+                cached = self._catalogue
+            if cached and cached[0] == sid:
+                catalogue = cached[1]
+            else:
+                catalogue = service.catalogue(manifest)[0]
+                with self.lock:
+                    self._catalogue = (sid, catalogue)
+        except (OSError, ValueError, KeyError, StopIteration, UnicodeDecodeError, sqlite3.Error):
+            return None
+        return lambda key: catalogue.resolve('mplas', key)
+
+    def _board_load(self, repo):
+        """The kept board of `repo` ({...} as saved) or None: from memory, else from the file (checked; anything odd is
+        dropped, never trusted)."""
+        with self.lock:
+            kept = self._board
+        if kept is not None and kept['repo'] == repo:
+            return kept
+        path = self._board_path()
+        try:
+            if path.is_symlink() or not path.is_file() or path.stat().st_size > BOARD_MAX_BYTES:
+                return None
+            value = json.loads(path.read_text(encoding='utf-8'))
+            if (type(value) is not dict or value.get('schema') != BOARD_SCHEMA or value.get('repo') != repo or type(value.get('exams')) is not list
+                    or type(value.get('pulls')) is not list or type(value.get('roles')) is not dict or type(value.get('read_at')) is not int
+                    or type(value.get('branch')) is not str or type(value.get('tree')) is not str or type(value.get('pending')) is not int):
+                return None
+            saved = [s for e in value['exams'] if type(e) is dict
+                     for s in ([e.get('statement')] if type(e.get('statement')) is dict else []) + list(e.get('solutions') or []) if type(s) is dict]
+            # The exams are parsed again from their own paths: a kept file can never list anything the layout would not.
+            exams = published.parse(saved)
+            sources = {s.get('path'): s.get('sources') for s in saved}
+            for e in exams:
+                for s in e['solutions']:
+                    n = sources.get(s['path'])
+                    s['sources'] = n if type(n) is int and 0 <= n <= published.MAX_ENTRIES else 0
+            pulls = [p for p in map(board.kept_entry, value['pulls']) if p is not None]
+            roles = {k: model.validate_roles(v) for k, v in value['roles'].items() if model.SHA1.fullmatch(str(k))}
+        except (OSError, ValueError, TypeError, KeyError, AttributeError, RecursionError):
+            return None
+        kept = {**value, 'exams': exams, 'pulls': pulls, 'roles': roles}
+        with self.lock:
+            self._board = kept
+        return kept
+
+    def _board_save(self, kept):
+        data = json.dumps(kept, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
+        if len(data) > BOARD_MAX_BYTES:
+            return  # kept in memory only (a repository this large is for DesMou's Worker, D402 G3)
+        from desmou.library import directory
+        folder = self._board_path().parent
+        directory(folder)
+        part = folder / ('.%s.%s.part' % (BOARD_FILE, secrets.token_hex(6)))
+        fd = os.open(part, os.O_CREAT | os.O_EXCL | os.O_WRONLY | getattr(os, 'O_BINARY', 0), 0o600)
+        try:
+            with os.fdopen(fd, 'wb') as out:
+                out.write(data)
+                out.flush()
+                os.fsync(out.fileno())
+            os.replace(part, self._board_path())
+        except BaseException:
+            part.unlink(missing_ok=True)
+            raise
+
+    def _board_answer(self, kept, fresh):
+        course_of = self._course_resolver()
+        items = board.build(kept['exams'], kept['pulls'], course_of)
+        return {'repo': kept['repo'], 'read_at': kept['read_at'], 'fresh': fresh, 'truncated': bool(kept.get('truncated')),
+                'pending': kept['pending'], 'catalogue': course_of is not None, 'items': items, 'max_pdf': published.MAX_PDF,
+                'me': self.credentials.public().get('login'), 'rate': self._rate()}
+
+    def board_state(self, request):
+        """USER 09/12/2026 (D406 (a)): what the solutions repository holds, for the course pages: published solutions with
+        the stamp of the pull request that brought them or without one, submissions at their stage, and the reviews'
+        comments. `{refresh: false}` answers from what was read last (no call to GitHub; `read_at` None when nothing was
+        read yet); `{refresh: true}` reads GitHub again, only what changed. No sign-in is needed; with one, GitHub allows
+        5,000 calls an hour instead of 60 per network address."""
+        if type(request) is not dict or set(request) != {'refresh'} or type(request['refresh']) is not bool:
+            raise ValueError('invalid request')
+        repo = self._repo()
+        if not request['refresh']:
+            kept = self._board_load(repo)
+            if kept is None:
+                return {'repo': repo, 'read_at': None, 'fresh': False, 'truncated': False, 'pending': 0, 'catalogue': self._course_resolver() is not None,
+                        'items': [], 'max_pdf': published.MAX_PDF, 'me': self.credentials.public().get('login'), 'rate': self._rate()}
+            return self._board_answer(kept, False)
+        asked = time.monotonic()
+        with self._board_refresh:
+            kept = self._board_load(repo)
+            if kept is not None and self._board_done > asked:
+                return self._board_answer(kept, True)  # asked while another refresh was reading: that one's result, no second reading
+            listing = self.published()
+            client = self.client(required=False)
+            try:
+                pulls = [p for p in client.pulls(repo, 'all') if p['head_ref'].startswith(sandbox.BRANCH_PREFIX)
+                         and (p['state'] == 'open' or p['merged'])]
+            except GitHubError as e:
+                raise _problem(e)
+            pulls.sort(key=lambda p: -p['number'])
+            pulls = pulls[:board.MAX_PULLS]
+            old = {p['number']: p for p in (kept or {}).get('pulls', [])}
+            roles = dict((kept or {}).get('roles', {}))
+            entries, pending, read = [], 0, 0
+            for pr in pulls:
+                previous = old.get(pr['number'])
+                if board.same_pull(previous, pr):
+                    entries.append(previous)
+                    continue
+                left = github.rate(client.token)
+                if read >= BOARD_DETAILS or (left is not None and left['remaining'] < BOARD_RESERVE):
+                    pending += 1
+                    if previous is not None:
+                        entries.append({**previous, 'outdated': True})  # what was read before, said to be older than GitHub's
+                    continue
+                try:
+                    reviews = client.reviews(repo, pr['number'])
+                    files = client.files(repo, pr['number'])
+                    if pr['base_sha'] not in roles:
+                        roles[pr['base_sha']] = client.roles(repo, pr['base_sha'])
+                except GitHubError as e:
+                    if e.status != 429:
+                        raise _problem(e)
+                    pending += 1  # GitHub's limit reached on the way: what is read so far is kept, the rest waits
+                    if previous is not None:
+                        entries.append({**previous, 'outdated': True})
+                    continue
+                except ValueError:
+                    continue  # no valid roles file at that commit: no stage can be computed, the submission is left out
+                read += 1
+                entries.append(board.entry(repo, pr, reviews, files, roles[pr['base_sha']]))
+            last = self._published
+            keep_roles = dict(list(roles.items())[-BOARD_ROLES:])
+            kept = {'schema': BOARD_SCHEMA, 'repo': repo, 'branch': listing['branch'], 'tree': listing['tree'], 'truncated': listing['truncated'],
+                    'read_at': int(time.time()), 'pending': pending,
+                    'exams': last['exams'] if last and last['repo'] == repo else [], 'pulls': entries, 'roles': keep_roles}
+            with self.lock:
+                self._board = kept
+            self._board_done = time.monotonic()
+            try:
+                self._board_save(kept)
+            except (OSError, ValueError):
+                pass  # not kept on this device this time; the answer is still right
+            return self._board_answer(kept, True)
+
+    def board_open(self, request):
+        """Open a PDF of a submission (a pull request of the last board, a statement or solution among its files at its
+        head) in the PDF viewer, through the same bounded public cache as a published file. Read from where the head lives
+        (a fork, until it is merged) and checked against its blob id."""
+        if (type(request) is not dict or set(request) != {'number', 'path'} or type(request['number']) is not int
+                or type(request['path']) is not str):
+            raise ValueError('invalid request')
+        repo = self._repo()
+        kept = self._board_load(repo)
+        pr = next((p for p in (kept or {}).get('pulls', []) if p['number'] == request['number']), None)
+        item = next((f for f in (pr or {}).get('pdfs', []) if type(f) is dict and f.get('path') == request['path']), None)
+        if item is None or type(item.get('blob')) is not str or not model.SHA1.fullmatch(item['blob']):
+            raise Problem(404, 'that file is not in the last list')
+        client = self.client(required=False)
+        source = self._blob_repo({'head_repo': pr.get('head_repo'), 'merged': pr.get('merged')}, repo)
+        try:
+            data = self._gh(client.blob_bytes, source, item['blob'], published.MAX_PDF)
+        except ValueError as e:
+            raise Problem(502, str(e))
+        except Problem as e:
+            if e.reason in ('unexpected blob', 'response too large'):  # GitHub's list of a pull request's files has no sizes
+                raise Problem(413, 'the file is larger than 10 MiB: open it on GitHub')
+            raise
+        if self.community is None:
+            raise Problem(503, 'not available')
+        try:
+            sha256 = self.community.keep(data)
+        except ValueError:
+            raise Problem(409, 'the file is not a PDF')
+        exam = request['path'].rsplit('/', 1)[0].replace('_', ' ').replace('/', ' · ')
+        return {'file': sha256, 'name': ('%s · %s · #%d' % (exam, request['path'].rsplit('/', 1)[1], request['number']))[:255]}
+
     def pull(self, request):
         number = request.get('number')
         if type(number) is not int or not 0 < number < 10 ** 9:
@@ -775,6 +994,8 @@ def handle(handler, method):
             '/api/workflow/forum': lambda: api.forum_post(data),
             '/api/workflow/kit': lambda: api.kit(data),
             '/api/workflow/qr': lambda: api.qr(data),
+            '/api/workflow/board': lambda: api.board_state(data),
+            '/api/workflow/board/open': lambda: api.board_open(data),
         }
         return handler.reply(200, routes[path]()) or True
     except Problem as e:

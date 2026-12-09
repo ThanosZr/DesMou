@@ -13,8 +13,8 @@ D3b–D3e and G3 (USER D318–D324), in both themes: every rail tile and symbol 
 (one tooltip, role=tooltip, aria-describedby, no browser title meanwhile, Escape hides it); the sidebar as drawn (the
 search field, the chips, «⋯ Φίλτρα», groups that fold with their counts, the letter badge first, the person's panel with
 the infrastructure's state and ◐); the header's search field opens Ctrl K; the course page as drawn (title and line, ★,
-folder, new solution, publish, the tabs by mouse and by arrows, the grid of exam sessions with each paper opening, files,
-channel, Forum); «Στατιστικά»: «Δεν βρέθηκε υποδομή» with no address, then, with a local synthetic infrastructure set
+folder, new solution, publish, the tabs by mouse and by arrows, the grid of exam sessions with each paper opening, «Λύσεις»
+with GitHub unreachable (D407), files, channel, Forum); «Στατιστικά»: «Δεν βρέθηκε υποδομή» with no address, then, with a local synthetic infrastructure set
 in Settings → «Υποδομή», the histogram, the figures, the table, the trend, the period chips, small groups hidden, and the
 .xlsx (a workbook Python's readers open). The infrastructure is a loopback process; the page itself contacts nothing.
 
@@ -30,6 +30,7 @@ catalogue of 200 courses, 29 601 nodes, is reported (the nodes are asserted, the
 """
 from tools.e2e_engine import launch as launch_engine  # USER D257: chromium, firefox or webkit
 import json
+import os
 import tempfile
 from urllib.parse import urlsplit
 
@@ -313,11 +314,19 @@ def run_d3(browser, server, out, infra_url, theme):
     for tip in ('k-fav', 'k-folder', 'k-chat', 'k-new', 'k-publish'):
         expect(root.locator('[data-tip="%s"]' % tip)).to_be_visible()
     tabs = root.locator('[role=tab]')
-    require(tabs.count() == 5 and root.locator('[role=tab][aria-selected=true]').get_attribute('data-tab') == 'exams', 'five tabs, exams first')
+    require(tabs.count() == 6 and root.locator('[role=tab][aria-selected=true]').get_attribute('data-tab') == 'exams', 'six tabs, exams first')
     grid = root.locator('table.k-grid')
     expect(grid).to_be_visible()
     require(grid.locator('.k-pdf').count() >= 1, 'a paper in its exam session')
     root.locator('[role=tab][data-tab=exams]').focus()
+    page.keyboard.press('ArrowRight')
+    # D407: «Λύσεις», the solutions repository. GitHub is unreachable here (DESMOU_GITHUB_TEST_BASE is a closed loopback port):
+    # the tab says it was not read, and the page itself contacts nothing.
+    wait_js(page, "() => document.activeElement.dataset.tab === 'solutions' && document.activeElement.getAttribute('aria-selected') === 'true'")
+    expect(root.locator('.k-tabpanel [data-wf-board]')).to_have_count(1)
+    expect(root.locator('.k-tabpanel [data-wf-board-error]')).to_have_count(1, timeout=30000)
+    expect(root.locator('.k-tabpanel [data-wf-board-empty]')).to_have_count(1)
+    root.locator('[role=tab][data-tab=solutions]').focus()
     page.keyboard.press('ArrowRight')
     wait_js(page, "() => document.activeElement.dataset.tab === 'files' && document.activeElement.getAttribute('aria-selected') === 'true'")
     expect(root.locator('.k-tabpanel .org-files')).to_have_count(1)
@@ -689,9 +698,20 @@ def run_map(browser, server, out):
     context.close()
 
 
+def closed_github():
+    """D407: the course page's «Λύσεις» reads GitHub when it is opened; in this check GitHub is a loopback port nobody listens
+    on, so the backend's reading fails at once and nothing leaves the machine."""
+    import socket
+    with socket.socket() as s:
+        s.bind(('127.0.0.1', 0))
+        port = s.getsockname()[1]
+    os.environ['DESMOU_GITHUB_TEST_BASE'] = 'http://127.0.0.1:%d' % port
+
+
 def main():
     from playwright.sync_api import sync_playwright
     from tools.synthetic_cache import offline_public_sources, seed
+    closed_github()
     with tempfile.TemporaryDirectory(prefix='desmou-shell-e2e-') as root, sync_playwright() as playwright, offline_public_sources():
         seed(root)
         from desmou.infra import server as infra_server

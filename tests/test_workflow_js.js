@@ -110,4 +110,41 @@ eq(run(`wfSize(900)`), '1 KB', 'a small file');
 eq(run(`wfSize(1536 * 1024)`), '1,5 MB', 'MB with a Greek decimal comma');
 context.lang = 'en';
 eq(run(`wfSize(1536 * 1024)`), '1.5 MB', 'MB in English');
+// D407: the solutions repository on the course pages. Only the course's items; a row per published solution and per submission,
+// approved first; the filters; the stage's words; a cell's counts; the stamp's line; the words in both languages.
+const boardItem = (course, year, period_id, solutions, submissions) => ({ course_id: course, year, period_id, period: 'ΚΑΝ', folder: 'f' + year,
+  statement: null, solutions, submissions });
+const sol = (stage, problem) => ({ stage, problem: problem || null, path: 'x/lysi.pdf', stamp: stage === 'stamped' ? { solver: 'Solver', reviewers: ['RevA', 'RevB'], coordinator: 'Coord', key: 'K' } : null, comments: [] });
+const sub = (stage, number) => ({ stage, number, reviewers: ['RevA'], required: 2, comments: [] });
+const board = { items: [boardItem('c1', '2025', 'regular-unspecified', [sol('published'), sol('stamped', '2')], [sub('submitted', 7), sub('changes', 8)]),
+  boardItem('c1', '2024', 'resit', [], [sub('review', 3)]), boardItem('c2', '2025', 'regular-unspecified', [sol('stamped')], []), boardItem(null, '2025', 'x', [sol('published')], [])] };
+context.board_ = board;
+eq(run(`wfBoardItems(board_, 'c1').map(i => i.year)`), ['2025', '2024'], 'only the course\'s items');
+eq(run(`wfBoardItems(board_, null)`), [], 'an item whose course is not known is on no course page');
+eq(run(`wfBoardItems(null, 'c1')`), [], 'no board yet');
+eq(run(`wfBoardRows(board_.items[0]).map(r => r.kind + ':' + r.stage)`), ['solution:stamped', 'solution:published', 'submission:changes', 'submission:submitted'], 'approved first');
+eq(run(`['all', 'stamped', 'unstamped', 'waiting'].map(f => wfBoardRows(board_.items[0]).filter(r => wfBoardKeep(r, f)).length)`), [4, 1, 1, 2], 'the filters');
+context.lang = 'el';
+eq(run(`wfBoardRows(board_.items[0]).map(wfStageText)`), ['✓ Με σφραγίδα', 'Δημοσιευμένη · χωρίς σφραγίδα', 'Ζητήθηκαν αλλαγές', 'Υποβλήθηκε'], 'the stages in Greek');
+eq(run(`wfStageText({stage: 'review', item: {reviewers: ['RevA'], required: 2}})`), 'Υπό έλεγχο · 1/2', 'in review says k/n');
+eq(run(`wfBoardCount(wfBoardItems(board_, 'c1'), '2025', 'regular-unspecified')`), { published: 2, waiting: 2 }, 'a cell counts its exam');
+eq(run(`wfBoardCount(wfBoardItems(board_, 'c1'), 2024, 'resit')`), { published: 0, waiting: 1 }, 'a year as a number matches too');
+eq(run(`wfBoardCount(wfBoardItems(board_, 'c1'), '2023', 'resit')`), { published: 0, waiting: 0 }, 'an empty cell');
+eq(run(`wfStampText({solver: 'Solver', reviewers: ['RevA', 'RevB'], coordinator: 'Coord'})`), 'Λύτης @Solver · Έλεγχος @RevA, @RevB · Συντονιστής @Coord', 'the stamp');
+eq(run(`wfw('bChip', 4)`), 'Λύσεις · 4', 'the grid chip');
+const when = Math.floor(Date.UTC(2026, 11, 9, 13, 5) / 1000);
+for (const l of ['el', 'en']) {
+  context.lang = l;
+  const said = run(`wfWhen(${when})`), clock = new Date(when * 1000).toLocaleTimeString(l === 'el' ? 'el-GR' : 'en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  assert.ok(said.endsWith(clock) && !/[πμ]\.μ\.|AM|PM/.test(said), l + ' read at: ' + said); checks++;
+  const w = run(`wfWords.${l}`);
+  for (const k of ['bTitle', 'bIntro', 'bRead', 'bNever', 'bRefresh', 'bReading', 'bFailed', 'bAll', 'bStampedF', 'bUnstampedF', 'bWaitingF', 'b_stamped', 'b_published', 'b_ready',
+    'b_changes', 'b_review', 'b_submitted', 'bSolver', 'bReviewers', 'bCoordinator', 'bKey', 'bNoPull', 'bMergedNoStamp', 'bComments', 'bOld', 'c_APPROVED', 'c_CHANGES_REQUESTED',
+    'c_COMMENTED', 'c_DISMISSED', 'bPull', 'bEmpty', 'bEmptyHint', 'bNoMatch', 'bPending', 'bOutdated', 'bSignIn', 'bSignHint', 'bNoCatalogue', 'bChip', 'bChipTitle', 'bTruncated', 'bBig'])
+    { assert.ok(typeof w[k] === 'string' && w[k].length > 1, l + ' ' + k); checks++; }
+  assert.ok(w.bRead.includes('{n}') && w.b_review.includes('{n}') && w.b_review.includes('{b}') && w.bComments.includes('{n}') && w.bPending.includes('{n}') && w.bIntro.includes('{n}')
+    && w.bMergedNoStamp.includes('{n}') && w.bChipTitle.includes('{b}'), l + ' D407 placeholders'); checks++;
+  assert.ok(!/git (?:clone|pull|push|commit)/.test(w.bIntro + w.bEmptyHint), l + ' no git command is asked of anyone'); checks++;
+}
+context.lang = 'el';
 console.log(`workflow: ${checks} checks passed`);

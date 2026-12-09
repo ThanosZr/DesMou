@@ -133,3 +133,46 @@ button.wf-chip:hover:not(:disabled) { background: var(--k-eef3f8); }
   .wf-refresh:hover:not(:disabled) > .k-ico { transform: none; }
   .wf-skeleton > span { animation: none; }
 }
+
+/* D407 (USER 09/12/2026, D406 (a)): the solutions repository on a course page («Λύσεις»): a head with when it was read and the
+   update, filter chips, one card per exam (year, period, the statement) with a row per solution or submission: the author's
+   letter, the stage as a pill (green with a stamp, grey without, amber waiting, red changes requested), the stamp's line and key,
+   the files to press, the reviews' comments folded. The existing colours only (theme_build added none). */
+.wf-board { display: grid; gap: 10px; max-width: 64rem; }
+.wf-bhead { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px 16px; }
+.wf-bhead > div { flex: 1 1 22rem; min-width: 0; }
+.wf-bhead h3 { margin: 0 0 4px; }
+.wf-bhead p { margin: 0 0 4px; max-width: 52rem; line-height: 1.45; }
+.wf-bfilters { gap: 6px; }
+.wf-bfilters > .wf-chip { cursor: pointer; color: var(--k-17344d); }
+.wf-bfilters > .wf-chip[aria-pressed="true"] { border-color: var(--k-17344d); background: var(--k-17344d); color: var(--k-ffffff); }
+.wf-bexam { display: grid; gap: 4px; padding: 12px 14px; border: 1px solid var(--k-d2e0ec); border-radius: 16px; background: var(--k-ffffff); }
+.wf-bexam.wf-focus { border-color: var(--k-2888c7); box-shadow: 0 0 0 3px var(--k-2888c724); }
+.wf-bexam > .wf-pub-when { flex-wrap: wrap; margin-bottom: 4px; }
+.wf-brow { display: flex; align-items: flex-start; gap: 12px; padding: 10px 2px 8px; border-top: 1px solid var(--k-e1e8ef); }
+.wf-brow > .wf-av { width: 34px; height: 34px; font-size: .85rem; }
+.wf-av-none { background: var(--k-cbd5e1); }
+.wf-brow-body { display: grid; flex: 1; gap: 5px; min-width: 0; }
+.wf-brow-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.wf-brow-top > strong { overflow-wrap: anywhere; }
+.wf-brow-body > small { color: var(--k-536d81); overflow-wrap: anywhere; }
+.wf-bstage { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: .74rem; font-weight: 800; white-space: nowrap; background: var(--k-eef3f8); color: var(--k-536d81); }
+.wf-b-stamped { background: var(--k-dff5e8); color: var(--k-155c41); }
+.wf-b-ready { background: var(--k-dff5e8); color: var(--k-155c41); }
+.wf-b-review, .wf-b-submitted { background: var(--k-fff8e1); color: var(--k-6b4e00); }
+.wf-b-changes { background: var(--k-fdecea); color: var(--k-8a1c14); }
+.wf-bstamp { font-weight: 650; }
+.wf-bkey { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: .8rem; color: var(--k-536d81); }
+.wf-bkey > code { padding: 1px 6px; border-radius: 6px; background: var(--k-eef3f8); color: var(--k-17344d); font-size: .78rem; user-select: all; }
+.wf-bcomments > summary { cursor: pointer; color: var(--k-536d81); font-size: .82rem; font-weight: 700; }
+.wf-bcomments > ul { display: grid; gap: 8px; margin: 6px 0 2px; padding: 0; list-style: none; }
+.wf-bc-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: .8rem; }
+.wf-bc-head > time { color: var(--k-6f889c); }
+.wf-av.wf-av-s { width: 22px; height: 22px; font-size: .66rem; }
+.wf-bc-approved { background: var(--k-dff5e8); color: var(--k-155c41); }
+.wf-bc-changes_requested { background: var(--k-fdecea); color: var(--k-8a1c14); }
+.wf-bc-body { margin: 3px 0 0 28px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .86rem; line-height: 1.45; }
+/* the chip of a cell of the course page's grid (web/shell.js shellGrid) */
+.k-repo { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border: 1px solid var(--k-b9dccb); border-radius: 999px; background: var(--k-e7f6ef); color: var(--k-155c41); font-size: .74rem; font-weight: 750; cursor: pointer; }
+.k-repo.k-repo-waiting { border-color: var(--k-e0b84a); background: var(--k-fff8e1); color: var(--k-6b4e00); }
+.k-repo > .k-ico { width: 13px; height: 13px; }

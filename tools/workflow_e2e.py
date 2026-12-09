@@ -266,6 +266,110 @@ def published_view(page, server, fake, view, root):
             'statement opened; a file over 10 MiB opens on GitHub and is never fetched; rate limit (MOCK) counted, said and respected' % shown)
 
 
+def seed_course(root):
+    """D407: the synthetic public snapshot gains the Mplas folders of «Σήματα και Συστήματα» (2025, ΚΑΝ), so the course has a page
+    whose grid has the cell of FOLDER, as for a course of the real repository (synthetic tree entries only, no upstream bytes)."""
+    from desmou.sync import PublicCache
+    from tools.synthetic_cache import _Context
+    cache = PublicCache(root)
+    sid, manifest = cache.head()
+    course = FOLDER.rsplit('/', 2)[0]
+    manifest['mplas']['entries'] = [{'path': p, 'type': 'tree', 'mode': '040000', 'sha': 'c' * 40, 'size': None}
+                                    for p in (course.split('/')[0], course, course + '/2025', FOLDER)]
+    return cache.publish(sid, manifest, _Context())
+
+
+def course_board(page, server, fake, view, root, key):
+    """D407 (USER 09/12/2026, D406 (a)): the solutions repository on the course page, signed out. Drawing the page calls
+    nobody; its «Λύσεις» tab reads GitHub once per page load; then the grid's cell of the exam carries «Λύσεις · n»; the tab shows the published solution with its stamp (the same key as the GitHub
+    view's), a submission waiting with the reviewer's comment, and one from a fork; the files open in the PDF viewer by a
+    press (a submission's from where its head lives); the filters; «Ενημέρωση» reads what changed. MOCK GitHub."""
+    from playwright.sync_api import expect
+    from tools.pdftools_e2e import text_pdf
+    import re
+    second = text_pdf([[(72, 700, 14, 'Second solution, problem 2')]])
+    pull = fake.open_pull(REPO, 'Elena', {FOLDER + '/lysi_2.pdf': second, FOLDER + '/lysi_2/main.md': b'# 2'}, 'Σήματα 2025 θέμα 2')['number']
+    fake.add_review(REPO, pull, 'RevB', 'CHANGES_REQUESTED', 'Λείπει η μονάδα μέτρησης στο (β).')
+    require(page.evaluate('() => wf.board === null'), 'no board read before a course page is opened')
+    course = page.evaluate("() => data.folders.find(f => f.path === %s).course_id" % json.dumps(FOLDER))
+    before = len(fake.calls)
+    page.evaluate("id => shellOpenCourse(id, 'exams')", course)
+    root_ = page.locator('.k-course[data-course="%s"]' % course).last
+    wait_js(page, '() => !!wf.board && wf.board.read_at === null')  # what is kept on this device: nothing yet
+    require(len(fake.calls) == before, 'drawing a course page called nobody')
+    expect(root_.locator('.k-repo')).to_have_count(0)
+    # Opening «Λύσεις» is the person's own look at the repository: read from GitHub once per page load, signed out.
+    root_.locator('[role=tab][data-tab=solutions]').click()
+    expect(root_.locator('[data-wf-board] [data-wf-read="1"]')).to_have_count(1, timeout=20000)
+    root_.locator('[role=tab][data-tab=exams]').click()
+    chip = root_.locator('td[data-period="ΚΑΝ"] .k-repo')
+    expect(chip).to_have_text('Λύσεις · 2')  # one published (stamped), one waiting
+    expect(chip).to_have_attribute('data-repo', '1/1')
+    expect(chip).to_have_class(re.compile(r'k-repo-waiting'))
+    root_.locator('.k-grid').screenshot(path=os.path.join(tempfile.gettempdir(), 'desmou-board-grid.png'))
+    chip.click()
+    tab = root_.locator('[role=tab][data-tab=solutions]')
+    expect(tab).to_have_attribute('aria-selected', 'true')
+    board = root_.locator('[data-wf-board]')
+    exam = board.locator('[data-wf-bexam="%s"]' % FOLDER)
+    expect(exam).to_have_class(re.compile(r'wf-focus'))
+    stamped = exam.locator('.wf-brow[data-wf-stage="stamped"]')
+    expect(stamped).to_have_count(1)
+    expect(stamped.locator('.wf-bstage')).to_have_text('✓ Με σφραγίδα')
+    expect(stamped.locator('.wf-bstamp')).to_have_text('Λύτης @Solver · Έλεγχος @RevA, @RevB · Συντονιστής @Coord')
+    expect(stamped.locator('.wf-bkey code')).to_have_text(key)  # the key of the GitHub view and of the Forum post
+    waiting = exam.locator('.wf-brow[data-wf-pull="%d"]' % pull)
+    expect(waiting.locator('.wf-bstage')).to_have_text('Ζητήθηκαν αλλαγές')
+    waiting.locator('.wf-bcomments > summary').click()
+    expect(waiting.locator('.wf-bc-body')).to_have_text('Λείπει η μονάδα μέτρησης στο (β).')
+    expect(waiting.locator('.wf-bc-head')).to_contain_text('@RevB')
+    fork = board.locator('[data-wf-bexam="%s"] .wf-brow[data-wf-pull="2"]' % FOLDER_FORK)
+    expect(fork.locator('.wf-bstage')).to_have_text('Υπό έλεγχο · 1/2')
+    expect(board).to_contain_text('Διαβάστηκε από το GitHub')
+    board.screenshot(path=os.path.join(tempfile.gettempdir(), 'desmou-board-light.png'))
+    # The files open by a press: the published solution through the public cache, the submissions' from where their heads live.
+    stamped.get_by_role('button', name='Λύση').click()
+    wait_js(page, "() => dockTabs().some(t => t.kind === 'document' && t.ref && / · lysi\\.pdf$/.test(t.ref.name || ''))")
+    page.evaluate("id => shellOpenCourse(id, 'solutions')", course)
+    waiting = root_.locator('[data-wf-board] .wf-brow[data-wf-pull="%d"]' % pull)
+    waiting.get_by_role('button', name='Λύση · Πρόβλημα 2').click()
+    wait_js(page, "() => dockTabs().some(t => t.kind === 'document' && t.ref && / · lysi_2\\.pdf · #%d$/.test(t.ref.name || ''))" % pull)
+    ref = page.evaluate("() => dockTabs().find(t => t.kind === 'document' && t.ref && / · #%d$/.test(t.ref.name || '')).ref" % pull)
+    require(server.community.pdf(ref['file']) == second, 'the submission\'s PDF, checked, in the public cache')
+    require(not os.path.exists(os.path.join(root, 'private', 'files', ref['file'])), 'not in the private store')
+    page.evaluate("id => shellOpenCourse(id, 'solutions')", course)
+    fork = root_.locator('[data-wf-board] [data-wf-bexam="%s"] .wf-brow[data-wf-pull="2"]' % FOLDER_FORK)
+    fork.get_by_role('button', name='Λύση').click()
+    wait_js(page, "() => dockTabs().some(t => t.kind === 'document' && t.ref && / · #2$/.test(t.ref.name || ''))")
+    require(any(c[1].startswith('/repos/Newbie/Sandbox/git/blobs/') for c in fake.calls), 'a fork\'s head is read from the fork')
+    page.evaluate("id => shellOpenCourse(id, 'solutions')", course)
+    board = root_.locator('[data-wf-board]')
+    # The filters.
+    board.locator('[data-wf-filter="stamped"]').click()
+    expect(board.locator('.wf-brow')).to_have_count(1)
+    board.locator('[data-wf-filter="waiting"]').click()
+    expect(board.locator('.wf-brow')).to_have_count(2)
+    expect(board.locator('.wf-brow[data-wf-stage="stamped"]')).to_have_count(0)
+    board.locator('[data-wf-filter="all"]').click()
+    # «Ενημέρωση» reads what changed: a new comment, written on github.com.
+    fake.add_review(REPO, pull, 'Coord', 'COMMENTED', 'Συμφωνώ με τον RevB.')
+    before = len(fake.calls)
+    board.locator('[data-wf-board-refresh]').click()
+    expect(board.locator('.wf-brow[data-wf-pull="%d"] .wf-bcomments > summary' % pull)).to_have_text('Σχόλια (2)')
+    paths = [c[1].split('?')[0] for c in fake.calls[before:]]
+    require(paths == ['/repos/Org/Sandbox/git/trees/main', '/repos/Org/Sandbox/pulls', '/repos/Org/Sandbox/pulls/%d/reviews' % pull,
+                      '/repos/Org/Sandbox/pulls/%d/files' % pull], 'only what changed was read again: %r' % paths)
+    # Light and dark (looked at, D407).
+    page.evaluate("() => { document.documentElement.dataset.theme = 'dark'; }")
+    page.wait_for_timeout(600)
+    board.screenshot(path=os.path.join(tempfile.gettempdir(), 'desmou-board-dark.png'))
+    root_.locator('[role=tab][data-tab=exams]').click()
+    root_.locator('.k-grid').screenshot(path=os.path.join(tempfile.gettempdir(), 'desmou-board-grid-dark.png'))
+    page.evaluate("() => { document.documentElement.dataset.theme = 'light'; }")
+    return ('grid chip «Λύσεις · 2» (1 published, 1 waiting), stamp line and key equal to the GitHub view\'s, comment shown, '
+            'published, submission and fork PDFs opened by a press from the public cache, filters, refresh read only the changed pull request')
+
+
 def run(browser, server, fake, root):
     from playwright.sync_api import expect
     context = browser.new_context(viewport={'width': 1400, 'height': 1000}, service_workers='block')
@@ -420,6 +524,7 @@ def run(browser, server, fake, root):
         out['key'] = k
         out['published'] = published_view(page, server, fake, view, root)
         out['fork_route'] = fork_route(page, server, fake, view)
+        out['course_board'] = course_board(page, server, fake, view, root, k)
         require(not errors, 'page errors %r' % errors[:3])
         require(not foreign, 'non-local requests from the page %r' % foreign[:3])
         out['github_calls_by_backend'] = len(fake.calls)
@@ -443,6 +548,7 @@ def main():
     try:
         with tempfile.TemporaryDirectory(prefix='desmou-workflow-e2e-') as root, sync_playwright() as playwright, offline_public_sources():
             seed(root)
+            seed_course(root)
             browser = launch_engine(playwright)
             try:
                 with running_server(root) as server:

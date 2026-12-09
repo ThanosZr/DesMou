@@ -14,14 +14,14 @@ const shellWords = {
     you: 'You', online: 'Local server connected', offline: 'Not connected', infraNone: 'Infrastructure: not found', infraFound: 'Infrastructure: {n}',
     themeNow: 'Theme: {t}', th_system: 'the system’s', th_light: 'light', th_dim: 'dim', th_dark: 'dark', th_black: 'black',
     searchField: 'Search or command', mapOfCourse: 'Map', folder: 'Folder', newSolution: 'New solution', publish: 'Publish a solution',
-    tabExams: 'Exams and solutions', tabFiles: 'Files', tabForum: 'Forum', tabStats: 'Statistics', tabsLabel: 'Parts of the course page',
+    tabExams: 'Exams and solutions', tabSolutions: 'Solutions', tabFiles: 'Files', tabForum: 'Forum', tabStats: 'Statistics', tabsLabel: 'Parts of the course page',
     examsWithPapers: '{n} exam sessions with papers', examsWithPaper: '1 exam session with papers', noPapers: 'no exam papers yet',
     semN: '{nth} semester', year: 'Year', pdf: 'PDF', yours: 'your solution', yoursTitle: 'Your document: {t}',
     gridNote: 'Each cell is an exam session: its papers and your solutions. Drop a file on a cell to file it there. Everyone’s solutions, with their three states (proposal, in review k/n, approved with the stamp), come with the solutions’ index (S5).',
     dates: 'Exam dates', none: 'Nothing yet.',
     channelP: 'The course’s channel in DesMou’s chat: questions, threads per exam and the solutions’ discussion.',
     forumP: 'The ΣΗΜΜΥ Forum’s thread of the course opens in DesMou’s Forum window; DesMou never reads or posts there.',
-    statsTitle: 'Grade statistics', statsLoading: 'Asking the infrastructure…', statsMain: 'The statistics open in the main window.',
+    statsTitle: 'Grade statistics', statsLoading: 'Asking the infrastructure…', statsMain: 'The statistics open in the main window.', solutionsMain: 'The solutions of the repository open in the main window.',
     noInfra: 'Infrastructure not found', noInfraP: 'Grade statistics come from DesMou’s infrastructure at the School (official aggregates, no person’s grade). Set its address in Settings → «Infrastructure».',
     toSettings: '⚙ Settings → Infrastructure', noData: 'No statistics for this course yet.', offlineAt: 'Offline: the figures read on {d}.',
     allPeriods: 'All', p_regular: 'Regular', p_resit: 'Resit', p_degree: 'Degree', month: ['', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
@@ -47,14 +47,14 @@ const shellWords = {
     you: 'Εσύ', online: 'Τοπικός server συνδεδεμένος', offline: 'Χωρίς σύνδεση', infraNone: 'Υποδομή: δεν βρέθηκε', infraFound: 'Υποδομή: {n}',
     themeNow: 'Θέμα: {t}', th_system: 'του συστήματος', th_light: 'φωτεινό', th_dim: 'ενδιάμεσο', th_dark: 'σκοτεινό', th_black: 'μαύρο',
     searchField: 'Αναζήτηση ή εντολή', mapOfCourse: 'Χάρτης', folder: 'Φάκελος', newSolution: 'Νέα λύση', publish: 'Δημοσίευση λύσης',
-    tabExams: 'Θέματα και λύσεις', tabFiles: 'Αρχεία', tabForum: 'Forum', tabStats: 'Στατιστικά', tabsLabel: 'Μέρη της σελίδας του μαθήματος',
+    tabExams: 'Θέματα και λύσεις', tabSolutions: 'Λύσεις', tabFiles: 'Αρχεία', tabForum: 'Forum', tabStats: 'Στατιστικά', tabsLabel: 'Μέρη της σελίδας του μαθήματος',
     examsWithPapers: '{n} εξεταστικές με θέματα', examsWithPaper: '1 εξεταστική με θέματα', noPapers: 'χωρίς θέματα ακόμη',
     semN: '{n}ο εξάμηνο', year: 'Έτος', pdf: 'PDF', yours: 'η λύση σου', yoursTitle: 'Δικό σου έγγραφο: {t}',
     gridNote: 'Κάθε κελί είναι μια εξεταστική: τα θέματά της και οι λύσεις σου. Ρίξε ένα αρχείο σε ένα κελί για να μπει εκεί. Οι λύσεις όλων, με τις τρεις καταστάσεις τους (πρόταση, υπό έλεγχο k/n, εγκεκριμένη με τη σφραγίδα), έρχονται με τον δείκτη των λύσεων (S5).',
     dates: 'Ημερομηνίες εξετάσεων', none: 'Τίποτα ακόμη.',
     channelP: 'Το κανάλι του μαθήματος στο chat του DesMou: απορίες, νήματα ανά εξεταστική και η συζήτηση των λύσεων.',
     forumP: 'Το νήμα του μαθήματος στο Forum της ΣΗΜΜΥ ανοίγει στο παράθυρο Forum του DesMou· το DesMou δεν διαβάζει ούτε δημοσιεύει εκεί.',
-    statsTitle: 'Στατιστικά βαθμολογιών', statsLoading: 'Ρωτάω την υποδομή…', statsMain: 'Τα στατιστικά ανοίγουν στο κύριο παράθυρο.',
+    statsTitle: 'Στατιστικά βαθμολογιών', statsLoading: 'Ρωτάω την υποδομή…', statsMain: 'Τα στατιστικά ανοίγουν στο κύριο παράθυρο.', solutionsMain: 'Οι λύσεις του repository ανοίγουν στο κύριο παράθυρο.',
     noInfra: 'Δεν βρέθηκε υποδομή', noInfraP: 'Τα στατιστικά βαθμολογιών έρχονται από την υποδομή του DesMou στη Σχολή (επίσημα συγκεντρωτικά, κανενός ο βαθμός). Όρισε τη διεύθυνσή της στις Ρυθμίσεις → «Υποδομή».',
     toSettings: '⚙ Ρυθμίσεις → Υποδομή', noData: 'Δεν υπάρχουν ακόμη στατιστικά για αυτό το μάθημα.', offlineAt: 'Εκτός σύνδεσης: τα στοιχεία της {d}.',
     allPeriods: 'Όλες', p_regular: 'Κανονική', p_resit: 'Επαναληπτική', p_degree: 'Επί πτυχίω', month: ['', 'Ιαν', 'Φεβ', 'Μαρ', 'Απρ', 'Μάι', 'Ιούν', 'Ιούλ', 'Αύγ', 'Σεπ', 'Οκτ', 'Νοέ', 'Δεκ'],
@@ -572,7 +572,7 @@ function shellApply() {
 
 // ---------------------------------------------------------------- D3d: the course page as drawn
 const shellCourseTab = new Map(); // course id → the tab last open on its page (this session)
-const SHELL_TABS = ['exams', 'files', 'channel', 'forum', 'stats'];
+const SHELL_TABS = ['exams', 'solutions', 'files', 'channel', 'forum', 'stats']; // D407: «Λύσεις», the solutions repository (web/workflow.js)
 let shellSerial = 0;
 function shellSlug(title) { return String(title || '').toLocaleLowerCase('el').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 40); }
 function shellExamSessions(c) {
@@ -663,8 +663,8 @@ function shellCoursePage(panel, t, c) {
   body.className = 'k-tabpanel';
   body.setAttribute('role', 'tabpanel');
   body.tabIndex = 0;
-  const words = { exams: shw('tabExams'), files: shw('tabFiles'), channel: '#' + shellSlug(c.title), forum: shw('tabForum'), stats: shw('tabStats') };
-  const symbols = { exams: 'grid', files: 'folder', channel: 'chat', forum: 'forum', stats: 'chart' };
+  const words = { exams: shw('tabExams'), solutions: shw('tabSolutions'), files: shw('tabFiles'), channel: '#' + shellSlug(c.title), forum: shw('tabForum'), stats: shw('tabStats') };
+  const symbols = { exams: 'grid', solutions: 'branch', files: 'folder', channel: 'chat', forum: 'forum', stats: 'chart' };
   const select = (key, focus) => {
     shellCourseTab.set(c.id, key);
     for (const b of tabs.children) {
@@ -716,6 +716,9 @@ function shellTabDraw(body, key, c, t) {
     }
     table.append(thead, tbody);
     body.append(tbody.children.length ? table : node('p', shw('none')));
+  } else if (key === 'solutions') {
+    if (childNonce) body.append(node('p', shw('solutionsMain'))); // a separate window runs no application code (D064)
+    else if (typeof wfBoardTab === 'function') wfBoardTab(body, c); // D407: published solutions with and without a stamp, submissions, comments
   } else if (key === 'files') {
     body.append(node('h3', tr('folders') + ' · ' + folders.length));
     orgCourseFiles(body, c, () => true);
@@ -822,6 +825,7 @@ function shellGrid(body, c, exams, folders, artifacts) {
       const ch = typeof chatThreadChannel === 'function' ? chatThreadChannel(c.id, y, p) : null; // D340: no thread for a session with no year
       if (ch && (cell.children.length || chatThreadInfo(ch)?.count)) cell.append(shellThreadChip(c, y, p, ch));
       if (!cell.children.length) { td.className = 'k-none'; td.textContent = '—'; if (ch) shellThreadSlots.add({ td, c, y, p, ch }); } else { cell.dataset.card = 'exam'; cell.dataset.cardId = [c.id, y, p].join('\n'); td.append(cell); } // D5
+      if (!childNonce && typeof wfBoardWatch === 'function') wfBoardWatch(td, c, y, p); // D407: «Λύσεις · n» when the repository has something here
       if (!childNonce) orgDropTarget(td, c.id, y === '?' ? null : +y, p);
       tr_.append(td);
     }
