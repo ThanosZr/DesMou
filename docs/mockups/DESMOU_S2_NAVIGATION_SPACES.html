@@ -142,7 +142,7 @@ const ri=(n,ac,on,dot)=>'<span class="ri'+(on?' on':'')+'" style="--ac:var(--a-'
 const seg=(on)=>'<span class="seg">'+[['study','book','Μαθήματα'],['community','users','Κοινότητα'],['all','all','Όλα μαζί']].map(([k,n,w])=>'<span class="'+(k===on?'on':'')+'">'+I(n)+w+'</span>').join('')+'</span>';
 const hdr=(space,opts={})=>'<div class="hdr"><span class="logo">dm</span><span class="word">DesMou</span><span class="nb'+(opts.press?' press':'')+'">'+I('back')+'</span><span class="nb'+(opts.fwd?'':' dis')+'">'+I('fwd')+'</span>'+seg(space)+'<span class="search">'+I('search')+'Αναζήτηση ή εντολή</span><span class="sp"></span><span class="nb">'+I('more')+'</span><span class="me">Ν</span></div>';
 const communityRail=(on)=>'<div class="rail">'+grip+ri('home','features',on==='home')+ri('heart','feed',on==='feed',true)+ri('chat','chat',on==='chat')+ri('lock','pm',on==='pm',true)+ri('user','prof',on==='prof')+ri('forum','forum')+ri('headset','discord')+'</div>';
-const studyRail=(on)=>'<div class="rail">'+grip+ri('home','features',on==='home')+ri('cal','planner')+ri('doc','docs')+ri('grid','org')+ri('branch','github')+ri('inbox','inbox')+ri('folder','reload')+ri('refresh','sync')+'</div>';
+const studyRail=(on)=>'<div class="rail">'+grip+ri('home','features',on==='home')+ri('cal','planner')+ri('doc','docs')+ri('grid','org')+ri('branch','github')+ri('inbox','inbox')+ri('folder','reload')+ri('refresh','sync')+ri('forum','forum')+ri('headset','discord')+'</div>'; // D420 (2): Forum and Discord in both spaces
 const av=(l,c,ring)=>'<span class="av'+(ring?' ring':'')+'" style="--c:'+c+'">'+l+'</span>';
 const screens={
   community:()=>'<div class="app wide">'+hdr('community')+communityRail('chat')+

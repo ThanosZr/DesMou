@@ -1,6 +1,6 @@
-# DesMou · Navigation and spaces · S2 design (D412 (2)–(4), D414 (b), D415) · 09/12/2026
+# DesMou · Navigation and spaces · S2 design (D412 (2)–(4), D414 (b), D415, D420) · 09/12/2026
 
-Status: **DESIGN, written before the code**, for the owner's yes (D418, D419). Nothing here is built. It continues §8 of `DESMOU_PEOPLE_POSTS_DESIGN.md` (navigation) and adds the owner's direction of 20:34 (D415). The screens are `docs/mockups/DESMOU_S2_NAVIGATION_SPACES.html` (light and dark, wide and a 390 px phone). The Navigator's globe is not here: it has a design of its own later (S3), and `ThanosZr/semmy-flow-map` stays a reference of ideas only.
+Status: **ACCEPTED with the owner's answers (D420)**: built as working code in DesMou, not only as a mockup («κάντο λειτουργικό στο μέτρο που μπορείς όχι σκέτο Mockup»), S2a first, then S2b, each certified on its exact commit before the next; he is asked for his word at each such step. Written before the code (D418, D419); what was built and how it differs is recorded per slice in the decisions. It continues §8 of `DESMOU_PEOPLE_POSTS_DESIGN.md` (navigation) and adds the owner's direction of 20:34 (D415). The screens are `docs/mockups/DESMOU_S2_NAVIGATION_SPACES.html` (light and dark, wide and a 390 px phone). The Navigator's globe is not here: it has a design of its own later (S3), and `ThanosZr/semmy-flow-map` stays a reference of ideas only.
 
 ## 1. What was asked and how it is read
 - **D412 (2), D414 (b):** the rail's colours become the **default** («Το καθένα με το δικό του απαλό χρώμα», D385); «Μονόχρωμα» stays a choice in Settings.
@@ -26,10 +26,10 @@ Status: **DESIGN, written before the code**, for the owner's yes (D418, D419). N
 
 | | «Μαθήματα» | «Κοινότητα» | «Όλα μαζί» (today) |
 |---|---|---|---|
-| Rail | Planner, Documents · Editor, Organize, GitHub, Inbox, read cache, sync | What's new, Chat, private messages, Profile, Forum, Discord | all 17, as today |
+| Rail | Planner, Documents · Editor, Organize, GitHub, Inbox, read cache, sync, **Forum, Discord** (D420 (2)) | What's new, Chat, private messages, Profile, Forum, Discord | all 17, as today |
 | Sidebar | the courses (today's) | **people and places**: friends (avatar, ring when something is new), conversations, groups and places with their channels, the channels of the followed courses | the courses |
 | Views shown | course, document, docs, editor, coursemap, organize, github, planner | chat, profile, feed, and the private area of the chat | all |
-| Shared | Home, Help, What DesMou does, Navigator, Settings, search: in every space | | |
+| Shared | Home, Help, What DesMou does, Navigator, Settings, search: in every space; **Forum and Discord in both spaces** (D420 (2)) | | |
 
 - **Nothing is closed or moved when the space changes.** A space is a **filter** on the views: the other space's tabs stay open behind and come back as they were. The active tab of each group is remembered per space. Separate windows are outside the filter (a window keeps its view).
 - **Connected:** a link that leads into the other space **switches to it** and says so for a moment («→ Κοινότητα»): a course's «# κανάλι», a post's course chip, «Μήνυμα» on a profile, a row of «Τι νέο», a result of search or of the Navigator. Back returns to the space it came from.
@@ -69,8 +69,8 @@ Mobile first, as in S1: the space switch becomes **two tabs at the bottom** («�
 ## 9. Defaults proposed, and the owner's questions
 **Built unless he says otherwise:** 1. The coloured rail by default, with the one-time move of §5. 2. The rail on the left by default; the top is a choice that is remembered. 3. Back and forward reopen a closed place when they can, and skip what cannot be reopened. 4. The history is not written to disk. 5. A space is a filter: nothing is closed or moved by switching. 6. S2a, then S2b, on the same branch, each with its own CI.
 
-**His questions (the card of D419):**
-1. **The space at the first start:** «Όλα μαζί» (today's look, proposed), «Μαθήματα» or «Κοινότητα»?
-2. **Forum and Discord:** in «Κοινότητα» (proposed), or in both spaces?
-3. **The order:** S2a then S2b (proposed), or the spaces first?
-4. **Yes to this design** (and to the mockup's look)?
+**His questions (the card of D419), answered (D420):**
+1. **The space at the first start:** **«Όλα μαζί»**, today's look (as proposed).
+2. **Forum and Discord:** **in both spaces** (not as proposed): they sit in the rail of «Μαθήματα» and of «Κοινότητα» (§3; the mockup's study rail has them too).
+3. **The order:** **S2a, then S2b** (as proposed).
+4. **Yes to this design and the mockup's look, with one change:** it is built **as working code in DesMou, as far as it can be**, not left as a mockup (22:17, «κάντο λειτουργικό στο μέτρο που μπορείς όχι σκέτο Mockup»); and he gives his word between the steps when asked (22:18, «αν θες ενδιάμεσα να δίνω έγκριση ρώτα με ή δείξε μου»).
