@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DesMou · D411–D413 · Προφίλ, posts, πλοήγηση (mockup)</title>
+<!-- A mockup for the owner's yes (D413): static screens drawn with DesMou's social look (web/social.css) and its light and dark
+     palettes (web/theme.css). Nothing here is the application's code; every name, post and number is invented. -->
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;background:#dfe6ee;color:#17344d}
+.doc{max-width:1120px;margin:0 auto;padding:24px 16px 60px}
+.doc>h1{font-size:1.6rem;letter-spacing:-.02em;margin:0 0 4px}
+.doc>p.lead{margin:0 0 14px;color:#536d81}
+.toc{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
+.toc a,.toc button{padding:6px 12px;border-radius:999px;border:1px solid #c9d6e2;background:#fff;color:#17344d;text-decoration:none;font:600 13px system-ui;cursor:pointer}
+.toc button[aria-pressed=true]{background:#17344d;color:#fff;border-color:#17344d}
+section.screen{margin:28px 0 0}
+section.screen>h2{font-size:1.15rem;margin:0 0 2px}
+section.screen>p{margin:0 0 10px;color:#536d81;max-width:860px}
+.pair{display:flex;flex-direction:column;gap:14px}
+.pair.side{flex-direction:row;flex-wrap:wrap}
+.cap{font:700 11px system-ui;text-transform:uppercase;letter-spacing:.06em;color:#6f889c;margin:0 0 4px}
+body.only-light .t-dark-wrap,body.only-dark .t-light-wrap{display:none}
+
+/* ---------- the two palettes (the literal values of web/theme.css for the variables used) */
+.t-light{--bg:#eaf0f6;--card:#ffffff;--ink:#17344d;--mute:#536d81;--line:#d2e0ec;--hover:#e0edf8;--soft:#eef3f8;--chip:#e0eefa;--chipink:#1f75b0;--teal:#087c83;--pink:#db2777;--warn:#fff8e1;--warnink:#6b4e00;--ok:#16a34a;--head1:#ffffff;--shadow:0 10px 30px #17344d1f;
+  --a-github:#334155;--a-help:#7c3aed;--a-planner:#ea580c;--a-features:#1257a2;--a-reload:#0f766e;--a-nav:#4f46e5;--a-cancel:#dc2626;--a-sync:#16a34a;--a-forum:#b45309;--a-discord:#5865f2;--a-chat:#059669;--a-inbox:#0284c7;--a-docs:#066a70;--a-org:#a16207;--a-feed:#e11d48;--a-prof:#9333ea}
+.t-dark{--bg:#0f0f0f;--card:#1a1a1b;--ink:#eaeaea;--mute:#adadad;--line:#292929;--hover:#242424;--soft:#111111;--chip:#242424;--chipink:#4cb2f7;--teal:#50afb6;--pink:#fa5e98;--warn:#1b1400;--warnink:#b99a5a;--ok:#3bba60;--head1:#1a1a1b;--shadow:0 10px 30px #0b1a2880;
+  --a-github:#d9d9d9;--a-help:#a488f9;--a-planner:#fd6a2a;--a-features:#5fa1f2;--a-reload:#58b0a7;--a-nav:#8893fb;--a-cancel:#f86c60;--a-sync:#3bba60;--a-forum:#e58044;--a-discord:#8e97ff;--a-chat:#40b788;--a-inbox:#3fa7ed;--a-docs:#5cadb3;--a-org:#d18e44;--a-feed:#fa6774;--a-prof:#b67ef9;color-scheme:dark}
+.ring{background:linear-gradient(45deg,#ffd184,#46e6d0 32%,#0f8a9f 62%,#1257a2)}
+
+/* ---------- the application's frame */
+.app{position:relative;overflow:hidden;border-radius:14px;border:1px solid var(--line);background:var(--bg);color:var(--ink);box-shadow:var(--shadow);font-size:13px}
+.app.wide{height:640px}
+.app.phone{width:390px;height:760px;border-radius:30px;border-width:8px;border-color:#0e2233}
+.t-dark .app.phone,.app.phone.t-dark{border-color:#3a3a3a}
+.hdr{position:absolute;left:0;right:0;top:0;height:52px;display:flex;align-items:center;gap:8px;padding:0 12px;background:var(--head1);border-bottom:1px solid var(--line);z-index:5}
+.logo{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;color:#fff;font:800 15px system-ui;letter-spacing:-.04em;background:linear-gradient(135deg,#46e6d0,#0f8a9f 55%,#1257a2)}
+.word{font:800 18px system-ui;letter-spacing:-.03em;margin-right:6px}
+.navbtn{width:32px;height:32px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);display:grid;place-items:center;padding:0}
+.navbtn[disabled]{opacity:.38}
+.navbtn svg,.ico svg,.ri svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.app svg{fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.search{flex:1;max-width:420px;height:34px;border-radius:999px;border:1px solid var(--line);background:var(--soft);display:flex;align-items:center;gap:8px;padding:0 12px;color:var(--mute);white-space:nowrap;overflow:hidden}
+.search svg,.note svg,.x svg{flex:none;width:16px;height:16px}
+.hdr .sp{flex:1}
+.me{width:32px;height:32px;border-radius:50%;padding:2px}
+.me>span{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;background:#2888c7;color:#fff;font-weight:800;border:2px solid var(--card)}
+.rail{position:absolute;left:0;top:52px;bottom:0;width:62px;background:var(--card);border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:center;gap:5px;padding:10px 0;z-index:4}
+.ri{position:relative;width:42px;height:42px;border-radius:21px;display:grid;place-items:center;color:var(--ac);background:color-mix(in srgb,var(--ac) 9%,transparent)}
+.ri.on{border-radius:14px;background:color-mix(in srgb,var(--ac) 22%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ac) 35%,transparent)}
+.ri.on::after{content:"";position:absolute;left:-10px;top:50%;width:4px;height:26px;margin-top:-13px;border-radius:0 4px 4px 0;background:var(--ac)}
+.ri.off{opacity:.35;background:transparent}
+.grip{width:26px;height:12px;border-radius:6px;display:grid;place-items:center;color:var(--mute);margin-bottom:2px}
+.grip svg{width:18px;height:10px;fill:currentColor;stroke:none}
+.main{position:absolute;left:62px;right:0;top:52px;bottom:0;overflow:hidden;padding:16px 22px}
+.note{display:flex;align-items:flex-start;gap:8px;padding:8px 12px;border-radius:12px;background:var(--warn);color:var(--warnink);font-size:12px;margin:0 0 12px}
+.note b{color:inherit}
+.x{margin-left:auto;opacity:.7}
+
+/* ---------- profile */
+.prof{background:var(--card);border:1px solid var(--line);border-radius:20px;overflow:hidden}
+.cover{height:110px;background:linear-gradient(120deg,#1257a2,#0f8a9f 45%,#46e6d0 80%,#ffd184)}
+.prow{display:flex;gap:18px;padding:0 20px 14px;align-items:flex-start}
+.av{position:relative;flex:none;width:96px;height:96px;margin-top:-48px;border-radius:50%;padding:3px}
+.av>span{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;border:4px solid var(--card);background:#2888c7;color:#fff;font:800 34px system-ui}
+.pmain{flex:1;min-width:0;padding-top:10px}
+.pname{font:800 20px system-ui;letter-spacing:-.02em;margin:0}
+.handle{color:var(--mute);font-size:12px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chip{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;background:var(--chip);color:var(--chipink);font-size:11.5px;font-weight:650}
+.chip.ghost{background:transparent;border:1px dashed var(--line);color:var(--mute)}
+.chip .ico svg{width:13px;height:13px}
+.bio{margin:4px 0 8px;max-width:520px}
+.counts{display:flex;gap:18px;font-size:12.5px;color:var(--mute)}
+.counts b{color:var(--ink);font-size:14px}
+.pbtns{display:flex;gap:8px;padding-top:12px}
+.btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:650 12.5px system-ui}
+.btn.pri{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.btn.teal{background:var(--teal);border-color:var(--teal);color:#fff}
+.btn[disabled]{opacity:.45}
+.btn .ico svg{width:15px;height:15px}
+.tabs{display:flex;gap:4px;border-top:1px solid var(--line);padding:0 14px}
+.tab{display:flex;align-items:center;gap:6px;padding:10px 12px;color:var(--mute);font-weight:650;border-bottom:2px solid transparent}
+.tab.on{color:var(--ink);border-bottom-color:var(--ink)}
+.tab .ico svg{width:15px;height:15px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:12px 14px 16px}
+.tile{position:relative;aspect-ratio:1;border-radius:14px;overflow:hidden;background:var(--soft);border:1px solid var(--line);display:flex;align-items:flex-end;padding:8px;font-size:11.5px;font-weight:650}
+.tile.img1{background:linear-gradient(160deg,#ffd184,#ff9f43 50%,#db2777)}
+.tile.img2{background:linear-gradient(200deg,#46e6d0,#0f8a9f 60%,#1257a2)}
+.tile.img3{background:linear-gradient(140deg,#c4b5fd,#7c3aed)}
+.tile.txt{align-items:center;justify-content:center;text-align:center;padding:12px;color:var(--ink);font-weight:600;font-size:12px}
+.tile .who{position:absolute;right:6px;top:6px;display:inline-flex;align-items:center;gap:3px;padding:2px 7px;border-radius:999px;background:#0e2233b3;color:#fff;font-size:10.5px}
+.tile .who svg{width:11px;height:11px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.tile .site{color:#fff;text-shadow:0 1px 3px #0007}
+
+/* ---------- composer */
+.dim{position:absolute;inset:52px 0 0 62px;background:#0e223366;display:grid;place-items:center;z-index:6}
+.t-dark .dim{background:#000000a6}
+.sheet{width:560px;max-height:560px;overflow:hidden;background:var(--card);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);display:flex;flex-direction:column}
+.shead{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line);font-weight:800;font-size:15px}
+.sbody{padding:12px 16px;display:flex;flex-direction:column;gap:10px;overflow:hidden}
+.ta{min-height:58px;border:1px solid var(--line);border-radius:14px;padding:10px 12px;background:var(--soft)}
+.share{display:flex;gap:10px;border:1px solid var(--line);border-radius:14px;padding:10px;align-items:flex-start}
+.sico{flex:none;width:40px;height:40px;border-radius:10px;display:grid;place-items:center;color:#fff;font:800 14px system-ui}
+.sico.li{background:#0a66c2}.sico.ig{background:linear-gradient(45deg,#f5a300,#e11d48 55%,#9333ea)}
+.share small{display:block;color:var(--mute)}
+.share .clean{margin-top:4px;font-size:11px;color:var(--ok)}
+.thumbs{display:flex;gap:8px;align-items:center}
+.thumb{width:62px;height:62px;border-radius:12px;background:linear-gradient(160deg,#ffd184,#ff9f43 50%,#db2777)}
+.thumbs small{color:var(--ok);font-size:11px;max-width:200px}
+.aud h4{margin:0 0 6px;font-size:12.5px}
+.audchips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.ac{padding:5px 11px;border-radius:999px;border:1px solid var(--line);font-weight:650;font-size:12px;background:var(--card)}
+.ac.on{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.friends{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px}
+.fr{display:flex;align-items:center;gap:8px;padding:4px 6px;border-radius:10px}
+.fr.on{background:color-mix(in srgb,var(--teal) 12%,transparent)}
+.fa{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;color:#fff;font:800 11px system-ui}
+.ck{margin-left:auto;width:18px;height:18px;border-radius:6px;border:2px solid var(--line);display:grid;place-items:center}
+.fr.on .ck{background:var(--teal);border-color:var(--teal)}
+.fr.on .ck::after{content:"";width:8px;height:4px;border:2px solid #fff;border-top:0;border-right:0;transform:rotate(-45deg) translate(1px,-1px)}
+.tag{font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;background:var(--chip);color:var(--chipink)}
+.sfoot{display:flex;align-items:center;gap:8px;padding:10px 16px;border-top:1px solid var(--line);font-size:12px;color:var(--mute)}
+.sfoot .lock{color:var(--teal);display:inline-flex}
+.sfoot .lock svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* ---------- feed */
+.feedcol{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+.fsec{display:flex;align-items:center;gap:8px;font:800 12px system-ui;text-transform:uppercase;letter-spacing:.06em;color:var(--mute)}
+.fsec .pills{margin-left:auto;display:flex;gap:6px;text-transform:none;letter-spacing:0}
+.post{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px 14px}
+.ph{display:flex;align-items:center;gap:10px}
+.ph .fa{width:36px;height:36px;font-size:13px}
+.ph b{display:block}
+.ph small{color:var(--mute)}
+.ph .aud2{margin-left:auto;display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:var(--teal);font-weight:650}
+.ph .aud2 svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.pt{margin:8px 0}
+.pimg{height:150px;border-radius:14px;margin:6px 0;background:linear-gradient(200deg,#46e6d0,#0f8a9f 60%,#1257a2)}
+.pact{display:flex;gap:14px;align-items:center;color:var(--mute);font-weight:650;font-size:12px;margin-top:6px}
+.pact .heart{color:var(--pink)}
+.pact .ico svg{width:17px;height:17px}
+.pact .heart svg{fill:currentColor}
+.deliv{margin-left:auto;font-size:11px}
+
+/* ---------- phone */
+.phone .hdr{height:48px}
+.phone .main{left:0;top:48px;bottom:58px;padding:10px 12px;overflow:hidden}
+.phone .bbar{position:absolute;left:0;right:0;bottom:0;height:58px;display:flex;justify-content:space-around;align-items:center;background:var(--card);border-top:1px solid var(--line)}
+.phone .bbar .ri{width:40px;height:40px}
+.phone .prow{flex-direction:column;align-items:center;text-align:center;gap:6px}
+.phone .pmain{padding-top:0}
+.phone .chips,.phone .counts,.phone .pbtns{justify-content:center}
+.phone .grid{grid-template-columns:repeat(3,1fr);gap:4px;padding:8px}
+.phone .tile{border-radius:8px}
+
+/* ---------- navigation */
+.topbar{position:absolute;left:0;right:0;top:52px;height:52px;display:flex;align-items:center;gap:5px;padding:0 10px;background:var(--card);border-bottom:1px solid var(--line);z-index:4;box-shadow:0 6px 14px #17344d14}
+.topbar .grip{transform:rotate(90deg);margin:0 4px 0 0}
+.topbar .ri.on::after{left:50%;top:auto;bottom:-6px;width:24px;height:4px;margin:0 0 0 -12px;border-radius:4px 4px 0 0}
+.topbar .stick{margin-left:auto;font-size:11px;color:var(--mute);display:flex;align-items:center;gap:6px}
+.hist{position:absolute;left:118px;top:48px;width:290px;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:6px;z-index:8}
+.hist .hi{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:9px}
+.hist .hi.cur{background:var(--hover);font-weight:700}
+.hist .hi small{margin-left:auto;color:var(--mute)}
+.hist .dot{width:22px;height:22px;border-radius:7px;display:grid;place-items:center;color:#fff}
+.hist .dot svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.hist .hh{font:800 10.5px system-ui;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);padding:4px 8px}
+.globebox{position:absolute;left:24px;right:24px;top:122px;bottom:18px;display:grid;grid-template-columns:1fr 280px;gap:14px}
+.gpanel{background:var(--card);border:1px solid var(--line);border-radius:18px;position:relative;overflow:hidden}
+.gpanel h4{margin:12px 14px 4px;font-size:13px}
+.gpanel .sub{margin:0 14px;color:var(--mute);font-size:11.5px}
+.closed{display:flex;flex-direction:column;gap:6px;padding:8px 12px}
+.cl{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:10px;background:var(--soft);font-size:12px}
+.cl small{margin-left:auto;color:var(--mute)}
+.seg{display:flex;gap:4px;margin:8px 12px}
+.seg span{flex:1;text-align:center;padding:4px 2px;white-space:nowrap;border-radius:999px;border:1px solid var(--line);font-size:11px;font-weight:650}
+.seg span.on{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.app svg.globe{stroke:none}
+.phone .bbar .ri.on::after{left:50%;top:auto;bottom:-9px;width:22px;height:4px;margin:0 0 0 -11px;border-radius:4px 4px 0 0}
+.app.mini{width:520px;height:330px}
+.legend{position:absolute;left:12px;bottom:10px;display:flex;gap:10px;font-size:11px;color:var(--mute)}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px;vertical-align:-1px}
+</style>
+</head>
+<body>
+<div class="doc">
+  <h1>DesMou · Προφίλ, posts για επιλεγμένους φίλους, πλοήγηση</h1>
+  <p class="lead">Mockup για το «ναι» σου (D411–D413). Στατικές οθόνες στο κοινωνικό look του DesMou, φωτεινό και σκοτεινό. Όλα τα ονόματα, τα posts και οι αριθμοί είναι φτιαχτά.</p>
+  <div class="toc">
+    <a href="#s1">1 · Το προφίλ μου</a><a href="#s2">2 · Νέο post</a><a href="#s3">3 · «Νέα» · Από φίλους</a><a href="#s4">4 · Κινητό</a><a href="#s5">5 · Πλοήγηση</a>
+    <button type="button" data-show="both" aria-pressed="true">Και τα δύο</button><button type="button" data-show="light" aria-pressed="false">Φωτεινό</button><button type="button" data-show="dark" aria-pressed="false">Σκοτεινό</button>
+  </div>
+
+  <section class="screen" id="s1"><h2>1 · Το προφίλ μου</h2>
+    <p>Όνομα και χρώμα δημόσια όπως σήμερα στο chat· όλα τα άλλα μόνο για φίλους ή μόνο για σένα. Σχολή και ρόλος «δηλωμένα», όχι επιβεβαιωμένα. Πάνω αριστερά τα νέα ◀ ▶· στο μενού τα χρώματα (D385) και το «Προφίλ».</p>
+    <div class="pair" data-screen="profile"></div></section>
+
+  <section class="screen" id="s2"><h2>2 · Νέο post: κοινοποίηση και «ποιος το βλέπει»</h2>
+    <p>Ένας σύνδεσμος από LinkedIn γίνεται κάρτα χωρίς να διαβαστεί η σελίδα· τα tracking αφαιρούνται και φαίνεται τι αφαιρέθηκε. Η φωτογραφία χάνει την τοποθεσία της. Το κοινό είναι υποχρεωτικό και τίποτα δεν είναι προεπιλεγμένο.</p>
+    <div class="pair" data-screen="composer"></div></section>
+
+  <section class="screen" id="s3"><h2>3 · «Νέα» · Από φίλους</h2>
+    <p>Ό,τι σου έστειλαν φίλοι, και τα δικά σου με το ποιος τα βλέπει και σε ποιον παραδόθηκαν. Η γραμμή πάνω λέει ειλικρινά πώς φτάνουν σήμερα.</p>
+    <div class="pair" data-screen="feed"></div></section>
+
+  <section class="screen" id="s4"><h2>4 · Στο κινητό: το προφίλ μιας φίλης</h2>
+    <p>Οι οθόνες σχεδιάζονται πρώτα για στενή στήλη (390 px). Βλέπεις μόνο τα posts που σου έδειξε· «Μήνυμα» ανοίγει το ιδιωτικό chat.</p>
+    <div class="pair side" data-screen="phone"></div></section>
+
+  <section class="screen" id="s5"><h2>5 · Πλοήγηση: μενού πάνω, πίσω/μπροστά, η υδρόγειος του Navigator</h2>
+    <p>Το μενού σύρθηκε από τη λαβή του στην κορυφή και μένει κολλημένο όσο κατεβαίνεις. Το ◀ κρατημένο δείχνει τα τελευταία μέρη. Ο Navigator δείχνει ό,τι είναι ανοιχτό σε μια σφαίρα και τα κλειστά συμπυκνωμένα δεξιά.</p>
+    <div class="pair" data-screen="nav"></div>
+    <p style="margin:16px 0 8px">Πίσω/μπροστά: Alt+← / Alt+→ και τα πλαϊνά κουμπιά του ποντικιού· κρατημένο (ή δεξί κλικ) το ◀ δείχνει τα τελευταία μέρη, και ένα άλλο παράθυρο του DesMou έρχεται μπροστά.</p>
+    <div class="pair side" data-screen="hist"></div></section>
+</div>
+
+<script>
+'use strict';
+// Line icons on a 24 × 24 grid, drawn for this mockup.
+const P={
+  home:'<path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z"/>',
+  branch:'<circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="8" r="2"/><path d="M6 7v10M18 10c0 4-6 3-11 7"/>',
+  bulb:'<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/>',
+  cal:'<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  spark:'<path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>',
+  folder:'<path d="M3.5 7a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>',
+  compass:'<circle cx="12" cy="12" r="8.5"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>',
+  stop:'<rect x="6.5" y="6.5" width="11" height="11" rx="2"/>',
+  sync:'<path d="M20 11a8 8 0 0 0-14.5-4.5M4 13a8 8 0 0 0 14.5 4.5"/><path d="M5 3v4h4M19 21v-4h-4"/>',
+  news:'<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
+  head:'<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3.5" y="13" width="4" height="7" rx="1.5"/><rect x="16.5" y="13" width="4" height="7" rx="1.5"/>',
+  chat:'<path d="M4 5h16v11H9l-5 4z"/>',
+  inbox:'<path d="M4 13l2.5-7h11L20 13v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M4 13h5l1 2h4l1-2h5"/>',
+  file:'<path d="M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>',
+  apps:'<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>',
+  heart:'<path d="M12 20s-7.5-4.4-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.6-7.5 10-7.5 10z"/>',
+  user:'<circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c1.3-3.8 4.2-5.6 7.5-5.6s6.2 1.8 7.5 5.6"/>',
+  back:'<path d="M15 5l-7 7 7 7"/>',fwd:'<path d="M9 5l7 7-7 7"/>',
+  search:'<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/>',
+  lock:'<rect x="5" y="10.5" width="14" height="9.5" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  link:'<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+  img:'<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="M20.5 16l-5-5-9 9"/>',
+  grid:'<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M4 15h16M10 4v16M15 4v16"/>',
+  share:'<path d="M12 4v11M7.5 8.5L12 4l4.5 4.5"/><path d="M5 13v5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5"/>',
+  info:'<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8h.01"/>',
+  pen:'<path d="M4 20h4L19 9l-4-4L4 16z"/>',
+  bubble:'<path d="M5 5h14v10H10l-5 4z"/>',
+  pin:'<path d="M12 21s-6-5.6-6-10.5a6 6 0 0 1 12 0C18 15.4 12 21 12 21z"/><circle cx="12" cy="10.5" r="2"/>',
+  x:'<path d="M6 6l12 12M18 6L6 18"/>',
+  globe:'<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.6 3.6 5.4 3.6 8.5s-1.1 5.9-3.6 8.5c-2.5-2.6-3.6-5.4-3.6-8.5S9.5 6.1 12 3.5z"/>',
+  users:'<circle cx="9" cy="9" r="3.3"/><path d="M3.5 19c1-3.2 3.1-4.6 5.5-4.6s4.5 1.4 5.5 4.6"/><circle cx="17" cy="9.5" r="2.6"/><path d="M16 14.6c2.2.1 3.8 1.5 4.5 4.4"/>',
+};
+const ico=(n)=>'<span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true">'+P[n]+'</svg></span>';
+const svg=(n)=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+P[n]+'</svg>';
+const RAIL=[['branch','github'],['bulb','help'],['cal','planner'],['spark','features'],['folder','reload'],['compass','nav'],['stop','cancel'],['sync','sync'],['news','forum'],['head','discord'],['chat','chat'],['inbox','inbox'],['file','docs'],['apps','org'],['heart','feed'],['user','prof']];
+const grip='<span class="grip" title="Σύρε το μενού"><svg viewBox="0 0 18 10"><circle cx="3" cy="2.5" r="1.5"/><circle cx="9" cy="2.5" r="1.5"/><circle cx="15" cy="2.5" r="1.5"/><circle cx="3" cy="7.5" r="1.5"/><circle cx="9" cy="7.5" r="1.5"/><circle cx="15" cy="7.5" r="1.5"/></svg></span>';
+function rail(on,cls){return '<nav class="'+(cls||'rail')+'">'+grip+RAIL.map(([i,a])=>'<span class="ri'+(a===on?' on':'')+(a==='cancel'?' off':'')+'" style="--ac:var(--a-'+a+')">'+svg(i)+'</span>').join('')+'</nav>';}
+function header(back,fwd){return '<div class="hdr"><span class="logo">dm</span><span class="word">DesMou</span>'+
+  '<button class="navbtn" title="Πίσω (Alt+←)"'+(back?'':' disabled')+'>'+svg('back')+'</button><button class="navbtn" title="Μπροστά (Alt+→)"'+(fwd?'':' disabled')+'>'+svg('fwd')+'</button>'+
+  '<div class="search">'+svg('search')+'<span>Αναζήτηση μαθημάτων, ανθρώπων, posts…</span></div><span class="sp"></span><span class="me ring"><span>Ν</span></span></div>';}
+const F={me:['Ν','#2888c7','Εσύ',''],desp:['Δ','#db2777','Δέσποινα','πρόβα'],erm:['Ε','#0f766e','Ερμιόνη','πρόβα'],maria:['Μ','#9333ea','Μαρία',''],gio:['Γ','#d97706','Γιώργος',''],kat:['Κ','#4f46e5','Κατερίνα',''],ale:['Α','#65a30d','Αλέξης','']};
+const fa=(k)=>'<span class="fa" style="background:'+F[k][1]+'">'+F[k][0]+'</span>';
+const lockline=(t)=>'<span class="aud2">'+svg('lock')+t+'</span>';
+
+function profileBody(o){
+  return '<div class="prof"><div class="cover"></div><div class="prow"><span class="av ring"><span style="background:'+o.color+'">'+o.init+'</span></span><div class="pmain">'+
+   '<p class="pname">'+o.name+'</p><span class="handle">'+o.handle+'</span>'+
+   '<div class="chips"><span class="chip">'+ico('users')+o.school+'</span><span class="chip">'+o.role+'</span>'+(o.year?'<span class="chip">'+o.year+'</span>':'')+'<span class="chip ghost">δηλωμένο</span></div>'+
+   '<p class="bio">'+o.bio+'</p>'+
+   '<div class="chips"><span class="chip">'+ico('link')+'LinkedIn</span><span class="chip">'+ico('branch')+'GitHub</span>'+(o.mine?'<span class="chip ghost">'+ico('lock')+'μόνο για φίλους</span>':'')+'</div>'+
+   '<div class="counts"><span><b>'+o.posts+'</b> posts</span><span><b>'+o.friends+'</b> φίλοι</span>'+(o.mine?'<span><b>3</b> λίστες κοινού</span>':'')+'</div></div>'+
+   '<div class="pbtns">'+(o.mine?'<span class="btn">'+ico('pen')+'Επεξεργασία</span><span class="btn pri">'+ico('plus')+'Νέο post</span>':'<span class="btn pri">'+ico('bubble')+'Μήνυμα</span>')+'</div></div>'+
+   '<div class="tabs"><span class="tab on">'+ico('grid')+'Posts</span><span class="tab">'+ico('link')+'Κοινοποιήσεις</span><span class="tab">'+ico('branch')+'Λύσεις</span><span class="tab">'+ico('info')+'Σχετικά</span></div>'+
+   '<div class="grid">'+o.tiles+'</div></div>';
+}
+const tw=(n)=>'<span class="who">'+svg('lock')+n+'</span>';
+const myTiles='<div class="tile img1">'+tw('3')+'<span class="site">Instagram</span></div><div class="tile txt">'+tw('Κοντινοί')+'Βρήκα επιτέλους τη λύση στο 3ο θέμα των Σημάτων 2024 🙌</div><div class="tile img2">'+tw('5')+'<span class="site">LinkedIn · Πρακτική</span></div><div class="tile img3">'+tw('Όλοι')+'<span class="site">Hackathon ΕΜΠ</span></div>';
+
+function frameProfile(){return '<div class="app wide">'+header(true,false)+rail('prof')+'<div class="main">'+
+  profileBody({mine:true,init:'Ν',color:'#2888c7',name:'Νίκος Π.',handle:'nikos#4f2a · δημόσιο στο chat: όνομα και χρώμα',school:'ΣΗΜΜΥ',role:'Φοιτητής',year:'4ο έτος',bio:'Ροή Υπολογιστών. Ψάχνω ομάδα για Βάσεις Δεδομένων. Φτιάχνω DesMou τα βράδια.',posts:12,friends:23,tiles:myTiles})+
+  '</div></div>';}
+
+function frameComposer(){return '<div class="app wide">'+header(true,false)+rail('prof')+'<div class="main">'+
+  profileBody({mine:true,init:'Ν',color:'#2888c7',name:'Νίκος Π.',handle:'nikos#4f2a',school:'ΣΗΜΜΥ',role:'Φοιτητής',year:'4ο έτος',bio:'',posts:12,friends:23,tiles:myTiles})+
+  '</div><div class="dim"><div class="sheet"><div class="shead">Νέο post<span class="x">'+svg('x')+'</span></div><div class="sbody">'+
+  '<div class="ta">Ξεκίνησα πρακτική στο εργαστήριο! Αν κάποιος θέλει να μάθει πώς έγινε η αίτηση, γράψτε μου.</div>'+
+  '<div class="share"><span class="sico li">in</span><div><b>LinkedIn</b><small>linkedin.com/posts/…-activity-7398</small><small>Τίτλος και σημείωση από εσένα· η σελίδα δεν διαβάζεται</small><div class="clean">✓ αφαιρέθηκαν από τη διεύθυνση: utm_source, trk</div></div></div>'+
+  '<div class="thumbs"><span class="thumb"></span><small>✓ Η τοποθεσία και τα στοιχεία κάμερας της φωτογραφίας αφαιρέθηκαν</small><span class="btn" style="margin-left:auto">'+ico('img')+'Εικόνα</span><span class="btn">'+ico('link')+'Σύνδεσμος</span></div>'+
+  '<div class="aud"><h4>Ποιος το βλέπει</h4><div class="audchips"><span class="ac">Όλοι οι φίλοι (23)</span><span class="ac on">Κοντινοί (3)</span><span class="ac">Ομάδα ΗΜΥ (4)</span><span class="ac">'+'+ νέα λίστα</span></div>'+
+  '<div class="friends"><span class="fr on">'+fa('desp')+'Δέσποινα <span class="tag">πρόβα</span><span class="ck"></span></span><span class="fr">'+fa('erm')+'Ερμιόνη <span class="tag">πρόβα</span><span class="ck"></span></span>'+
+  '<span class="fr on">'+fa('maria')+'Μαρία<span class="ck"></span></span><span class="fr">'+fa('gio')+'Γιώργος<span class="ck"></span></span><span class="fr on">'+fa('kat')+'Κατερίνα<span class="ck"></span></span><span class="fr">'+fa('ale')+'Αλέξης<span class="ck"></span></span></div></div>'+
+  '</div><div class="sfoot"><span class="lock">'+svg('lock')+'</span><span>Κρυπτογραφημένο από άκρο σε άκρο · το βλέπουν <b>3 φίλοι</b>, κανείς άλλος · ό,τι παραδοθεί δεν ανακαλείται</span><span class="btn">Άκυρο</span><span class="btn teal">Δημοσίευση</span></div></div></div></div>';}
+
+function post(o){return '<article class="post"><div class="ph">'+fa(o.f)+'<div><b>'+F[o.f][2]+(F[o.f][3]?' <span class="tag">'+F[o.f][3]+'</span>':'')+'</b><small>'+o.when+'</small></div>'+lockline(o.aud)+'</div>'+
+  '<p class="pt">'+o.text+'</p>'+(o.share||'')+(o.img?'<div class="pimg"></div>':'')+
+  '<div class="pact"><span class="'+(o.liked?'heart':'')+'">'+ico('heart')+'</span>'+(o.f==='me'?'':'<span>'+ico('bubble')+'Απάντηση ιδιωτικά</span>')+'<span>'+ico('share')+'</span><span class="deliv">'+(o.deliv||'')+'</span></div></article>';}
+const igShare='<div class="share"><span class="sico ig">ig</span><div><b>Instagram</b><small>instagram.com/p/C9x…</small><small>«Η αφίσα του hackathon της Σχολής»</small></div></div>';
+function frameFeed(){return '<div class="app wide">'+header(true,true)+rail('feed')+'<div class="main" style="overflow:hidden">'+
+  '<div class="note">'+svg('info')+'<span><b>Χωρίς relay ακόμη:</b> τα posts φτάνουν σε φίλους στον ίδιο υπολογιστή (πρόβα) ή στο ίδιο τοπικό δίκτυο όταν είστε και οι δύο ανοιχτοί.</span><span class="x">'+svg('x')+'</span></div>'+
+  '<div class="feedcol"><div class="fsec">Από φίλους<span class="pills"><span class="ac on">Όλα</span><span class="ac">Μόνο μαθήματα</span><span class="ac">Δικά μου</span></span></div>'+
+  post({f:'desp',when:'πριν 5′ · Σήματα και Συστήματα',aud:'Μοιράστηκε μαζί σου',text:'Ανέβασα τις σημειώσεις μου για τον μετασχηματισμό Z. Πες μου αν βγάζει νόημα το 2ο παράδειγμα!',img:true,liked:true})+
+  post({f:'me',when:'πριν 20′ · δικό σου',aud:'Το βλέπουν 3 · Κοντινοί',text:'Ξεκίνησα πρακτική στο εργαστήριο! Αν κάποιος θέλει να μάθει πώς έγινε η αίτηση, γράψτε μου.',deliv:'παραδόθηκε σε 2 από 3 · 1 όταν ανοίξει'})+
+  post({f:'maria',when:'πριν 1 ώρα',aud:'Μοιράστηκε μαζί σου',text:'Πάμε όλοι; 🚀',share:igShare})+
+  '</div></div></div>';}
+
+function framePhone(){return '<div class="app phone">'+
+  '<div class="hdr"><button class="navbtn">'+svg('back')+'</button><span class="word" style="font-size:16px">Μαρία</span><span class="sp"></span><button class="navbtn">'+svg('bubble')+'</button></div>'+
+  '<div class="main">'+profileBody({mine:false,init:'Μ',color:'#9333ea',name:'Μαρία Κ.',handle:'maria#91c0',school:'Σχολή Χημικών Μηχανικών',role:'Απόφοιτη',year:'',bio:'Process engineer. Ό,τι θέλετε για πρακτική, ρωτήστε.',posts:4,friends:57,
+    tiles:'<div class="tile img2">'+tw('εσύ')+'</div><div class="tile txt">Θέσεις πρακτικής 2027</div><div class="tile img1"></div><div class="tile img3"></div><div class="tile txt">Παλιά θέματα Θερμοδυναμικής</div><div class="tile img2"></div>'})+'</div>'+
+  '<nav class="bbar">'+[['home','feed'],['search','nav'],['plus','prof'],['chat','chat'],['user','prof']].map(([i,a],k)=>'<span class="ri'+(k===4?' on':'')+'" style="--ac:var(--a-'+a+')">'+svg(i)+'</span>').join('')+'</nav></div>';}
+
+function globeSvg(dark){
+  const ink=dark?'#eaeaea':'#17344d',mute=dark?'#5a5a5a':'#b9cfe2',bg=dark?'#141414':'#f3f8fd';
+  const pts=[[220,150,'#0284c7','Σήματα · Λύσεις'],[300,120,'#0284c7','Βάσεις Δεδομένων'],[180,230,'#9333ea','Μαρία · προφίλ'],[265,250,'#059669','Chat · #ερωτήσεις'],[330,205,'#ea580c','Πλάνο'],[245,190,'#4f46e5','Εδώ είσαι']];
+  let s='<svg class="globe" viewBox="0 0 500 380" width="100%" height="100%" style="display:block"><defs><radialGradient id="g'+(dark?'d':'l')+'" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="'+(dark?'#2a2a2c':'#ffffff')+'"/><stop offset="1" stop-color="'+bg+'"/></radialGradient></defs>';
+  s+='<circle cx="250" cy="195" r="150" fill="url(#g'+(dark?'d':'l')+')" stroke="'+mute+'"/>';
+  for(const ry of [40,85,125])s+='<ellipse cx="250" cy="195" rx="150" ry="'+ry+'" fill="none" stroke="'+mute+'" stroke-dasharray="3 5"/>';
+  for(const rx of [55,110])s+='<ellipse cx="250" cy="195" rx="'+rx+'" ry="150" fill="none" stroke="'+mute+'" stroke-dasharray="3 5"/>';
+  s+='<path d="M220 150 L245 190 L300 120 M245 190 L180 230 M245 190 L265 250 M245 190 L330 205" stroke="'+(dark?'#50afb6':'#087c83')+'" stroke-width="1.6" fill="none" opacity=".7"/>';
+  for(const [x,y,c,t] of pts){const here=t==='Εδώ είσαι';s+='<circle cx="'+x+'" cy="'+y+'" r="'+(here?11:8)+'" fill="'+c+'" stroke="'+(dark?'#1a1a1b':'#fff')+'" stroke-width="3"/>';if(here)s+='<circle cx="'+x+'" cy="'+y+'" r="17" fill="none" stroke="'+c+'" stroke-width="2" opacity=".5"/>';
+    s+='<text x="'+(x+14)+'" y="'+(y+4)+'" font-size="11.5" font-weight="650" fill="'+ink+'" font-family="system-ui">'+t+'</text>';}
+  return s+'</svg>';}
+function frameNav(dark){return '<div class="app wide">'+header(true,true)+rail('nav','topbar').replace('</nav>','<span class="stick">μένει πάνω όσο κατεβαίνεις · σύρε για πίσω αριστερά</span></nav>')+
+  '<div class="globebox"><div class="gpanel"><h4>Ό,τι έχεις ανοιχτό</h4><p class="sub">Πάτα ένα σημείο για να πας εκεί· σύρε για να γυρίσει η σφαίρα</p><div style="position:absolute;inset:44px 0 30px">'+globeSvg(dark)+'</div>'+
+  '<div class="legend"><span><i style="background:#0284c7"></i>μαθήματα</span><span><i style="background:#9333ea"></i>άνθρωποι</span><span><i style="background:#059669"></i>συζητήσεις</span><span><i style="background:#ea580c"></i>εργαλεία</span></div></div>'+
+  '<div class="gpanel"><h4>Κλειστά</h4><div class="seg"><span class="on">Συμπυκνωμένα</span><span>Λίστα</span><span>Δαχτυλίδι</span></div><div class="closed">'+
+  ['Ηλεκτρομαγνητικά Πεδία · 3','Planner · Ιανουάριος','Forum · παράθυρο','Κατερίνα · προφίλ','Αλγόριθμοι · Λύσεις · 2'].map(t=>{const [a,b]=t.split(' · ');return '<span class="cl">'+a+'<small>'+(b||'')+'</small></span>';}).join('')+
+  '</div></div></div></div>';}
+
+function frameHist(){return '<div class="app mini">'+header(true,true)+'<div class="main" style="left:0"></div>'+
+  '<div class="hist"><div class="hh">Πίσω</div>'+
+  [['#4f46e5','compass','Navigator · υδρόγειος','τώρα',true],['#9333ea','user','Μαρία · προφίλ','πριν 2′'],['#0284c7','folder','Σήματα · Λύσεις','πριν 6′'],['#059669','chat','Δέσποινα · ιδιωτικό','πριν 9′'],['#334155','branch','Παράθυρο 2 · GitHub','πριν 14′']]
+   .map(([c,i,t,w,cur])=>'<div class="hi'+(cur?' cur':'')+'"><span class="dot" style="background:'+c+'">'+svg(i)+'</span>'+t+'<small>'+w+'</small></div>').join('')+'</div>'+
+  '</div>';}
+const SCREENS={hist:frameHist,profile:frameProfile,composer:frameComposer,feed:frameFeed,phone:framePhone,nav:frameNav};
+for(const box of document.querySelectorAll('[data-screen]')){
+  const make=SCREENS[box.dataset.screen];
+  for(const [t,label] of [['light','Φωτεινό'],['dark','Σκοτεινό']]){
+    const wrap=document.createElement('div');wrap.className='t-'+t+'-wrap';
+    wrap.innerHTML='<p class="cap">'+label+'</p><div class="t-'+t+'">'+make(t==='dark')+'</div>';
+    box.appendChild(wrap);
+  }
+}
+for(const b of document.querySelectorAll('[data-show]'))b.addEventListener('click',()=>{
+  for(const o of document.querySelectorAll('[data-show]'))o.setAttribute('aria-pressed',String(o===b));
+  document.body.classList.toggle('only-light',b.dataset.show==='light');document.body.classList.toggle('only-dark',b.dataset.show==='dark');
+});
+</script>
+</body>
+</html>
