@@ -121,7 +121,7 @@ class GroupsMixin:
         mk, ck = pg.step(bytes.fromhex(G['tx']['ck']))
         n = G['tx']['n']
         raw = pg.seal(seed, G['id'], G['epoch'], bytes.fromhex(G['secret']), mk, n, payload, self.now())
-        self.hub.put(pg.parse(raw)[0], raw)
+        self._put(pg.parse(raw)[0], raw)
         G['tx'] = {'ck': ck.hex(), 'n': n + 1}
         return pm.envelope_id(raw), payload
 

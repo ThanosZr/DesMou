@@ -220,7 +220,7 @@ function dockNew(kind, ref = null) {
     id,
     kind,
     course: kind === "course" || kind === "docs" ? ref : null, // docs: USER D249, one per course (or of all)
-    ref: kind === "document" || kind === "editor" ? ref : null,
+    ref: kind === "document" || kind === "editor" || kind === "profile" ? ref : null, // profile: D413 (a friend's id, or null for mine)
     visible: true,
     year: "",
     period: "",
@@ -267,8 +267,8 @@ function dockOpen(kind, ref = null, selection = null) {
     ? dockTabs().find((v) => v.kind === kind)
     : kind === "docs"
       ? dockTabs().find((v) => v.kind === kind && (v.course || null) === (ref || null))
-      : kind === "editor"
-        ? dockTabs().find((v) => v.kind === kind && v.ref === ref)
+      : kind === "editor" || kind === "profile"
+        ? dockTabs().find((v) => v.kind === kind && (v.ref || null) === (ref || null)) // D413: one view per profile (mine, or a friend's)
         : mode !== "manual" && (kind === "course" || kind === "document")
           ? dockReusable(kind, ref) // USER D249: the open view again, not a copy
           : null;
@@ -489,7 +489,7 @@ function dockSnapshot(name = "Current") {
     views: dockTabs().map((t) => ({
       id: t.id,
       kind: t.kind,
-      ref: t.kind === "course" || t.kind === "docs" ? (t.course ?? null) : t.kind === "document" || t.kind === "editor" ? t.ref : null,
+      ref: t.kind === "course" || t.kind === "docs" ? (t.course ?? null) : t.kind === "document" || t.kind === "editor" || t.kind === "profile" ? t.ref : null,
       visible: t.visible !== false,
       year: t.year,
       period: t.period,
@@ -548,7 +548,7 @@ function dockRestore(value) {
         id: x.id,
         kind: x.kind,
         course: x.kind === "course" || x.kind === "docs" ? x.ref : null,
-        ref: x.kind === "document" || x.kind === "editor" ? x.ref : null,
+        ref: x.kind === "document" || x.kind === "editor" || x.kind === "profile" ? x.ref : null,
         visible: x.visible,
         year: x.year,
         period: x.period,
@@ -851,7 +851,7 @@ function dockToolbar() {
 // up to the next heading (or section box) of the same or a higher level. Remembered per view
 // kind and heading text for this session; re-applied when a view redraws itself.
 const foldState = new Map();
-const FOLD_SKIP = ".cm-big-head,.dock-head,.planner-head,.docs-head,.docs-ed-head,.navigator-a,.md-preview,.fv-text,dialog,.dock-menu,.dt-panel,.chat-root,.k-course-h,.k-stats"; // .chat-root: USER D186; .k-course-h, .k-stats: D3d, G3 (web/shell.js)
+const FOLD_SKIP = ".cm-big-head,.dock-head,.planner-head,.docs-head,.docs-ed-head,.navigator-a,.md-preview,.fv-text,dialog,.dock-menu,.dt-panel,.chat-root,.k-course-h,.k-stats,.pp-root,.pp-feed-head"; // .pp-root, .pp-feed-head: D413; .chat-root: USER D186; .k-course-h, .k-stats: D3d, G3 (web/shell.js)
 function foldKey(h) {
   const panel = h.closest(".panel");
   const t = panel?.dataset.panelView ? dockTabs().find((v) => v.id === panel.dataset.panelView) : null;
@@ -1011,6 +1011,8 @@ function dockTitle(t) {
       ? dw("document") + " · " + (t.ref.path || t.ref.name).split("/").at(-1)
       : t.kind === "editor"
         ? "✎ " + docsTitle(t.ref)
+        : t.kind === "profile" && typeof peopleTitle === "function"
+          ? peopleTitle(t.ref)
         : t.kind === "docs" && t.course
           ? tr(t.kind) + " · " + dockCourseTitle(t.course)
           : tr(t.kind);
@@ -1042,6 +1044,7 @@ function dockMountContent(panel, t) {
   else if (t.kind === "features") featuresPanel(panel, t); // USER D216
   else if (t.kind === "connections") connectionsPanel(panel, t); // D7 (D325)
   else if (t.kind === "feed") feedPanel(panel, t); // plan D (D360)
+  else if (t.kind === "profile") profilePanel(panel, t); // D413 (S1): my profile or a friend's
   else if (t.kind === "imgtex") imgtexPanel(panel, t); // image → equation (D386)
   else coursePanel(panel, t);
 }

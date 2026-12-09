@@ -76,6 +76,7 @@ The screens are the real ones, in the feel of «Νέα»; their data comes from 
 | **P4** (done, D377) | private groups with sender keys, re-key on leave, admins, size bound; G1 channels; the rail's «+» | unit (removed member blind after the re-key, a new member blind before), JS contract, e2e in Chromium (`tools/pmg_e2e.py`) |
 | **P5** | passphrase backup and restore; local search of conversations | unit, e2e |
 | **P6** | **the connector** (needs the Worker's change and deploy, and his yes) and the REAL proof through the deployed Worker | the Worker's own code in Node (no plaintext stored), then REAL |
+| (D416) | **a LAN transport** for these envelopes: the private exchange of `DESMOU_PEOPLE_POSTS_DESIGN.md` §4.4 and §12 (its own switch, off by default; salted tags, pull only) carries private messages and groups unchanged | `tests/test_pm_lan.py`, `tools/posts_lan_e2e.py` |
 | **P7** | G2 public places; C7 WebSockets; phase 2 ratchet | later, each its own decision |
 
 ## 9. Defaults proposed (built unless the owner says otherwise; the card of D374 settled the first two)

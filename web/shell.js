@@ -100,6 +100,7 @@ const SHELL_TIPS = {
   inbox: [['Εισερχόμενα', 'Ό,τι κατέβασες ή έριξες εδώ, για να το βάλεις σε ένα μάθημα.'], ['Inbox', 'What you downloaded or dropped here, to file it under a course.']],
   docs: [['Έγγραφα · Editor', 'Οι λύσεις και οι σημειώσεις σου σε Markdown ή LaTeX, με προεπισκόπηση.'], ['Documents · Editor', 'Your solutions and notes in Markdown or LaTeX, with a preview.']],
   organize: [['Οργάνωση', 'Μετονομασίες και μετακινήσεις αρχείων ανάμεσα σε μαθήματα και εξεταστικές.'], ['Organize', 'Rename and move files between courses and exam sessions.']],
+  profile: [['Προφίλ', 'Το προφίλ σου και τα posts για φίλους που διαλέγεις εσύ, κρυπτογραφημένα από άκρο σε άκρο.'], ['Profile', 'Your profile and posts for friends you choose, end-to-end encrypted.']],
   github: [['GitHub', 'Η ροή των λύσεων: υποβολή, έλεγχος και έγκριση στο αποθετήριο της κοινότητας.'], ['GitHub', 'The solutions’ workflow: submit, review and approve in the community repository.']],
   'menu-more': [['Κουμπιά του μενού', 'Δείξε ή κρύψε κουμπιά του rail· ένα κρυμμένο μένει στο Ctrl+K.'], ['Menu buttons', 'Show or hide the rail’s buttons; a hidden one stays in Ctrl+K.']],
   'cm-large': [['Χάρτης μαθημάτων', 'Όλα τα μαθήματα ανά ροή και εξάμηνο, σε δική του προβολή.'], ['Course map', 'Every course by row and semester, in a view of its own.']],
@@ -245,6 +246,7 @@ const SHELL_ICONS = {
   sliders: ['M4 7h9', 'M17 7h3', 'M4 17h3', 'M11 17h9', ['c', 15, 7, 2], ['c', 9, 17, 2]],
   star: ['M12 3.8l2.5 5.2 5.7.8-4.1 4 1 5.7L12 16.8l-5.1 2.7 1-5.7-4.1-4 5.7-.8z'],
   heart: ['M12 20s-7.5-4.6-7.5-10.3A4.2 4.2 0 0 1 12 7.4a4.2 4.2 0 0 1 7.5 2.3C19.5 15.4 12 20 12 20z'],
+  user: [['c', 12, 8.5, 3.8], 'M4.8 20a7.2 7.2 0 0 1 14.4 0'],  // D413: a profile
   pencil: ['M4 20l1-4L16.5 4.5a2 2 0 0 1 2.8 2.8L7.8 18.8z', 'M14.5 6.5l3 3'],
   upload: ['M12 16V4.5', 'M7.5 9 12 4.5 16.5 9', 'M5 15v3.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V15'],
   network: [['c', 6, 6.5, 2.2], ['c', 18, 8, 2.2], ['c', 11.5, 18, 2.2], 'M8 7.2l7.8.5', 'M7 8.5l3.5 7.4', 'M16.8 10l-3.8 6.2'],
@@ -270,7 +272,7 @@ const SHELL_ICONS = {
   trophy: ['M8 4.5h8v5a4 4 0 0 1-8 0z', 'M8 6H4.5v1.5A3.5 3.5 0 0 0 8 11', 'M16 6h3.5v1.5A3.5 3.5 0 0 1 16 11', 'M12 13.5V17', 'M8.5 20h7', 'M9.5 17h5'],
 };
 const SHELL_NAV_ICONS = { help: 'bulb', features: 'sparkles', reload: 'folder', sync: 'refresh', cancel: 'stop', planner: 'calendar', navigator: 'compass', forum: 'forum',
-  discord: 'headset', chat: 'chat', feed: 'heart', inbox: 'inbox', docs: 'doc', organize: 'grid', github: 'branch', static: 'image', 'settings-open': 'sliders', exit: 'power' };
+  discord: 'headset', chat: 'chat', feed: 'heart', inbox: 'inbox', docs: 'doc', organize: 'grid', github: 'branch', profile: 'user', static: 'image', 'settings-open': 'sliders', exit: 'power' };
 function shellIcon(name, doc) {
   doc = doc || document;
   const span = doc.createElement('span');

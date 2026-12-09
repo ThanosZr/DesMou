@@ -46,6 +46,7 @@ aside nav button:disabled{filter:grayscale(.75);box-shadow:none}
 #organize{--accent:var(--k-a16207);--icon:"🗂️"}#github{--accent:var(--k-334155);--icon:"🔀"}
 /* USER D216: Mplas's button with the basic features. */
 #features{--accent:var(--k-1257a2);--icon:"✨"}#feed{--accent:var(--k-e11d48);--icon:"♥"} /* plan D (D360): «What's new», rose, a heart */
+#profile{--accent:var(--k-9333ea);--icon:"👤"} /* D413 (S1): profiles and posts, violet */
 #discovery-launch{--accent:var(--k-2563eb);--icon:"🔍"}#static{--accent:var(--k-0891b2);--icon:"🖼️"}#view-menu>summary{--accent:var(--k-7c3aed);--icon:"🧩"}#window-summary{--accent:var(--k-0d9488);--icon:"🪟"}
 #settings-open{--accent:var(--k-475569)}#settings-open::before{display:none}
 header #exit{--accent:var(--k-dc2626);--icon:"⏻";color:var(--k-17344d)}

@@ -87,6 +87,7 @@ class ChatAPI:
         self._shared = None  # (seq, {id: author}, bucket digests) of the signed events, for peers
         self.lan = None  # desmou.community.lan.LanNode while the person has it on (D202)
         self.lan_options = {}  # tests: discovery port and beacon targets
+        self.pm_provider = None  # D413 (S1): the person's desmou.api.pm.PmAPI, asked by the LAN node for the private exchange when its switch is on
         self.relay = None  # desmou.community.relay.RelayClient while the person has it on (D204)
         self.relay_options = {}  # tests: interval
 

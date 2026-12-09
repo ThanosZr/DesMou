@@ -16,7 +16,7 @@ const ok = (v, m) => { assert.ok(v, m); checks++; };
 // Every rail button (the menu of web/index.html) and every symbol «Νέα» adds has a name and one line, in both languages.
 const page = web('index.html');
 const ids = [...page.split('<nav', 2)[1].split('</nav>', 1)[0].matchAll(/<button id="([a-z]+)"/g)].map((m) => m[1]);
-eq(ids.length, 16, 'the rail has its sixteen buttons (plan D adds «What’s new»)');
+eq(ids.length, 17, 'the rail has its seventeen buttons (plan D adds «What’s new», D413 «Profile»)');
 const tips = run('SHELL_TIPS');
 for (const id of [...ids, 'menu-more', 'cm-large', 'settings-open', 'lang', 'exit', 'static', 'split', 'k-search', 'k-nav', 'k-inbox',
   'k-me-who', 'k-me-theme', 'k-me-settings', 'k-fav', 'k-folder', 'k-new', 'k-publish', 'k-xlsx', 'k-map']) {

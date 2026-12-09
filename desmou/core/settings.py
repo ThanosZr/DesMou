@@ -66,7 +66,7 @@ TEXT_SIZES = ('small', 'normal', 'large', 'larger', 'largest')  # USER D365 (20:
 THEMES = ('system', 'light', 'dim', 'dark', 'black')  # D2 (USER D285 (2), D308): the system's light or dark, or one chosen; D346 (USER 14:56): and the dark in three depths, dim, dark, black; web/theme.css
 # USER D250: the buttons of the left menu (web/index.html), in the order the person put them;
 # empty = DesMou's own order. Buttons not listed follow in DesMou's order.
-MENU_IDS = ('home', 'help', 'features', 'reload', 'sync', 'cancel', 'planner', 'navigator', 'forum', 'discord', 'chat', 'feed', 'inbox', 'docs', 'organize', 'github')
+MENU_IDS = ('home', 'help', 'features', 'reload', 'sync', 'cancel', 'planner', 'navigator', 'forum', 'discord', 'chat', 'feed', 'inbox', 'docs', 'organize', 'github', 'profile')
 MAX_FAVORITES = 1000
 MAX_FORUM_LINKS = 500
 HOST = re.compile(r'(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}')

@@ -225,6 +225,9 @@ function chatLoad(){
   chat.loading=true;
   return chat.pending=chatLoadNow().finally(()=>{chat.pending=null;});
 }
+// D416: after a change of the connection, the state read again: a poll already in flight began before the change and answers the old state, so it is
+// awaited first (before this, the chip could keep «on» for a poll after «off»; found while tools/chat_lan_e2e.py's last step failed under load).
+async function chatLoadAfter(){if(chat.pending){try{await chat.pending;}catch{}}return chatLoad();}
 async function chatLoadNow(){
   try{
     chat.state=await api('/api/chat/state',{});chat.failed=false;
@@ -1023,13 +1026,13 @@ function chatLanDialog(){
   chatDialog(cw('lanTitle'),(body,d)=>{
     const status=chatEl('p','chat-form-status');status.setAttribute('role','status');
     if(!t.on){
-      const go=chatBtn('chat-primary',cw('lanYes'),null,async()=>{go.disabled=true;if(await chatPrefs({lan:true})){d.close();await chatLoad();}else{go.disabled=false;status.textContent=cw(chat.notice||'error');}});go.dataset.chatLanYes='1';
+      const go=chatBtn('chat-primary',cw('lanYes'),null,async()=>{go.disabled=true;if(await chatPrefs({lan:true})){d.close();await chatLoadAfter();}else{go.disabled=false;status.textContent=cw(chat.notice||'error');}});go.dataset.chatLanYes='1';
       body.append(chatEl('p','chat-lan-ask',cw('lanAsk')),status,chatDialogActions(chatBtn('chat-quiet',cw('cancel'),null,()=>d.close()),go));go.focus();
     }else{
       const lines=[cw('lanPeers',{n:t.peers}),t.synced_at?cw('lanSynced',{t:chatDayLabel(t.synced_at)+' '+chatClock(t.synced_at)}):cw('lanNever'),cw('lanReceived',{n:t.received})];
       for(const l of lines)body.append(chatEl('p','chat-lan-line',l));
       if(t.error)body.append(chatEl('p','chat-field-note',cw('lanError')));
-      const off=chatBtn('chat-danger',cw('lanOff'),null,async()=>{if(await chatPrefs({lan:false})){d.close();await chatLoad();}else status.textContent=cw(chat.notice||'error');});off.dataset.chatLanOff='1';
+      const off=chatBtn('chat-danger',cw('lanOff'),null,async()=>{if(await chatPrefs({lan:false})){d.close();await chatLoadAfter();}else status.textContent=cw(chat.notice||'error');});off.dataset.chatLanOff='1';
       body.append(status,chatDialogActions(chatBtn('chat-quiet',cw('cancel'),null,()=>d.close()),off));off.focus();
     }
   });

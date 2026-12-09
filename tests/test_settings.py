@@ -154,7 +154,7 @@ class SettingsContract(unittest.TestCase):
                changed(workspace__font='Comic Sans'), changed(workspace__font=''),
                changed(workspace__menu=['forum', 'forum']), changed(workspace__menu=['settings']), changed(workspace__menu='forum'), changed(workspace__menu=[1]),
                # U2 (D272): every button hidden, a repeat, an unknown id, not a list; menu_only not a boolean
-               changed(workspace__menu_hidden=['home', 'help', 'features', 'reload', 'sync', 'cancel', 'planner', 'navigator', 'forum', 'discord', 'chat', 'feed', 'inbox', 'docs', 'organize', 'github']),
+               changed(workspace__menu_hidden=['home', 'help', 'features', 'reload', 'sync', 'cancel', 'planner', 'navigator', 'forum', 'discord', 'chat', 'feed', 'inbox', 'docs', 'organize', 'github', 'profile']),  # D413: «Προφίλ» too
                changed(workspace__menu_hidden=['sync', 'sync']), changed(workspace__menu_hidden=['settings']), changed(workspace__menu_hidden='sync'),
                changed(workspace__menu_hidden=[None]), changed(workspace__menu_only=1), changed(workspace__menu_only='true'),
                # D2, D346: only the five themes

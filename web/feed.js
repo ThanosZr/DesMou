@@ -287,7 +287,7 @@ function feedSignature(m, extra) {
 function feedDraw(panel, force) {
   const st = feed.state;
   const m = st ? feedModel() : null;
-  const sig = m ? feedSignature(m, [feed.visit?.seen]) : 'loading' + feed.failed;
+  const sig = m ? feedSignature(m, [feed.visit?.seen, typeof peopleFeedSig === 'function' ? peopleFeedSig() : '']) : 'loading' + feed.failed;
   if (!force && panel._feedSig === sig && panel.querySelector('.feed-view')) return;
   panel._feedSig = sig;
   const keep = panel.querySelector('.feed-view')?.parentElement?.scrollTop ?? 0;
@@ -298,6 +298,8 @@ function feedDraw(panel, force) {
   else {
     const now = Date.now();
     root.append(feedSection(feedw('forYou'), m.forYou, feedw('forYouNone'), 'forYou', (r) => feedMessageCard(r, now, r.kind)));
+    const friends = typeof peopleFeedSection === 'function' ? peopleFeedSection() : null; // D413 (S1): «Από φίλους», posts from web/people.js
+    if (friends) root.append(friends);
     const followed = typeof feedFollowedChannels === 'function' ? feedFollowedChannels() : null;
     root.append(feedSection(feedw('courses'), m.groups, followed && !followed.length ? feedw('coursesFollow') : feedw('coursesNone'), 'groups', (g) => feedGroupCard(g, now)));
     root.append(feedSection(feedw('files'), m.files, feedw('filesNone'), 'files', feedFilesCard));

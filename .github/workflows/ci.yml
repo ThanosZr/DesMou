@@ -72,6 +72,7 @@ jobs:
           node --check web/shell.js
           node --check web/connections.js
           node --check web/feed.js
+          node --check web/people.js
           node tests/test_discovery_js.js
           node tests/test_settings_js.js
           node tests/test_navigator_js.js
@@ -95,6 +96,7 @@ jobs:
           node tests/test_shell_js.js
           node tests/test_connections_js.js
           node tests/test_feed_js.js
+          node tests/test_people_js.js
           node tests/test_navigator_place_js.js
           node tests/test_brand_js.js
           node tests/test_imgtex_js.js

@@ -43,6 +43,7 @@ from desmou.ocr_model import OcrModels
 from desmou.api import chat as chat_http
 from desmou.api import feed as feed_http  # plan D (D360): the «Τι νέο» feed
 from desmou.api import pm as pm_http  # D375: the private conversations
+from desmou.api import posts as posts_http  # D413 (S1): profiles and posts for chosen friends
 from desmou.api import workflow as workflow_http
 from desmou.api import search as search_http
 from desmou.api import file_view
@@ -87,6 +88,7 @@ ASSETS = {'/': ('index.html', 'text/html; charset=utf-8'), '/app.js': ('app.js',
           '/connections.js': ('connections.js', 'text/javascript; charset=utf-8'), '/connections.css': ('connections.css', 'text/css; charset=utf-8'),  # D7: the map of connections
           '/imgtex.js': ('imgtex.js', 'text/javascript; charset=utf-8'),  # D386: image → equation from anywhere
           '/feed.js': ('feed.js', 'text/javascript; charset=utf-8'), '/feed.css': ('feed.css', 'text/css; charset=utf-8'),  # D360: the «Τι νέο» feed
+          '/people.js': ('people.js', 'text/javascript; charset=utf-8'), '/people.css': ('people.css', 'text/css; charset=utf-8'),  # D413 (S1): profiles and posts for chosen friends
           '/navmodel.js': ('navmodel.js', 'text/javascript; charset=utf-8'),  # USER D222: the optional model
           '/workflow.js': ('workflow.js', 'text/javascript; charset=utf-8'), '/workflow.css': ('workflow.css', 'text/css; charset=utf-8'),
           '/navigator.js': ('navigator.js', 'text/javascript; charset=utf-8'),
@@ -184,6 +186,7 @@ class Server(ThreadingHTTPServer):
         self.feed_slot = threading.BoundedSemaphore(1)  # plan D (D360): the feed reads the fold and the public cache's manifests, one question at a time
         self.feed = feed_http.FeedAPI(workspace_root, self.chat)
         self.pm = pm_http.PmAPI(workspace_root, self.chat)  # D375: private conversations (local transport; the relay is not connected)
+        self.chat.pm_provider = self.pm  # D413 (S1): the private exchange on the local network, while its own switch is on
         self.pm_slot = threading.BoundedSemaphore(1)
         self.navigator_models = NavigatorModels(workspace_root)
         self.ocr_models = OcrModels(workspace_root)  # USER D240: image → LaTeX, nothing loaded until asked  # USER D222: optional, nothing loaded until asked
@@ -617,6 +620,8 @@ class Handler(BaseHTTPRequestHandler):
         if feed_http.handle(self, 'POST'):
             return
         if pm_http.handle(self, 'POST'):
+            return
+        if posts_http.handle(self, 'POST'):  # D413 (S1): profiles and posts, the same private API and slot as the conversations
             return
         if navigator_model_http.handle(self, 'POST'):
             return

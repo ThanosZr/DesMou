@@ -74,5 +74,18 @@ class LocalHub:
                 db.close()
         return [(seq, at, bytes(raw)) for seq, at, raw in rows]
 
+    def drop(self, mb, raw=None):
+        """Withdraws what nobody fetched yet (D413 §4.2): one envelope (`raw`) or every envelope of a mailbox; True if anything went."""
+        with self.lock:
+            db = self._db()
+            try:
+                if raw is None:
+                    gone = db.execute('DELETE FROM mail WHERE mb = ?', (mb,)).rowcount
+                else:
+                    gone = db.execute('DELETE FROM mail WHERE mb = ? AND env = ?', (mb, raw)).rowcount
+            finally:
+                db.close()
+        return gone > 0
+
     def status(self):
         return {'kind': self.kind, 'relay': False}

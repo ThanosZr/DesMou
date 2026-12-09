@@ -27,8 +27,9 @@ import time
 
 from desmou.api import chat as chat_http
 from desmou.api.pm_groups import GroupsMixin, ROUTES as GROUP_ROUTES, _excerpt, _fields, _flag, _id
+from desmou.api.posts import PostsMixin
 from desmou.community import chat as model
-from desmou.community import pm, pm_group as pg, x25519
+from desmou.community import pm, pm_group as pg, posts as P, x25519
 from desmou.community.pm_local import LocalHub
 from desmou.library import connect, directory, new_file, transaction
 from desmou.portable import pairs, reject
@@ -65,7 +66,7 @@ ELENA = {
 }
 
 
-class PmAPI(GroupsMixin):
+class PmAPI(GroupsMixin, PostsMixin):
     def __init__(self, root, chat, hub=None, clock=None, name=None, color=None, partner=True):
         """`chat` is the person's desmou.api.chat.ChatAPI (the identity and the workspace paths: `root` is the same one, kept for the callers' symmetry
         with FeedAPI); `partner` False for Elena's own copy."""
@@ -199,6 +200,12 @@ class PmAPI(GroupsMixin):
         return False
 
     # ------------------------------------------------------------------ sending
+    def _put(self, mb, raw):
+        """An envelope into the transport; the person's own copy also keeps it for the LAN private exchange (desmou.community.pm_lan)."""
+        self.hub.put(mb, raw)
+        if self.partner:
+            self.outbox().record(mb, raw)
+
     def _send(self, fid, payload):
         """Seals `payload` to a friend, puts the envelope in the transport; returns (envelope id, raw)."""
         friend = self._friend(fid)
@@ -207,7 +214,7 @@ class PmAPI(GroupsMixin):
         seed, _, x, _ = self.keys()
         payload = {**payload, 'at': self.now(), 'n': friend['out'] + 1}
         raw = pm.seal(seed, x, friend['bundle'], payload, self.now())
-        self.hub.put(pm.parse_envelope(raw)[0], raw)
+        self._put(pm.parse_envelope(raw)[0], raw)
         friend['out'] += 1
         return pm.envelope_id(raw), raw, payload
 
@@ -271,6 +278,8 @@ class PmAPI(GroupsMixin):
             return set(p) == {'k', 'm', 'on', 'at', 'n'} and type(p['m']) is str and len(p['m']) == 64 and type(p['on']) is bool
         if p['k'] in ('gi', 'sk', 'rk'):
             return pg.valid_keys(p)
+        if p['k'] in P.KINDS:  # D413 (S1): a card, a post's key, a deletion, a ♥ (desmou.community.posts)
+            return P.valid_payload(p)
         return False
 
     def _poll(self, mailboxes, start):
@@ -282,7 +291,7 @@ class PmAPI(GroupsMixin):
 
     def _sync_once(self):
         state = self.state()
-        out = {'received': 0, 'rejected': 0, 'added': [], 'new': [], 'gnew': [], 'invited': [], 'dirty': False}
+        out = {'received': 0, 'rejected': 0, 'added': [], 'new': [], 'gnew': [], 'invited': [], 'dirty': False, 'pnew': []}
         seed, ed_pub, x, bundle = self.keys()
         start, top, db = state['cursor'], state['cursor'], self._db()
         try:
@@ -323,7 +332,7 @@ class PmAPI(GroupsMixin):
                     except pm.SealError:
                         out['rejected'] += 1
                         continue
-                    if not self._valid_payload(p) or (friend.get('peer') and p['k'] in ('dm', 'like')):
+                    if not self._valid_payload(p) or (friend.get('peer') and p['k'] in ('dm', 'like', *P.KINDS)):
                         out['rejected'] += 1
                         continue
                     db.execute('INSERT OR IGNORE INTO seen (id) VALUES (?)', (eid,))
@@ -338,10 +347,13 @@ class PmAPI(GroupsMixin):
                         out['new'].append((fid, p['t']))
                     elif p['k'] == 'like':
                         db.execute('UPDATE msgs SET like_them = ? WHERE id = ? AND conv = ?', (1 if p['on'] else 0, p['m'], fid))
+                    elif p['k'] in P.KINDS:
+                        self._posts_in(fid, p, out)
                     else:
                         self._group_keys(fid, friend, p, out)
                 for G in list(self._groups().values()):
                     self._group_sync(G, db, out)
+                self._posts_fetch(out)  # D413 (S1): the pieces of posts whose keys are here
                 if not grew and not any(f.get('fresh') for f in state['friends'].values()):
                     break
         finally:
@@ -349,6 +361,7 @@ class PmAPI(GroupsMixin):
         if top != state['cursor'] or out['received'] or out['added'] or out['rejected'] or out['dirty']:
             state['cursor'] = top
             self._write()
+        self._posts_cards_out()  # D413 (S1): my card to a friend who has not got this revision (a new friend, a changed card)
         return out
 
     def sync(self, data=None):
@@ -369,6 +382,7 @@ class PmAPI(GroupsMixin):
                            'added': out['added'] + again['added'], 'new': out['new'] + again['new'], 'invited': out['invited'] + again['invited']}
                     if not moved and not again['received'] and not again['dirty']:
                         break
+                self._posts_partner_delivery()
             return {'received': out['received'], 'rejected': out['rejected'], 'added': out['added'], 'invited': out['invited']}
 
     # ------------------------------------------------------------------ Elena and Petros, the rehearsal partners
@@ -413,6 +427,8 @@ class PmAPI(GroupsMixin):
                     wrote = True
         if self._rehearse_groups(me, got):
             wrote = True
+        if self._rehearse_posts(me, got):
+            wrote = True
         if wrote:
             self._write()
         return wrote
@@ -448,6 +464,7 @@ class PmAPI(GroupsMixin):
     # ------------------------------------------------------------------ friends
     def _forget(self, fid):
         state = self.state()
+        self._posts_forget_friend(fid)  # D413 (S1): what they sent goes with them; my keys to them that nobody fetched are withdrawn
         state['friends'].pop(fid, None)
         db = self._db()
         try:
@@ -482,6 +499,7 @@ class PmAPI(GroupsMixin):
             if any(data['id'] in self._gfold(G)[0]['members'] for G in self._groups().values() if G['joined'] and not G['out']):
                 # still in a group together: the conversation goes, the sealed channel for the group's keys stays (a hidden peer)
                 friend['peer'], friend['rehearsal'] = True, False
+                self._posts_forget_friend(data['id'])
                 db = self._db()
                 try:
                     db.execute('DELETE FROM msgs WHERE conv = ?', (data['id'],))
@@ -522,7 +540,7 @@ class PmAPI(GroupsMixin):
             model.require(bundle['ed'] != ed_pub.hex(), 'this is your own invitation')
             self._add_friend(bundle)
             raw = pm.seal_hello(seed, mine, bundle, secret, self.now())
-            self.hub.put(pm.parse_envelope(raw)[0], raw)
+            self._put(pm.parse_envelope(raw)[0], raw)
             self._write()
             return {'id': bundle['ed'], **self.view()}
 

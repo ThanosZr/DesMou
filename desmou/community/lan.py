@@ -8,6 +8,10 @@ read-only HTTP server on an ephemeral TCP port serves the signed community event
 peer whose digest differs. Nothing is pushed into a copy; nothing but signed chat events is
 served; every received event is checked (size, canonical JSON, SHA-256 id, signature) before
 `ChatAPI.merge` stores it and folds again.
+
+D413/D414 (S1): while the person also has the private exchange on («Ιδιωτικά και posts στο τοπικό δίκτυο», off by default), the same
+server answers ``POST /desmou-pm/v1/tags`` and ``/poll`` and the rounds ask them of every live peer (desmou.community.pm_lan): sealed
+envelopes only, pull only, and only the mailboxes the asking copy can already name.
 """
 import http.client
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -16,6 +20,7 @@ import json
 import re
 import secrets
 import socket
+import sqlite3
 import struct
 import threading
 import time
@@ -23,6 +28,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from desmou import legacy
 from desmou.community import chat as model
+from desmou.community import pm_lan
 from desmou.portable import pairs, reject
 
 APP = 'desmou-chat'
@@ -136,9 +142,31 @@ class Handler(BaseHTTPRequestHandler):
             self.server.slots.release()
 
     def do_POST(self):
+        # D413 §4.4: the private exchange; the same gate as the chat's routes (a private address, never a page of a browser).
+        if not private_address(self.client_address[0]) or self.headers.get('Origin') is not None or len(self.path) > 200:
+            return self.deny(403)
+        if self.path not in (pm_lan.PREFIX + 'tags', pm_lan.PREFIX + 'poll'):
+            return self.deny(405)
+        provider = getattr(self.server.store, 'pm_provider', None)
+        if provider is None or not provider.lan_on():
+            return self.deny(404)
+        if not self.server.pm_limit.allow(self.client_address[0]):
+            return self.deny(429)
+        if not self.server.slots.acquire(blocking=False):
+            return self.deny(503)
+        try:
+            return pm_lan.serve(self, provider, self.path)
+        except (ValueError, TypeError, KeyError, RecursionError):
+            return self.deny(400)
+        except (OSError, sqlite3.Error):
+            return self.deny(500)
+        finally:
+            self.server.slots.release()
+
+    def do_PUT(self):
         self.deny(405)
 
-    do_PUT = do_DELETE = do_PATCH = do_HEAD = do_OPTIONS = do_POST
+    do_DELETE = do_PATCH = do_HEAD = do_OPTIONS = do_PUT
 
 
 class LanServer(ThreadingHTTPServer):
@@ -149,6 +177,7 @@ class LanServer(ThreadingHTTPServer):
     def __init__(self, store, host):
         self.store = store
         self.slots = threading.BoundedSemaphore(4)
+        self.pm_limit = pm_lan.Limiter()
         super().__init__((host, 0), Handler)
 
     def server_bind(self):
@@ -178,6 +207,8 @@ class LanNode:
         self.synced_at = None
         self.error = None
         self.wake = threading.Event()
+        self.pm_cursors = {}  # peer id -> {'at', 'names'}: where the private exchange stands with each peer (desmou.community.pm_lan)
+        self.pm_taken = 0
 
     # ------------------------------------------------------------------ lifecycle
     def start(self):
@@ -291,6 +322,7 @@ class LanNode:
                     self.pull(*key)
                 except (OSError, PeerError, ValueError, http.client.HTTPException):
                     pass  # a peer that went away or answered badly: the next beacon tries again
+            self.pm_round()
 
     def due(self):
         now = time.monotonic()
@@ -325,6 +357,38 @@ class LanNode:
         if type(value) is not dict:
             raise PeerError('not an object')
         return value
+
+    # ------------------------------------------------------------------ the private exchange (D413 §4.4; desmou.community.pm_lan)
+    def pm_provider(self):
+        provider = getattr(self.store, 'pm_provider', None)
+        try:
+            return provider if provider is not None and provider.lan_on() else None
+        except (OSError, ValueError):
+            return None
+
+    def pm_due(self):
+        now = time.monotonic()
+        with self.lock:
+            out = []
+            for key, p in self.peers.items():
+                if p.get('prefix') == PREFIX and now - p['seen'] <= PEER_TTL and (p.get('pm') is None or now - p['pm'] >= self.round_every):
+                    p['pm'] = now
+                    out.append((key, p['peer']))
+            return out
+
+    def pm_round(self):
+        provider = self.pm_provider()
+        if provider is None:
+            return
+        for (ip, port), peer in self.pm_due():
+            if self.stop_event.is_set():
+                return
+            try:
+                taken = pm_lan.exchange(lambda name, body: pm_lan.post(ip, port, name, body, TIMEOUT), provider, self.pm_cursors.setdefault(peer, {}))
+                self.pm_taken += taken
+                provider.lan_round(taken)
+            except (OSError, sqlite3.Error, pm_lan.PeerError, ValueError, UnicodeError, http.client.HTTPException):
+                pass  # a peer without the switch on (404), gone, or answering badly: the next round tries again
 
     def pull(self, ip, port):
         """One round with a peer: what it has and this copy lacks, checked, then merged. The path is the one the peer beaconed under."""
