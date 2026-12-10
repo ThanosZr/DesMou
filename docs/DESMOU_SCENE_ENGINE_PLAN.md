@@ -1,6 +1,6 @@
 # DesMou — the scene engine (Ocean Drive): plan (D437, 10/12/2026)
 
-Status: **plan, waiting for the owner's approval**. Nothing of it is implemented. It replaces the ray-marched
+Status: **plan; the owner answered its three questions (§6, 10/12/2026 22:52); P0 not yet authorised**. Nothing of it is implemented. It replaces the ray-marched
 `web/ocean.js` (D428–D436), which stays, opt-in and off by default (D436), until phase P6 removes it.
 
 ## 1. Why a new engine
@@ -79,15 +79,15 @@ The orchestrator calls them in a fixed order. A part never reads another part's 
 |---|---|---|
 | `assets` | Reads GLB (GLTFLoader) and textures (KTX2/Basis where installed, else JPG/PNG) and the HDRI (RGBE). Checks the installed index first. | streaming by distance (simplified: by tier) |
 | `lod` | Per object: LOD0/LOD1/LOD2 meshes and a billboard impostor at the far end. Switch distances × the tier's LOD bias. Instancing (`InstancedMesh`/`BatchedMesh`) per LOD. | LOD chains, impostors |
-| `sky` | Night sky, moon, stars; the HDRI for reflections and ambient light (PMREM). Height fog with in-scattering of the lamps. | sky dome + fog |
-| `lighting` | The moon as a directional light with cascaded shadow maps; street lamps as spot lights (only the nearest N cast shadows, by tier); neon as emissive materials feeding the bloom. | CSM (4 cascades), many lights with few shadow casters |
+| `sky` | A day–night cycle (§6.2): a physically based sky by day (sun, Rayleigh/Mie scattering), dusk and dawn, the night with moon and stars; an HDRI per key time for reflections and ambient light (PMREM), blended between keys. Height fog with in-scattering of the sun or the lamps. | sky dome + fog; the timecycle |
+| `lighting` | The sun or the moon (by the hour) as the one directional light with cascaded shadow maps; street lamps and neon switched on at dusk; lamps as spot lights (only the nearest N cast shadows, by tier); neon as emissive materials feeding the bloom. | CSM (4 cascades), many lights with few shadow casters |
 | `ground` | Road (wet asphalt PBR, puddles with a mask), pavement, kerbs, sand (PBR with a detail normal), beach. | material layers, wetness |
 | `water` | The sea: Gerstner waves in the vertex shader; reflections of the env (all tiers) and a planar reflection (High/Ultra). | water reflections |
 | `vegetation` | Palms and other trees, instanced, with wind sway in the vertex shader (trunk bend + frond flutter). | wind on vegetation |
 | `buildings` | Art-deco hotels built from parameters in the world file (blocks, floors, pastel, neon trims, lit windows), instanced windows. | building LODs |
 | `traffic` | Cars from the GLB kit along lanes with their head and tail lights. | — |
 | `vehicle` | The driven convertible and the driver's hands (models), the steering wheel turning. | first-person cockpit |
-| `physics` | A small vehicle model of our own: a kinematic bicycle model for the path, a spring and damper per wheel for the body's pitch and roll over the road's bumps, and wheel spin. Also the palms' wind (as a parameter for `vegetation`) and the sea's swell. No general physics library: nothing here collides. If the owner wants a car he drives himself (§6), we revisit: Rapier (WASM, Apache-2.0), with measurements. | — |
+| `physics` | **Real vehicle dynamics on Rapier, driven by an autopilot** (the owner: 22:47 «ας είναι σα ταινία βαλε και physics», «optimal όχι χαζομάρες δες και πηγές στο web»; 22:53, on not taking Rapier: «βάλτο μήπως και»). **Engine:** Rapier 0.21.0, its deterministic build (Apache-2.0; WASM 3,105,893 B, 1,175,676 B gzip, measured from npm). It runs in a dedicated **Web Worker**, so the main thread only draws, and it is loaded only when the scene is chosen. **The car:** a dynamic rigid body (mass, inertia) with Rapier's `DynamicRayCastVehicleController`: four ray-cast wheels, each with suspension stiffness, damping, travel and friction slip, engine force, brakes and steering per wheel. That is the model PhysX, Unity and Bullet use (§7). **Collisions are there for later** (kerbs, palm trunks, parked cars, the traffic) without another engine. **Step:** fixed 1/120 s with an accumulator in the worker; each step posts the bodies' poses (a transferable `Float32Array`), and the render interpolates between the last two (Fiedler, §7), so the drive is the same at 30 or 144 fps. The same seed gives the same drive. **The autopilot is the director:** pure-pursuit steering, with a look-ahead that grows with speed (Coulter, §7), and a PID on speed. They turn the route's cues in the world file (speeds, lane changes, a stop at a light) into the controller's engine force, brake and steering. The film is written, but the pitch under braking, the roll in the bends, the bumps, the slip and the wheels' spin come from the simulation. **Secondary motion, cheap and on the main thread:** the camera (the driver's head) on a spring-damper attached to the body; the steering wheel and the hands following the steering angle; a gust field for `vegetation`; buoyancy from the sea's Gerstner waves for boats and buoys. **Traffic cars:** kinematic bodies along their lanes in Rapier (so collisions can be turned on later), each with a single spring for its bob. **Content security policy:** WebAssembly needs `'wasm-unsafe-eval'`. It is given **only** to the worker's script (the server sends that one response its own policy); the page keeps `script-src 'self'` as now. This is to be verified in P0 and changes nothing without the owner's yes. | GTA V's vehicles: ray-cast wheels, suspension, tyre slip |
 | `post` | **The three layers of the final image (R4)**, all on the HDR image, in this order:<br>**Layer 1 — light (ένταση):** auto-exposure (the eye's adaptation to the average luminance), bloom (threshold + mip chain), filmic tone mapping (AgX or ACES).<br>**Layer 2 — colour (hue):** the grade from a 3D LUT. Hue, saturation, temperature/tint, contrast and lift/gamma/gain are baked into it. Its keys come from a small timecycle table (time of day, weather), as in GTA V.<br>**Layer 3 — lens and screen:** vignette, film grain, chromatic aberration, lens dirt and flares; depth of field and motion blur by tier; a sharpen after TAA. | the post chain of Courrèges part 3; the timecycle grade |
 | `aa` | Anti-aliasing (R5): FXAA (Low), SMAA (Medium), TAA with jitter, history reprojection and neighbourhood clamp (High/Ultra; the same method as D429's accumulation), plus SMAA on Ultra for the first frames after a cut. | FXAA/MSAA on PC; TAA is the modern equivalent |
 | `quality` | The probe and the tier tables (§3); the run-time step down and up. | the PC graphics settings |
@@ -100,7 +100,13 @@ The world is data, not code (R2). The file is a plain JS module that exports one
 ```js
 export default {
   id: 'ocean-drive', version: 1,
-  timecycle: [{ hour: 21.5, exposure: 0.0, lut: 'night_teal_magenta', fog: 0.012, wind: 0.35 }],
+  timecycle: [                    // keys of the day–night cycle (§6.2), blended between neighbours
+    { hour: 6.5,  exposure: 0.3,  lut: 'dawn_pink',          sky: 'dawn',  fog: 0.020, wind: 0.20, lamps: 0 },
+    { hour: 13.0, exposure: -0.6, lut: 'day_warm',           sky: 'day',   fog: 0.006, wind: 0.30, lamps: 0 },
+    { hour: 19.5, exposure: 0.2,  lut: 'dusk_orange',        sky: 'dusk',  fog: 0.010, wind: 0.35, lamps: 1 },
+    { hour: 22.0, exposure: 0.0,  lut: 'night_teal_magenta', sky: 'night', fog: 0.012, wind: 0.35, lamps: 1 },
+  ],
+  day: { minutes: 12, start: 19.0 },   // one full cycle in 12 minutes, starting at dusk
   models: {                       // one entry per model, its levels of detail and its materials
     palm_tall: { lod: ['palm_straight.glb', 'palm_straight_l1.glb', 'palm_straight_l2.glb', 'impostor:palm_straight'],
                  distances: [25, 70, 160], wind: { bend: 0.06, flutter: 0.4 } },
@@ -125,7 +131,7 @@ export default {
   in Settings (D433), checked by SHA-256, CC0 only, provenance in `docs/DESMOU_SOURCES.md`. **Each new download is
   shown to the owner first (D429).** The LOD meshes are derived by us (decimation with a pinned tool, recorded). The
   release `ocean-assets-v1` stays as it is.
-- **Size budget:** at most 60 MB for v2 unless the owner raises it (§6).
+- **Size budget:** at most **150 MB** for v2 (the owner, §6.3), which allows 4k textures for Ultra and an HDRI per key time.
 
 ## 3. Low / Medium / High / Ultra (R6)
 
@@ -163,9 +169,10 @@ How the tier is chosen:
 |---|---|---|---|---|
 | three.js | 0.187.0 | MIT | full ESM build minified 748,760 B (190,428 B gzip); the subset we would use about 540,027 B (134,381 B gzip), measured with esbuild 0.25 | renderer, PBR materials, GLTFLoader, KTX2Loader, CSM, instancing, `compileAsync` |
 | postprocessing (pmndrs) | 6.39.6 | Zlib | to measure | merges effects into few passes; SMAA, LUT3D, tone mapping, bloom; peer `three >= 0.168 < 0.188` |
+| Rapier (`@dimforge/rapier3d-deterministic`) | 0.21.0 | Apache-2.0 | WASM 3,105,893 B (1,175,676 B gzip) + its JS bindings | the vehicle (`DynamicRayCastVehicleController`), rigid bodies, collisions for later; in a Web Worker, loaded only with the scene (the owner, 22:53) |
 
 - Both are served from `web/vendor/`, pinned by SHA-256 as KaTeX is. Nothing is fetched from a CDN (offline-first).
-- **P0 gate:** both must run under DesMou's content security policy (no `eval`, no inline styles). The first build
+- **P0 gate:** three.js and postprocessing must run under DesMou's content security policy as it is (no `eval`, no inline styles). Rapier must run in its worker with `'wasm-unsafe-eval'` on that worker's script alone, and that change needs the owner's yes. The first build
   must be measured on the owner's card (the method of D436 (1): the built-in browser pane on his Windows computer).
   The target is **under 3 s** to the first frame on his RTX 5060 at High. If either library fails the gate, we write
   that part ourselves (the post layers are a few hundred lines).
@@ -176,22 +183,50 @@ How the tier is chosen:
 
 | Phase | Content | Gate (all measured, nothing mocked) |
 |---|---|---|
-| **P0** | Vendoring three.js (+ postprocessing) pinned; CSP check; a harness that measures build ms and frame ms per tier on SwiftShader (CI) and on the owner's card (pane); `ocean-assets-v2` list shown to the owner | sizes and SHA-256 recorded; build < 3 s on his card for a test scene of the target's complexity |
+| **P0** | Vendoring three.js (+ postprocessing) and Rapier pinned; CSP check (and the worker's policy for Rapier, with the owner's yes); a harness that measures build ms and frame ms per tier on SwiftShader (CI) and on the owner's card (pane); `ocean-assets-v2` list shown to the owner | sizes and SHA-256 recorded; build < 3 s on his card for a test scene of the target's complexity |
 | **P1** | Core (orchestrator), `assets`, `lod`, `quality`, the world file; road, pavement, sand, sea plane, palms (instanced, LOD), parked cars; the picture until the first frame | e2e: opt-in gate, no context without the setting/files, first frame, tiers switch, no page errors, no foreign requests |
 | **P2** | `sky`, `lighting` (CSM, lamp shadows), `ground` materials (wet asphalt, sand), `water` | pixel checks per tier; frame ms per tier on his card within budget |
 | **P3** | `post`: the three layers; `aa`: FXAA/SMAA/TAA | each layer can be turned off in the debug overlay and shown to differ; AA measured on edges |
 | **P4** | `buildings` generator (art deco, neon, windows), `traffic` | — |
-| **P5** | `vehicle` (convertible + hands models), `physics` (suspension, wheel spin, steering), wind on palms | the body's pitch/roll follow the road's bumps (unit tests on the model) |
+| **P5** | `vehicle` (convertible + hands models), `physics` (Rapier in its worker: the ray-cast vehicle, engine, brakes, steering; the autopilot; the head's spring; buoyancy), wind on palms | unit tests on the model: a stop from 50 km/h within the expected distance; pitch forward under braking, roll outwards in a bend; the autopilot keeps the lane within 0.3 m; the same seed gives the same drive |
 | **P6** | Tuning per tier on the owner's card; the old `web/ocean.js` removed; docs | the owner's visual approval; CI green on the exact commit |
 
 The numbers (build ms, frame ms per part and tier, draw calls, triangles, VRAM) are recorded at every gate in
 `docs/DESMOU_OPTIMIZATION_02.md` (OPT-065 onwards; OPT-065 holds the baseline below).
 
-## 6. Questions for the owner (they change the plan)
+## 6. The owner's answers (10/12/2026, 22:52)
 
-1. **A car he drives, or a cinematic drive?** The hero and the startup picture need only the cinematic one, with
-   §2.2 `physics` as written. A car driven with the keyboard needs collisions and controls: another phase and probably
-   Rapier.
-2. **Night only, or a day–night cycle?** The timecycle table (§2.2, layer 2) can hold dusk, night and dawn. Each extra
-   time of day costs grading and testing work.
-3. **The download budget** for `ocean-assets-v2` (proposed ≤ 60 MB).
+1. **A cinematic drive with physics** («Σαν ταινία»; 22:47: «ας είναι σα ταινία βαλε και physics», «optimal όχι
+   χαζομάρες δες και πηγές στο web»; 22:53, Rapier: «βάλτο μήπως και»): an autopilot drives a car simulated by Rapier
+   (§2.2 `physics`): a rigid body, ray-cast wheels, suspension, friction slip, engine and brakes; the head on a spring;
+   buoyancy on the sea. No keyboard driving; collisions available for later.
+2. **A day–night cycle** («Κύκλος μέρας-νύχτας»): dawn, day, dusk and night as keys of the timecycle (§2.3), the sun
+   and the moon in turn as the shadow-casting light (§2.2 `lighting`), lamps and neon on at dusk, a LUT per key
+   (layer 2). Tests check each key time with a pixel check, and one blend between two keys.
+3. **The download budget: up to 150 MB** («Έως 150 MB») for `ocean-assets-v2`.
+
+Not yet authorised: starting P0 (the owner approved `main` after CI for D436/D437, not the start of the work).
+
+## 7. Sources
+
+- Adrian Courrèges, *GTA V — Graphics Study*, parts 1–3 (2015): the deferred HDR pipeline, LOD, reflections, the post
+  effects. https://www.adriancourreges.com/blog/2015/11/02/gta-v-graphics-study/ ,
+  https://www.adriancourreges.com/blog/2015/11/02/gta-v-graphics-study-part-2/ ,
+  https://www.adriancourreges.com/blog/2015/11/02/gta-v-graphics-study-part-3/
+- three.js (MIT), version 0.187.0 on npm (10/12/2026); release notes https://github.com/mrdoob/three.js/releases
+- pmndrs/postprocessing (Zlib), 6.39.6 on npm: effects merged into few passes, SMAA, tone mapping.
+  https://github.com/pmndrs/postprocessing , https://pmndrs.github.io/postprocessing/manual/demos/anti-aliasing/smaa
+- NVIDIA PhysX Vehicle SDK guide: one ray cast per suspension line, the sprung-mass model, tyre forces applied to
+  the rigid body. https://docs.nvidia.com/gameworks/content/gameworkslibrary/physx/guide/Manual/Vehicles.html
+- Unity, Wheel colliders: a single ray cast along the suspension through the wheel's centre.
+  https://docs.unity3d.com/Manual/wheel-colliders-introduction.html
+- Rapier, `DynamicRayCastVehicleController` (JavaScript bindings); the packages `@dimforge/rapier3d` and
+  `@dimforge/rapier3d-deterministic` 0.21.0 (Apache-2.0) on npm, measured 10/12/2026.
+  https://rapier.rs/javascript3d/classes/DynamicRayCastVehicleController.html
+- Hans B. Pacejka, the Magic Formula: an empirical fit; it diverges at low speed in code.
+  https://en.wikipedia.org/wiki/Hans_B._Pacejka ; Pacejka, *Tire and Vehicle Dynamics*, Butterworth-Heinemann, 2002.
+- Glenn Fiedler, *Fix Your Timestep!* (2006): a fixed step, an accumulator, interpolation for the render.
+  https://gafferongames.com/post/fix_your_timestep/
+- R. Craig Coulter, *Implementation of the Pure Pursuit Path Tracking Algorithm*, CMU-RI-TR-92-01 (1992): the
+  geometry and the effect of the look-ahead distance.
+  https://www.ri.cmu.edu/publications/implementation-of-the-pure-pursuit-path-tracking-algorithm/
