@@ -177,6 +177,9 @@ How the tier is chosen:
 > **Note (D439):** three.js is the first backend, not the only one: the engine is backend-based (the owner, 23:16). The
 > parts (and the Navigator's globe) call an interface of ours, three.js sits behind it, and WebGPU (listed below as not
 > chosen *for now*) or another library can be a later backend without changing the parts or the world file.
+>
+> **D440:** the libraries are **installed on a press, pinned** (`desmou/scene_engine.py`, served at `/scene-lib/`), not
+> in Git: the privacy gate refuses `three.core.js` (over 1 MB) and Rapier's `.wasm`. Measured sizes: OPT-066.
 
 | Library | Version (npm, 10/12/2026) | Licence | Size | Why |
 |---|---|---|---|---|

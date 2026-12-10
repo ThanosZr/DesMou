@@ -33,7 +33,9 @@ from desmou.api.pdf_preview import renderer_missing
 from desmou.api.features import state as features_state
 from desmou.api import navigator_model_http
 from desmou.api import scene_assets_http
+from desmou.api import scene_engine_http
 from desmou.scene_assets import SceneAssets
+from desmou.scene_engine import SceneEngine
 from desmou.navigator_model import NavigatorModels
 from desmou.api.pdf_runtime import install_job
 from desmou.api import documents as documents_http
@@ -162,6 +164,7 @@ class Server(ThreadingHTTPServer):
         self.documents_slot = threading.BoundedSemaphore(1)
         self.doc_assets = Assets(workspace_root)
         self.scene_assets = SceneAssets(workspace_root)  # D432: the Ocean Drive scene's CC0 assets, installed on a press
+        self.scene_engine = SceneEngine(workspace_root)  # D440: the scene engine's libraries (three.js, postprocessing, Rapier), installed on a press
         self.documents = Documents(workspace_root, self.doc_assets)
         self.latex = LatexRunner()
         # T007 slice 4 (D122–D124): the private organization of the exam files and the course
@@ -460,6 +463,8 @@ class Handler(BaseHTTPRequestHandler):
             return documents_http.katex_asset(self)
         if self.path.startswith('/scene-assets/'):
             return scene_assets_http.serve(self)
+        if self.path.startswith('/scene-lib/'):
+            return scene_engine_http.serve(self)
         if self.path.startswith('/pdf-external/'):  # USER D231 (3): a navigation, so a ticket, not the session
             return serve_external(self, self.path[len('/pdf-external/'):])
         if not self.allowed(api=True):
@@ -472,6 +477,8 @@ class Handler(BaseHTTPRequestHandler):
             except KeyError: return self.deny()
         if self.path == '/api/status':
             return self.reply(200, {'version': __version__, 'offline': True})
+        if scene_engine_http.handle(self, 'GET'):
+            return
         if scene_assets_http.handle(self, 'GET'):
             return
         if navigator_model_http.handle(self, 'GET'):
@@ -646,6 +653,8 @@ class Handler(BaseHTTPRequestHandler):
         if pm_http.handle(self, 'POST'):
             return
         if posts_http.handle(self, 'POST'):  # D413 (S1): profiles and posts, the same private API and slot as the conversations
+            return
+        if scene_engine_http.handle(self, 'POST'):
             return
         if scene_assets_http.handle(self, 'POST'):
             return

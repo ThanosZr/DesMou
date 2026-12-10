@@ -1,8 +1,19 @@
 # DesMou — the scene engine's render backend, world service and the Navigator's globe (P0 design, D439)
 
-Status: **PROPOSAL for the owner's word (10/12/2026); nothing built.** It is the first step of P0 of
+Status: **ACCEPTED (D440, 10/12/2026), with the two changes of §0; P0.2–P0.3 built (the libraries), the rest not yet.** It is the first step of P0 of
 `docs/DESMOU_SCENE_ENGINE_PLAN.md`, which the owner started (D439: «Ναι, ξεκίνα την P0»). It changes the plan's §2 only
 where it says so (§6 below); everything else in the plan stands.
+
+## 0. Changes since the owner's yes (D440)
+
+1. **The libraries are not in Git:** the privacy gate refuses `three.core.js` (over 1 MB) and Rapier's `.wasm` (binary), so
+   they are installed on a press, pinned, as KaTeX is (the owner's choice): `desmou/scene_engine.py`, groups `core`
+   (three.js + postprocessing, 2,975,800 B) and `physics` (Rapier, 3,853,721 B), served at `/scene-lib/<path>`. Where §2
+   and §7 say `web/vendor/`, read `/scene-lib/`.
+2. **The globe is the person's choice, as an alternative to the Navigator's view or beside it** (the owner). It needs the
+   `core` group, installed when the person first chooses it; nothing else.
+3. **SMAA's lookup tables** are `data:` URLs in postprocessing; the `three` backend decodes them to `blob:` images (the
+   page's `img-src` allows `blob:`), so the policy stays as it is.
 
 ## 1. What was asked (D439)
 
@@ -23,7 +34,7 @@ parts        web/scene/parts/*.js        the scene's parts (plan §2.2) and the 
 interface    web/scene/rb/contract.js    the render-backend contract: names, kinds, checks (RB_VERSION = 1)
 backends     web/scene/rb/three.js       the first backend: three.js 0.187.0 on WebGL2 (the only file that imports three)
              web/scene/rb/record.js      a backend that draws nothing and records every call (unit tests in Node, no GPU)
-vendor       web/vendor/three/, web/vendor/postprocessing/, web/vendor/rapier/   pinned by SHA-256, as KaTeX
+libraries   /scene-lib/three/, /scene-lib/postprocessing/, /scene-lib/rapier/   installed on a press, pinned (desmou/scene_engine.py, D440)
 world        desmou/scene/world.py       schema, validation and normalisation of the world files and quality profiles
              desmou/scene/worlds/*.json  the worlds (data): ocean-drive.json, globe.json
 routes       GET /scene-world/<id>       a checked world + its asset index + the profiles (public data, no session)
@@ -108,8 +119,10 @@ policy (`script-src 'self'`) allows both; nothing comes from a CDN.
 - **Its data stay in the page:** the open views come from `web/docking.js` and the recent places from
   `web/navhistory.js` (session only, never on disk); nothing of them goes to the server. Only `globe.json` (anchor
   kinds, colours, sizes, the ring's look; no person's data) comes from the world service.
-- **Light by design:** four material kinds, no shadows, no post except FXAA, no assets to download; so it needs
-  neither the scene's files nor its setting (D436 concerns the Ocean Drive scene). Without WebGL2 it is the list.
+- **Light by design:** four material kinds, no shadows, no post except FXAA, no assets; it needs the engine's `core`
+  group only (installed on the person's first choice of the globe), neither the scene's files nor its setting (D436
+  concerns the Ocean Drive scene). Without WebGL2, or without the `core` group, it is the list.
+- **Where it shows (D440):** the person chooses the globe as an alternative to the Navigator's view or beside it.
 - **Keyboard and screen reader:** a DOM list mirrors the globe (arrow keys, `aria-*`), as the map of connections
   does (OPT-058).
 - **Its gate:** build and frame ms measured with the scene's (§7), in SwiftShader and on the owner's card.
@@ -125,9 +138,9 @@ policy (`script-src 'self'`) allows both; nothing comes from a CDN.
 
 | Step | What | Needs his yes |
 |---|---|---|
-| P0.1 | This design | **yes to the design** |
-| P0.2 | The downloads from npm, each shown first (below) | **yes per download** |
-| P0.3 | Vendoring: the files we use (not the whole package), pinned by SHA-256 in a table, served from `web/vendor/`; their sizes measured (raw and gzip) | — |
+| P0.1 | This design | **yes** (D440) |
+| P0.2 | The downloads from npm, each shown first (below) | **yes** (D440); done, integrity matched |
+| P0.3 | The files we use (not the whole package), pinned by SHA-256, installed on a press, served from `/scene-lib/`; sizes measured (OPT-066) | done (D440) |
 | P0.4 | `contract.js`, `record.js` and a first `three.js` backend with the calls a test scene needs; the contract test in Node and in the browser | — |
 | P0.5 | `world.py`, `ocean-drive.json`, `globe.json`, `GET /scene-world/<id>`, their tests | — |
 | P0.6 | The harness: build ms and frame ms per tier for a test scene of the target's complexity and for the globe; on SwiftShader (CI) and on his card (the pane, D436 (1)); recorded in OPT-066 | his card's run is done with him |

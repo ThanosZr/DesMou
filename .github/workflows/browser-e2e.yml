@@ -161,6 +161,12 @@ jobs:
         run: python -m tools.sky_e2e
       - name: The Ocean Drive engine's HDR light, accumulation, bloom and motion blur on SwiftShader (D429), offline
         run: python -m tools.ocean_e2e
+      - name: The scene engine's libraries (D440), fetched from registry.npmjs.org and checked against their pins; three.js and postprocessing in DesMou's page under its policy as it is
+        run: python -m tools.scene_engine_e2e
+      - name: The same libraries and Rapier in Node (D440); a ray-cast vehicle drives twice, bit for bit the same
+        run: |
+          python -m tools.install_scene_engine --root "$RUNNER_TEMP/desmou-engine" --physics
+          node tools/scene_engine_check.js "$RUNNER_TEMP/desmou-engine/cache/assets/scene-engine-v1"
       - name: Placement v4 and aux windows (headless; OS identity not claimed)
         run: python -m tools.windows_e2e
       - name: Single-realm aux OS windows, headed Linux X11 (D064; physical gates remain open)

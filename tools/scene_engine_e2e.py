@@ -1,0 +1,147 @@
+"""D440 (P0): the scene engine's libraries in DesMou's own page, under its content security policy as it is.
+
+    python -m tools.scene_engine_e2e [--tarballs DIR]
+
+The libraries are installed into the in-process server's temporary data root, from the three npm tarballs in DIR when
+given (the ones checked by hand with the owner's yes), otherwise from registry.npmjs.org (the same press as Settings).
+Chromium runs headless with a software renderer (ANGLE on SwiftShader, or on Mesa's llvmpipe where the browser picks it; the report names it),
+so the times below are relative, never a claim about a real card. Checked: before the install /scene-lib/ says nothing is there and a module import fails; after it,
+three.js, GLTFLoader, CSM and postprocessing load as ES modules from DesMou itself; a test scene builds with
+`compileAsync` (instanced boxes and spheres with PBR materials, a shadow-casting sun, fog) and draws through
+postprocessing's chain (bloom, tone mapping, SMAA with its lookup tables decoded to blob: images, vignette) with pixels neither black nor flat; the page's policy is
+unchanged and reports no violation (each `securitypolicyviolation` event is recorded); no page error; nothing fetched
+from elsewhere. Rapier is not loaded here: its WebAssembly needs 'wasm-unsafe-eval' on its worker's response, which
+waits for the owner's yes (D440).
+"""
+import argparse
+import io
+import json
+import tempfile
+from contextlib import contextmanager
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from tools.browser_e2e import foreign_request, require, running_server
+from tools.e2e_engine import chromium, launch as launch_engine
+from tools.e2e_wait import wait_js
+
+POLICY = ("default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; img-src 'self' blob:; "
+          "frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+
+SCENE = """async () => {
+  const out = {}, t0 = performance.now();
+  const THREE = await import('/scene-lib/three/build/three.module.js');
+  const PP = await import('/scene-lib/postprocessing/build/index.js');
+  const { GLTFLoader } = await import('/scene-lib/three/examples/jsm/loaders/GLTFLoader.js');
+  const { CSM } = await import('/scene-lib/three/examples/jsm/csm/CSM.js');
+  out.import_ms = Math.round(performance.now() - t0);
+  out.revision = THREE.REVISION; out.addons = [typeof GLTFLoader, typeof CSM];
+  const canvas = document.createElement('canvas'); canvas.width = 640; canvas.height = 360;
+  canvas.id = 'engine-test'; document.body.append(canvas);
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
+  renderer.setSize(640, 360, false); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  const scene = new THREE.Scene(); scene.background = new THREE.Color(0x0b1020); scene.fog = new THREE.FogExp2(0x0b1020, 0.012);
+  const camera = new THREE.PerspectiveCamera(60, 640 / 360, 0.1, 500); camera.position.set(0, 6, 22); camera.lookAt(0, 2, 0);
+  const sun = new THREE.DirectionalLight(0xffe0c0, 2.5); sun.position.set(30, 40, 20); sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -60, right: 60, top: 60, bottom: -60, far: 150 });
+  scene.add(sun, new THREE.HemisphereLight(0x8090ff, 0x302020, 0.6));
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(300, 300), new THREE.MeshStandardMaterial({ color: 0x404048, roughness: 0.35, metalness: 0.0 }));
+  ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
+  const boxes = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0xf8b8c6, roughness: 0.6 }), 1500);
+  for (let i = 0; i < 1500; i++) { const a = i * 2.399963, r = 6 + (i % 97) * 0.7;
+    p.set(Math.cos(a) * r, 0, Math.sin(a) * r); s.set(1 + (i % 5) * 0.3, 1 + (i % 11) * 0.9, 1 + (i % 3) * 0.4); p.y = s.y / 2;
+    boxes.setMatrixAt(i, m.compose(p, q, s)); }
+  boxes.castShadow = boxes.receiveShadow = true; scene.add(boxes);
+  const lamps = new THREE.InstancedMesh(new THREE.SphereGeometry(0.3, 16, 8), new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xff40a0, emissiveIntensity: 6 }), 200);
+  for (let i = 0; i < 200; i++) { p.set((i % 20 - 10) * 4, 5, Math.floor(i / 20) * -6); lamps.setMatrixAt(i, m.compose(p, q, s.set(1, 1, 1))); }
+  scene.add(lamps);
+  // SMAA's two lookup tables ship as data: URLs, which the page's img-src refuses; decoded here into blob: images (allowed)
+  const blobImage = async (dataUrl) => { const bin = atob(dataUrl.slice(dataUrl.indexOf(',') + 1)), bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const url = URL.createObjectURL(new Blob([bytes], { type: 'image/png' })), img = new Image(); img.src = url; await img.decode(); URL.revokeObjectURL(url); return img; };
+  const [search, area] = await Promise.all([blobImage(PP.SMAAEffect.searchImageDataURL), blobImage(PP.SMAAEffect.areaImageDataURL)]);
+  const composer = new PP.EffectComposer(renderer, { frameBufferType: THREE.HalfFloatType });
+  composer.addPass(new PP.RenderPass(scene, camera));
+  composer.addPass(new PP.EffectPass(camera, new PP.BloomEffect({ intensity: 1.2, luminanceThreshold: 0.8, mipmapBlur: true }),
+    new PP.ToneMappingEffect({ mode: PP.ToneMappingMode.AGX }), new PP.SMAAEffect(search, area, PP.SMAAPreset.MEDIUM, PP.EdgeDetectionMode.COLOR), new PP.VignetteEffect()));
+  const c0 = performance.now(); await renderer.compileAsync(scene, camera); out.compile_ms = Math.round(performance.now() - c0);
+  const gl = renderer.getContext(); out.parallel = !!gl.getExtension('KHR_parallel_shader_compile');
+  const f0 = performance.now(); composer.render(0.016); gl.finish(); out.first_frame_ms = Math.round(performance.now() - f0);
+  const times = []; for (let i = 0; i < 20; i++) { const a = performance.now(); camera.position.x = Math.sin(i / 5) * 3; composer.render(0.016); gl.finish(); times.push(performance.now() - a); }
+  times.sort((a, b) => a - b); out.frame_ms = { p50: +times[10].toFixed(1), p95: +times[18].toFixed(1) };
+  renderer.info.autoReset = false; renderer.info.reset(); composer.render(0.016);
+  out.programs = renderer.info.programs.length; out.calls = renderer.info.render.calls; out.triangles = renderer.info.render.triangles;
+  const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, px = new Uint8Array(w * h * 4);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  const L = []; for (let y = 3; y < h; y += 9) for (let x = 3; x < w; x += 9) { const k = (y * w + x) * 4; L.push(0.2126 * px[k] + 0.7152 * px[k + 1] + 0.0722 * px[k + 2]); }
+  const mean = L.reduce((a, b) => a + b, 0) / L.length; out.px = { mean: +mean.toFixed(1), sd: +Math.sqrt(L.reduce((a, b) => a + (b - mean) ** 2, 0) / L.length).toFixed(1) };
+  out.renderer = (() => { const d = gl.getExtension('WEBGL_debug_renderer_info'); return d ? gl.getParameter(d.UNMASKED_RENDERER_WEBGL) : 'n/a'; })();
+  composer.dispose(); renderer.dispose(); canvas.remove();
+  return out; }"""
+
+
+@contextmanager
+def local_opener(folder):
+    from desmou.scene_engine import PACKAGES
+    files = {url: Path(folder) / url.rsplit('/', 1)[1] for _g, _s, url, _n, _i in PACKAGES.values()}
+
+    @contextmanager
+    def opener(url, timeout):
+        yield io.BytesIO(files[url].read_bytes())
+    yield opener
+
+
+def run(browser, server):
+    errors, foreign, violations = [], [], []
+    context = browser.new_context(viewport={'width': 800, 'height': 500}, service_workers='block')
+    page = context.new_page()
+    page.set_default_timeout(60000)
+    origin = urlsplit(server.origin)
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    page.on('request', lambda r: foreign.append(r.url[:60]) if foreign_request(r.url, origin) else None)
+    response = page.goto(server.origin + '/#' + server.secret + ':en')
+    require(response.headers.get('content-security-policy') == POLICY, 'the page\'s policy is as it was: %r' % response.headers.get('content-security-policy'))
+    page.evaluate("() => { window.__csp = []; document.addEventListener('securitypolicyviolation', (e) => window.__csp.push([e.violatedDirective, (e.blockedURI || '').slice(0, 60)])); }")
+    wait_js(page, "() => typeof oceanMount === 'function'")
+    out = {}
+    before = page.evaluate("async () => { const s = await (await fetch('/scene-lib/')).json(); let failed = false; try { await import('/scene-lib/three/build/three.module.js'); } catch { failed = true; } return { s, failed }; }")
+    require(before == {'s': {'core': False, 'physics': False}, 'failed': True}, 'nothing there before the install: %r' % before)
+    status = server.scene_engine.install(['core'])
+    require(status['groups']['core']['installed'] and not status['groups']['physics']['installed'], 'core installed, physics not: %r' % status['groups'])
+    out['core_bytes'] = status['groups']['core']['bytes']
+    report = page.evaluate(SCENE)
+    require(report['revision'] == '187' and report['addons'] == ['function', 'function'], 'three.js and its addons loaded: %r' % report)
+    require(report['px']['mean'] > 5 and report['px']['sd'] > 3, 'a picture, neither black nor flat: %r' % report['px'])
+    out.update(report)
+    out['policy_violations'] = page.evaluate('() => window.__csp')
+    require(not errors, 'no page error: %r' % errors[:3])
+    require(not foreign, 'nothing fetched from elsewhere: %r' % foreign[:3])
+    context.close()
+    return out
+
+
+def main(argv=None):
+    from playwright.sync_api import sync_playwright
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument('--tarballs', help='a folder with the three checked npm tarballs (else they are fetched)')
+    args = parser.parse_args(argv)
+    if not chromium():
+        print(json.dumps({'scene_engine_e2e': 'skipped', 'reason': 'ANGLE on SwiftShader is a Chromium option'}))
+        return 0
+    with tempfile.TemporaryDirectory(prefix='desmou-engine-e2e-') as root, sync_playwright() as pw, running_server(Path(root).resolve()) as server:
+        if args.tarballs:
+            with local_opener(args.tarballs) as opener:
+                server.scene_engine.opener = opener
+        browser = launch_engine(pw, args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])
+        try:
+            report = run(browser, server)
+        finally:
+            browser.close()
+    violations = report.get('policy_violations')
+    print(json.dumps({'scene_engine_e2e': 'passed' if not violations else 'passed with policy violations', 'renderer': 'ANGLE on SwiftShader (software)', **report}, ensure_ascii=False))
+    return 0 if not violations else 1
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())
