@@ -56,11 +56,13 @@ function dmIntroPlay(force) {
   dmIntro = box;
   // D428: the live scene behind the mark; the picture stays under it if WebGL2 is missing or the card is too slow
   // D435: and until the scene's first frame (its programs build in the background), so the picture is never replaced by an empty canvas
-  if (!still && typeof oceanMount === 'function') {
+  // D436 (USER 22:29): only where the person chose it in Settings and its files are installed
+  if (!still && typeof oceanMount === 'function' && oceanWanted(document)) oceanInstalled().then((ok) => {
+    if (!ok || dmIntro !== box || box.classList.contains('dm-out')) return;
     const o = oceanMount(box, { onReady: () => { if (dmIntroOcean === o) box.classList.add('dm-live'); },
       onFail: () => { box.classList.remove('dm-live'); if (dmIntroOcean === o) dmIntroOcean = null; } });
     if (o) dmIntroOcean = o;
-  }
+  });
   addEventListener('keydown', dmIntroKey, true);
   // «Είσοδος» once DesMou has loaded (its settings and its catalogue's state), or after DM_INTRO_READY whatever happens
   if (typeof setInterval === 'function') dmIntroPoll = setInterval(() => { if (dmIntroLoaded()) dmIntroReady(); }, 250);

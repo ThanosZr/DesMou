@@ -558,8 +558,14 @@ function oceanRgbeHalf(img, clip = OCEAN_ENV_CLIP) {
   return out;
 }
 // The installed assets as textures of `gl`, or null when they are not installed (or a file cannot be read): asked once per engine.
+// One file of /scene-assets/ (DesMou's own, no cookies); its index ('') says whether the files are installed.
+async function oceanGet(name) { const r = await fetch(OCEAN_ASSET_BASE + name, { credentials: 'omit' }); if (!r.ok) throw new Error('missing ' + name); return r; }
+// D436 (USER 22:29): the scene runs only where the person chose it (Settings ▸ Open views: the server writes data-scene="on" on the
+// page's <html>) and its CC0 files are installed; else the pictures stay, and the card is asked to build nothing.
+function oceanWanted(doc) { return doc?.documentElement?.dataset?.scene === 'on'; }
+async function oceanInstalled() { try { return (await (await oceanGet('')).json())?.installed === true; } catch { return false; } }
 async function oceanAssetsLoad(gl, renderable) {
-  const get = async (name) => { const r = await fetch(OCEAN_ASSET_BASE + name, { credentials: 'omit' }); if (!r.ok) throw new Error('missing ' + name); return r; };
+  const get = oceanGet;
   const params = (mip, wrapT) => {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrapT);

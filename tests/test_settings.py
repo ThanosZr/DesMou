@@ -76,7 +76,7 @@ class SettingsContract(unittest.TestCase):
         self.assertEqual(value['forum'], {'url': 'https://shmmy.ntua.gr/forum/', 'search': '', 'courses': {}, 'window': 'app', 'keep_signin': False, 'topics': {}})  # USER 28/11/2026; R56 iteration 11; the window by default: USER D249
         self.assertEqual(value['workspace'], {'grouping': 'course', 'collapse_others': True, 'font': 'system', 'menu': [], 'menu_hidden': [], 'menu_only': False,
                                               'theme': 'system', 'text_size': 'normal', 'intro': True, 'rail': 'color', 'rail_chosen': False, 'rail_place': 'left',
-                                          'courses_panel': 'popup', 'space': 'all', 'hide': []})  # D426: courses_panel, hide; S2b: space. USER D247/D249; D2: the system's theme by default (USER D285 (2)); D346: no layout setting any more; S2 (D414 (b), D420): the coloured rail, at the left
+                                          'courses_panel': 'popup', 'space': 'all', 'hide': [], 'scene': False})  # D426: courses_panel, hide; S2b: space. USER D247/D249; D2: the system's theme by default (USER D285 (2)); D346: no layout setting any more; S2 (D414 (b), D420): the coloured rail, at the left
 
     def test_a_value_saved_before_d249_moves_to_the_forum_window_once(self):
         from desmou.core.settings import upgrade
@@ -86,7 +86,7 @@ class SettingsContract(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate(old)
         new = validate(upgrade(old))
-        self.assertEqual((new['forum']['window'], new['workspace']), ('app', {'grouping': 'course', 'collapse_others': True, 'font': 'system', 'menu': [], 'menu_hidden': [], 'menu_only': False, 'theme': 'system', 'text_size': 'normal', 'intro': True, 'rail': 'color', 'rail_chosen': False, 'rail_place': 'left', 'courses_panel': 'popup', 'space': 'all', 'hide': []}))
+        self.assertEqual((new['forum']['window'], new['workspace']), ('app', {'grouping': 'course', 'collapse_others': True, 'font': 'system', 'menu': [], 'menu_hidden': [], 'menu_only': False, 'theme': 'system', 'text_size': 'normal', 'intro': True, 'rail': 'color', 'rail_chosen': False, 'rail_place': 'left', 'courses_panel': 'popup', 'space': 'all', 'hide': [], 'scene': False}))
         self.assertEqual(old['forum']['window'], 'browser')  # upgrade works on a copy
         # Saved after D249 (it has `workspace`), the person's choice of the browser stays.
         chosen = changed(forum__window='browser', workspace__grouping='manual')
@@ -485,6 +485,10 @@ class SettingsHTTP(unittest.TestCase):
                 revision = server.settings.read()['revision']
                 server.settings.write({'expected': revision, 'value': changed(workspace__space='courses')})
                 self.assertEqual(get('/')[2], page.replace(Server.INTRO_OFF[0], b'<html lang="en" data-shell="new" data-space="courses">', 1))
+                # D436: the live Ocean Drive scene, only where chosen (off by default: nothing written)
+                revision = server.settings.read()['revision']
+                server.settings.write({'expected': revision, 'value': changed(workspace__scene=True)})
+                self.assertEqual(get('/')[2], page.replace(Server.INTRO_OFF[0], b'<html lang="en" data-shell="new" data-scene="on">', 1))
                 revision = server.settings.read()['revision']
                 server.settings.write({'expected': revision, 'value': changed()})
                 self.assertEqual(get('/')[2], page)

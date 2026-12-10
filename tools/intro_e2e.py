@@ -46,7 +46,10 @@ def run(browser, server):
     enter = page.locator('#dm-intro .dm-enter')
     expect(enter).to_have_text('Enter', timeout=20000)
     require(page.evaluate("!!document.getElementById('dm-intro')"), 'still playing after the load')
-    report['scene'] = 'live WebGL2 scene' if page.evaluate("document.getElementById('dm-intro').classList.contains('dm-live')") else 'the picture (no WebGL2 or a card too slow: the probe gave up)'
+    # D436 (USER 22:29): the live scene is off unless chosen in Settings (and its files installed): by default the picture alone, no canvas
+    require(page.evaluate("document.documentElement.dataset.scene") is None and page.evaluate("!document.querySelector('.ocean-canvas') && !document.getElementById('dm-intro').classList.contains('dm-live')"),
+            'by default no live scene behind the startup picture')
+    report['scene'] = 'the picture alone: the live scene is off unless chosen (D436)'
     page.keyboard.press('Enter')
     wait_js(page, "() => !document.getElementById('dm-intro')")
     report['default'] = 'picture shown, kept after the load, «Enter» lets in; no data-intro on <html>'

@@ -247,6 +247,8 @@ class Server(ThreadingHTTPServer):
         # D426: the courses list kept beside the rail (the default hides it behind its «Εμφάνιση» tab); S2b: a space other than «Όλα μαζί».
         extra += b' data-courses="pinned"' if w.get('courses_panel') == 'pinned' else b''
         extra += {'courses': b' data-space="courses"', 'community': b' data-space="community"'}.get(w.get('space'), b'')
+        # D436 (USER 22:29): the live Ocean Drive scene only where the person chose it; the page also asks that its files are installed.
+        extra += b' data-scene="on"' if w.get('scene') is True else b''
         page = data.replace(*self.INTRO_OFF, 1) if off else data
         if extra:
             head = self.INTRO_OFF[1] if off else self.INTRO_OFF[0]
