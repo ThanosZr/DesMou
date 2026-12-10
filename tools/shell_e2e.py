@@ -179,7 +179,8 @@ def run(browser, server, out):
     expect(page.locator('#courses')).to_be_visible()
     wait_js(page, "() => Math.abs(document.querySelector('.layout>aside').getBoundingClientRect().left - 72) < 1")  # let the slide end first
     # A click outside the drawer, on an empty place of the header's strip (nothing there to press; a floating frame's own buttons are not).
-    page.mouse.click(450, 30)
+    strip = page.locator('#strip').bounding_box()  # S2b: the space switch now sits after ◀ ▶, so the strip's own empty end is aimed at
+    page.mouse.click(strip['x'] + strip['width'] - 12, strip['y'] + strip['height'] / 2)
     expect(page.locator('#courses')).to_be_hidden()
     page.locator('#k-side').click()
     page.locator('aside nav > #inbox').click()

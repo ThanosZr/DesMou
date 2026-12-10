@@ -735,8 +735,9 @@ html[data-hide~="course.threads"] .thr-box{display:none}
 .k-spaces>button[aria-pressed=true]{background:var(--k-17344d);color:var(--k-ffffff)}
 .k-spaces>button:focus-visible{outline:2px solid var(--k-1f86c7);outline-offset:1px}
 .k-spacebar{display:none}
-@media (max-width:1100px){header .k-spaces:not(.k-spacebar)>button{padding:4px 8px;font-size:.74rem}}
-@media (max-width:760px){
+@media (max-width:1180px){header .k-spaces:not(.k-spacebar)>button{padding:4px 8px;font-size:.74rem}}
+html[data-size=large] header .k-spaces:not(.k-spacebar)>button,html[data-size=largest] header .k-spaces:not(.k-spacebar)>button{padding:3px 7px}
+@media (max-width:900px){
   header .k-spaces:not(.k-spacebar){display:none}
   .k-spacebar{display:flex;position:fixed;z-index:40;left:50%;bottom:44px;transform:translateX(-50%);margin:0;background:var(--k-ffffff);box-shadow:0 6px 24px var(--k-17344d29)}
   .k-spacebar>button{padding:7px 14px;font-size:.84rem}
