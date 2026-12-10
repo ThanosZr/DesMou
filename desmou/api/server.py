@@ -34,8 +34,10 @@ from desmou.api.features import state as features_state
 from desmou.api import navigator_model_http
 from desmou.api import scene_assets_http
 from desmou.api import scene_engine_http
+from desmou.api import scene_world_http
 from desmou.scene_assets import SceneAssets
 from desmou.scene_engine import SceneEngine
+from desmou.scene_world import Worlds
 from desmou.navigator_model import NavigatorModels
 from desmou.api.pdf_runtime import install_job
 from desmou.api import documents as documents_http
@@ -175,6 +177,7 @@ class Server(ThreadingHTTPServer):
         self.doc_assets = Assets(workspace_root)
         self.scene_assets = SceneAssets(workspace_root)  # D432: the Ocean Drive scene's CC0 assets, installed on a press
         self.scene_engine = SceneEngine(workspace_root)  # D440: the scene engine's libraries (three.js, postprocessing, Rapier), installed on a press
+        self.scene_worlds = Worlds(ROOT / 'scene' / 'worlds')  # D442: the worlds, checked by the backend, served at /scene-world/<id>
         self.documents = Documents(workspace_root, self.doc_assets)
         self.latex = LatexRunner()
         # T007 slice 4 (D122–D124): the private organization of the exam files and the course
@@ -475,6 +478,8 @@ class Handler(BaseHTTPRequestHandler):
             return scene_assets_http.serve(self)
         if self.path.startswith('/scene-lib/'):
             return scene_engine_http.serve(self)
+        if self.path.startswith('/scene-world/'):
+            return scene_world_http.serve(self)
         if self.path.startswith('/pdf-external/'):  # USER D231 (3): a navigation, so a ticket, not the session
             return serve_external(self, self.path[len('/pdf-external/'):])
         if not self.allowed(api=True):

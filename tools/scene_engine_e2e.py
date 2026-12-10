@@ -143,6 +143,10 @@ def run(browser, server):
     # here would make the later import fail too (seen in CI's Chromium, D441); the engine itself asks /scene-lib/ first
     before = page.evaluate("async () => { const s = await (await fetch('/scene-lib/')).json(); let failed = false; try { await import('/scene-lib/three/build/three.module.js?before'); } catch { failed = true; } return { s, failed }; }")
     require(before == {'s': {'core': False, 'physics': False}, 'failed': True}, 'nothing there before the install: %r' % before)
+    # D442: the worlds come from the backend, checked; the scene's only once its files are installed (D436)
+    worlds = page.evaluate("async () => { const g = await fetch('/scene-world/globe'), s = await fetch('/scene-world/ocean-drive'); return { globe: g.status, kind: (await g.json()).world.kind, etag: !!g.headers.get('etag'), scene: s.status }; }")
+    require(worlds == {'globe': 200, 'kind': 'globe', 'etag': True, 'scene': 404}, 'the worlds from the backend: %r' % worlds)
+    out['worlds'] = worlds
     status = server.scene_engine.install(['core'])
     require(status['groups']['core']['installed'] and not status['groups']['physics']['installed'], 'core installed, physics not: %r' % status['groups'])
     out['core_bytes'] = status['groups']['core']['bytes']
