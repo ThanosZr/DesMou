@@ -1,6 +1,6 @@
 # DesMou — the scene engine (Ocean Drive): plan (D437, 10/12/2026)
 
-Status: **plan; the owner answered its three questions (§6, 10/12/2026 22:52); P0 not yet authorised**. Nothing of it is implemented. It replaces the ray-marched
+Status: **plan; the owner answered its three questions (§6, 10/12/2026 22:52); P0 authorised (D439, 10/12/2026 23:2x), begun with the design of the render-backend interface**. Nothing of it is implemented. It replaces the ray-marched
 `web/ocean.js` (D428–D436), which stays, opt-in and off by default (D436), until phase P6 removes it.
 
 ## 1. Why a new engine
@@ -43,6 +43,15 @@ GTA V reference: Adrian Courrèges, *GTA V — Graphics Study*, parts 1–3 (201
 the cascaded sun shadows, the LOD chains and the post effects (bloom, tone mapping, the colour grade, DOF, lens effects).
 
 ## 2. Architecture: core / engine parts / models
+
+> **Note (D439, the owner, 10/12/2026 23:16):** «θα είναι backend based οπότε δε δεσμευόμαστε μονο από three.js».
+> The engine is backend-based and not tied to three.js alone. Both readings put to him hold (D439 in
+> `docs/DESMOU_DECISIONS_08.md`): (a) a render-backend interface under the parts, three.js/WebGL2 its first backend
+> (his answer: «the same render backend» for the scene and the Navigator's globe); (b) the world's data served and
+> checked by DesMou's Python backend («Ναι, και το (β)»). **The Navigator's globe
+> (S3) is designed as a part of this engine, on the same render backend, together with P0** (D439 (2)). The interface,
+> the world service and the globe are designed in `docs/DESMOU_SCENE_BACKEND_DESIGN.md` (P0's first step, a proposal
+> for his word); the layout below changes only through that design (its §6).
 
 ```
 web/scene/core.js            the orchestrator (one per mount)
@@ -165,6 +174,10 @@ How the tier is chosen:
 
 ## 4. Dependencies (to be measured in P0 before anything is vendored)
 
+> **Note (D439):** three.js is the first backend, not the only one: the engine is backend-based (the owner, 23:16). The
+> parts (and the Navigator's globe) call an interface of ours, three.js sits behind it, and WebGPU (listed below as not
+> chosen *for now*) or another library can be a later backend without changing the parts or the world file.
+
 | Library | Version (npm, 10/12/2026) | Licence | Size | Why |
 |---|---|---|---|---|
 | three.js | 0.187.0 | MIT | full ESM build minified 748,760 B (190,428 B gzip); the subset we would use about 540,027 B (134,381 B gzip), measured with esbuild 0.25 | renderer, PBR materials, GLTFLoader, KTX2Loader, CSM, instancing, `compileAsync` |
@@ -205,7 +218,7 @@ The numbers (build ms, frame ms per part and tier, draw calls, triangles, VRAM) 
    (layer 2). Tests check each key time with a pixel check, and one blend between two keys.
 3. **The download budget: up to 150 MB** («Έως 150 MB») for `ocean-assets-v2`.
 
-Not yet authorised: starting P0 (the owner approved `main` after CI for D436/D437, not the start of the work).
+P0 authorised by the owner (D439: «Ναι, ξεκίνα την P0»), with the Navigator's globe designed together with it; each download, the Rapier worker's CSP and `main` are asked separately.
 
 ## 7. Sources
 

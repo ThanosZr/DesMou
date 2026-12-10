@@ -66,6 +66,8 @@ Mobile first, as in S1: the space switch becomes **two tabs at the bottom** («�
 | **S2b** | the three spaces (D415): the switch, the filter of views, the rail and sidebar per space, people and places in the community sidebar, the links that cross spaces, the phone's two tabs | unit: the settings; JS contract: which kind belongs where, the filter keeps every view open; e2e (`tools/spaces_e2e.py`: switch and back, nothing closed, a course channel opens «Κοινότητα» at that channel, «Μήνυμα» on a profile, back returns to «Μαθήματα», «Όλα μαζί» as today, 390 px, dark, Greek) |
 | S3 | the Navigator's globe | its own design |
 
+> **Note (D439, 10/12/2026):** S3 is not built yet (no design, no code). The globe is to be designed **as a part of the new scene engine (`docs/DESMOU_SCENE_ENGINE_PLAN.md`), on the same render backend**, not with canvas code of its own, **together with P0** (the owner). `ThanosZr/semmy-flow-map` is the owner's own code: a reference of ideas, used only if needed (D439 (2)).
+
 ## 9. Defaults proposed, and the owner's questions
 **Built unless he says otherwise:** 1. The coloured rail by default, with the one-time move of §5. 2. The rail on the left by default; the top is a choice that is remembered. 3. Back and forward reopen a closed place when they can, and skip what cannot be reopened. 4. The history is not written to disk. 5. A space is a filter: nothing is closed or moved by switching. 6. S2a, then S2b, on the same branch, each with its own CI.
 

@@ -1,0 +1,154 @@
+# DesMou — the scene engine's render backend, world service and the Navigator's globe (P0 design, D439)
+
+Status: **PROPOSAL for the owner's word (10/12/2026); nothing built.** It is the first step of P0 of
+`docs/DESMOU_SCENE_ENGINE_PLAN.md`, which the owner started (D439: «Ναι, ξεκίνα την P0»). It changes the plan's §2 only
+where it says so (§6 below); everything else in the plan stands.
+
+## 1. What was asked (D439)
+
+- 23:16: «θα είναι backend based οπότε δε δεσμευόμαστε μονο από three.js».
+- Both readings put to him hold:
+  - **(a)** a render-backend interface of ours under the engine parts, with three.js/WebGL2 as its first backend;
+  - **(b)** the world's data served and checked by DesMou's Python backend («Ναι, και το (β)»).
+- The Navigator's globe (S3, not built: `docs/DESMOU_PEOPLE_POSTS_DESIGN.md` §8, `docs/DESMOU_NAVIGATION_SPACES_DESIGN.md`
+  §8) is designed **as a part of the new engine, on the same render backend**, **together with P0** («Μαζί με την P0»).
+- `ThanosZr/semmy-flow-map` is the owner's own code; a reference of ideas, used only if needed (23:20).
+
+## 2. Layers
+
+```
+callers      web/brand.js (startup), web/sky.js (hero), web/navigator.js (the globe's button)
+core         web/scene/core.js           one orchestrator per mount (plan §2.1), unchanged in role
+parts        web/scene/parts/*.js        the scene's parts (plan §2.2) and the globe's parts (§5); they call only `rb`
+interface    web/scene/rb/contract.js    the render-backend contract: names, kinds, checks (RB_VERSION = 1)
+backends     web/scene/rb/three.js       the first backend: three.js 0.187.0 on WebGL2 (the only file that imports three)
+             web/scene/rb/record.js      a backend that draws nothing and records every call (unit tests in Node, no GPU)
+vendor       web/vendor/three/, web/vendor/postprocessing/, web/vendor/rapier/   pinned by SHA-256, as KaTeX
+world        desmou/scene/world.py       schema, validation and normalisation of the world files and quality profiles
+             desmou/scene/worlds/*.json  the worlds (data): ocean-drive.json, globe.json
+routes       GET /scene-world/<id>       a checked world + its asset index + the profiles (public data, no session)
+```
+
+Loading: the engine's files are ES modules reached only by a dynamic `import()` from the caller, and only when the
+scene is chosen and installed (D436) or the globe is opened. A page that uses neither loads none of them. The page's
+policy (`script-src 'self'`) allows both; nothing comes from a CDN.
+
+## 3. The render-backend interface (reading (a))
+
+### 3.1 Rules
+
+1. **Handles, not objects.** The parts get opaque numbers (`GeoId`, `MatId`, …). No three.js object, class or
+   constant crosses the interface, so a second backend (WebGPU, or another library) implements the same calls.
+2. **A closed set of kinds.** Materials and post passes are named kinds with plain-data parameters, not shader text.
+   Each backend owns its shader code per kind (GLSL for WebGL2; WGSL for a later WebGPU). A new kind is a change of
+   the contract and of `RB_VERSION`.
+3. **Few, small programs.** The lesson of OPT-065 (one huge shader, 44 s on the owner's card): the number of
+   programs is bounded by the kinds × a few defines per tier, all built in one `compile()` before the first frame,
+   without blocking the page (`compileAsync`, `KHR_parallel_shader_compile`).
+4. **Build at init, update per frame.** Resources are made once; a frame only sets transforms, the camera and named
+   parameters. Typed arrays (`Float32Array`) carry bulk data; no per-frame allocation in the contract.
+5. **Same tests for every backend.** One contract test runs on `record` in Node (the CI's JS list) and on `three` in
+   the browser e2e (SwiftShader in CI; the owner's card through the pane method of D436 (1)).
+
+### 3.2 The calls (version 1)
+
+| Group | Calls | Notes |
+|---|---|---|
+| Life | `rbOpen(canvas, opts) → rb`, `rb.caps`, `rb.resize(w, h, scale)`, `rb.dispose()`, `rb.on('lost'|'restored', fn)` | `caps`: `webgl2`, `halfFloat`, `parallelCompile`, `timerQuery`, `maxTexture`, `maxAniso`, `renderer` (the hint of plan §3) |
+| Geometry | `geometry({positions, normals, uvs, indices, bounds})`, `geometry({shape: 'sphere'|'plane'|'box'|'ring', …})`, `model(glbBytes) → ModelId` | a GLB is parsed by the backend; its meshes and materials map to the kinds below |
+| Textures | `texture({image|bytes, space: 'srgb'|'linear', mips, aniso})`, `environment(hdrBytes)` | the RGBE reader of D433 moves behind `environment` |
+| Materials | `material(kind, params)`, `rb.set(mat, name, value)` | kinds: `pbr`, `unlit`, `emissive`, `water`, `foliage`, `line`, `point`, `sprite` |
+| Drawing | `node(geo|model, mat, m4)`, `instances(geo|model, mat, count)`, `rb.transforms(inst, Float32Array, from, to)`, `rb.visible(id, on)`, `lod(chain, distances)` | instancing per level of detail (plan §2.2 `lod`) |
+| Light | `light({type: 'sun'|'point'|'spot', shadow, cascades})`, `rb.set(light, …)` | one shadow-casting sun or moon, the nearest N lamps by tier |
+| Camera | `camera({fov, near, far})`, `rb.view(cam, m4)`, `rb.jitter(x, y)` | the jitter for TAA |
+| Image | `target({w, h, format})`, `pass(kind, params)` | pass kinds: `bloom`, `exposure`, `tonemap`, `lut3d`, `lens`, `fxaa`, `smaa`, `taa` (the three layers of plan §2.2 `post`) |
+| Frame | `compile() → Promise<{ms}>`, `frame({camera, time})`, `pick(x, y) → {id, instance} | null`, `stats() → {draws, triangles, programs, textures, gpuMs?}` | `pick` serves the globe's click |
+
+### 3.3 What stays outside the interface
+
+- **Physics (Rapier)** is not rendering: it runs in its Web Worker (plan §2.2 `physics`) and sends poses; the
+  `vehicle` and `traffic` parts turn them into `rb.transforms` calls.
+- **Text and labels** are DOM elements over the canvas (readable by a screen reader, crisp, translated), placed by
+  the core from projected positions; the backend draws no text.
+
+## 4. The world service (reading (b))
+
+- **The world files become JSON** (`desmou/scene/worlds/ocean-drive.json`), so that Python can read and check them:
+  this replaces the plan's §2.3 sketch of a JS module; the contents (timecycle, models with LOD chains and
+  distances, layout rules) are the same.
+- **`desmou/scene/world.py`** (standard library only):
+  - **schema**: a version, closed sets of `kind`s, types, ranges and lengths of every field (no unknown keys);
+  - **assets**: every model, texture and HDRI a world names must be in the pinned table of the installed release
+    (as `desmou/scene_assets.py` pins `ocean-assets-v1`), with its SHA-256 and size; a world that names a missing or
+    unpinned file is refused;
+  - **budgets**: the release's total within the owner's 150 MB (D438); per tier, the counts the layout would draw
+    (palms, cars, lamps with shadows) within the tier table of plan §3, which becomes data (`profiles`) in the same
+    file and is checked the same way;
+  - **normalisation**: the answer is the checked world with defaults filled, seeds as integers, the asset index
+    (name → URL under `/scene-assets/`, SHA-256, bytes) and the profiles.
+- **Route `GET /scene-world/<id>`**: public data (no personal data, no session), like `/scene-assets/` and
+  `/vendor/katex/`, so the startup picture can use it before the session is claimed (D435); the same Host, Origin and
+  `Sec-Fetch-Site` checks as every request; `ETag` from the checked answer's SHA-256; 404 for an unknown id or when
+  the assets are not installed; 422 never reaches the page (a broken world is a test failure, not a runtime state).
+- **The quality choice** (Auto / Low / Medium / High / Ultra, plan §3) is a private setting; the server writes it on
+  the page as it writes `data-scene` (D436), so no session is needed to read it.
+- **Tests:** `tests/test_scene_world.py`: the shipped worlds pass; one broken world per rule is refused; the answer
+  names only pinned files; the route's checks, `ETag` and 404s.
+
+## 5. The Navigator's globe on the same backend (S3, with P0)
+
+- **What it shows** (D412 (5), §8 of the people/posts design): the open views as points on a sphere, grouped round
+  anchors (courses, people, tools, windows); lines between what is related; a click takes the person there; the
+  closed and recent places in a ring round the sphere or in a list, as the person chooses.
+- **Parts** (`web/scene/parts/globe-*.js`): `globe-sphere` (an `unlit` sphere with a faint grid), `globe-anchors`
+  (`point` instances, one colour per kind of anchor), `globe-views` (`point` instances placed at the centroid of their
+  anchors on the sphere: an idea from `semmy-flow-map`, written anew), `globe-links` (`line`), `globe-ring` (the
+  closed and recent places, `point` instances on a ring); the core's orbit camera (drag, wheel, keys), `pick` for the
+  click, DOM labels.
+- **Its data stay in the page:** the open views come from `web/docking.js` and the recent places from
+  `web/navhistory.js` (session only, never on disk); nothing of them goes to the server. Only `globe.json` (anchor
+  kinds, colours, sizes, the ring's look; no person's data) comes from the world service.
+- **Light by design:** four material kinds, no shadows, no post except FXAA, no assets to download; so it needs
+  neither the scene's files nor its setting (D436 concerns the Ocean Drive scene). Without WebGL2 it is the list.
+- **Keyboard and screen reader:** a DOM list mirrors the globe (arrow keys, `aria-*`), as the map of connections
+  does (OPT-058).
+- **Its gate:** build and frame ms measured with the scene's (§7), in SwiftShader and on the owner's card.
+
+## 6. Changes to the plan this design makes (for the owner's word)
+
+1. The parts call `rb`, never three.js (plan §2.2 names three.js classes: `InstancedMesh`, `GLTFLoader`, …; those
+   become the backend's implementation).
+2. The world file is JSON, served and checked by Python (plan §2.3).
+3. The globe is a second user of the core and the backend (new).
+
+## 7. P0, in order (each step shown to the owner; nothing downloaded, nothing changed in the page's policy without his yes)
+
+| Step | What | Needs his yes |
+|---|---|---|
+| P0.1 | This design | **yes to the design** |
+| P0.2 | The downloads from npm, each shown first (below) | **yes per download** |
+| P0.3 | Vendoring: the files we use (not the whole package), pinned by SHA-256 in a table, served from `web/vendor/`; their sizes measured (raw and gzip) | — |
+| P0.4 | `contract.js`, `record.js` and a first `three.js` backend with the calls a test scene needs; the contract test in Node and in the browser | — |
+| P0.5 | `world.py`, `ocean-drive.json`, `globe.json`, `GET /scene-world/<id>`, their tests | — |
+| P0.6 | The harness: build ms and frame ms per tier for a test scene of the target's complexity and for the globe; on SwiftShader (CI) and on his card (the pane, D436 (1)); recorded in OPT-066 | his card's run is done with him |
+| P0.7 | The page's policy: three.js and postprocessing under `script-src 'self'` as it is; **Rapier's worker with `'wasm-unsafe-eval'` on that one response** | **yes to the worker's policy** |
+| P0.8 | The `ocean-assets-v2` list (CC0, ≤ 150 MB) shown to him | **yes to the list** |
+| Gate | sizes and SHA-256 recorded; the first frame under 3 s on his RTX 5060 at High; the globe's first frame measured | — |
+
+**The downloads of P0.2 (npm metadata read 10/12/2026; no package downloaded yet):**
+
+| Package | Licence | Files | Unpacked | Source |
+|---|---|---|---|---|
+| `three` 0.187.0 | MIT | 1,277 | 21,030,536 B | `registry.npmjs.org/three/-/three-0.187.0.tgz` |
+| `postprocessing` 6.39.6 (peer `three` ≥ 0.168 < 0.188) | Zlib | 9 | 2,774,205 B | `registry.npmjs.org/postprocessing/-/postprocessing-6.39.6.tgz` |
+| `@dimforge/rapier3d-deterministic` 0.21.0 | Apache-2.0 | 180 | 5,023,727 B | `registry.npmjs.org/@dimforge/rapier3d-deterministic/-/rapier3d-deterministic-0.21.0.tgz` |
+
+Only the files used are vendored (for three.js the plan's §4 measured a used subset of about 540 KB minified); the
+download is the whole package, checked against npm's `integrity` (SHA-512) before it is unpacked.
+
+## 8. Open questions for the owner
+
+1. Yes to this design (§2–§6)?
+2. The globe in the Navigator: always offered (it is light and needs no download), or chosen in Settings like the
+   scene?
+3. Yes to the three downloads of §7?
