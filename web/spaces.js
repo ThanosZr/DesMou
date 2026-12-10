@@ -77,9 +77,13 @@ function spaceSay(space) {
 function spaceDraw() {
   if (typeof document === 'undefined') return;
   const space = spaceNow();
+  // the header keeps three quiet symbols (its strip of tabs needs the width); the phone's bar at the bottom shows the words
+  const icons = { courses: 'grid', community: 'users', all: 'layout' };
   for (const box of document.querySelectorAll('.k-spaces')) for (const b of box.querySelectorAll('button[data-space]')) {
     b.setAttribute('aria-pressed', String(b.dataset.space === space));
-    b.textContent = spw(b.dataset.space);
+    if (box.classList.contains('k-spacebar') || typeof shellIcon !== 'function') b.textContent = spw(b.dataset.space);
+    else if (b.querySelector('.k-ico')?.dataset.ico !== icons[b.dataset.space]) b.replaceChildren(shellIcon(icons[b.dataset.space]));
+    b.setAttribute('aria-label', spw(b.dataset.space));
     b.title = spw(b.dataset.space) + ' · ' + spw('key', SPACE_IDS.indexOf(b.dataset.space) + 1);
   }
   for (const b of document.querySelectorAll('aside>nav>button')) {

@@ -40,8 +40,9 @@ def run(browser, root, out):
         context, page, errors, foreign = open_page(browser, server)
         try:
             sw = page.locator('#k-spaces')
-            expect(sw.locator('button')).to_have_text(['Μαθήματα', 'Κοινότητα', 'Όλα μαζί'])
-            expect(sw.locator('[aria-pressed=true]')).to_have_text('Όλα μαζί')
+            for b, name in zip(('courses', 'community', 'all'), ('Μαθήματα', 'Κοινότητα', 'Όλα μαζί')):
+                expect(sw.locator('[data-space=%s]' % b)).to_have_attribute('aria-label', name)
+            expect(sw.locator('[aria-pressed=true]')).to_have_attribute('aria-label', 'Όλα μαζί')
             require(page.evaluate('document.documentElement.dataset.space') is None, 'no space attribute at the first start')
             list_view(page)
             page.locator('#courses [data-cm-course]', has_text='Γραμμική Άλγεβρα').first.click()
@@ -97,7 +98,7 @@ def run(browser, root, out):
         context, page, errors, foreign = open_page(browser, server, 'dark')
         try:
             require(page.evaluate('document.documentElement.dataset.space') == 'community', 'served in «Κοινότητα»')
-            expect(page.locator('#k-spaces [aria-pressed=true]')).to_have_text('Κοινότητα')
+            expect(page.locator('#k-spaces [aria-pressed=true]')).to_have_attribute('aria-label', 'Κοινότητα')
             # Settings ▸ «Τι εμφανίζεται»: the home's picture unticked and saved is hidden; ticked again it is back.
             page.locator('body').press('Alt+3')
             wait_js(page, "() => document.documentElement.dataset.space === undefined")

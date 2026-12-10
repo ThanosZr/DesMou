@@ -181,6 +181,8 @@ def run(browser, root, out):
                     expect(page.locator('#k-courses-tab')).to_be_hidden()  # the header's ☰ opens the list there
                     page.locator('#k-side').click()
                 else:
+                    page.mouse.move(80, 450)  # near the edge first, as a person reaches it: the tab unfolds, then it is pressed
+                    wait_js(page, "() => document.querySelector('#k-courses-tab').getBoundingClientRect().width > 120")
                     page.locator('#k-courses-tab').click()
                 expect(page.locator('.layout')).to_have_class(OPEN)
                 page.keyboard.press('Escape')
