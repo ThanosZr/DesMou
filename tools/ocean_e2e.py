@@ -15,6 +15,7 @@ from pathlib import Path
 
 from tools.browser_e2e import foreign_request, require, running_server
 from tools.e2e_engine import chromium, launch as launch_engine
+from tools.e2e_wait import wait_js  # page.wait_for_function polls by eval, which the page's policy refuses
 
 # The canvas's pixels right after a frame (the drawing buffer is not kept past the task): mean and spread of the luminance, on a grid.
 PIXELS = """(o) => { const gl = o.canvas.getContext('webgl2'), w = o.canvas.width, h = o.canvas.height, px = new Uint8Array(w * h * 4);
@@ -34,7 +35,7 @@ def run(browser, server):
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.on('request', lambda r: foreign.append(r.url[:60]) if foreign_request(r.url, origin) else None)
     page.goto(server.origin + '/#' + server.secret + ':en')
-    page.wait_for_function("() => typeof oceanMount === 'function'")
+    wait_js(page, "() => typeof oceanMount === 'function'")
     page.evaluate('() => { window.__px = ' + PIXELS + '; }')  # defined once (a function the evaluation returned would be called)
     # the canvas fills its box (the page's own rule for it is scoped to the hero and the startup picture; its policy refuses an inline <style>)
     page.evaluate("() => { window.__fill = (o) => { o.canvas.style.display = 'block'; o.canvas.style.width = '100%'; o.canvas.style.height = '100%'; return o; }; }")
@@ -57,7 +58,7 @@ def run(browser, server):
     # 2. The moving scene: its own clock, drawn by the page's frames; it keeps drawing and its accumulation is a moving one.
     page.evaluate("""() => { const box = document.createElement('div'); box.id = 'ocean-move'; box.style.cssText = 'position:fixed;left:0;top:0;width:320px;height:180px;z-index:99999';
       document.body.append(box); window.__move = window.__fill(oceanMount(box, { probe: false, tier: 4 })); }""")
-    page.wait_for_function("() => window.__move && window.__move.info().frame >= 6", timeout=60000)
+    wait_js(page, "() => window.__move && window.__move.info().frame >= 6", timeout=60000)
     moving = page.evaluate("() => { window.__move.render(); return { info: window.__move.info(), px: window.__px(window.__move) }; }")
     require(moving['info']['hdr'] is True and moving['px']['mean'] > 8, 'the moving scene draws in HDR: %r' % moving)
     out['moving'] = {'frames': moving['info']['frame'], 'px': moving['px']}
