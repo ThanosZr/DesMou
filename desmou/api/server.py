@@ -93,6 +93,7 @@ ASSETS = {'/': ('index.html', 'text/html; charset=utf-8'), '/app.js': ('app.js',
           '/navmodel.js': ('navmodel.js', 'text/javascript; charset=utf-8'),  # USER D222: the optional model
           '/threads.js': ('threads.js', 'text/javascript; charset=utf-8'),  # D426: related discussions
           '/spaces.js': ('spaces.js', 'text/javascript; charset=utf-8'),  # S2b: the three spaces
+          '/ocean.js': ('ocean.js', 'text/javascript; charset=utf-8'),  # D428: the Ocean Drive engine
           '/workflow.js': ('workflow.js', 'text/javascript; charset=utf-8'), '/workflow.css': ('workflow.css', 'text/css; charset=utf-8'),
           '/navigator.js': ('navigator.js', 'text/javascript; charset=utf-8'),
           '/inbox.js': ('inbox.js', 'text/javascript; charset=utf-8'),

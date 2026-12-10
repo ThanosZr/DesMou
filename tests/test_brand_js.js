@@ -17,9 +17,9 @@ function load({ intro, hash = '', webdriver = false, reduced = false } = {}) {
   return { shown: appended.length === 1, timers, listeners, context };
 }
 
-// The default: the picture plays, ends on any input and in any case after 2.2 s.
+// The default: the picture plays until «Είσοδος» (D428), offered once DesMou has loaded or after 9 s at the latest; only a key is listened to.
 let p = load();
-eq([p.shown, p.timers, p.listeners], [true, [2200], ['keydown', 'pointerdown', 'wheel', 'touchstart']], 'by default the picture plays');
+eq([p.shown, p.timers, p.listeners], [true, [9000], ['keydown']], 'by default the picture plays');
 // Off: nothing is added to the page, nothing is listened to, no timer is set.
 p = load({ intro: 'off' });
 eq([p.shown, p.timers, p.listeners], [false, [], []], 'data-intro="off": no picture, no listener, no timer');
@@ -30,13 +30,19 @@ eq(load({ webdriver: true }).shown, false, 'automation does not show it');
 eq(load({ hash: '#native' }).shown, false, 'a separate window does not show it');
 eq(load({ hash: '#native:abc' }).shown, false, 'a separate window with its ticket does not show it');
 eq(load({ hash: '#abcdef:el' }).shown, true, 'the main window shows it');
-eq(load({ reduced: true }).timers, [800], 'with «reduce motion» the still picture is shown for a moment');
+eq(load({ reduced: true }).timers, [9000], 'with «reduce motion» the still picture, until «Είσοδος»');
 // The function itself: the third argument is optional, so every earlier call reads as before.
 const w = p.context.dmIntroWanted;
 eq([w('', false), w('', false, undefined), w('', false, 'off'), w('#native', false, undefined), w('', true, undefined)], [true, true, false, false, false], 'dmIntroWanted');
 // A deliberate call (force) is not stopped by the switch: it is how a later «show it again» would play it.
 p = load({ intro: 'off' });
 eq(p.context.dmIntroPlay(true), true, 'a forced call plays');
+// D428: «Είσοδος» in Greek on a Greek page; before it a key does nothing, after it Enter lets the person in.
+{ const q = load({ hash: '#abcdef:el' }); const c = q.context;
+  let stopped = false; c.dmIntroKey({ key: 'Enter', preventDefault() { stopped = true; }, stopPropagation() {} });
+  eq(stopped, false, 'before «Είσοδος» a key is not taken');
+  eq(c.dmIntroWord(), 'Είσοδος', 'the word in Greek');
+  eq(load({ hash: '#abcdef:en' }).context.dmIntroWord(), 'Enter', 'and in English'); }
 // D421: the inline mark's ids are renamed per copy, with every reference to them; nothing else in the text changes, and loading the file fetches nothing.
 const ids = p.context.dmMarkIds;
 eq(ids('<x id="dm-a" fill="url(#dm-a)"/><use href="#dm-a"/><y id="dm-b" stroke="url(#dm-b)"/>', 'm1'),

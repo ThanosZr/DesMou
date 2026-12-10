@@ -42,3 +42,6 @@
 .hero-workflow .work-steps span::before{content:counter(step);display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--k-17344d);color:var(--k-ffffff);font-size:.7rem;font-weight:650}
 @media(max-width:720px){.hero{min-height:380px;padding:14px;border-radius:20px}.hero-card{padding:18px}}
 @media(prefers-reduced-motion:reduce){.hero-card{animation:none}.sky-scene,.sky-layer{transition:none}}
+/* D428: the live Ocean Drive scene in Home's hero (web/ocean.js), over the picture it replaces */
+.sky-scene .ocean-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;border-radius:inherit}
+.sky-scene.sky-ocean .sky-layer{display:none}

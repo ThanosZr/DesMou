@@ -25,7 +25,7 @@ function skyImage(name, cls) {
 let skyKept = null;
 function mountSky(heroNow, isStaticNow, isUsableNow = () => true) {
   if (skyKept && skyKept.alive()) { const kept = skyKept; skyKept = null; return kept.adopt(heroNow, isStaticNow, isUsableNow); }
-  let hero = heroNow, isStatic = isStaticNow, isUsable = isUsableNow, detached = false, disposed = false, visible = true, timer = 0, frame = 0, io = null, layers = [];
+  let hero = heroNow, isStatic = isStaticNow, isUsable = isUsableNow, detached = false, disposed = false, visible = true, timer = 0, frame = 0, io = null, layers = [], ocean = null, oceanTried = false;
   const scene = document.createElement('div');
   scene.className = 'sky-scene';
   scene.setAttribute('aria-hidden', 'true');
@@ -39,6 +39,7 @@ function mountSky(heroNow, isStaticNow, isUsableNow = () => true) {
     if (still.complete && still.naturalWidth) live(); else { still.addEventListener('load', live, { once: true }); still.addEventListener('error', () => scene.remove(), { once: true }); }
   }
   function stop() {
+    if (ocean) ocean.pause(true);
     for (const l of layers) l.remove();
     layers = [];
     scene.style.removeProperty('--px'); scene.style.removeProperty('--py');
@@ -46,6 +47,14 @@ function mountSky(heroNow, isStaticNow, isUsableNow = () => true) {
   function go() {  // the layers: only while someone can see them
     if (disposed || detached) return;
     if (quiet() || document.hidden || !visible) { stop(); return; }
+    // D428: the live Ocean Drive scene (web/ocean.js) where WebGL2 and the card allow it; not while the startup picture plays it already
+    if (!oceanTried && typeof oceanMount === 'function') {
+      if (document.getElementById('dm-intro')) { setTimeout(go, 1200); return; }
+      oceanTried = true;
+      ocean = oceanMount(scene, { onFail: () => { ocean?.stop?.(); ocean = null; scene.classList.remove('sky-ocean'); go(); } });
+      if (ocean) scene.classList.add('sky-ocean');
+    }
+    if (ocean) { ocean.pause(false); return; }
     if (layers.length) return;
     layers = SKY_LAYERS.map(([name, k]) => {
       const img = skyImage(name, 'sky-layer');
@@ -84,7 +93,7 @@ function mountSky(heroNow, isStaticNow, isUsableNow = () => true) {
   motion.addEventListener('change', go);
   document.addEventListener('visibilitychange', go);
   function kill() {
-    disposed = true; clearTimeout(timer); if (frame) cancelAnimationFrame(frame);
+    disposed = true; clearTimeout(timer); if (frame) cancelAnimationFrame(frame); if (ocean) { ocean.stop(); ocean.canvas.remove(); ocean = null; }
     unwire(); stop(); scene.remove();
     motion.removeEventListener('change', go); document.removeEventListener('visibilitychange', go);
     if (skyKept === api) skyKept = null;

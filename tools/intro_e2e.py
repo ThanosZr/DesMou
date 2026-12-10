@@ -3,7 +3,7 @@
     python -m tools.intro_e2e
 
 Automation hides the picture (navigator.webdriver, D378), so the page is given a script that says it is no automation before
-any of its own runs. Checks: by default the picture is on the page at once and gone after its 2.2 s; Settings ▸ Open views has
+any of its own runs. Checks: by default the picture is on the page at once and plays until «Είσοδος» (D428), shown once DesMou has loaded; Settings ▸ Open views has
 the box, checked; unchecking it and saving writes `workspace.intro: false` in the stored settings; the next load of the page is
 served with data-intro="off" and shows no picture at all (not even for an instant: it is looked for from the first frame);
 checking it again brings the picture back. (A separate window and automation never show it: tests/test_brand_js.js.) The page contacts nothing outside DesMou.
@@ -38,13 +38,18 @@ def open_page(browser, server):
 def run(browser, server):
     from playwright.sync_api import expect
     report = {}
-    # 1. By default: the picture is on the page at once, and gone after its limit (2.2 s, plus its fade).
+    # 1. By default: the picture is on the page at once; D428: it keeps playing after DesMou has loaded, and «Enter» (Είσοδος) lets the person in.
     context, page, errors, foreign = open_page(browser, server)
     require(page.evaluate("document.documentElement.getAttribute('data-intro')") is None, 'no data-intro by default')
     require(page.evaluate('window.__dmSeen') is True, 'the startup picture was on the page by default')
-    wait_js(page, "() => !document.getElementById('dm-intro')")
     wait_js(page, '() => settingsLoaded === true')
-    report['default'] = 'picture shown, then gone; no data-intro on <html>'
+    enter = page.locator('#dm-intro .dm-enter')
+    expect(enter).to_have_text('Enter', timeout=20000)
+    require(page.evaluate("!!document.getElementById('dm-intro')"), 'still playing after the load')
+    report['scene'] = 'live WebGL2 scene' if page.evaluate("document.getElementById('dm-intro').classList.contains('dm-live')") else 'the picture (no WebGL2 or a card too slow: the probe gave up)'
+    page.keyboard.press('Enter')
+    wait_js(page, "() => !document.getElementById('dm-intro')")
+    report['default'] = 'picture shown, kept after the load, «Enter» lets in; no data-intro on <html>'
     # 2. The box in Settings ▸ Open views: checked; unchecked and saved.
     tool(page, '#settings-open').click()
     box = page.locator('#settings-intro')

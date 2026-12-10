@@ -24,6 +24,14 @@ html:is([data-theme=dim],[data-theme=dark],[data-theme=black]) .dm-orient{color:
 #dm-intro .dm-orient-line{font:700 clamp(.8rem,2.3vw,1.2rem)/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:.5em;word-spacing:-.25em;padding-left:.5em;color:rgb(255 209 132);text-shadow:0 1px 10px rgb(7 21 37/.8);animation:dm-line .5s 1.45s both}
 @keyframes dm-line{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){#dm-intro{transition:none}#dm-intro .dm-orient-line{animation:none}}
+/* D428: the live Ocean Drive scene behind the mark, and «Είσοδος» once DesMou has loaded */
+#dm-intro .ocean-canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#dm-intro.dm-live .dm-scene{display:none}
+#dm-intro.dm-ready{pointer-events:auto}
+#dm-intro .dm-enter{position:absolute;left:50%;bottom:12%;transform:translateX(-50%);padding:.8rem 2.4rem;border:1px solid rgb(255 255 255 / .55);border-radius:999px;background:rgb(10 14 30 / .38);backdrop-filter:blur(8px);color:var(--k-ffffff);font:600 1.05rem/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:.14em;text-transform:uppercase;cursor:pointer;animation:dm-enter-in .6s ease both;box-shadow:0 0 28px rgb(255 80 170 / .35),0 0 60px rgb(40 200 255 / .2)}
+#dm-intro .dm-enter:hover,#dm-intro .dm-enter:focus-visible{background:rgb(255 255 255 / .16);outline:none;box-shadow:0 0 34px rgb(255 80 170 / .55),0 0 80px rgb(40 200 255 / .35)}
+@keyframes dm-enter-in{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}
+@media (prefers-reduced-motion:reduce){#dm-intro .dm-enter{animation:none}}
 /* D421: the mark's interaction, written by python -m tools.brand_mark --write (do not edit by hand) */
 .dm-mark .dm-pulse{fill:none;stroke-dasharray:.14 3;stroke-dashoffset:.14;opacity:0}
 .dm-mark .dm-sheen{opacity:var(--dm-o,0);transform:translate(var(--dm-x,0px),var(--dm-y,0px));transition:opacity .35s ease}

@@ -5,7 +5,10 @@
 // Separate windows (#native) and automation (navigator.webdriver) do not show it, and it is played once, when the page is loaded: never again on navigation, on a message
 // or on a change of theme. D384: the person can turn it off (Settings ▸ Open views); the server then writes data-intro="off" on the page's <html> (desmou/api/server.py,
 // document_for), so the choice is known at the first line of this file, before any setting is fetched.
-const DM_INTRO_LIMIT = 2200, DM_INTRO_STILL = 800, DM_INTRO_FADE = 350, DM_BRAND = '/brand/desmou/';
+// D428 (USER 15:44): it now plays until the person presses «Είσοδος», which shows when DesMou has loaded (or after DM_INTRO_READY at the latest);
+// behind the mark, the live Ocean Drive scene (web/ocean.js) where WebGL2 and the card allow it, else the picture of D390.
+const DM_INTRO_READY = 9000, DM_INTRO_FADE = 350, DM_BRAND = '/brand/desmou/';
+let dmIntroOcean = null, dmIntroPoll = 0;
 // The platform's current orientation (USER 14:14: «ECE NTUA ... όχι στο logo αλλά στον τρέχοντα προσανατολισμό της πλατφόρμας»): the department the catalogue, the courses and the
 // community are about. It is its own line under the mark and a chip in the header, never a part of the logo files; one place to change when the platform is oriented to another
 // school. It says what the platform is about, not that the School is behind it (D298: no claim of an official tie).
@@ -25,7 +28,9 @@ function dmIntroReduced() { try { return matchMedia('(prefers-reduced-motion: re
 function dmIntroEnd() {
   const box = dmIntro;
   if (!box || box.classList.contains('dm-out')) return;
-  for (const t of ['keydown', 'pointerdown', 'wheel', 'touchstart']) removeEventListener(t, dmIntroEnd, true);
+  removeEventListener('keydown', dmIntroKey, true);
+  if (dmIntroPoll) clearInterval(dmIntroPoll);
+  if (dmIntroOcean) { dmIntroOcean.stop(); dmIntroOcean = null; }
   box.classList.add('dm-out');
   setTimeout(() => { box.remove(); if (dmIntro === box) dmIntro = null; }, dmIntroReduced() ? 0 : DM_INTRO_FADE);
 }
@@ -49,9 +54,35 @@ function dmIntroPlay(force) {
   box.append(scene, stack);
   document.documentElement.append(box);
   dmIntro = box;
-  for (const t of ['keydown', 'pointerdown', 'wheel', 'touchstart']) addEventListener(t, dmIntroEnd, { capture: true, passive: true });
-  setTimeout(dmIntroEnd, still ? DM_INTRO_STILL : DM_INTRO_LIMIT);
+  // D428: the live scene behind the mark; the picture stays under it if WebGL2 is missing or the card is too slow
+  if (!still && typeof oceanMount === 'function') {
+    const o = oceanMount(box, { onFail: () => { box.classList.remove('dm-live'); if (dmIntroOcean === o) dmIntroOcean = null; } });
+    if (o) { dmIntroOcean = o; box.classList.add('dm-live'); }
+  }
+  addEventListener('keydown', dmIntroKey, true);
+  // «Είσοδος» once DesMou has loaded (its settings and its catalogue's state), or after DM_INTRO_READY whatever happens
+  if (typeof setInterval === 'function') dmIntroPoll = setInterval(() => { if (dmIntroLoaded()) dmIntroReady(); }, 250);
+  setTimeout(dmIntroReady, DM_INTRO_READY);
   return true;
+}
+function dmIntroLoaded() { try { return typeof settingsLoaded !== 'undefined' && settingsLoaded === true && !!document.getElementById('state')?.textContent; } catch { return false; } }
+function dmIntroWord() { return String(location.hash || '').endsWith(':el') || (typeof lang === 'string' && lang === 'el') ? 'Είσοδος' : 'Enter'; }
+function dmIntroReady() {
+  const box = dmIntro;
+  if (!box || box.classList.contains('dm-out') || box.querySelector('.dm-enter')) return;
+  if (dmIntroPoll) { clearInterval(dmIntroPoll); dmIntroPoll = 0; }
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'dm-enter'; b.textContent = dmIntroWord();
+  b.addEventListener('click', dmIntroEnd);
+  box.removeAttribute('aria-hidden'); box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'DesMou');
+  box.classList.add('dm-ready'); box.append(b);
+  try { b.focus({ preventScroll: true }); } catch { /* an old engine */ }
+}
+// Before «Είσοδος» a key does nothing to the page underneath (it is still loading); after it, Enter, Space or Escape lets the person in.
+function dmIntroKey(e) {
+  if (!dmIntro || dmIntro.classList.contains('dm-out')) return;
+  if (!dmIntro.classList.contains('dm-ready')) return;
+  if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); dmIntroEnd(); }
 }
 // The name as the pictures of the identity: the dark one is shown in a dark theme (web/brand.css). `alt` is read once, from the light one.
 function dmWordmark(cls) {
