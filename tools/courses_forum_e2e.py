@@ -12,11 +12,14 @@ and «Όλο το κανάλι» goes back; nothing is drawn above the composer.
 """
 from tools.e2e_engine import launch as launch_engine  # chromium, firefox or webkit (USER D257)
 import json
+import re
 import tempfile
 from urllib.parse import urlsplit, parse_qs
 
 from tools.browser_e2e import course_tab, foreign_request, require, running_server
 from tools.e2e_wait import wait_js
+
+OPEN = re.compile(r'(^|\s)k-side-open(\s|$)')  # the layout's other classes differ between engines
 
 
 def open_page(browser, server, scheme='light', width=1440):
@@ -57,15 +60,15 @@ def run(browser, root, out):
             out['tab_px'] = [round(folded), round(tab.bounding_box()['width'])]
             # 3. A press opens the list over the page; Escape closes it; a click elsewhere too.
             tab.click()
-            expect(page.locator('.layout')).to_have_class('layout k-side-open')
+            expect(page.locator('.layout')).to_have_class(OPEN)
             expect(tab).to_have_attribute('aria-expanded', 'true')
             wait_js(page, "() => Math.round(document.querySelector('.layout>aside').getBoundingClientRect().left) === Math.round(document.querySelector('.layout>aside>nav').getBoundingClientRect().right)")
             expect(page.locator('#query')).to_be_focused()
             page.keyboard.press('Escape')
-            expect(page.locator('.layout')).not_to_have_class('layout k-side-open')
+            expect(page.locator('.layout')).not_to_have_class(OPEN)
             tab.click()
             page.mouse.click(900, 500)
-            expect(page.locator('.layout')).not_to_have_class('layout k-side-open')
+            expect(page.locator('.layout')).not_to_have_class(OPEN)
             # 4. The counts name what they count.
             tab.click()
             expect(page.locator('#counts')).to_contain_text('μαθήματα')
@@ -179,9 +182,9 @@ def run(browser, root, out):
                     page.locator('#k-side').click()
                 else:
                     page.locator('#k-courses-tab').click()
-                expect(page.locator('.layout')).to_have_class('layout k-side-open')
+                expect(page.locator('.layout')).to_have_class(OPEN)
                 page.keyboard.press('Escape')
-                expect(page.locator('.layout')).not_to_have_class('layout k-side-open')
+                expect(page.locator('.layout')).not_to_have_class(OPEN)
                 require(not errors and not foreign, '%s %d: %r %r' % (scheme, width, errors[:3], foreign[:3]))
             finally:
                 context.close()

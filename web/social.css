@@ -739,8 +739,12 @@ html[data-hide~="course.threads"] .thr-box{display:none}
 html[data-size=large] header .k-spaces:not(.k-spacebar)>button,html[data-size=largest] header .k-spaces:not(.k-spacebar)>button{padding:3px 7px}
 @media (max-width:900px){
   header .k-spaces:not(.k-spacebar){display:none}
-  .k-spacebar{display:flex;position:fixed;z-index:40;left:50%;bottom:44px;transform:translateX(-50%);margin:0;background:var(--k-ffffff);box-shadow:0 6px 24px var(--k-17344d29)}
+  .k-spacebar{display:flex;position:fixed;z-index:40;left:calc(var(--s-rail,0px) + 8px);bottom:6px;margin:0;background:var(--k-ffffff);box-shadow:0 6px 24px var(--k-17344d29)}
+  html[data-shell=new] main>footer{visibility:hidden} /* the switch sits where the status line was; the same facts are in Settings */
   .k-spacebar>button{padding:7px 14px;font-size:.84rem}
+}
+@media (max-width:520px){
+  .k-spacebar>button{padding:6px 9px;font-size:.76rem}
 }
 html[data-shell=new] aside>nav>button[data-space-out]{display:none!important}
 .k-community{display:none}
@@ -760,7 +764,7 @@ html[data-space=community] .layout>aside>:is(.cm-title,label[for=query],#query,#
 html[data-hide~="home.hero"] .hero,html[data-hide~="home.favorites"] .home-stories,html[data-hide~="home.news"] .home-feed,
 html[data-hide~="side.open"] #open-views,html[data-hide~="side.filters"] #cm-filters,html[data-hide~="side.counts"] #counts,
 html[data-hide~="course.forum"] .k-subtabs>[data-tab=forum],html[data-hide~="course.solutions"] .k-subtabs>[data-tab=solutions],
-html[data-hide~="status.bar"] body>footer{display:none!important}
+html[data-hide~="status.bar"] main>footer{display:none!important}
 .settings-display{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:4px 14px;margin:8px 0 4px}
 .settings-display label{display:flex;align-items:center;gap:6px;font-size:.86rem}
 html[data-space=community] .k-community{flex:1 0 auto;align-content:start}
