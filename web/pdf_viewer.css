@@ -3,7 +3,7 @@
 .pdf-body{display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap}.pdf-body>.pdf-viewport{flex:1 1 420px;min-width:0}
 .ann-stage{position:relative;display:inline-block}.ann-stage.ann-picking img{cursor:crosshair;outline:3px dashed var(--k-f0a500);outline-offset:2px}
 .ann-pins{position:absolute;inset:0;pointer-events:none}
-.ann-pin{position:absolute;transform:translate(-50%,-100%);transform-origin:50% 100%;pointer-events:auto;min-width:1.7em;height:1.7em;padding:0 .35em;border-radius:1em 1em 1em 0;border:2px solid var(--k-ffffff);background:var(--k-f0a500);color:var(--k-17344d);font-weight:700;font-size:.78rem;line-height:1.3;box-shadow:0 2px 6px var(--k-17344d55);cursor:pointer}
+.ann-pin{position:absolute;transform:translate(-50%,-100%);transform-origin:50% 100%;pointer-events:auto;min-width:1.7em;height:1.7em;padding:0 .35em;border-radius:1em 1em 1em 0;border:2px solid var(--k-ffffff);background:var(--k-f0a500);color:var(--k-17344d);font-weight:600;font-size:.78rem;line-height:1.3;box-shadow:0 2px 6px var(--k-17344d55);cursor:pointer}
 .ann-pin.ann-pending{background:var(--k-2888c7);color:var(--k-ffffff);cursor:default}
 .ann-notes{flex:0 1 300px;min-width:240px;display:grid;gap:6px;padding:8px 10px;background:var(--k-f7fafc);border:1px solid var(--k-d5e1ec);border-radius:8px;font-size:.88rem}
 .ann-head{display:flex;gap:6px;align-items:center;justify-content:space-between}.ann-head button{padding:.15rem .45rem;font-size:.78rem}

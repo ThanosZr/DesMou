@@ -44,14 +44,14 @@ html[data-shell=new] aside>.menu-more-wrap #menu-more-pop{top:auto;bottom:4px;le
    keyboard focus; Escape hides it; the browser's own title waits meanwhile (web/shell.js). */
 #k-tip{position:fixed;z-index:1000;max-width:280px;padding:7px 10px;border-radius:8px;background:var(--k-0e2233);color:var(--k-ffffff);font-size:.8rem;line-height:1.35;box-shadow:0 8px 22px var(--k-0e223359);pointer-events:none;transition:opacity .12s}
 #k-tip[hidden]{display:none}
-#k-tip b{display:block;font-weight:700;margin-bottom:1px}
+#k-tip b{display:block;font-weight:600;margin-bottom:1px}
 #k-tip span{color:var(--k-cfe3f5)}
 @media (prefers-reduced-motion:reduce){#k-tip{transition:none}}
 
 /* ---------------------------------------------------------------- D3c: the sidebar «Μαθήματα» as drawn */
 .k-me,.k-tools{display:none}
 html[data-shell=new] .cm-title{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 2px 4px}
-html[data-shell=new] .cm-title h2{font-size:1rem;font-weight:700;color:var(--k-17344d);margin:0}
+html[data-shell=new] .cm-title h2{font-size:1rem;font-weight:600;color:var(--k-17344d);margin:0}
 html[data-shell=new] #cm-large{width:30px;height:30px;min-height:0;padding:0;justify-content:center;font-size:0;border:0;border-radius:7px;background:transparent;box-shadow:none}
 html[data-shell=new] #cm-large::before{content:"▦";font-size:16px;color:var(--k-4c677c)}
 html[data-shell=new] #cm-large:hover{background:var(--k-e0edf8)}
@@ -81,7 +81,7 @@ html[data-shell=new] #courses .course-row.k-current .cm-course,html[data-shell=n
 /* The person's panel at the sidebar's foot (D290 (1)): pseudonym, connection and infrastructure, ◐, ⚙. */
 html[data-shell=new] .layout>aside{display:flex;flex-direction:column;overflow-x:hidden}html[data-shell=new] .layout>aside>*{min-width:0;max-width:100%}html[data-shell=new] #courses{flex:1 0 auto;width:100%;grid-template-columns:minmax(0,1fr)}
 html[data-shell=new] .k-me{display:flex;align-items:center;gap:8px;position:sticky;bottom:-12px;z-index:2;margin:10px -12px -12px;padding:8px 12px;background:var(--k-dfecf8);border-top:1px solid var(--k-d2e0ec)}
-html[data-shell=new] .k-av{width:32px;height:32px;flex:none;border-radius:50%;display:grid;place-items:center;font-weight:700;color:var(--k-ffffff);background:linear-gradient(135deg,var(--k-2888c7),var(--k-17344d))}
+html[data-shell=new] .k-av{width:32px;height:32px;flex:none;border-radius:50%;display:grid;place-items:center;font-weight:600;color:var(--k-ffffff);background:linear-gradient(135deg,var(--k-2888c7),var(--k-17344d))}
 html[data-shell=new] .k-who{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:2px 4px;border:0;border-radius:6px;background:transparent;box-shadow:none;text-align:left;line-height:1.2}
 html[data-shell=new] .k-who b{font-size:.85rem;color:var(--k-17344d);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 html[data-shell=new] .k-who span{font-size:.7rem;color:var(--k-6f889c);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
@@ -129,7 +129,7 @@ html[data-shell=new] header .strip-item.tg-orange .strip-tab::before{background:
 .k-tabpanel h3{font-size:.95rem;margin:16px 0 8px}
 table.k-grid{border-collapse:separate;border-spacing:0;width:100%;font-size:.82rem}
 .k-grid th{font-weight:600;color:var(--k-4c677c);text-align:left;padding:6px 8px;border-bottom:1px solid var(--k-d2e0ec)}
-.k-grid tbody th{font-weight:700;color:var(--k-17344d);width:64px}
+.k-grid tbody th{font-weight:600;color:var(--k-17344d);width:64px}
 .k-grid td{padding:7px 8px;border-bottom:1px solid var(--k-d2e0ec);vertical-align:middle}
 .k-grid td.k-none{color:var(--k-6f889c)}
 .k-cell{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
@@ -157,7 +157,7 @@ table.k-dates{border-collapse:collapse;font-size:.8rem;width:100%}
 .k-hist h4,.k-trend h4{font-size:.9rem;margin:10px 0 6px}
 .k-figs{display:flex;flex-wrap:wrap;gap:4px 16px;margin:0 0 6px;font-size:.82rem}
 .k-figs dt{color:var(--k-4c677c)}
-.k-figs dd{margin:0 0 0 -12px;font-weight:700;color:var(--k-17344d)}
+.k-figs dd{margin:0 0 0 -12px;font-weight:600;color:var(--k-17344d)}
 .k-hist-svg,.k-trend-svg{width:100%;max-width:560px;height:auto;display:block}
 .k-axis{stroke:var(--k-a9c4da);stroke-width:1}
 .k-tick{font-size:10px;fill:var(--k-4c677c)}
@@ -207,7 +207,7 @@ html[data-shell=new] .open-views>h2,html[data-shell=new] .open-views>h3{font-siz
 /* USER 19:55: the header's tools in one «⋮» menu in «Νέα» (web/shell.js moves the same elements into it). */
 .k-more-pop{display:none}
 html[data-shell=new] .k-tools{position:relative}
-html[data-shell=new] .k-more{font-size:20px;font-weight:700;line-height:1}
+html[data-shell=new] .k-more{font-size:20px;font-weight:600;line-height:1}
 html[data-shell=new] .k-more[aria-expanded=true]{background:var(--k-cfe3f5)}
 html[data-shell=new] .k-more-pop{display:flex;flex-direction:column;align-items:stretch;gap:8px;position:absolute;right:0;top:calc(100% + 8px);z-index:60;min-width:250px;padding:10px;border:1px solid var(--k-c2dcee);border-radius:12px;background:var(--k-ffffff);box-shadow:0 14px 34px var(--k-17344d33)}
 html[data-shell=new] .k-more-pop[hidden]{display:none}

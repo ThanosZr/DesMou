@@ -15,6 +15,7 @@ from desmou.api.launcher import NATIVE_OMNIBOX, command, launch_switches
 from desmou.api.server import Server
 from desmou.api.settings import DRAFT_FILE, DraftStore, SettingsAPI, launch_options
 from desmou.core.settings import CURRENT_ID, default_settings, validate
+from desmou.core import settings
 from desmou.library import Library, RevisionConflict, WorkspacePaths
 
 
@@ -30,6 +31,41 @@ def changed(**paths):
 
 
 class SettingsContract(unittest.TestCase):
+    def test_d426_courses_panel_space_display_parts_and_forum_topics(self):
+        """D426: the courses list hidden by default (its «Εμφάνιση» tab), the space «Όλα μαζί», nothing hidden, no Forum topics;
+        each validated strictly, and a value saved before D426 gains them with their defaults."""
+        value = settings.default_settings()
+        self.assertEqual((value['workspace']['courses_panel'], value['workspace']['space'], value['workspace']['hide'], value['forum']['topics']),
+                         ('popup', 'all', [], {}))
+        def bad(change):
+            v = settings.default_settings(); change(v)
+            with self.assertRaises(ValueError):
+                settings.validate(v)
+        def good(change):
+            v = settings.default_settings(); change(v); self.assertEqual(settings.validate(v), v)
+        good(lambda v: v['workspace'].update(courses_panel='pinned', space='community', hide=['home.hero', 'course.forum']))
+        bad(lambda v: v['workspace'].update(courses_panel='left'))
+        bad(lambda v: v['workspace'].update(space='Όλα'))
+        bad(lambda v: v['workspace'].update(hide=['home.hero', 'home.hero']))
+        bad(lambda v: v['workspace'].update(hide=['menu']))
+        bad(lambda v: v['workspace'].update(hide='home.hero'))
+        topic = 'https://shmmy.ntua.gr/forum/viewtopic.php?t=23417'
+        good(lambda v: v['forum'].update(topics={'course:3008': [['Σήματα και Συστήματα (2020-2021)', topic]]}))
+        bad(lambda v: v['forum'].update(topics={'course:3008': []}))
+        bad(lambda v: v['forum'].update(topics={'course:3008': [['', topic]]}))
+        bad(lambda v: v['forum'].update(topics={'course:3008': [[' x', topic]]}))
+        bad(lambda v: v['forum'].update(topics={'course:3008': [['x', 'https://evil.example.org/viewtopic.php?t=1']]}))
+        bad(lambda v: v['forum'].update(topics={'course:3008': [['x', 'http://shmmy.ntua.gr/forum/viewtopic.php?t=1']]}))
+        bad(lambda v: v['forum'].update(topics={'course:3008': [['x', topic, 'extra']]}))
+        bad(lambda v: v['forum'].update(topics={'course:3008': [['x', topic]] * (settings.MAX_FORUM_TOPICS + 1)}))
+        bad(lambda v: v['forum'].update(topics={'bad id!': [['x', topic]]}))
+        bad(lambda v: v['forum'].update(url='', topics={'course:3008': [['x', topic]]}))
+        old = settings.default_settings()
+        for k in ('courses_panel', 'space', 'hide'):
+            del old['workspace'][k]
+        del old['forum']['topics']
+        self.assertEqual(settings.validate(settings.upgrade(old)), settings.default_settings())
+
     def test_defaults_are_the_current_behaviour(self):
         value = default_settings()
         self.assertIs(validate(value), value)
@@ -37,9 +73,10 @@ class SettingsContract(unittest.TestCase):
         self.assertEqual(value['experimental'], {'attach_render': 'full', 'static_cache': False, 'native_omnibox': False})
         self.assertEqual(value['contribution'], {'route': 'maintainer', 'relay_url': '', 'license': 'CC-BY-SA-4.0'})
         self.assertTrue(value['planner']['crash_safe_drafts'])
-        self.assertEqual(value['forum'], {'url': 'https://shmmy.ntua.gr/forum/', 'search': '', 'courses': {}, 'window': 'app', 'keep_signin': False})  # USER 28/11/2026; R56 iteration 11; the window by default: USER D249
+        self.assertEqual(value['forum'], {'url': 'https://shmmy.ntua.gr/forum/', 'search': '', 'courses': {}, 'window': 'app', 'keep_signin': False, 'topics': {}})  # USER 28/11/2026; R56 iteration 11; the window by default: USER D249
         self.assertEqual(value['workspace'], {'grouping': 'course', 'collapse_others': True, 'font': 'system', 'menu': [], 'menu_hidden': [], 'menu_only': False,
-                                              'theme': 'system', 'text_size': 'normal', 'intro': True, 'rail': 'color', 'rail_chosen': False, 'rail_place': 'left'})  # USER D247/D249; D2: the system's theme by default (USER D285 (2)); D346: no layout setting any more; S2 (D414 (b), D420): the coloured rail, at the left
+                                              'theme': 'system', 'text_size': 'normal', 'intro': True, 'rail': 'color', 'rail_chosen': False, 'rail_place': 'left',
+                                          'courses_panel': 'popup', 'space': 'all', 'hide': []})  # D426: courses_panel, hide; S2b: space. USER D247/D249; D2: the system's theme by default (USER D285 (2)); D346: no layout setting any more; S2 (D414 (b), D420): the coloured rail, at the left
 
     def test_a_value_saved_before_d249_moves_to_the_forum_window_once(self):
         from desmou.core.settings import upgrade
@@ -49,7 +86,7 @@ class SettingsContract(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate(old)
         new = validate(upgrade(old))
-        self.assertEqual((new['forum']['window'], new['workspace']), ('app', {'grouping': 'course', 'collapse_others': True, 'font': 'system', 'menu': [], 'menu_hidden': [], 'menu_only': False, 'theme': 'system', 'text_size': 'normal', 'intro': True, 'rail': 'color', 'rail_chosen': False, 'rail_place': 'left'}))
+        self.assertEqual((new['forum']['window'], new['workspace']), ('app', {'grouping': 'course', 'collapse_others': True, 'font': 'system', 'menu': [], 'menu_hidden': [], 'menu_only': False, 'theme': 'system', 'text_size': 'normal', 'intro': True, 'rail': 'color', 'rail_chosen': False, 'rail_place': 'left', 'courses_panel': 'popup', 'space': 'all', 'hide': []}))
         self.assertEqual(old['forum']['window'], 'browser')  # upgrade works on a copy
         # Saved after D249 (it has `workspace`), the person's choice of the browser stays.
         chosen = changed(forum__window='browser', workspace__grouping='manual')
@@ -441,6 +478,13 @@ class SettingsHTTP(unittest.TestCase):
                 revision = server.settings.read()['revision']
                 server.settings.write({'expected': revision, 'value': changed(workspace__rail_place='top')})
                 self.assertEqual(get('/')[2], page.replace(Server.INTRO_OFF[0], b'<html lang="en" data-shell="new" data-rail-place="top">', 1))
+                # D426 and S2b: the courses list pinned and a space other than «Όλα μαζί» too; the defaults (hidden, all) write nothing
+                revision = server.settings.read()['revision']
+                server.settings.write({'expected': revision, 'value': changed(workspace__courses_panel='pinned', workspace__space='community')})
+                self.assertEqual(get('/')[2], page.replace(Server.INTRO_OFF[0], b'<html lang="en" data-shell="new" data-courses="pinned" data-space="community">', 1))
+                revision = server.settings.read()['revision']
+                server.settings.write({'expected': revision, 'value': changed(workspace__space='courses')})
+                self.assertEqual(get('/')[2], page.replace(Server.INTRO_OFF[0], b'<html lang="en" data-shell="new" data-space="courses">', 1))
                 revision = server.settings.read()['revision']
                 server.settings.write({'expected': revision, 'value': changed()})
                 self.assertEqual(get('/')[2], page)
@@ -500,7 +544,7 @@ class SettingsHTTP(unittest.TestCase):
                 link = json.dumps({'url': 'https://forum.example.org/viewtopic.php?t=1'})
                 self.assertEqual(req('/api/open-external', 'POST', link, write)[0], 400)  # no Forum configured
                 current = json.loads(req('/api/settings', headers=auth)[2])
-                forum = dict(current['value'], forum={'url': 'https://forum.example.org', 'search': '', 'courses': {}, 'window': 'browser', 'keep_signin': False})
+                forum = dict(current['value'], forum={'url': 'https://forum.example.org', 'search': '', 'courses': {}, 'window': 'browser', 'keep_signin': False, 'topics': {}})
                 self.assertEqual(req('/api/settings', 'POST', json.dumps({'expected': current['revision'], 'value': forum}), write)[0], 200)
                 self.assertEqual(req('/api/open-external', 'POST', link, {**auth, 'Content-Type': 'application/json'})[0], 403)  # no Origin
                 for other in ('https://evil.example.org/x', 'http://forum.example.org/x', 'https://forum.example.org.evil.example/x',

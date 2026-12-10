@@ -65,6 +65,12 @@ FONTS = ('system', 'classic', 'legible')  # USER D250: the system's UI font, Cal
 IMGTEX_PLACES = ('float', 'tab', 'window')  # D396 (I4, D307): where the box «Εικόνα → εξίσωση» opens: a floating in-app window beside the page, a tab, or a window of its own
 IMGTEX_AFTER = ('show', 'insert')  # D396: after a reading, only show it (default), or also put it at the caret of the open solution
 RAILS = ('mono', 'color')  # D385 (USER 07/12/2026 20:20): the left menu's symbols in one colour (as before) or each in its own soft colour; colour by default since S2 (D414 (b))
+COURSES_PANELS = ('popup', 'pinned')  # D426 (USER 10/12/2026 14:35): the courses list hidden, opened by its «Εμφάνιση» tab (default), or kept beside the rail
+SPACES = ('all', 'courses', 'community')  # S2b (D415, D420 (1)): «Όλα μαζί» at the first start
+# D426 (USER 14:35, «τις επιλογές του χρήστη σχετικά με το τι θα εμφανίζεται»): the parts of the screens the person can hide.
+DISPLAY_PARTS = ('home.hero', 'home.favorites', 'home.news', 'side.open', 'side.filters', 'side.counts', 'course.threads', 'course.forum',
+                 'course.solutions', 'status.bar')
+MAX_FORUM_TOPICS = 12  # D426: the Forum topics a person keeps per course (title and link), and at most 600 in all
 RAIL_PLACES = ('left', 'top')  # D412 (3), S2 (D420): the left menu as the column at the left, or dragged to a bar at the top
 TEXT_SIZES = ('small', 'normal', 'large', 'larger', 'largest')  # USER D365 (20:26): the size of the text of the whole interface; web/app.css scales the root (90, 100, 112.5, 125, 150 %)
 THEMES = ('system', 'light', 'dim', 'dark', 'black')  # D2 (USER D285 (2), D308): the system's light or dark, or one chosen; D346 (USER 14:56): and the dark in three depths, dim, dark, black; web/theme.css
@@ -90,18 +96,20 @@ DEFAULTS = {
     # R56: 'browser' = the system browser (the iteration 10 behaviour); 'app' = the DesMou Forum
     # window, the default since USER D247/D249. keep_signin false = a temporary Forum profile,
     # removed when the window closes.
-    'forum': {'url': 'https://shmmy.ntua.gr/forum/', 'search': '', 'courses': {}, 'window': 'app', 'keep_signin': False},
+    # topics (D426): the Forum threads the person keeps per course, {course id: [[title, link], ...]}, on the Forum's host.
+    'forum': {'url': 'https://shmmy.ntua.gr/forum/', 'search': '', 'courses': {}, 'window': 'app', 'keep_signin': False, 'topics': {}},
     # USER D247/D249: views grouped by course in the tab bars and under each course.
     # menu_hidden, menu_only: USER D271, U1/U2 (D272): the left menu's buttons the person hides, and
     # whether only the chosen ones are shown (False: all, the selection kept for later).
     'workspace': {'grouping': 'course', 'collapse_others': True, 'font': 'system', 'menu': [], 'menu_hidden': [], 'menu_only': False,
-                  'theme': 'system', 'text_size': 'normal', 'intro': True, 'rail': 'color', 'rail_chosen': False, 'rail_place': 'left'},  # font, menu: USER D250; theme: D2; text_size: D365; intro: D384 (the startup picture, shown unless turned off); rail: D385, colour by default since S2 (D414 (b)); rail_chosen, rail_place: S2 (D420)
+                  'theme': 'system', 'text_size': 'normal', 'intro': True, 'rail': 'color', 'rail_chosen': False, 'rail_place': 'left',
+                  'courses_panel': 'popup', 'space': 'all', 'hide': []},  # D426: courses_panel, hide; S2b: space  # font, menu: USER D250; theme: D2; text_size: D365; intro: D384 (the startup picture, shown unless turned off); rail: D385, colour by default since S2 (D414 (b)); rail_chosen, rail_place: S2 (D420)
     'infra': {'url': ''},  # track G (USER D322): DesMou's infrastructure; '' = none (or DESMOU_INFRA_URL)
     'imgtex': {'place': 'float', 'after': 'show'},  # D396 (I4, D307, D370 §3.2): the box «Εικόνα → εξίσωση»: floating beside the page by default; a reading is shown, never inserted by itself
 }
 # Keys added to v1 after a value could have been saved (iteration 10 -> 11): filled with
 # their defaults when read, so a saved iteration 10 value stays valid instead of unsupported.
-ADDED = {'forum': ('window', 'keep_signin'), 'course_list': ('view',), 'workspace': ('menu_hidden', 'menu_only', 'theme', 'text_size', 'intro', 'rail', 'rail_chosen', 'rail_place')}  # view: slice 4; workspace: U2 (D272), D2, D365, D384, D385, S2 (D420)
+ADDED = {'forum': ('window', 'keep_signin', 'topics'), 'course_list': ('view',), 'workspace': ('menu_hidden', 'menu_only', 'theme', 'text_size', 'intro', 'rail', 'rail_chosen', 'rail_place', 'courses_panel', 'space', 'hide')}  # D426: topics, courses_panel, space, hide  # view: slice 4; workspace: U2 (D272), D2, D365, D384, D385, S2 (D420)
 # Sections added to v1 after a value could have been saved (USER D249): filled with their
 # defaults when read. Their absence also marks a value saved before D249 (see upgrade).
 ADDED_SECTIONS = ('workspace', 'infra', 'imgtex')  # infra: track G (D322); imgtex: D396
@@ -173,7 +181,7 @@ def validate(value):
     require(url == '' or (RELAY_URL.fullmatch(url) is not None and _port_ok(url)))
     require(r['route'] != 'relay' or url != '')  # the relay route needs the deployed address
     f = value['forum']
-    fields(f, 'url search courses window keep_signin')
+    fields(f, 'url search courses window keep_signin topics')
     require(f['window'] in FORUM_WINDOWS and type(f['keep_signin']) is bool)
     host = forum_host(f['url']) if f['url'] != '' else None
     require(f['url'] == '' or host is not None)
@@ -183,8 +191,15 @@ def validate(value):
     require(type(links) is dict and len(links) <= MAX_FORUM_LINKS and (not links or host is not None))
     for course, link in links.items():
         require(ID.fullmatch(course) is not None and forum_host(link) == host)
+    topics = f['topics']  # D426
+    require(type(topics) is dict and (not topics or host is not None) and sum(len(x) if type(x) is list else 0 for x in topics.values()) <= 600)
+    for course, rows in topics.items():
+        require(ID.fullmatch(course) is not None and type(rows) is list and 1 <= len(rows) <= MAX_FORUM_TOPICS)
+        for row in rows:
+            require(type(row) is list and len(row) == 2 and type(row[0]) is str and 1 <= len(row[0].strip()) <= 200 and row[0] == row[0].strip()
+                    and type(row[1]) is str and len(row[1]) <= 500 and forum_host(row[1]) == host)
     w = value['workspace']
-    fields(w, 'grouping collapse_others font menu menu_hidden menu_only theme text_size intro rail rail_chosen rail_place')
+    fields(w, 'grouping collapse_others font menu menu_hidden menu_only theme text_size intro rail rail_chosen rail_place courses_panel space hide')
     require(w['grouping'] in GROUPINGS and type(w['collapse_others']) is bool and w['font'] in FONTS and w['text_size'] in TEXT_SIZES)
     menu = w['menu']
     require(type(menu) is list and len(menu) <= len(MENU_IDS) and all(type(x) is str and x in MENU_IDS for x in menu) and len(set(menu)) == len(menu))
@@ -196,6 +211,10 @@ def validate(value):
     require(type(w['rail']) is str and w['rail'] in RAILS)  # D385
     require(type(w['rail_chosen']) is bool)  # S2 (D420)
     require(type(w['rail_place']) is str and w['rail_place'] in RAIL_PLACES)  # S2 (D412 (3))
+    require(type(w['courses_panel']) is str and w['courses_panel'] in COURSES_PANELS)  # D426
+    require(type(w['space']) is str and w['space'] in SPACES)  # S2b
+    hide = w['hide']  # D426
+    require(type(hide) is list and all(type(x) is str and x in DISPLAY_PARTS for x in hide) and len(set(hide)) == len(hide))
     fields(value['imgtex'], 'place after')  # D396
     require(type(value['imgtex']['place']) is str and value['imgtex']['place'] in IMGTEX_PLACES)
     require(type(value['imgtex']['after']) is str and value['imgtex']['after'] in IMGTEX_AFTER)

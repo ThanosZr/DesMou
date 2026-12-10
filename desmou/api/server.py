@@ -91,6 +91,8 @@ ASSETS = {'/': ('index.html', 'text/html; charset=utf-8'), '/app.js': ('app.js',
           '/feed.js': ('feed.js', 'text/javascript; charset=utf-8'), '/feed.css': ('feed.css', 'text/css; charset=utf-8'),  # D360: the «Τι νέο» feed
           '/people.js': ('people.js', 'text/javascript; charset=utf-8'), '/people.css': ('people.css', 'text/css; charset=utf-8'),  # D413 (S1): profiles and posts for chosen friends
           '/navmodel.js': ('navmodel.js', 'text/javascript; charset=utf-8'),  # USER D222: the optional model
+          '/threads.js': ('threads.js', 'text/javascript; charset=utf-8'),  # D426: related discussions
+          '/spaces.js': ('spaces.js', 'text/javascript; charset=utf-8'),  # S2b: the three spaces
           '/workflow.js': ('workflow.js', 'text/javascript; charset=utf-8'), '/workflow.css': ('workflow.css', 'text/css; charset=utf-8'),
           '/navigator.js': ('navigator.js', 'text/javascript; charset=utf-8'),
           '/inbox.js': ('inbox.js', 'text/javascript; charset=utf-8'),
@@ -238,6 +240,9 @@ class Server(ThreadingHTTPServer):
         # S2 (D414 (b), D412 (3)): the rail in one colour, or at the top, is also known from the first paint, so the menu does not jump
         # when the settings arrive; the colour and the left are the defaults and write nothing. Constants only, as above.
         extra = (b' data-rail="mono"' if w.get('rail') == 'mono' else b'') + (b' data-rail-place="top"' if w.get('rail_place') == 'top' else b'')
+        # D426: the courses list kept beside the rail (the default hides it behind its «Εμφάνιση» tab); S2b: a space other than «Όλα μαζί».
+        extra += b' data-courses="pinned"' if w.get('courses_panel') == 'pinned' else b''
+        extra += {'courses': b' data-space="courses"', 'community': b' data-space="community"'}.get(w.get('space'), b'')
         page = data.replace(*self.INTRO_OFF, 1) if off else data
         if extra:
             head = self.INTRO_OFF[1] if off else self.INTRO_OFF[0]

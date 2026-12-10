@@ -5,7 +5,7 @@ html[data-shell=new] .feed-head{padding:4px 4px 2px;border:0;background:transpar
 html[data-shell=new] .feed-head h2{margin:0 0 4px;font-size:1.5rem;letter-spacing:-.02em}
 html[data-shell=new] .feed-head p{margin:0;color:var(--k-536d81);font-size:.9rem;line-height:1.45}
 html[data-shell=new] .feed-sec{display:grid;gap:8px}
-html[data-shell=new] .feed-sec>h3{margin:6px 4px 0;font-size:.78rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--k-6f889c)}
+html[data-shell=new] .feed-sec>h3{margin:6px 4px 0;font-size:.78rem;font-weight:650;letter-spacing:.08em;text-transform:uppercase;color:var(--k-6f889c)}
 html[data-shell=new] .feed-list,html[data-shell=new] .feed-sublist{display:grid;gap:8px;margin:0;padding:0;list-style:none}
 html[data-shell=new] .feed-empty{margin:0 4px;color:var(--k-6f889c);font-size:.9rem}
 html[data-shell=new] .feed-foot{margin:8px 4px 0;color:var(--k-6f889c);font-size:.8rem}
@@ -18,7 +18,7 @@ html[data-shell=new] .feed-open{flex:1;min-width:0;display:grid;gap:4px;padding:
 html[data-shell=new] .feed-open:hover{background:transparent}
 html[data-shell=new] .feed-open:focus-visible,html[data-shell=new] .feed-course-name:focus-visible,html[data-shell=new] .feed-count:focus-visible,html[data-shell=new] .feed-file-open:focus-visible,html[data-shell=new] .feed-more:focus-visible,html[data-shell=new] .home-feed-open:focus-visible,html[data-shell=new] .home-feed-all:focus-visible{outline:2px solid var(--k-0095f6);outline-offset:2px}
 html[data-shell=new] .feed-line{display:flex;gap:8px;align-items:baseline;min-width:0}
-html[data-shell=new] .feed-line b{font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html[data-shell=new] .feed-line b{font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 html[data-shell=new] .feed-kind{color:var(--k-536d81);font-size:.84rem;white-space:nowrap}
 html[data-shell=new] .feed-time{margin-left:auto;flex:none;color:var(--k-6f889c);font-size:.78rem;font-variant-numeric:tabular-nums}
 html[data-shell=new] .feed-body{display:grid;gap:3px;min-width:0}
@@ -30,9 +30,9 @@ html[data-shell=new] .feed-msg.liked .feed-heart{animation:feed-heart-in .28s cu
 @keyframes feed-heart-in{from{transform:scale(.4);opacity:0}to{transform:scale(1);opacity:1}}
 html[data-shell=new] .feed-course,html[data-shell=new] .feed-files{display:grid;gap:8px}
 html[data-shell=new] .feed-course-head{display:flex;gap:10px;align-items:center;min-width:0}
-html[data-shell=new] .feed-course-av{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--k-e0edf8);color:var(--k-17344d);font-weight:800;font-size:.9rem}
-html[data-shell=new] .feed-course-name{min-width:0;padding:0;border:0;border-radius:8px;background:transparent;font:inherit;font-weight:800;text-align:left;color:inherit;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
-html[data-shell=new] .feed-count{flex:none;padding:3px 10px;border:0;border-radius:999px;background:var(--k-0095f6);color:var(--k-ffffff);font-size:.78rem;font-weight:700;cursor:pointer}
+html[data-shell=new] .feed-course-av{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--k-e0edf8);color:var(--k-17344d);font-weight:650;font-size:.9rem}
+html[data-shell=new] .feed-course-name{min-width:0;padding:0;border:0;border-radius:8px;background:transparent;font:inherit;font-weight:650;text-align:left;color:inherit;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
+html[data-shell=new] .feed-count{flex:none;padding:3px 10px;border:0;border-radius:999px;background:var(--k-0095f6);color:var(--k-ffffff);font-size:.78rem;font-weight:600;cursor:pointer}
 html[data-shell=new] .feed-count.static{background:var(--k-eef3f8);color:var(--k-17344d);cursor:default}
 html[data-shell=new] .feed-sublist{margin-left:44px}
 html[data-shell=new] .feed-sublist .feed-card{padding:8px 10px;border-radius:16px;background:var(--k-ffffff)}
@@ -50,8 +50,8 @@ html[data-shell=new] .chat-avatar[data-ring]::before{content:"";position:absolut
 /* the home's three rows */
 html[data-shell=new] .home-feed{margin:18px 0 4px}
 html[data-shell=new] .home-feed-head{display:flex;align-items:center;gap:10px;margin:0 0 8px}
-html[data-shell=new] .home-feed-head h3{margin:0;font-size:.78rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--k-6f889c)}
-html[data-shell=new] .home-feed-all{margin-left:auto;padding:3px 12px;border:0;border-radius:999px;background:var(--k-e0edf8);color:var(--k-17344d);font:inherit;font-size:.8rem;font-weight:700;cursor:pointer}
+html[data-shell=new] .home-feed-head h3{margin:0;font-size:.78rem;font-weight:650;letter-spacing:.08em;text-transform:uppercase;color:var(--k-6f889c)}
+html[data-shell=new] .home-feed-all{margin-left:auto;padding:3px 12px;border:0;border-radius:999px;background:var(--k-e0edf8);color:var(--k-17344d);font:inherit;font-size:.8rem;font-weight:600;cursor:pointer}
 html[data-shell=new] .home-feed-list{display:grid;gap:6px;margin:0;padding:0;list-style:none}
 html[data-shell=new] .home-feed-row{border:1px solid var(--k-d2e0ec);border-radius:18px;background:var(--k-ffffff)}
 html[data-shell=new] .home-feed-row.fresh{border-color:var(--k-0095f6);background:var(--k-f4faff)}
@@ -61,6 +61,6 @@ html[data-shell=new] .home-feed-open .feed-av{width:30px;height:30px;font-size:.
 html[data-shell=new] .home-feed-text{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* the rail's count */
 html[data-shell=new] aside>nav>button#feed{position:relative}
-html[data-shell=new] aside>nav>button#feed[data-badge]::before{display:grid;place-items:center;content:attr(data-badge);position:absolute;right:2px;top:2px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--k-ff3040);color:var(--k-ffffff);font-size:.68rem;font-weight:800;line-height:1;box-shadow:0 0 0 2px var(--k-ffffff)}
+html[data-shell=new] aside>nav>button#feed[data-badge]::before{display:grid;place-items:center;content:attr(data-badge);position:absolute;right:2px;top:2px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--k-ff3040);color:var(--k-ffffff);font-size:.68rem;font-weight:650;line-height:1;box-shadow:0 0 0 2px var(--k-ffffff)}
 @media (max-width:640px){html[data-shell=new] .feed-sublist,html[data-shell=new] .feed-rest{margin-left:0}}
 @media (prefers-reduced-motion:reduce){html[data-shell=new] .feed-msg.liked .feed-heart,html[data-shell=new] .feed-card{animation:none;transition:none}}

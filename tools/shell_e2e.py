@@ -341,7 +341,11 @@ def run_d3(browser, server, out, infra_url, theme):
     page.keyboard.press('ArrowRight')
     expect(root.locator('.k-tabpanel .course-chat')).to_be_visible()
     page.keyboard.press('ArrowRight')
-    expect(root.locator('.k-tabpanel .course-forum')).to_be_visible()
+    # D426: the Forum tab: the course's board by default (none known for a course with no semester or flow: «όρισε μία»), its change
+    # hidden until asked, and the person's own Forum threads with their form.
+    expect(root.locator('.k-tabpanel [data-forum-tab]')).to_be_visible()
+    expect(root.locator('.k-tabpanel .forum-tab-edit summary')).to_be_visible()
+    expect(root.locator('.k-tabpanel [data-forum-add]')).to_be_visible()
     page.keyboard.press('End')
     wait_js(page, "() => document.activeElement.dataset.tab === 'stats'")
     # G3 without an infrastructure: «Δεν βρέθηκε υποδομή».

@@ -102,6 +102,10 @@ jobs:
         run: python -m tools.posts_e2e
       - name: Back and forward, the coloured rail, the rail at the top (S2a, D420), offline
         run: python -m tools.nav_history_e2e
+      - name: The course list as a pop-up, Settings ▸ Navigator, the Forum tab, related discussions, chat threads (D426), offline
+        run: python -m tools.courses_forum_e2e
+      - name: The three spaces and the display choices (S2b, D426), offline
+        run: python -m tools.spaces_e2e
       - name: Private messages and posts between two copies on one network (D413, D414), 127.0.0.1 only
         run: python -m tools.posts_lan_e2e
       - name: Image to equation from anywhere (drop, paste, crop, builder, editor), MOCK recognizer, offline (D386)
@@ -264,6 +268,12 @@ jobs:
       - name: Back and forward, the rail at the top (${{ matrix.engine }}) (S2a, D420)
         if: runner.os == 'Linux'
         run: python -m tools.nav_history_e2e
+      - name: The course list as a pop-up, Settings ▸ Navigator, the Forum tab, related discussions, chat threads (D426) (${{ matrix.engine }})
+        if: runner.os == 'Linux'
+        run: python -m tools.courses_forum_e2e
+      - name: The three spaces and the display choices (S2b, D426) (${{ matrix.engine }})
+        if: runner.os == 'Linux'
+        run: python -m tools.spaces_e2e
       - name: Image to equation from anywhere (${{ matrix.engine }}), MOCK recognizer (D386)
         if: runner.os == 'Linux'
         run: python -m tools.imgtex_e2e
@@ -351,6 +361,12 @@ jobs:
       - name: Back and forward, the rail at the top (webkit, macOS) (S2a, D420)
         if: runner.os == 'macOS'
         run: python -m tools.nav_history_e2e
+      - name: The course list as a pop-up, Settings ▸ Navigator, the Forum tab, related discussions, chat threads (D426) (${{ matrix.engine }})
+        if: runner.os == 'macOS'
+        run: python -m tools.courses_forum_e2e
+      - name: The three spaces and the display choices (S2b, D426) (${{ matrix.engine }})
+        if: runner.os == 'macOS'
+        run: python -m tools.spaces_e2e
       - name: Image to equation from anywhere (webkit, macOS), MOCK recognizer (D386)
         if: runner.os == 'macOS'
         run: python -m tools.imgtex_e2e

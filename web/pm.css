@@ -7,7 +7,7 @@
 /* the new shell's rail has white doors that turn dark when current: the private one keeps the green of «safe» until then */
 html[data-shell=new] .chat-server.pm:not([aria-current=true]):not(:hover) { background: var(--k-ffffff); color: var(--k-1d6a3a) !important; }
 .chat-server.pm svg { width: 22px; height: 22px; }
-.pm-rail-badge { position: absolute; right: -4px; top: -4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--k-e5484d); color: var(--k-ffffff); font-size: .68rem; font-weight: 700; line-height: 18px; text-align: center; box-shadow: 0 0 0 3px var(--chat-rail); }
+.pm-rail-badge { position: absolute; right: -4px; top: -4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--k-e5484d); color: var(--k-ffffff); font-size: .68rem; font-weight: 600; line-height: 18px; text-align: center; box-shadow: 0 0 0 3px var(--chat-rail); }
 
 /* the two columns only show in the private mode, and the public ones only outside it. They have names of their own (never .chat-side, .chat-main,
    .chat-head, .chat-log): a page, a test or a script that looks for the chat's column finds one, so what they need of those rules is written here */
@@ -26,12 +26,12 @@ html[data-shell=new] .pm-head { height: auto; min-height: 56px; flex-wrap: wrap;
 /* the inbox */
 .pm-side { overflow: hidden; }
 .pm-side-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 14px 12px 8px 16px; }
-.pm-side-title { margin: 0 !important; font-size: 1.25rem !important; font-weight: 800; color: var(--chat-text); letter-spacing: -.01em; }
+.pm-side-title { margin: 0 !important; font-size: 1.25rem !important; font-weight: 650; color: var(--chat-text); letter-spacing: -.01em; }
 .pm-side-tools { display: flex; gap: 2px; }
 .pm-tool { padding: 6px !important; border-radius: 50% !important; }
 .pm-tool svg { width: 20px; height: 20px; display: block; }
 .pm-list { flex: 1; min-height: 0; overflow: auto; padding: 2px 6px 12px; display: flex; flex-direction: column; gap: 1px; }
-.pm-section { padding: 12px 10px 4px; font-size: .7rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--chat-mute); }
+.pm-section { padding: 12px 10px 4px; font-size: .7rem; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--chat-mute); }
 .pm-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 10px; border: 0; border-radius: 10px; background: none; color: var(--chat-text) !important; text-align: left; }
 .pm-row:hover, .pm-row:focus-visible { background: var(--chat-hover); }
 .pm-row.active { background: var(--chat-active); }
@@ -40,14 +40,14 @@ html[data-shell=new] .pm-head { height: auto; min-height: 56px; flex-wrap: wrap;
 .pm-row-body { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .pm-row-top { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
 .pm-row-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: .95rem; }
-.pm-row.unread .pm-row-name { font-weight: 800; }
+.pm-row.unread .pm-row-name { font-weight: 650; }
 .pm-check { flex: none; color: var(--k-1d8a5e); font-size: .75rem; }
 .pm-tag { flex: none; padding: 0 6px; border-radius: 8px; background: var(--chat-hover); color: var(--chat-mute); font-size: .65rem; font-weight: 600; }
 .pm-row-when { margin-left: auto; flex: none; color: var(--chat-mute); font-size: .72rem; }
 .pm-row-line { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
 .pm-row-last { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--chat-mute); font-size: .84rem; }
 .pm-row.unread .pm-row-last { color: var(--chat-text); font-weight: 600; }
-.pm-badge { flex: none; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--k-2fa3e0); color: var(--k-ffffff); font-size: .72rem; font-weight: 700; line-height: 20px; text-align: center; }
+.pm-badge { flex: none; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--k-2fa3e0); color: var(--k-ffffff); font-size: .72rem; font-weight: 600; line-height: 20px; text-align: center; }
 .pm-invite-icon { flex: none; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: var(--chat-hover); color: var(--chat-mute); }
 .pm-rehearse { margin: 10px 10px 0; padding: 9px 12px; border: 1px dashed var(--chat-mute); border-radius: 10px; background: none; color: var(--chat-mute) !important; font-size: .85rem; }
 .pm-rehearse:hover, .pm-rehearse:focus-visible { background: var(--chat-hover); color: var(--chat-text) !important; }
@@ -60,11 +60,11 @@ html[data-shell=new] .pm-head { height: auto; min-height: 56px; flex-wrap: wrap;
 
 /* the head of a conversation */
 .pm-head { gap: 8px; }
-.pm-head-title { font-weight: 700; }
+.pm-head-title { font-weight: 600; }
 .pm-who { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; }
 .pm-who .chat-avatar { width: 34px; height: 34px; font-size: .8rem; }
 .pm-who-text { min-width: 0; display: grid; line-height: 1.2; }
-.pm-who-name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pm-who-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pm-who-sub { display: flex; align-items: center; gap: 4px; color: var(--k-5d7589); font-size: .72rem; }
 .pm-lock-ic svg { width: 12px; height: 12px; display: block; }
 .pm-head-tools { position: relative; display: flex; align-items: center; gap: 2px; }
@@ -104,7 +104,7 @@ html[data-shell=new] .pm-head { height: auto; min-height: 56px; flex-wrap: wrap;
 .pm-heart { position: absolute; bottom: -11px; right: 8px; padding: 1px 4px; border-radius: 11px; background: var(--k-ffffff); box-shadow: 0 1px 4px var(--k-0b1a2840); font-size: .78rem; line-height: 1.3; }
 .pm-msg.theirs .pm-heart { right: auto; left: 8px; }
 .pm-quote { max-width: 100%; margin-bottom: -10px; padding: 6px 12px 16px; border-radius: 16px; background: var(--k-dfe9f2); color: var(--k-4a6479); font-size: .78rem; line-height: 1.3; display: grid; gap: 1px; overflow: hidden; }
-.pm-quote-who { font-weight: 700; }
+.pm-quote-who { font-weight: 600; }
 .pm-quote-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pm-msg-tools { flex: none; display: flex; align-items: center; gap: 0; align-self: center; }
 .pm-mini { padding: 4px !important; border-radius: 50% !important; color: var(--k-7a8d9d) !important; }
@@ -151,7 +151,7 @@ html[data-shell=new] .pm-head { height: auto; min-height: 56px; flex-wrap: wrap;
 .pm-err { min-height: 1.2em; margin: 6px 0 0; color: var(--k-b3261e); font-size: .84rem; }
 .pm-safety { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px 6px; margin: 10px 0 14px; padding: 14px 10px; border-radius: 10px; background: var(--k-f1f6fa); font: 700 1.05rem/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: .06em; text-align: center; color: var(--k-20364a); }
 .pm-kept { margin: 8px 0; padding: 8px 10px; border-radius: 8px; background: var(--k-f1f6fa); }
-.pm-kept-head { font-size: .75rem; font-weight: 700; color: var(--k-3c566c); overflow-wrap: anywhere; }
+.pm-kept-head { font-size: .75rem; font-weight: 600; color: var(--k-3c566c); overflow-wrap: anywhere; }
 .pm-kept-env { margin: 6px 0 0; max-height: 150px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: .7rem/1.35 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--k-20364a); }
 
 @container chat (max-width: 700px) {
@@ -176,7 +176,7 @@ html[data-shell=new] .pm-head { height: auto; min-height: 56px; flex-wrap: wrap;
 .pm-tab.active { color: var(--k-1f72aa) !important; border-bottom-color: var(--k-2888c7); }
 .pm-tab .pm-badge { height: 16px; min-width: 16px; line-height: 16px; font-size: .64rem; padding: 0 4px; }
 .pm-tab-add { color: var(--k-2888c7) !important; }
-.pm-author { display: block; margin: 6px 0 2px 4px; color: var(--c, var(--k-2888c7)); font-size: .74rem; font-weight: 700; }
+.pm-author { display: block; margin: 6px 0 2px 4px; color: var(--c, var(--k-2888c7)); font-size: .74rem; font-weight: 600; }
 .pm-group-card { max-width: 440px; margin: 0 auto; padding: 32px 20px; display: grid; gap: 12px; justify-items: center; text-align: center; color: var(--k-20364a); }
 .pm-group-card h2 { margin: 0; font-size: 1.3rem; }
 .pm-chips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }

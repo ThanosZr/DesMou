@@ -96,7 +96,7 @@ button.danger{border-color:var(--k-b9473a);color:var(--k-8d2a1f);background:var(
 .dt-cells{border-collapse:collapse}
 .dt-cells td{padding:2px;border:1px solid var(--k-e3ebf2)}
 .dt-cells input{width:9em;border:0;border-radius:3px;padding:3px 5px;font-size:.86rem;background:transparent}
-.dt-head-row input{font-weight:700;background:var(--k-eef4f9)}
+.dt-head-row input{font-weight:600;background:var(--k-eef4f9)}
 .dt-align{width:100%;padding:.15rem .3rem;font-size:.78rem}
 .dt-paste textarea{width:100%;font:12.5px/1.4 ui-monospace,Consolas,Menlo,monospace}
 .dt-cover-form input[type=color]{width:3.6em;height:2.2em;padding:2px}
@@ -105,14 +105,14 @@ button.danger{border-color:var(--k-b9473a);color:var(--k-8d2a1f);background:var(
 /* The cover sheet: first page of the Markdown preview and of its print. */
 .dt-cover{display:flex;flex-direction:column;align-items:center;text-align:center;gap:.55em;aspect-ratio:210/297;max-width:520px;margin:0 auto 18px;padding:12% 9% 8%;
   background:var(--k-ffffff);border:1px solid var(--line);box-shadow:0 1px 5px rgba(20,40,60,.14);color:var(--k-1b2c3b);overflow:hidden;overflow-wrap:anywhere}
-.dt-cover-title{font-size:1.75em;font-weight:700;line-height:1.2;color:var(--dt-accent,var(--k-1f4e79))}
+.dt-cover-title{font-size:1.75em;font-weight:600;line-height:1.2;color:var(--dt-accent,var(--k-1f4e79))}
 .dt-cover-rule{width:50%;height:2px;background:var(--dt-accent,var(--k-1f4e79));margin:.2em 0 .6em}
 .dt-cover-sub{font-size:1.15em}
 .dt-cover-foot{margin-top:auto;display:grid;gap:.35em;font-size:1.1em}
-.dt-cover-team .dt-cover-brand{margin-top:6%;font-size:1.05em;font-weight:700;letter-spacing:.04em;color:var(--dt-accent,var(--k-7446a7))}
+.dt-cover-team .dt-cover-brand{margin-top:6%;font-size:1.05em;font-weight:600;letter-spacing:.04em;color:var(--dt-accent,var(--k-7446a7))}
 .dt-cover-team .dt-cover-title{color:var(--k-222436);margin-top:8%}
 .dt-cover-people{display:grid;grid-template-columns:auto auto;gap:.35em 1em;margin:14% 0 0;justify-content:center;text-align:left}
-.dt-cover-people dt{font-weight:700;text-align:right}
+.dt-cover-people dt{font-weight:600;text-align:right}
 .dt-cover-people dd{margin:0}
 .dt-cover-tag{margin-top:auto;font-style:italic}
 @media print{

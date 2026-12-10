@@ -48,6 +48,12 @@ def run(browser, root, out):
             expect(chat.locator('.chat-ch[aria-current=page] .chat-ch-name')).to_have_text('general')
             expect(chat.locator('.chat-title-name')).to_have_text('general')
             expect(chat.locator('.chat-welcome h3')).to_have_text('Welcome to #general!')
+            # D426 (USER 10/12/2026 14:28): with no reply or edit going, nothing is drawn above the composer's box: the empty
+            # reply bar is not displayed (its display rule once beat the hidden attribute and drew a dark strip there).
+            expect(chat.locator('.chat-replybar')).to_be_hidden()
+            gap = page.evaluate("""() => {const c = document.querySelector('.chat-compose'), b = c.querySelector('.chat-box');
+                return [...c.children].filter(e => e !== b && e.getBoundingClientRect().height > 0 && e.getBoundingClientRect().bottom <= b.getBoundingClientRect().top + 1).length;}""")
+            require(gap == 0, 'nothing drawn above the empty composer, found %d' % gap)
             expect(chat.locator('.chat-me-name')).not_to_be_empty()
             expect(chat.locator('.chat-banner')).to_contain_text('stay on this computer')
             chat.locator('.chat-banner-btn.quiet').click()

@@ -144,15 +144,15 @@ def run(browser, server, root):
         require(opened[-1] == DiscordWindow.URL, 'sidebar discord address')
         out['discord'] = 'passed'
         opened.clear()  # the Forum checks below count the Forum's own links
-        # Forum: the default ΣΗΜΜΥ address; a course without a link gets the Forum itself.
+        # Forum: the default ΣΗΜΜΥ address; D426: a course without a link of its own gets its board on the Forum (its semester's).
         answer = ask(page, 'forum discussions for signals')
-        expect(answer).to_contain_text('No discussion link for this course yet')
-        answer.get_by_role('button', name='Open the Forum', exact=True).click()
+        expect(answer).to_contain_text('Forum discussions of')
+        answer.locator('.navigator-item button').first.click()
         deadline = time.monotonic() + 5
         while not opened:
-            require(time.monotonic() < deadline, 'forum home not opened')
+            require(time.monotonic() < deadline, 'forum board not opened')
             page.wait_for_timeout(50)
-        require(opened == [FORUM + '/'], 'forum home: %r' % opened)
+        require(len(opened) == 1 and opened[0].startswith(FORUM + '/viewforum.php?f='), 'the course\'s board: %r' % opened)
         # A search address (test value on the same host) and course links, only on that host.
         tool(page, '#settings-open').click()
         expect(page.locator('#settings-forum-url')).to_have_value(FORUM + '/')
@@ -166,7 +166,7 @@ def run(browser, server, root):
         while len(opened) < 2:
             require(time.monotonic() < deadline, 'forum link not opened')
             page.wait_for_timeout(50)
-        require(opened[-1].startswith(FORUM + '/search-test?q=') and '%CE%A3' in opened[-1], 'search link with the course title: %r' % opened[-1])
+        require(opened[-1] == opened[0], 'the board, known, is still preferred to a search: %r' % opened[-1])
         page.locator('#forum').click()
         row = page.locator('.forum-course', has_text='Γραμμική Άλγεβρα')
         row.locator('input').fill('https://other.example.org/t/1')
@@ -182,8 +182,8 @@ def run(browser, server, root):
                                                                     body: JSON.stringify({url: u})}).then(r => r.status)''', 'https://other.example.org/x')
         require(status == 400, 'a link on another host is refused (%s)' % status)
         page.locator('#courses button[data-cm-course]', has_text='Γραμμική Άλγεβρα').first.click()
-        course_tab(page, 'forum')  # D346: the course page's forum button is on its Forum tab
-        page.locator('.k-course .course-forum >> visible=true').first.click()
+        course_tab(page, 'forum')  # D346: the course page's forum button is on its Forum tab; D426: «Συζητήσεις», the person's link
+        page.locator('.k-course [data-forum-link=own] >> visible=true').first.click()
         deadline = time.monotonic() + 5
         while len(opened) < 4:
             require(time.monotonic() < deadline, 'course page forum button')

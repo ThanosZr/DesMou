@@ -1052,7 +1052,7 @@ function navAskIn(s,text,exact=false){
 function navigatorDraw(s,focusAnswer=false){
     const panel=s.panel;if(!panel?.isConnected)return;
     const root=node('div');root.className='navigator-root';
-    const head=node('div');head.className='planner-head';head.append(node('h2',nw('title')),node('p',nw('local')));root.append(head);
+    const head=node('div');head.className='planner-head';head.append(node('h2',nw('title')));root.append(head); // D426: «local» and the model's controls moved to Settings ▸ Navigator
     if(typeof navModelBar==='function')head.append(navModelBar(s)); // D222: the optional model
     // USER D111 (D112): old questions can be hidden (▾/▸), removed one by one (✕) or all at once.
     if(s.log.length){const clear=button(nw('clear'),()=>{s.log=[];navigatorDraw(s);});clear.className='navigator-clear';clear.dataset.navClear='1';head.append(clear);}

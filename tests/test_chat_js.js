@@ -254,5 +254,13 @@ eq(run("chatMarkRanges(chatSnippet('see @Thales#6891 now', ['#6891']), ['#6891']
   run('chat.state = null; chat.current = null; workspaceOpen = () => {};');
   await run("chatOpen('ntua-ece:course:3008')");
   eq([run('chat.state'), run('chat.failed')], [null, true], 'a failed load: no state, no throw');
+  // D426: threads of answers, built from the loaded messages: a message and every answer under it, at any depth; a reply in a thread answers its root.
+  run(`chat.current = 'ch:t'; chat.messages.set('ch:t', { items: [
+    { id: 'a', text: 'root', author: 'x', at: 1, reactions: [] }, { id: 'b', text: 'answer', author: 'y', at: 2, reply: { id: 'a' }, reactions: [] },
+    { id: 'c', text: 'deeper', author: 'x', at: 3, reply: { id: 'b' }, reactions: [] }, { id: 'd', text: 'other', author: 'z', at: 4, reactions: [] }] });`);
+  eq(run(`[chatReplyCount('a'), chatReplyCount('b'), chatReplyCount('d')]`), [2, 1, 0], 'answers counted under a message, at any depth');
+  eq(run(`chatThreadItems(chat.messages.get('ch:t').items, 'a').map(x => x.id)`), ['a', 'b', 'c'], 'a thread is its message and the answers under it');
+  eq(run(`chatReplyThreads('ch:t').map(t => [t.root, t.count])`), [['a', 2], ['b', 1]], 'the loaded channel\'s threads, by their latest answer');
+  eq(run(`chatReplyThreads('nope')`), [], 'none for a channel not loaded');
   console.log(`chat JS contract: ${checks} checks passed`);
 })().catch((e) => { console.error(e); process.exit(1); });

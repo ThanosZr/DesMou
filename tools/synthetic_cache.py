@@ -43,14 +43,29 @@ def seed_catalogue(root):
     return cache.publish(cache.head()[0], manifest, ctx)
 
 
-def seed(root):
-    """Synthetic catalogue plus the pinned synthetic PDFs used by viewer tests."""
+def seed(root, courses_panel='pinned'):
+    """Synthetic catalogue plus the pinned synthetic PDFs used by viewer tests.
+
+    D426: DesMou hides the course list by default (its «Εμφάνιση» tab opens it); the browser checks written before D426 pick courses
+    from the list beside the rail, so the seed keeps it pinned there unless `courses_panel` says 'popup' (tools/shell_e2e.py checks the
+    default), and None stores no settings at all."""
     from tools.pdf_e2e import seed_pdf
     # macOS: the temporary folder is reached through a link (/var -> /private/var), which
     # DesMou's cache refuses; the folder's real path is the same folder (USER D257, WebKit on macOS).
     root = Path(root).resolve(strict=True)
     seed_catalogue(root)
+    if courses_panel is not None and courses_panel != 'popup':
+        pin_courses(root, courses_panel)
     return seed_pdf(root)
+
+
+def pin_courses(root, courses_panel='pinned'):
+    """D426: store settings that keep the course list beside the rail (the layout the checks before D426 were written for)."""
+    from desmou.api.settings import SettingsAPI
+    from desmou.core.settings import default_settings
+    value = default_settings()
+    value['workspace']['courses_panel'] = courses_panel
+    SettingsAPI(root).write({'expected': None, 'value': value})
 
 
 class OfflineTransport(PublicTransport):

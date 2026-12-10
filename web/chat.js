@@ -19,6 +19,7 @@ const chatWords={en:{
   welcome:'Welcome to #{n}!',welcomeText:'This is the start of the #{n} channel.',welcomeCourse:'Questions and discussion on the course “{n}”. Be kind; give the exercise and what you tried.',openCourse:'Open the course',
   today:'Today',yesterday:'Yesterday',newMessages:'NEW',edited:'(edited)',older:'Load older messages',loading:'Loading…',
   message:'Message #{n}',send:'Send',hint:'Enter to send · Shift+Enter new line · Markdown and $LaTeX$ · ↑ edits your last message',
+  threadOne:'1 answer',threadMany:'{n} answers',threadBack:'The whole channel',threadOf:'Thread of {n}',
   replyTo:'Replying to {n}',editing:'Editing your message',cancel:'Cancel',reply:'Reply',like:'Like',edit:'Edit',del:'Delete',react:'Add a reaction',
   deleteAsk:'Delete this message?',yes:'Delete',no:'Keep',replyDeleted:'The original message was deleted.',jump:'Jump to the message',
   name:'Channel name',category:'Category',topic:'Topic (optional)',topicPh:'What is this channel about?',create:'Create',save:'Save',close:'Close',
@@ -39,6 +40,7 @@ el:{
   welcome:'Καλώς ήρθες στο #{n}!',welcomeText:'Αυτή είναι η αρχή του καναλιού #{n}.',welcomeCourse:'Ερωτήσεις και συζήτηση για το μάθημα «{n}». Με ευγένεια· γράψε την άσκηση και τι δοκίμασες.',openCourse:'Άνοιγμα του μαθήματος',
   today:'Σήμερα',yesterday:'Χθες',newMessages:'ΝΕΑ',edited:'(επεξεργάστηκε)',older:'Φόρτωση παλαιότερων μηνυμάτων',loading:'Φόρτωση…',
   message:'Μήνυμα στο #{n}',send:'Αποστολή',hint:'Enter αποστολή · Shift+Enter νέα γραμμή · Markdown και $LaTeX$ · ↑ επεξεργασία του τελευταίου σου μηνύματος',
+  threadOne:'1 απάντηση',threadMany:'{n} απαντήσεις',threadBack:'Όλο το κανάλι',threadOf:'Νήμα του {n}',
   replyTo:'Απάντηση σε {n}',editing:'Επεξεργασία του μηνύματός σου',cancel:'Ακύρωση',reply:'Απάντηση',like:'Μου αρέσει',edit:'Επεξεργασία',del:'Διαγραφή',react:'Προσθήκη αντίδρασης',
   deleteAsk:'Διαγραφή αυτού του μηνύματος;',yes:'Διαγραφή',no:'Όχι',replyDeleted:'Το αρχικό μήνυμα διαγράφηκε.',jump:'Μετάβαση στο μήνυμα',
   name:'Όνομα καναλιού',category:'Κατηγορία',topic:'Θέμα (προαιρετικό)',topicPh:'Τι αφορά αυτό το κανάλι;',create:'Δημιουργία',save:'Αποθήκευση',close:'Κλείσιμο',
@@ -268,7 +270,7 @@ async function chatMarkRead(){
 }
 async function chatSelect(ch){
   if(!chatChannel(ch))return;
-  chat.current=ch;chat.reply=null;chat.edit=null;chat.confirm=null;chat.picker=null;chat.side=false;chat.menu=false;
+  chat.current=ch;chat.reply=null;chat.edit=null;chat.confirm=null;chat.picker=null;chat.side=false;chat.menu=false;chat.thread=null;
   if(typeof histNote==='function')histNote(); // S2a: a channel is a place (web/navhistory.js)
   try{localStorage.setItem('desmou.chat.channel',ch);}catch{}
   chat.readAtOpen.set(ch,chat.state?.prefs?.read?.[ch]??0);
@@ -291,7 +293,7 @@ async function chatSend(text){
   const s=chat.state,ch=chat.current;if(!s||!ch)return false;
   const body=String(text).replace(/\s+$/,'');if(!body.trim())return false;
   if([...body].length>s.limits.text){chat.notice='tooLong';chatDrawAll();return false;}
-  const r=chat.edit?await chatOp('msg.edit',{msg:chat.edit,text:body}):await chatOp('msg.post',{ch,text:body,reply:chat.reply});
+  const r=chat.edit?await chatOp('msg.edit',{msg:chat.edit,text:body}):await chatOp('msg.post',{ch,text:body,reply:chat.reply||chat.thread||null}); // D426: in a thread, an answer to its first message
   if(!r){chatDrawAll();return false;}
   chat.reply=null;chat.edit=null;chat.drafts.delete(ch);
   try{await chatLoadMessages(ch);}catch{}
@@ -531,6 +533,19 @@ function chatDrawBanner(v){
   const pb=chatPinBar();if(pb)parts.push(pb);
   v.banner.replaceChildren(...parts);
 }
+// ---------------------------------------------------------------- D426: threads of answers (USER 10/12/2026, «νήματα απαντήσεων στο chat»)
+// Built from the loaded messages: an answer names the message it answers (m.reply.id); a thread is a message and every answer under it,
+// at any depth. Nothing new is stored or sent: a thread is a view of the channel.
+function chatReplyIndex(items){const by=new Map();for(const x of items||[]){const r=x.reply?.id;if(r){if(!by.has(r))by.set(r,[]);by.get(r).push(x.id);}}return by;}
+function chatReplyCount(id){const entry=chat.messages.get(chat.current);if(!entry)return 0;
+  if(entry._replies?.items!==entry.items||entry._replies.n!==entry.items.length)entry._replies={items:entry.items,n:entry.items.length,by:chatReplyIndex(entry.items)};
+  let n=0;const seen=new Set([id]),todo=[id];while(todo.length){for(const k of entry._replies.by.get(todo.pop())||[])if(!seen.has(k)){seen.add(k);n++;todo.push(k);}}return n;}
+function chatThreadItems(items,root){const by=chatReplyIndex(items),keep=new Set([root]),todo=[root];while(todo.length)for(const k of by.get(todo.pop())||[])if(!keep.has(k)){keep.add(k);todo.push(k);}return items.filter(x=>keep.has(x.id));}
+function chatThreadOpen(id){chat.thread=id||null;chat.reply=null;chatDrawAll();if(typeof histNote==='function')histNote();chatFocusComposer();}
+// {root, text, author, count, at} of the loaded channel `ch`'s threads with at least one answer, newest first (web/threads.js lists them).
+function chatReplyThreads(ch){const entry=chat.messages.get(ch);if(!entry)return [];const by=chatReplyIndex(entry.items),out=[];
+  for(const m of entry.items){if(!by.has(m.id)||m.deleted)continue;const all=chatThreadItems(entry.items,m.id);out.push({root:m.id,text:String(m.text||''),author:m.author,count:all.length-1,at:all.at(-1)?.at||m.at,words:all.map(x=>x.text||'').join(' ').slice(0,1200)});}
+  return out.sort((a,b)=>b.at-a.at);}
 function chatDrawLog(v,scrollEnd){
   const log=v.log,atEnd=log.scrollHeight-log.scrollTop-log.clientHeight<40,oldTop=log.scrollTop;
   const c=chatChannel(chat.current),entry=chat.messages.get(chat.current);
@@ -542,9 +557,17 @@ function chatDrawLog(v,scrollEnd){
     w.append(icon,chatEl('h3','',cw('welcome',{n:name})),chatEl('p','',c.kind==='thread'?cw('welcomeThread',{n:c.course.title+' · '+chatThreadLabel(c)}):c.kind==='course'&&c.course?cw('welcomeCourse',{n:c.course.title}):cw('welcomeText',{n:name})+' '+chatChannelTopic(c)));
     parts.push(w);
   }
+  if(entry&&chat.thread){ // D426: the thread's bar, and only its messages below
+    const root=entry.items.find(x=>x.id===chat.thread);
+    if(!root)chat.thread=null;
+    else{const bar=chatEl('div','chat-thread-bar');bar.setAttribute('role','group');
+      const back=chatBtn('chat-thread-back',cw('threadBack'),null,()=>chatThreadOpen(null));if(typeof shellIcon==='function')back.prepend(shellIcon('chevronleft'));back.dataset.focus='thread-back';
+      bar.append(back,chatEl('span','chat-thread-title',cw('threadOf',{n:chatProfile(root.author).name})+' · '+String(root.text||'').replace(/\s+/g,' ').slice(0,90)));parts.push(bar);}
+  }
   if(entry){
     const me=chat.state.me.author,read=chat.readAtOpen.get(chat.current)??Infinity;
-    for(const row of chatPlan(entry.items,me,read)){
+    const items=chat.thread?chatThreadItems(entry.items,chat.thread):entry.items;
+    for(const row of chatPlan(items,me,read)){
       if(row.t==='day'){const d=chatEl('div','chat-day');d.setAttribute('role','separator');d.append(chatEl('span','',chatDayLabel(row.at)));parts.push(d);}
       else if(row.t==='new'){const d=chatEl('div','chat-new');d.setAttribute('role','separator');d.append(chatEl('span','',cw('newMessages')));parts.push(d);}
       else parts.push(chatMessage(row.m,row.head));
@@ -590,6 +613,10 @@ function chatMessage(m,head){
     }
     main.append(rs);
   }
+  // D426: a message others answered carries «n απαντήσεις», which opens its thread (the message and every answer under it).
+  const nReplies=chatReplyCount(m.id);
+  if(nReplies&&chat.thread!==m.id){const t=chatBtn('chat-thread-pill',cw(nReplies===1?'threadOne':'threadMany',{n:nReplies}),null,()=>chatThreadOpen(m.id));
+    if(typeof shellIcon==='function')t.prepend(shellIcon('reply'));t.dataset.threadRoot=m.id;main.append(t);}
   if(chat.confirm===m.id){
     const c=chatEl('div','chat-confirm');c.append(chatEl('span','',cw('deleteAsk')));
     const yes=chatBtn('chat-danger',cw('yes'),null,()=>{chat.confirm=null;chatMessageOp('msg.delete',{msg:m.id});});yes.dataset.focus='confirm-'+m.id;
@@ -1099,6 +1126,7 @@ function chatThreadsChanged(){
   chat.sig=sig;
   if(typeof shellThreadsDraw==='function')shellThreadsDraw();
   if(typeof connDrawAll==='function')connDrawAll();
+  if(typeof threadsBoxesDraw==='function')threadsBoxesDraw(); // D426
 }
 // From a course page, a card or the map: the thread of an exam session in the chat, in the area beside the course's page (the page does not
 // move); the course is followed from then on, as when its channel is opened.

@@ -40,8 +40,17 @@ def run(browser, server, root):
         expect(page.locator('#state')).to_have_text('Φορτώθηκε η τοπική cache')
         list_view(page)
         page.locator('#navigator').click()
-        bar = page.locator('[data-nm-bar]')
+        # D426: the Navigator keeps one chip with the model's name; the controls are in Settings ▸ Navigator.
+        chip = page.locator('.navigator-root [data-nm-settings]').first
+        expect(chip).to_have_text('Μοντέλο: Κανόνες')
+        expect(page.locator('.navigator-root [data-nm-bar]')).to_have_count(0)
+        chip.click()
+        dialog = page.locator('#settings-dialog')
+        expect(dialog).to_be_visible()
+        bar = dialog.locator('#settings-navigator [data-nm-bar]')
         expect(bar).to_be_visible()
+        expect(dialog.locator('#settings-navigator legend')).to_have_text('Navigator')
+        expect(bar.locator('[data-nm-select]')).to_be_focused()
         pick = bar.locator('[data-nm-select]')
         expect(pick).to_have_value('rules')
         values = pick.locator('option').evaluate_all('os => os.map(o => o.value)')
@@ -67,6 +76,8 @@ def run(browser, server, root):
             expect(bar.locator('.nm-status')).to_contain_text('SHA-256')
             out['e5_small'] = 'offered for download, not clicked'
         pick.select_option('rules')
+        dialog.locator('#settings-close').click()
+        expect(dialog).to_be_hidden()
         # The rules: a request they do not understand stays the fallback, no model request.
         answer = ask(page, 'ζζζζ ξξξξ')
         expect(answer).to_have_attribute('data-intent', 'fallback')
@@ -74,6 +85,7 @@ def run(browser, server, root):
         # The MOCK model chosen: the choice is kept privately.
         # The Navigator may redraw its bar right after the previous answer; a choice made on the
         # bar it replaces is lost, so the choice is made again on the current bar (at most 3 times).
+        page.locator('.navigator-root [data-nm-settings]').first.click()
         for attempt in range(3):
             page.locator('[data-nm-select]').select_option('test-fake')
             try:
@@ -88,6 +100,9 @@ def run(browser, server, root):
         prefs = json.loads((Path(root) / 'private' / 'navigator.json').read_text(encoding='utf-8'))
         require(prefs == {'v': 1, 'model': 'test-fake'}, 'prefs %r' % prefs)
         expect(page.locator('[data-nm-select]')).to_have_value('test-fake')
+        dialog.locator('#settings-close').click()
+        expect(page.locator('.navigator-root [data-nm-settings]').first).to_contain_text('Μοντέλο: ')
+        expect(page.locator('.navigator-root [data-nm-settings]').first).not_to_have_text('Μοντέλο: Κανόνες')
         # Understood by the rules: answered as before.
         answer = ask(page, 'μετατροπή markdown σε latex')
         expect(answer).to_have_attribute('data-feature', 'md2tex')
@@ -109,8 +124,11 @@ def run(browser, server, root):
         require(out['semantic_feature'] in json.loads(page.evaluate('() => JSON.stringify(FEATURES.map(f => f.id))')), 'a feature of the registry: %r' % out['semantic_feature'])
         expect(answer.get_by_role('button').first).to_be_visible()  # opened only by its own button
         # Back to the rules.
+        page.locator('.navigator-root [data-nm-settings]').first.click()
         page.locator('[data-nm-select]').select_option('rules')
         wait_js(page, '() => nmState && nmState.selected === "rules"')
+        dialog.locator('#settings-close').click()
+        expect(page.locator('.navigator-root [data-nm-settings]').first).to_have_text('Μοντέλο: Κανόνες')
         n = len(model_posts)
         answer = ask(page, 'ζζζζ ξξξξ')
         expect(answer).to_have_attribute('data-intent', 'fallback')

@@ -83,7 +83,7 @@ expect('άλλαξε τη γλώσσα στα αγγλικά', 'language', (x) =
 expect('ομαδοποίησε τα μαθήματα ανά έτος σπουδών', 'group', (x) => x.actions[0][0].includes('έτος σπουδών'));
 expect('ομαδοποίηση ανά εξάμηνο', 'group', (x) => x.actions[0][0].includes('εξάμηνο'));
 eq0(run('settingsValue.forum.url'), 'https://shmmy.ntua.gr/forum/');
-expect('συζητήσεις για σήματα στο forum', 'forum', (x) => x.itemActions.length === 2 && x.itemActions.every((a) => a[1] === false)); // the Forum itself and the Forum view
+expect('συζητήσεις για σήματα στο forum', 'forum', (x) => x.itemActions.length === 1 && x.itemActions[0][0].includes('Σήματα')); // D426: the course's board on the Forum by default
 run("settingsValue.forum={url:'',search:'',courses:{}}");
 expect('συζητήσεις για σήματα στο forum', 'forum', (x) => x.text.includes('Ρυθμίσεις'));
 run("settingsValue.forum={url:'https://forum.example.org',search:'https://forum.example.org/search?q={q}',courses:{}}");

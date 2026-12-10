@@ -198,7 +198,8 @@ const dockMounts = new Map(); // view id -> mounted panel (moved between documen
 const dockFrames = new Map(); // group id -> in-app frame element in the main document
 const dockArea = (id) => ({ id, place: id, tabs: [], active: null, geometry: null });
 const dockTabs = () => groups.flatMap((g) => g.tabs);
-const dockVisible = (g) => g.tabs.filter((t) => t.visible !== false && !t.detached);
+// S2b (web/spaces.js): a view outside the current space is filtered out here, not closed; a separate window's are not filtered.
+const dockVisible = (g) => g.tabs.filter((t) => t.visible !== false && !t.detached && (typeof spaceShows !== "function" || spaceShows(g, t)));
 function dockGroup(x) {
   if (typeof x === "number") return groups[x];
   if (typeof x === "string") return groups.find((g) => g.id === x);
@@ -261,6 +262,7 @@ function dockNormalize() {
   dockGroupingFocus(mode);
 }
 function dockOpen(kind, ref = null, selection = null) {
+  if (typeof spaceFor === "function") spaceFor(kind); // S2b: a view of the other space switches to it, and says so
   const mode = dockGrouping();
   let created = false;
   let t = ["home", "planner", "help", "navigator", "forum", "inbox", "coursemap", "organize", "github", "chat", "features", "connections", "feed", "imgtex"].includes(kind)
@@ -334,6 +336,8 @@ function dockMove(id, target, before = null) {
 function dockActivate(group, id) {
   const g = dockGroup(group);
   if (!g) return;
+  const k = g.tabs.find((v) => v.id === id)?.kind;
+  if (k && typeof spaceFor === "function" && g.place !== "window") spaceFor(k); // S2b
   g.active = id;
   dockStripFollow(g);
   dockFocus = id;
@@ -2338,6 +2342,7 @@ function dockShowView(id) {
   const g = dockGroupOf(id),
     t = g?.tabs.find((v) => v.id === id);
   if (!t || t.detached) return;
+  if (typeof spaceFor === "function" && g.place !== "window") spaceFor(t.kind); // S2b
   t.visible = true;
   g.active = id;
   dockStripFollow(g);
@@ -2509,14 +2514,22 @@ function dockOpenList() {
   const head = node("h2", dw("openViews"));
   const list = node("ul");
   list.className = "ov-list";
+  // D426 (USER 14:35, «να εμφανίζεται σωστά η πληροφορία»): a course's page says which of its tabs is open, with the shell's quiet
+  // symbols instead of emoji.
+  const tabName = (c) => {
+    const k = typeof shellCourseTab !== "undefined" ? shellCourseTab.get(c) || "exams" : null;
+    const w = { exams: "tabExams", solutions: "tabSolutions", files: "tabFiles", forum: "tabForum", stats: "tabStats", channel: null }[k];
+    return k === "channel" ? "#" : w && typeof shw === "function" ? shw(w) : "";
+  };
   const short = (v) =>
     v.kind === "course"
-      ? "🏛 " + dw("coursePage")
+      ? [dw("coursePage"), tabName(dockCourseOf(v))].filter(Boolean).join(" · ")
       : v.kind === "document"
-        ? "📄 " + (v.ref.path || v.ref.name || "").split("/").at(-1)
+        ? (v.ref.path || v.ref.name || "").split("/").at(-1)
         : v.kind === "docs"
-          ? "🗂 " + tr("docs")
+          ? tr("docs")
           : dockTabTitle(v, "c:" + dockCourseOf(v));
+  const symbol = (v) => ({ course: "grid", document: "doc", docs: "folder", chat: "chat", forum: "forum", github: "branch" })[v.kind] || null;
   for (const [c, views] of courses) {
     const key = "c:" + c,
       title = dockCourseTitle(c);
@@ -2543,6 +2556,7 @@ function dockOpenList() {
     for (const v of views) {
       const item = node("li"),
         b = button(short(v), () => dockShowView(v.id));
+      if (symbol(v) && typeof shellIconize === "function") shellIconize(b, symbol(v));
       b.dataset.ovView = v.id;
       b.title = dockTitle(v);
       if (v.id === dockFocus) b.setAttribute("aria-current", "true");

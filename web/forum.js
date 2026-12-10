@@ -61,7 +61,37 @@ function forumHost(url){
 // addresses that people give and someone reviews (never by reading the Forum: R54/D092); empty
 // until such a review. A default counts only on the configured Forum host.
 const FORUM_DEFAULTS={}; // {course id: discussion link}; reviewed (date, reviewer) in DESMOU_DECISIONS_02.md D126
-function forumDefaultLink(id){const f=settingsValue.forum,link=FORUM_DEFAULTS[id];return link&&f.url&&forumHost(link)===forumHost(f.url)?link:null;}
+// D426 (USER 10/12/2026 14:35 and 14:4x, «χαρτογράφηση με το forum των μαθημάτων με προεπιλογή αλλά και τρόπο ρύθμισης από το χρήστη»; his
+// yes to look once at the Forum's public pages): the boards of shmmy.ntua.gr/forum as its index listed them on 10/12/2026 (phpBB; read once,
+// by hand, with no sign-in: DESMOU_SOURCES.md R012/D426). Each course's default is the board of its semester (1–5), of its flow (Υ … Ι, Μ, Φ),
+// the core courses of later semesters, or «Μη εντασσόμενα»; with its «Σημειώσεις» and «Παλιά θέματα». A table, not a reading: DesMou fetches
+// nothing from the Forum (its robots.txt is «Disallow: /»), and a link the person sets for a course wins.
+const FORUM_HOST='shmmy.ntua.gr';
+const FORUM_BOARDS={s1:[6,41,42,'1ο Εξάμηνο'],s2:[7,46,47,'2ο Εξάμηνο'],s3:[8,51,52,'3ο Εξάμηνο'],s4:[9,56,57,'4ο Εξάμηνο'],s5:[10,61,62,'5ο Εξάμηνο'],
+    core:[346,347,348,'Μαθήματα κορμού μεγαλύτερων εξαμήνων'],'Υ':[11,66,67,'Ροή Υ'],'Λ':[12,71,73,'Ροή Λ'],'Η':[13,78,79,'Ροή Η'],'Δ':[14,83,84,'Ροή Δ'],
+    'Τ':[15,88,89,'Ροή Τ'],'Σ':[16,93,94,'Ροή Σ'],'Ζ':[17,98,99,'Ροή Ζ'],'Ε':[18,103,104,'Ροή Ε'],'Ο':[19,108,109,'Ροή Ο'],'Ι':[20,113,114,'Ροή Ι'],
+    'Μ':[31,118,120,'Ροή Μ'],'Φ':[32,119,121,'Ροή Φ'],other:[34,128,127,'Μη Εντασσόμενα στις Ροές']};
+// The board a course belongs to (a key of FORUM_BOARDS) by its semester and its row of the course map, or null.
+function forumBoardKey(c){
+    if(!c)return null;
+    const sem=Math.min(...(c.semesters||[]).filter(n=>Number.isInteger(n)&&n>=1&&n<=10));
+    if(sem>=1&&sem<=5)return 's'+sem;
+    const row=c.map_row;
+    if(row&&FORUM_BOARDS[row])return row;
+    if(row==='Κ'&&sem>=6)return 'core';
+    if(Number.isFinite(sem)||(row&&row!=='?'))return 'other';
+    return null;
+}
+// {board, notes, old, name, search} on the configured Forum when it is shmmy.ntua.gr, else null.
+function forumBoardOf(c){
+    const f=settingsValue.forum,base=f.url&&forumHost(f.url)===FORUM_HOST?f.url.replace(/[?#].*$/,'').replace(/\/?$/,'/'):null,key=forumBoardKey(c);
+    if(!base||!key)return null;
+    const [board,notes,old,name]=FORUM_BOARDS[key],at=(id)=>base+'viewforum.php?f='+id;
+    const words=String(c.title||'').replace(/\([^)]*\)/g,' ').replace(/\s+/g,' ').trim().slice(0,80);
+    return {key,name,board:at(board),notes:at(notes),old:at(old),search:base+'search.php?keywords='+encodeURIComponent(words)+'&terms=all&sf=titleonly&sr=topics&fid%5B%5D='+board+'&sc=1'};
+}
+function forumDefaultLink(id){const f=settingsValue.forum,link=FORUM_DEFAULTS[id];if(link&&f.url&&forumHost(link)===forumHost(f.url))return link;
+    const c=(typeof data!=='undefined'&&data?.courses||[]).find(x=>x.id===id);return forumBoardOf(c)?.board||null;}
 // {link, kind: 'yours'|'default'|'search'|null}
 function forumCourseLinkOf(c){const f=settingsValue.forum;if(f.courses[c.id])return {link:f.courses[c.id],kind:'yours'};const d=forumDefaultLink(c.id);if(d)return {link:d,kind:'default'};return f.search?{link:f.search.replace('{q}',encodeURIComponent(c.title)),kind:'search'}:{link:null,kind:null};}
 function forumCourseLink(c){return forumCourseLinkOf(c).link;}
@@ -161,4 +191,71 @@ function forumMappingCard(root,host){
         const ok=await settingsSet(s=>{for(const m of p.matched){if(!(m.id in s.forum.courses)&&Object.keys(s.forum.courses).length>=500)break;s.forum.courses[m.id]=m.link;}});
         if(ok){forumPaste='';forumPreview=null;forumMessage='mapApplied';}forumDrawAll();});
     apply.disabled=!p.matched.length||room<=0;apply.className='forum-map-apply';card.append(apply);
+}
+// ---------------------------------------------------------------- D426: the Forum tab of a course page
+// The course's board by default (forumBoardOf) or the person's own link, with its «Παλιά θέματα», «Σημειώσεις» and a search of the
+// course's title there; and the Forum threads the person keeps for the course (forum.topics), which the related-discussions engine
+// (web/threads.js) joins with the chat's threads. Every link opens in the Forum window; nothing is read from the Forum.
+Object.assign(forumWords.en,{t_where:'On the Forum',t_default:'default',t_yours:'your link',t_board:'Discussions',t_old:'Past exams',t_notes:'Notes',
+    t_find:'Find this course on the Forum',t_change:'Change',t_reset:'Back to the default',t_set:'Use this link',t_linkPh:'Link to a board or a topic of the Forum',
+    t_threads:'Your Forum threads',t_threadsHint:'Keep the topics you follow for this course; they show among the related discussions too.',
+    t_title:'Title',t_add:'Add',t_none:'None yet.',t_bad:'A link on {n} is needed.',t_full:'At most 12 threads per course.',
+    t_note:'DesMou does not read the Forum: its links open in the Forum window.',t_noBoard:'No board of the Forum is known for this course; set one below.',t_remove:'Remove'});
+Object.assign(forumWords.el,{t_where:'Στο Forum',t_default:'προεπιλογή',t_yours:'δικός σου σύνδεσμος',t_board:'Συζητήσεις',t_old:'Παλιά θέματα',t_notes:'Σημειώσεις',
+    t_find:'Αναζήτηση του μαθήματος στο Forum',t_change:'Αλλαγή',t_reset:'Επαναφορά της προεπιλογής',t_set:'Χρήση αυτού του συνδέσμου',t_linkPh:'Σύνδεσμος σε ενότητα ή θέμα του Forum',
+    t_threads:'Τα νήματά σου στο Forum',t_threadsHint:'Κράτα τα θέματα που παρακολουθείς για το μάθημα· φαίνονται και στις σχετικές συζητήσεις.',
+    t_title:'Τίτλος',t_add:'Προσθήκη',t_none:'Κανένα ακόμη.',t_bad:'Χρειάζεται σύνδεσμος στο {n}.',t_full:'Έως 12 νήματα ανά μάθημα.',
+    t_note:'Το DesMou δεν διαβάζει το Forum: οι σύνδεσμοί του ανοίγουν στο παράθυρο Forum.',t_noBoard:'Δεν είναι γνωστή ενότητα του Forum για αυτό το μάθημα· όρισε μία παρακάτω.',t_remove:'Αφαίρεση'});
+const forumTabs=new Map(); // body -> course, redrawn when the settings change
+function forumCourseTab(body,c){forumTabs.set(body,c);forumCourseTabDraw(body,c);}
+function forumTabsDraw(){for(const [b,c] of [...forumTabs]){if(!b.isConnected){forumTabs.delete(b);continue;}forumCourseTabDraw(b,c);}}
+function forumCourseTabDraw(body,c){
+    const f=settingsValue.forum,host=forumHost(f.url),root=node('div');root.className='forum-tab';root.dataset.forumTab=c.id;
+    const say=node('p',forumMessage&&forumMessage.startsWith('t_')?fw(forumMessage,host||''):'');say.className='forum-tab-say';say.setAttribute('role','status');
+    if(!host){root.append(node('p',fw('none')),button(fw('settings'),()=>settingsOpen('settings-forum-url')));body.replaceChildren(root);return;}
+    const own=f.courses[c.id]||null,def=forumBoardOf(c);
+    // where: the board (or the person's link) and its parts
+    const where=node('section');where.className='forum-tab-where';
+    const head=node('div');head.className='forum-tab-head';
+    const title=node('h3',fw('t_where'));const kind=node('span',own?fw('t_yours'):def?fw('t_default')+' · '+def.name:'');kind.className='forum-tab-kind';kind.dataset.kind=own?'yours':def?'default':'none';
+    head.append(title,kind);where.append(head);
+    const links=node('div');links.className='forum-tab-links';
+    const link=(label,url,icon,attr)=>{const b=button(label,()=>forumOpen(url));b.className='forum-tab-link';b.dataset.forumLink=attr;if(typeof shellIconize==='function')shellIconize(b,icon);b.title=url;return b;};
+    if(own)links.append(link(fw('t_board'),own,'forum','own'));
+    else if(def)links.append(link(fw('t_board'),def.board,'forum','board'));
+    if(def){links.append(link(fw('t_old'),def.old,'doc','old'),link(fw('t_notes'),def.notes,'folder','notes'),link(fw('t_find'),def.search,'search','search'));}
+    if(!own&&!def)where.append(node('p',fw('t_noBoard')));
+    where.append(links);
+    // change the link: hidden until asked
+    const edit=node('details');edit.className='forum-tab-edit';const sum=node('summary',fw('t_change'));edit.append(sum);
+    const input=node('input');input.type='url';input.maxLength=500;input.placeholder=fw('t_linkPh');input.value=own||'';input.setAttribute('aria-label',fw('t_linkPh')+' · '+c.title);
+    const set=button(fw('t_set'),async()=>{const v=input.value.trim();if(forumHost(v)!==host){forumMessage='t_bad';forumCourseTabDraw(body,c);return;}forumMessage='';await settingsSet(s=>{s.forum.courses[c.id]=v;});});
+    set.dataset.forumSet='1';
+    const row=node('div');row.className='forum-tab-row';row.append(input,set);
+    if(own){const reset=button(fw('t_reset'),()=>settingsSet(s=>{delete s.forum.courses[c.id];}));reset.dataset.forumReset='1';row.append(reset);}
+    edit.append(row);where.append(edit);
+    // the person's threads of this course
+    const threads=node('section');threads.className='forum-tab-threads';
+    threads.append(node('h3',fw('t_threads')));const hint=node('p',fw('t_threadsHint'));hint.className='forum-tab-hint';threads.append(hint);
+    const mine=f.topics?.[c.id]||[],list=node('ul');list.className='forum-tab-list';
+    for(const [i,[t,url]] of mine.entries()){
+        const li=node('li');li.dataset.forumTopic=String(i);
+        const open=button(t,()=>forumOpen(url));open.className='forum-tab-topic';open.title=url;if(typeof shellIconize==='function')shellIconize(open,'forum');
+        const del=button('✕',()=>settingsSet(s=>{const l=s.forum.topics[c.id]||[];l.splice(i,1);if(l.length)s.forum.topics[c.id]=l;else delete s.forum.topics[c.id];}));
+        del.className='forum-tab-del';del.setAttribute('aria-label',fw('t_remove')+' · '+t);
+        li.append(open,del);list.append(li);
+    }
+    if(!mine.length){const none=node('li',fw('t_none'));none.className='forum-tab-none';list.append(none);}
+    threads.append(list);
+    const form=node('form');form.className='forum-tab-row forum-tab-add';
+    const tt=node('input');tt.type='text';tt.maxLength=200;tt.placeholder=fw('t_title');tt.setAttribute('aria-label',fw('t_title'));
+    const tu=node('input');tu.type='url';tu.maxLength=500;tu.placeholder='https://'+host+'/…/viewtopic.php?t=…';tu.setAttribute('aria-label',fw('t_linkPh'));
+    const add=button(fw('t_add'),async e=>{e.preventDefault();const t=tt.value.trim().slice(0,200),u=tu.value.trim();
+        if(!t||forumHost(u)!==host){forumMessage='t_bad';forumCourseTabDraw(body,c);return;}
+        if(mine.length>=12){forumMessage='t_full';forumCourseTabDraw(body,c);return;}
+        forumMessage='';await settingsSet(s=>{s.forum.topics=s.forum.topics||{};s.forum.topics[c.id]=[...(s.forum.topics[c.id]||[]),[t,u]];});});
+    add.type='submit';add.dataset.forumAdd='1';form.onsubmit=e=>{e.preventDefault();add.click();};form.append(tt,tu,add);threads.append(form);
+    const note=node('p',fw('t_note'));note.className='forum-tab-note';
+    root.append(say,where,threads,note);
+    body.replaceChildren(root);
 }

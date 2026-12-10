@@ -40,7 +40,7 @@ const run = (code) => vm.runInContext(code, ctx);
 // Words and floors.
 const W = run('NM_WORDS');
 eq(Object.keys(W.en).sort(), Object.keys(W.el).sort(), 'the same words in EN and EL');
-for (const k of Object.keys(W.en)) ok(W.en[k].trim() && W.el[k].trim() && (W.en[k] !== W.el[k] || k === 'mock' || k === 'size'), 'word ' + k);
+for (const k of Object.keys(W.en)) ok(W.en[k].trim() && W.el[k].trim() && (W.en[k] !== W.el[k] || k === 'mock' || k === 'size' || k === 'section'), 'word ' + k);
 const floors = run('NM_FLOOR');
 for (const m of ['e5-small', 'e5-base', 'e5-large', 'test-fake']) ok(floors[m].score > 0 && floors[m].score < 1 && typeof floors[m].z === 'number', 'a floor for ' + m);
 const py = fs.readFileSync(path.join(ROOT, 'desmou/navigator_model.py'), 'utf8');

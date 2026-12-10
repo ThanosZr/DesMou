@@ -54,12 +54,12 @@ html[data-shell=new] .planner-head h2{margin:0 0 4px;font-size:1.5rem;letter-spa
 html[data-shell=new] .planner-head p{margin:0 0 .7rem;color:var(--k-536d81);font-size:.9rem;line-height:1.45}
 html[data-shell=new] .planner-head p:last-child{margin-bottom:0}
 html[data-shell=new] .planner-card{padding:16px 18px;border:1px solid var(--k-d2e0ec);border-radius:var(--s-r);background:var(--k-ffffff)}
-html[data-shell=new] .planner-card h3,html[data-shell=new] .discord-card h3{margin:0 0 .6rem;font-size:1rem;font-weight:800;letter-spacing:-.01em}
+html[data-shell=new] .planner-card h3,html[data-shell=new] .discord-card h3{margin:0 0 .6rem;font-size:1rem;font-weight:650;letter-spacing:-.01em}
 html[data-shell=new] :is(.planner-card,.discord-card) p{margin:.4rem 0;font-size:.92rem;line-height:1.5;overflow-wrap:anywhere}
 html[data-shell=new] .planner-status{min-height:0;padding:0 4px;color:var(--k-536d81)}
 html[data-shell=new] .planner-status:empty{position:absolute;width:1px;height:1px;margin:0;padding:0;overflow:hidden;clip-path:inset(50%)} /* still a live region, out of the flow: an empty line would add a gap of its own, in a flex column and in a grid */
 html[data-shell=new] .planner-card :is(label,summary){font-size:.9rem}
-html[data-shell=new] .planner-card summary{font-weight:700}
+html[data-shell=new] .planner-card summary{font-weight:600}
 html[data-shell=new] .planner-field :is(input,select,textarea),html[data-shell=new] .forum-map-input{padding:.55rem .8rem;border:1px solid var(--k-d2e0ec);border-radius:12px;background:var(--k-ffffff)}
 html[data-shell=new] .forum-map-input{border-radius:14px}
 html[data-shell=new] .planner-field :is(input[type=checkbox],input[type=radio]){padding:0}
@@ -113,7 +113,7 @@ html[data-shell=new] header .strip-home.strip-tab{height:auto;flex:0 0 auto;bord
 html[data-shell=new] header .strip-tab{font-size:.9rem;font-weight:600;padding-left:12px}
 html[data-shell=new] header .strip-item:hover,html[data-shell=new] header .strip-home.strip-tab:hover{background:var(--k-e0edf8)!important;color:var(--k-17344d)}
 html[data-shell=new] header .strip-item.current,html[data-shell=new] header .strip-home.strip-tab[aria-selected=true]{background:transparent!important;color:var(--k-17344d);box-shadow:inset 0 -2px 0 var(--k-17344d)}
-html[data-shell=new] header .strip-item.current .strip-tab{font-weight:700}
+html[data-shell=new] header .strip-item.current .strip-tab{font-weight:600}
 html[data-shell=new] header .strip-item:not(.current):not(:hover)+.strip-item:not(.current):not(:hover)>.strip-tab{box-shadow:none}
 html[data-shell=new] header .strip-tab::before{width:9px;height:9px;border-radius:50%;margin-right:8px}
 html[data-shell=new] header .strip-x{width:24px;height:24px;border-radius:50%!important;opacity:0}
@@ -176,7 +176,7 @@ html[data-shell=new] aside>.menu-more-wrap #menu-more{border-radius:999px;color:
 
 /* ------------------------------------------------------------------ the sidebar: the courses as a channel list with stories */
 html[data-shell=new] aside{background:var(--k-ffffff);border-right:1px solid var(--k-d2e0ec);padding:14px 12px}
-html[data-shell=new] .cm-title h2{font-size:1.35rem;font-weight:800;letter-spacing:-.03em;color:var(--k-17344d)}
+html[data-shell=new] .cm-title h2{font-size:1.35rem;font-weight:650;letter-spacing:-.03em;color:var(--k-17344d)}
 html[data-shell=new] #cm-large{width:34px;height:34px;border-radius:50%;color:var(--k-536d81)}
 html[data-shell=new] #cm-large::before{display:none}
 html[data-shell=new] #cm-large .k-ico{width:20px;height:20px}
@@ -191,7 +191,7 @@ html[data-shell=new] #cm-filters>.cm-fav-chip[aria-pressed=true]{background:var(
 html[data-shell=new] #cm-filters>.cm-more-toggle{background:transparent;border:1px dashed var(--k-cad7e4)}
 html[data-shell=new] .cm-more{border:0;border-radius:16px;background:var(--k-eef3f8)}
 html[data-shell=new] #counts,html[data-shell=new] #courses>.cm-note{padding:0 6px}
-html[data-shell=new] .k-cat{margin:14px 0 4px;padding:4px 6px;font-size:.7rem;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--k-6f889c);border-radius:8px}
+html[data-shell=new] .k-cat{margin:14px 0 4px;padding:4px 6px;font-size:.7rem;font-weight:650;letter-spacing:.07em;text-transform:uppercase;color:var(--k-6f889c);border-radius:8px}
 html[data-shell=new] .k-cat:hover{background:transparent;color:var(--k-17344d)}
 html[data-shell=new] .k-count{font-weight:600;letter-spacing:0}
 html[data-shell=new] #courses .course-row{border-radius:14px}
@@ -199,24 +199,24 @@ html[data-shell=new] #courses .course-row:hover{background:var(--k-eef3f8)}
 html[data-shell=new] #courses .cm-course{gap:11px;padding:4px 8px;border-radius:14px;color:var(--k-17344d);font-size:.92rem;font-weight:500}
 html[data-shell=new] #courses .cm-course:hover{background:transparent}
 html[data-shell=new] #courses .course-row.k-current{background:var(--k-eef3f8)}
-html[data-shell=new] #courses .course-row.k-current .cm-course,html[data-shell=new] #courses .cm-course[aria-current=page]{background:transparent;font-weight:700}
+html[data-shell=new] #courses .course-row.k-current .cm-course,html[data-shell=new] #courses .cm-course[aria-current=page]{background:transparent;font-weight:600}
 /* the course's avatar: a round letter in the course's own colour; a story ring while its chat has something new */
-html[data-shell=new] #courses .cm-badge{position:relative;min-width:0;width:34px;height:34px;border-radius:50%;font-size:.9rem;font-weight:800;margin:2px 3px}
+html[data-shell=new] #courses .cm-badge{position:relative;min-width:0;width:34px;height:34px;border-radius:50%;font-size:.9rem;font-weight:650;margin:2px 3px}
 html[data-shell=new] #courses .cm-badge::after{content:"";position:absolute;inset:-4px;border-radius:50%;background:var(--s-ring);opacity:0;z-index:-1;transform:scale(.9);transition:opacity .2s,transform .3s var(--s-ease)}
 html[data-shell=new] #courses .course-row[data-story] .cm-badge::after{opacity:1;transform:none}
 html[data-shell=new] #courses .course-row[data-story] .cm-badge{box-shadow:0 0 0 2.5px var(--k-ffffff)}
 html[data-shell=new] #courses .course-row[data-story]:hover .cm-badge::after{animation:s-ring-spin 2.4s linear infinite}
 @keyframes s-ring-spin{to{transform:rotate(360deg)}}
 html[data-shell=new] #courses .k-name{font-size:.92rem}
-html[data-shell=new] #courses .course-row[data-story] .k-name{font-weight:700}
+html[data-shell=new] #courses .course-row[data-story] .k-name{font-weight:600}
 html[data-shell=new] #courses .course-star,html[data-shell=new] #courses .course-favorite{border:0;background:transparent;border-radius:50%;width:32px;height:32px;min-width:0;padding:0;color:var(--k-6f889c);font-size:1rem;display:grid;place-items:center}
 html[data-shell=new] #courses .course-favorite[aria-pressed=true]{background:transparent;color:var(--k-f5a300);border:0}
 html[data-shell=new] #courses .course-favorite:hover{background:var(--k-e0edf8)}
 html[data-shell=new] .open-views{border:0;background:transparent}
-html[data-shell=new] .open-views h2{font-size:.7rem;font-weight:800;letter-spacing:.07em}
+html[data-shell=new] .open-views h2{font-size:.7rem;font-weight:650;letter-spacing:.07em}
 /* the open views (D353): one soft card per course, the course's colour as a bar at its left edge, quiet rows for its views */
 html[data-shell=new] .ov-course{margin:0 0 8px;padding:6px 6px 6px 12px;border-left:0;border-radius:16px;background:var(--k-eef3f8);box-shadow:inset 3px 0 0 var(--tg)}
-html[data-shell=new] .ov-title{padding:4px 8px!important;border:0!important;border-radius:10px;background:transparent!important;font-size:.9rem;font-weight:700}
+html[data-shell=new] .ov-title{padding:4px 8px!important;border:0!important;border-radius:10px;background:transparent!important;font-size:.9rem;font-weight:600}
 html[data-shell=new] .ov-title:hover{background:var(--k-e0edf8)!important}
 html[data-shell=new] .ov-title[aria-current=true]{background:var(--k-ffffff)!important}
 html[data-shell=new] .ov-close{border:0!important;border-radius:50%;background:transparent!important}
@@ -224,7 +224,7 @@ html[data-shell=new] .ov-close:hover,html[data-shell=new] .ov-close:focus-visibl
 html[data-shell=new] .ov-course ul{margin:2px 0 0 2px}
 html[data-shell=new] .ov-course li button{padding:5px 8px!important;border-radius:10px;font-size:.84rem;color:var(--k-536d81)}
 html[data-shell=new] .ov-course li button:hover{background:var(--k-e0edf8)!important;color:var(--k-17344d)}
-html[data-shell=new] .ov-course li button[aria-current=true]{background:var(--k-ffffff)!important;border-color:transparent!important;color:var(--k-17344d);font-weight:700}
+html[data-shell=new] .ov-course li button[aria-current=true]{background:var(--k-ffffff)!important;border-color:transparent!important;color:var(--k-17344d);font-weight:600}
 /* the person's panel */
 html[data-shell=new] .k-me{margin:12px -12px -14px;padding:10px 14px;background:var(--k-ffffff);border-top:1px solid var(--k-d2e0ec);gap:10px}
 html[data-shell=new] .layout>aside>.k-me{max-width:none} /* D353: the rule «aside>*{max-width:100%}» kept the negative margins from stretching it: a count showed beside it */
@@ -232,7 +232,7 @@ html[data-shell=new] .k-av{width:38px;height:38px;border-radius:50%;background:v
 html[data-shell=new] .k-av::before{content:"";position:absolute;inset:2.5px;border-radius:50%;background:var(--k-17344d);z-index:0}
 html[data-shell=new] .k-av{isolation:isolate}
 html[data-shell=new] .k-who:hover,html[data-shell=new] .k-icon:hover{background:var(--k-eef3f8)}
-html[data-shell=new] .k-who b{font-size:.9rem;font-weight:700}
+html[data-shell=new] .k-who b{font-size:.9rem;font-weight:600}
 html[data-shell=new] .k-me .k-icon{width:34px;height:34px}
 html[data-shell=new] .k-me .k-icon .k-ico{width:20px;height:20px}
 
@@ -292,6 +292,29 @@ html[data-shell=new] .k-side{display:none}
   html[data-shell=new] #docks{min-height:0}
 }
 @media (max-width:700px){html[data-shell=new] header .kword{display:none}}
+/* D426 (USER 10/12/2026 14:35): the courses list is a pop-up at every width unless pinned (workspace.courses_panel): the drawer of
+   narrow screens above, with the page using the whole width beside the rail. Its tab waits at the rail's edge and unfolds into
+   «Εμφάνιση μαθημάτων» when the pointer comes near (or the keyboard reaches it); the list slides over the page. */
+html[data-shell=new]:not([data-courses=pinned]) .layout{grid-template-columns:minmax(0,1fr)}
+html[data-shell=new]:not([data-courses=pinned]) .layout>aside:not([hidden]){position:fixed;top:calc(60px + var(--s-bar));bottom:38px;left:-460px;z-index:28;width:min(var(--sidebar,300px),calc(100vw - var(--s-rail) - 14px));max-height:none;visibility:hidden;container-type:normal;box-shadow:none;border-right:1px solid var(--line);transition:left .24s var(--s-ease),box-shadow .24s ease,visibility 0s .24s}
+html[data-shell=new]:not([data-courses=pinned]) .layout>aside:not([hidden])>nav,html[data-shell=new]:not([data-courses=pinned]) .layout>aside:not([hidden])>.menu-more-wrap{visibility:visible}
+html[data-shell=new]:not([data-courses=pinned]) .layout.k-side-open>aside:not([hidden]){left:var(--s-rail);visibility:visible;box-shadow:18px 0 44px var(--k-0b1a2840);transition:left .24s var(--s-ease),box-shadow .24s ease}
+html[data-shell=new]:not([data-courses=pinned]) .side-resize{display:none}
+.k-courses-edge{position:fixed;z-index:26;left:var(--s-rail,0px);top:calc(60px + var(--s-bar,0px));bottom:38px;width:16px;cursor:pointer}
+.k-courses-tab{position:fixed;z-index:27;left:var(--s-rail,0px);top:calc(50% + var(--s-bar,0px)/2 + 11px);transform:translateY(-50%);display:flex;align-items:center;gap:6px;height:40px;max-width:15px;padding:0 0 0 1px;overflow:hidden;white-space:nowrap;border:1px solid var(--line);border-left:0;border-radius:0 12px 12px 0;background:var(--k-ffffff);color:var(--k-536d81);font:inherit;font-size:13px;font-weight:500;letter-spacing:.005em;box-shadow:0 2px 8px var(--k-17344d1f);cursor:pointer;transition:max-width .26s var(--s-ease),padding .26s var(--s-ease),box-shadow .2s ease,color .2s ease}
+.k-courses-tab .k-ico{flex:none;width:13px;height:13px;transition:transform .26s var(--s-ease)}
+.k-courses-tab .k-ct-words{opacity:0;transition:opacity .18s ease}
+.k-courses-tab .k-ct-what{color:var(--k-6f889c)}
+.k-courses-tab.near,.k-courses-tab:hover,.k-courses-tab:focus-visible{max-width:240px;padding:0 14px 0 8px;color:var(--k-17344d);box-shadow:0 6px 22px var(--k-17344d29)}
+.k-courses-tab.near .k-ct-words,.k-courses-tab:hover .k-ct-words,.k-courses-tab:focus-visible .k-ct-words{opacity:1;transition-delay:.06s}
+.k-courses-tab.near .k-ico,.k-courses-tab:hover .k-ico{transform:translateX(2px)}
+.k-courses-tab:focus-visible{outline:2px solid var(--k-1f86c7);outline-offset:2px}
+html[data-courses=pinned] .k-courses-edge,html[data-courses=pinned] .k-courses-tab,.layout.sidebar-hidden~.k-courses-edge,.layout.sidebar-hidden~.k-courses-tab,.detached-workspace .k-courses-edge,.detached-workspace .k-courses-tab,.layout.k-side-open~.k-courses-tab{display:none}
+.k-courses-pin{flex:none;display:grid;place-items:center;width:28px;height:28px;margin-left:auto;padding:0;border:0;border-radius:8px;background:transparent;color:var(--k-6f889c);cursor:pointer}
+.k-courses-pin .k-ico{width:16px;height:16px}
+.k-courses-pin:hover,.k-courses-pin:focus-visible{background:var(--k-e0edf8);color:var(--k-17344d)}
+@media (max-width:900px){.k-courses-edge,.k-courses-tab{display:none}}
+@media (prefers-reduced-motion:reduce){.k-courses-tab,.k-courses-tab *{transition:none!important}html[data-shell=new] .layout>aside{transition:none!important}}
 @media (prefers-reduced-motion:reduce){html[data-shell=new] .layout>aside:not([hidden]){transition:none!important}}
 @media (prefers-reduced-motion:reduce){
   html[data-shell=new] #courses .course-row[data-story]:hover .cm-badge::after{animation:none}
@@ -303,16 +326,16 @@ html[data-shell=new] .panel:has(>.k-course){padding-top:0}
 html[data-shell=new] .k-course{color:var(--k-17344d)}
 html[data-shell=new] .k-cover{height:116px;margin:0 -20px;border-radius:0;background:radial-gradient(circle at 12% -10%,var(--k-ffffff59) 0,transparent 46%),radial-gradient(circle at 92% 120%,var(--k-ffffff40) 0,transparent 50%),linear-gradient(120deg,color-mix(in srgb,var(--cm,var(--k-2f6f9f)) 90%,var(--k-17344d)),color-mix(in srgb,var(--cm,var(--k-2f6f9f)) 55%,var(--k-ffffff)))}
 html[data-shell=new] .k-course-h{display:flex;align-items:flex-end;gap:18px;flex-wrap:wrap;margin:-46px 0 0;padding:0 2px}
-html[data-shell=new] .k-prof-av{position:relative;display:grid;place-items:center;flex:none;width:96px;height:96px;border-radius:50%;border:4px solid var(--k-ffffff);background:var(--cm,var(--k-2f6f9f));color:var(--k-ffffff);font-size:2.5rem;font-weight:800;letter-spacing:-.02em;isolation:isolate}
+html[data-shell=new] .k-prof-av{position:relative;display:grid;place-items:center;flex:none;width:96px;height:96px;border-radius:50%;border:4px solid var(--k-ffffff);background:var(--cm,var(--k-2f6f9f));color:var(--k-ffffff);font-size:2.5rem;font-weight:650;letter-spacing:-.02em;isolation:isolate}
 html[data-shell=new] .k-prof-av::before{content:"";position:absolute;inset:-8px;border-radius:50%;background:var(--s-ring);z-index:-2;opacity:0}
 html[data-shell=new] .k-prof-av::after{content:"";position:absolute;inset:-4px;border-radius:50%;background:var(--k-ffffff);z-index:-1;opacity:0}
 html[data-shell=new] .k-prof-av[data-story]::before,html[data-shell=new] .k-prof-av[data-story]::after{opacity:1}
 html[data-shell=new] .k-prof-main{flex:1 1 260px;min-width:0;padding-top:50px}
-html[data-shell=new] .k-course-h h2{margin:0;font-size:1.6rem;font-weight:800;letter-spacing:-.03em;line-height:1.15}
+html[data-shell=new] .k-course-h h2{margin:0;font-size:1.6rem;font-weight:650;letter-spacing:-.03em;line-height:1.15}
 html[data-shell=new] .k-sub{margin:4px 0 0;color:var(--k-536d81);font-size:.88rem}
 html[data-shell=new] .k-stats-row{display:flex;gap:22px;margin:10px 0 0;padding:0;list-style:none;font-size:.9rem}
 html[data-shell=new] .k-stats-row li{display:flex;gap:5px;align-items:baseline;color:var(--k-536d81)}
-html[data-shell=new] .k-stats-row b{color:var(--k-17344d);font-weight:800;font-size:1rem}
+html[data-shell=new] .k-stats-row b{color:var(--k-17344d);font-weight:650;font-size:1rem}
 html[data-shell=new] .k-acts{margin-left:auto;flex:1 1 auto;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;padding:0 0 4px}
 html[data-shell=new] .k-btn{min-height:36px;padding:7px 15px;border:0;border-radius:999px;background:var(--k-eef3f8);color:var(--k-17344d);font-size:.85rem;font-weight:650;gap:7px}
 html[data-shell=new] .k-btn:hover:not(:disabled){background:var(--k-e0edf8)}
@@ -331,19 +354,19 @@ html[data-shell=new] .k-btn.k-star[aria-pressed=true]:hover:not(:disabled){backg
 html[data-shell=new] .k-subtabs{justify-content:safe center;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:clamp(12px,4vw,46px);border:0;border-top:1px solid var(--k-d2e0ec);margin:18px -20px 18px;padding:0 20px}
 html[data-shell=new] .k-subtabs::-webkit-scrollbar{display:none}
 html[data-shell=new] .k-subtabs>[role=tab]{flex:none;white-space:nowrap}
-html[data-shell=new] .k-subtabs>[role=tab]{display:inline-flex;align-items:center;gap:7px;margin-top:-1px;padding:13px 2px;border-top:1px solid transparent;border-radius:0;color:var(--k-6f889c);font-size:.72rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;background:transparent}
+html[data-shell=new] .k-subtabs>[role=tab]{display:inline-flex;align-items:center;gap:7px;margin-top:-1px;padding:13px 2px;border-top:1px solid transparent;border-radius:0;color:var(--k-6f889c);font-size:.72rem;font-weight:600;letter-spacing:.1em;text-transform:uppercase;background:transparent}
 html[data-shell=new] .k-subtabs>[role=tab]:hover{background:transparent;color:var(--k-17344d)}
-html[data-shell=new] .k-subtabs>[role=tab][aria-selected=true]{color:var(--k-17344d);font-weight:800;border-top-color:var(--k-17344d);box-shadow:none;background:transparent}
+html[data-shell=new] .k-subtabs>[role=tab][aria-selected=true]{color:var(--k-17344d);font-weight:650;border-top-color:var(--k-17344d);box-shadow:none;background:transparent}
 html[data-shell=new] .k-subtabs>[role=tab] .k-ico{width:1.45em;height:1.45em}
-html[data-shell=new] .k-tabpanel h3{font-size:.78rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--k-6f889c);margin:22px 0 10px}
+html[data-shell=new] .k-tabpanel h3{font-size:.78rem;font-weight:650;letter-spacing:.08em;text-transform:uppercase;color:var(--k-6f889c);margin:22px 0 10px}
 /* the exams: a grid of tiles, a row for each year, a tile for each period (Instagram's grid) */
 html[data-shell=new] table.k-grid{display:block;border:0;font-size:.85rem}
 html[data-shell=new] .k-grid thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 html[data-shell=new] .k-grid tbody{display:grid;gap:12px}
 html[data-shell=new] .k-grid tr{display:grid;grid-template-columns:62px repeat(var(--cols,3),minmax(150px,260px));gap:10px;align-items:stretch}
-html[data-shell=new] .k-grid tbody th{display:grid;place-items:center;width:auto;padding:0;border:0;color:var(--k-17344d);font-size:1.15rem;font-weight:800;letter-spacing:-.02em;background:transparent;text-transform:none}
+html[data-shell=new] .k-grid tbody th{display:grid;place-items:center;width:auto;padding:0;border:0;color:var(--k-17344d);font-size:1.15rem;font-weight:650;letter-spacing:-.02em;background:transparent;text-transform:none}
 html[data-shell=new] .k-grid td{display:block;position:relative;min-height:92px;padding:26px 12px 12px;border:1px solid var(--k-d2e0ec);border-radius:18px;background:var(--k-ffffff);transition:border-color .15s,transform .15s var(--s-ease)}
-html[data-shell=new] .k-grid td::before{content:attr(data-period);position:absolute;left:14px;top:9px;max-width:calc(100% - 28px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--k-6f889c);font-size:.68rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
+html[data-shell=new] .k-grid td::before{content:attr(data-period);position:absolute;left:14px;top:9px;max-width:calc(100% - 28px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--k-6f889c);font-size:.68rem;font-weight:650;letter-spacing:.08em;text-transform:uppercase}
 html[data-shell=new] .k-grid td:not(.k-none):hover{border-color:var(--k-17344d);transform:translateY(-1px)}
 html[data-shell=new] .k-grid td.k-none{border-style:dashed;background:transparent;color:var(--k-cad7e4);font-size:1.1rem}
 html[data-shell=new] .k-grid td.k-none::before{color:var(--k-cad7e4)}
@@ -377,7 +400,7 @@ html[data-shell=new] .chat-msg{padding-right:16px}
 html[data-shell=new] .chat-root button:focus-visible,html[data-shell=new] .chat-dialog button:focus-visible{outline:2px solid var(--k-2888c7)}
 /* the rail: round tiles that turn into rounded squares, the white pill growing at the edge */
 html[data-shell=new] .chat-rail{gap:10px;padding:14px 0;border-right:1px solid var(--k-d2e0ec)}
-html[data-shell=new] .chat-server{width:46px;height:46px;border:0;background:var(--k-ffffff);color:var(--k-17344d)!important;font-size:1.05rem;font-weight:800;box-shadow:inset 0 0 0 1px var(--k-d2e0ec)}
+html[data-shell=new] .chat-server{width:46px;height:46px;border:0;background:var(--k-ffffff);color:var(--k-17344d)!important;font-size:1.05rem;font-weight:650;box-shadow:inset 0 0 0 1px var(--k-d2e0ec)}
 html[data-shell=new] .chat-server::before{left:-13px;background:var(--k-17344d)}
 html[data-shell=new] .chat-server:hover{border-radius:16px;background:var(--k-17344d);color:var(--k-ffffff)!important;box-shadow:none}
 html[data-shell=new] .chat-server[aria-current=true]{border-radius:16px;background:var(--k-17344d);color:var(--k-ffffff)!important;box-shadow:none}
@@ -388,16 +411,16 @@ html[data-shell=new] .chat-server.add:hover,html[data-shell=new] .chat-server.ex
 html[data-shell=new] .chat-rail-sep{background:var(--k-d2e0ec)}
 /* the channels */
 html[data-shell=new] .chat-side{background:var(--k-ffffff);border-right:1px solid var(--k-d2e0ec);color:var(--k-17344d)}
-html[data-shell=new] .chat-server-head{height:56px;border-bottom:1px solid var(--k-d2e0ec);box-shadow:none;color:var(--k-17344d)!important;font-weight:800;font-size:1rem;letter-spacing:-.01em;border-radius:0;background:transparent}
+html[data-shell=new] .chat-server-head{height:56px;border-bottom:1px solid var(--k-d2e0ec);box-shadow:none;color:var(--k-17344d)!important;font-weight:650;font-size:1rem;letter-spacing:-.01em;border-radius:0;background:transparent}
 html[data-shell=new] .chat-server-head:hover{background:var(--k-eef3f8)}
 html[data-shell=new] .chat-menu{border:1px solid var(--k-d2e0ec);background:var(--k-ffffff);box-shadow:0 14px 40px var(--k-0b1a2840);border-radius:16px}
 html[data-shell=new] .chat-menu hr{border-top-color:var(--k-d2e0ec)}
 html[data-shell=new] .chat-menu-item{color:var(--k-17344d)!important;border-radius:10px}
 html[data-shell=new] .chat-channels{scrollbar-color:var(--k-cad7e4) transparent}
-html[data-shell=new] .chat-cat-toggle{font-size:.68rem;letter-spacing:.08em;font-weight:800}
+html[data-shell=new] .chat-cat-toggle{font-size:.68rem;letter-spacing:.08em;font-weight:650}
 html[data-shell=new] .chat-ch{border-radius:12px;padding:7px 10px;font-weight:550}
 html[data-shell=new] .chat-ch[aria-current=page]{background:var(--k-eef3f8)!important;color:var(--k-17344d)!important;font-weight:750}
-html[data-shell=new] .chat-ch.unread{color:var(--k-17344d)!important;font-weight:800}
+html[data-shell=new] .chat-ch.unread{color:var(--k-17344d)!important;font-weight:650}
 html[data-shell=new] .chat-ch.unread::before{background:var(--k-17344d);left:-9px}
 html[data-shell=new] .chat-ch-row:hover .chat-ch{background:var(--k-eef3f8)}
 html[data-shell=new] .chat-badge{background:var(--k-ff3040);color:rgb(255 255 255);border-radius:999px}
@@ -411,7 +434,7 @@ html[data-shell=new] .chat-avatar.me::before{content:"";position:absolute;inset:
 html[data-shell=new] .chat-main{background:var(--k-ffffff)}
 html[data-shell=new] .chat-head{height:auto;min-height:56px;flex-wrap:wrap;row-gap:6px;box-shadow:none;border-bottom:1px solid var(--k-d2e0ec);padding:8px 14px 8px 20px}
 html[data-shell=new] .chat-title{flex:1 1 9rem;min-width:7rem}
-html[data-shell=new] .chat-title{font-size:1.05rem!important;font-weight:800;letter-spacing:-.01em}
+html[data-shell=new] .chat-title{font-size:1.05rem!important;font-weight:650;letter-spacing:-.01em}
 html[data-shell=new] .chat-topic{border-left-color:var(--k-d2e0ec)}
 html[data-shell=new] .chat-head-action{border:0;border-radius:999px;background:var(--k-eef3f8);color:var(--k-17344d);font-weight:600;padding:6px 13px}
 html[data-shell=new] .chat-head-action:hover{background:var(--k-e0edf8)}
@@ -423,7 +446,7 @@ html[data-shell=new] .chat-banner-btn{border-radius:999px}
 html[data-shell=new] .chat-notice{border-radius:14px;margin:8px 20px 0}
 html[data-shell=new] .chat-welcome{padding:32px 20px 10px}
 html[data-shell=new] .chat-welcome-icon{background:var(--k-eef3f8);color:var(--k-17344d)}
-html[data-shell=new] .chat-welcome h3{font-weight:800;letter-spacing:-.03em}
+html[data-shell=new] .chat-welcome h3{font-weight:650;letter-spacing:-.03em}
 html[data-shell=new] .chat-day{color:var(--k-6f889c);margin:20px 20px 6px;letter-spacing:.06em;text-transform:uppercase;font-size:.68rem}
 html[data-shell=new] .chat-day::before,html[data-shell=new] .chat-day::after{border-top-color:var(--k-d2e0ec)}
 html[data-shell=new] .chat-new{margin:10px 20px 2px;border-top-color:var(--k-ff3040)}
@@ -439,7 +462,7 @@ html[data-shell=new] .chat-msg:has(+.chat-msg:not(.head))::before{display:block}
 html[data-shell=new] .chat-msg.head:has(+.chat-msg:not(.head))::before{top:58px}
 html[data-shell=new] .chat-msg:not(.head):not(:has(+.chat-msg:not(.head)))::before{display:block;bottom:auto;height:14px}
 html[data-shell=new] .chat-gutter{padding-top:6px;font-size:.62rem;text-align:center;color:var(--k-6f889c)}
-html[data-shell=new] .chat-author{color:var(--k-17344d);font-weight:800}
+html[data-shell=new] .chat-author{color:var(--k-17344d);font-weight:650}
 html[data-shell=new] .chat-tag,html[data-shell=new] .chat-when{color:var(--k-6f889c)}
 html[data-shell=new] .chat-you{background:var(--k-eef3f8);color:var(--k-536d81);border-radius:999px;padding:0 7px}
 html[data-shell=new] .chat-body{font-size:.95rem;line-height:1.5}
@@ -488,16 +511,16 @@ html[data-shell=new] .chat-swatch[aria-checked=true]{box-shadow:0 0 0 2px var(--
 
 /* ------------------------------------------------------------------ D347: pins, moderators, mentions, saved messages */
 html[data-shell=new] .chat-compose{position:relative}
-html[data-shell=new] .chat-pinned{display:flex;align-items:center;gap:6px;margin:0 0 2px;font-size:.72rem;font-weight:700;color:var(--k-536d81);letter-spacing:.01em}
+html[data-shell=new] .chat-pinned{display:flex;align-items:center;gap:6px;margin:0 0 2px;font-size:.72rem;font-weight:600;color:var(--k-536d81);letter-spacing:.01em}
 html[data-shell=new] .chat-pinned .k-ico{width:14px;height:14px;color:var(--k-0095f6)}
 html[data-shell=new] .chat-msg.pinned::after{content:"";position:absolute;left:0;top:10px;bottom:4px;width:3px;border-radius:0 3px 3px 0;background:var(--k-0095f6)}
 html[data-shell=new] .chat-msg{position:relative}
 html[data-shell=new] .chat-pinbar{display:flex;align-items:center;gap:10px;width:calc(100% - 40px);margin:8px 20px 0;padding:8px 14px;border:0;border-radius:16px;background:var(--k-eef3f8);color:var(--k-17344d);text-align:left;font:inherit;cursor:pointer}
 html[data-shell=new] .chat-pinbar:hover{background:var(--k-e0edf8)}
 html[data-shell=new] .chat-pinbar .k-ico{flex:none;width:18px;height:18px;color:var(--k-0095f6)}
-html[data-shell=new] .chat-pinbar b{flex:none;font-size:.8rem;font-weight:800}
+html[data-shell=new] .chat-pinbar b{flex:none;font-size:.8rem;font-weight:650}
 html[data-shell=new] .chat-pinbar-text{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.85rem;color:var(--k-536d81)}
-html[data-shell=new] .chat-mod{padding:0 7px;border-radius:999px;background:var(--k-0095f6);color:var(--k-ffffff);font-size:.62rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase;line-height:1.5}
+html[data-shell=new] .chat-mod{padding:0 7px;border-radius:999px;background:var(--k-0095f6);color:var(--k-ffffff);font-size:.62rem;font-weight:650;letter-spacing:.04em;text-transform:uppercase;line-height:1.5}
 html[data-shell=new] .chat-mention{padding:0 5px;border-radius:7px;background:var(--k-e0edf8);color:var(--k-0a6fd1);font-weight:650;cursor:pointer}
 html[data-shell=new] .chat-mention.me{background:var(--k-0095f6);color:var(--k-ffffff)}
 html[data-shell=new] .chat-mentions{position:absolute;left:20px;right:20px;bottom:calc(100% - 4px);z-index:5;display:grid;gap:2px;padding:6px;border:1px solid var(--k-d2e0ec);border-radius:18px;background:var(--k-ffffff);box-shadow:0 14px 40px var(--k-0b1a2840)}
@@ -509,7 +532,7 @@ html[data-shell=new] .chat-badge.mention{background:var(--k-ff3040)}
 html[data-shell=new] .chat-saved-row{display:flex;align-items:center;gap:10px;width:calc(100% - 16px);margin:6px 8px 4px;padding:8px 10px;border:0;border-radius:12px;background:transparent;color:var(--k-17344d);font:inherit;font-weight:650;text-align:left;cursor:pointer}
 html[data-shell=new] .chat-saved-row:hover{background:var(--k-eef3f8)}
 html[data-shell=new] .chat-saved-row .k-ico{width:19px;height:19px}
-html[data-shell=new] .chat-saved-n{margin-left:auto;font-size:.72rem;font-weight:800;color:var(--k-6f889c)}
+html[data-shell=new] .chat-saved-n{margin-left:auto;font-size:.72rem;font-weight:650;color:var(--k-6f889c)}
 html[data-shell=new] .chat-tools button.chat-save.on,html[data-shell=new] .chat-tools button.chat-pin.on{color:var(--k-0095f6)}
 html[data-shell=new] .chat-tools button.chat-save.on .k-ico svg,html[data-shell=new] .chat-tools button.chat-pin.on .k-ico svg{fill:currentColor}
 html[data-shell=new] .chat-pin-row{display:grid;gap:6px;padding:12px 0;border-bottom:1px solid var(--k-d2e0ec)}
@@ -545,7 +568,7 @@ html[data-shell=new] .chat-member-count{white-space:nowrap}
 @keyframes navpop-in{from{opacity:0;transform:translateY(16px) scale(.97)}to{opacity:1;transform:none}}
 .navigator-pop-head{display:flex;align-items:center;gap:10px;flex:none;padding:12px 12px 12px 18px;border-bottom:1px solid var(--k-d2e0ec);cursor:grab;touch-action:none;user-select:none}
 .navigator-pop-head .k-ico{width:22px;height:22px}
-.navigator-pop-head strong{font-size:1rem;font-weight:800;letter-spacing:-.01em}
+.navigator-pop-head strong{font-size:1rem;font-weight:650;letter-spacing:-.01em}
 .navigator-pop-grow{flex:1}
 /* D365: the three places (left, floating, right), a grip on the docked side that faces the content, the landing frame shown while the head is dragged */
 .navigator-pop-places{display:inline-flex;gap:2px;padding:2px;border-radius:999px;background:var(--k-eef3f8)}
@@ -575,10 +598,10 @@ html[data-nav-zone]::after{content:"";position:fixed;left:var(--k-nav-zx,0);top:
 .navigator-pop-settings[hidden]{display:none}
 .navigator-pop-setting{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .navigator-pop-label{flex:1 1 9rem;font-size:.85rem;font-weight:600;color:var(--k-536d81)}
-.navigator-pop-step{min-width:2.4rem;height:2rem;padding:0 .6rem;border:1px solid var(--k-d2e0ec);border-radius:999px;background:var(--k-ffffff);color:var(--k-17344d);font-weight:700;cursor:pointer}
+.navigator-pop-step{min-width:2.4rem;height:2rem;padding:0 .6rem;border:1px solid var(--k-d2e0ec);border-radius:999px;background:var(--k-ffffff);color:var(--k-17344d);font-weight:600;cursor:pointer}
 .navigator-pop-step:hover:not(:disabled),.navigator-pop-step:focus-visible{background:var(--k-e0edf8)}
 .navigator-pop-step:disabled{opacity:.4;cursor:default}
-.navigator-pop-value{min-width:3.6rem;text-align:center;font-variant-numeric:tabular-nums;font-weight:700;color:var(--k-17344d)}
+.navigator-pop-value{min-width:3.6rem;text-align:center;font-variant-numeric:tabular-nums;font-weight:600;color:var(--k-17344d)}
 .navigator-pop-setting select{flex:1 1 10rem;min-width:0;height:2rem;border:1px solid var(--k-d2e0ec);border-radius:10px;background:var(--k-ffffff);color:var(--k-17344d);padding:0 .5rem}
 @media (max-width:640px){.k-fab{right:14px;bottom:14px}.navigator-pop{right:8px;bottom:8px;border-radius:22px;height:min(40rem,calc(100vh - 24px))}}
 @media (prefers-reduced-motion:reduce){.navigator-pop-in{animation:none}.k-fab,.k-fab-label{transition:none}}
@@ -589,7 +612,7 @@ html[data-shell=new] .k-steps .k-icon{width:34px;height:34px}
 html[data-shell=new] .k-steps .k-icon .k-ico{width:20px;height:20px}
 html[data-shell=new] .k-steps .k-icon:disabled{opacity:.35;cursor:default;background:transparent}
 .k-steps-pop{position:fixed;z-index:70;min-width:15rem;max-width:min(24rem,calc(100vw - 16px));padding:8px;border:1px solid var(--k-d2e0ec);border-radius:16px;background:var(--k-ffffff);box-shadow:0 18px 50px var(--k-0b1a2840);color:var(--k-17344d)}
-.k-steps-title{padding:4px 8px 6px;font-size:.74rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--k-536d81)}
+.k-steps-title{padding:4px 8px 6px;font-size:.74rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--k-536d81)}
 .k-steps-pop button{display:flex;align-items:center;gap:10px;width:100%;padding:7px 9px;border:0;border-radius:10px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .k-steps-pop button:hover:not(:disabled),.k-steps-pop button:focus-visible{background:var(--k-e0edf8);outline:none}
 .k-steps-pop button:disabled{opacity:.45;cursor:default}
@@ -601,7 +624,7 @@ html[data-shell=new] .rail-grip{flex:none;display:grid;place-items:center;width:
 html[data-shell=new] .rail-grip .k-ico{width:18px;height:18px;transform:rotate(90deg)}
 html[data-shell=new] .rail-grip:hover,html[data-shell=new] .rail-grip:focus-visible{opacity:1;background:var(--k-e0edf8);outline:none}
 html.rail-dragging,html.rail-dragging *{cursor:grabbing!important;user-select:none}
-.rail-drop{position:fixed;z-index:65;pointer-events:none;display:flex;align-items:center;justify-content:center;border:2px dashed var(--k-4f5bd5);border-radius:14px;background:color-mix(in srgb,var(--k-ffffff) 82%,var(--k-4f5bd5));box-shadow:0 10px 30px var(--k-0b1a2840);color:var(--k-17344d);font-weight:700;font-size:.85rem}
+.rail-drop{position:fixed;z-index:65;pointer-events:none;display:flex;align-items:center;justify-content:center;border:2px dashed var(--k-4f5bd5);border-radius:14px;background:color-mix(in srgb,var(--k-ffffff) 82%,var(--k-4f5bd5));box-shadow:0 10px 30px var(--k-0b1a2840);color:var(--k-17344d);font-weight:600;font-size:.85rem}
 .rail-drop[data-zone=top]{left:8px;right:8px;top:62px;height:52px}
 .rail-drop[data-zone=left]{left:4px;top:122px;bottom:44px;width:64px;writing-mode:vertical-rl}
 /* the rail at the top: a bar under the header, fixed there, so it stays while a view scrolls and no view is under it */
@@ -626,3 +649,118 @@ html[data-shell=new][data-rail-place=top] aside>.menu-more-wrap #menu-more-pop{t
   html[data-shell=new] .k-steps .k-icon{width:30px;height:30px}
 }
 @media (max-width:520px){html[data-shell=new] #k-forward{display:none}}
+/* ---------------------------------------------------------------- D426: the calm layer (USER 10/12/2026 14:35)
+   «Σε όλην την εφαρμογή τα γράμματα και οι εμφανίσεις σε όλα τα στοιχεία να είναι ευανάγνωστα αλλά να μη τραβούν τη προσοχή. Ωραίες
+   γραμμές … και να εμφανίζεται σωστά η πληροφορία.» Every weight went one step lighter (800 → 650, 700 → 600); here the headings
+   default to semibold, titles step down in size, section labels are small and quiet, avatars of courses are smaller and tinted
+   instead of solid, and separators are hairlines in the theme's line colour. Text keeps its contrast; only emphasis is lowered. */
+html[data-shell=new] :where(h1,h2,h3,h4,h5,h6,strong,b,th){font-weight:600}
+html[data-shell=new] body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+html[data-shell=new] .cm-title h2{font-size:1.08rem;font-weight:600;letter-spacing:-.01em}
+html[data-shell=new] .k-course-h h2{font-size:1.32rem;font-weight:600;letter-spacing:-.015em}
+html[data-shell=new] .chat-welcome h3{font-size:1.35rem;font-weight:600;letter-spacing:-.015em}
+html[data-shell=new] .pp-name{font-size:1.3rem;font-weight:600}
+html[data-shell=new] .planner-head h2,html[data-shell=new] .navigator-root h2{font-size:1.12rem;font-weight:600;letter-spacing:-.01em}
+/* section labels: one quiet style everywhere */
+html[data-shell=new] :is(.k-cat,.open-views h2,.feed-sec>h3,.home-feed-head h3,.k-tabpanel h3,.home-stories h3,.pp-feed-head h3,.chat-cat-toggle,.hero-kicker){font-size:.68rem;font-weight:600;letter-spacing:.06em;color:var(--k-6f889c)}
+/* the course list: smaller, tinted letters instead of solid discs */
+html[data-shell=new] #courses .cm-badge{width:26px;height:26px;font-size:.74rem;font-weight:600;color:var(--cm);background:color-mix(in srgb,var(--cm) 14%,transparent);margin:2px 4px 2px 2px}
+html[data-shell=new] #courses .cm-course,html[data-shell=new] #courses .k-name{font-size:.88rem;font-weight:450}
+html[data-shell=new] #courses .course-row.k-current .cm-course,html[data-shell=new] #courses .cm-course[aria-current=page],html[data-shell=new] #courses .course-row[data-story] .k-name{font-weight:550}
+html[data-shell=new] #counts{font-size:.7rem;letter-spacing:.01em}
+/* open views: hairline cards, the course's colour as a thin line, a quiet count */
+html[data-shell=new] .ov-course{background:transparent;border:1px solid var(--line);box-shadow:inset 2px 0 0 var(--tg);border-radius:12px;padding:4px 4px 4px 10px}
+html[data-shell=new] .ov-title{font-size:.86rem;font-weight:550}
+html[data-shell=new] .ov-count{font-size:.68rem;font-weight:500;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--k-e0edf8);color:var(--k-536d81)}
+html[data-shell=new] .ov-course li button{font-size:.8rem;display:inline-flex;align-items:center;gap:6px}
+html[data-shell=new] .ov-course li button .k-ico{width:13px;height:13px;opacity:.7}
+/* chips and pills: medium, not bold */
+html[data-shell=new] :is(.cm-filters button,.cm-filters .cm-chip,.k-chip,.chip,.k-pill){font-weight:500}
+/* lines: hairlines in the theme's line colour */
+html[data-shell=new] :is(.planner-head,.k-course-h,.chat-head,.k-subtabs){border-color:var(--line)}
+html[data-shell=new] hr{border:0;border-top:1px solid var(--line)}
+html[data-shell=new] #cm-filters>.cm-pill{font-size:.76rem;font-weight:500;padding:4px 11px}
+html[data-shell=new] .hero-actions button{font-weight:550;font-size:.95rem;padding:.5rem 1rem}
+html[data-shell=new] :is(.k-subtabs>[role=tab],.pp-tab){font-weight:500}
+html[data-shell=new] :is(.k-subtabs>[role=tab][aria-selected=true],.pp-tab[aria-selected=true]){font-weight:600}
+/* the course page: a shorter cover, a tinted letter, tabs in sentence case, quiet actions */
+html[data-shell=new] .k-cover{height:84px}
+html[data-shell=new] .k-course-h{margin-top:-34px}
+html[data-shell=new] .k-course .k-prof-av{width:72px;height:72px;font-size:1.7rem;font-weight:600}
+html[data-shell=new] .k-subtabs>[role=tab]{font-size:.84rem;font-weight:500;letter-spacing:0;text-transform:none}
+html[data-shell=new] .k-subtabs>[role=tab] .k-ico{width:1.2em;height:1.2em;opacity:.8}
+html[data-shell=new] .k-stats-row b{font-weight:600}
+html[data-shell=new] .k-acts :is(button,a){font-weight:500}
+html[data-shell=new] .k-btn{font-weight:500;font-size:.82rem;min-height:32px;padding:6px 13px}
+/* D426: the course page's Forum tab */
+.forum-tab{display:grid;gap:18px;max-width:880px}
+.forum-tab section{display:grid;gap:10px;padding:14px 16px;border:1px solid var(--line);border-radius:14px}
+.forum-tab h3{margin:0;font-size:.95rem;font-weight:600;letter-spacing:0;text-transform:none;color:var(--k-17344d)}
+html[data-shell=new] .forum-tab h3{font-size:.95rem;letter-spacing:0;text-transform:none;color:var(--k-17344d)}
+.forum-tab-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.forum-tab-kind{font-size:.76rem;color:var(--k-6f889c)}
+.forum-tab-kind[data-kind=yours]{color:var(--k-087c83)}
+.forum-tab-links{display:flex;flex-wrap:wrap;gap:6px}
+.forum-tab-link,.forum-tab-topic{display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:transparent;font:inherit;font-size:.84rem;font-weight:500;color:var(--k-17344d);cursor:pointer}
+.forum-tab-link .k-ico,.forum-tab-topic .k-ico{width:15px;height:15px;opacity:.75}
+.forum-tab-link:hover,.forum-tab-topic:hover,.forum-tab-link:focus-visible,.forum-tab-topic:focus-visible{background:var(--k-eef3f8)}
+.forum-tab-edit summary{cursor:pointer;font-size:.8rem;color:var(--k-536d81);width:max-content}
+.forum-tab-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}
+.forum-tab-row input{flex:1 1 200px;min-width:0;padding:.45rem .7rem;border:1px solid var(--line);border-radius:10px;background:transparent;font:inherit;font-size:.85rem}
+.forum-tab-row button{padding:.45rem .9rem;border-radius:10px;font-size:.84rem;font-weight:500}
+.forum-tab-list{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.forum-tab-list li{display:flex;align-items:center;gap:6px}
+.forum-tab-topic{border-radius:10px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.forum-tab-del{border:0;background:transparent;color:var(--k-6f889c);border-radius:50%;width:28px;height:28px;padding:0;cursor:pointer}
+.forum-tab-del:hover{background:var(--k-eef3f8);color:var(--k-17344d)}
+.forum-tab-none,.forum-tab-hint,.forum-tab-note{margin:0;font-size:.8rem;color:var(--k-6f889c)}
+.forum-tab-say:empty{display:none}
+.forum-tab-say{margin:0;font-size:.84rem;color:var(--k-b42318)}
+/* D426: related discussions on a course page */
+.thr-box{display:grid;gap:8px;margin:22px 0 0;max-width:880px}
+.thr-list{list-style:none;margin:0;padding:0;display:grid;gap:2px;border-top:1px solid var(--line)}
+.thr-row{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line)}
+.thr-open{flex:1;min-width:0;display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:10px;align-items:center;padding:8px 6px;border:0;border-radius:8px;background:transparent;font:inherit;text-align:left;color:inherit;cursor:pointer}
+.thr-open>.k-ico{grid-row:1/3;width:16px;height:16px;opacity:.65}
+.thr-open:hover,.thr-open:focus-visible{background:var(--k-eef3f8)}
+.thr-title{font-size:.88rem;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.thr-sub{font-size:.75rem;color:var(--k-6f889c);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.thr-unread{flex:none;min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--k-1257a2);color:var(--k-ffffff);font-size:.7rem;font-weight:600;display:grid;place-items:center}
+.thr-more{justify-self:start;padding:4px 10px;border:1px solid var(--line);border-radius:999px;background:transparent;font:inherit;font-size:.78rem;cursor:pointer}
+html[data-hide~="course.threads"] .thr-box{display:none}
+/* ---------------------------------------------------------------- S2b: the three spaces (web/spaces.js) */
+.k-spaces{display:inline-flex;flex:none;align-items:center;gap:2px;padding:3px;margin:0 6px;border:1px solid var(--line);border-radius:999px;background:transparent}
+.k-spaces>button{padding:4px 11px;border:0;border-radius:999px;background:transparent;font:inherit;font-size:.78rem;font-weight:500;color:var(--k-536d81);cursor:pointer;white-space:nowrap}
+.k-spaces>button:hover{color:var(--k-17344d);background:var(--k-eef3f8)}
+.k-spaces>button[aria-pressed=true]{background:var(--k-17344d);color:var(--k-ffffff)}
+.k-spaces>button:focus-visible{outline:2px solid var(--k-1f86c7);outline-offset:1px}
+.k-spacebar{display:none}
+@media (max-width:1100px){header .k-spaces:not(.k-spacebar)>button{padding:4px 8px;font-size:.74rem}}
+@media (max-width:760px){
+  header .k-spaces:not(.k-spacebar){display:none}
+  .k-spacebar{display:flex;position:fixed;z-index:40;left:50%;bottom:44px;transform:translateX(-50%);margin:0;background:var(--k-ffffff);box-shadow:0 6px 24px var(--k-17344d29)}
+  .k-spacebar>button{padding:7px 14px;font-size:.84rem}
+}
+html[data-shell=new] aside>nav>button[data-space-out]{display:none!important}
+.k-community{display:none}
+html[data-space=community] .k-community{display:grid;gap:4px;padding:4px 2px 12px}
+html[data-space=community] .layout>aside>:is(.cm-title,label[for=query],#query,#cm-filters,#counts,#courses,#open-views,#state,#progress){display:none!important}
+.k-comm-list{list-style:none;margin:0;padding:0;display:grid;gap:1px}
+.k-comm-list li{display:flex;align-items:center;gap:6px}
+.k-comm-row{flex:1;min-width:0;display:flex;align-items:center;gap:9px;padding:6px 8px;border:0;border-radius:10px;background:transparent;font:inherit;font-size:.88rem;font-weight:450;text-align:left;color:var(--k-17344d);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.k-comm-row .k-ico{flex:none;width:16px;height:16px;opacity:.7}
+.k-comm-row:hover,.k-comm-row:focus-visible{background:var(--k-eef3f8)}
+.k-comm-top{margin:4px 0 2px}
+.k-comm-n{flex:none;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--k-1257a2);color:var(--k-ffffff);font-size:.68rem;display:grid;place-items:center}
+.k-comm-none{padding:2px 8px;font-size:.78rem;color:var(--k-6f889c)}
+.k-space-say{position:fixed;z-index:90;left:50%;top:70px;transform:translate(-50%,-8px);padding:6px 14px;border-radius:999px;background:var(--k-17344d);color:var(--k-ffffff);font-size:.82rem;font-weight:500;opacity:0;pointer-events:none;transition:opacity .2s ease,transform .2s ease}
+.k-space-say.on{opacity:1;transform:translate(-50%,0)}
+/* ---------------------------------------------------------------- D426: what the person chose to hide (Settings ▸ «Τι εμφανίζεται», workspace.hide) */
+html[data-hide~="home.hero"] .hero,html[data-hide~="home.favorites"] .home-stories,html[data-hide~="home.news"] .home-feed,
+html[data-hide~="side.open"] #open-views,html[data-hide~="side.filters"] #cm-filters,html[data-hide~="side.counts"] #counts,
+html[data-hide~="course.forum"] .k-subtabs>[data-tab=forum],html[data-hide~="course.solutions"] .k-subtabs>[data-tab=solutions],
+html[data-hide~="status.bar"] body>footer{display:none!important}
+.settings-display{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:4px 14px;margin:8px 0 4px}
+.settings-display label{display:flex;align-items:center;gap:6px;font-size:.86rem}
+html[data-space=community] .k-community{flex:1 0 auto;align-content:start}
+html[data-space=community] .layout>aside>.k-community>.k-comm-title{display:flex!important;margin:6px 2px 2px}

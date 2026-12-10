@@ -46,6 +46,8 @@ def seed(root):
         cache.put(sha, data, Ctx())
         manifest[kind]['entries'] = [{'path': SOURCES[kind][1], 'type': 'blob', 'mode': '100644', 'sha': sha, 'size': len(data)}]
     cache.publish(cache.head()[0], manifest, Ctx())
+    from tools.synthetic_cache import pin_courses
+    pin_courses(root)  # D426: the list beside the rail, as these checks pick from it
     return seed_pdf(root)  # alpha, beta cached; missing not cached
 
 

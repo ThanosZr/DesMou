@@ -268,6 +268,8 @@ const SHELL_ICONS = {
   block: [['c', 12, 12, 8.5], 'M6 6l12 12'],
   trash: ['M4.5 7h15', 'M9.5 7V4.5h5V7', 'M6.5 7l.8 12.5h9.4L17.5 7', 'M10 11v5', 'M14 11v5'],
   pin: ['M9 4h6l-.9 5.2 3 3.1v1.2H6.9v-1.2l3-3.1z', 'M12 13.5V20'],
+  chevron: ['M9.5 6l6 6-6 6'],  // D426
+  chevronleft: ['M14.5 6l-6 6 6 6'],  // D426
   bookmark: ['M7 4.5h10v15.2l-5-3.7-5 3.7z'],
   trophy: ['M8 4.5h8v5a4 4 0 0 1-8 0z', 'M8 6H4.5v1.5A3.5 3.5 0 0 0 8 11', 'M16 6h3.5v1.5A3.5 3.5 0 0 1 16 11', 'M12 13.5V17', 'M8.5 20h7', 'M9.5 17h5'],
 };
@@ -534,12 +536,79 @@ function shellMoreMenu() {
 }
 // D353: below 900 px the courses are a drawer beside the rail (web/social.css). The ☰ of the header opens it; a choice in it, Esc or a
 // click elsewhere closes it. Above 900 px the button is not shown and the class does nothing.
+// D426: the same drawer is the courses list at every width unless the person pins it (Settings ▸ workspace.courses_panel).
 function shellSideToggle(open) {
   const layout = document.querySelector('.layout'), btn = $('k-side'), aside = layout?.querySelector(':scope>aside');
   if (!layout || !btn || !aside || aside.hidden) return;
   const on = open === undefined ? !layout.classList.contains('k-side-open') : !!open;
   layout.classList.toggle('k-side-open', on);
   btn.setAttribute('aria-expanded', String(on));
+  $('k-courses-tab')?.setAttribute('aria-expanded', String(on));
+  if (on && open !== undefined) requestAnimationFrame(() => (aside.querySelector('#query') || aside).focus?.({ preventScroll: true }));
+}
+// ---------------------------------------------------------------- D426: the courses list, hidden, with its «Εμφάνιση» tab
+// USER 10/12/2026 14:35: «το μενού των μαθημάτων να είναι αναδυόμενο και να κρύβεται. όταν πας εκεί να εμφανίζει ένα πολύ ωραίο …
+// αναπτυσσόμενο που να λέει εμφάνιση». Beside the rail, where the list was, a thin tab waits; the pointer near that edge (or the
+// keyboard's focus) unfolds it into «Εμφάνιση μαθημάτων», and a press slides the list over the page. The pin in the list's head keeps
+// it beside the rail as before; «Απόκρυψη» there hides it again. The choice is a setting (workspace.courses_panel).
+const SHELL_COURSES_WORDS = {
+  el: { show: 'Εμφάνιση', what: 'μαθημάτων', tip: 'Εμφάνιση της λίστας μαθημάτων', pin: 'Καρφίτσωμα δίπλα στο μενού', unpin: 'Απόκρυψη της λίστας' },
+  en: { show: 'Show', what: 'courses', tip: 'Show the course list', pin: 'Pin beside the menu', unpin: 'Hide the list' },
+};
+const shellCw = (k) => SHELL_COURSES_WORDS[typeof lang === 'string' && lang === 'el' ? 'el' : 'en'][k];
+function shellCoursesPinned() { return document.documentElement.dataset.courses === 'pinned'; }
+async function shellCoursesPin(pinned) {
+  const html = document.documentElement, before = html.dataset.courses;
+  if (pinned) html.dataset.courses = 'pinned'; else delete html.dataset.courses;
+  shellSideToggle(false);
+  shellCoursesDraw();
+  if (typeof settingsWorkspaceSave === 'function' && !(await settingsWorkspaceSave({ courses_panel: pinned ? 'pinned' : 'popup' }))) {
+    if (before === undefined) delete html.dataset.courses; else html.dataset.courses = before;  // not saved: as it was
+    shellCoursesDraw();
+  }
+}
+function shellCoursesDraw() {
+  const tab = $('k-courses-tab'), pin = $('k-courses-pin');
+  if (tab) {
+    tab.querySelector('.k-ct-show').textContent = shellCw('show');
+    tab.querySelector('.k-ct-what').textContent = shellCw('what');
+    tab.setAttribute('aria-label', shellCw('tip'));
+    tab.hidden = shellCoursesPinned();
+  }
+  if (pin) {
+    const pinned = shellCoursesPinned();
+    pin.replaceChildren(shellIcon(pinned ? 'chevronleft' : 'pin'));
+    pin.setAttribute('aria-label', shellCw(pinned ? 'unpin' : 'pin'));
+    pin.title = shellCw(pinned ? 'unpin' : 'pin');
+    pin.setAttribute('aria-pressed', String(pinned));
+  }
+}
+function shellCoursesInstall() {
+  const layout = document.querySelector('.layout'), aside = layout?.querySelector(':scope>aside');
+  if (!layout || !aside || $('k-courses-tab')) return;
+  const tab = document.createElement('button');
+  tab.type = 'button'; tab.id = 'k-courses-tab'; tab.className = 'k-courses-tab';
+  tab.setAttribute('aria-controls', 'courses'); tab.setAttribute('aria-expanded', 'false');
+  const words = document.createElement('span'); words.className = 'k-ct-words';
+  const show = document.createElement('span'); show.className = 'k-ct-show';
+  const what = document.createElement('span'); what.className = 'k-ct-what';
+  words.append(show, ' ', what);
+  tab.append(shellIcon('chevron'), words);
+  tab.addEventListener('click', () => shellSideToggle(true));
+  const edge = document.createElement('div'); edge.id = 'k-courses-edge'; edge.className = 'k-courses-edge'; edge.setAttribute('aria-hidden', 'true');
+  let leave = 0;
+  const near = (on) => { clearTimeout(leave); if (on) tab.classList.add('near'); else leave = setTimeout(() => tab.classList.remove('near'), 380); };
+  for (const el of [edge, tab]) { el.addEventListener('pointerenter', () => near(true)); el.addEventListener('pointerleave', () => near(false)); }
+  edge.addEventListener('click', () => shellSideToggle(true));
+  document.body.append(edge, tab);
+  const head = aside.querySelector('.cm-title');
+  if (head && !$('k-courses-pin')) {
+    const pin = document.createElement('button');
+    pin.type = 'button'; pin.id = 'k-courses-pin'; pin.className = 'k-courses-pin';
+    pin.addEventListener('click', () => shellCoursesPin(!shellCoursesPinned()));
+    head.append(pin);
+  }
+  shellCoursesDraw();
 }
 function shellSideInstall() {
   const head = document.querySelector('body>header'), layout = document.querySelector('.layout');
@@ -553,7 +622,7 @@ function shellSideInstall() {
   btn.append(shellIcon('menu'));
   head.insertBefore(btn, head.firstChild);
   document.addEventListener('pointerdown', (e) => {
-    if (layout.classList.contains('k-side-open') && !e.target.closest?.('.layout>aside,#k-side,#k-tip')) shellSideToggle(false);
+    if (layout.classList.contains('k-side-open') && !e.target.closest?.('.layout>aside,#k-side,#k-tip,#k-courses-tab,#k-courses-edge')) shellSideToggle(false);
   }, true);
   layout.addEventListener('click', (e) => {
     if (layout.classList.contains('k-side-open') && e.target.closest?.('.layout>aside>nav button,.layout>aside [data-cm-course],.layout>aside .open-views button,.layout>aside #cm-large')) shellSideToggle(false);
@@ -567,6 +636,8 @@ function shellApply() {
   if (typeof document === 'undefined' || !document.body) return;
   shellHeader();
   shellSideInstall();
+  shellCoursesInstall();  // D426
+  if (typeof spaceInstall === 'function') spaceInstall();  // S2b
   shellMoreMenu();
   shellIcons();
   if (typeof navPopInstall === 'function') navPopInstall(); // D346
@@ -682,6 +753,7 @@ function shellCoursePage(panel, t, c) {
     body.replaceChildren();
     shellTabDraw(body, key, c, t);
     if (typeof histNote === 'function') histNote(); // S2a: a course's tab is a place (web/navhistory.js)
+    if (typeof dockOpenList === 'function') dockOpenList(); // D426: the open list names the course's tab
   };
   for (const key of SHELL_TABS) {
     const b = button(words[key], () => select(key));
@@ -722,6 +794,7 @@ function shellTabDraw(body, key, c, t) {
     }
     table.append(thead, tbody);
     body.append(tbody.children.length ? table : node('p', shw('none')));
+    if (typeof threadsCourseBox === 'function') threadsCourseBox(body, c); // D426: the related discussions (chat, Forum), by course, words and meaning
   } else if (key === 'solutions') {
     if (childNonce) body.append(node('p', shw('solutionsMain'))); // a separate window runs no application code (D064)
     else if (typeof wfBoardTab === 'function') wfBoardTab(body, c); // D407: published solutions with and without a stamp, submissions, comments
@@ -733,9 +806,10 @@ function shellTabDraw(body, key, c, t) {
   } else if (key === 'channel') {
     body.append(node('p', shw('channelP')), chatCourseButton(c));
   } else if (key === 'forum') {
+    if (typeof forumCourseTab === 'function') forumCourseTab(body, c); // D426: the course's board, its parts and the person's Forum threads
     const guide = button(lang === 'el' ? 'Forum · οδηγός' : 'Forum · guide', () => { workspaceOpen('help'); $('guide-forum')?.focus(); });
     guide.className = 'course-guide';
-    body.append(node('p', shw('forumP')), forumCourseButton(c), guide);
+    body.append(guide);
   } else if (key === 'stats') {
     shellStats(body, c);
   }
