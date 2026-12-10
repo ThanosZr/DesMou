@@ -22,6 +22,13 @@ from tools.e2e_wait import wait_js
 OPEN = re.compile(r'(^|\s)k-side-open(\s|$)')  # the layout's other classes differ between engines
 
 
+def press_tab(page):
+    """The tab pressed from the keyboard (focus, Enter): a person's path too, and the same in every engine (the pointer's path, near the
+    edge and then a click on a tab that unfolds under it, is checked once above in Chromium only, where its geometry is measured)."""
+    page.locator('#k-courses-tab').focus()
+    page.keyboard.press('Enter')
+
+
 def open_page(browser, server, scheme='light', width=1440):
     context = browser.new_context(viewport={'width': width, 'height': 900}, color_scheme=scheme, service_workers='block')
     page = context.new_page()
@@ -59,18 +66,18 @@ def run(browser, root, out):
             expect(tab).to_have_attribute('aria-label', 'Εμφάνιση της λίστας μαθημάτων')
             out['tab_px'] = [round(folded), round(tab.bounding_box()['width'])]
             # 3. A press opens the list over the page; Escape closes it; a click elsewhere too.
-            tab.click()
+            press_tab(page)
             expect(page.locator('.layout')).to_have_class(OPEN)
             expect(tab).to_have_attribute('aria-expanded', 'true')
             wait_js(page, "() => Math.round(document.querySelector('.layout>aside').getBoundingClientRect().left) === Math.round(document.querySelector('.layout>aside>nav').getBoundingClientRect().right)")
             expect(page.locator('#query')).to_be_focused()
             page.keyboard.press('Escape')
             expect(page.locator('.layout')).not_to_have_class(OPEN)
-            tab.click()
+            press_tab(page)
             page.mouse.click(900, 500)
             expect(page.locator('.layout')).not_to_have_class(OPEN)
             # 4. The counts name what they count.
-            tab.click()
+            press_tab(page)
             expect(page.locator('#counts')).to_contain_text('μαθήματα')
             require('Ημερομηνία' not in page.locator('#counts').inner_text(), 'not a column header')
             require(any(w in page.locator('#counts').inner_text() for w in ('εξετάσεις', 'εξέταση')), 'exam sessions named')
@@ -104,7 +111,7 @@ def run(browser, root, out):
             expect(dialog.locator('#settings-navigator .nm-device')).to_have_text('Εκτέλεση στον επεξεργαστή (CPU)')
             dialog.locator('#settings-close').click()
             # 7. A course's Forum tab: the semester's board by default, its parts, the person's thread.
-            page.locator('#k-courses-tab').click()
+            press_tab(page)
             page.locator('#courses [data-cm-course]', has_text='Γραμμική Άλγεβρα').first.click()
             panel = course_tab(page, 'forum')
             ft = panel.locator('[data-forum-tab]')
@@ -181,9 +188,7 @@ def run(browser, root, out):
                     expect(page.locator('#k-courses-tab')).to_be_hidden()  # the header's ☰ opens the list there
                     page.locator('#k-side').click()
                 else:
-                    page.mouse.move(80, 450)  # near the edge first, as a person reaches it: the tab unfolds, then it is pressed
-                    wait_js(page, "() => document.querySelector('#k-courses-tab').getBoundingClientRect().width > 120")
-                    page.locator('#k-courses-tab').click()
+                    press_tab(page)
                 expect(page.locator('.layout')).to_have_class(OPEN)
                 page.keyboard.press('Escape')
                 expect(page.locator('.layout')).not_to_have_class(OPEN)
