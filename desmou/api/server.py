@@ -110,6 +110,13 @@ ASSETS = {'/': ('index.html', 'text/html; charset=utf-8'), '/app.js': ('app.js',
           '/scene/rb/contract.js': ('scene/rb/contract.js', 'text/javascript; charset=utf-8'),  # D441: the render-backend contract
           '/scene/rb/record.js': ('scene/rb/record.js', 'text/javascript; charset=utf-8'),
           '/scene/rb/three.js': ('scene/rb/three.js', 'text/javascript; charset=utf-8'),  # the one file that imports three.js
+          # D443: the scene engine's core, the Navigator's globe (its parts and its mount) and the page's glue
+          '/scene/core.js': ('scene/core.js', 'text/javascript; charset=utf-8'),
+          '/scene/globe.js': ('scene/globe.js', 'text/javascript; charset=utf-8'),
+          '/scene/harness.js': ('scene/harness.js', 'text/javascript; charset=utf-8'),  # P0.6: the measurement
+          '/scene/parts/globe-layout.js': ('scene/parts/globe-layout.js', 'text/javascript; charset=utf-8'),
+          '/scene/parts/globe-parts.js': ('scene/parts/globe-parts.js', 'text/javascript; charset=utf-8'),
+          '/globe.js': ('globe.js', 'text/javascript; charset=utf-8'), '/globe.css': ('globe.css', 'text/css; charset=utf-8'),
           '/workflow.js': ('workflow.js', 'text/javascript; charset=utf-8'), '/workflow.css': ('workflow.css', 'text/css; charset=utf-8'),
           '/navigator.js': ('navigator.js', 'text/javascript; charset=utf-8'),
           '/inbox.js': ('inbox.js', 'text/javascript; charset=utf-8'),

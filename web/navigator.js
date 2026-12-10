@@ -837,7 +837,11 @@ function discoveryRoute(h){if(h.kind==='course')workspaceOpen('course',h.id);els
 
 // ---------------------------------------------------------------- view
 function navigatorPanel(panel,t){
-    const s=t.navigator||(t.navigator={log:[],draft:''});s.panel=panel;navigatorDraw(s);
+    const s=t.navigator||(t.navigator={log:[],draft:''});
+    // D443: the globe in place of the conversation or beside it (Settings ▸ Navigator; web/globe.js); a question asked from elsewhere shows the conversation
+    const mode=typeof globeMode==='function'?globeMode():'off';let host=panel;
+    if(mode!=='off'&&typeof globePanel==='function'){if(navPendingAsk&&mode==='instead')(t.globe||(t.globe={chat:false,ring:true})).chat=true;host=globePanel(panel,t,mode);if(!host){s.panel=null;return;}}
+    s.panel=host;navigatorDraw(s);
     if(navPendingAsk){const q=navPendingAsk;navPendingAsk=null;navAskIn(s,q);}
 }
 // ---------------------------------------------------------------- D346: the Navigator in a pop-up
@@ -1037,7 +1041,9 @@ let navPendingAsk=null;
 function navAsk(text){
     const t=dockTabs().find(v=>v.kind==='navigator');
     if(t?.navigator?.panel?.isConnected){workspaceOpen('navigator');navAskIn(t.navigator,text);return;}
-    navPendingAsk=text;workspaceOpen('navigator');
+    navPendingAsk=text;
+    if(t&&t.globe&&typeof dockUnmount==='function'){t.globe.chat=true;dockUnmount(t.id);} // D443: the globe shown in place of the conversation: draw the conversation
+    workspaceOpen('navigator');
 }
 function navAskIn(s,text,exact=false){
     const raw=String(text||'').trim().slice(0,500);if(!raw)return;

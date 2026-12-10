@@ -39,6 +39,15 @@ class Shipped(unittest.TestCase):
         self.assertEqual(worlds.get('ocean-drive')[2], digest, 'checked once, the same answer')
         globe = worlds.get('globe')[0]
         self.assertEqual((globe['world']['kind'], globe['assets']), ('globe', {}))
+        # D443: what the globe's parts read, defaults filled where the file leaves them out
+        g = globe['world']['globe']
+        self.assertEqual((g['sphere']['gridColor'], g['ring']['color'], g['views']['color'], g['links']['opacity']), ('#3a5280', '#9aa8c4', '#e8eefc', 0.45))
+        bare = shipped('globe')
+        for key in ('views', 'links'):
+            bare['globe'].pop(key)
+        bare['globe']['sphere'].pop('gridColor')
+        filled = check_world(bare, 'globe')[0]['world']['globe']
+        self.assertEqual((filled['sphere']['gridColor'], filled['links'], filled['views']), ('#3a5280', {'color': '#9fb4d8', 'opacity': 0.45}, {'color': '#e8eefc'}))
         self.assertNotIn('profiles', globe['world'])
         for bad in ('../ocean-drive', 'Ocean', '', 'missing', None, 'a' * 41):
             with self.assertRaises(KeyError):
@@ -99,7 +108,12 @@ class Rules(unittest.TestCase):
         for change, rule in [(lambda w: w['globe']['anchors'].pop('tool'), 'missing-key'),
                              (lambda w: w['globe']['sphere'].update(color='blue'), 'bad-colour'),
                              (lambda w: w.update(profiles={}), 'unknown-key'),
-                             (lambda w: w.pop('globe'), 'missing-key')]:
+                             (lambda w: w.pop('globe'), 'missing-key'),
+                             # D443: the optional colours of the grid, the ring and the views are checked too
+                             (lambda w: w['globe']['sphere'].update(gridColor='#12345'), 'bad-colour'),
+                             (lambda w: w['globe']['ring'].update(color=0x9aa8c4), 'bad-colour'),
+                             (lambda w: w['globe']['views'].update(size=3), 'unknown-key'),
+                             (lambda w: w['globe'].update(views=[]), 'not-an-object')]:
             world = copy.deepcopy(globe)
             change(world)
             self.refused(world, 'globe', rule)

@@ -1,6 +1,6 @@
 # DesMou — the scene engine's render backend, world service and the Navigator's globe (P0 design, D439)
 
-Status: **ACCEPTED (D440, 10/12/2026), with the changes of §0; built: P0.2–P0.3 (the libraries, D440), P0.7 (Rapier's worker policy) and the interface's first version (contract, record, three; D441), P0.5 (the world service, D442). Not yet: the globe, the harness, P0.8.** It is the first step of P0 of
+Status: **ACCEPTED (D440, 10/12/2026), with the changes of §0; built: P0.2–P0.3 (the libraries, D440), P0.7 (Rapier's worker policy) and the interface's first version (contract, record, three; D441), P0.5 (the world service, D442), the globe and the core's first version (D444), the harness P0.6 (D445). Not yet: the owner's card's run of the harness, P0.8 (the `ocean-assets-v2` list).** It is the first step of P0 of
 `docs/DESMOU_SCENE_ENGINE_PLAN.md`, which the owner started (D439: «Ναι, ξεκίνα την P0»). It changes the plan's §2 only
 where it says so (§6 below); everything else in the plan stands.
 
@@ -127,6 +127,20 @@ policy (`script-src 'self'`) allows both; nothing comes from a CDN.
   does (OPT-058).
 - **Its gate:** build and frame ms measured with the scene's (§7), in SwiftShader and on the owner's card.
 
+### 5.1 As built (D444)
+
+- The setting is `workspace.globe`: `off` (default), `instead`, `beside`, in Settings ▸ Navigator; the first choice of
+  `instead` or `beside` installs the `core` group.
+- Anchors, views and the ring are instanced `unlit` spheres, not `point` instances (the contract's `point` kind is not
+  instanced and cannot be picked per point); links are thin instanced boxes along great-circle arcs (the contract has no
+  lines that change). Every set is made once at its capacity (`GLOBE_CAPACITY`) and the unused instances are scaled to
+  nothing, so the open views changing never makes or frees a backend resource.
+- The parts live in two files (`web/scene/parts/globe-layout.js`, pure; `web/scene/parts/globe-parts.js`), with the ids
+  `globe-sphere`, `globe-links`, `globe-anchors`, `globe-views`, `globe-ring`, `globe-mark`; the mount is
+  `web/scene/globe.js`, the page's glue `web/globe.js`.
+- The orbit camera and the picking are in the globe's mount; the core (`web/scene/core.js`) gives the loop, the tiers,
+  `pick` → the part that owns the hit, and the four failure reasons.
+
 ## 6. Changes to the plan this design makes (for the owner's word)
 
 1. The parts call `rb`, never three.js (plan §2.2 names three.js classes: `InstancedMesh`, `GLTFLoader`, …; those
@@ -143,7 +157,7 @@ policy (`script-src 'self'`) allows both; nothing comes from a CDN.
 | P0.3 | The files we use (not the whole package), pinned by SHA-256, installed on a press, served from `/scene-lib/`; sizes measured (OPT-066) | done (D440) |
 | P0.4 | `contract.js`, `record.js` and a first `three.js` backend with the calls a test scene needs; the contract test in Node and in the browser | done (D441) |
 | P0.5 | `world.py`, `ocean-drive.json`, `globe.json`, `GET /scene-world/<id>`, their tests | done (D442: `desmou/scene_world.py`; the worlds in `web/scene/worlds/`) |
-| P0.6 | The harness: build ms and frame ms per tier for a test scene of the target's complexity and for the globe; on SwiftShader (CI) and on his card (the pane, D436 (1)); recorded in OPT-066 | his card's run is done with him |
+| P0.6 | The harness: build ms and frame ms per tier for a test scene of the target's complexity and for the globe; on SwiftShader (CI) and on his card (**inside DesMou**, Settings ▸ Ανοιχτές προβολές, his choice in D443: the pane cannot load the libraries, which are not in Git); recorded in OPT-067 | built (D445); his card's run is his |
 | P0.7 | The page's policy: three.js and postprocessing under `script-src 'self'` as it is; **Rapier's worker with `'wasm-unsafe-eval'` on that one response** | **yes** (D441); done |
 | P0.8 | The `ocean-assets-v2` list (CC0, ≤ 150 MB) shown to him | **yes to the list** |
 | Gate | sizes and SHA-256 recorded; the first frame under 3 s on his RTX 5060 at High; the globe's first frame measured | — |

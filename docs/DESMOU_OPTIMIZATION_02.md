@@ -121,3 +121,21 @@ Part 1 reached the size limit of rule 11 (each document under 25 000 tokens); ne
 - **Not measured yet:** the owner's card (the build of the same test scene in the pane, D436 (1)), the globe's scene, Firefox and WebKit (the CI's engines run the e2e in Chromium only, as `ocean_e2e`).
 - **Status:** MEASURED here; no optimization claimed.
 - **Update 11/12/2026 (D441), the same machine, relative only:** through the render-backend interface (`web/scene/rb/three.js`), a scene of a 60 m ground, nine instanced spheres, three emissive ones, a shadow-casting sun and the passes bloom, tone mapping, vignette and SMAA: `compile()` (with SMAA's tables decoded) 35 ms, 21 draw calls and 13 programs per frame. Rapier in its worker in Chromium: the module instantiated in 11–20 ms; the drive 9.881 m, as in Node. No frame cost is claimed.
+
+## The scene engine's harness and the globe — OPT-067 (11/12/2026, D444, D445; P0.6 of `docs/DESMOU_SCENE_ENGINE_PLAN.md`)
+- **Module and symbols:** `web/scene/harness.js` (`harnessScene`, `harnessTier`, `harnessGlobe`, `harnessRun`, `HARNESS_TIERS`), `web/scene/core.js` (`coreMount`), `web/scene/globe.js` (`globeMount`); the dialog in `web/globe.js` (`globeHarnessOpen`); checks `tools/scene_harness_e2e.py`, `tools/globe_e2e.py`, `tests/test_scene_globe_js.js`.
+- **Benchmark (reproducible):** Settings ▸ Ανοιχτές προβολές ▸ «⏱ Μέτρηση της κάρτας γραφικών», or `python -m tools.scene_harness_e2e [--tarballs DIR]` (24 frames per tier; the page's default is 120). The test scene is procedural and the same on every computer (a fixed seed); its numbers per tier follow plan §3 (palms, shadow map, lamps with shadows, bloom levels, AA, render scale) on a 1920×1080 drawing buffer. High runs first, cold. A frame is timed to a 1×1 `readPixels` after `frame()` (wall-clock, waits for the card).
+- **Measured here, 11/12/2026** (Linux x86_64, Chromium of Playwright 1.63 headless, ANGLE over Mesa's llvmpipe 20.1.2, **software: relative only, no claim about a card**), 24 frames per tier:
+
+  | Tier | First frame (ms) | Build (ms) | Frame p50 / p95 (ms) | Draws | Triangles | Programs |
+  |---|---|---|---|---|---|---|
+  | Low | 356 | 108 | 145.2 / 176.6 | 32 | 125,774 | 11 |
+  | Medium | 646 | 93 | 398.5 / 468.0 | 56 | 312,822 | 13 |
+  | High (first, cold) | 1,246 | 190 | 659.7 / 735.5 | 78 | 792,508 | 13 |
+  | Ultra | 1,791 | 135 | 1,197.1 / 1,431.3 | 118 | 2,223,876 | 13 |
+  | Globe (40 anchors, 120 views) | 138 | 75 | 31.5 / 43.8 | 10 | 103,713 | — |
+
+  An earlier run of 120 frames per tier on the same machine: High 2,675 ms to the first frame (build 317), Ultra 3,387 (build 104), the globe 108. The build stays a few hundred ms because the programs are few (11–13, the kinds × the defines, the lesson of OPT-065); most of the time to the first frame on a software renderer is the first frame itself (shadow maps of the sun and the lamps, SMAA). Triangles include the shadow passes (each spot light with a shadow draws the scene again).
+- **Correctness invariants:** only the contract is called by the scene and the globe (the scan of `tests/test_scene_rb_js.js`); the harness's copy is the shown result (`scene_harness_e2e` reads the clipboard back); nothing is sent; no policy violation.
+- **Not measured yet:** **the owner's RTX 5060** (P0's gate: High's first frame under 3 s, its p95 within 16.7 ms), which only his run gives; Firefox and WebKit (Chromium only, as the other engine checks).
+- **Status:** MEASURED here on software; the card's run pending (his).

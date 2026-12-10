@@ -256,24 +256,29 @@ def _profiles(profiles):
 
 
 def _globe(g):
-    _keys(g, 'globe', ('sphere', 'anchors', 'ring'), ('links',))
-    _keys(g['sphere'], 'globe.sphere', ('radius', 'grid', 'color'))
-    _keys(g['ring'], 'globe.ring', ('radius', 'max'))
+    _keys(g, 'globe', ('sphere', 'anchors', 'ring'), ('links', 'views'))
+    _keys(g['sphere'], 'globe.sphere', ('radius', 'grid', 'color'), ('gridColor',))  # D443: gridColor, ring.color, views (defaults filled)
+    _keys(g['ring'], 'globe.ring', ('radius', 'max'), ('color',))
     _keys(g['anchors'], 'globe.anchors', ('course', 'person', 'tool', 'window'))
     colour = lambda v, w: v if type(v) is str and COLOUR.match(v) else _bad('bad-colour', w)
     out = {'sphere': {'radius': _num(g['sphere']['radius'], 0.1, 100, 'globe.sphere.radius'),
                       'grid': _num(g['sphere']['grid'], 0, 64, 'globe.sphere.grid', True),
-                      'color': colour(g['sphere']['color'], 'globe.sphere.color')},
-           'ring': {'radius': _num(g['ring']['radius'], 0.1, 200, 'globe.ring.radius'), 'max': _num(g['ring']['max'], 0, 200, 'globe.ring.max', True)},
+                      'color': colour(g['sphere']['color'], 'globe.sphere.color'),
+                      'gridColor': colour(g['sphere'].get('gridColor', '#3a5280'), 'globe.sphere.gridColor')},
+           'ring': {'radius': _num(g['ring']['radius'], 0.1, 200, 'globe.ring.radius'), 'max': _num(g['ring']['max'], 0, 200, 'globe.ring.max', True),
+                    'color': colour(g['ring'].get('color', '#9aa8c4'), 'globe.ring.color')},
            'anchors': {}}
     for kind in ('course', 'person', 'tool', 'window'):
         a = g['anchors'][kind]
         _keys(a, 'globe.anchors.' + kind, ('color', 'size'))
         out['anchors'][kind] = {'color': colour(a['color'], 'globe.anchors.%s.color' % kind),
                                 'size': _num(a['size'], 1, 64, 'globe.anchors.%s.size' % kind)}
-    if 'links' in g:
-        _keys(g['links'], 'globe.links', ('color', 'opacity'))
-        out['links'] = {'color': colour(g['links']['color'], 'globe.links.color'), 'opacity': _num(g['links']['opacity'], 0, 1, 'globe.links.opacity')}
+    links = g.get('links', {'color': '#9fb4d8', 'opacity': 0.45})
+    _keys(links, 'globe.links', ('color', 'opacity'))
+    out['links'] = {'color': colour(links['color'], 'globe.links.color'), 'opacity': _num(links['opacity'], 0, 1, 'globe.links.opacity')}
+    views = g.get('views', {'color': '#e8eefc'})
+    _keys(views, 'globe.views', ('color',))
+    out['views'] = {'color': colour(views['color'], 'globe.views.color')}
     return out
 
 

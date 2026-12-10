@@ -3,14 +3,15 @@
   "version": 1,
   "kind": "globe",
   "globe": {
-    "sphere": { "radius": 1.0, "grid": 12, "color": "#1b2a44" },
+    "sphere": { "radius": 1.0, "grid": 12, "color": "#1b2a44", "gridColor": "#3a5280" },
     "anchors": {
       "course": { "color": "#4f8cff", "size": 10 },
       "person": { "color": "#ff5fa2", "size": 9 },
       "tool":   { "color": "#5fd3a6", "size": 8 },
       "window": { "color": "#ffc857", "size": 8 }
     },
-    "ring": { "radius": 1.45, "max": 24 },
-    "links": { "color": "#9fb4d8", "opacity": 0.45 }
+    "ring": { "radius": 1.45, "max": 24, "color": "#9aa8c4" },
+    "links": { "color": "#9fb4d8", "opacity": 0.45 },
+    "views": { "color": "#e8eefc" }
   }
 }

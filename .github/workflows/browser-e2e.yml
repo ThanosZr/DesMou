@@ -163,6 +163,10 @@ jobs:
         run: python -m tools.ocean_e2e
       - name: The scene engine's libraries (D440), fetched from registry.npmjs.org and checked against their pins; three.js and postprocessing in DesMou's page under its policy as it is
         run: python -m tools.scene_engine_e2e
+      - name: The Navigator's globe (D443) on the render backend, its core installed by the Settings press from registry.npmjs.org; off by default, the list, clicks, drag and keys, the conversation beside it
+        run: python -m tools.globe_e2e
+      - name: The scene engine's harness (P0.6) through Settings on SwiftShader; relative times only (the owner's card gives the real ones)
+        run: python -m tools.scene_harness_e2e
       - name: The same libraries and Rapier in Node (D440); a ray-cast vehicle drives twice, bit for bit the same
         run: |
           python -m tools.install_scene_engine --root "$RUNNER_TEMP/desmou-engine" --physics

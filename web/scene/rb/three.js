@@ -264,6 +264,7 @@ export async function rbOpen(canvas, opts = {}) {
       if (!lastCamera || x < 0 || y < 0 || x > size.w || y > size.h) return null;
       const ray = new THREE.Raycaster();
       ray.params.Points.threshold = 0.2;
+      ray.params.Line.threshold = 0.004; // three's default is 1 world unit: a grid of lines would catch every pick (D443)
       ray.setFromCamera(new THREE.Vector2(x / size.w * 2 - 1, -(y / size.h) * 2 + 1), lastCamera);
       for (const hit of ray.intersectObjects(scene.children, true)) {
         let o = hit.object;
