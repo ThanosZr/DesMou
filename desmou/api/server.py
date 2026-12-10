@@ -62,6 +62,12 @@ from desmou.portable import pairs, reject
 from desmou.sync import SyncService, public_handlers, valid_path
 from desmou.workers.scheduler import Busy, Scheduler, demo
 
+PAGE_POLICY = ("default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; img-src 'self' blob:; "
+               "frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+# D441 (the owner's yes): Rapier's WebAssembly is compiled only in the scene's physics worker, so that one response
+# alone allows 'wasm-unsafe-eval'; a worker takes its policy from its own response, and the page keeps PAGE_POLICY.
+WORKER_POLICIES = {'/scene/physics-worker.js': "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'"}
+
 ASSETS = {'/': ('index.html', 'text/html; charset=utf-8'), '/app.js': ('app.js', 'text/javascript; charset=utf-8'),
           '/app.css': ('app.css', 'text/css; charset=utf-8'),
           '/theme.css': ('theme.css', 'text/css; charset=utf-8'),  # D2: the colours of the light and dark themes
@@ -98,6 +104,10 @@ ASSETS = {'/': ('index.html', 'text/html; charset=utf-8'), '/app.js': ('app.js',
           '/threads.js': ('threads.js', 'text/javascript; charset=utf-8'),  # D426: related discussions
           '/spaces.js': ('spaces.js', 'text/javascript; charset=utf-8'),  # S2b: the three spaces
           '/ocean.js': ('ocean.js', 'text/javascript; charset=utf-8'),  # D428: the Ocean Drive engine
+          '/scene/physics-worker.js': ('scene/physics-worker.js', 'text/javascript; charset=utf-8'),  # D441: Rapier's worker (its own policy)
+          '/scene/rb/contract.js': ('scene/rb/contract.js', 'text/javascript; charset=utf-8'),  # D441: the render-backend contract
+          '/scene/rb/record.js': ('scene/rb/record.js', 'text/javascript; charset=utf-8'),
+          '/scene/rb/three.js': ('scene/rb/three.js', 'text/javascript; charset=utf-8'),  # the one file that imports three.js
           '/workflow.js': ('workflow.js', 'text/javascript; charset=utf-8'), '/workflow.css': ('workflow.css', 'text/css; charset=utf-8'),
           '/navigator.js': ('navigator.js', 'text/javascript; charset=utf-8'),
           '/inbox.js': ('inbox.js', 'text/javascript; charset=utf-8'),
@@ -392,12 +402,12 @@ class Handler(BaseHTTPRequestHandler):
         values = self.headers.get_all(name, [])
         return values[0] if len(values) == 1 else None
 
-    def reply(self, status, data, mime='application/json; charset=utf-8', pdf_meta=None, cache='no-store', headers=None):
+    def reply(self, status, data, mime='application/json; charset=utf-8', pdf_meta=None, cache='no-store', headers=None, policy=None):
         if not isinstance(data, bytes):
             data = json.dumps(data, ensure_ascii=False).encode('utf-8')
         self.send_response(status)
         for k, v in {'Content-Type': mime, 'Content-Length': str(len(data)), 'Cache-Control': cache,
-                     'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; img-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+                     'Content-Security-Policy': policy or PAGE_POLICY,
                      'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer',
                      'X-Frame-Options': 'DENY', 'Cross-Origin-Resource-Policy': 'same-origin', 'Connection': 'close'}.items():
             self.send_header(k, v)
@@ -458,7 +468,7 @@ class Handler(BaseHTTPRequestHandler):
             # D081: the sub-resources hold no credential or private data and each launch has a
             # fresh profile and port; the document itself always stays no-store.
             cache = 'private, max-age=86400, immutable' if self.server.static_cache and self.path != '/' else 'no-store'
-            return self.reply(200, data, mime, cache=cache)
+            return self.reply(200, data, mime, cache=cache, policy=WORKER_POLICIES.get(self.path))
         if self.path.startswith('/vendor/katex/'):
             return documents_http.katex_asset(self)
         if self.path.startswith('/scene-assets/'):

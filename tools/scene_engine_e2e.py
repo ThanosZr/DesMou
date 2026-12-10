@@ -10,8 +10,9 @@ three.js, GLTFLoader, CSM and postprocessing load as ES modules from DesMou itse
 `compileAsync` (instanced boxes and spheres with PBR materials, a shadow-casting sun, fog) and draws through
 postprocessing's chain (bloom, tone mapping, SMAA with its lookup tables decoded to blob: images, vignette) with pixels neither black nor flat; the page's policy is
 unchanged and reports no violation (each `securitypolicyviolation` event is recorded); no page error; nothing fetched
-from elsewhere. Rapier is not loaded here: its WebAssembly needs 'wasm-unsafe-eval' on its worker's response, which
-waits for the owner's yes (D440).
+from elsewhere. Then Rapier (D441): the physics worker's response carries its own policy with 'wasm-unsafe-eval';
+before the physics group is installed it answers «not-installed»; after it, Rapier loads in the worker and drives a car
+twice, bit for bit the same; the page itself still cannot compile WebAssembly (refused by its own policy).
 """
 import argparse
 import io
@@ -25,6 +26,7 @@ from tools.browser_e2e import foreign_request, require, running_server
 from tools.e2e_engine import chromium, launch as launch_engine
 from tools.e2e_wait import wait_js
 
+WORKER_POLICY = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'"
 POLICY = ("default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; img-src 'self' blob:; "
           "frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
 
@@ -81,6 +83,38 @@ SCENE = """async () => {
   return out; }"""
 
 
+RB = """async () => {
+  const { rbOpen } = await import('/scene/rb/three.js');
+  const C = await import('/scene/rb/contract.js');
+  const make = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; document.body.append(c); return c; };
+  const conformance = await C.rbConformance(await rbOpen(make(320, 180)));
+  const canvas = make(400, 240), rb = await rbOpen(canvas, { background: 0x101828, preserve: true });
+  const sphere = rb.geometry({ shape: 'sphere', size: 0.8, detail: 24 }), plane = rb.geometry({ shape: 'plane', size: 60 });
+  const I = () => new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+  rb.node(plane, rb.material('pbr', { color: 0x505058, roughness: 0.4 }), I());
+  const spheres = rb.instances(sphere, rb.material('pbr', { color: 0xf8b8c6, roughness: 0.3 }), 9), m = new Float32Array(16 * 9);
+  for (let i = 0; i < 9; i++) { m.set(I(), 16 * i); m[16 * i + 12] = (i - 4) * 2; m[16 * i + 13] = 1; }
+  rb.transforms(spheres, m, 0, 9);
+  const glow = rb.instances(sphere, rb.material('emissive', { color: 0xff40a0, intensity: 8 }), 3), g = new Float32Array(48);
+  for (let i = 0; i < 3; i++) { g.set(I(), 16 * i); g[16 * i + 12] = (i - 1) * 6; g[16 * i + 13] = 4; g[16 * i + 14] = -6; }
+  rb.transforms(glow, g, 0, 3);
+  const sun = rb.light({ type: 'sun', intensity: 2.5, shadow: true, shadowSize: 1024 }); rb.set(sun, 'direction', [-0.4, -1, -0.3]);
+  rb.light({ type: 'ambient', intensity: 0.4 });
+  const cam = rb.camera({ fov: 50, near: 0.1, far: 200 });
+  rb.view(cam, new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 1, 12, 1]));
+  for (const k of ['bloom', 'tonemap', 'lens', 'smaa']) rb.pass(k, {});
+  const { ms } = await rb.compile();
+  rb.frame({ camera: cam }); rb.frame({ camera: cam });
+  const stats = rb.stats();
+  const gl = rb.gl(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, px = new Uint8Array(w * h * 4);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  const L = []; for (let y = 3; y < h; y += 7) for (let x = 3; x < w; x += 7) { const k = (y * w + x) * 4; L.push(0.2126 * px[k] + 0.7152 * px[k + 1] + 0.0722 * px[k + 2]); }
+  const mean = L.reduce((a, b) => a + b, 0) / L.length, sd = Math.sqrt(L.reduce((a, b) => a + (b - mean) ** 2, 0) / L.length);
+  const pick = rb.pick(200, 120), miss = rb.pick(5, 5);
+  rb.dispose(); document.querySelectorAll('canvas').forEach((c) => c.remove());
+  return { conformance, compile_ms: ms, stats, px: { mean: +mean.toFixed(1), sd: +sd.toFixed(1) }, spheres, pick, miss };
+}"""
+
 @contextmanager
 def local_opener(folder):
     from desmou.scene_engine import PACKAGES
@@ -105,7 +139,9 @@ def run(browser, server):
     page.evaluate("() => { window.__csp = []; document.addEventListener('securitypolicyviolation', (e) => window.__csp.push([e.violatedDirective, (e.blockedURI || '').slice(0, 60)])); }")
     wait_js(page, "() => typeof oceanMount === 'function'")
     out = {}
-    before = page.evaluate("async () => { const s = await (await fetch('/scene-lib/')).json(); let failed = false; try { await import('/scene-lib/three/build/three.module.js'); } catch { failed = true; } return { s, failed }; }")
+    # another URL than the real module's: a failed module fetch is kept in the page's module map, so importing the real URL
+    # here would make the later import fail too (seen in CI's Chromium, D441); the engine itself asks /scene-lib/ first
+    before = page.evaluate("async () => { const s = await (await fetch('/scene-lib/')).json(); let failed = false; try { await import('/scene-lib/three/build/three.module.js?before'); } catch { failed = true; } return { s, failed }; }")
     require(before == {'s': {'core': False, 'physics': False}, 'failed': True}, 'nothing there before the install: %r' % before)
     status = server.scene_engine.install(['core'])
     require(status['groups']['core']['installed'] and not status['groups']['physics']['installed'], 'core installed, physics not: %r' % status['groups'])
@@ -115,6 +151,36 @@ def run(browser, server):
     require(report['px']['mean'] > 5 and report['px']['sd'] > 3, 'a picture, neither black nor flat: %r' % report['px'])
     out.update(report)
     out['policy_violations'] = page.evaluate('() => window.__csp')
+    # D441: the render-backend contract on the three.js backend, in DesMou's page: the same conformance run as on the
+    # recording backend in Node, then a picture through it and a pick of a known instance
+    rb = page.evaluate(RB)
+    require(rb['conformance']['version'] == 1 and rb['conformance']['refused'] == ['bad-param', 'unknown-param', 'unknown-material', 'bad-param']
+            and rb['conformance']['badTransforms'] == 'bad-transforms' and rb['conformance']['badHandle'] == 'bad-handle'
+            and rb['conformance']['compiled'] and rb['conformance']['stats']['draws'] >= 2, 'the contract on three.js: %r' % rb['conformance'])
+    require(rb['px']['mean'] > 5 and rb['px']['sd'] > 3, 'a picture through the backend: %r' % rb['px'])
+    require(rb['pick'] == {'id': rb['spheres'], 'instance': 4} and rb['miss'] is None, 'the pick finds the middle instance: %r' % rb)
+    out['rb_three'] = {'kinds': rb['conformance']['kinds'], 'passes': rb['conformance']['passes'], 'compile_ms': rb['compile_ms'],
+                       'draws': rb['stats']['draws'], 'programs': rb['stats']['programs'], 'px': rb['px']}
+    out['policy_violations'] += page.evaluate('() => window.__csp.slice()')
+    # D441: Rapier in its worker, whose response alone allows 'wasm-unsafe-eval'; the page itself still cannot compile WebAssembly
+    worker_csp = page.evaluate("async () => (await fetch('/scene/physics-worker.js')).headers.get('content-security-policy')")
+    require(worker_csp == WORKER_POLICY, 'the worker\'s own policy: %r' % worker_csp)
+    ask = "() => new Promise((ok) => { const w = new Worker('/scene/physics-worker.js', { type: 'module' }); w.onmessage = (e) => { ok(e.data); w.terminate(); }; w.onerror = (e) => ok({ type: 'worker-error', error: String(e.message) }); w.postMessage({ type: 'check' }); })"
+    early = page.evaluate(ask)
+    require(early == {'type': 'error', 'error': 'not-installed'}, 'without the physics group the worker says so: %r' % early)
+    status = server.scene_engine.install(['physics'])
+    require(status['groups']['physics']['installed'], 'physics installed: %r' % status['groups'])
+    physics = page.evaluate(ask)
+    require(physics.get('type') == 'checked' and physics['version'] == '0.21.0' and physics['same'] is True and physics['contact'] is True
+            and physics['forward'] > 1, 'Rapier in its worker: two drives, bit for bit the same: %r' % physics)
+    out['physics_worker'] = {k: physics[k] for k in ('version', 'instantiateMs', 'forward', 'height', 'same')}
+    page.evaluate("() => { window.__csp.length = 0; }")
+    refused = page.evaluate("async () => { try { await WebAssembly.compile(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0])); return 'compiled'; } catch (e) { return e.name; } }")
+    require(refused != 'compiled', 'the page itself still cannot compile WebAssembly: %r' % refused)
+    page.wait_for_timeout(200)
+    page_violations = page.evaluate('() => window.__csp')
+    require(page_violations and all(v[0].startswith('script-src') for v in page_violations), 'the page\'s refusal was its policy\'s: %r' % page_violations)
+    out['page_wasm'] = {'refused': refused, 'directive': page_violations[0][0]}
     require(not errors, 'no page error: %r' % errors[:3])
     require(not foreign, 'nothing fetched from elsewhere: %r' % foreign[:3])
     context.close()

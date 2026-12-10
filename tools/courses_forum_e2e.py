@@ -22,6 +22,16 @@ from tools.e2e_wait import wait_js
 OPEN = re.compile(r'(^|\s)k-side-open(\s|$)')  # the layout's other classes differ between engines
 
 
+
+def wait_opened(page, opened, count, timeout=10):
+    """Wait until the backend has been asked to open one more address: the page posts it, so one round trip of the page
+    does not prove it arrived (WebKit on Ubuntu read the list before it did, D441)."""
+    for _ in range(int(timeout / 0.05)):
+        if len(opened) > count:
+            return
+        page.wait_for_timeout(50)
+    raise AssertionError('the backend was not asked to open an address within %ss' % timeout)
+
 def press_tab(page):
     """The tab pressed from the keyboard (focus, Enter): a person's path too, and the same in every engine (the pointer's path, near the
     edge and then a click on a tab that unfolds under it, is checked once above in Chromium only, where its geometry is measured)."""
@@ -117,11 +127,13 @@ def run(browser, root, out):
             ft = panel.locator('[data-forum-tab]')
             expect(ft.locator('.forum-tab-kind')).to_have_text('προεπιλογή · 1ο Εξάμηνο')
             for attr, f in (('board', '6'), ('old', '42'), ('notes', '41')):
+                count = len(opened)
                 ft.locator('[data-forum-link=%s]' % attr).click()
-                wait_js(page, "() => true")
+                wait_opened(page, opened, count)
                 require(parse_qs(urlsplit(opened[-1]).query).get('f') == [f] and opened[-1].startswith('https://shmmy.ntua.gr/forum/viewforum.php'), '%s -> f=%s: %r' % (attr, f, opened[-1:]))
+            count = len(opened)
             ft.locator('[data-forum-link=search]').click()
-            wait_js(page, "() => true")
+            wait_opened(page, opened, count)
             q = parse_qs(urlsplit(opened[-1]).query)
             require(q.get('keywords') == ['Γραμμική Άλγεβρα'] and q.get('fid[]') == ['6'], 'a title search in the board: %r' % opened[-1:])
             ft.locator('input[type=text]').fill('Γραμμική Άλγεβρα (2025-2026) ιδιοτιμές')
@@ -129,8 +141,9 @@ def run(browser, root, out):
             ft.locator('[data-forum-add]').click()
             expect(panel.locator('[data-forum-tab] .forum-tab-topic')).to_have_text(['Γραμμική Άλγεβρα (2025-2026) ιδιοτιμές'])
             require(server.settings.read()['value']['forum']['topics'], 'kept privately')
+            count = len(opened)
             panel.locator('[data-forum-tab] [data-forum-topic="0"] .forum-tab-topic').click()
-            wait_js(page, "() => true")
+            wait_opened(page, opened, count)
             require(opened[-1] == 'https://shmmy.ntua.gr/forum/viewtopic.php?t=12345', 'the thread opens on the Forum: %r' % opened[-1:])
             # ... and shows among the course's related discussions
             exams = course_tab(page, 'exams')

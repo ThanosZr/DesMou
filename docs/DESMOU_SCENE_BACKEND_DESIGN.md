@@ -1,6 +1,6 @@
 # DesMou — the scene engine's render backend, world service and the Navigator's globe (P0 design, D439)
 
-Status: **ACCEPTED (D440, 10/12/2026), with the two changes of §0; P0.2–P0.3 built (the libraries), the rest not yet.** It is the first step of P0 of
+Status: **ACCEPTED (D440, 10/12/2026), with the changes of §0; built: P0.2–P0.3 (the libraries, D440), P0.7 (Rapier's worker policy) and the interface's first version (contract, record, three; D441). Not yet: the world service, the globe, the harness, P0.8.** It is the first step of P0 of
 `docs/DESMOU_SCENE_ENGINE_PLAN.md`, which the owner started (D439: «Ναι, ξεκίνα την P0»). It changes the plan's §2 only
 where it says so (§6 below); everything else in the plan stands.
 
@@ -141,10 +141,10 @@ policy (`script-src 'self'`) allows both; nothing comes from a CDN.
 | P0.1 | This design | **yes** (D440) |
 | P0.2 | The downloads from npm, each shown first (below) | **yes** (D440); done, integrity matched |
 | P0.3 | The files we use (not the whole package), pinned by SHA-256, installed on a press, served from `/scene-lib/`; sizes measured (OPT-066) | done (D440) |
-| P0.4 | `contract.js`, `record.js` and a first `three.js` backend with the calls a test scene needs; the contract test in Node and in the browser | — |
+| P0.4 | `contract.js`, `record.js` and a first `three.js` backend with the calls a test scene needs; the contract test in Node and in the browser | done (D441) |
 | P0.5 | `world.py`, `ocean-drive.json`, `globe.json`, `GET /scene-world/<id>`, their tests | — |
 | P0.6 | The harness: build ms and frame ms per tier for a test scene of the target's complexity and for the globe; on SwiftShader (CI) and on his card (the pane, D436 (1)); recorded in OPT-066 | his card's run is done with him |
-| P0.7 | The page's policy: three.js and postprocessing under `script-src 'self'` as it is; **Rapier's worker with `'wasm-unsafe-eval'` on that one response** | **yes to the worker's policy** |
+| P0.7 | The page's policy: three.js and postprocessing under `script-src 'self'` as it is; **Rapier's worker with `'wasm-unsafe-eval'` on that one response** | **yes** (D441); done |
 | P0.8 | The `ocean-assets-v2` list (CC0, ≤ 150 MB) shown to him | **yes to the list** |
 | Gate | sizes and SHA-256 recorded; the first frame under 3 s on his RTX 5060 at High; the globe's first frame measured | — |
 

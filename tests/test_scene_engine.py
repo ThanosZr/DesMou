@@ -288,5 +288,38 @@ class Routes(unittest.TestCase):
             self.assertFalse(scene_engine_http.handle(self.Handler(server, '/api/other'), 'GET'))
 
 
+class WorkerPolicy(unittest.TestCase):
+    """D441: only the physics worker's response allows 'wasm-unsafe-eval'; the page and every other file keep the page's policy."""
+    def test_only_the_worker_compiles_webassembly(self):
+        import http.client
+        import threading
+        from desmou.api.server import ASSETS, PAGE_POLICY, Server, WORKER_POLICIES
+        self.assertNotIn('wasm', PAGE_POLICY)
+        self.assertEqual(WORKER_POLICIES, {'/scene/physics-worker.js': "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'"})
+        self.assertEqual(ASSETS['/scene/physics-worker.js'], ('scene/physics-worker.js', 'text/javascript; charset=utf-8'))
+        with tempfile.TemporaryDirectory() as root:
+            server = Server(root)
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            try:
+                def policy(path):
+                    conn = http.client.HTTPConnection('127.0.0.1', server.server_port, timeout=5)
+                    try:
+                        conn.request('GET', path, headers={'Host': server.host})
+                        response = conn.getresponse()
+                        response.read()
+                        return response.status, response.getheader('Content-Security-Policy')
+                    finally:
+                        conn.close()
+                self.assertEqual(policy('/scene/physics-worker.js'), (200, WORKER_POLICIES['/scene/physics-worker.js']))
+                for path in ('/', '/app.js', '/ocean.js', '/brand.js', '/scene-lib/', '/scene-lib/rapier/rapier.js', '/scene-assets/'):
+                    status, csp = policy(path)
+                    self.assertEqual(csp, PAGE_POLICY, path)
+                    self.assertNotIn('wasm', csp, path)
+            finally:
+                server.shutdown()
+                server.server_close()
+                server.scheduler.close()
+
+
 if __name__ == '__main__':
     unittest.main()
