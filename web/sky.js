@@ -53,8 +53,8 @@ function mountSky(heroNow, isStaticNow, isUsableNow = () => true) {
     if (!oceanTried && typeof oceanMount === 'function' && !navigator.webdriver) {
       if (document.getElementById('dm-intro')) { setTimeout(go, 1200); return; }
       oceanTried = true;
-      ocean = oceanMount(scene, { onFail: () => { ocean?.stop?.(); ocean = null; scene.classList.remove('sky-ocean'); go(); } });
-      if (ocean) scene.classList.add('sky-ocean');
+      // D435: the class (which hides the layers) once the scene has drawn; while its programs build, the still picture stays
+      ocean = oceanMount(scene, { onReady: () => scene.classList.add('sky-ocean'), onFail: () => { ocean?.stop?.(); ocean = null; scene.classList.remove('sky-ocean'); go(); } });
     }
     if (ocean) { ocean.pause(false); return; }
     if (layers.length) return;

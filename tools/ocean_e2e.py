@@ -66,6 +66,23 @@ def run(browser, server):
     # the canvas fills its box (the page's own rule for it is scoped to the hero and the startup picture; its policy refuses an inline <style>)
     page.evaluate("() => { window.__fill = (o) => { o.canvas.style.display = 'block'; o.canvas.style.width = '100%'; o.canvas.style.height = '100%'; return o; }; }")
     out = {}
+    # 0. D435: the mount asks the card nothing about its build (the page goes on loading while a driver translates the shaders: on
+    # Windows that took longer than DesMou's 20 s start); the canvas stays hidden until its first frame, which comes by itself.
+    quick = page.evaluate("""() => { const box = document.createElement('div'); box.id = 'ocean-quick'; box.style.cssText = 'position:fixed;left:0;top:0;width:320px;height:180px;z-index:99999';
+      document.body.append(box);
+      const proto = WebGL2RenderingContext.prototype, real = proto.getProgramParameter, realSh = proto.getShaderParameter; let asked = 0;
+      proto.getProgramParameter = function (p, n) { if (n === this.LINK_STATUS) asked++; return real.call(this, p, n); };
+      proto.getShaderParameter = function (s, n) { if (n === this.COMPILE_STATUS) asked++; return realSh.call(this, s, n); };
+      const t0 = performance.now(), o = oceanMount(box, { probe: false, tier: 4, onReady: () => { window.__quickReady = true; } }), ms = performance.now() - t0;
+      proto.getProgramParameter = real; proto.getShaderParameter = realSh;
+      window.__quick = window.__fill(o);
+      return { asked, ms, info: o.info(), hidden: o.canvas.style.visibility }; }""")
+    require(quick['asked'] == 0 and quick['info']['building'] is True and quick['hidden'] == 'hidden',
+            'the mount returned without waiting for the build, its canvas hidden: %r' % quick)
+    wait_js(page, "() => window.__quickReady === true && window.__quick.info().frame >= 1 && !window.__quick.info().building", timeout=60000)
+    built = page.evaluate("() => { const o = window.__quick; const r = { info: o.info(), shown: o.canvas.style.visibility }; o.stop(); document.getElementById('ocean-quick').remove(); return r; }")
+    require(built['shown'] == '' and built['info']['hdr'] is True and isinstance(built['info']['buildMs'], int), 'built in the background, then shown: %r' % built)
+    out['background_build'] = {'mount_ms': round(quick['ms'], 1), 'build_ms': built['info']['buildMs'], 'parallel_extension': built['info']['parallel']}
     # 1. A still picture: the clock fixed, the probe skipped; the HDR passes build and the frames refine it.
     still = page.evaluate("""() => { const px = window.__px;
       const box = document.createElement('div'); box.id = 'ocean-test'; box.style.cssText = 'position:fixed;left:0;top:0;width:480px;height:270px;z-index:99999';

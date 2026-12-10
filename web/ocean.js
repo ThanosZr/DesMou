@@ -601,16 +601,28 @@ function oceanJitter(n) {
 const OCEAN_ACCUM_MIN = 0.16, OCEAN_SHUTTER = 1 / 48, OCEAN_STILL_FRAMES = 24, OCEAN_BLOOM = 0.06;
 function oceanAlpha(n, moving) { return n <= 0 ? 1 : Math.max(1 / (n + 1), moving ? OCEAN_ACCUM_MIN : 0); }
 // One program of the vertex shader and a fragment shader; its uniforms by name.
-function oceanProgram(gl, fs) {
-  const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
-    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) { const e = gl.getShaderInfoLog(s); gl.deleteShader(s); throw new Error(e || 'shader'); } return s; };
-  const prog = gl.createProgram();
-  gl.attachShader(prog, sh(gl.VERTEX_SHADER, OCEAN_VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, fs));
+// D435: in two halves. oceanBegin hands the card the sources and the link and asks nothing back, so the page does not wait while the
+// card's driver translates them (on Windows, ANGLE to Direct3D: many seconds for the scene's shader); oceanEnd reads the outcome, once
+// the card says it is done (KHR_parallel_shader_compile) or when asked (then it waits).
+function oceanBegin(gl, fs) {
+  const prog = gl.createProgram(), shs = [];
+  for (const [type, src] of [[gl.VERTEX_SHADER, OCEAN_VS], [gl.FRAGMENT_SHADER, fs]]) {
+    const sh = gl.createShader(type); gl.shaderSource(sh, src); gl.compileShader(sh); gl.attachShader(prog, sh); shs.push(sh);
+  }
   gl.bindAttribLocation(prog, 0, 'p'); gl.linkProgram(prog);
-  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog) || 'link');
-  const cache = {};
-  return { prog, u: (n) => (n in cache ? cache[n] : (cache[n] = gl.getUniformLocation(prog, n))) };
+  return { prog, shs };
 }
+function oceanEnd(gl, b) {
+  const ok = gl.getProgramParameter(b.prog, gl.LINK_STATUS);
+  const log = ok ? '' : b.shs.map((sh) => gl.getShaderInfoLog(sh)).filter(Boolean).join('\n') || gl.getProgramInfoLog(b.prog) || 'link';
+  for (const sh of b.shs) { gl.detachShader(b.prog, sh); gl.deleteShader(sh); }
+  if (!ok) { gl.deleteProgram(b.prog); throw new Error(log); }
+  const cache = {};
+  return { prog: b.prog, u: (n) => (n in cache ? cache[n] : (cache[n] = gl.getUniformLocation(b.prog, n))) };
+}
+function oceanProgram(gl, fs) { return oceanEnd(gl, oceanBegin(gl, fs)); }
+// Whether the card has finished a set of programs begun by oceanBegin (without the extension the answer is yes: oceanEnd then waits).
+function oceanBuilt(gl, par, set) { return !par || Object.values(set).every((b) => gl.getProgramParameter(b.prog, par.COMPLETION_STATUS_KHR)); }
 // A half-float target of w x h (linear filtering, clamped at the edges), or null where the card cannot render to it.
 function oceanTarget(gl, w, h) {
   const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -627,8 +639,9 @@ function oceanTarget(gl, w, h) {
 function oceanFree(gl, t) { if (t) { gl.deleteFramebuffer(t.fb); gl.deleteTexture(t.tex); } }
 
 // ---------------------------------------------------------------- mounting
-// oceanMount(host, {still, onFail, time, seed, dim, hdr, probe, tier, assets}) -> {stop(), pause(on), tier(), probeMs(), info(), render(now), canvas}
-// or null when WebGL2 is missing or the shader does not build. The canvas fills `host`; the drawing is paused while it is not on the screen
+// oceanMount(host, {still, onFail, onReady, time, seed, dim, hdr, probe, tier, assets}) -> {stop(), pause(on), tier(), probeMs(), info(), render(now), canvas}
+// or null when WebGL2 is missing. D435: the programs build in the background and the mount returns at once; the canvas stays hidden until
+// its first frame (`onReady` then), and a build that fails calls `onFail('build')`. The canvas fills `host`; the drawing is paused while it is not on the screen
 // or the page is hidden. `time` fixes the clock (a still picture that the accumulation then refines); `probe: false` with `tier` skips the
 // probe (tests); `hdr: false` keeps the single pass of D428; `assets: false` does not ask for the installed CC0 assets (D432).
 function oceanMount(host, opts = {}) {
@@ -638,18 +651,19 @@ function oceanMount(host, opts = {}) {
   try { gl = canvas.getContext('webgl2', { antialias: false, depth: false, stencil: false, alpha: false, powerPreference: 'high-performance', preserveDrawingBuffer: false }); } catch { gl = null; }
   if (!gl) return null;
   // D429: the HDR image where the card renders half floats; else, or if its programs do not build, the single pass of D428
-  let hdr = opts.hdr !== false && !!gl.getExtension('EXT_color_buffer_float'), P = null;
-  const build = (withHdr) => {
-    const o = { scene: oceanProgram(gl, oceanSource(withHdr)) };
-    if (withHdr) for (const k of ['accum', 'down', 'up', 'comp']) o[k] = oceanProgram(gl, OCEAN_POST[k]);
+  let hdr = opts.hdr !== false && !!gl.getExtension('EXT_color_buffer_float'), P = null, pending = null;
+  const par = gl.getExtension('KHR_parallel_shader_compile');
+  const begin = (withHdr) => {
+    const o = { scene: oceanBegin(gl, oceanSource(withHdr)) };
+    if (withHdr) for (const k of ['accum', 'down', 'up', 'comp']) o[k] = oceanBegin(gl, OCEAN_POST[k]);
     return o;
   };
-  try { P = build(hdr); }
-  catch (e) {
-    if (!hdr) { oceanMount.lastError = String(e?.message || e).slice(0, 400); return null; }
-    oceanMount.hdrError = String(e?.message || e).slice(0, 400); hdr = false;
-    try { P = build(false); } catch (e2) { oceanMount.lastError = String(e2?.message || e2).slice(0, 400); return null; }
-  }
+  const drop = (set) => { for (const b of Object.values(set || {})) { for (const sh of b.shs) gl.deleteShader(sh); gl.deleteProgram(b.prog); } };
+  const build = (withHdr) => { const set = begin(withHdr), o = {};
+    try { for (const k in set) o[k] = oceanEnd(gl, set[k]); } catch (e) { drop(set); throw e; }
+    return o; };
+  canvas.style.visibility = 'hidden';  // until its first frame: what is under it shows meanwhile
+  pending = begin(hdr);
   const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
   const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
   gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
@@ -662,7 +676,25 @@ function oceanMount(host, opts = {}) {
     assets.tex = tex; assets.state = tex ? 'ready' : 'missing'; state.n = 0;
   });
   const state = { tier: OCEAN_TIERS.length - 1, best: OCEAN_TIERS.length - 1, probe: [], times: [], last: 0, slow: 0, fast: 0, running: true, visible: true, raf: 0,
-    t0: performance.now(), seed: opts.seed ?? 7, still: !!opts.still, fixed: opts.time ?? null, frame: 0, n: 0, prevTime: null, drawnTier: -1 };
+    t0: performance.now(), seed: opts.seed ?? 7, still: !!opts.still, fixed: opts.time ?? null, frame: 0, n: 0, prevTime: null, drawnTier: -1,
+    buildT0: performance.now(), buildMs: null, poll: 0, shown: false };
+  // D435: the outcome of the build; with HDR refused, the single pass is begun in its turn (in the background as well)
+  const settle = () => {
+    try { P = {}; const set = pending; pending = null; try { for (const k in set) P[k] = oceanEnd(gl, set[k]); } catch (e) { drop(set); throw e; } }
+    catch (e) {
+      P = null;
+      if (hdr) { oceanMount.hdrError = String(e?.message || e).slice(0, 400); hdr = false; pending = begin(false); return false; }
+      oceanMount.lastError = String(e?.message || e).slice(0, 400); api.stop(); canvas.remove(); if (opts.onFail) opts.onFail('build'); return false;
+    }
+    state.buildMs = Math.round(performance.now() - state.buildT0); state.t0 = performance.now();
+    return true;
+  };
+  const watch = () => {
+    state.poll = 0;
+    if (!state.running || !pending) return;
+    if (!oceanBuilt(gl, par, pending)) { state.poll = setTimeout(watch, 50); return; }
+    if (settle()) start(); else if (pending) state.poll = setTimeout(watch, 50);
+  };
   if (state.still && state.fixed === null) state.fixed = 8;
   // the targets of the HDR passes: the scene, the history (two, in turn) and the bloom's levels, each half the one before
   const T = { w: 0, h: 0, scene: null, hist: [null, null], cur: 0, bloom: [] };
@@ -681,6 +713,7 @@ function oceanMount(host, opts = {}) {
   const pass = (prog, target, w, h) => { gl.bindFramebuffer(gl.FRAMEBUFFER, target ? target.fb : null); gl.viewport(0, 0, w, h); gl.useProgram(prog.prog); };
   const bindTex = (prog, name, unit, target) => { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, target.tex); gl.uniform1i(prog.u(name), unit); };
   const draw = (now) => {
+    if (!P) return;
     const t = OCEAN_TIERS[state.tier], dpr = Math.min(window.devicePixelRatio || 1, 2);
     const w = Math.max(2, Math.round(canvas.clientWidth * dpr * t.scale)), h = Math.max(2, Math.round(canvas.clientHeight * dpr * t.scale));
     if (w < 16 || h < 16) return;  // not laid out yet (or folded away): nothing to draw, and no reason to give up the HDR image
@@ -727,6 +760,7 @@ function oceanMount(host, opts = {}) {
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
     state.prevTime = time; state.drawnTier = state.tier; state.frame++; state.n++;
+    if (!state.shown) { state.shown = true; canvas.style.visibility = ''; if (opts.onReady) opts.onReady(); }
   };
   const frame = (now) => {
     state.raf = 0;
@@ -760,13 +794,21 @@ function oceanMount(host, opts = {}) {
   const onVis = () => { state.last = 0; schedule(); };
   document.addEventListener('visibilitychange', onVis);
   const api = {
-    stop() { state.running = false; if (state.raf) cancelAnimationFrame(state.raf); state.raf = 0; io?.disconnect(); document.removeEventListener('visibilitychange', onVis); freeTargets(); },
-    pause(on) { state.running = !on; if (on) { if (state.raf) cancelAnimationFrame(state.raf); state.raf = 0; } else { state.last = 0; schedule(); } },
+    stop() { state.running = false; if (state.raf) cancelAnimationFrame(state.raf); state.raf = 0; if (state.poll) clearTimeout(state.poll); state.poll = 0;
+      if (pending) { drop(pending); pending = null; } io?.disconnect(); document.removeEventListener('visibilitychange', onVis); freeTargets(); },
+    pause(on) { state.running = !on; if (on) { if (state.raf) cancelAnimationFrame(state.raf); state.raf = 0; } else { state.last = 0; if (!pending) schedule(); else if (par || document.readyState === 'complete') kick(); } },
     tier: () => state.tier, probeMs: () => state.probeMs ?? null, canvas,
-    info: () => ({ hdr, frame: state.frame, accumulated: state.n, tier: state.tier, w: canvas.width, h: canvas.height, passes: hdr ? 4 + 2 * T.bloom.length : 1, assets: assets.state }),
-    render(now) { if (state.running) draw(now ?? performance.now()); },
+    info: () => ({ hdr, frame: state.frame, accumulated: state.n, tier: state.tier, w: canvas.width, h: canvas.height, passes: hdr ? 4 + 2 * T.bloom.length : 1, assets: assets.state,
+      building: !P, buildMs: state.buildMs, parallel: !!par }),
+    // a frame now (tests, a still picture to keep): if the programs are still building, this one call waits for them
+    render(now) { while (state.running && pending) { if (state.poll) clearTimeout(state.poll); state.poll = 0; settle(); } if (state.running) draw(now ?? performance.now()); },
   };
   if (opts.probe === false) { state.probe = null; state.pinned = true; state.tier = state.best = Math.min(Math.max(Math.round(opts.tier ?? 2), 0), OCEAN_TIERS.length - 1); }
-  if (state.still) { state.probe = null; if (!state.pinned) state.tier = 2; requestAnimationFrame(frame); } else schedule();
+  if (state.still) { state.probe = null; if (!state.pinned) state.tier = 2; }
+  const start = () => { if (state.still) requestAnimationFrame(frame); else schedule(); };
+  // the build is watched from the next task on, never in this call: the page goes on loading meanwhile. A card without the extension
+  // makes oceanEnd wait for the whole build: then only once the page has loaded, so its start (DesMou's session) is never held up by it.
+  const kick = () => { if (state.running && pending && !state.poll) state.poll = setTimeout(watch, par ? 0 : 200); };
+  if (par || document.readyState === 'complete') kick(); else addEventListener('load', kick, { once: true });
   return api;
 }
