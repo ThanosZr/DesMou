@@ -1,0 +1,197 @@
+# DesMou — the scene engine (Ocean Drive): plan (D437, 10/12/2026)
+
+Status: **plan, waiting for the owner's approval**. Nothing of it is implemented. It replaces the ray-marched
+`web/ocean.js` (D428–D436), which stays, opt-in and off by default (D436), until phase P6 removes it.
+
+## 1. Why a new engine
+
+What we measured and saw, not opinions:
+
+- **Build time on the owner's card.** First build of `web/ocean.js`'s programs on an RTX 5060 Laptop
+  under Windows (ANGLE → Direct3D 11): **43,825 ms**. A second build in the same process took 1,047 ms. DesMou's browser
+  profile is temporary, so every start pays the 44 s again (D436 (1)). The cause is structural: one fragment shader
+  holds the whole world as a distance function. The Direct3D compiler inlines it about 36 times (marches,
+  normals, shadows, occlusion, reflections). Shortening it can only win by a constant factor.
+- **Picture quality.** The owner's screenshot (22:30) shows the scene in the home page's hero at a low step: blocky,
+  with few objects and no real models. A distance field cannot carry the CC0 meshes of `ocean-assets-v1` (palms,
+  cars). Those need rasterised geometry.
+- **No motion of its own.** The camera follows a fixed path. The car has no suspension and the palms no wind. The
+  owner (22:28): «δεν έχει physics».
+
+The owner's requirements (10/12/2026, 22:35–22:37, verbatim):
+
+> «φτιάξε πλάνο να μπει σωστό engine και η gpu να το φτιάχνει. θα ορίσεις με js ή ότι αρχεία καλεί το engine δέντρ
+> φοίνηκες κλπ άμμο κλπ θα έχεις ανάλυση για όλα και τρία διαφορετικά στρώματα για την τελική εικόνα hue, έντασης
+> κλπ όπως στο gta v και φυσικά antializing» — «θα τρέχει low medium high ultra αναλογα τη gpu» — «άρα core
+> (orchestrator) / engine parts και μοντέλα» — «gta v».
+
+Read as requirements:
+
+| # | Requirement | Where in this plan |
+|---|---|---|
+| R1 | A proper engine, with the GPU doing the work (rasterised, not one huge shader) | §2, §4 |
+| R2 | The world defined in JS/data files that the engine reads: trees, palms, sand, … | §2.3 |
+| R3 | Resolution (levels of detail) for everything | §2.3, §3 |
+| R4 | Three separate layers for the final image (intensity, hue, …) as in GTA V | §2.2 (post) |
+| R5 | Anti-aliasing | §2.2 (AA), §3 |
+| R6 | Low / Medium / High / Ultra, chosen by the GPU | §3 |
+| R7 | Three tiers of code: core (orchestrator) / engine parts / models | §2 |
+| R8 | The reference is GTA V | §2.2 (the GTA V techniques kept) |
+| R9 | Still opt-in, and only with the files installed (D436) | §2.1 |
+
+GTA V reference: Adrian Courrèges, *GTA V — Graphics Study*, parts 1–3 (2015). It covers the deferred HDR pipeline,
+the cascaded sun shadows, the LOD chains and the post effects (bloom, tone mapping, the colour grade, DOF, lens effects).
+
+## 2. Architecture: core / engine parts / models
+
+```
+web/scene/core.js            the orchestrator (one per mount)
+web/scene/parts/*.js         the engine parts, one concern each, one common interface
+web/scene/worlds/ocean-drive.js   the world: what is where, with what model, at which level of detail
+web/vendor/three/            three.js, pinned (as KaTeX: web/vendor/katex)
+release ocean-assets-v2      the models and textures (GLB, KTX2/JPG, HDR), installed on a press (D433)
+```
+
+### 2.1 Core (orchestrator) — `web/scene/core.js`
+
+- **Gate.** The engine starts only when `oceanWanted(document)` and `oceanInstalled()` both hold (D436). Otherwise
+  it never creates a WebGL context.
+- **Context and build.** It creates one `WebGLRenderer` (WebGL2, half-float targets). Before the first frame it
+  builds every material with `renderer.compileAsync(scene, camera)`, which polls `KHR_parallel_shader_compile` so the
+  page never waits (as D435 does now). The picture stays until the first frame.
+- **Loading.** It reads the world file (§2.3), loads the models it names through the asset loader part (§2.2), and
+  hands each part its share.
+- **Clock and loop.** One `requestAnimationFrame` loop with a fixed physics step (60 Hz, accumulated) and a variable
+  render step. It pauses while hidden or off-screen (as now).
+- **Quality.** It picks the tier (§3), applies it to every part (`setQuality`), and steps down or up at run time.
+- **Failure.** A failed build, a lost context or a hopeless probe calls `onFail` and the caller shows the picture
+  again (as now).
+- **API, unchanged for the callers** (`brand.js`, `sky.js`): `mount(host, opts) → {stop, pause, info, render,
+  canvas}` with `onReady` and `onFail`.
+
+### 2.2 Engine parts — `web/scene/parts/*.js`
+
+Every part has the same interface: `{ id, init(ctx), update(dt, ctx), setQuality(q), resize(w, h), dispose() }`.
+The orchestrator calls them in a fixed order. A part never reads another part's internals; parts share data through
+`ctx`.
+
+| Part | What it does | GTA V technique kept |
+|---|---|---|
+| `assets` | Reads GLB (GLTFLoader) and textures (KTX2/Basis where installed, else JPG/PNG) and the HDRI (RGBE). Checks the installed index first. | streaming by distance (simplified: by tier) |
+| `lod` | Per object: LOD0/LOD1/LOD2 meshes and a billboard impostor at the far end. Switch distances × the tier's LOD bias. Instancing (`InstancedMesh`/`BatchedMesh`) per LOD. | LOD chains, impostors |
+| `sky` | Night sky, moon, stars; the HDRI for reflections and ambient light (PMREM). Height fog with in-scattering of the lamps. | sky dome + fog |
+| `lighting` | The moon as a directional light with cascaded shadow maps; street lamps as spot lights (only the nearest N cast shadows, by tier); neon as emissive materials feeding the bloom. | CSM (4 cascades), many lights with few shadow casters |
+| `ground` | Road (wet asphalt PBR, puddles with a mask), pavement, kerbs, sand (PBR with a detail normal), beach. | material layers, wetness |
+| `water` | The sea: Gerstner waves in the vertex shader; reflections of the env (all tiers) and a planar reflection (High/Ultra). | water reflections |
+| `vegetation` | Palms and other trees, instanced, with wind sway in the vertex shader (trunk bend + frond flutter). | wind on vegetation |
+| `buildings` | Art-deco hotels built from parameters in the world file (blocks, floors, pastel, neon trims, lit windows), instanced windows. | building LODs |
+| `traffic` | Cars from the GLB kit along lanes with their head and tail lights. | — |
+| `vehicle` | The driven convertible and the driver's hands (models), the steering wheel turning. | first-person cockpit |
+| `physics` | A small vehicle model of our own: a kinematic bicycle model for the path, a spring and damper per wheel for the body's pitch and roll over the road's bumps, and wheel spin. Also the palms' wind (as a parameter for `vegetation`) and the sea's swell. No general physics library: nothing here collides. If the owner wants a car he drives himself (§6), we revisit: Rapier (WASM, Apache-2.0), with measurements. | — |
+| `post` | **The three layers of the final image (R4)**, all on the HDR image, in this order:<br>**Layer 1 — light (ένταση):** auto-exposure (the eye's adaptation to the average luminance), bloom (threshold + mip chain), filmic tone mapping (AgX or ACES).<br>**Layer 2 — colour (hue):** the grade from a 3D LUT. Hue, saturation, temperature/tint, contrast and lift/gamma/gain are baked into it. Its keys come from a small timecycle table (time of day, weather), as in GTA V.<br>**Layer 3 — lens and screen:** vignette, film grain, chromatic aberration, lens dirt and flares; depth of field and motion blur by tier; a sharpen after TAA. | the post chain of Courrèges part 3; the timecycle grade |
+| `aa` | Anti-aliasing (R5): FXAA (Low), SMAA (Medium), TAA with jitter, history reprojection and neighbourhood clamp (High/Ultra; the same method as D429's accumulation), plus SMAA on Ultra for the first frames after a cut. | FXAA/MSAA on PC; TAA is the modern equivalent |
+| `quality` | The probe and the tier tables (§3); the run-time step down and up. | the PC graphics settings |
+| `debug` | Optional overlay (frame ms per part, draw calls, triangles, tier) for tests and tuning; off by default. | — |
+
+### 2.3 Models and the world file — `web/scene/worlds/ocean-drive.js`
+
+The world is data, not code (R2). The file is a plain JS module that exports one object:
+
+```js
+export default {
+  id: 'ocean-drive', version: 1,
+  timecycle: [{ hour: 21.5, exposure: 0.0, lut: 'night_teal_magenta', fog: 0.012, wind: 0.35 }],
+  models: {                       // one entry per model, its levels of detail and its materials
+    palm_tall: { lod: ['palm_straight.glb', 'palm_straight_l1.glb', 'palm_straight_l2.glb', 'impostor:palm_straight'],
+                 distances: [25, 70, 160], wind: { bend: 0.06, flutter: 0.4 } },
+    car_taxi:  { lod: ['car-taxi.glb', 'car-taxi_l1.glb'], distances: [40] },
+    …
+  },
+  layout: [                       // what goes where: rules, not single placements
+    { kind: 'road', from: [0, 0, -400], to: [0, 0, 400], lanes: 4, width: 8.3, wet: 0.6 },
+    { kind: 'row', model: ['palm_tall', 'palm_bend'], along: 'road', side: +1, offset: 6.2, every: 11, jitter: 1.5, seed: 7 },
+    { kind: 'area', material: 'sand', polygon: [[11, -400], [40, -400], [40, 400], [11, 400]] },
+    { kind: 'sea', from: 20 },
+    { kind: 'block', generator: 'artdeco', side: -1, every: 16, floors: [4, 9], palette: ['#f8b8c6', '#9eebd6', '#faed9e', '#a8ccfa'] },
+    { kind: 'traffic', lanes: [-2.1, 2.1], cars: ['car_taxi', 'car_sedan', 'car_suv'], density: 0.5 },
+  ],
+};
+```
+
+- **Resolution for everything (R3).** Every model has a chain of levels of detail with distances. Every texture
+  comes in 1k and 2k (and 4k for Ultra where the source has it). The tier's LOD bias and texture size choose among
+  them. The engine never draws a model at a level the world file does not name.
+- **Files.** The models and textures come from a new release, `ocean-assets-v2`, installed by the same press
+  in Settings (D433), checked by SHA-256, CC0 only, provenance in `docs/DESMOU_SOURCES.md`. **Each new download is
+  shown to the owner first (D429).** The LOD meshes are derived by us (decimation with a pinned tool, recorded). The
+  release `ocean-assets-v1` stays as it is.
+- **Size budget:** at most 60 MB for v2 unless the owner raises it (§6).
+
+## 3. Low / Medium / High / Ultra (R6)
+
+| | Low | Medium | High | Ultra |
+|---|---|---|---|---|
+| Render scale | 0.6 | 0.8 | 1.0 | 1.0 (+ 1.25 internal for TAA on ≥ 1080p) |
+| Moon shadows | 1 map 1024 | 2 cascades 2048 | 3 cascades 2048 | 4 cascades 4096 |
+| Lamp shadows (nearest N) | 0 | 2 | 4 | 8 |
+| Ambient occlusion | none | SAO half res | GTAO half res | GTAO full res |
+| Water reflections | env only | env only | planar half res | planar full res |
+| Anti-aliasing | FXAA | SMAA | TAA | TAA + SMAA |
+| Bloom mips | 4 | 5 | 6 | 6 |
+| Depth of field / motion blur | off / off | off / on | on / on | bokeh / on |
+| LOD bias (× distances) | 0.5 | 0.75 | 1.0 | 1.5 |
+| Textures | 1k | 1k | 2k | 2k/4k |
+| Anisotropy | 2 | 4 | 8 | 16 |
+| Palms drawn | 120 | 250 | 500 | 900 |
+| Frame budget | 33 ms | 25 ms | 16.7 ms | 16.7 ms |
+
+How the tier is chosen:
+
+1. **The setting.** Settings ▸ Open views gains «Ποιότητα: Αυτόματη / Low / Medium / High / Ultra» (default
+   Automatic), saved as a private setting, beside the box of D436.
+2. **Automatic.** First the hint, then the benchmark:
+   - **Hint:** `WEBGL_debug_renderer_info` (`SwiftShader`/`llvmpipe` mean Low; a known integrated GPU means Medium at
+     most).
+   - **Benchmark:** after the build, 30 frames of a fixed view at Medium, measured with `EXT_disjoint_timer_query_webgl2`
+     where present, else frame times. Then one step up or down to meet the budget.
+3. **At run time.** One step down after 2 s over budget, one step up after 8 s well under it, never above the
+   benchmark's choice (as `oceanStep` now).
+
+## 4. Dependencies (to be measured in P0 before anything is vendored)
+
+| Library | Version (npm, 10/12/2026) | Licence | Size | Why |
+|---|---|---|---|---|
+| three.js | 0.187.0 | MIT | full ESM build minified 748,760 B (190,428 B gzip); the subset we would use about 540,027 B (134,381 B gzip), measured with esbuild 0.25 | renderer, PBR materials, GLTFLoader, KTX2Loader, CSM, instancing, `compileAsync` |
+| postprocessing (pmndrs) | 6.39.6 | Zlib | to measure | merges effects into few passes; SMAA, LUT3D, tone mapping, bloom; peer `three >= 0.168 < 0.188` |
+
+- Both are served from `web/vendor/`, pinned by SHA-256 as KaTeX is. Nothing is fetched from a CDN (offline-first).
+- **P0 gate:** both must run under DesMou's content security policy (no `eval`, no inline styles). The first build
+  must be measured on the owner's card (the method of D436 (1): the built-in browser pane on his Windows computer).
+  The target is **under 3 s** to the first frame on his RTX 5060 at High. If either library fails the gate, we write
+  that part ourselves (the post layers are a few hundred lines).
+- **Not chosen:** Babylon.js (several MB, more than we need); WebGPU for now (the e2e engines Firefox and WebKit, and
+  the build times of Dawn/Tint, are unmeasured); a game engine export (Unity/Godot WebGL: tens of MB, not offline-light).
+
+## 5. Phases, each with its gate (one at a time, each certified before the next)
+
+| Phase | Content | Gate (all measured, nothing mocked) |
+|---|---|---|
+| **P0** | Vendoring three.js (+ postprocessing) pinned; CSP check; a harness that measures build ms and frame ms per tier on SwiftShader (CI) and on the owner's card (pane); `ocean-assets-v2` list shown to the owner | sizes and SHA-256 recorded; build < 3 s on his card for a test scene of the target's complexity |
+| **P1** | Core (orchestrator), `assets`, `lod`, `quality`, the world file; road, pavement, sand, sea plane, palms (instanced, LOD), parked cars; the picture until the first frame | e2e: opt-in gate, no context without the setting/files, first frame, tiers switch, no page errors, no foreign requests |
+| **P2** | `sky`, `lighting` (CSM, lamp shadows), `ground` materials (wet asphalt, sand), `water` | pixel checks per tier; frame ms per tier on his card within budget |
+| **P3** | `post`: the three layers; `aa`: FXAA/SMAA/TAA | each layer can be turned off in the debug overlay and shown to differ; AA measured on edges |
+| **P4** | `buildings` generator (art deco, neon, windows), `traffic` | — |
+| **P5** | `vehicle` (convertible + hands models), `physics` (suspension, wheel spin, steering), wind on palms | the body's pitch/roll follow the road's bumps (unit tests on the model) |
+| **P6** | Tuning per tier on the owner's card; the old `web/ocean.js` removed; docs | the owner's visual approval; CI green on the exact commit |
+
+The numbers (build ms, frame ms per part and tier, draw calls, triangles, VRAM) are recorded at every gate in
+`docs/DESMOU_OPTIMIZATION_02.md` (OPT-065 onwards; OPT-065 holds the baseline below).
+
+## 6. Questions for the owner (they change the plan)
+
+1. **A car he drives, or a cinematic drive?** The hero and the startup picture need only the cinematic one, with
+   §2.2 `physics` as written. A car driven with the keyboard needs collisions and controls: another phase and probably
+   Rapier.
+2. **Night only, or a day–night cycle?** The timecycle table (§2.2, layer 2) can hold dusk, night and dawn. Each extra
+   time of day costs grading and testing work.
+3. **The download budget** for `ocean-assets-v2` (proposed ≤ 60 MB).
