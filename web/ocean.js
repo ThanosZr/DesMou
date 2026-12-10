@@ -39,6 +39,9 @@ function oceanTierFor(probeMs) {
   for (let i = 0; i < OCEAN_TIERS.length; i++) if (probeMs * cost(OCEAN_TIERS[i]) / cost(last) <= 16) return i;
   return OCEAN_TIERS.length - 1;
 }
+// D432: a probe that is hopeless early: two frames after the first two (the shaders' compile) each over three times the last limit. A
+// software renderer then gives the caller its picture after four frames instead of twelve (the HDR passes made those twelve take seconds).
+function oceanProbeHopeless(samples) { return samples.length >= 4 && samples.slice(2, 4).every((d) => d > OCEAN_GIVE_UP_MS * 3); }
 // While it runs: one step down after a second of slow frames, one up after four seconds of fast ones (never above the probe's choice).
 function oceanStep(tier, best, meanMs, slowFor, fastFor) {
   if (meanMs > OCEAN_SLOW_MS && slowFor >= 1000 && tier < OCEAN_TIERS.length - 1) return tier + 1;
@@ -65,6 +68,9 @@ precision highp float;
 out vec4 frag;
 uniform vec2 uRes; uniform float uTime; uniform float uSeed; uniform int uSteps; uniform int uRefl; uniform float uDark;
 uniform int uShadow; uniform float uFrame; uniform vec2 uJitter;
+// D432: the installed CC0 assets (uTex 1), else the procedural surfaces (0): asphalt, stucco, the night's HDRI
+uniform int uTex; uniform sampler2D uRoadD, uRoadN, uRoadA, uWallD, uWallN, uWallA, uEnv; uniform float uEnvK;
+float gFoot=.01;   // the world size of a pixel where the surface being shaded is (the textures' level of detail)
 #define PI 3.14159265
 float h11(float n){ return fract(sin(n*127.1+uSeed*311.7)*43758.5453); }
 float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))+uSeed*17.3)*43758.5453); }
@@ -81,6 +87,16 @@ float carZ(){ return uTime*SPEED; }
 ${OCEAN_CAM}
 // a fresh random number per pixel and per frame (interleaved gradient noise): the progressive light's samples
 float ign(float k){ vec2 q=gl_FragCoord.xy+vec2(47.,17.)*fract(uFrame*.618034+k*.371)*64.; return fract(52.9829189*fract(dot(q,vec2(.06711056,.00583715)))); }
+// D432: a texture's level of detail for a surface whose pixel is gFoot metres wide, the texture texels wide over metres
+float texLod(float texels, float metres){ return max(log2(gFoot*texels/metres), 0.); }
+// D432: the HDRI (equirectangular) in a direction, at a level of its mipmap (higher: blurrier, as the light a rough surface gathers)
+vec3 envAt(vec3 d, float lod){ vec2 uv=vec2(atan(d.x,-d.z)/(2.*PI)+.5, acos(clamp(d.y,-1.,1.))/PI); return textureLod(uEnv, uv, lod).rgb*uEnvK; }
+// D432: planar texture coordinates by the surface's dominant axis, and the directions of its u and v
+void planar(vec3 p, vec3 n, float s, out vec2 uv, out vec3 T, out vec3 B){
+  vec3 a=abs(n);
+  if(a.x>=a.y && a.x>=a.z){ uv=p.zy/s; T=vec3(0.,0.,sign(n.x)); B=vec3(0.,1.,0.); }
+  else if(a.z>=a.y){ uv=p.xy/s; T=vec3(-sign(n.z),0.,0.); B=vec3(0.,1.,0.); }
+  else { uv=p.xz/s; T=vec3(1.,0.,0.); B=vec3(0.,0.,1.); } }
 `,
   // (1) the city: art-deco hotels on the west side, x < -7: setbacks, rounded corners, ledges over the windows, fins, pastel stucco, neon outlines
   city: `
@@ -274,8 +290,12 @@ vec2 march(vec3 ro, vec3 rd, int steps, out vec3 glow, float tmax){
 vec3 material(float m, vec3 p, out float rough){
   rough=.8;
   if(m>=2.&&m<3.){ float id=floor(p.z/16.); float k=h11(id+11.); rough=.9;
+    vec3 pastel=k<.25?vec3(.98,.72,.78):k<.5?vec3(.62,.92,.84):k<.75?vec3(.98,.93,.62):vec3(.66,.8,.98);
+    if(uTex>0){ vec2 uv; vec3 T, B; planar(p, vec3(1.,0.,0.), 2.5, uv, T, B); float l=texLod(2048.,2.5);   // D432: Poly Haven's painted stucco, in the hotel's colour
+      vec3 d=textureLod(uWallD, uv, l).rgb, arm=textureLod(uWallA, uv, l).rgb; rough=mix(.75,1.,arm.g);
+      return pastel*(dot(d,vec3(.2126,.7152,.0722))/.3)*mix(.7,1.,arm.r); }
     float st=.86+.12*noise(p.yz*2.3)+.06*noise(p.yz*17.);                  // the stucco's grain
-    return st*(k<.25?vec3(.98,.72,.78):k<.5?vec3(.62,.92,.84):k<.75?vec3(.98,.93,.62):vec3(.66,.8,.98)); }
+    return st*pastel; }
   if(m==10.){ rough=.18; return vec3(.55,.04,.08); }        // the convertible's red bonnet, lacquered
   if(m==11.){ rough=.6; return vec3(.06,.05,.05); }
   if(m==12.){ rough=.15; return vec3(.55); }                 // chrome of the windscreen's frame
@@ -283,6 +303,12 @@ vec3 material(float m, vec3 p, out float rough){
   if(m==14.){ rough=.6; return vec3(.66,.45,.34); }          // the driver's hands and forearms
   if(m==15.){ rough=.85; return vec3(.86,.85,.8); }          // linen sleeves
   if(m>=20.&&m<22.){ float k=fract(m)*7.; rough=.22; return k<2.?vec3(.85,.85,.88):k<4.?vec3(.1,.25,.55):k<5.5?vec3(.9,.75,.2):vec3(.05); }
+  if(m==30. && uTex>0){ vec2 uv=p.xz/3.5; float l=texLod(1024.,3.5), ax=abs(p.x);   // D432: Poly Haven's asphalt, wet
+    vec3 d=textureLod(uRoadD, uv, l).rgb, arm=textureLod(uRoadA, uv, l).rgb; float wet=smoothstep(.5,.75,noise(p.xz*.35));
+    rough=mix(.2+.16*arm.g, .05, wet);
+    if(abs(ax-.13)<.055){ rough=.5; return vec3(.62,.46,.08)*(.6+.5*d.r); }
+    if(abs(ax-4.15)<.07){ rough=.5; return vec3(.7)*(.6+.5*d.r); }
+    return d*mix(.55,.3,wet)*arm.r; }                                      // wet asphalt is darker
   if(m==30.){ rough=.22; float g=.82+.3*noise(p.xz*13.)+.16*noise(p.xz*61.), ax=abs(p.x);  // wet asphalt and its grain
     if(abs(ax-.13)<.055){ rough=.55; return vec3(.62,.46,.08)*g; }        // the double yellow line in the middle
     if(abs(ax-4.15)<.07){ rough=.55; return vec3(.7)*g; }                  // the edge lines by the kerbs
@@ -293,12 +319,21 @@ vec3 material(float m, vec3 p, out float rough){
   if(m==41.){ rough=.8; return vec3(.08,.22,.09); }
   if(m==50.){ rough=.95; return vec3(.55,.5,.4); }
   return vec3(.5); }
+// D432: the photographed surfaces' relief (normal maps), where the assets are installed
+vec3 detailN(float m, vec3 p, vec3 n){
+  if(uTex<=0) return n;
+  if(m==30.){ vec3 tn=textureLod(uRoadN, p.xz/3.5, texLod(1024.,3.5)).xyz*2.-1.; return normalize(n+vec3(tn.x,0.,-tn.y)*.7); }
+  if(m>=2.&&m<3.){ vec2 uv; vec3 T, B; planar(p, n, 2.5, uv, T, B); vec3 tn=textureLod(uWallN, uv, texLod(2048.,2.5)).xyz*2.-1.; return normalize(n+(T*tn.x-B*tn.y)*.8); }
+  return n; }
+// the sky a reflection sees: the procedural night, and the HDRI's lights where it is installed
+vec3 skyEnv(vec3 r){ vec3 s=sky(r); return uTex>0 ? s+envAt(r, 1.) : s; }
 vec3 shade(vec3 p, vec3 rd, vec3 n, float m, out float rough, out vec3 F){
   vec3 alb=material(m,p,rough);
   float ao=ambOcc(p,n), nm=max(dot(n,MOON),0.);
   float ms=(uShadow>=28 && nm>0.) ? softShadow(p+n*.03, normalize(MOON+(vec3(ign(8.),ign(9.),ign(10.))-.5)*.03), 40.) : 1.;
   vec3 moon=vec3(.35,.45,.7)*.1*nm*ms;
   vec3 amb=vec3(.012,.014,.03)*(.6+.4*n.y)*ao;
+  if(uTex>0) amb+=envAt(n, 7.)*.35*ao;   // D432: the light gathered from the HDRI
   vec3 col=alb*(moon+amb+lampsOn(p,n)*mix(.6,1.,ao)+flood(p,n)*ao) + windows(p,n);
   if(m==11. && n.y>.5) col+=vec3(.15,.55,1.)*.006*smoothstep(.02,.0,abs(p.z-carZ()-1.28));  // the dashboard's edge, lit by its gauges
   float f0=m==30.?.06:m==10.||m==12.?.08:.03; F=vec3(f0+(1.-f0)*pow(1.-max(dot(n,-rd),0.),5.));
@@ -313,20 +348,21 @@ void main(){
     // the sky, or the sea where the ray goes down past the beach
     if(rd.y<0.){ float t=(-.25-ro.y)/rd.y; vec3 p=ro+rd*t;
       if(p.x>20.){ depth=t; vec3 n=seaN(p.xz); vec3 r=reflect(rd,n); float F=.02+.98*pow(1.-max(dot(n,-rd),0.),5.);
-        col=mix(vec3(.004,.012,.03), sky(r), F)+vec3(1.,.95,.85)*pow(max(dot(r,MOON),0.),900.)*3.;
+        col=mix(vec3(.004,.012,.03), skyEnv(r), F)+vec3(1.,.95,.85)*pow(max(dot(r,MOON),0.),900.)*3.;
         col=fog(col, t, rd, glow); }
       else col=sky(rd); }
     else col=sky(rd);
   } else {
     vec3 p=ro+rd*h.x, n=normalAt(p); float rough; vec3 F; depth=(h.y>=10.&&h.y<16.)?-h.x:h.x;
+    gFoot=h.x*2./(uRes.y*1.25)/max(abs(dot(n,rd)),.2); n=detailN(h.y, p, n);
     if(h.y==30.){ float wet=smoothstep(.45,.7,noise(p.xz*.35)); n=normalize(n+vec3(noise(p.xz*9.)-.5,0.,noise(p.zx*9.)-.5)*.04*(1.-wet)); }
     col=shade(p, rd, n, h.y, rough, F);
     if(rough<.3){
       vec3 r=reflect(rd,n), rc;
       if(uRefl>0){ vec3 g2; vec2 hr=march(p+n*.02, r, uRefl, g2, 60.);
-        if(hr.y<0.) rc=sky(r); else { vec3 q=p+n*.02+r*hr.x, nq=normalAt(q); float r2; vec3 F2; gShadow=false; rc=shade(q, r, nq, hr.y, r2, F2); gShadow=true; rc=fog(rc, hr.x, r, g2); }
+        if(hr.y<0.) rc=skyEnv(r); else { vec3 q=p+n*.02+r*hr.x, nq=normalAt(q); float r2; vec3 F2; gShadow=false; gFoot*=1.+hr.x*.5; rc=shade(q, r, nq, hr.y, r2, F2); gShadow=true; rc=fog(rc, hr.x, r, g2); }
         rc+=g2; }
-      else rc=sky(r)+glow*.3;
+      else rc=skyEnv(r)+glow*.3;
       float wet=h.y==30.?mix(.18,1.,smoothstep(.5,.75,noise(p.xz*.35))):1.;
       col=mix(col, rc, F*wet*(1.-rough));
     }
@@ -334,7 +370,8 @@ void main(){
   }
   col+=glow;
 #ifdef OCEAN_HDR
-  frag=vec4(col, depth);   // the light as it is, and the depth: the passes after this one accumulate, bloom, blur and grade it
+  if(any(isnan(col))||any(isinf(col))) col=vec3(0.);   // one bad sample must not spread through the accumulation and the bloom
+  frag=vec4(min(col, vec3(1e3)), depth);   // the light as it is, and the depth: the passes after this one accumulate, bloom, blur and grade it
 #else
   // exposure, ACES (Narkowicz), the grade: teal in the shadows, magenta in the lights; a vignette; grain
   col*=1.9; col=clamp((col*(2.51*col+.03))/(col*(2.43*col+.59)+.14),0.,1.);
@@ -378,7 +415,7 @@ void main(){
   vec2 tuv=pr.xy/uRes;
   if(any(lessThan(tuv,vec2(0.)))||any(greaterThan(tuv,vec2(1.)))){ frag=c; return; }
   vec4 h=texture(uHist, tuv);
-  if((h.a<0.)!=(c.a<0.) || abs(abs(h.a)-pr.z)>.06*pr.z+.2){ frag=c; return; }
+  if(any(isnan(h)) || (h.a<0.)!=(c.a<0.) || abs(abs(h.a)-pr.z)>.06*pr.z+.2){ frag=c; return; }
   vec3 hc=h.rgb;
   if(uClamp>0.){ vec3 mn=c.rgb, mx=c.rgb;
     for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec3 s=texelFetch(uCur, clamp(ip+ivec2(x,y), ivec2(0), top), 0).rgb; mn=min(mn,s); mx=max(mx,s); }
@@ -426,6 +463,95 @@ void main(){
   frag=vec4(col*mix(1.,.9,uDark),1.);
 }`,
 };
+// ---------------------------------------------------------------- D432: the CC0 assets, installed by the person and served by DesMou itself
+// desmou/scene_assets.py fetches them on a press in Settings, checks each by its SHA-256 and serves them here; this file never asks
+// any other address. Missing (not installed): the procedural surfaces stay.
+const OCEAN_ASSET_BASE = '/scene-assets/';
+const OCEAN_ASSET_TEX = {  // sampler -> [file, sRGB colour (true) or linear data (false)]
+  uRoadD: ['asphalt_02_diff_1k.jpg', true], uRoadN: ['asphalt_02_nor_gl_1k.jpg', false], uRoadA: ['asphalt_02_arm_1k.jpg', false],
+  uWallD: ['beige_wall_001_diff_2k.jpg', true], uWallN: ['beige_wall_001_nor_gl_2k.jpg', false], uWallA: ['beige_wall_001_arm_2k.jpg', false],
+};
+// The HDRI's lamps reach 10^5 (past a half float): it is clipped at OCEAN_ENV_CLIP and scaled by OCEAN_ENV_K to the scene's night exposure.
+const OCEAN_ASSET_ENV = 'blue_lagoon_night_2k.hdr', OCEAN_ENV_K = 0.08, OCEAN_ENV_CLIP = 64;
+// A Radiance picture (.hdr, RGBE, its scanlines run-length encoded or flat) -> {w, h, rgbe: Uint8Array w*h*4}; null for anything else.
+function oceanReadHdr(buf) {
+  const b = new Uint8Array(buf); let i = 0;
+  const line = () => { let s = ''; while (i < b.length && b[i] !== 10) s += String.fromCharCode(b[i++]); i++; return s; };
+  if (!line().startsWith('#?')) return null;
+  let format = '';
+  for (let s = line(); s !== ''; s = line()) { if (i >= b.length) return null; if (s.startsWith('FORMAT=')) format = s.slice(7); }
+  if (format && format !== '32-bit_rle_rgbe') return null;
+  const m = /^-Y (\d+) \+X (\d+)$/.exec(line()); if (!m) return null;
+  const h = +m[1], w = +m[2]; if (!(w > 0 && h > 0 && w <= 16384 && h <= 16384)) return null;
+  const out = new Uint8Array(w * h * 4), row = new Uint8Array(w * 4);
+  for (let y = 0; y < h; y++) {
+    if (i + 4 > b.length) return null;
+    if (w >= 8 && w < 32768 && b[i] === 2 && b[i + 1] === 2 && ((b[i + 2] << 8) | b[i + 3]) === w) {
+      i += 4;
+      for (let c = 0; c < 4; c++) for (let x = 0; x < w;) {
+        if (i >= b.length) return null;
+        let n = b[i++];
+        if (n > 128) { n -= 128; if (x + n > w || i >= b.length) return null; const v = b[i++]; while (n--) row[(x++) * 4 + c] = v; }
+        else { if (n === 0 || x + n > w || i + n > b.length) return null; while (n--) row[(x++) * 4 + c] = b[i++]; }
+      }
+      out.set(row, y * w * 4);
+    } else { if (i + w * 4 > b.length) return null; out.set(b.subarray(i, i + w * 4), y * w * 4); i += w * 4; }
+  }
+  return { w, h, rgbe: out };
+}
+// A float as a half float's 16 bits (round to nearest; overflow to infinity, tiny values to zero or a subnormal).
+function oceanHalf(f) {
+  if (!(f === f)) return 0x7e00;
+  const s = f < 0 || Object.is(f, -0) ? 0x8000 : 0; f = Math.abs(f);
+  if (f >= 65520) return s | 0x7c00;
+  if (f < 6.103515625e-05) return s | Math.round(f / 5.960464477539063e-08);
+  let e = Math.floor(Math.log2(f)); let m = Math.round((f / Math.pow(2, e) - 1) * 1024);
+  if (m === 1024) { m = 0; e++; }
+  return s | ((e + 15) << 10) | m;
+}
+// RGBE -> RGBA half floats (alpha 1, each channel clipped at `clip`), for an RGBA16F texture.
+function oceanRgbeHalf(img, clip = OCEAN_ENV_CLIP) {
+  const n = img.w * img.h, out = new Uint16Array(n * 4), one = oceanHalf(1);
+  for (let k = 0; k < n; k++) {
+    const e = img.rgbe[k * 4 + 3], f = e ? Math.pow(2, e - 136) : 0;
+    out[k * 4] = oceanHalf(Math.min(img.rgbe[k * 4] * f, clip)); out[k * 4 + 1] = oceanHalf(Math.min(img.rgbe[k * 4 + 1] * f, clip)); out[k * 4 + 2] = oceanHalf(Math.min(img.rgbe[k * 4 + 2] * f, clip)); out[k * 4 + 3] = one;
+  }
+  return out;
+}
+// The installed assets as textures of `gl`, or null when they are not installed (or a file cannot be read): asked once per engine.
+async function oceanAssetsLoad(gl, renderable) {
+  const get = async (name) => { const r = await fetch(OCEAN_ASSET_BASE + name, { credentials: 'omit' }); if (!r.ok) throw new Error('missing ' + name); return r; };
+  const params = (mip, wrapT) => {
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrapT);
+  };
+  const image = async ([name, srgb]) => {
+    const bmp = await createImageBitmap(await (await get(name)).blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+    const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, srgb ? gl.SRGB8_ALPHA8 : gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, bmp);
+    gl.generateMipmap(gl.TEXTURE_2D); params(true, gl.REPEAT);
+    const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
+    if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+    if (bmp.close) bmp.close();
+    return tex;
+  };
+  const env = async () => {
+    const img = oceanReadHdr(await (await get(OCEAN_ASSET_ENV)).arrayBuffer());
+    if (!img) throw new Error('not an HDR picture');
+    const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, img.w, img.h, 0, gl.RGBA, gl.HALF_FLOAT, oceanRgbeHalf(img));
+    if (renderable) gl.generateMipmap(gl.TEXTURE_2D);  // a half-float mipmap needs a card that renders half floats
+    params(renderable, gl.CLAMP_TO_EDGE);
+    return tex;
+  };
+  try {
+    if (!(await (await get('')).json()).installed) return null;  // the index first: a page without them asks nothing else
+    const names = Object.keys(OCEAN_ASSET_TEX);
+    const made = await Promise.all([...names.map((k) => image(OCEAN_ASSET_TEX[k])), env()]);
+    const out = {}; names.forEach((k, i) => { out[k] = made[i]; }); out.uEnv = made[names.length];
+    return out;
+  } catch { return null; }
+}
 // The jitter of frame n inside its pixel: Halton (2, 3), eight positions, centred on the pixel.
 function oceanJitter(n) {
   const hal = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
@@ -462,10 +588,10 @@ function oceanTarget(gl, w, h) {
 function oceanFree(gl, t) { if (t) { gl.deleteFramebuffer(t.fb); gl.deleteTexture(t.tex); } }
 
 // ---------------------------------------------------------------- mounting
-// oceanMount(host, {still, onFail, time, seed, dim, hdr, probe, tier}) -> {stop(), pause(on), tier(), probeMs(), info(), render(now), canvas}
+// oceanMount(host, {still, onFail, time, seed, dim, hdr, probe, tier, assets}) -> {stop(), pause(on), tier(), probeMs(), info(), render(now), canvas}
 // or null when WebGL2 is missing or the shader does not build. The canvas fills `host`; the drawing is paused while it is not on the screen
 // or the page is hidden. `time` fixes the clock (a still picture that the accumulation then refines); `probe: false` with `tier` skips the
-// probe (tests); `hdr: false` keeps the single pass of D428.
+// probe (tests); `hdr: false` keeps the single pass of D428; `assets: false` does not ask for the installed CC0 assets (D432).
 function oceanMount(host, opts = {}) {
   if (typeof document === 'undefined' || !host) return null;
   const canvas = document.createElement('canvas'); canvas.className = 'ocean-canvas'; canvas.setAttribute('aria-hidden', 'true');
@@ -489,6 +615,13 @@ function oceanMount(host, opts = {}) {
   const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
   gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
   host.prepend(canvas);
+  // D432: the installed assets, asked once, never awaited (the scene draws procedurally until they are there)
+  const stand = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, stand); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([128, 128, 255, 255]));
+  const assets = { state: opts.assets === false ? 'off' : 'loading', tex: null };
+  if (assets.state === 'loading') oceanAssetsLoad(gl, hdr).then((tex) => {
+    if (!state.running) { if (tex) Object.values(tex).forEach((x) => gl.deleteTexture(x)); return; }  // stopped meanwhile: nothing kept
+    assets.tex = tex; assets.state = tex ? 'ready' : 'missing'; state.n = 0;
+  });
   const state = { tier: OCEAN_TIERS.length - 1, best: OCEAN_TIERS.length - 1, probe: [], times: [], last: 0, slow: 0, fast: 0, running: true, visible: true, raf: 0,
     t0: performance.now(), seed: opts.seed ?? 7, still: !!opts.still, fixed: opts.time ?? null, frame: 0, n: 0, prevTime: null, drawnTier: -1 };
   if (state.still && state.fixed === null) state.fixed = 8;
@@ -524,6 +657,10 @@ function oceanMount(host, opts = {}) {
     gl.uniform2f(S.u('uRes'), w, h); gl.uniform1f(S.u('uTime'), time); gl.uniform1f(S.u('uSeed'), state.seed);
     gl.uniform1i(S.u('uSteps'), t.steps); gl.uniform1i(S.u('uRefl'), t.refl); gl.uniform1f(S.u('uDark'), opts.dim ? 1 : 0);
     gl.uniform1i(S.u('uShadow'), hdr ? t.shadow : 0); gl.uniform1f(S.u('uFrame'), state.frame % 4096); gl.uniform2f(S.u('uJitter'), jx, jy);
+    ['uRoadD', 'uRoadN', 'uRoadA', 'uWallD', 'uWallN', 'uWallA', 'uEnv'].forEach((k, i) => {
+      gl.activeTexture(gl.TEXTURE2 + i); gl.bindTexture(gl.TEXTURE_2D, assets.tex ? assets.tex[k] : stand); gl.uniform1i(S.u(k), 2 + i);
+    });
+    gl.uniform1i(S.u('uTex'), assets.tex ? 1 : 0); gl.uniform1f(S.u('uEnvK'), OCEAN_ENV_K);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     if (hdr) {
       const A = P.accum, src = T.hist[T.cur], dst = T.hist[1 - T.cur];
@@ -560,6 +697,7 @@ function oceanMount(host, opts = {}) {
       if (state.probe !== null) {
         // the probe: the first 12 frames at the last step, then the first step from their mean
         state.probe.push(dt);
+        if (oceanProbeHopeless(state.probe)) { state.probe = null; api.stop(); canvas.remove(); if (opts.onFail) opts.onFail('slow'); return; }
         if (state.probe.length >= 12) { const m = state.probe.slice(2).reduce((a, b) => a + b, 0) / (state.probe.length - 2); state.probeMs = m;
           const tier = oceanTierFor(m); state.probe = null;
           if (tier < 0) { api.stop(); canvas.remove(); if (opts.onFail) opts.onFail('slow'); return; }
@@ -586,7 +724,7 @@ function oceanMount(host, opts = {}) {
     stop() { state.running = false; if (state.raf) cancelAnimationFrame(state.raf); state.raf = 0; io?.disconnect(); document.removeEventListener('visibilitychange', onVis); freeTargets(); },
     pause(on) { state.running = !on; if (on) { if (state.raf) cancelAnimationFrame(state.raf); state.raf = 0; } else { state.last = 0; schedule(); } },
     tier: () => state.tier, probeMs: () => state.probeMs ?? null, canvas,
-    info: () => ({ hdr, frame: state.frame, accumulated: state.n, tier: state.tier, w: canvas.width, h: canvas.height, passes: hdr ? 4 + 2 * T.bloom.length : 1 }),
+    info: () => ({ hdr, frame: state.frame, accumulated: state.n, tier: state.tier, w: canvas.width, h: canvas.height, passes: hdr ? 4 + 2 * T.bloom.length : 1, assets: assets.state }),
     render(now) { if (state.running) draw(now ?? performance.now()); },
   };
   if (opts.probe === false) { state.probe = null; state.pinned = true; state.tier = state.best = Math.min(Math.max(Math.round(opts.tier ?? 2), 0), OCEAN_TIERS.length - 1); }

@@ -21,6 +21,9 @@ Object.assign(settingsWords.el,{rail:'Εικονίδια του αριστερο
 Object.assign(settingsWords.en,{railPlace:'Place of the menu',rp_left:'Left (a column)',rp_top:'Top (a bar under the header, it stays while you scroll)',rl_color:'Each in its own soft colour (default)'});
 Object.assign(settingsWords.el,{railPlace:'Θέση του μενού',rp_left:'Αριστερά (στήλη)',rp_top:'Επάνω (μπάρα κάτω από την κεφαλίδα, μένει όσο κυλάς)',rl_color:'Το καθένα με το δικό του απαλό χρώμα (προεπιλογή)'});
 Object.assign(settingsWords.el,{intro:'Εικόνα εκκίνησης: να φαίνεται όταν ανοίγει το DesMou (ισχύει την επόμενη φορά που θα ανοίξει)'});
+// D429, D432: the Ocean Drive scene's CC0 pictures, fetched on a press (desmou/scene_assets.py)
+Object.assign(settingsWords.en,{sceneGet:'Download the Ocean Drive pictures ({mb} MB)',sceneInfo:'CC0 photos and models (an HDRI, textures, palms, cars): fetched once from GitHub ({h}) on this press, each checked by its SHA-256, and kept on this computer; nothing of yours is sent. Without them the scene is drawn by code alone.',sceneRunning:'Downloading… {d} of {n} files',sceneDone:'Installed: {n} CC0 files, each checked. The scene uses them from its next start.',sceneFailed:'The download failed and nothing was changed. Try again.'});
+Object.assign(settingsWords.el,{sceneGet:'Λήψη των εικόνων του Ocean Drive ({mb} MB)',sceneInfo:'Φωτογραφίες και μοντέλα CC0 (HDRI, υφές, φοίνικες, αυτοκίνητα): κατεβαίνουν μία φορά από το GitHub ({h}) με αυτό το πάτημα, ελέγχεται το SHA-256 του καθενός, και μένουν σε αυτόν τον υπολογιστή· τίποτα δικό σου δεν στέλνεται. Χωρίς αυτές η σκηνή σχεδιάζεται μόνο με κώδικα.',sceneRunning:'Λήψη… {d} από {n} αρχεία',sceneDone:'Εγκαταστάθηκαν: {n} αρχεία CC0, ελεγμένα. Η σκηνή τα χρησιμοποιεί από την επόμενη εκκίνησή της.',sceneFailed:'Η λήψη απέτυχε και δεν άλλαξε τίποτα. Δοκίμασε ξανά.'});
 // USER D250: the font of the whole interface, in the main window and every DesMou window.
 // D2 (USER D285 (2), D308): the theme of every DesMou window: the system's light or dark (the
 // default; web/theme.css follows prefers-color-scheme), or light or dark chosen. Nothing is kept in
@@ -179,6 +182,34 @@ async function settingsSave(next){
     }finally{settingsBusy=false;settingsStatusDraw();}
 }
 
+// ---------------------------------------------------------------- D429, D432: the Ocean Drive scene's CC0 pictures, on a press
+let settingsSceneState=null,settingsSceneTimer=0;
+function settingsSceneRow(){
+    const row=node('div');row.className='settings-infra-row';row.id='settings-scene';
+    const get=button('',e=>{e.preventDefault();settingsSceneInstall();});get.id='settings-scene-get';get.type='button';
+    const state=node('p');state.id='settings-scene-state';state.className='settings-hint';state.setAttribute('role','status');
+    row.append(get,state);return row;
+}
+function settingsSceneDraw(){
+    const b=$('settings-scene-get'),p=$('settings-scene-state');if(!b||!p)return;
+    const st=settingsSceneState,job=st?.job,mb=st?(st.bytes/1e6).toFixed(1).replace('.',typeof lang==='string'&&lang==='el'?',':'.'):'…';
+    b.textContent=sw('sceneGet').replace('{mb}',mb);
+    b.hidden=!!st?.installed;b.disabled=!st||job?.state==='running';
+    p.textContent=!st?'':st.installed?sw('sceneDone').replace('{n}',st.files):job?.state==='running'?sw('sceneRunning').replace('{d}',job.done).replace('{n}',job.total)
+        :(job?.state==='failed'?sw('sceneFailed')+' ':'')+sw('sceneInfo').replace('{h}',(st.hosts||[]).join(', '));
+}
+async function settingsSceneCheck(){
+    if(typeof api!=='function')return;
+    try{settingsSceneState=await api('/api/scene-assets');}catch{settingsSceneState=null;}
+    settingsSceneDraw();
+    clearTimeout(settingsSceneTimer);
+    if(settingsSceneState?.job?.state==='running')settingsSceneTimer=setTimeout(settingsSceneCheck,700);
+}
+async function settingsSceneInstall(){
+    if(typeof api!=='function'||!settingsSceneState||settingsSceneState.installed)return;
+    try{await api('/api/scene-assets/install',{});}catch{/* the state says what happened */}
+    settingsSceneCheck();
+}
 // ---------------------------------------------------------------- track G (USER D322): the infrastructure, found or not
 let settingsInfraState=null,settingsInfraBusy=false;
 function settingsInfraRow(){
@@ -220,7 +251,7 @@ function settingsBoot(){
     const relayLabel=node('label');relayLabel.htmlFor='settings-relay';relayLabel.id='settings-relay-label';
     form.append(heading,local,
         fieldset('settings-courses',...choice('settings-group'),...choice('settings-basis'),...choice('settings-filter'),hint('settings-fav-hint')),
-        fieldset('settings-workspace',...choice('settings-grouping'),check('settings-fold'),...choice('settings-font'),...choice('settings-textsize'),...choice('settings-theme'),...choice('settings-rail'),...choice('settings-rail-place'),check('settings-intro'),hint('settings-menu-hint'),menuReset),
+        fieldset('settings-workspace',...choice('settings-grouping'),check('settings-fold'),...choice('settings-font'),...choice('settings-textsize'),...choice('settings-theme'),...choice('settings-rail'),...choice('settings-rail-place'),check('settings-intro'),settingsSceneRow(),hint('settings-menu-hint'),menuReset),
         fieldset('settings-display',...choice('settings-space'),...choice('settings-courses-panel'),settingsDisplayChecks(),hint('settings-display-hint')), // D426, S2b
         fieldset('settings-navigator',...(typeof navModelSetting==='function'?[navModelSetting()]:[])), // D426: the Navigator's model
         fieldset('settings-planner',check('settings-drafts')),
@@ -286,6 +317,7 @@ function settingsLabels(){
     if(typeof chatNotifyDraw==='function')chatNotifyDraw(); // D357
     if(typeof feedRingDraw==='function')feedRingDraw(); // plan D (D360)
     if(typeof navModelSettingDraw==='function')navModelSettingDraw(); // D426
+    settingsSceneDraw(); // D432
     if($('menu-pick')?.open)settingsMenuPickDraw();
 }
 // D426 (USER 10/12/2026 14:35, «τις επιλογές του χρήστη σχετικά με το τι θα εμφανίζεται») and S2b: Settings ▸ «Τι εμφανίζεται»: the space, the course
@@ -353,7 +385,7 @@ function settingsRead(){
     return v;
 }
 function settingsStatusDraw(){const s=$('settings-status');if(s)s.textContent=settingsMessage?sw(settingsMessage,settingsMessageN):settingsStatus==='unsupported'?sw('unsupported'):'';}
-function settingsOpen(focus){const d=$('settings-dialog');if(!d)return;settingsMessage='';settingsFill();if(typeof navModelSettingDraw==='function')navModelSettingDraw();if(typeof chatNotifyDraw==='function')chatNotifyDraw();if(typeof feedRingDraw==='function')feedRingDraw();settingsStatusDraw();if(!d.open)d.showModal();($(typeof focus==='string'&&focus)||$('settings-group')).focus();}
+function settingsOpen(focus){const d=$('settings-dialog');if(!d)return;settingsMessage='';settingsFill();settingsSceneCheck();if(typeof navModelSettingDraw==='function')navModelSettingDraw();if(typeof chatNotifyDraw==='function')chatNotifyDraw();if(typeof feedRingDraw==='function')feedRingDraw();settingsStatusDraw();if(!d.open)d.showModal();($(typeof focus==='string'&&focus)||$('settings-group')).focus();}
 
 // ---------------------------------------------------------------- R-18 crash-safe drafts
 // Unsaved planner forms (the same test as plannerHasUnsaved) are written to the private

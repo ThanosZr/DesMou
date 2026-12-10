@@ -47,8 +47,10 @@ function mountSky(heroNow, isStaticNow, isUsableNow = () => true) {
   function go() {  // the layers: only while someone can see them
     if (disposed || detached) return;
     if (quiet() || document.hidden || !visible) { stop(); return; }
-    // D428: the live Ocean Drive scene (web/ocean.js) where WebGL2 and the card allow it; not while the startup picture plays it already
-    if (!oceanTried && typeof oceanMount === 'function') {
+    // D428: the live Ocean Drive scene (web/ocean.js) where WebGL2 and the card allow it; not while the startup picture plays it already.
+    // D433: not under automation (navigator.webdriver), as the startup picture (D378): a software renderer's probe, a few ms either side of
+    // its limit, would decide whether a test saw the scene or these layers; the engine has its own test (tools/ocean_e2e.py).
+    if (!oceanTried && typeof oceanMount === 'function' && !navigator.webdriver) {
       if (document.getElementById('dm-intro')) { setTimeout(go, 1200); return; }
       oceanTried = true;
       ocean = oceanMount(scene, { onFail: () => { ocean?.stop?.(); ocean = null; scene.classList.remove('sky-ocean'); go(); } });

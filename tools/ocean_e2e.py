@@ -10,12 +10,38 @@ weight; `hdr: false` keeps the single pass of D428; no page error, nothing fetch
 (the owner's), its frame times (a software renderer says nothing about them).
 """
 import json
+import struct
 import tempfile
+import zlib
 from pathlib import Path
 
 from tools.browser_e2e import foreign_request, require, running_server
 from tools.e2e_engine import chromium, launch as launch_engine
 from tools.e2e_wait import wait_js  # page.wait_for_function polls by eval, which the page's policy refuses
+
+
+
+def png(w, h, rgba):
+    """A small RGBA PNG made here (no image library): the stand-in of a texture."""
+    raw = b''.join(b'\0' + bytes(rgba) * w for _ in range(h))
+    chunk = lambda kind, data: struct.pack('>I', len(data)) + kind + data + struct.pack('>I', zlib.crc32(kind + data))
+    return b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 6, 0, 0, 0)) + chunk(b'IDAT', zlib.compress(raw)) + chunk(b'IEND', b'')
+
+
+def hdr(w, h):
+    """A small Radiance picture: a dim night with one lamp far past a half float (it must be clipped, not spread)."""
+    pixels = bytearray()
+    for k in range(w * h):
+        pixels += bytes([255, 255, 255, 160]) if k == 0 else bytes([40, 60, 120, 124])
+    return b'#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y %d +X %d\n' % (h, w) + bytes(pixels)
+
+
+# Stand-ins of the seven installed files the engine reads (D432), put in the in-process server's verified reads, so the browser
+# fetches them from /scene-assets/ as it would the real ones, with no network.
+STANDINS = {'asphalt_02_diff_1k.jpg': png(8, 8, (70, 70, 72, 255)), 'asphalt_02_nor_gl_1k.jpg': png(8, 8, (128, 128, 255, 255)),
+            'asphalt_02_arm_1k.jpg': png(8, 8, (255, 150, 0, 255)), 'beige_wall_001_diff_2k.jpg': png(8, 8, (160, 140, 120, 255)),
+            'beige_wall_001_nor_gl_2k.jpg': png(8, 8, (128, 128, 255, 255)), 'beige_wall_001_arm_2k.jpg': png(8, 8, (255, 220, 0, 255)),
+            'blue_lagoon_night_2k.hdr': hdr(16, 8)}
 
 # The canvas's pixels right after a frame (the drawing buffer is not kept past the task): mean and spread of the luminance, on a grid.
 PIXELS = """(o) => { const gl = o.canvas.getContext('webgl2'), w = o.canvas.width, h = o.canvas.height, px = new Uint8Array(w * h * 4);
@@ -61,8 +87,21 @@ def run(browser, server):
     wait_js(page, "() => window.__move && window.__move.info().frame >= 6", timeout=60000)
     moving = page.evaluate("() => { window.__move.render(); return { info: window.__move.info(), px: window.__px(window.__move) }; }")
     require(moving['info']['hdr'] is True and moving['px']['mean'] > 8, 'the moving scene draws in HDR: %r' % moving)
-    out['moving'] = {'frames': moving['info']['frame'], 'px': moving['px']}
+    out['moving'] = {'frames': moving['info']['frame'], 'px': moving['px'], 'assets': moving['info']['assets']}
     page.evaluate("() => { window.__move.stop(); document.getElementById('ocean-move').remove(); }")
+    require(moving['info']['assets'] == 'missing', 'not installed: the scene stays procedural: %r' % moving['info'])
+    # 2b. The installed assets (D432): read from DesMou itself, decoded (the HDRI clipped), bound; the picture neither black, flat nor broken.
+    server.scene_assets._read.update(STANDINS)
+    server.scene_assets.installed = lambda: True  # the index says so too (the stand-ins are not on the disk)
+    withassets = page.evaluate("""() => { const box = document.createElement('div'); box.id = 'ocean-test'; box.style.cssText = 'position:fixed;left:0;top:0;width:480px;height:270px;z-index:99999';
+      document.body.append(box); window.__as = window.__fill(oceanMount(box, { time: 20, probe: false, tier: 3 })); return window.__as.info().assets; }""")
+    require(withassets == 'loading', 'asked for the installed assets: %r' % withassets)
+    wait_js(page, "() => window.__as.info().assets !== 'loading'", timeout=30000)
+    tex = page.evaluate("() => { const o = window.__as; for (let i = 0; i < 12; i++) o.render(); return { info: o.info(), px: window.__px(o) }; }")
+    require(tex['info']['assets'] == 'ready' and tex['info']['hdr'] is True, 'the assets were read and bound: %r' % tex['info'])
+    require(tex['px']['mean'] > 8 and tex['px']['sd'] > 6 and tex['px']['mean'] < 200, 'a picture with them, neither black, flat nor blown out: %r' % tex['px'])
+    out['assets'] = {'state': 'ready', 'px': tex['px'], 'fetched': sorted(STANDINS)}
+    page.evaluate("() => { window.__as.stop(); document.getElementById('ocean-test').remove(); }")
     # 3. hdr: false keeps D428's single pass.
     single = page.evaluate("""() => { const px = window.__px; const box = document.createElement('div'); box.id = 'ocean-single'; box.style.cssText = 'position:fixed;left:0;top:0;width:320px;height:180px';
       document.body.append(box); const o = window.__fill(oceanMount(box, { time: 20, probe: false, tier: 4, hdr: false })); o.render();

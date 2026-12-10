@@ -8,8 +8,11 @@ const source = fs.readFileSync(path.join(__dirname, '../web/ocean.js'), 'utf8');
 let checks = 0;
 const ok = (v, m) => { assert.ok(v, m); checks++; };
 const eq = (a, b, m) => { assert.deepEqual(JSON.parse(JSON.stringify(a)), JSON.parse(JSON.stringify(b)), m); checks++; };
-for (const banned of ['innerHTML', 'outerHTML', 'insertAdjacentHTML', 'document.write', 'eval(', 'new Function', 'fetch(', 'XMLHttpRequest', 'WebSocket', 'importScripts', 'http://', 'https://'])
+for (const banned of ['innerHTML', 'outerHTML', 'insertAdjacentHTML', 'document.write', 'eval(', 'new Function', 'XMLHttpRequest', 'WebSocket', 'importScripts', 'http://', 'https://', 'sendBeacon'])
   ok(!source.includes(banned), 'ocean.js must not use ' + banned);
+// D432: the one request it makes is for an installed asset, from DesMou itself
+eq(source.match(/fetch\(/g).length, 1, 'one fetch');
+ok(source.includes("fetch(OCEAN_ASSET_BASE + name, { credentials: 'omit' })") && source.includes("const OCEAN_ASSET_BASE = '/scene-assets/';"), 'only /scene-assets/ of DesMou itself');
 const ctx = vm.createContext({ console, Math, JSON, Object, Array, Number, String, Float32Array });
 vm.runInContext(source, ctx);
 const run = (c) => vm.runInContext(c, ctx);
@@ -38,6 +41,7 @@ const tiers = [1, 2, 4, 8, 16, 32, 60].map((ms) => run(`oceanTierFor(${ms})`));
 ok(tiers.every((t, i) => i === 0 || t >= tiers[i - 1]), 'slower cards, cheaper steps: ' + tiers);
 eq(run(`oceanTierFor(60)`), N - 1, 'slow but usable: the last step');
 eq(run(`oceanStep(1, 1, 30, 1200, 0)`), 2, 'a second of slow frames: one step down');
+eq([run('oceanProbeHopeless([500, 400, 300, 250])'), run('oceanProbeHopeless([500, 400, 300])'), run('oceanProbeHopeless([500, 400, 300, 60])'), run('oceanProbeHopeless([30, 30, 20, 20, 20])')], [true, false, false, false], 'a hopeless card gives up after four frames, not before, and not for one slow one');
 eq(run(`oceanStep(1, 1, 30, 500, 0)`), 1, 'not after half a second');
 eq(run(`oceanStep(${N - 1}, 0, 40, 5000, 0)`), N - 1, 'never past the last step');
 eq(run(`oceanStep(3, 1, 8, 0, 4500)`), 2, 'four seconds of fast frames: one step up');
@@ -45,10 +49,10 @@ eq(run(`oceanStep(1, 1, 8, 0, 9000)`), 1, 'never above the probe\'s choice');
 // D429: the progressive light, in HDR where the card renders half floats; the single pass of D428 otherwise
 const hdrSrc = run('oceanSource(true)'), ldrSrc = run('oceanSource(false)');
 ok(hdrSrc.startsWith('#version 300 es\n#define OCEAN_HDR 1\n') && !ldrSrc.includes('#define OCEAN_HDR'), 'HDR is a define after the version line, absent from the single pass');
-ok(src === ldrSrc && /#ifdef OCEAN_HDR[\s\S]*frag=vec4\(col, depth\)[\s\S]*#else[\s\S]*2\.51/.test(glsl.image), 'HDR writes the light and its depth; the single pass keeps its tone mapping');
+ok(src === ldrSrc && /#ifdef OCEAN_HDR[\s\S]*isnan\(col\)[\s\S]*frag=vec4\(min\(col, vec3\(1e3\)\), depth\)[\s\S]*#else[\s\S]*2\.51/.test(glsl.image), 'HDR writes the light and its depth; the single pass keeps its tone mapping');
 for (const fn of ['float softShadow(', 'float ambOcc(', 'void oceanCam(', 'float ign(']) ok(hdrSrc.includes(fn), 'the scene defines ' + fn);
 ok(/uJitter/.test(glsl.image) && /ign\(3\.\)/.test(glsl.image), 'each frame is shifted inside its pixel and its haze sampled anew');
-ok(/gShadow=false; rc=shade/.test(glsl.image), 'a reflection is shaded without a second shadow march');
+ok(/gShadow=false;[^}]{0,40}rc=shade/.test(glsl.image), 'a reflection is shaded without a second shadow march');
 ok(/-h\.x:h\.x/.test(glsl.image), 'the car\'s inside has a negative depth: it moves with the camera');
 const post = run('OCEAN_POST');
 eq(Object.keys(post), ['accum', 'down', 'up', 'comp'], 'four passes after the scene');
@@ -66,6 +70,30 @@ eq(run('oceanAlpha(0, true)'), 1, 'the first frame after a reset is taken whole'
 eq(run('oceanAlpha(3, false)'), 0.25, 'a still picture: the plain average');
 eq(run('oceanAlpha(100, false)'), 1 / 101, 'that keeps converging');
 eq(run('oceanAlpha(100, true)'), run('OCEAN_ACCUM_MIN'), 'a moving one never trails behind');
+// D432: the installed assets' readers, and their use in the shader
+const files = run('[...Object.values(OCEAN_ASSET_TEX).map((f) => f[0]), OCEAN_ASSET_ENV]');
+eq(files, ['asphalt_02_diff_1k.jpg', 'asphalt_02_nor_gl_1k.jpg', 'asphalt_02_arm_1k.jpg', 'beige_wall_001_diff_2k.jpg', 'beige_wall_001_nor_gl_2k.jpg', 'beige_wall_001_arm_2k.jpg', 'blue_lagoon_night_2k.hdr'], 'the seven files it uses');
+eq(run('Object.values(OCEAN_ASSET_TEX).map((f) => f[1])'), [true, false, false, true, false, false], 'colours sRGB, normals and ARM linear');
+const scene = fs.readFileSync(path.join(__dirname, '../desmou/scene_assets.py'), 'utf8');
+ok(files.every((f) => scene.includes("'" + f + "'")), 'each one pinned by desmou/scene_assets.py');
+for (const fn of ['vec3 envAt(', 'vec3 detailN(', 'vec3 skyEnv(', 'float texLod(', 'void planar(']) ok(hdrSrc.includes(fn), 'the scene defines ' + fn);
+ok(/if\(uTex>0\)/.test(glsl.image) && /uRoadD/.test(glsl.image) && /uWallD/.test(glsl.image), 'the textures only where uTex says they are installed');
+eq([0, 1, -2, 0.5, 65504, 1e6, 6e-8].map((f) => run(`oceanHalf(${f})`)), [0, 0x3c00, 0xc000, 0x3800, 0x7bff, 0x7c00, 1], 'half floats');
+// a synthetic Radiance picture: 8 x 2, one flat scanline and one run-length encoded
+const head = '#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y 2 +X 8\n', flat = [], rle = [2, 2, 0, 8];
+for (let x = 0; x < 8; x++) flat.push(128, 64, 32, 129);   // (1, .5, .25) * 2
+for (let c = 0; c < 4; c++) rle.push(128 + 8, [128, 128, 128, 128][c]);   // a run of 8: (1, 1, 1) * 2^0
+const hdrBytes = [...Buffer.from(head, 'latin1'), ...flat, ...rle];
+const img = run(`oceanReadHdr(new Uint8Array(${JSON.stringify(hdrBytes)}).buffer)`);
+eq([img.w, img.h, img.rgbe.length], [8, 2, 64], 'its size');
+eq(Array.from(img.rgbe.slice(0, 4)), [128, 64, 32, 129], 'the flat scanline');
+eq(Array.from(img.rgbe.slice(32, 36)), [128, 128, 128, 128], 'the run-length one');
+const half = run(`oceanRgbeHalf(oceanReadHdr(new Uint8Array(${JSON.stringify(hdrBytes)}).buffer))`);
+eq(Array.from(half.slice(0, 4)), [0x3c00, 0x3800, 0x3400, 0x3c00], 'RGBE (128, 64, 32, e 129) is (1, .5, .25)');
+eq(Array.from(run('oceanRgbeHalf({ w: 1, h: 1, rgbe: new Uint8Array([255, 1, 0, 160]) })').slice(0, 3)), [run('oceanHalf(64)'), run('oceanHalf(64)'), 0], 'a lamp past the clip is clipped, never infinite');
+eq(Array.from(half.slice(32, 36)), [0x3800, 0x3800, 0x3800, 0x3c00], 'RGBE (128, 128, 128, e 128) is .5');
+eq(run(`oceanReadHdr(new Uint8Array(${JSON.stringify([...Buffer.from('not a picture\n')])}).buffer)`), null, 'anything else: null');
+eq(run(`oceanReadHdr(new Uint8Array(${JSON.stringify(hdrBytes.slice(0, hdrBytes.length - 3))}).buffer)`), null, 'a cut picture: null');
 // no page, no WebGL2: null
 eq(run('oceanMount(null)'), null, 'no host');
 vm.runInContext("var document = { createElement: () => ({ getContext: () => null, setAttribute() {} }) }", ctx);
