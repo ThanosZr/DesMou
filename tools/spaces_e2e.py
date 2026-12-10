@@ -9,6 +9,7 @@ picture here) and keeps the choice. Greek; light, dark and 390 px; no page error
 """
 from tools.e2e_engine import launch as launch_engine  # chromium, firefox or webkit (USER D257)
 import json
+import time
 import tempfile
 from urllib.parse import urlsplit
 
@@ -91,6 +92,10 @@ def run(browser, root, out):
             require('chat' in shown_kinds(page) and 'course' in shown_kinds(page), 'everything shown: %r' % shown_kinds(page))
             page.locator('body').press('Alt+2')
             wait_js(page, "() => settingsValue.workspace.space === 'community'")
+            # D434: the page holds the new value before its save has reached the server (Firefox in the CI read it in between)
+            deadline = time.monotonic() + 10
+            while server.settings.read()['value']['workspace']['space'] != 'community' and time.monotonic() < deadline:
+                page.wait_for_timeout(100)
             require(server.settings.read()['value']['workspace']['space'] == 'community', 'stored')
             require(not errors and not foreign, 'no page error, nothing outside DesMou: %r %r' % (errors[:3], foreign[:3]))
         finally:
@@ -102,6 +107,7 @@ def run(browser, root, out):
             # Settings ▸ «Τι εμφανίζεται»: the home's picture unticked and saved is hidden; ticked again it is back.
             page.locator('body').press('Alt+3')
             wait_js(page, "() => document.documentElement.dataset.space === undefined")
+            wait_js(page, "() => settingsValue.workspace.space === 'all'")  # D434: the page shows the space at once; its save may wait 150 ms behind another
             page.evaluate("settingsOpen('settings-space')")
             dialog = page.locator('#settings-dialog')
             expect(dialog.locator('#settings-display legend')).to_have_text('Τι εμφανίζεται')

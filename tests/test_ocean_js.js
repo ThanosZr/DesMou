@@ -76,6 +76,9 @@ eq(files, ['asphalt_02_diff_1k.jpg', 'asphalt_02_nor_gl_1k.jpg', 'asphalt_02_arm
 eq(run('Object.values(OCEAN_ASSET_TEX).map((f) => f[1])'), [true, false, false, true, false, false], 'colours sRGB, normals and ARM linear');
 const scene = fs.readFileSync(path.join(__dirname, '../desmou/scene_assets.py'), 'utf8');
 ok(files.every((f) => scene.includes("'" + f + "'")), 'each one pinned by desmou/scene_assets.py');
+for (const fn of ['vec3 hand(', 'vec2 finger(', 'float sdTaper(', 'float smin('])
+  ok(glsl.cars.includes(fn), 'D434: the hands are built by the cars model: ' + fn);
+ok((glsl.cars.match(/finger\(d, /g) || []).length === 5 && /-abs\(wq\.x\)/.test(glsl.cars) && /wq\.xy=mat2/.test(glsl.cars), 'four fingers and a thumb, one hand mirrored, turning with the wheel');
 for (const fn of ['vec3 envAt(', 'vec3 detailN(', 'vec3 skyEnv(', 'float texLod(', 'void planar(']) ok(hdrSrc.includes(fn), 'the scene defines ' + fn);
 ok(/if\(uTex>0\)/.test(glsl.image) && /uRoadD/.test(glsl.image) && /uWallD/.test(glsl.image), 'the textures only where uTex says they are installed');
 eq([0, 1, -2, 0.5, 65504, 1e6, 6e-8].map((f) => run(`oceanHalf(${f})`)), [0, 0x3c00, 0xc000, 0x3800, 0x7bff, 0x7c00, 1], 'half floats');

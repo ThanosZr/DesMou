@@ -129,6 +129,44 @@ float neon(vec3 p, out vec3 col){
 }`,
   // (2) the cars: the driver's convertible seen from inside (wheel, hands, dashboard, bonnet, the windscreen's frame) and the traffic
   cars: `
+float smin(float a, float b, float k){ float h=clamp(.5+.5*(b-a)/k,0.,1.); return mix(b,a,h)-k*h*(1.-h); }
+// a capsule from a to b whose radius goes from ra to rb
+float sdTaper(vec3 p, vec3 a, vec3 b, float ra, float rb){ vec3 pa=p-a, ba=b-a; float h=clamp(dot(pa,ba)/dot(ba,ba),0.,1.); return length(pa-ba*h)-mix(ra,rb,h); }
+// D434: a finger round the wheel's rim: an arc about the rim's tube (its centre at d = 0), at height y, from angle a0 to a1 (0: the
+// rim's outer side, pi/2: its back, towards the dashboard, -pi/2: its front, towards the driver), its centre line r0 from the tube's
+vec2 finger(vec3 d, float y, float a0, float a1, float r0, float th){
+  vec3 e=d-vec3(0.,y,0.); float ph=clamp(atan(e.z,-e.x),a0,a1);
+  return vec2(length(e-vec3(-cos(ph)*r0,0.,sin(ph)*r0))-th, ph); }
+// D434: one hand gripping the rim at nine o'clock (the other is its mirror), its forearm to the elbow E; .x the skin, .y the sleeve,
+// .z the watch (left wrist only)
+vec3 hand(vec3 w, vec3 E, bool left){
+  const float R=.17, TUBE=.019;
+  vec3 d=w-vec3(-R,0.,0.);
+  float sk=1e5;
+  // four fingers wrapped round the back of the rim, the little one shorter and thinner, a knuckle at each one's base
+  sk=min(sk, finger(d, .025, -.05, 2.55, TUBE+.0105, .0098).x);
+  sk=min(sk, finger(d, .006, -.05, 2.7, TUBE+.011, .0102).x);
+  sk=min(sk, finger(d, -.013, -.05, 2.6, TUBE+.0105, .0097).x);
+  sk=min(sk, finger(d, -.03, -.05, 2.25, TUBE+.0095, .0085).x);
+  for(int k=0;k<4;k++){ float y=.025-float(k)*.0183; sk=smin(sk, length(d-vec3(-(TUBE+.012),y,-.004))-.0118, .006); }
+  // the palm on the rim's outer front, and the back of the hand to the wrist
+  vec2 ex=vec2(dot(d.xz,vec2(-.825,-.565)), dot(d.xz,vec2(-.565,.825)));
+  float palm=sdRBox(vec3(ex.x-.036, d.y+.001, ex.y+.004), vec3(.012,.04,.026), .011);
+  vec3 W=vec3(-.052,-.03,-.074);
+  float back=sdTaper(d, vec3(-.035,-.002,-.008), W, .024, .021);
+  sk=smin(sk, smin(palm, back, .014), .01);
+  // the thumb along the rim's front, towards the hub, its base to the wrist
+  vec2 th=finger(d, .036, -2.35, -1.05, TUBE+.012, .0108);
+  sk=smin(sk, min(th.x, sdTaper(d, vec3(-cos(-1.05)*(TUBE+.012),.036,sin(-1.05)*(TUBE+.012)), W+vec3(.008,.008,.01), .011, .016)), .008);
+  // the forearm, tapering from the elbow to the wrist; the sleeve over its upper part, a rolled cuff at its end
+  vec3 Wd=W+vec3(-R,0.,0.), fa=E-Wd;
+  float fore=sdTaper(w, Wd, E, .029, .043);
+  sk=smin(sk, fore, .012);
+  vec3 c0=Wd+fa*.4;
+  float sleeve=min(sdTaper(w, c0, E, .042, .055), sdTaper(w, c0-fa*.03, c0+fa*.03, .05, .051));
+  float watch=1e5;
+  if(left){ vec3 c1=Wd+fa*.06; watch=sdTaper(w, c1, c1+fa*.04, .0325, .0332); }
+  return vec3(sk, sleeve, watch); }
 vec2 ego(vec3 p){
   vec3 q=p-vec3(1.9, 0., carZ());
   float bonnet=sdRBox(q-vec3(0.,.78,3.1), vec3(.95,.14,1.4), .18);
@@ -137,18 +175,19 @@ vec2 ego(vec3 p){
   float frameT=sdCap(q, vec3(-.88,1.5,1.72), vec3(.88,1.5,1.72), .018);
   float frameL=sdCap(q, vec3(-.92,.95,1.82), vec3(-.88,1.5,1.72), .02), frameR=sdCap(q, vec3(.92,.95,1.82), vec3(.88,1.5,1.72), .02);
   vec3 wc=vec3(-.36,1.0,1.18), wq=q-wc; float a=-.42; wq.yz=mat2(cos(a),-sin(a),sin(a),cos(a))*wq.yz;
-  float wheel=sdTorus(wq, vec2(.17,.017));
-  float spoke=min(sdCap(wq, vec3(-.16,0.,0.), vec3(.16,0.,0.), .012), sdCap(wq, vec3(0.,0.,0.), vec3(0.,-.16,0.), .012));
-  float hub=length(wq)-.04;
-  float steer=0.05*sin(uTime*.35);
-  vec3 hl=q-wc-vec3(-.165,.05+steer,0.), hr=q-wc-vec3(.165,.05-steer,0.);
-  float hands=min(sdRBox(hl, vec3(.038,.05,.032), .028), sdRBox(hr, vec3(.038,.05,.032), .028));
-  vec3 eL=vec3(-.6,.86,.42), eR=vec3(-.06,.86,.42), wL=wc+vec3(-.17,.02,-.05), wR=wc+vec3(.17,.02,-.05);
-  float fore=min(sdCap(q, mix(eL,wL,.45), wL, .036), sdCap(q, mix(eR,wR,.45), wR, .036));
-  float sleeve=min(sdCap(q, eL, mix(eL,wL,.45), .052), sdCap(q, eR, mix(eR,wR,.45), .052));
+  float st=.06*sin(uTime*.35); wq.xy=mat2(cos(st),sin(st),-sin(st),cos(st))*wq.xy;   // the wheel turns a little, the hands with it
+  float wheel=sdTorus(wq, vec2(.17,.019));
+  float spoke=min(sdCap(wq, vec3(-.16,0.,0.), vec3(.16,0.,0.), .011), sdCap(wq, vec3(0.,0.,0.), vec3(0.,-.16,0.), .011));
+  float hub=sdRBox(wq-vec3(0.,0.,-.01), vec3(.045,.038,.018), .016);
   vec2 r=vec2(min(bonnet,doors), 10.);
   r=opU(r, vec2(dash, 11.)); r=opU(r, vec2(min(min(frameT,frameL),frameR), 12.));
-  r=opU(r, vec2(min(min(wheel,spoke),hub), 13.)); r=opU(r, vec2(min(hands,fore), 14.)); r=opU(r, vec2(sleeve, 15.));
+  r=opU(r, vec2(min(min(wheel,spoke),hub), 13.));
+  // D434: the hands, one computed for both (mirrored), and only near the wheel and the arms
+  if(length(wq-vec3(0.,.09,-.38))<.75){
+    vec3 w=vec3(-abs(wq.x), wq.y, wq.z);
+    vec3 hd=hand(w, vec3(-.27,.18,-.75), wq.x<0.);
+    r=opU(r, vec2(hd.x, 14.)); r=opU(r, vec2(hd.y, 15.)); r=opU(r, vec2(hd.z, 12.));
+  } else r=opU(r, vec2(length(wq-vec3(0.,.09,-.38))-.7, 14.));
   return r;
 }
 // oncoming cars in the left lane and cars ahead in the right one, a few metres apart, each its own shape and colour
@@ -300,8 +339,8 @@ vec3 material(float m, vec3 p, out float rough){
   if(m==11.){ rough=.6; return vec3(.06,.05,.05); }
   if(m==12.){ rough=.15; return vec3(.55); }                 // chrome of the windscreen's frame
   if(m==13.){ rough=.5; return vec3(.04); }
-  if(m==14.){ rough=.6; return vec3(.66,.45,.34); }          // the driver's hands and forearms
-  if(m==15.){ rough=.85; return vec3(.86,.85,.8); }          // linen sleeves
+  if(m==14.){ rough=.55; return vec3(.62,.41,.31)*(.92+.08*noise(p.xy*40.)); }   // the driver's hands and forearms (D434)
+  if(m==15.){ rough=.9; return vec3(.86,.85,.8)*(.9+.1*noise(p.xz*90.+p.y*30.)); }   // linen sleeves, their weave
   if(m>=20.&&m<22.){ float k=fract(m)*7.; rough=.22; return k<2.?vec3(.85,.85,.88):k<4.?vec3(.1,.25,.55):k<5.5?vec3(.9,.75,.2):vec3(.05); }
   if(m==30. && uTex>0){ vec2 uv=p.xz/3.5; float l=texLod(1024.,3.5), ax=abs(p.x);   // D432: Poly Haven's asphalt, wet
     vec3 d=textureLod(uRoadD, uv, l).rgb, arm=textureLod(uRoadA, uv, l).rgb; float wet=smoothstep(.5,.75,noise(p.xz*.35));
