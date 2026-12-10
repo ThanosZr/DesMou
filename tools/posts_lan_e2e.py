@@ -14,8 +14,10 @@ import json
 import tempfile
 import time
 from contextlib import ExitStack
+from unittest import mock
 from urllib.parse import urlsplit
 
+from desmou.community import pm_lan
 from tools.browser_e2e import foreign_request, require, running_server
 from tools.chat_lan_e2e import connect, free_udp_port
 from tools.e2e_wait import wait_js
@@ -54,6 +56,10 @@ def run(browser, roots, out):
     ports = free_udp_port(), free_udp_port()
     foreign, errors = [], []
     with ExitStack() as stack:
+        # D430: the rounds here run every 0.4 s, 25 times as often as in use (ROUND_EVERY, 10 s), both from 127.0.0.1; with the budget
+        # of use (RATE questions per address in RATE_WINDOW) they alone can fill it on a slow machine, after which a round's poll is
+        # refused after its tags. The budget is scaled with the rounds (the limit itself: tests/test_pm_lan.py, the flood check).
+        stack.enter_context(mock.patch.object(pm_lan, 'RATE', pm_lan.RATE * 25))
         servers = [stack.enter_context(running_server(root)) for root in roots]
         for i, server in enumerate(servers):
             server.chat.lan_options = {'port': ports[i], 'targets': [('127.0.0.1', ports[1 - i])], 'interval': 0.4, 'round_every': 0.4, 'bind_host': '127.0.0.1'}

@@ -14,6 +14,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from desmou.api.chat import ChatAPI
 from desmou.api.pm import PmAPI
@@ -34,8 +35,19 @@ def udp_port():
         return s.getsockname()[1]
 
 
+REAL_RATE = pm_lan.RATE
+
+
 class TwoCopies(unittest.TestCase):
     def setUp(self):
+        # D430: the rounds here run every 0.2 s, 50 times as often as in use (ROUND_EVERY, 10 s), from 127.0.0.1, the address the
+        # test's own questions come from too. With the budget of use (RATE questions per address in RATE_WINDOW) a slow machine
+        # fills it with the rounds alone: a round's poll is then refused after its tags (the post never crosses) and the test's own
+        # question gets 429 (seen on Windows, Python 3.11, at adf62aa). So the budget is scaled with the rounds, 50 times as large;
+        # the flood check asks under the budget of use.
+        rate = mock.patch.object(pm_lan, 'RATE', REAL_RATE * 50)
+        rate.start()
+        self.addCleanup(rate.stop)
         self.temp = tempfile.TemporaryDirectory()
         root = Path(self.temp.name)
         ports = udp_port(), udp_port()
@@ -162,7 +174,11 @@ class TwoCopies(unittest.TestCase):
         conn.request('PUT', pm_lan.PREFIX + 'poll', body=b'{}', headers={'Content-Type': 'application/json'})
         self.assertEqual(conn.getresponse().status, 405)
         conn.close()
-        statuses = [self.ask(self.ca, 'tags', {'salt': '00' * 16})[0] for _ in range(pm_lan.RATE + 5)]
+        limiter = self.ca.lan.server.pm_limit
+        with mock.patch.object(pm_lan, 'RATE', REAL_RATE):
+            with limiter.lock:
+                limiter.seen.pop('127.0.0.1', None)  # the flood starts from a fresh budget of use
+            statuses = [self.ask(self.ca, 'tags', {'salt': '00' * 16})[0] for _ in range(REAL_RATE + 5)]
         self.assertIn(429, statuses, 'a flood is limited per address')
 
     def test_an_answer_off_the_protocol_stops_the_round(self):

@@ -247,6 +247,11 @@ def run(browser, root, out):
 
             # --- Despina's goodbye (and what it leaves).
             page.set_viewport_size({'width': 1440, 'height': 900})
+            # D430: the pointer rests where the narrow list's row was, which is now over a course of the pinned course list (D426):
+            # its card opens after SHELL_CARD_DELAY over the side list and stays while the pointer is on it, so a slow runner's
+            # click met the card. The pointer is taken away first, as a person's would be, and the card is let close.
+            page.mouse.move(1400, 890)
+            expect(page.locator('#k-card')).to_be_hidden()
             chat.locator('.pm-side [data-pm-rehearse="on"]').click()
             expect(chat.locator('[data-pm-friend]')).to_have_count(0)
             expect(chat.locator('.pm-empty')).to_be_visible()
