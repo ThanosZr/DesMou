@@ -2,7 +2,7 @@
 // Contract of D428's engine (web/ocean.js): eight procedural models, no AI (five build the world, three decide the light), each a piece of the
 // one shader in their order; nothing fetched and no markup written; the ladder of quality: the first step from a probe, never past the
 // probe's choice upwards, one step down after a second of slow frames, and no scene at all (the caller's picture) on a card too slow even
-// for the last step; no WebGL2 → null. Not a browser test: tools/intro_e2e.py runs it in a real engine.
+// for the last step; no WebGL2 → null. D429: the HDR passes (accumulation, bloom, motion blur) and their pure parts. Not a browser test: tools/intro_e2e.py runs it in a real engine.
 const assert = require('node:assert/strict'), fs = require('node:fs'), vm = require('node:vm'), path = require('node:path');
 const source = fs.readFileSync(path.join(__dirname, '../web/ocean.js'), 'utf8');
 let checks = 0;
@@ -42,6 +42,30 @@ eq(run(`oceanStep(1, 1, 30, 500, 0)`), 1, 'not after half a second');
 eq(run(`oceanStep(${N - 1}, 0, 40, 5000, 0)`), N - 1, 'never past the last step');
 eq(run(`oceanStep(3, 1, 8, 0, 4500)`), 2, 'four seconds of fast frames: one step up');
 eq(run(`oceanStep(1, 1, 8, 0, 9000)`), 1, 'never above the probe\'s choice');
+// D429: the progressive light, in HDR where the card renders half floats; the single pass of D428 otherwise
+const hdrSrc = run('oceanSource(true)'), ldrSrc = run('oceanSource(false)');
+ok(hdrSrc.startsWith('#version 300 es\n#define OCEAN_HDR 1\n') && !ldrSrc.includes('#define OCEAN_HDR'), 'HDR is a define after the version line, absent from the single pass');
+ok(src === ldrSrc && /#ifdef OCEAN_HDR[\s\S]*frag=vec4\(col, depth\)[\s\S]*#else[\s\S]*2\.51/.test(glsl.image), 'HDR writes the light and its depth; the single pass keeps its tone mapping');
+for (const fn of ['float softShadow(', 'float ambOcc(', 'void oceanCam(', 'float ign(']) ok(hdrSrc.includes(fn), 'the scene defines ' + fn);
+ok(/uJitter/.test(glsl.image) && /ign\(3\.\)/.test(glsl.image), 'each frame is shifted inside its pixel and its haze sampled anew');
+ok(/gShadow=false; rc=shade/.test(glsl.image), 'a reflection is shaded without a second shadow march');
+ok(/-h\.x:h\.x/.test(glsl.image), 'the car\'s inside has a negative depth: it moves with the camera');
+const post = run('OCEAN_POST');
+eq(Object.keys(post), ['accum', 'down', 'up', 'comp'], 'four passes after the scene');
+ok(Object.values(post).every((s) => s.startsWith('#version 300 es') && s.includes('void main()')), 'each a WebGL2 shader');
+ok(/oceanReproject/.test(post.accum) && /clamp\(hc, mn, mx\)/.test(post.accum) && /abs\(abs\(h\.a\)-pr\.z\)/.test(post.accum), 'the history is reprojected, its disocclusions dropped and clamped while moving');
+ok(/uThresh/.test(post.down) && /\.03125/.test(post.down), 'bloom down: a 13-tap filter with a threshold');
+ok(/c\/16\./.test(post.up), 'bloom up: a tent filter');
+ok(/oceanReproject/.test(post.comp) && /uBlur/.test(post.comp) && /2\.51/.test(post.comp) && /uBloomK/.test(post.comp), 'the image: motion blur, bloom, ACES');
+ok(T.every((t, i) => i === 0 || (t.shadow <= T[i - 1].shadow && t.blur <= T[i - 1].blur)) && T[N - 1].shadow === 0 && T[N - 1].blur === 0, 'shadows and blur only where the card can afford them');
+const jit = Array.from({ length: 16 }, (_, i) => run(`oceanJitter(${i})`));
+ok(jit.every(([x, y]) => x >= -0.5 && x < 0.5 && y >= -0.5 && y < 0.5), 'the jitter stays inside the pixel');
+eq(new Set(jit.slice(0, 8).map((j) => j.join())).size, 8, 'eight positions');
+eq(jit[0], jit[8], 'then again');
+eq(run('oceanAlpha(0, true)'), 1, 'the first frame after a reset is taken whole');
+eq(run('oceanAlpha(3, false)'), 0.25, 'a still picture: the plain average');
+eq(run('oceanAlpha(100, false)'), 1 / 101, 'that keeps converging');
+eq(run('oceanAlpha(100, true)'), run('OCEAN_ACCUM_MIN'), 'a moving one never trails behind');
 // no page, no WebGL2: null
 eq(run('oceanMount(null)'), null, 'no host');
 vm.runInContext("var document = { createElement: () => ({ getContext: () => null, setAttribute() {} }) }", ctx);

@@ -159,6 +159,8 @@ jobs:
         run: xvfb-run -a python -m tools.native_window_smoke
       - name: Offline sky rendering and reduced-motion acceptance
         run: python -m tools.sky_e2e
+      - name: The Ocean Drive engine's HDR light, accumulation, bloom and motion blur on SwiftShader (D429), offline
+        run: python -m tools.ocean_e2e
       - name: Placement v4 and aux windows (headless; OS identity not claimed)
         run: python -m tools.windows_e2e
       - name: Single-realm aux OS windows, headed Linux X11 (D064; physical gates remain open)
