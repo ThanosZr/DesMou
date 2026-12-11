@@ -43,8 +43,8 @@ export async function coreMount(host, opts = {}) {
   const canvas = opts.canvas || doc.createElement('canvas');
   if (!opts.canvas) { canvas.className = 'scene-canvas'; host.append(canvas); }
   const t0 = now();
-  const info = { backend: null, renderer: null, buildMs: null, firstFrameMs: null, frames: 0, quality: opts.quality || 'medium', failed: null };
-  let rb = null, ctx = null, onVisibility = null, stopped = false, frameId = 0, paused = false, hidden = false, offscreen = false, last = 0, resizeObs = null, seeObs = null;
+  const info = { backend: null, renderer: null, buildMs: null, firstFrameMs: null, frames: 0, quality: opts.quality || null, failed: null };
+  let rb = null, ctx = null, onVisibility = null, ready = false, stopped = false, frameId = 0, paused = false, hidden = false, offscreen = false, last = 0, resizeObs = null, seeObs = null;
   const fail = (error) => {
     if (info.failed) return info.failed;
     info.failed = coreReason(error);
@@ -52,9 +52,11 @@ export async function coreMount(host, opts = {}) {
     if (opts.onFail) opts.onFail(info.failed, error);
     return info.failed;
   };
+  // the drawing buffer's scale: the screen's pixel ratio × the tier's render scale (plan §3), within the contract's (0, 2]
   const size = () => {
     const w = Math.max(1, Math.round((host && host.clientWidth) || canvas.width || 300)), h = Math.max(1, Math.round((host && host.clientHeight) || canvas.height || 150));
-    return { w, h, dpr: Math.min(2, Math.max(0.5, opts.dpr || win.devicePixelRatio || 1)) };
+    const dpr = Math.min(2, Math.max(0.5, opts.dpr || win.devicePixelRatio || 1));
+    return { w, h, dpr: Math.min(2, Math.max(0.25, dpr * ((ctx && ctx.renderScale) || 1))) };
   };
   try {
     const open = opts.rbOpen || (await import(opts.backend || './rb/three.js')).rbOpen;
@@ -70,18 +72,27 @@ export async function coreMount(host, opts = {}) {
     size: { w: first.w, h: first.h, dpr: first.dpr }, dirty: true,
     camera: null, view: new Float32Array(opts.view || [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 5, 1]),
     invalidate() { ctx.dirty = true; schedule(); },
+    renderScale: 1,
+    // a part may resize the drawing buffer (a new render scale) or ask for another tier (the run-time step of plan §3)
+    resize: () => resize(),
+    setQuality: (q) => applyQuality(q),
   };
   try {
     rb.resize(first.w, first.h, first.dpr);
+    ctx.size = first;
     ctx.camera = rb.camera(opts.camera || { fov: 45, near: 0.05, far: 100 });
     rb.view(ctx.camera, ctx.view);
     for (const p of parts) await p.init(ctx);
-    for (const p of parts) p.setQuality(info.quality, ctx);
+    // the caller's tier, when it gives one; else a part chose it (the scene's quality part, from the renderer)
+    if (opts.quality) for (const p of parts) p.setQuality(info.quality, ctx);
+    info.quality = ctx.quality = ctx.tier || info.quality;
+    resize(); // the tier's render scale, set by a part in its init
     for (const [kind, params] of opts.passes || []) rb.pass(kind, params || {});
     const built = await rb.compile();
     info.buildMs = Math.round(now() - t0);
     info.compileMs = built.ms;
     if (stopped) return handle();
+    ready = true;
     const f0 = now();
     draw(0);
     info.firstFrameMs = Math.round(now() - f0);
@@ -123,15 +134,23 @@ export async function coreMount(host, opts = {}) {
     if (opts.continuous || ctx.dirty) schedule(); else last = 0;
   }
   function schedule() {
-    if (stopped || paused || hidden || offscreen || frameId || !(opts.continuous || ctx.dirty)) return;
+    if (!ready || stopped || paused || hidden || offscreen || frameId || !(opts.continuous || ctx.dirty)) return;
     frameId = raf(tick);
   }
   function resize() {
-    if (stopped || !rb) return;
+    if (stopped || !rb || !ctx) return;
     const s = size();
     if (s.w === ctx.size.w && s.h === ctx.size.h && s.dpr === ctx.size.dpr) return;
     ctx.size = s;
     try { rb.resize(s.w, s.h, s.dpr); for (const p of parts) p.resize(s.w, s.h, ctx); } catch (e) { fail(e); return; }
+    ctx.invalidate();
+  }
+  function applyQuality(q) {
+    if (!CORE_TIERS.includes(q)) throw new CoreError('bad-quality', String(q));
+    info.quality = q;
+    if (!ctx || stopped) return;
+    ctx.quality = q;
+    for (const p of parts) p.setQuality(q, ctx);
     ctx.invalidate();
   }
   function stop() {
@@ -152,14 +171,7 @@ export async function coreMount(host, opts = {}) {
       pause(on) { paused = !!on; if (!paused) schedule(); },
       render() { if (ctx && !stopped) ctx.invalidate(); },
       resize,
-      setQuality(q) {
-        if (!CORE_TIERS.includes(q)) throw new CoreError('bad-quality', String(q));
-        info.quality = q;
-        if (!ctx || stopped) return;
-        ctx.quality = q;
-        for (const p of parts) p.setQuality(q, ctx);
-        ctx.invalidate();
-      },
+      setQuality: applyQuality,
       // the part and the item under a CSS pixel of the canvas, or null
       pick(x, y) {
         if (stopped || !rb || !ctx) return null;

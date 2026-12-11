@@ -1,0 +1,26 @@
+'use strict';
+// D446 (P1): the gate of the scene engine (web/scene/) in the page, beside the current engine (web/ocean.js): the startup picture
+// (brand.js) and the hero (sky.js) ask it which engine draws the scene. Loaded before brand.js; it requests nothing by itself.
+// D446 (P1): the same scene drawn by the new engine (web/scene/scene.js, on the render backend), where the person chose it (Settings ▸
+// Open views ▸ «Μηχανή της σκηνής»: the server writes data-scene-engine="new") and its libraries (/scene-lib/, D440) are installed
+// besides the scene's files; the handle is the one of oceanMount, returned at once while the module loads, so the callers stay as they were.
+function sceneEngineWanted(doc) { const d = doc?.documentElement?.dataset; return d?.scene === 'on' && d?.sceneEngine === 'new'; }
+async function sceneEngineInstalled() {
+  try {
+    const [lib, files] = await Promise.all([fetch('/scene-lib/', { credentials: 'omit', cache: 'no-store' }).then((r) => r.json()), fetch('/scene-assets/', { credentials: 'omit' }).then((r) => r.json())]);
+    return lib?.core === true && files?.installed === true;
+  } catch { return false; }
+}
+function sceneEngineMount(host, opts = {}) {
+  if (typeof document === 'undefined' || !host) return null;
+  let mount = null, stopped = false;
+  const h = { info: { engine: 'scene' }, canvas: null,
+    stop() { stopped = true; if (mount) mount.stop(); }, pause(on) { if (mount) mount.pause(on); }, render() { if (mount) mount.render(); },
+    tier: () => (mount ? mount.tier() : null), drawn: () => (mount ? mount.drawn() : {}), setQuality(q) { if (mount) mount.setQuality(q); } };
+  const quality = document.documentElement.dataset.sceneQuality || 'auto';
+  import('/scene/scene.js').then(({ sceneMount }) => sceneMount(host, { quality,
+    onReady: (info) => { if (stopped) return; h.info = info; if (opts.onReady) opts.onReady(info); },
+    onFail: (reason, error) => { if (!stopped && opts.onFail) opts.onFail(reason, error); } }))
+    .then((m) => { if (stopped) { m.stop(); return; } mount = m; h.canvas = m.canvas; }, () => { if (!stopped && opts.onFail) opts.onFail('not-installed'); });
+  return h;
+}

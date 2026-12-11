@@ -59,7 +59,7 @@ export async function globeMount(host, opts) {
   let index = globeIndex(data.layout), cam = globeOrbit(orbit), failed = null;
   const mount = await coreMount(stage, {
     rbOpen: opts.rbOpen, lib: opts.lib, background: opts.background, dpr: opts.dpr, parts: globeParts(), world: opts.world, data,
-    camera: { fov: GLOBE_FOV, near: 0.05, far: 50 }, view: cam.matrix, passes: [['fxaa', {}]], quality: 'medium',
+    camera: { fov: GLOBE_FOV, near: 0.05, far: 50 }, view: cam.matrix, passes: [['fxaa', {}]],
     onFail: (reason, error) => { failed = reason; if (opts.onFail) opts.onFail(reason, error); },
     onFrame: (ctx) => placeLabels(ctx),
   });

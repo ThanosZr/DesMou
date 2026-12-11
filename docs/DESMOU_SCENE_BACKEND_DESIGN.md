@@ -127,6 +127,14 @@ policy (`script-src 'self'`) allows both; nothing comes from a CDN.
   does (OPT-058).
 - **Its gate:** build and frame ms measured with the scene's (§7), in SwiftShader and on the owner's card.
 
+### 3.4 Changes to the interface since its first version (D446, P1; `RB_VERSION` stays 1: no call or kind added)
+
+- `instances(model, 0 | material, n)`: a model is instanced as a whole (each of its meshes at the instance's matrix ×
+  its own); `0` keeps the model's materials, as `node(model, 0, m4)`.
+- `texture({..., flipY: false})`: the image's rows as they are, for glTF's UVs (default `true`, the GL convention).
+- The three backend draws the `foliage` kind (alpha cut-out, both faces); its wind comes with P5.
+- `pick(x, y).instance` is the instance's index for any instanced set (models included).
+
 ### 5.1 As built (D444)
 
 - The setting is `workspace.globe`: `off` (default), `instead`, `beside`, in Settings ▸ Navigator; the first choice of

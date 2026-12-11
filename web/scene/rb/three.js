@@ -2,13 +2,13 @@
 //
 // The only file of the engine that imports three.js (0.187.0) and postprocessing (6.39.6), both from DesMou itself
 // (/scene-lib/, installed on a press and checked, D440). It implements the contract of ./contract.js on WebGL2.
-// Today it draws the kinds pbr, unlit, emissive, line and point and the passes exposure, bloom, tonemap, lens, smaa
-// and fxaa (caps says so); water, foliage, sprite, lut3d, taa, cascaded shadows and environments come with their
-// phases (P2, P3). Every program is built in compile() with compileAsync, which does not hold the page (D435).
+// Today it draws the kinds pbr, unlit, emissive, foliage (alpha cut-out; its wind with P5), line and point, instanced
+// models (D446), and the passes exposure, bloom, tonemap, lens, smaa and fxaa (caps says so); water, sprite, lut3d, taa,
+// cascaded shadows and environments come with their phases (P2, P3). Every program is built in compile() with compileAsync, which does not hold the page (D435).
 import { RB_PASS_ORDER, RB_VERSION, RbError, rbCamera, rbGeometry, rbLight, rbLightParam, rbMatrix, rbMaterialParam,
          rbMaterialParams, rbPassParams } from './contract.js';
 
-const KINDS = ['pbr', 'unlit', 'emissive', 'line', 'point'];
+const KINDS = ['pbr', 'unlit', 'emissive', 'foliage', 'line', 'point'];
 const PASSES = ['exposure', 'bloom', 'tonemap', 'lens', 'smaa', 'fxaa'];
 
 // SMAA's two lookup tables ship as data: URLs, which the page's img-src refuses; they become blob: images (D440)
@@ -51,6 +51,7 @@ export async function rbOpen(canvas, opts = {}) {
   function applyMaterial(m, kind, name, value) {
     if (name === 'color' || name === 'emissive') { (kind === 'emissive' ? m.emissive : m[name]).set(value); return; }
     if (name === 'map' || name === 'normalMap') { m[name] = tex(value); m.needsUpdate = true; return; }
+    if (name === 'translucency' || name === 'bend' || name === 'flutter') { m.userData[name] = value; return; } // foliage: wind and translucency come with P2 and P5
     if (name === 'armMap') { const t = tex(value); m.aoMap = m.roughnessMap = m.metalnessMap = t; m.needsUpdate = true; return; }
     if (name === 'opacity') { m.opacity = value; m.transparent = value < 1; return; }
     if (name === 'intensity') { m.emissiveIntensity = value; return; }
@@ -93,14 +94,21 @@ export async function rbOpen(canvas, opts = {}) {
       return add('model', gltf.scene);
     },
     texture(desc) {
-      if (!desc || !['srgb', 'linear'].includes(desc.space || 'srgb') || !(desc.image || desc.bytes)) throw new RbError('bad-texture');
+      if (!desc || !['srgb', 'linear'].includes(desc.space || 'srgb') || !(desc.image || desc.bytes)
+          || (desc.flipY !== undefined && typeof desc.flipY !== 'boolean')) throw new RbError('bad-texture');
+      const flip = desc.flipY !== false;
       const t = new THREE.Texture();
       t.colorSpace = (desc.space || 'srgb') === 'srgb' ? THREE.SRGBColorSpace : THREE.LinearSRGBColorSpace;
       t.anisotropy = Math.min(desc.aniso || 4, rb.caps.maxAniso);
       t.wrapS = t.wrapT = THREE.RepeatWrapping;
       t.generateMipmaps = desc.mips !== false;
-      if (desc.image) { t.image = desc.image; t.needsUpdate = true; }
-      else createImageBitmap(new Blob([desc.bytes]), { imageOrientation: 'flipY' }).then((img) => { t.image = img; t.flipY = false; t.needsUpdate = true; }, () => {});
+      if (desc.image) { t.image = desc.image; t.flipY = flip; t.needsUpdate = true; }
+      else {
+        // an ImageBitmap ignores flipY at upload: the rows are turned while decoding instead (D446: none for glTF's UVs)
+        t.flipY = false;
+        t.userData.ready = createImageBitmap(new Blob([desc.bytes]), { imageOrientation: flip ? 'flipY' : 'none' })
+          .then((img) => { t.image = img; t.needsUpdate = true; }, () => {});
+      }
       return add('texture', t);
     },
     environment() { throw new RbError('unsupported', 'environment (P2)'); },
@@ -111,10 +119,12 @@ export async function rbOpen(canvas, opts = {}) {
       if (kind === 'pbr') m = new THREE.MeshStandardMaterial({ roughness: 0.7, metalness: 0 });
       else if (kind === 'unlit') m = new THREE.MeshBasicMaterial();
       else if (kind === 'emissive') m = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xffffff, emissiveIntensity: 1 });
+      // D446 (P1): leaves and fronds cut out by their texture's alpha, both faces lit
+      else if (kind === 'foliage') m = new THREE.MeshStandardMaterial({ roughness: 0.8, metalness: 0, alphaTest: 0.5, side: THREE.DoubleSide });
       else if (kind === 'line') m = new THREE.LineBasicMaterial();
       else m = new THREE.PointsMaterial({ size: 4, sizeAttenuation: false });
       for (const [name, value] of Object.entries(p)) applyMaterial(m, kind, name, value);
-      return add('material', m, kind, { shadows: p.shadows !== false && kind === 'pbr' });
+      return add('material', m, kind, { shadows: p.shadows !== false && (kind === 'pbr' || kind === 'foliage') });
     },
     set(handle, name, value) {
       live();
@@ -151,9 +161,26 @@ export async function rbOpen(canvas, opts = {}) {
       return h;
     },
     instances(geo, mat, count) {
-      const g = get(geo, 'geometry', 'model'), r = get(mat, 'material');
-      if (g.what === 'model') throw new RbError('unsupported', 'instanced model (P1)');
+      const g = get(geo, 'geometry', 'model');
       if (!Number.isInteger(count) || count < 1 || count > 1 << 20) throw new RbError('bad-count');
+      if (g.what === 'model') {
+        // D446 (P1): a model instanced as a whole: one InstancedMesh per mesh of it, each at instance matrix × the mesh's own
+        const r = mat === 0 ? null : get(mat, 'material'), group = new THREE.Group(), subs = [];
+        g.obj.updateMatrixWorld(true);
+        g.obj.traverse((o) => {
+          if (!o.isMesh) return;
+          const im = new THREE.InstancedMesh(o.geometry, r ? r.obj : o.material, count);
+          im.castShadow = im.receiveShadow = r ? !!r.extra.shadows : true;
+          subs.push({ im, local: o.matrixWorld.clone() });
+          group.add(im);
+        });
+        if (!subs.length) throw new RbError('bad-model', 'no mesh');
+        scene.add(group);
+        const h = add('instances', group, undefined, { count, subs });
+        group.traverse((o) => byObject.set(o, h));
+        return h;
+      }
+      const r = get(mat, 'material');
       if (r.kind === 'line' || r.kind === 'point') throw new RbError('unsupported', 'instanced ' + r.kind);
       const obj = new THREE.InstancedMesh(g.obj, r.obj, count);
       obj.castShadow = obj.receiveShadow = !!r.extra.shadows;
@@ -165,6 +192,15 @@ export async function rbOpen(canvas, opts = {}) {
       const r = get(handle, 'instances');
       if (!(matrices instanceof Float32Array) || !Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to > r.extra.count
           || to <= from || matrices.length !== 16 * (to - from)) throw new RbError('bad-transforms');
+      if (r.extra.subs) {
+        const m = new THREE.Matrix4(), out = new THREE.Matrix4();
+        for (const { im, local } of r.extra.subs) {
+          for (let i = 0; i < to - from; i++) { m.fromArray(matrices, 16 * i); im.setMatrixAt(from + i, out.multiplyMatrices(m, local)); }
+          im.instanceMatrix.needsUpdate = true;
+          im.computeBoundingSphere();
+        }
+        return;
+      }
       r.obj.instanceMatrix.array.set(matrices, 16 * from);
       r.obj.instanceMatrix.needsUpdate = true;
       r.obj.computeBoundingSphere();
@@ -245,6 +281,7 @@ export async function rbOpen(canvas, opts = {}) {
         } else if (want.has('fxaa')) composer.addPass(new PP.EffectPass(lastCamera, new PP.FXAAEffect()));
         composer.setSize(size.w, size.h, false);
       }
+      await Promise.all([...made.values()].filter((x) => x.what === 'texture' && x.obj.userData.ready).map((x) => x.obj.userData.ready));
       await renderer.compileAsync(scene, lastCamera);
       compiled = true;
       return { ms: Math.round(performance.now() - t0) };

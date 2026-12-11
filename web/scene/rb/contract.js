@@ -9,8 +9,10 @@
 // model (a Promise), texture, environment, material, set, node, instances, transforms, visible, light, camera, view,
 // jitter, target, pass, compile (a Promise), frame, pick, stats, resize, dispose, on }. caps.kinds and caps.passes say
 // which kinds it draws today; caps.environment whether it takes an HDRI. Coordinates: y up, metres; pick(x, y) takes
-// CSS pixels from the canvas's top left and answers {id, instance} or null; node(model, 0, m4) keeps the model's own
-// materials.
+// CSS pixels from the canvas's top left and answers {id, instance} or null; node(model, 0, m4) and instances(model, 0, n)
+// keep the model's own materials (D446: a model is instanced as a whole, each of its meshes at the instance's matrix).
+// texture({..., flipY: false}) keeps the image's rows as they are, as glTF's UVs expect (default true: the GL convention).
+// pick(x, y).instance is the instance's index for instanced sets, null otherwise.
 
 export const RB_VERSION = 1;
 

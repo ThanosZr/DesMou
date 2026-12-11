@@ -204,7 +204,7 @@ eq(run("dockKeyOf({kind:'course',course:'A'})"), null, 'by hand no keys');
 // 13. The choice is saved with the settings, as the View menu and Settings do.
 run("var saved=null;settingsLoaded=true;settingsSave=async v=>{saved=v;return true}");
 run("dockSetGrouping({grouping:'course',collapse_others:false})");
-eq(run('saved.workspace'), { grouping: 'course', collapse_others: false, font: 'system', menu: [], menu_hidden: [], menu_only: false, theme: 'system', text_size: 'normal', intro: true, rail: 'color', rail_chosen: false, rail_place: 'left', courses_panel: 'popup', space: 'all', hide: [], scene: false, globe: 'off' }, 'the View menu saves the settings (the font, the menu, the theme and the shell kept)');
+eq(run('saved.workspace'), { grouping: 'course', collapse_others: false, font: 'system', menu: [], menu_hidden: [], menu_only: false, theme: 'system', text_size: 'normal', intro: true, rail: 'color', rail_chosen: false, rail_place: 'left', courses_panel: 'popup', space: 'all', hide: [], scene: false, globe: 'off', scene_engine: 'classic', scene_quality: 'auto' }, 'the View menu saves the settings (the font, the menu, the theme and the shell kept)');
 eq(run('settingsValue.workspace.grouping'), 'manual', 'nothing changes before the save is confirmed');
 
 console.log(`grouping JS contract: ${checks} checks passed`);

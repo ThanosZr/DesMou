@@ -1,6 +1,6 @@
 # DesMou — the scene engine (Ocean Drive): plan (D437, 10/12/2026)
 
-Status: **plan; the owner answered its three questions (§6, 10/12/2026 22:52); P0 authorised (D439, 10/12/2026 23:2x)**. P0 built (D440–D445: the libraries, Rapier's worker, the render-backend interface, the world service, the Navigator's globe with the core's first version, the harness); open in P0: the owner's card's run of the harness, the `ocean-assets-v2` list (P0.8). P1 next (D443). It replaces the ray-marched
+Status: **plan; the owner answered its three questions (§6, 10/12/2026 22:52); P0 authorised (D439, 10/12/2026 23:2x)**. P0 built (D440–D445: the libraries, Rapier's worker, the render-backend interface, the world service, the Navigator's globe with the core's first version, the harness); open in P0: the owner's card's run of the harness, the `ocean-assets-v2` list (P0.8). **P1 built (D446)**: core, `assets`, `lod`, `quality`, the world file, road, pavements, kerbs, sand, the sea's plane, instanced palms and parked cars, the picture until the first frame; its gate's e2e `tools/scene_p1_e2e.py`. Shown only where the person chooses the new engine (Settings ▸ Ανοιχτές προβολές ▸ «Μηχανή της σκηνής», a proposal for the owner's word). It replaces the ray-marched
 `web/ocean.js` (D428–D436), which stays, opt-in and off by default (D436), until phase P6 removes it.
 
 ## 1. Why a new engine

@@ -167,6 +167,8 @@ jobs:
         run: python -m tools.globe_e2e
       - name: The scene engine's harness (P0.6) through Settings on SwiftShader; relative times only (the owner's card gives the real ones)
         run: python -m tools.scene_harness_e2e
+      - name: P1's gate (D446) for the scene engine in the startup picture; the scene's files from their Release, the core from registry.npmjs.org
+        run: python -m tools.scene_p1_e2e
       - name: The same libraries and Rapier in Node (D440); a ray-cast vehicle drives twice, bit for bit the same
         run: |
           python -m tools.install_scene_engine --root "$RUNNER_TEMP/desmou-engine" --physics

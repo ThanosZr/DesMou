@@ -36,8 +36,9 @@ export async function rbOpen(canvas, opts = {}) {
       return add('model', { bytes: bytes.byteLength });
     },
     texture(desc) {
-      if (!desc || !['srgb', 'linear'].includes(desc.space || 'srgb') || !(desc.image || desc.bytes)) throw new RbError('bad-texture');
-      return add('texture', { space: desc.space || 'srgb' });
+      if (!desc || !['srgb', 'linear'].includes(desc.space || 'srgb') || !(desc.image || desc.bytes)
+          || (desc.flipY !== undefined && typeof desc.flipY !== 'boolean')) throw new RbError('bad-texture');
+      return add('texture', { space: desc.space || 'srgb', flipY: desc.flipY !== false });
     },
     environment(bytes) {
       if (!(bytes instanceof ArrayBuffer || ArrayBuffer.isView(bytes))) throw new RbError('bad-environment');
@@ -65,7 +66,8 @@ export async function rbOpen(canvas, opts = {}) {
       return add('node', { geo, mat, visible: true });
     },
     instances(geo, mat, count) {
-      get(geo, 'geometry', 'model'); get(mat, 'material');
+      const g = get(geo, 'geometry', 'model');
+      if (!(mat === 0 && g.what === 'model')) get(mat, 'material');
       if (!Number.isInteger(count) || count < 1 || count > 1 << 20) throw new RbError('bad-count');
       return add('instances', { geo, mat, count, set: 0, visible: true });
     },

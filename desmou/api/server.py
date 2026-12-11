@@ -106,6 +106,7 @@ ASSETS = {'/': ('index.html', 'text/html; charset=utf-8'), '/app.js': ('app.js',
           '/threads.js': ('threads.js', 'text/javascript; charset=utf-8'),  # D426: related discussions
           '/spaces.js': ('spaces.js', 'text/javascript; charset=utf-8'),  # S2b: the three spaces
           '/ocean.js': ('ocean.js', 'text/javascript; charset=utf-8'),  # D428: the Ocean Drive engine
+          '/scene-gate.js': ('scene-gate.js', 'text/javascript; charset=utf-8'),  # D446: which engine draws the scene
           '/scene/physics-worker.js': ('scene/physics-worker.js', 'text/javascript; charset=utf-8'),  # D441: Rapier's worker (its own policy)
           '/scene/rb/contract.js': ('scene/rb/contract.js', 'text/javascript; charset=utf-8'),  # D441: the render-backend contract
           '/scene/rb/record.js': ('scene/rb/record.js', 'text/javascript; charset=utf-8'),
@@ -114,6 +115,10 @@ ASSETS = {'/': ('index.html', 'text/html; charset=utf-8'), '/app.js': ('app.js',
           '/scene/core.js': ('scene/core.js', 'text/javascript; charset=utf-8'),
           '/scene/globe.js': ('scene/globe.js', 'text/javascript; charset=utf-8'),
           '/scene/harness.js': ('scene/harness.js', 'text/javascript; charset=utf-8'),  # P0.6: the measurement
+          # D446 (P1): the Ocean Drive scene on the engine: its mount, its parts and where the world's rules put things
+          '/scene/scene.js': ('scene/scene.js', 'text/javascript; charset=utf-8'),
+          '/scene/parts/ocean-parts.js': ('scene/parts/ocean-parts.js', 'text/javascript; charset=utf-8'),
+          '/scene/parts/layout.js': ('scene/parts/layout.js', 'text/javascript; charset=utf-8'),
           '/scene/parts/globe-layout.js': ('scene/parts/globe-layout.js', 'text/javascript; charset=utf-8'),
           '/scene/parts/globe-parts.js': ('scene/parts/globe-parts.js', 'text/javascript; charset=utf-8'),
           '/globe.js': ('globe.js', 'text/javascript; charset=utf-8'), '/globe.css': ('globe.css', 'text/css; charset=utf-8'),
@@ -272,6 +277,9 @@ class Server(ThreadingHTTPServer):
         extra += {'courses': b' data-space="courses"', 'community': b' data-space="community"'}.get(w.get('space'), b'')
         # D436 (USER 22:29): the live Ocean Drive scene only where the person chose it; the page also asks that its files are installed.
         extra += b' data-scene="on"' if w.get('scene') is True else b''
+        # D446 (P1): which engine draws it while the new one is built (the current one by default), and its tier when not automatic
+        extra += b' data-scene-engine="new"' if w.get('scene') is True and w.get('scene_engine') == 'new' else b''
+        extra += {t: b' data-scene-quality="' + t.encode() + b'"' for t in ('low', 'medium', 'high', 'ultra')}.get(w.get('scene_quality'), b'')
         page = data.replace(*self.INTRO_OFF, 1) if off else data
         if extra:
             head = self.INTRO_OFF[1] if off else self.INTRO_OFF[0]

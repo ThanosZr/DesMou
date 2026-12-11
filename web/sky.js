@@ -54,10 +54,11 @@ function mountSky(heroNow, isStaticNow, isUsableNow = () => true) {
     if (!oceanTried && typeof oceanMount === 'function' && !navigator.webdriver && oceanWanted(document)) {
       if (document.getElementById('dm-intro')) { setTimeout(go, 1200); return; }
       oceanTried = true;
-      oceanInstalled().then((ok) => {
+      const engine = typeof sceneEngineWanted === 'function' && sceneEngineWanted(document); // D446: the new engine, where chosen
+      (engine ? sceneEngineInstalled : oceanInstalled)().then((ok) => {
         if (!ok || disposed || detached) return;
         // D435: the class (which hides the layers) once the scene has drawn; while its programs build, the layers stay
-        ocean = oceanMount(scene, { onReady: () => scene.classList.add('sky-ocean'), onFail: () => { ocean?.stop?.(); ocean = null; scene.classList.remove('sky-ocean'); go(); } });
+        ocean = (engine ? sceneEngineMount : oceanMount)(scene, { onReady: () => scene.classList.add('sky-ocean'), onFail: () => { ocean?.stop?.(); ocean = null; scene.classList.remove('sky-ocean'); go(); } });
         if (ocean) go();
       });
     }

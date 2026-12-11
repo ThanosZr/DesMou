@@ -139,3 +139,10 @@ Part 1 reached the size limit of rule 11 (each document under 25 000 tokens); ne
 - **Correctness invariants:** only the contract is called by the scene and the globe (the scan of `tests/test_scene_rb_js.js`); the harness's copy is the shown result (`scene_harness_e2e` reads the clipboard back); nothing is sent; no policy violation.
 - **Not measured yet:** **the owner's RTX 5060** (P0's gate: High's first frame under 3 s, its p95 within 16.7 ms), which only his run gives; Firefox and WebKit (Chromium only, as the other engine checks).
 - **Status:** MEASURED here on software; the card's run pending (his).
+
+## The Ocean Drive scene on the engine, P1 — OPT-068 (11/12/2026, D446)
+- **Module and symbols:** `web/scene/scene.js` (`sceneMount`), `web/scene/parts/ocean-parts.js` (`assetsPart`, `qualityPart`, `lodPart`, `groundPart`), `web/scene/parts/layout.js`; the backend's instanced models (`web/scene/rb/three.js` `instances`); checks `tools/scene_p1_e2e.py`, `tests/test_scene_p1_js.js`.
+- **Measured here, 11/12/2026** (Chromium of Playwright 1.63 headless, ANGLE over Mesa's llvmpipe, **software: relative only**), in the startup picture at 1280×720: Low (0.6, 768×432): build 888–1,057 ms (the 19 files read and checked, ten models parsed, the programs built), first frame 240–260 ms, ready 1.1–1.3 s; 31 palms and 25 parked cars drawn (the far ones hidden at the Low LOD bias 0.5); High asked at run time: 1280×720, 63 palms and 52 cars, no new build; Ultra chosen: ready 899 ms (the browser's caches warm), 89 palms and 74 cars.
+- **Correctness invariants:** nothing of the engine is loaded unless the scene and the new engine are chosen and both the core and the scene's files are installed (the e2e watches the requests); every file checked by size and SHA-256 before use; the same seed gives the same places; a tier change makes no backend resource.
+- **Not measured yet:** the owner's card (the harness of OPT-067 first, then this scene); the textures' upload time on a card; Firefox and WebKit.
+- **Status:** MEASURED here on software.

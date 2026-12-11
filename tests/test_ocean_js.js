@@ -81,9 +81,11 @@ ok(files.every((f) => scene.includes("'" + f + "'")), 'each one pinned by desmou
   ok(f.oceanWanted({ documentElement: { dataset: { scene: 'on' } } }) === true && f.oceanWanted({ documentElement: { dataset: {} } }) === false && f.oceanWanted(undefined) === false, 'oceanWanted: only data-scene="on"');
   const brand = fs.readFileSync(path.join(__dirname, '..', 'web', 'brand.js'), 'utf8'), sky = fs.readFileSync(path.join(__dirname, '..', 'web', 'sky.js'), 'utf8');
   for (const [name, js] of [['brand.js', brand], ['sky.js', sky]]) {
-    const at = js.indexOf('oceanMount(box') >= 0 ? js.indexOf('oceanMount(box') : js.indexOf('oceanMount(scene');
-    const before = js.slice(Math.max(0, at - 700), at);
-    ok(at > 0 && before.includes('oceanWanted(document)') && before.includes('oceanInstalled().then('), name + ': mounts the scene only after oceanWanted and oceanInstalled');
+    // D446: the mount is the current engine's or the new one's (web/scene-gate.js), each after its own «installed»
+    const at = js.indexOf('oceanMount)(box') >= 0 ? js.indexOf('oceanMount)(box') : js.indexOf('oceanMount)(scene');
+    const before = js.slice(Math.max(0, at - 900), at);
+    ok(at > 0 && before.includes('oceanWanted(document)') && before.includes('(engine ? sceneEngineInstalled : oceanInstalled)().then(')
+       && before.includes('sceneEngineWanted(document)') && js.slice(at - 40, at + 10).includes('(engine ? sceneEngineMount : oceanMount'), name + ': mounts the scene only after oceanWanted and its engine\'s «installed»');
   } }
 for (const fn of ['vec3 hand(', 'vec2 finger(', 'float sdTaper(', 'float smin('])
   ok(glsl.cars.includes(fn), 'D434: the hands are built by the cars model: ' + fn);
