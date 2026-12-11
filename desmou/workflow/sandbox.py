@@ -79,8 +79,9 @@ def readme(repo, roles):
         'Μόνο συνθετικό ή αδειοδοτημένο περιεχόμενο.',
         'A sandbox for the Mplas solution workflow through DesMou, without git knowledge. Synthetic or licensed content only.', '',
         '## Δομή · Layout',
-        '`εξάμηνο/μάθημα/έτος/περίοδος/` με `thema.pdf` (εκφώνηση) και `lysi.pdf` (λύση), όπως στο αποθετήριο του Mplas. '
-        'Το DesMou προσθέτει την πηγή της λύσης στο `lysi/` (Markdown ή LaTeX, εικόνες, `desmou.json`).', '',
+        'Στον φάκελο `εξάμηνο/μάθημα/έτος/περίοδος/` η εκφώνηση είναι `thema.pdf`. '
+        'Η λύση είναι `lysi/main.md` για Markdown και `lysi.pdf` για PDF. Το PDF είναι προαιρετικό για Markdown. '
+        'Για ένα πρόβλημα το όνομα είναι `lysi_<πρόβλημα>`. Τα σχήματα και το `desmou.json` είναι μαζί με την πηγή.', '',
         '## Ρόλοι · Roles (`.desmou/roles.json`)',
         '- Λύτης / Solver: υποβάλλει λύση ως pull request (κλάδος `%s…`).' % BRANCH_PREFIX,
         '- Ελεγκτής / Reviewer: ανεξάρτητος επιστημονικός έλεγχος· χρειάζονται %d διαφορετικοί, όχι ο λύτης, στην ίδια έκδοση.' % req,

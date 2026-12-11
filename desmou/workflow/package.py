@@ -3,7 +3,8 @@
 A DesMou solution document becomes one commit in the sandbox repository, in the Mplas layout
 (`εξάμηνο/μάθημα/έτος/περίοδος/` with `thema.pdf` and `lysi.pdf`, README of R001):
 
-    <exam folder>/lysi.pdf              the solution as PDF (what readers open)
+    <exam folder>/lysi/main.md          a Markdown solution readers can open directly
+    <exam folder>/lysi.pdf              an optional companion PDF, required for LaTeX
     <exam folder>/lysi/<source files>   the document's own source: the Markdown or LaTeX files
                                         and their pictures, as in the document's folder
     <exam folder>/lysi/desmou.json       what was submitted: course, exam, licence, file hashes
@@ -25,6 +26,7 @@ from desmou.workflow.key import git_blob_sha
 SCHEMA = 'desmou-solution-v1'
 MAX_FILES = 60
 MAX_FILE = 10 * 1024 * 1024
+MAX_MARKDOWN = 1024 * 1024  # same bound as one editable document file
 MAX_TOTAL = 25 * 1024 * 1024
 LICENSES = ('CC-BY-SA-4.0', 'CC-BY-4.0', 'CC0-1.0')
 PERIODS = ('ΚΑΝ', 'ΕΠΑΝ')
@@ -34,7 +36,7 @@ PROBLEM = re.compile(r'[\w-]{1,40}')
 SOURCE_SUFFIXES = ('.md', '.markdown', '.tex', '.bib', '.bst', '.sty', '.cls', '.txt', '.png', '.jpg', '.jpeg', '.gif', '.svg', '.eps',
                    '.pdf', '.webp')
 AI_UNCHECKED = re.compile(r'^>\s*(?:From ChatGPT|Από ChatGPT)\b.*(?:not checked|μη ελεγμένο)', re.M)
-EMAIL = re.compile(r'[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}')
+EMAIL = re.compile(r'(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,253}\.[A-Za-z]{2,63}\b')
 LOCAL_PATH = re.compile(r'(?:/home/|/Users/|[A-Za-z]:\\\\?Users\\\\?)[^\s/\\{}]+', re.I)
 PDF_AUTHOR = re.compile(rb'/Author\s*\(([^)]{1,200})\)')
 DEVICE = re.compile(r'(?:con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\..*)?', re.I)
@@ -99,6 +101,19 @@ def _text_of(data):
         return None
 
 
+def markdown_text(data):
+    """Read the UTF-8 main file of a solution, including files with a UTF-8 BOM."""
+    if len(data) > MAX_MARKDOWN:
+        raise ValueError('the Markdown solution is larger than 1 MiB')
+    try:
+        text = data.decode('utf-8-sig')
+    except UnicodeDecodeError as e:
+        raise ValueError('the Markdown solution must be nonempty UTF-8 text') from e
+    if not text.strip() or '\x00' in text:
+        raise ValueError('the Markdown solution must be nonempty UTF-8 text')
+    return text
+
+
 def build(document, files, pdf, folder, license_id, client='DesMou', pdf_stale=False, statement_public=None):
     """The package: {files: [{path, data, size, sha256, blob, kind}], manifest, title, body,
     warnings, total}. Raises Refused with every problem when it must not be sent.
@@ -118,8 +133,12 @@ def build(document, files, pdf, folder, license_id, client='DesMou', pdf_stale=F
     except Refused as e:
         problems.extend(e.problems)
         base = 'lysi'
+    markdown = document.get('format') == 'markdown' and document.get('main') == 'main.md'
     if pdf is None:
-        problems.append('no PDF: compile the LaTeX document or choose the PDF you printed (Print / PDF)')
+        if not markdown:
+            problems.append('no PDF: compile the LaTeX document or choose the PDF you printed (Print / PDF)')
+        elif valid_folder(folder) and len(folder.split('/')) != 4:
+            problems.append('a Markdown solution needs a folder with semester, course, year and period')
     elif not pdf.startswith(b'%PDF-'):
         problems.append('the chosen PDF is not a PDF file')
     elif len(pdf) > MAX_FILE:
@@ -154,8 +173,14 @@ def build(document, files, pdf, folder, license_id, client='DesMou', pdf_stale=F
             problems.append('%s is larger than 10 MiB' % rel)
             continue
         sources.append({'path': rel, 'data': data})
-    if not any(s['path'] == document.get('main') for s in sources):
+    main = next((s for s in sources if s['path'] == document.get('main')), None)
+    if main is None:
         problems.append('the main file of the document is missing')
+    elif markdown:
+        try:
+            markdown_text(main['data'])
+        except ValueError as e:
+            problems.append(str(e))
     for s in sources:
         binary = s['path'].lower().endswith(('.png', '.jpg', '.jpeg', '.gif', '.pdf', '.webp', '.eps'))
         text = None if binary else _text_of(s['data'])

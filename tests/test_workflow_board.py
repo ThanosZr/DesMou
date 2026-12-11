@@ -116,6 +116,19 @@ class Pure(unittest.TestCase):
         changed = published.parse([{'path': A + '/lysi_1.pdf', 'sha': blob_id(b'edited later'), 'size': 12}])
         self.assertEqual(board.build(changed, [merged])[0]['solutions'][0]['stamp'], None)
 
+    def test_markdown_stamp_covers_the_displayed_figures_and_companion(self):
+        md, figure, pdf_path = (A + '/lysi_1' + suffix for suffix in ('/main.md', '/figures/R.png', '.pdf'))
+        fs = files(md, figure, pdf_path)
+        ok = [rv('RevA', 'APPROVED'), rv('RevB', 'APPROVED'), rv('Coord', 'APPROVED')]
+        merged = board.entry(REPO, pr(merged=True, state='closed'), ok, fs, roles())
+        exact = [{'path': f['path'], 'sha': f['blob'], 'size': 1} for f in fs]
+        for changed in (None, md, figure, pdf_path):
+            tree = [{**f, 'sha': blob_id(b'later')} if f['path'] == changed else f for f in exact]
+            solution, = board.build(published.parse(tree), [merged])[0]['solutions']
+            self.assertEqual(solution['markdown']['path'], md)
+            self.assertEqual(solution['stage'], 'published' if changed else 'stamped')
+            self.assertEqual(bool(solution['stamp']), changed is None)
+
     def test_a_kept_entry_is_checked(self):
         r = roles()
         good = board.entry(REPO, pr(merged=True, state='closed'), [rv('RevA', 'APPROVED'), rv('RevB', 'APPROVED'), rv('Coord', 'APPROVED')],
@@ -307,6 +320,26 @@ class Api(unittest.TestCase):
         for bad in ({}, {'number': '1', 'path': 'x'}, {'number': 1, 'path': 5}, {'number': 1, 'path': 'x', 'y': 1}):
             with self.assertRaises(ValueError):
                 self.api.board_open(bad)
+
+    def test_markdown_only_submission_opens_and_publishes_with_the_review_key(self):
+        path = A + '/lysi_3/main.md'
+        figure = A + '/lysi_3/figures/R.png'
+        body, image = b'# Solution\n\n![R](figures/R.png)\n', b'\x89PNG\r\n\x1a\n'
+        num = self.fake.open_pull(REPO, 'Solver', {path: body, figure: image})['number']
+        self.api.board_state({'refresh': True})
+        reader = self.make()  # open from a stored board after restart
+        request = {'number': num, 'path': path, 'sha': blob_id(body)}
+        self.assertEqual(reader.board_open(request)['text'], body.decode())
+        self.assertEqual(reader.board_open({**request, 'figure': 'figures/R.png', 'sha': blob_id(image)}), ('image/png', image))
+        self.approve(num, 'RevA', 'RevB', 'Coord')
+        self.fake.merge_pull(REPO, num, 'Coord')
+        published_board = self.api.board_state({'refresh': True})
+        solution = next(s for i in published_board['items'] for s in i['solutions'] if s['path'] == path)
+        self.assertEqual((solution['problem'], solution['stage']), ('3', 'stamped'))
+        post = self.api.forum_post({'number': num})
+        self.assertIn('Markdown: ', post['text'])
+        self.assertIn(solution['stamp']['key'], post['text'])
+        self.assertEqual((Path(post['folder']) / post['attachment_name']).read_bytes(), body)
 
     def test_the_course_is_named_from_the_catalogue_already_here(self):
         from tools.synthetic_cache import _Context

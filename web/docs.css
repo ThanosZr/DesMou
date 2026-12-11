@@ -1,5 +1,18 @@
 /* T007 slice 1 (D099): Documents view, document editor and the Markdown preview. Same
    palette and controls as the rest of DesMou (app.css); no inline styles (CSP style-src 'self'). */
+.docs-import,.wf-reader{color:var(--k-1b2c3b);background:var(--k-ffffff);border:1px solid var(--line);border-radius:12px;padding:16px}
+.docs-import::backdrop,.wf-reader::backdrop{background:rgb(15 30 45 / .55)}
+.docs-import{width:min(28rem,calc(100% - 32px))}
+.docs-import form,.docs-import label{display:grid;gap:6px}
+.docs-import form{gap:12px}
+.docs-import h2,.docs-import p{margin:0}
+.docs-import h2{font-size:1.15rem}
+.wf-reader{width:min(52rem,calc(100% - 32px));max-height:calc(100% - 32px)}
+.wf-reader[open]{display:flex;flex-direction:column;gap:10px}
+.wf-reader header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.wf-reader header h2{font-size:1.05rem;margin:0;overflow-wrap:anywhere}
+.wf-reader header button{flex:none}
+.wf-reader article{overflow-wrap:anywhere}
 .docs-head h2{margin-bottom:2px}.docs-intro{margin-top:0;color:var(--k-536d81)}
 .docs-message{margin:4px 0;font-size:.88rem;color:var(--k-815215)}.docs-message:empty{display:none}
 .docs-card{display:grid;gap:8px;padding:10px 12px;margin:10px 0;background:var(--k-f7fafc);border:1px solid var(--line);border-radius:8px}

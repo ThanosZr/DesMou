@@ -32,7 +32,7 @@ const shellWords = {
     tableCaption: 'Every exam session of the course',
     cardLabel: 'Connections of {t}', cardPapers: '📄 {n} papers', cardDocs: '✎ {n} of yours', cardDates: '📅 {n} dates', cardExams: '📄 Exams and solutions',
     cardHint: '→ or a click: everything this course connects to, one click away.',
-    cardHintAny: '→ or a click: what this connects to. Esc closes.', cardDate: '📅 {d}', cardNewHere: '✍️ New solution here', cardOwnDoc: 'Yours · on this computer',
+    cardHintAny: '→ or a click: what this connects to. Esc closes.', cardDate: '📅 {d}', cardNewHere: '✍️ New solution here', cardImportHere: 'Import Markdown file', cardOwnDoc: 'Yours · on this computer',
     cardOpenEditor: '✎ Open in the editor', cardCourse: '📚 The course', cardUnread: '● unread: {n}', cardMsgs: '✉ messages loaded: {n}', cardOpenChannel: '💬 Open the channel',
     cardPerson: 'Pseudonym in the chat', cardYou: 'You', cardLatest: '↪ Latest message here', cardCourseChannel: 'The course’s channel', cardUnknownYear: 'year unknown',
     statSessions: 'exam sessions', statPapers: 'papers', statFolders: 'folders', favOn: 'In favourites', favOff: 'Favourite',
@@ -65,7 +65,7 @@ const shellWords = {
     tableCaption: 'Όλες οι εξεταστικές του μαθήματος',
     cardLabel: 'Συνδέσεις: {t}', cardPapers: '📄 {n} θέματα', cardDocs: '✎ {n} δικά σου', cardDates: '📅 {n} ημερομηνίες', cardExams: '📄 Θέματα και λύσεις',
     cardHint: '→ ή ένα κλικ: ό,τι συνδέεται με το μάθημα, ένα κλικ μακριά.',
-    cardHintAny: '→ ή ένα κλικ: με τι συνδέεται. Esc για κλείσιμο.', cardDate: '📅 {d}', cardNewHere: '✍️ Νέα λύση εδώ', cardOwnDoc: 'Δικό σου · σε αυτόν τον υπολογιστή',
+    cardHintAny: '→ ή ένα κλικ: με τι συνδέεται. Esc για κλείσιμο.', cardDate: '📅 {d}', cardNewHere: '✍️ Νέα λύση εδώ', cardImportHere: 'Εισαγωγή αρχείου Markdown', cardOwnDoc: 'Δικό σου · σε αυτόν τον υπολογιστή',
     cardOpenEditor: '✎ Άνοιγμα στον editor', cardCourse: '📚 Το μάθημα', cardUnread: '● μη αναγνωσμένα: {n}', cardMsgs: '✉ φορτωμένα μηνύματα: {n}', cardOpenChannel: '💬 Άνοιγμα του καναλιού',
     cardPerson: 'Ψευδώνυμο στο chat', cardYou: 'Εσύ', cardLatest: '↪ Τελευταίο μήνυμα εδώ', cardCourseChannel: 'Το κανάλι του μαθήματος', cardUnknownYear: 'άγνωστο έτος',
     statSessions: 'εξεταστικές', statPapers: 'θέματα', statFolders: 'φάκελοι', favOn: 'Στα αγαπημένα', favOff: 'Αγαπημένο',
@@ -1220,7 +1220,11 @@ function shellCardSpec(kind, id) {
     const same = (r) => r.course_id === cid && String(r.year ?? '?') === year && r.period === period;
     const papers = (data?.artifacts || []).filter(same), mine = shellDocsOf(cid).filter((d) => shellDocIn(d, year, period)), date = (data?.exams || []).find((e) => same(e) && e.date);
     const title = shellExamLabel(cid, year, period), links = papers.slice(0, 2).map(shellPaperOpener);
-    if (connected && !childNonce) links.push([shw('cardNewHere'), () => docsCreate('markdown', 'solution', { title: '', course: cid, exam: `${year}\n${period}`, problem: '' })]);
+    if (connected && !childNonce) {
+      const fields = { title: '', course: cid, exam: year + '\n' + period, problem: '' };
+      links.push([shw('cardNewHere'), () => docsCreate('markdown', 'solution', fields)],
+        [shw('cardImportHere'), () => docsImportMarkdown(fields)]);
+    }
     links.push(...shellThreadLink(cid, year, period), ...shellChatLink(c), ['📊 ' + shw('tabStats'), () => shellOpenCourse(cid, 'stats')]);
     return { label: shw('cardLabel', { t: title }), title, line: c.title, side: 'below',
       facts: [shw('cardPapers', { n: papers.length }), shw('cardDocs', { n: mine.length }), ...(date ? [shw('cardDate', { d: [date.date, date.time].filter(Boolean).join(' ') })] : [])], links };

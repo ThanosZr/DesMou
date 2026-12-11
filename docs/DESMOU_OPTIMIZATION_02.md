@@ -200,3 +200,9 @@ Each photo relief uses one geometry with two material groups. The procedural sed
 Rapier runs only while the driver chooses Vehicle physics. Its existing pinned group is installed by that action. The renderer keeps at most one worker request in flight. The worker steps at 120 Hz, with at most 100 ms of elapsed time carried between requests. Reset discards replies from earlier generations. The existing traffic limits use the physical chassis dimensions while the mode is active.
 
 The local checks use the pinned Rapier 0.21.0 package. The model stopped from 50 km/h in 10.56 m on its flat test surface, pitched down by 1.52°, stayed within 0.20 m of the lane centre in the lane-following test and produced identical samples at 30 and 120 input updates per second. These are simulation results. Physical GPU frame times are unmeasured.
+
+## OPT-071 · Markdown submission preview (12/12/2026, D455)
+
+`desmou/workflow/package.py` bounds email matching by address component length and starts at a local-part boundary. The former pattern searched the same long run of ordinary text from each character. The preview still flags email addresses before the solver consents, and the package fingerprint covers every exact file.
+
+On local Windows with Python 3.13.9, the minimum of three `timeit.repeat` runs of `EMAIL.search('x' * n)` was 84.574 → 0.095 ms at 8,192 bytes and 332.753 → 0.177 ms at 16,384 bytes. The base pattern was taken from `7b0a94402840712090fb7dcdd66b989d4c597a06`. Reproduce in each revision by importing `EMAIL` from `desmou.workflow.package` and using `number=1, repeat=3`. This measures the email scan on synthetic ASCII text. The workflow tests cover the warning and the 1 MiB Markdown limit.

@@ -38,7 +38,7 @@ def sign_in(page, fake, login):
     expect(out).to_contain_text('Συνδεδεμένος ως @' + login, timeout=20000)
 
 
-FOLDER_FORK = '3ο_Εξάμηνο/Σήματα_και_Συστήματα/2025/ΣΕΠ'
+FOLDER_FORK = '3ο_Εξάμηνο/Σήματα_και_Συστήματα/2025/ΕΠΑΝ'
 
 
 def fork_route(page, server, fake, view):
@@ -55,20 +55,38 @@ def fork_route(page, server, fake, view):
     settings.get_by_role('button', name='Αποθήκευση').click()
     expect(view.locator('[data-wf-message]')).to_have_text('Αποθηκεύτηκε.')
     sign_in(page, fake, 'Newbie')
-    doc = page.evaluate("""() => api('/api/documents/create', {title: 'Σήματα 2025 ΣΕΠ θέμα 2', format: 'markdown', template: 'solution',
-        course_id: null, course_title: 'Σήματα και Συστήματα', year: '2025', period: 'ΣΕΠ', exam_label: '', problem: '', lang: 'el'})""")
-    page.evaluate("id => dockOpen('editor', id)", doc['id'])
-    page.locator('[data-wf-submit]:visible').first.click()  # the editor's own button of the new document (a list of documents read earlier is stale)
+    course = page.evaluate("folder => data.folders.find(f => f.path === folder).course_id", FOLDER_FORK)
+    page.evaluate("() => workspaceOpen('docs')")
+    form = page.locator('.docs-new:visible')
+    form.locator('select').first.select_option(course)
+    form.locator('select').nth(1).select_option('2025\nresit')
+    form.locator('[data-docs-import]').click()
+    dialog = page.locator('dialog.docs-import[open]')
+    title = 'Σήματα 2025 ΕΠΑΝ θέμα 2'
+    body = '# Λύση του δεύτερου θέματος\n\n$R=1$\n\n![Σχήμα](figures/R.png)\n\n<script>untrusted text</script>\n'
+    dialog.locator('input[type=file]').set_input_files({'name': title + '.md', 'mimeType': 'text/markdown', 'buffer': body.encode()})
+    dialog.get_by_label('Θέμα (προαιρετικά)').fill('2')
+    dialog.get_by_role('button', name='Άνοιγμα ως πρόχειρο').click()
+    expect(dialog).to_have_count(0)
+    wait_js(page, "(title) => docsList?.documents.some(d => d.title === title && docsEditors.get(d.id)?.ui?.ta)", title)
+    doc = page.evaluate("title => docsList.documents.find(d => d.title === title)", title)
+    require((doc['course_id'], doc['year'], doc['period'], doc['problem']) == (course, '2025', 'resit', '2'), 'imported exam identity')
+    from tools.annotations_e2e import png
+    page.evaluate("([id, image]) => docsAddImage(docsEditors.get(id),new File([new Uint8Array(image)], 'R.png',{type:'image/png'}))",
+                  [doc['id'], list(png(16, 16))])
+    editor = page.locator('.docs-editor-panel:visible', has_text=title)
+    expect(editor.locator('[data-docs-source="main.md"]')).to_have_value(body)
+    editor.locator('[data-wf-submit]').click()
     view = page.locator('[data-wf-root]')
     card = view.locator('[data-wf-submit-card]')
     expect(card.locator('select').first).to_have_value(doc['id'])
-    card.locator('[data-wf-folder]').fill(FOLDER_FORK)
-    card.locator('[data-wf-pdf-input]').set_input_files(files=[{'name': 'lysi.pdf', 'mimeType': 'application/pdf', 'buffer': PDF + b'% second\n'}])
+    expect(card.locator('[data-wf-folder]')).to_have_value(FOLDER_FORK)
     card.locator('[data-wf-preview]').click()
-    expect(card.locator('[data-wf-files] tr')).to_have_count(3)
+    names = card.locator('[data-wf-files] tr td:first-child')
+    expect(names).to_have_text([FOLDER_FORK + '/lysi_2/' + f for f in ('figures/R.png', 'main.md', 'desmou.json')])
     card.locator('[data-wf-consent]').check()
     card.locator('[data-wf-prepare]').click()
-    item = view.locator('[data-wf-outbox] .wf-row', has_text='θέμα 2')
+    item = view.locator('[data-wf-outbox] .wf-row', has_text=title)
     expect(item).to_contain_text('έτοιμο, δεν στάλθηκε')
     # Step 1 is the person's: the box says so, in plain Greek, and sending changes nothing on GitHub.
     route = view.locator('[data-wf-route]')
@@ -119,7 +137,7 @@ def fork_route(page, server, fake, view):
     require(any(c == ('POST', '/repos/Newbie/Sandbox/merge-upstream') for c in fake.calls), 'the fork was brought up to date')
     require(not [c for c in writes() if c[1].startswith('/repos/Org/Sandbox/git/')], 'nothing written to the sandbox itself: %r' % writes())
     files = sorted(fork.trees[fork.commits[fork.refs[branch]]['tree']])
-    require(FOLDER_FORK + '/lysi.pdf' in files and FOLDER_FORK + '/lysi/main.md' in files, 'files in the fork: %r' % files)
+    require(FOLDER_FORK + '/lysi_2.pdf' not in files and FOLDER_FORK + '/lysi_2/main.md' in files, 'Markdown-only solution in the fork: %r' % files)
     # A reviewer sees where the submission comes from, and approves a head that lives in the fork.
     sign_in(page, fake, 'RevA')
     view.locator('[data-wf-review]').get_by_role('button', name='Ανανέωση').first.click()
@@ -127,6 +145,11 @@ def fork_route(page, server, fake, view):
     expect(row).to_contain_text('από το fork Newbie/Sandbox')
     row.get_by_role('button', name='Άνοιγμα').click()
     detail = view.locator('[data-wf-detail="2"]')
+    detail.locator('[data-wf-review-markdown]').click()
+    reader = page.locator('dialog[data-wf-markdown][open]')
+    expect(reader.locator('article h1')).to_have_text('Λύση του δεύτερου θέματος')
+    wait_js(page, "() => document.querySelector('[data-wf-markdown] img.md-figure')?.naturalWidth === 16")
+    reader.get_by_role('button', name='Κλείσιμο λύσης').click()
     detail.locator('[data-wf-approve]').click()
     expect(detail).to_contain_text('@RevA · APPROVED')
     expect(detail).to_contain_text('από το fork Newbie/Sandbox')
@@ -158,7 +181,8 @@ def published_view(page, server, fake, view, root):
     expect(card.locator('.wf-pub-ghead > .wf-av')).to_have_text(['Σ', 'Η'])
     expect(card).to_contain_text('Λύσεις: 2 · εξετάσεις: 2')
     expect(card.locator('[data-wf-exam="%s"] .wf-pub-when' % other)).to_have_text('2024ΕΠΑΝ')
-    expect(card.locator('[data-wf-exam="%s"] .wf-file-solution > small' % other)).to_have_text(__import__('re').compile(r'^[0-9]+ KB$'))
+    size = __import__('re').compile(r'^[0-9]+ KB$')
+    expect(card.locator('[data-wf-exam="%s"] .wf-file-solution > small' % other)).to_have_text([size, size])
     card.screenshot(path=os.path.join(tempfile.gettempdir(), 'desmou-workflow-published-list.png'))
     # The filter ignores accents and case, says when nothing matches, and the count follows it.
     flt = card.locator('[data-wf-pub-filter]')
@@ -190,7 +214,12 @@ def published_view(page, server, fake, view, root):
             break
         page.wait_for_timeout(100)
     require(opened[before:] == [fake.base + '/' + REPO + '/tree/main/' + quote(other, safe='/')], 'folder page %r' % opened[before:])
-    # A solution opens in the PDF viewer, from the public cache and not the private store.
+    row.get_by_role('button', name='Markdown · Πρόβλημα 2').click()
+    reader = page.locator('dialog[data-wf-markdown][open]')
+    expect(reader.locator('article h1')).to_have_text('solution')
+    reader.get_by_role('button', name='Κλείσιμο λύσης').click()
+    expect(reader).to_have_count(0)
+    # The PDF of the same solution uses the public cache.
     row.get_by_role('button', name='Λύση · Πρόβλημα 2').click()
     wait_js(page, "() => dockTabs().some(t => t.kind === 'document' && t.ref && /^[0-9a-f]{64}$/.test(t.ref.file || ''))")
     ref = page.evaluate("() => dockTabs().find(t => t.kind === 'document' && t.ref && t.ref.file).ref")
@@ -275,7 +304,7 @@ def seed_course(root):
     sid, manifest = cache.head()
     course = FOLDER.rsplit('/', 2)[0]
     manifest['mplas']['entries'] = [{'path': p, 'type': 'tree', 'mode': '040000', 'sha': 'c' * 40, 'size': None}
-                                    for p in (course.split('/')[0], course, course + '/2025', FOLDER)]
+                                    for p in (course.split('/')[0], course, course + '/2025', FOLDER, FOLDER_FORK)]
     return cache.publish(sid, manifest, _Context())
 
 
@@ -339,10 +368,15 @@ def course_board(page, server, fake, view, root, key):
     require(not os.path.exists(os.path.join(root, 'private', 'files', ref['file'])), 'not in the private store')
     page.evaluate("id => shellOpenCourse(id, 'solutions')", course)
     fork = root_.locator('[data-wf-board] [data-wf-bexam="%s"] .wf-brow[data-wf-pull="2"]' % FOLDER_FORK)
-    fork.get_by_role('button', name='Λύση').click()
-    wait_js(page, "() => dockTabs().some(t => t.kind === 'document' && t.ref && / · #2$/.test(t.ref.name || ''))")
-    require(any(c[1].startswith('/repos/Newbie/Sandbox/git/blobs/') for c in fake.calls), 'a fork\'s head is read from the fork')
-    page.evaluate("id => shellOpenCourse(id, 'solutions')", course)
+    fork.get_by_role('button', name='Markdown · Πρόβλημα 2').click()
+    reader = page.locator('dialog[data-wf-markdown][open]')
+    expect(reader.locator('article h1')).to_have_text('Λύση του δεύτερου θέματος')
+    expect(reader.locator('[data-tex]')).to_have_attribute('data-tex', 'R=1')
+    expect(reader.locator('article script')).to_have_count(0)
+    wait_js(page, "() => document.querySelector('[data-wf-markdown] img.md-figure')?.naturalWidth === 16")
+    require(any(c[1].startswith('/repos/Newbie/Sandbox/git/blobs/') for c in fake.calls), 'the Markdown and figure are read from the fork')
+    reader.get_by_role('button', name='Κλείσιμο λύσης').click()
+    expect(reader).to_have_count(0)
     board = root_.locator('[data-wf-board]')
     # The filters.
     board.locator('[data-wf-filter="stamped"]').click()
@@ -359,6 +393,19 @@ def course_board(page, server, fake, view, root, key):
     paths = [c[1].split('?')[0] for c in fake.calls[before:]]
     require(paths == ['/repos/Org/Sandbox/git/trees/main', '/repos/Org/Sandbox/pulls', '/repos/Org/Sandbox/pulls/%d/reviews' % pull,
                       '/repos/Org/Sandbox/pulls/%d/files' % pull], 'only what changed was read again: %r' % paths)
+    # When the fork solution passes review, the same Markdown appears as a published solution with a stamp.
+    fake.add_review(REPO, 2, 'RevB', 'APPROVED')
+    fake.add_review(REPO, 2, 'Coord', 'APPROVED')
+    fake.merge_pull(REPO, 2, 'Coord')
+    board.locator('[data-wf-board-refresh]').click()
+    published_md = board.locator('[data-wf-bexam="%s"] .wf-brow[data-wf-stage="stamped"]' % FOLDER_FORK)
+    expect(published_md).to_have_count(1)
+    expect(published_md.locator('[data-wf-open-file]')).to_have_attribute('data-wf-open-file', FOLDER_FORK + '/lysi_2/main.md')
+    published_md.get_by_role('button', name='Markdown').click()
+    expect(reader.locator('article h1')).to_have_text('Λύση του δεύτερου θέματος')
+    wait_js(page, "() => document.querySelector('[data-wf-markdown] img.md-figure')?.naturalWidth === 16")
+    reader.get_by_role('button', name='Κλείσιμο λύσης').click()
+    expect(reader).to_have_count(0)
     # Light and dark (looked at, D407).
     page.evaluate("() => { document.documentElement.dataset.theme = 'dark'; }")
     page.wait_for_timeout(600)
@@ -367,7 +414,7 @@ def course_board(page, server, fake, view, root, key):
     root_.locator('.k-grid').screenshot(path=os.path.join(tempfile.gettempdir(), 'desmou-board-grid-dark.png'))
     page.evaluate("() => { document.documentElement.dataset.theme = 'light'; }")
     return ('grid chip «Λύσεις · 2» (1 published, 1 waiting), stamp line and key equal to the GitHub view\'s, comment shown, '
-            'published, submission and fork PDFs opened by a press from the public cache, filters, refresh read only the changed pull request')
+            'published and submission PDFs, imported Markdown with figure in a fork and after merge, filters, changed-pull refresh')
 
 
 def run(browser, server, fake, root):
@@ -440,9 +487,14 @@ def run(browser, server, fake, root):
         expect(card.locator('select').first).to_have_value(doc['id'])
         card.locator('[data-wf-folder]').fill(FOLDER)
         card.locator('[data-wf-preview]').click()
-        expect(card.locator('.wf-problems')).to_contain_text('Δεν υπάρχει PDF')
-        card.locator('[data-wf-pdf-input]').set_input_files(files=[{'name': 'lysi.pdf', 'mimeType': 'application/pdf', 'buffer': PDF}])
         rows = card.locator('[data-wf-files] tr')
+        expect(rows).to_have_count(2)
+        attachment = [{'name': 'lysi.pdf', 'mimeType': 'application/pdf', 'buffer': PDF}]
+        card.locator('[data-wf-pdf-input]').set_input_files(files=attachment)
+        expect(rows).to_have_count(3)
+        card.get_by_role('button', name='Αφαίρεση του PDF').click()
+        expect(rows).to_have_count(2)
+        card.locator('[data-wf-pdf-input]').set_input_files(files=attachment)
         expect(rows).to_have_count(3)
         expect(rows.first.locator('td').first).to_have_text(FOLDER + '/lysi.pdf')
         expect(card.locator('[data-wf-warnings]')).to_contain_text('Δεν έχει οριστεί εκφώνηση')

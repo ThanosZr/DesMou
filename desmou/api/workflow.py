@@ -21,7 +21,7 @@ import urllib.parse
 from pathlib import Path
 
 from desmou import legacy
-from desmou.documents import Documents
+from desmou.documents import Documents, IMAGE_MAGIC
 from desmou.library import Library, RevisionConflict, default_root
 from desmou.portable import pairs, reject
 from desmou.workflow import board, forum, github, key as keys, model, package, published, qr, sandbox
@@ -32,8 +32,9 @@ from desmou.workflow.store import OUTBOX_ID, validate_config
 POSTS = ('/api/github/status', '/api/github/config', '/api/github/login/start', '/api/github/login/state', '/api/github/login/cancel',
          '/api/github/token', '/api/github/logout', '/api/github/open',
          '/api/workflow/preview', '/api/workflow/prepare', '/api/workflow/outbox', '/api/workflow/send', '/api/workflow/discard',
-         '/api/workflow/route', '/api/workflow/pulls', '/api/workflow/pull', '/api/workflow/published', '/api/workflow/published/open', '/api/workflow/review', '/api/workflow/merge', '/api/workflow/key',
-         '/api/workflow/verify', '/api/workflow/forum', '/api/workflow/kit', '/api/workflow/qr', '/api/workflow/board', '/api/workflow/board/open')
+         '/api/workflow/route', '/api/workflow/pulls', '/api/workflow/pull', '/api/workflow/pull/open',
+         '/api/workflow/published', '/api/workflow/published/open', '/api/workflow/review', '/api/workflow/merge', '/api/workflow/key',
+         '/api/workflow/verify', '/api/workflow/forum', '/api/workflow/pdf/remove', '/api/workflow/kit', '/api/workflow/qr', '/api/workflow/board', '/api/workflow/board/open')
 PDF_ROUTE = '/api/workflow/pdf'
 LIMIT = 65536
 # D393 (USER 08/12/2026 18:07-18:08: «να είναι έτοιμο και να μπορώ επίσης να κάνω sign in», «σκοπός είναι να μπαίνει κάποιος βρε και να μπορεί να κάνει
@@ -351,6 +352,20 @@ class WorkflowAPI:
             os.replace(part, keep / 'submission.pdf')
         return {'sha256': hashlib.sha256(data).hexdigest(), 'size': len(data)}
 
+    def remove_pdf(self, request):
+        if type(request) is not dict or set(request) != {'doc'}:
+            raise ValueError('invalid request')
+        docs = self.documents
+        with docs.lock:
+            row = docs._record(request['doc'])
+            if row.value['format'] != 'markdown':
+                raise ValueError('only Markdown solutions can remove their PDF')
+            keep = legacy.hidden(docs._dir(request['doc']))
+            if keep.is_symlink():
+                raise ValueError('unsafe folder')
+            (keep / 'submission.pdf').unlink(missing_ok=True)
+        return {'removed': True}
+
     def preview(self, request):
         if type(request) is not dict or set(request) != {'doc', 'folder', 'license'}:
             raise ValueError('invalid request')
@@ -478,7 +493,7 @@ class WorkflowAPI:
         me = self.credentials.public().get('login')
         mine = model.roles_of(roles, me) if me else []
         out = {'pull': pr, 'reviews': reviews, 'files': files, 'roles': roles, 'evaluation': result, 'me': me, 'my_roles': mine,
-               'key': None}
+               'markdowns': board.pull_markdowns(files, board.pull_folder(files)), 'key': None}
         if result['ready'] or (pr['merged'] and result['coordinator'] and not result['missing']['reviewers'] and not result['blocking']):
             k = keys.compute(repo, number, pr['head'], keys.content_hash(files), result['coordinator'])
             out['key'] = {'key': k, 'line': keys.line(k, repo, number, pr['head'])}
@@ -532,7 +547,7 @@ class WorkflowAPI:
                 raise Problem(502, str(e))
             # Every file a button opens: the solutions and the statements (D404: D401 listed only the solutions here, so
             # «Θέμα» always answered «not in the repository any more»).
-            files = {s['path']: s for e in exams for s in e['solutions'] + ([e['statement']] if e['statement'] else [])}
+            files = {s['path']: s for e in exams for s in published.exam_files(e)}
             last = {'repo': repo, 'branch': branch, 'tree': listing['sha'], 'truncated': listing['truncated'], 'exams': exams, 'files': files}
             with self.lock:
                 self._published = last
@@ -540,38 +555,79 @@ class WorkflowAPI:
                 'count': sum(len(e['solutions']) for e in exams), 'me': self.credentials.public().get('login'),
                 'max_pdf': published.MAX_PDF, 'rate': self._rate(client)}
 
-    def published_open(self, request):
-        """Fetch one published solution PDF (a path of the last listing, bytes checked against its blob id) into the
-        public, bounded cache and name it for the PDF viewer. Never stored with the person's private files."""
-        if type(request) is not dict or set(request) != {'path'} or type(request['path']) is not str:
+    @staticmethod
+    def _open_request(request, required):
+        if (type(request) is not dict or not required <= set(request) <= required | {'sha', 'figure'}
+                or type(request['path']) is not str
+                or ('sha' in request and (type(request['sha']) is not str or not model.SHA1.fullmatch(request['sha'])))
+                or ('figure' in request and (type(request['figure']) is not str or 'sha' not in request))):
             raise ValueError('invalid request')
-        repo = self._repo()
-        with self.lock:
-            last = self._published
-        if not last or last['repo'] != repo or request['path'] not in last['files']:
-            self.published()
-            with self.lock:
-                last = self._published
-        item = last['files'].get(request['path'])
-        if item is None:
-            raise Problem(404, 'that file is not in the repository any more')
-        if item['size'] > published.MAX_PDF:
-            # D404 (USER 08/12/2026 23:36: «για μεγάλα pdf βάλε όριο»): the same 10 MiB as a submission; larger files are
-            # opened on GitHub's own page, and later through DesMou's Worker or infrastructure (D402 G3), not here.
-            raise Problem(413, 'the file is larger than 10 MiB: open it on GitHub')
+
+    def _read_blob(self, repo, item, limit, too_large):
+        if item['size'] > limit:
+            raise Problem(413, too_large)
         client = self.client(required=False)
         try:
-            data = self._gh(client.blob_bytes, repo, item['sha'], published.MAX_PDF)
+            return self._gh(client.blob_bytes, repo, item['sha'], limit)
         except ValueError as e:
             raise Problem(502, str(e))
+        except Problem as e:
+            if e.reason in ('unexpected blob', 'response too large'):
+                raise Problem(413, too_large)
+            raise
+
+    def _open_file(self, repo, item, request):
+        """Read a listed blob by identity, from the published tree or the reviewed head."""
+        markdown = item.get('format') == 'markdown'
+        if 'figure' in request:
+            root = item['path'].rsplit('/', 1)[0] + '/'
+            figure = next((f for f in published.figure_files(item) if f['path'] == root + request['figure']
+                           and f['sha'] == request['sha']), None) if markdown else None
+            if figure is None:
+                raise Problem(404, 'that file is not in the last list')
+            data = self._read_blob(repo, figure, package.MAX_FILE, 'the file is larger than 10 MiB: open it on GitHub')
+            for magic, ext in IMAGE_MAGIC:
+                if ext != '.pdf' and data.startswith(magic):
+                    return ('image/png' if ext == '.png' else 'image/jpeg'), data
+            raise Problem(409, 'the figure is not a PNG or JPEG')
+        if 'sha' in request and request['sha'] != item['sha']:
+            raise Problem(409, 'the file changed; update the list and open it again')
+        path = item['path']
+        exam = ' · '.join(p.replace('_', ' ') for p in path.split('/')[:4])
+        title = ('%s · %s' % (exam, item.get('name') or path.rsplit('/', 1)[1]))
+        if 'number' in request:
+            title += ' · #%d' % request['number']
+        if markdown:
+            data = self._read_blob(repo, item, package.MAX_MARKDOWN, 'the Markdown solution is larger than 1 MiB')
+            try:
+                text = package.markdown_text(data)
+            except ValueError as e:
+                raise Problem(409, str(e))
+            root = path.rsplit('/', 1)[0] + '/'
+            return {'format': 'markdown', 'text': text, 'name': title[:255],
+                    'figures': {f['path'][len(root):]: f['sha'] for f in published.figure_files(item)}}
+        data = self._read_blob(repo, item, published.MAX_PDF, 'the file is larger than 10 MiB: open it on GitHub')
         if self.community is None:
             raise Problem(503, 'not available')
         try:
             sha256 = self.community.keep(data)
         except ValueError:
             raise Problem(409, 'the file is not a PDF')
-        exam = request['path'].rsplit('/', 1)[0].replace('_', ' ').replace('/', ' · ')
-        return {'file': sha256, 'name': (exam + ' · ' + request['path'].rsplit('/', 1)[1])[:255]}
+        return {'file': sha256, 'name': title[:255]}
+
+    def published_open(self, request):
+        """Open a file from the last listing of the default branch."""
+        self._open_request(request, {'path'})
+        repo = self._repo()
+        last = self._last_listing(repo)
+        if not last or request['path'] not in last['files']:
+            self.published()
+            with self.lock:
+                last = self._published
+        item = last['files'].get(request['path']) if last and last['repo'] == repo else None
+        if item is None:
+            raise Problem(404, 'that file is not in the repository any more')
+        return self._open_file(repo, item, request)
 
     # ------------------------------------------------------------ the board: the repository on the course pages (D407)
     def _board_path(self):
@@ -587,7 +643,7 @@ class WorkflowAPI:
         kept = self._board_load(repo)
         if kept is None:
             return None
-        files = {s['path']: s for e in kept['exams'] for s in e['solutions'] + ([e['statement']] if e['statement'] else [])}
+        files = {s['path']: s for e in kept['exams'] for s in published.exam_files(e)}
         return {'repo': repo, 'branch': kept['branch'], 'exams': kept['exams'], 'files': files}
 
     def _course_resolver(self):
@@ -630,15 +686,15 @@ class WorkflowAPI:
                     or type(value.get('pulls')) is not list or type(value.get('roles')) is not dict or type(value.get('read_at')) is not int
                     or type(value.get('branch')) is not str or type(value.get('tree')) is not str or type(value.get('pending')) is not int):
                 return None
-            saved = [s for e in value['exams'] if type(e) is dict
-                     for s in ([e.get('statement')] if type(e.get('statement')) is dict else []) + list(e.get('solutions') or []) if type(s) is dict]
-            # The exams are parsed again from their own paths: a kept file can never list anything the layout would not.
-            exams = published.parse(saved)
-            sources = {s.get('path'): s.get('sources') for s in saved}
+            saved = [s for e in value['exams'] if type(e) is dict for s in published.exam_files(e)]
+            # Rebuild the listing from checked paths, including both representations and local figures.
+            exams = published.parse([f for s in saved for f in [s, *published.figure_files(s)]])
+            sources = {s['path']: s.get('sources') for s in saved if type(s.get('path')) is str}
             for e in exams:
                 for s in e['solutions']:
-                    n = sources.get(s['path'])
-                    s['sources'] = n if type(n) is int and 0 <= n <= published.MAX_ENTRIES else 0
+                    for rep in published.representations(s):
+                        n = sources.get(rep['path'])
+                        rep['sources'] = n if type(n) is int and 0 <= n <= published.MAX_ENTRIES else 0
             pulls = [p for p in map(board.kept_entry, value['pulls']) if p is not None]
             roles = {k: model.validate_roles(v) for k, v in value['roles'].items() if model.SHA1.fullmatch(str(k))}
         except (OSError, ValueError, TypeError, KeyError, AttributeError, RecursionError):
@@ -748,42 +804,45 @@ class WorkflowAPI:
             return self._board_answer(kept, True)
 
     def board_open(self, request):
-        """Open a PDF of a submission (a pull request of the last board, a statement or solution among its files at its
-        head) in the PDF viewer, through the same bounded public cache as a published file. Read from where the head lives
-        (a fork, until it is merged) and checked against its blob id."""
-        if (type(request) is not dict or set(request) != {'number', 'path'} or type(request['number']) is not int
-                or type(request['path']) is not str):
+        """Open a listed statement or solution of a submission, from the repository that holds its head."""
+        self._open_request(request, {'number', 'path'})
+        if type(request['number']) is not int:
             raise ValueError('invalid request')
         repo = self._repo()
         kept = self._board_load(repo)
         pr = next((p for p in (kept or {}).get('pulls', []) if p['number'] == request['number']), None)
-        item = next((f for f in (pr or {}).get('pdfs', []) if type(f) is dict and f.get('path') == request['path']), None)
-        if item is None or type(item.get('blob')) is not str or not model.SHA1.fullmatch(item['blob']):
+        if pr is None:
             raise Problem(404, 'that file is not in the last list')
-        client = self.client(required=False)
-        source = self._blob_repo({'head_repo': pr.get('head_repo'), 'merged': pr.get('merged')}, repo)
-        try:
-            data = self._gh(client.blob_bytes, source, item['blob'], published.MAX_PDF)
-        except ValueError as e:
-            raise Problem(502, str(e))
-        except Problem as e:
-            if e.reason in ('unexpected blob', 'response too large'):  # GitHub's list of a pull request's files has no sizes
-                raise Problem(413, 'the file is larger than 10 MiB: open it on GitHub')
-            raise
-        if self.community is None:
-            raise Problem(503, 'not available')
-        try:
-            sha256 = self.community.keep(data)
-        except ValueError:
-            raise Problem(409, 'the file is not a PDF')
-        exam = request['path'].rsplit('/', 1)[0].replace('_', ' ').replace('/', ' · ')
-        return {'file': sha256, 'name': ('%s · %s · #%d' % (exam, request['path'].rsplit('/', 1)[1], request['number']))[:255]}
+        pdfs = [{**f, 'sha': f['blob'], 'size': 0} for f in pr['pdfs']]
+        item = next((f for f in pr.get('markdowns', []) + pdfs if f['path'] == request['path']), None)
+        if item is None:
+            raise Problem(404, 'that file is not in the last list')
+        return self._open_file(self._blob_repo(pr, repo), item, request)
 
     def pull(self, request):
         number = request.get('number')
         if type(number) is not int or not 0 < number < 10 ** 9:
             raise ValueError('invalid number')
         return self._detail(self.client(required=False), self._repo(), number)
+
+    def pull_open(self, request):
+        """Read Markdown or a figure from the file list of the revision under review."""
+        self._open_request(request, {'number', 'head', 'path', 'sha'})
+        number, head = request['number'], request['head']
+        if type(number) is not int or not 0 < number < 10 ** 9 or type(head) is not str or not model.SHA1.fullmatch(head):
+            raise ValueError('invalid request')
+        repo, client = self._repo(), self.client(required=False)
+        changed = 'the submission changed while you were reading it; look at the new version'
+        if self._gh(client.pull, repo, number)['head'] != head:
+            raise Problem(409, changed)
+        files = self._gh(client.files, repo, number)
+        pr = self._gh(client.pull, repo, number)
+        if pr['head'] != head:
+            raise Problem(409, changed)
+        item = next((f for f in board.pull_markdowns(files, board.pull_folder(files)) if f['path'] == request['path']), None)
+        if item is None:
+            raise Problem(404, 'that file is not in the last list')
+        return self._open_file(self._blob_repo(pr, repo), item, request)
 
     def review(self, request):
         if type(request) is not dict or set(request) != {'number', 'event', 'body', 'head'}:
@@ -845,43 +904,56 @@ class WorkflowAPI:
             raise Problem(409, str(e))
 
     def forum_post(self, request):
-        """The Forum post folder: post.txt, post-bbcode.txt and the approved PDF (downloaded
-        from GitHub and checked against its blob id). Opened in the file manager."""
+        """Prepare local Forum text and a checked copy of the approved solution."""
         repo, number = self._repo(), request.get('number')
         client = self.client(required=False)
         detail = self.key({'number': number})
         pr, files = detail['pull'], detail['files']
         pdfs = [f for f in files if f['blob'] and f['path'].endswith('.pdf') and '/' in f['path'] and f['path'].rsplit('/', 1)[1].startswith('lysi')]
-        if len(pdfs) != 1:
-            raise Problem(409, 'the submission must have exactly one lysi*.pdf')
-        pdf = pdfs[0]
-        manifest = [f for f in files if f['path'].endswith(('/desmou.json', '/' + legacy.PREV_SOLUTION_MANIFEST, '/' + legacy.SOLUTION_MANIFEST))]  # written before D378 and D330 too
+        markdowns = board.pull_markdowns(files, board.pull_folder(files)) if not pdfs else []
+        if len(pdfs) == 1:
+            attachment = {**pdfs[0], 'sha': pdfs[0]['blob'], 'size': 0}
+            source = attachment['path'][:-4]
+            markdown = False
+        elif len(markdowns) == 1:
+            attachment = markdowns[0]
+            source = attachment['path'].rsplit('/', 1)[0]
+            markdown = True
+        else:
+            raise Problem(409, 'the submission must have exactly one solution')
+        manifest_paths = {source + '/' + name for name in ('desmou.json', legacy.PREV_SOLUTION_MANIFEST, legacy.SOLUTION_MANIFEST)}
+        manifest = [f for f in files if f['blob'] and f['path'] in manifest_paths]
         meta = {}
         if manifest:
             try:
                 meta = json.loads(self._gh(client.blob_bytes, self._blob_repo(pr, repo), manifest[0]['blob'], 65536).decode('utf-8'))
             except (ValueError, UnicodeDecodeError):
                 meta = {}
-        data = self._gh(client.blob_bytes, self._blob_repo(pr, repo), pdf['blob'])
+        data = self._read_blob(self._blob_repo(pr, repo), attachment, package.MAX_MARKDOWN if markdown else published.MAX_PDF,
+                               'the solution is too large: open it on GitHub')
+        if markdown:
+            package.markdown_text(data)
         e = detail['evaluation']
-        source = pdf['path'][:-4]
+        path = attachment['path']
         info = {'key': detail['key']['key'], 'repo': repo, 'number': number, 'head': pr['head'], 'merge_commit': pr['merge_commit'],
                 'url': pr['url'] or '', 'author': pr['author'], 'reviewers': e['reviewers'], 'coordinator': e['coordinator'],
-                'title': meta.get('title') or pr['title'], 'course': (pdf['path'].split('/')[1].replace('_', ' ') if pdf['path'].count('/') >= 2 else ''),
+                'title': meta.get('title') or pr['title'], 'course': (path.split('/')[1].replace('_', ' ') if path.count('/') >= 2 else ''),
                 'year': meta.get('year') or '', 'period': meta.get('period') or '', 'problem': meta.get('problem'),
-                'license': meta.get('license') or '?', 'pdf_path': pdf['path'], 'source_path': source}
+                'license': meta.get('license') or '?', 'pdf_path': None if markdown else path,
+                'markdown_path': path if markdown else None, 'source_path': source}
         post = forum.post(info)
         folder = self.root / 'private' / 'forum-posts' / ('%s-%s-%d' % (repo.split('/')[0], repo.split('/')[1], number))
         folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+        attachment_name = attachment.get('name') or path.rsplit('/', 1)[1]
         for name, content in (('post.txt', post['text'].encode('utf-8')), ('post-bbcode.txt', post['bbcode'].encode('utf-8')),
-                              (pdf['path'].rsplit('/', 1)[1], data)):
+                              (attachment_name, data)):
             target = folder / name
             if target.is_symlink():
                 raise ValueError('unsafe folder')
             target.write_bytes(content)
         if request.get('reveal') and self.revealer:
             self.revealer(folder)
-        return {**post, 'folder': str(folder), 'pdf_name': pdf['path'].rsplit('/', 1)[1]}
+        return {**post, 'folder': str(folder), 'attachment_name': attachment_name, 'pdf_name': None if markdown else attachment_name}
 
     @staticmethod
     def _blob_repo(pr, repo):
@@ -978,6 +1050,7 @@ def handle(handler, method):
             '/api/github/logout': lambda: api.logout(),
             '/api/github/open': lambda: api.open(data),
             '/api/workflow/preview': lambda: api.preview(data),
+            '/api/workflow/pdf/remove': lambda: api.remove_pdf(data),
             '/api/workflow/prepare': lambda: api.prepare(data),
             '/api/workflow/outbox': lambda: api.outbox(),
             '/api/workflow/send': lambda: api.send(data),
@@ -985,6 +1058,7 @@ def handle(handler, method):
             '/api/workflow/route': lambda: api.route(),
             '/api/workflow/pulls': lambda: api.pulls(),
             '/api/workflow/pull': lambda: api.pull(data),
+            '/api/workflow/pull/open': lambda: api.pull_open(data),
             '/api/workflow/published': lambda: api.published(),
             '/api/workflow/published/open': lambda: api.published_open(data),
             '/api/workflow/review': lambda: api.review(data),
@@ -997,7 +1071,11 @@ def handle(handler, method):
             '/api/workflow/board': lambda: api.board_state(data),
             '/api/workflow/board/open': lambda: api.board_open(data),
         }
-        return handler.reply(200, routes[path]()) or True
+        result = routes[path]()
+        if type(result) is tuple:
+            mime, raw = result
+            return handler.reply(200, raw, mime=mime) or True
+        return handler.reply(200, result) or True
     except Problem as e:
         handler.reply(e.status, {'error': e.reason, 'details': e.details})
     except GitHubError as e:  # any call not wrapped by _gh: a reason, never a dropped connection

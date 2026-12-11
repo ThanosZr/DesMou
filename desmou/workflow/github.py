@@ -303,6 +303,8 @@ class Client:
         if type(value) is not dict or value.get('encoding') != 'base64' or int(value.get('size', 0)) > limit:
             raise GitHubError(0, 'unexpected blob')
         data = base64.b64decode(value['content'])
+        if len(data) > limit:
+            raise GitHubError(0, 'unexpected blob')
         if git_blob_sha(data) != sha:
             raise GitHubError(0, 'blob does not match its id')
         return data

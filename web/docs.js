@@ -7,7 +7,10 @@
 // autosave with a SHA-256 guard (a stale write is a conflict, never an overwrite), Markdown
 // preview with offline math (web/markdown.js), LaTeX compile only on the person's click with
 // errors at file:line, and the PDF and the exam statement in views beside it.
-const docsWords={en:{title:'Documents',intro:'Your private solution drafts and LaTeX projects. They stay on this computer; nothing is sent anywhere.',
+const docsWords={en:{title:'Documents',
+    importMd:'Import Markdown file',importFile:'Markdown file (.md or .markdown)',importCreate:'Open as a draft',importCancel:'Cancel',
+    importInvalid:'Choose a nonempty UTF-8 Markdown file up to 1 MiB.',
+intro:'Your private solution drafts and LaTeX projects. They stay on this computer; nothing is sent anywhere.',
     newTitle:'New document',titleLabel:'Title',titlePh:'e.g. Circuits I — February 2024, Problem 2',course:'Course (optional)',none:'—',exam:'Exam (optional)',problem:'Problem (optional)',problemPh:'e.g. Problem 2',
     newMd:'New solution · Markdown',newTex:'New solution · LaTeX',newThesis:'New thesis · NTUA ECE template',thesisMissing:'The thesis template is not installed yet (see Offline files).',
     yours:'Your documents',empty:'No documents yet. Create one above, or from a course page.',open:'Open',del:'Delete',delConfirm:'Delete for good?',keep:'Keep',deleted:'Deleted.',
@@ -34,7 +37,10 @@ const docsWords={en:{title:'Documents',intro:'Your private solution drafts and L
     exitUnsaved:'A document could not be saved. Exit anyway?',thesisDefault:'Diploma thesis',
     statementOf:'📌 Statement: {n}',statementClear:'— no statement',statementGone:'The statement file is not available any more.',statementFact:'statement: {n}',
     search:'Search your documents',searchPh:'e.g. fourier, συνέλιξη, kuklwmata',searchNone:'Nothing found in your documents.',didYouMean:'Did you mean “{n}”?',lineN:'line {n}',syncPdf:'line in the PDF',syncPreview:'line in the preview'},
-el:{title:'Έγγραφα',intro:'Τα ιδιωτικά σου πρόχειρα λύσεων και έργα LaTeX. Μένουν σε αυτόν τον υπολογιστή· τίποτα δεν στέλνεται πουθενά.',
+el:{title:'Έγγραφα',
+    importMd:'Εισαγωγή αρχείου Markdown',importFile:'Αρχείο Markdown (.md ή .markdown)',importCreate:'Άνοιγμα ως πρόχειρο',importCancel:'Ακύρωση',
+    importInvalid:'Διάλεξε ένα αρχείο Markdown σε UTF-8 με κείμενο, έως 1 MiB.',
+intro:'Τα ιδιωτικά σου πρόχειρα λύσεων και έργα LaTeX. Μένουν σε αυτόν τον υπολογιστή· τίποτα δεν στέλνεται πουθενά.',
     newTitle:'Νέο έγγραφο',titleLabel:'Τίτλος',titlePh:'π.χ. Κυκλώματα Ι — Φεβρουάριος 2024, Θέμα 2',course:'Μάθημα (προαιρετικά)',none:'—',exam:'Εξέταση (προαιρετικά)',problem:'Θέμα (προαιρετικά)',problemPh:'π.χ. Θέμα 2',
     newMd:'Νέα λύση · Markdown',newTex:'Νέα λύση · LaTeX',newThesis:'Νέα διπλωματική · πρότυπο ΣΗΜΜΥ',thesisMissing:'Το πρότυπο διπλωματικής δεν έχει εγκατασταθεί ακόμη (δες Offline αρχεία).',
     yours:'Τα έγγραφά σου',empty:'Δεν υπάρχουν ακόμη έγγραφα. Φτιάξε ένα παραπάνω ή από τη σελίδα ενός μαθήματος.',open:'Άνοιγμα',del:'Διαγραφή',delConfirm:'Οριστική διαγραφή;',keep:'Κράτησέ το',deleted:'Διαγράφηκε.',
@@ -114,22 +120,65 @@ function docsDrawAll(){
 // ------------------------------------------------------------------ Documents view
 function docsPanel(panel,t){panel._course=t?.course||null;docsPanels.add(panel);docsDraw(panel);if(!docsList)docsRefresh();}
 function docsExamOptions(courseId){
-    const rows=[...(data?.exams||[]),...(data?.artifacts||[])].filter(r=>r.course_id===courseId);
+    const rows=[...(data?.exams||[]),...(data?.artifacts||[]),...(data?.folders||[])].filter(r=>r.course_id===courseId);
     const seen=new Map();
     for(const r of rows){const year=String(r.year??'?'),key=year+'\n'+(r.period||'');if(!seen.has(key))seen.set(key,{year,period:r.period||'',label:[r.raw_period||r.period,year==='?'?'':year].filter(Boolean).join(' ')});}
     return [...seen.values()].sort((a,b)=>b.year.localeCompare(a.year)||a.period.localeCompare(b.period));
 }
 function docsCourses(){return (typeof inboxCourses==='function'?inboxCourses():(data?.courses||[]));}
-async function docsCreate(format,template,fields=docsForm){
+function docsDraftFields(fields){
     const course=fields.course||null,exam=course?docsExamOptions(course).find(e=>e.year+'\n'+e.period===fields.exam):null;
-    const courseTitle=course?docsCourseTitle(course):'';
-    const title=(fields.title||'').trim()||[courseTitle,exam?.label,fields.problem].filter(Boolean).join(' — ')||(template==='thesis'?dsw('thesisDefault'):dsw('newTitle'));
+    return {title:(fields.title||'').trim(),course_id:course,course_title:course?docsCourseTitle(course):'',
+        year:exam?.year||'',period:exam?.period||'',exam_label:exam?.label||'',problem:(fields.problem||'').trim(),lang:lang==='el'?'el':'en'};
+}
+async function docsCreate(format,template,fields=docsForm){
+    const draft=docsDraftFields(fields);
+    draft.title=draft.title||[draft.course_title,draft.exam_label,draft.problem].filter(Boolean).join(' — ')||(template==='thesis'?dsw('thesisDefault'):dsw('newTitle'));
     try{
-        const doc=await api('/api/documents/create',{title,format,template,course_id:course,course_title:courseTitle,year:exam?.year||'',period:exam?.period||'',
-            exam_label:exam?.label||'',problem:(fields.problem||'').trim(),lang:lang==='el'?'el':'en'});
+        const doc=await api('/api/documents/create',{...draft,format,template});
         if(docsOwnForm(fields)){fields.title='';fields.problem='';}
         docsMessage='';await docsRefresh();docsOpenEditor(doc.id);return doc;
     }catch(e){docsSay(e.status===404&&template==='thesis'?'thesisMissing':e.status===429?'busy':'error');docsDrawAll();return null;}
+}
+function docsImportMarkdown(fields,owner=document){
+    const draft=docsDraftFields(fields);
+    const dialog=owner.createElement('dialog');dialog.className='docs-import';dialog.setAttribute('aria-label',dsw('importMd'));
+    const form=node('form'),file=node('input'),problem=node('input');
+    file.type='file';file.accept='.md,.markdown,text/markdown';file.required=true;file.autofocus=true;
+    problem.type='text';problem.maxLength=40;problem.value=draft.problem;problem.placeholder=dsw('problemPh');
+    const fileLabel=node('label',dsw('importFile')),problemLabel=node('label',dsw('problem'));
+    fileLabel.append(file);problemLabel.append(problem);
+    const say=node('p');say.setAttribute('role','status');say.className='docs-message';
+    const action=node('div');action.className='docs-actions';
+    const submit=button(dsw('importCreate')),cancel=button(dsw('importCancel'),()=>dialog.close());
+    submit.type='submit';cancel.type='button';action.append(submit,cancel);
+    form.append(node('h2',dsw('importMd')));
+    const place=[draft.course_title,draft.exam_label].filter(Boolean).join(' · ');
+    if(place)form.append(node('p',place));
+    form.append(fileLabel,problemLabel,say,action);
+    dialog.addEventListener('cancel',e=>{if(submit.disabled)e.preventDefault();});
+    dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+    form.onsubmit=async e=>{
+        e.preventDefault();
+        if(submit.disabled)return;
+        const chosen=file.files[0];
+        if(!chosen||!/\.(?:md|markdown)$/i.test(chosen.name)||!chosen.size||chosen.size>1048576){
+            say.textContent=dsw('importInvalid');return;
+        }
+        submit.disabled=cancel.disabled=true;say.textContent=dsw('loading');
+        try{
+            let text;
+            try{text=new TextDecoder('utf-8',{fatal:true}).decode(await chosen.arrayBuffer());}
+            catch{say.textContent=dsw('importInvalid');return;}
+            if(!text.trim()||text.includes('\0')){say.textContent=dsw('importInvalid');return;}
+            const title=draft.title||Array.from(chosen.name.replace(/\.(?:md|markdown)$/i,'').trim()).slice(0,200).join('')||dsw('newTitle');
+            const saved=await api('/api/documents/from-text',{...draft,title,problem:problem.value.trim(),text});
+            if(docsOwnForm(fields)){fields.title='';fields.problem='';}
+            docsMessage='';dialog.close();await docsRefresh();docsOpenEditor(saved.id);
+        }catch(e){say.textContent=dsw(e.status===429?'busy':'error');}
+        finally{submit.disabled=cancel.disabled=false;}
+    };
+    dialog.append(form);owner.body.append(dialog);dialog.showModal();
 }
 function docsOpenEditor(id){
     const open=dockTabs().find(t=>t.kind==='editor'&&t.ref===id);
@@ -160,7 +209,9 @@ function docsDraw(panel){
     const bMd=button(dsw('newMd'),()=>docsCreate('markdown','solution',docsForm)),bTex=button(dsw('newTex'),()=>docsCreate('latex','solution',docsForm)),bTh=button(dsw('newThesis'),()=>docsCreate('latex','thesis',docsForm));
     bMd.dataset.docsNew='markdown';bTex.dataset.docsNew='latex';bTh.dataset.docsNew='thesis';bTh.disabled=!thesisReady;if(!thesisReady)bTh.title=dsw('thesisMissing');
     for(const b of [bMd,bTex,bTh])b.disabled=b.disabled||!connected;
-    actions.append(bMd,bTex,bTh);form.append(actions);fresh.append(form);
+    const imp=button(dsw('importMd'),e=>docsImportMarkdown(docsForm,e.currentTarget.ownerDocument));imp.disabled=!connected;
+    imp.dataset.docsImport='1';
+    actions.append(bMd,imp,bTex,bTh);form.append(actions);fresh.append(form);
     // List
     const list=el('div','','docs-card');list.append(el('h3',dsw('yours')));
     const docs=(docsList?.documents||[]).filter(d=>!only||d.course_id===only).sort((a,b)=>(b.updated||0)-(a.updated||0));

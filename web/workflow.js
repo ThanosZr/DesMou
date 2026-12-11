@@ -119,9 +119,23 @@ Object.assign(wfWords.el,{navLabel:'Ενότητες της προβολής',na
     rateLimited:'Χωρίς σύνδεση το GitHub δεν δέχεται άλλες αναγνώσεις από αυτό το δίκτυο έως τις {n}. Συνδέσου για να συνεχίσεις τώρα (5.000 την ώρα).',rateLimitedUser:'Το GitHub δεν δέχεται άλλες κλήσεις από τον λογαριασμό σου έως τις {n}.',
     pubLoading:'Διαβάζω τη λίστα από το GitHub…',pubNoneHint:'Μια εγκεκριμένη υποβολή εμφανίζεται εδώ μόλις τη δημοσιεύσει ο συντονιστής.',pubBig:'πάνω από {n} MB: ανοίγει στο GitHub',
     pubOne:'1 λύση',pubMany:'{n} λύσεις',pubStatementOnly:'μόνο εκφώνηση',sizeMB:'{n} MB',sizeKB:'{n} KB',openTitle:'Άνοιγμα στον προβολέα PDF',onGitHubTitle:'Ο φάκελος της εξέτασης στο GitHub'});
+Object.assign(wfWords.en,{chooseOptionalPdf:'Attach PDF (optional)',removePdf:'Remove attached PDF',
+    pdf_null:'no attachment',openMarkdown:'Read the solution in DesMou',readerClose:'Close solution',
+    postMarkdownHint:'Paste the text into the Forum. It includes a link to the approved Markdown solution.'});
+Object.assign(wfWords.el,{chooseOptionalPdf:'Επισύναψη PDF (προαιρετικά)',removePdf:'Αφαίρεση του PDF',
+    pdf_null:'χωρίς συνημμένο',openMarkdown:'Ανάγνωση της λύσης στο DesMou',readerClose:'Κλείσιμο λύσης',
+    postMarkdownHint:'Επικόλλησε το κείμενο στο Forum. Περιέχει σύνδεσμο προς την εγκεκριμένη λύση Markdown.'});
 const wfw=(k,n,m)=>{const s=(wfWords[typeof lang==='string'&&lang==='el'?'el':'en'][k])??wfWords.en[k]??k;return s.replace('{n}',n===undefined?'':String(n)).replace('{a}',n===undefined?'':String(n)).replace('{b}',m===undefined?'':String(m));};
 // The backend's reasons are English (logs, tests); in Greek they are shown with these renderings.
 const WF_EL=[
+    [/^only Markdown solutions can remove their PDF$/,'Η αφαίρεση του PDF γίνεται στις λύσεις Markdown'],
+    [/^the figure is not a PNG or JPEG$/,'Το σχήμα δεν είναι PNG ή JPEG'],
+    [/^the submission must have exactly one solution$/,'Η υποβολή πρέπει να περιέχει ακριβώς μία λύση'],
+    [/^the solution is too large: open it on GitHub$/,'Η λύση υπερβαίνει το όριο μεγέθους. Άνοιξέ την στο GitHub.'],
+    [/^the Markdown solution must be nonempty UTF-8 text$/,'Η λύση Markdown πρέπει να περιέχει κείμενο UTF-8'],
+    [/^the Markdown solution is larger than 1 MiB$/,'Η λύση Markdown είναι μεγαλύτερη από 1 MiB'],
+    [/^a Markdown solution needs a folder with semester, course, year and period$/,'Η λύση Markdown χρειάζεται φάκελο με εξάμηνο, μάθημα, έτος και περίοδο'],
+    [/^the file changed; update the list and open it again$/,'Το αρχείο άλλαξε. Ενημέρωσε τη λίστα και άνοιξέ το ξανά.'],
     [/^no PDF: compile the LaTeX document or choose the PDF you printed \(Print \/ PDF\)$/,'Δεν υπάρχει PDF: μεταγλώττισε το LaTeX ή διάλεξε το PDF που τύπωσες (Εκτύπωση / PDF)'],
     [/^the chosen PDF is not a PDF file$/,'Το αρχείο που διάλεξες δεν είναι PDF'],[/^the PDF is larger than 10 MiB: send one solution per problem \(each is its own pull request\) or lower the resolution of scanned pages$/,'Το PDF είναι μεγαλύτερο από 10 MB· στείλε μία λύση ανά πρόβλημα (η καθεμία με δικό της pull request, «Πρόβλημα» στο έγγραφο) ή μείωσε την ανάλυση των σαρωμένων σελίδων'],
     [/^choose a licence$/,'Διάλεξε άδεια'],[/^choose the exam folder of the repository \(e\.g\. (.*)\)$/,'Γράψε τον φάκελο του θέματος στο repository (π.χ. $1)'],
@@ -206,7 +220,12 @@ async function wfLoadDocs(){try{wf.docs=(await api('/api/documents')).documents.
 function wfDefaultFolder(d){
     if(!d)return '';
     if(d.statement?.path&&d.statement.path.includes('/'))return d.statement.path.slice(0,d.statement.path.lastIndexOf('/'));
-    if(d.course_id&&d.year&&/^[0-9]{4}$/.test(d.year)&&d.period&&typeof orgCourseKey==='function'&&data)return orgCourseKey(d.course_id,data).key+'/'+d.year+'/'+d.period;
+    if(d.course_id&&d.year&&/^[0-9]{4}$/.test(d.year)&&d.period&&typeof orgCourseKey==='function'&&data){
+        const known=(data.folders||[]).find(f=>f.course_id===d.course_id&&String(f.year)===d.year&&(f.period===d.period||f.raw_period===d.period));
+        if(known)return known.path;
+        const period=typeof ORG_PERIOD_RAW==='object'&&Object.hasOwn(ORG_PERIOD_RAW,d.period)?ORG_PERIOD_RAW[d.period]:d.period;
+        return orgCourseKey(d.course_id,data).key+'/'+d.year+'/'+period;
+    }
     return '';
 }
 function wfField(label,input){const l=node('label');l.className='wf-field';l.append(node('span',label),input);return l;}
@@ -283,7 +302,12 @@ function wfSubmitCard(root,s){
     file.onchange=()=>{const f=file.files[0];file.value='';if(!f)return;wfRun(async()=>{const r=await fetch('/api/workflow/pdf',{method:'POST',headers:{'X-DesMou-Session':session,'Content-Type':'application/pdf','X-DesMou-Doc':doc.id},body:f,cache:'no-store',credentials:'omit'});if(!r.ok){let v=null;try{v=await r.json();}catch{}throw Error(v?.error||'HTTP '+r.status);}reset();await wfPreview();});};
     const actions=node('div');actions.className='wf-actions';
     const pv=button(wfw('preview'),()=>wfRun(wfPreview));pv.dataset.wfPreview='1';if(!wf.preview)pv.classList.add('wf-primary');
-    actions.append(button(wfw('choosePdf'),()=>file.click()),pv,file);card.append(actions);
+    const markdown=doc.format==='markdown';
+    actions.append(button(wfw(markdown?'chooseOptionalPdf':'choosePdf'),()=>file.click()));
+    if(markdown&&wf.preview?.pdf==='chosen')actions.append(button(wfw('removePdf'),()=>wfRun(async()=>{
+        await wfApi('/api/workflow/pdf/remove',{doc:doc.id});reset();await wfPreview();
+    })));
+    actions.append(pv,file);card.append(actions);
     const p=wf.preview;if(!p)return;
     if(!p.ok){const box=node('div');box.className='wf-problems';box.append(node('strong',wfw('problems')));const ul=node('ul');for(const x of p.problems)ul.append(node('li',wfTr(x)));box.append(ul);card.append(box);return;}
     card.append(node('p',wfw('pdf')+': '+wfw('pdf_'+p.pdf)));
@@ -348,18 +372,67 @@ async function wfLoadPublished(){wf.published=await wfApi('/api/workflow/publish
 async function wfReloadPublished(){try{await wfLoadPublished();wf.pubLimited=false;}catch(e){const rate=wfRateText(e.message);wf.pubLimited=!!rate;wf.pubError=rate||wfw('pubError',wfTr(e.message));if(e.status===429)await wfRefreshRate();}}
 const wfNorm=t=>String(t).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
 function wfCourseTitle(folder){const [semester,course]=folder.split('/');return semester.replace(/_/g,' ')+' · '+(course||'').replace(/_/g,' ');}
-function wfOpenPublished(path){return wfRun(async()=>{const ref=await wfApi('/api/workflow/published/open',{path});workspaceOpen('document',ref);});}
+const WF_MD_MAX=1048576; // desmou.workflow.package.MAX_MARKDOWN
+function wfRepresentations(solution){return solution.markdown?[solution.markdown,solution]:[solution];}
+function wfProblemLabel(item,label){return item.problem?label+' · '+wfw('pubProblem',item.problem):label;}
+async function wfReadFile(doc,route,request){
+    const ref=await wfApi(route,request);
+    if(ref.format==='markdown')wfMarkdownReader(doc,ref,route,request);
+    else workspaceOpen('document',ref);
+}
+function wfOpenFile(item,doc,number){
+    const route=number?'/api/workflow/board/open':'/api/workflow/published/open';
+    const request={path:item.path};
+    if(number)request.number=number;
+    if(item.format==='markdown')request.sha=item.sha;
+    return wfReadFile(doc,route,request);
+}
+function wfMarkdownReader(doc,ref,route,request){
+    const dialog=doc.createElement('dialog');dialog.className='wf-reader';dialog.setAttribute('aria-label',ref.name);dialog.dataset.wfMarkdown='1';
+    const head=node('header'),body=node('article'),close=button(wfw('readerClose'),()=>dialog.close());
+    close.autofocus=true;head.append(node('h2',ref.name),close);
+    body.className='md-preview';body.append(mdRender(ref.text,doc));
+    const reading=new AbortController(),urls=new Map();
+    dialog.addEventListener('close',()=>{
+        reading.abort();for(const url of urls.values())URL.revokeObjectURL(url);dialog.remove();
+    },{once:true});
+    dialog.append(head,body);doc.body.append(dialog);dialog.showModal();
+    mdMath(body);
+    wfMarkdownFigures(body,ref.figures,route,request,reading.signal,urls);
+}
+async function wfMarkdownFigures(body,figures,route,request,signal,urls){
+    for(const span of body.querySelectorAll('[data-figure]')){
+        if(signal.aborted)return;
+        const figure=span.dataset.figure;
+        if(!Object.hasOwn(figures,figure))continue;
+        try{
+            let url=urls.get(figure);
+            if(!url){
+                const response=await fetch(route,{method:'POST',signal,cache:'no-store',credentials:'omit',
+                    headers:{'X-DesMou-Session':session,'Content-Type':'application/json'},
+                    body:JSON.stringify({...request,figure,sha:figures[figure]})});
+                if(!response.ok)throw Error('figure');
+                const image=await response.blob();
+                if(signal.aborted)return;
+                url=URL.createObjectURL(image);urls.set(figure,url);
+            }
+            const img=body.ownerDocument.createElement('img');img.className='md-figure';img.alt=span.textContent;img.src=url;span.replaceWith(img);
+        }catch{span.classList.add('md-missing');}
+    }
+}
 // D404: a small round letter in one of six soft colours chosen by the text (a course, an author): the feed's avatars, without a profile.
 const WF_AV=6;
 function wfHue(text){let h=0;for(const c of String(text))h=(Math.imul(h,31)+c.codePointAt(0))>>>0;return h%WF_AV;}
 function wfAvatar(text,extra){const a=node('span',(String(text).trim()[0]||'?').toLocaleUpperCase(lang==='el'?'el':'en'));a.className='wf-av wf-av-'+wfHue(text)+(extra?' '+extra:'');a.setAttribute('aria-hidden','true');return a;}
 function wfSize(bytes){const loc=lang==='el'?'el-GR':'en-GB';return bytes>=1048576?wfw('sizeMB',(bytes/1048576).toLocaleString(loc,{maximumFractionDigits:1})):wfw('sizeKB',Math.max(1,Math.round(bytes/1024)).toLocaleString(loc));}
 function wfPubFile(item,label,kind,max){
-    const big=item.size>max;  // D404: over the limit of a submission it is opened on GitHub's own page, never fetched here
-    const b=button(label,big?()=>wfRun(async()=>{await wfApi('/api/github/open',{what:'file',path:item.path});}):()=>wfOpenPublished(item.path));
+    const markdown=item.format==='markdown';
+    if(markdown)max=WF_MD_MAX;
+    const big=item.size>max;
+    const b=button(label,big?()=>wfRun(async()=>{await wfApi('/api/github/open',{what:'file',path:item.path});}):e=>{const doc=e.currentTarget.ownerDocument;return wfRun(()=>wfOpenFile(item,doc));});
     b.className='wf-file wf-file-'+kind+(big?' wf-file-big':'');b.dataset.wfOpenPublished=item.path;if(big)b.dataset.wfBig='1';
     const size=node('small',big?wfw('pubBig',Math.round(max/1048576)):wfSize(item.size));b.append(' ',size);
-    b.title=big?wfw('pubBig',Math.round(max/1048576)):(item.sources?wfw('pubSources',item.sources)+' · ':'')+wfw('openTitle');
+    b.title=big?wfw('pubBig',Math.round(max/1048576)):(item.sources?wfw('pubSources',item.sources)+' · ':'')+wfw(markdown?'openMarkdown':'openTitle');
     return b;
 }
 function wfPublishedCard(root,s){
@@ -400,7 +473,12 @@ function wfPublishedCard(root,s){
         const when=node('div');when.className='wf-pub-when';const period=node('span',e.period.replace(/_/g,' '));period.className='wf-pill';when.append(node('strong',e.year),period);
         const files=node('div');files.className='wf-pub-files';
         if(e.statement)files.append(wfPubFile(e.statement,wfw('pubStatement'),'statement',max));
-        for(const sol of e.solutions)files.append(wfPubFile(sol,sol.problem?wfw('pubSolution')+' · '+wfw('pubProblem',sol.problem):wfw('pubSolution'),'solution',max));
+        for(const solution of e.solutions){
+            for(const rep of wfRepresentations(solution)){
+                const label=wfProblemLabel(rep,rep.format==='markdown'?'Markdown':wfw('pubSolution'));
+                files.append(wfPubFile(rep,label,'solution',max));
+            }
+        }
         if(!e.solutions.length){const only=node('span',wfw('pubStatementOnly'));only.className='wf-muted';files.append(only);}
         const gh=button(wfw('pubOnGitHub'),()=>wfRun(async()=>{await wfApi('/api/github/open',{what:'folder',path:e.folder});}));gh.className='wf-link';gh.title=wfw('onGitHubTitle');wfIco(gh,'external');
         tile.append(when,files,gh);grid.append(tile);
@@ -462,7 +540,17 @@ function wfReviewCard(root,s){
     box.append(node('h4','#'+d.pull.number+' '+d.pull.title),wfStateChip(d.evaluation),node('p',wfSummary(d.evaluation)+wfFromFork(d.pull,s)),
         node('p',wfw('myRoles',(d.my_roles.length?d.my_roles:['none']).map(r=>wfw('r_'+r)).join(', '))));
     const top=node('div');top.className='wf-actions';top.append(button(wfw('openPr'),()=>wfOpen('pull',d.pull.number)),button(wfw('refresh'),()=>wfRun(()=>wfShow(d.pull.number))),
-        button(wfw('qr'),()=>wfRun(async()=>{wf.qr=wf.qr?.number===d.pull.number?null:{number:d.pull.number,...await wfApi('/api/workflow/qr',{number:d.pull.number})};})));box.append(top);
+        button(wfw('qr'),()=>wfRun(async()=>{wf.qr=wf.qr?.number===d.pull.number?null:{number:d.pull.number,...await wfApi('/api/workflow/qr',{number:d.pull.number})};})));
+    for(const markdown of d.markdowns||[]){
+        const request={number:d.pull.number,head:d.pull.head,path:markdown.path,sha:markdown.sha};
+        const read=button(wfProblemLabel(markdown,'Markdown'),e=>{
+            const doc=e.currentTarget.ownerDocument;
+            return wfRun(()=>wfReadFile(doc,'/api/workflow/pull/open',request));
+        });
+        read.dataset.wfReviewMarkdown=markdown.path;
+        read.title=wfw('openMarkdown');top.append(read);
+    }
+    box.append(top);
     if(wf.qr?.number===d.pull.number){const q=node('figure');q.className='wf-qr';q.dataset.wfQr='1';q.append(wfQrCanvas(wf.qr.rows),node('figcaption',wfw('qrHint')+' '+wf.qr.url));box.append(q);}
     const files=node('details');files.append(node('summary',wfw('files')+' ('+d.files.length+')'));const fl=node('ul');for(const f of d.files)fl.append(node('li',f.status+' · '+f.path));files.append(fl);box.append(files);
     const rv=node('details');rv.append(node('summary',wfw('reviewsTitle')+' ('+d.reviews.length+')'));const rl=node('ul');for(const r of d.reviews)rl.append(node('li','@'+r.user+' · '+r.state+' · '+(r.commit_id||'').slice(0,7)+(r.commit_id===d.pull.head?'':' (old)')+(r.body?' · '+r.body.slice(0,200):'')));rv.append(rl);box.append(rv);
@@ -477,7 +565,7 @@ function wfReviewCard(root,s){
     if(d.key){
         const k=node('div');k.className='wf-key';k.dataset.wfKey=d.key.key;k.append(node('strong',wfw('keyTitle')),node('code',d.key.line),button(wfw('copy'),()=>wfCopy(d.key.line)));box.append(k);
         const f=node('div');f.className='wf-actions';const mk=button(wfw('makePost'),()=>wfRun(async()=>{wf.post=await wfApi('/api/workflow/forum',{number:d.pull.number,reveal:false});}));mk.dataset.wfMakePost='1';f.append(mk);box.append(f);
-        if(wf.post){const p=node('div');p.className='wf-post';p.dataset.wfPost='1';const pre=node('pre',wf.post.text);p.append(node('strong',wfw('forum')),pre,node('p',wfw('postHint')));
+        if(wf.post){const p=node('div');p.className='wf-post';p.dataset.wfPost='1';const pre=node('pre',wf.post.text);p.append(node('strong',wfw('forum')),pre,node('p',wfw(wf.post.pdf_name?'postHint':'postMarkdownHint')));
             const pa=node('div');pa.className='wf-actions';pa.append(button(wfw('copy')+' (text)',()=>wfCopy(wf.post.text)),button(wfw('copy')+' (BBCode)',()=>wfCopy(wf.post.bbcode)),
                 button(wfw('openFolder'),()=>wfRun(async()=>{await wfApi('/api/workflow/forum',{number:d.pull.number,reveal:true});})));
             if(typeof forumOpen==='function'&&typeof settingsValue==='object'&&settingsValue?.forum?.url)pa.append(button(wfw('openForum'),()=>forumOpen(settingsValue.forum.url)));
@@ -598,13 +686,16 @@ function wfBoardDrawAll(){
 }
 // The course page's tab (web/shell.js shellTabDraw 'solutions').
 function wfBoardTab(body,c){const el=node('section');el.className='wf-board';el.dataset.wfBoard=c.id;body.append(el);wfBoardMounts.add({el,c});wfBoardDraw(el,c);wfBoardEnsure(true);}
-function wfBoardFile(label,kind,big,max,open,onGitHub){
-    const b=button(label,big?()=>wfBoardRun(onGitHub):()=>wfBoardRun(open));b.className='wf-file wf-file-'+kind+(big?' wf-file-big':'');
+function wfBoardFile(item,label,kind,max,number){
+    const markdown=item.format==='markdown';
+    if(markdown)max=WF_MD_MAX;
+    const big=item.size>max;
+    const onGitHub=()=>wfApi('/api/github/open',number?{what:'pull',number}:{what:'file',path:item.path});
+    const b=button(label,e=>{const doc=e.currentTarget.ownerDocument;return wfBoardRun(big?onGitHub:()=>wfOpenFile(item,doc,number));});
+    b.className='wf-file wf-file-'+kind+(big?' wf-file-big':'');b.dataset.wfOpenFile=item.path;
     if(big){b.dataset.wfBig='1';b.append(' ',node('small',wfw('bBig',Math.round(max/1048576))));}
-    b.title=big?wfw('bBig',Math.round(max/1048576)):wfw('openTitle');return b;
+    b.title=big?wfw('bBig',Math.round(max/1048576)):wfw(markdown?'openMarkdown':'openTitle');return b;
 }
-async function wfBoardOpenPublished(path){const ref=await wfApi('/api/workflow/published/open',{path});workspaceOpen('document',ref);}
-async function wfBoardOpenPull(number,path){const ref=await wfApi('/api/workflow/board/open',{number,path});workspaceOpen('document',ref);}
 const wfBoardOpen=new Set();  // which comment lists are open: kept across the redraws of the board
 function wfBoardComments(list,key){
     const d=node('details');d.className='wf-bcomments';d.dataset.wfComments=String(list.length);d.open=wfBoardOpen.has(key);d.ontoggle=()=>{if(d.open)wfBoardOpen.add(key);else wfBoardOpen.delete(key);};
@@ -625,7 +716,8 @@ function wfBoardRow(row,item,max){
     if(row.kind==='solution'){
         el.dataset.wfPath=r.path;
         top.append(node('strong',r.problem?wfw('pubSolution')+' · '+wfw('pubProblem',r.problem):wfw('pubSolution')),stage);
-        files.append(wfBoardFile(wfw('pubSolution'),'solution',r.size>max,max,()=>wfBoardOpenPublished(r.path),()=>wfApi('/api/github/open',{what:'file',path:r.path})));
+        for(const rep of wfRepresentations(r))
+            files.append(wfBoardFile(rep,rep.format==='markdown'?'Markdown':wfw('pubSolution'),'solution',max));
         body.append(top);
         if(r.stamp){const s=node('small',wfStampText(r.stamp));s.className='wf-bstamp';s.dataset.wfStamp=r.stamp.key;body.append(s);
             const k=node('div');k.className='wf-bkey';const code=node('code',r.stamp.key);code.title=r.stamp.line;
@@ -639,8 +731,9 @@ function wfBoardRow(row,item,max){
         if(r.outdated){const o=node('span',wfw('bOutdated'));o.className='wf-pill';top.append(o);}
         body.append(top,node('small','@'+r.author+' · '+wfSummary({reviewers:r.reviewers,required_reviews:r.required,coordinator:r.coordinator,
             stale:r.stale.map(login=>({login})),blocking:r.blocking.map(login=>({login})),objections:r.objections.map(login=>({login}))})));
-        for(const p of r.pdfs)files.append(wfBoardFile(p.name==='thema.pdf'?wfw('pubStatement'):p.problem?wfw('pubSolution')+' · '+wfw('pubProblem',p.problem):wfw('pubSolution'),
-            p.name==='thema.pdf'?'statement':'solution',false,max,()=>wfBoardOpenPull(r.number,p.path),null));
+        for(const p of r.markdowns||[])files.append(wfBoardFile(p,wfProblemLabel(p,'Markdown'),'solution',max,r.number));
+        for(const p of r.pdfs)files.append(wfBoardFile(p,p.name==='thema.pdf'?wfw('pubStatement'):wfProblemLabel(p,wfw('pubSolution')),
+            p.name==='thema.pdf'?'statement':'solution',max,r.number));
         el.append(wfAvatar(r.author),body);
     }
     const number=row.kind==='solution'?r.pull:r.number;
@@ -678,7 +771,7 @@ function wfBoardDraw(el,c){
             shown++;
             const ex=node('article');ex.className='wf-bexam';ex.dataset.wfBexam=item.folder;
             const eh=node('div');eh.className='wf-pub-when';const period=node('span',item.period.replace(/_/g,' '));period.className='wf-pill';eh.append(node('strong',item.year),period);
-            if(item.statement)eh.append(wfBoardFile(wfw('pubStatement'),'statement',item.statement.size>max,max,()=>wfBoardOpenPublished(item.statement.path),()=>wfApi('/api/github/open',{what:'file',path:item.statement.path})));
+            if(item.statement)eh.append(wfBoardFile(item.statement,wfw('pubStatement'),'statement',max));
             ex.append(eh);for(const r of rows)ex.append(wfBoardRow(r,item,max));parts.push(ex);
             const f=wf.boardFocus;if(f&&f.course===c.id&&String(item.year)===String(f.year)&&item.period_id===f.period){ex.classList.add('wf-focus');wf.boardFocus=null;requestAnimationFrame(()=>ex.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'}));}
         }

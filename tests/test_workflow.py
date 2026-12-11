@@ -203,7 +203,8 @@ class Package(unittest.TestCase):
         self.assertNotEqual(*[package.fingerprint(p) for p in parts])  # two submissions, so two pull requests
 
     def test_refusals(self):
-        cases = [({'pdf': None}, 'no PDF'), ({'pdf': b'not a pdf'}, 'not a PDF'), ({'folder': '../x'}, 'exam folder'),
+        latex = {**self.DOC, 'format': 'latex', 'main': 'main.tex'}
+        cases = [({'pdf': None, 'document': latex, 'files': [{'path': 'main.tex', 'data': b'a'}]}, 'no PDF'), ({'pdf': b'not a pdf'}, 'not a PDF'), ({'folder': '../x'}, 'exam folder'),
                  ({'folder': ''}, 'exam folder'), ({'license_id': 'MIT'}, 'licence'),
                  ({'files': [{'path': 'other.md', 'data': b'x'}]}, 'main file'),
                  ({'files': [{'path': 'main.md', 'data': b'x'}, {'path': 'a<b>.md', 'data': b'x'}]}, 'not allowed')]
@@ -212,6 +213,20 @@ class Package(unittest.TestCase):
                 with self.assertRaises(package.Refused) as c:
                     self.build(**kw)
                 self.assertTrue(any(text in p for p in c.exception.problems), c.exception.problems)
+
+    def test_markdown_solution_without_pdf(self):
+        solution = '# Λύση\n\n$R=1$\n'.encode()
+        built = self.build(files=[{'path': 'main.md', 'data': solution}], pdf=None, document={**self.DOC, 'problem': '3a'})
+        self.assertEqual([(f['kind'], f['path'].rsplit('/', 2)[-2:]) for f in built['files']],
+                         [('source', ['lysi_3a', 'main.md']), ('manifest', ['lysi_3a', 'desmou.json'])])
+        self.assertEqual(built['files'][0]['data'], solution)
+        self.assertEqual(built['manifest']['format'], 'markdown')
+        self.assertEqual(package.markdown_text(b'\xef\xbb\xbf' + solution), solution.decode())
+        for data in (b'', b' \n', b'\xff', b'x\x00', b'x' * (package.MAX_MARKDOWN + 1)):
+            with self.subTest(length=len(data)), self.assertRaises(package.Refused):
+                self.build(files=[{'path': 'main.md', 'data': data}], pdf=None)
+        with self.assertRaisesRegex(package.Refused, 'semester, course, year and period'):
+            self.build(pdf=None, folder='one-part')
 
     def test_warnings(self):
         # Synthetic values built at run time: the privacy gate rejects any committed address or home path (as for D089's key armour).

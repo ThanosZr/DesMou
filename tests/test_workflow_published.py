@@ -51,6 +51,18 @@ class Parse(unittest.TestCase):
         self.assertIsNone(by[B]['statement'])
         self.assertEqual(by[C]['solutions'], [])  # a statement only: still an exam, with nothing published
 
+    def test_markdown_with_optional_pdf_is_one_solution_per_problem(self):
+        standalone, source, pdf = A + '/lysi_1/main.md', A + '/lysi_2/main.md', A + '/lysi_2.pdf'
+        fig = A + '/lysi_1/figures/plot 1.png'
+        tree = [entry(p) for p in (standalone, source, pdf, fig, A + '/lysi_1/figures/active.svg', A + '/lysi_9/other.md')]
+        for entries in (tree, tree[::-1]):
+            exam, = published.parse(entries)
+            first, second = exam['solutions']
+            self.assertEqual((first['problem'], first['format'], first['path']), ('1', 'markdown', standalone))
+            self.assertEqual([f['path'] for f in first['figures']], [fig])
+            self.assertEqual((second['problem'], second['path'], second['markdown']['path']), ('2', pdf, source))
+            self.assertEqual({f['path'] for f in published.exam_files(exam)}, {pdf, source, standalone})
+
     def test_newest_year_first_within_a_course(self):
         exams = published.parse([entry('1/Σ/2023/ΚΑΝ/lysi.pdf'), entry('1/Σ/2025/ΚΑΝ/lysi.pdf'), entry('1/Σ/2024/ΕΠΑΝ/lysi.pdf'), entry('1/Σ/2024/ΚΑΝ/lysi.pdf')])
         self.assertEqual([(e['year'], e['period']) for e in exams], [('2025', 'ΚΑΝ'), ('2024', 'ΕΠΑΝ'), ('2024', 'ΚΑΝ'), ('2023', 'ΚΑΝ')])
@@ -157,6 +169,28 @@ class Api(unittest.TestCase):
         inbox = Inbox(self.root)
         with self.assertRaises(KeyError):
             inbox.pdf(ref['file'])
+
+    def test_markdown_and_its_figures_use_the_listed_blobs(self):
+        body = '# Λύση\n\n![R](figures/R.png)\n'.encode()
+        image = b'\x89PNG\r\n\x1a\n'
+        path = B + '/lysi_2/main.md'
+        figure = 'figures/R.png'
+        self.put(path, body)
+        self.put(B + '/lysi_2/' + figure, image)
+        self.put(A + '/lysi/figures/R.png', b'\xff\xd8\xff')
+        self.api.published()
+        ref = self.api.published_open({'path': path, 'sha': blob_id(body)})
+        self.assertEqual((ref['format'], ref['text'], ref['figures']), ('markdown', body.decode(), {figure: blob_id(image)}))
+        self.assertEqual(self.api.published_open({'path': path, 'figure': figure, 'sha': blob_id(image)}), ('image/png', image))
+        for bad in ({'path': path, 'figure': '../figures/R.png', 'sha': blob_id(image)},
+                    {'path': path, 'figure': figure, 'sha': blob_id(b'elsewhere')},
+                    {'path': path, 'sha': blob_id(b'stale main')}):
+            with self.assertRaises(Problem):
+                self.api.published_open(bad)
+        self.repo.blobs[blob_id(body)] = b'changed'
+        with self.assertRaisesRegex(Problem, 'blob does not match'):
+            self.api.published_open({'path': path})
+        self.assertFalse(self.api.community.folder.exists())
 
     def test_the_folder_page_is_a_fixed_page_of_the_last_list(self):
         opened = []

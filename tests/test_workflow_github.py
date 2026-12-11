@@ -91,13 +91,47 @@ class Workflow(unittest.TestCase):
         self.assertIn(folder + '/lysi/figures/διάγραμμα.png', paths)
         self.assertEqual(next(f['sha256'] for f in pv['files'] if f['path'].endswith('/figures/διάγραμμα.png')), hashlib.sha256(png).hexdigest())
 
+    def test_send_markdown_without_pdf(self):
+        solver = self.sign_in('Solver')
+        text = '# Λύση του θέματος 2\n\n$R=1$\n'
+        doc = self.docs.create_from_text({'title': 'Λύση 2', 'course_id': None, 'course_title': 'Σήματα',
+                                          'year': '2025', 'period': 'ΚΑΝ', 'exam_label': '', 'problem': '2', 'lang': 'el'},
+                                         'solution.md', text.encode())
+        folder = '3ο_Εξάμηνο/Σήματα/2025/ΚΑΝ'
+        req = {'doc': doc['id'], 'folder': folder, 'license': 'CC-BY-SA-4.0'}
+        solver.upload_pdf(doc['id'], PDF)
+        attached = solver.preview(req)
+        solver.remove_pdf({'doc': doc['id']})
+        native = solver.preview(req)
+        self.assertTrue(native['ok'])
+        self.assertIsNone(native['pdf'])
+        with self.assertRaises(Problem) as c:
+            solver.prepare({**req, 'fingerprint': attached['fingerprint']})
+        self.assertEqual(c.exception.status, 409)
+        prep = solver.prepare({**req, 'fingerprint': native['fingerprint']})
+        sent = solver.send({'id': prep['id'], 'fingerprint': native['fingerprint']})
+        detail = solver.pull({'number': sent['pull']['number']})
+        files = {f['path']: f['blob'] for f in detail['files']}
+        self.assertEqual(set(files), {folder + '/lysi_2/' + f for f in ('main.md', 'desmou.json')})
+        self.assertEqual(files[folder + '/lysi_2/main.md'], keys.git_blob_sha(text.encode()))
+
+        reviewer = self.api('RevA')
+        (markdown,) = detail['markdowns']
+        read = {'number': sent['pull']['number'], 'head': detail['pull']['head'],
+                'path': markdown['path'], 'sha': markdown['sha']}
+        self.assertEqual(reviewer.pull_open(read)['text'], text)
+        with self.assertRaises(Problem) as c:
+            reviewer.pull_open({**read, 'head': '0' * 40})
+        self.assertEqual(c.exception.status, 409)
+
     def test_full_workflow(self):
         solver = self.sign_in('Solver')
         doc = self.document()
         folder = '3ο_Εξάμηνο/Σήματα/2025/ΚΑΝ'
-        refused = solver.preview({'doc': doc, 'folder': folder, 'license': 'CC-BY-SA-4.0'})
-        self.assertFalse(refused['ok'])
-        self.assertTrue(any('no PDF' in p for p in refused['problems']))
+        native = solver.preview({'doc': doc, 'folder': folder, 'license': 'CC-BY-SA-4.0'})
+        self.assertTrue(native['ok'])
+        self.assertIsNone(native['pdf'])
+        self.assertEqual([f['kind'] for f in native['files']], ['source', 'manifest'])
         solver.upload_pdf(doc, PDF)
         pv = solver.preview({'doc': doc, 'folder': folder, 'license': 'CC-BY-SA-4.0'})
         self.assertTrue(pv['ok'], pv)

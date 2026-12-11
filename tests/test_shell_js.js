@@ -78,6 +78,7 @@ ok(sheet.includes('0:2 5:4'), 'the distribution in one cell');
 // other scripts); an id the page does not know shows no card.
 run(`var calls = [], connected = true, childNonce = '';
   function viewerOpen(r) { calls.push(['viewer', r.name]); } function docsCreate(f, t, o) { calls.push(['create', o.course, o.exam]); }
+  function docsImportMarkdown(o) { calls.push(['import', o.course, o.exam]); }
   function docsOpenEditor(id) { calls.push(['editor', id]); } function chatOpen(id) { calls.push(['chat', id]); } function chatCourseChannel(id) { return id === 'c1' ? 'course:1' : null; } function chatSelect(id) { calls.push(['select', id]); }
   function chatJump(id) { calls.push(['jump', id]); } function dsw(k) { return k === 'f_markdown' ? 'Markdown' : k; }`);
 context.data = { snapshot: 's1', flows: {}, courses: [{ id: 'c1', title: 'Σήματα και Συστήματα', map_row: 'Κ', semesters: [4] }],
@@ -93,9 +94,9 @@ eq(labels(course).length, 4, 'a course: exams, chat, statistics, Forum');
 const exam = run(`shellCardSpec('exam', 'c1\\n2025\\nfeb')`);
 eq([exam.title, exam.line, exam.side], ['Φεβρουάριος 2025', 'Σήματα και Συστήματα', 'below'], 'an exam session’s card');
 eq(JSON.parse(JSON.stringify(exam.facts)), ['📄 2 θέματα', '✎ 1 δικά σου', '📅 2025-02-10 09:00'], 'papers, own solutions, the date');
-eq(labels(exam), ['📄 θέματα.pdf', '📄 λύσεις.pdf', '✍️ Νέα λύση εδώ', '💬 #σηματα-και-συστηματα', '📊 Στατιστικά'], 'its papers, a new solution here, the chat and the statistics');
-eq(run(`(() => { calls.length = 0; const s = shellCardSpec('exam', 'c1\\n2025\\nfeb'); s.links[0][1](); s.links[2][1](); s.links[3][1](); return calls; })()`),
-  [['viewer', 'θέματα.pdf'], ['create', 'c1', '2025\nfeb'], ['chat', 'c1']], 'each link does what it says');
+eq(labels(exam), ['📄 θέματα.pdf', '📄 λύσεις.pdf', '✍️ Νέα λύση εδώ', 'Εισαγωγή αρχείου Markdown', '💬 #σηματα-και-συστηματα', '📊 Στατιστικά'], 'its papers, a new solution here, the chat and the statistics');
+eq(run(`(() => { calls.length = 0; const s = shellCardSpec('exam', 'c1\\n2025\\nfeb'); s.links[0][1](); s.links[2][1](); s.links[3][1](); s.links[4][1](); return calls; })()`),
+  [['viewer', 'θέματα.pdf'], ['create', 'c1', '2025\nfeb'], ['import', 'c1', '2025\nfeb'], ['chat', 'c1']], 'each link does what it says');
 eq(run(`(() => { connected = false; const s = shellCardSpec('exam', 'c1\\n2024\\njun'); connected = true; return [s.title, s.facts.length, s.links.length]; })()`), ['Ιούνιος 2024', 2, 3],
   'without a connection there is no new solution; no date shows no date');
 eq(run(`(() => { const s = shellCardSpec('exam', 'c1\\n?\\nfeb'); return s.title; })()`), 'feb άγνωστο έτος', 'an unknown year is said so');
@@ -137,8 +138,8 @@ run(`function chatOpenThread(c, y, p) { calls.push(['thread', c, y, p]); } funct
   data.artifacts.push({ course_id: 'ntua-ece:course:1', year: 2025, period: 'feb', raw_period: 'Φεβρουάριος', path: 'n1/2025/feb/θέματα.pdf', blob: 'n1' });
   chat.state.threads = [{ id: 'exam:1:2025:feb', course: 'course:1', year: 2025, period: 'feb', count: 3, last_seq: 9, last_at: Date.UTC(2026, 10, 28, 12), unread: 1 }];`);
 const thread = run(`shellCardSpec('exam', 'ntua-ece:course:1\\n2025\\nfeb')`);
-eq(labels(thread), ['📄 θέματα.pdf', '✍️ Νέα λύση εδώ', '💬 Νήμα · 3 μηνύματα', '📊 Στατιστικά'], 'an exam session with a thread: its link, with the count, before the statistics');
-eq(run(`(() => { calls.length = 0; shellCardSpec('exam', 'ntua-ece:course:1\\n2025\\nfeb').links[2][1](); return calls; })()`), [['thread', 'ntua-ece:course:1', '2025', 'feb']], 'it opens the thread of this exam session');
+eq(labels(thread), ['📄 θέματα.pdf', '✍️ Νέα λύση εδώ', 'Εισαγωγή αρχείου Markdown', '💬 Νήμα · 3 μηνύματα', '📊 Στατιστικά'], 'an exam session with a thread: its link, with the count, before the statistics');
+eq(run(`(() => { calls.length = 0; shellCardSpec('exam', 'ntua-ece:course:1\\n2025\\nfeb').links[3][1](); return calls; })()`), [['thread', 'ntua-ece:course:1', '2025', 'feb']], 'it opens the thread of this exam session');
 eq(labels(run(`shellCardSpec('exam', 'ntua-ece:course:1\\n2024\\njun')`)).filter((l) => l.startsWith('💬')), ['💬 Ξεκίνα το νήμα'], 'a session whose thread has no message offers to start it');
 eq(labels(run(`shellCardSpec('exam', 'ntua-ece:course:1\\n?\\nfeb')`)).filter((l) => l.startsWith('💬')), [], 'a session of no year has no thread');
 eq(labels(run(`shellCardSpec('exam', 'c1\\n2025\\nfeb')`)).filter((l) => /Νήμα|νήμα/.test(l)), [], 'a course that is not a numbered course of the catalogue has none');

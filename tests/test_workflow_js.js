@@ -15,6 +15,10 @@ eq(run(`wfDefaultFolder({statement: {path: '1o_Εξάμηνο/Γραμμική_�
 eq(run(`wfDefaultFolder({statement: null, course_id: 'c1', year: '2024', period: 'ΕΠΑΝ'})`), '3ο_Εξάμηνο/Σήματα_και_Συστήματα/2024/ΕΠΑΝ', 'course/year/period');
 eq(run(`wfDefaultFolder({statement: {sha256: 'x', name: 'a.pdf'}, course_id: 'c1', year: '?', period: 'ΚΑΝ'})`), '', 'unknown year: the person types it');
 eq(run(`wfDefaultFolder(undefined)`), '', 'no document');
+context.data.folders = [{ path: '3ο_Εξάμηνο/Σήματα/2025/KΑΝ', course_id: 'c1', year: 2025, period: 'regular-unspecified', raw_period: 'KΑΝ' }];
+eq(run(`wfDefaultFolder({course_id: 'c1', year: '2025', period: 'regular-unspecified'})`), '3ο_Εξάμηνο/Σήματα/2025/KΑΝ', 'use the catalogue exam folder as written');
+context.ORG_PERIOD_RAW = { 'regular-unspecified': 'ΚΑΝ', resit: 'ΕΠΑΝ' };
+eq(run(`wfDefaultFolder({course_id: 'c1', year: '2025', period: 'resit'})`), '3ο_Εξάμηνο/Σήματα_και_Συστήματα/2025/ΕΠΑΝ', 'use the Mplas period for a new folder');
 // Warnings with and without a file name; unknown words fall back to the key.
 eq(run(`wfWarning('ai_unchecked:main.md')`), 'Μη ελεγμένο κείμενο AI στο main.md: έλεγξέ το ή αφαίρεσε τη σημείωση.', 'warning with file');
 eq(run(`wfWarning('cover_names')`), 'Το εξώφυλλο έχει ονόματα: γίνονται δημόσια.', 'warning without file');
