@@ -16,8 +16,8 @@ Object.assign(settingsWords.el,{workspace:'Ανοιχτές προβολές',gr
 Object.assign(settingsWords.en,{intro:'Show the startup picture when DesMou opens (applies the next time it opens)'});
 // D436 (USER 22:29): the live Ocean Drive scene runs only if chosen here and its pictures are installed; heavy for the graphics card (its first build took 44 s on an RTX 5060 under Windows).
 // D446 (P1): which engine draws the scene while the new one is built, and its tier (plan §3)
-Object.assign(settingsWords.en,{sceneEngine:'Scene engine',se_classic:'The current one (default)',se_new:'The new one (being built: road, sand, sea, palms, cars; its sky and light come next)',sceneQuality:'Scene quality',sq_auto:'Automatic (by the graphics card)'});
-Object.assign(settingsWords.el,{sceneEngine:'Μηχανή της σκηνής',se_classic:'Η τωρινή (προεπιλογή)',se_new:'Η νέα (υπό κατασκευή: δρόμος, άμμος, θάλασσα, φοίνικες, αυτοκίνητα· ουρανός και φως έρχονται μετά)',sceneQuality:'Ποιότητα της σκηνής',sq_auto:'Αυτόματη (από την κάρτα γραφικών)'});
+Object.assign(settingsWords.en,{sceneEngine:'Scene engine',se_classic:'The current one (default)',se_new:'The new one (being built: road, sea, palms, sky and light, hotels, traffic, the final image; tuning comes next)',seNeeds:'The new engine still needs: {x}. Until then the current one is shown.',seNeedCore:'the engine\'s core (installed when you save)',seNeedFiles:'the Ocean Drive pictures (the button below)',seReady:'The new engine has everything it needs.',sceneQuality:'Scene quality',sq_auto:'Automatic (by the graphics card)'});
+Object.assign(settingsWords.el,{sceneEngine:'Μηχανή της σκηνής',se_classic:'Η τωρινή (προεπιλογή)',se_new:'Η νέα (υπό κατασκευή: δρόμος, θάλασσα, φοίνικες, ουρανός και φως, ξενοδοχεία, κίνηση, τελική εικόνα· το φινίρισμα έρχεται μετά)',seNeeds:'Για τη νέα μηχανή λείπουν ακόμη: {x}. Ως τότε δείχνεται η τωρινή.',seNeedCore:'ο πυρήνας της μηχανής (μπαίνει με την Αποθήκευση)',seNeedFiles:'οι εικόνες του Ocean Drive (το κουμπί από κάτω)',seReady:'Η νέα μηχανή έχει ό,τι χρειάζεται.',sceneQuality:'Ποιότητα της σκηνής',sq_auto:'Αυτόματη (από την κάρτα γραφικών)'});
 Object.assign(settingsWords.en,{scene:'Live Ocean Drive scene (3D, heavy for the graphics card; only with the pictures below installed; applies the next time DesMou opens)'});
 // D385: the left menu's symbols, in one colour as before or each in its own soft colour.
 Object.assign(settingsWords.en,{rail:'Left menu symbols',rl_mono:'One colour (as before)',rl_color:'Each in its own soft colour'});
@@ -169,6 +169,11 @@ function settingsApply(previous){
     settingsMenuApply(); // USER D250
     if(previous&&(previous.infra?.url||'')!==(settingsValue.infra?.url||''))settingsInfraCheck(true); // track G (D322)
     if(typeof globeApplied==='function')globeApplied(previous); // D443: the first choice of the globe installs the engine's core
+    // D451: choosing the new scene engine installs the engine's core as the globe does (the same pinned packages, D440); the scene's
+    // pictures stay their own press (146 MB)
+    const w=settingsValue?.workspace||{};
+    if(w.scene===true&&w.scene_engine==='new'&&typeof globeCoreInstall==='function'&&typeof globeCoreReady==='function'&&!globeCoreReady())
+        globeCoreInstall().then(()=>settingsSceneDraw(),()=>{});
 }
 async function settingsLoad(){
     try{const r=await api('/api/settings');const previous=settingsValue;settingsValue=r.value;settingsRevision=r.revision;settingsStatus=r.status;settingsLoaded=true;settingsApply(previous);}
@@ -195,10 +200,16 @@ function settingsSceneRow(){
     const row=node('div');row.className='settings-infra-row';row.id='settings-scene';
     const get=button('',e=>{e.preventDefault();settingsSceneInstall();});get.id='settings-scene-get';get.type='button';
     const state=node('p');state.id='settings-scene-state';state.className='settings-hint';state.setAttribute('role','status');
-    row.append(get,state);return row;
+    // D451: what the new engine still lacks (the owner, 11/12/2026 14:41: he chose nothing and saw the current one, without a word why)
+    const needs=node('p');needs.id='settings-scene-needs';needs.className='settings-hint';needs.setAttribute('role','status');
+    if(!settingsSceneRow.bound){settingsSceneRow.bound=true;document.addEventListener('change',e=>{if(e.target?.id==='settings-scene-engine')settingsSceneDraw();});}
+    row.append(needs,get,state);return row;
 }
 function settingsSceneDraw(){
     const b=$('settings-scene-get'),p=$('settings-scene-state');if(!b||!p)return;
+    const needs=$('settings-scene-needs'),engine=$('settings-scene-engine')?.value||'classic',core=typeof globeCore!=='undefined'?globeCore?.groups?.core:null;
+    if(needs){const lack=[...(core&&!core.installed?[sw('seNeedCore')]:[]),...(settingsSceneState&&!settingsSceneState.installed?[sw('seNeedFiles')]:[])];
+        needs.hidden=engine!=='new';needs.textContent=lack.length?sw('seNeeds').replace('{x}',lack.join(', ')):sw('seReady');}
     const st=settingsSceneState,job=st?.job,mb=st?(st.bytes/1e6).toFixed(1).replace('.',typeof lang==='string'&&lang==='el'?',':'.'):'…';
     b.textContent=sw('sceneGet').replace('{mb}',mb);
     b.hidden=!!st?.installed;b.disabled=!st||job?.state==='running';

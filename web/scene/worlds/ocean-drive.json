@@ -11,14 +11,15 @@
     {
       "hour": 5.0,
       "sky": "night",
-      "exposure": 0.0,
+      "exposure": 0.15,
       "lut": "night_teal_magenta",
       "fog": 0.008,
       "wind": 0.3,
       "lamps": 1,
       "hdri": "night_sky",
       "hdriIntensity": 4.0,
-      "hdriFrom": 15
+      "hdriFrom": 15,
+      "bloom": 1.25
     },
     {
       "hour": 6.5,
@@ -51,19 +52,21 @@
       "lamps": 1,
       "hdri": "dusk_sky",
       "hdriIntensity": 0.5,
-      "hdriFrom": 30
+      "hdriFrom": 30,
+      "bloom": 1.1
     },
     {
       "hour": 22.0,
       "sky": "night",
-      "exposure": 0.0,
+      "exposure": 0.15,
       "lut": "night_teal_magenta",
       "fog": 0.008,
       "wind": 0.35,
       "lamps": 1,
       "hdri": "night_sky",
       "hdriIntensity": 4.0,
-      "hdriFrom": 15
+      "hdriFrom": 15,
+      "bloom": 1.25
     }
   ],
   "textures": {
@@ -396,13 +399,19 @@
         "#a8ccfa"
       ],
       "seed": 3,
-      "texture": "stucco"
+      "texture": "stucco",
+      "neon": [
+        "#ff3fa4",
+        "#36e8ff",
+        "#b45cff",
+        "#ffd23f"
+      ]
     },
     {
       "kind": "traffic",
       "lanes": [
-        -2.1,
-        2.1
+        -1.04,
+        1.04
       ],
       "cars": [
         "car_taxi",
@@ -413,7 +422,11 @@
         "car_sports"
       ],
       "density": 0.5,
-      "seed": 5
+      "seed": 5,
+      "speed": [
+        10,
+        15
+      ]
     }
   ],
   "profiles": {
@@ -488,6 +501,96 @@
       "palms": 900,
       "budgetMs": 16.7,
       "shadowFar": 250
+    }
+  },
+  "grades": {
+    "dawn_pink": {
+      "temperature": 0.12,
+      "tint": 0.18,
+      "saturation": 1.06,
+      "contrast": 1.03,
+      "lift": [
+        0.03,
+        0.01,
+        0.04
+      ],
+      "gain": [
+        1.04,
+        0.97,
+        1.0
+      ]
+    },
+    "day_warm": {
+      "temperature": 0.22,
+      "saturation": 1.18,
+      "contrast": 1.08,
+      "lift": [
+        0.0,
+        0.0,
+        0.01
+      ],
+      "gain": [
+        1.03,
+        1.0,
+        0.95
+      ]
+    },
+    "dusk_orange": {
+      "temperature": 0.4,
+      "tint": 0.08,
+      "saturation": 1.22,
+      "contrast": 1.1,
+      "hue": -2,
+      "lift": [
+        0.03,
+        0.0,
+        0.04
+      ],
+      "gain": [
+        1.08,
+        0.97,
+        0.86
+      ]
+    },
+    "night_teal_magenta": {
+      "temperature": -0.3,
+      "tint": 0.1,
+      "saturation": 1.2,
+      "contrast": 1.12,
+      "lift": [
+        0.0,
+        0.025,
+        0.045
+      ],
+      "gain": [
+        1.06,
+        0.94,
+        1.06
+      ]
+    }
+  },
+  "post": {
+    "tonemap": "aces",
+    "lut": 32,
+    "gradeStrength": 1,
+    "exposure": {
+      "adapt": true,
+      "range": 0.4,
+      "speed": 1.5
+    },
+    "bloom": {
+      "intensity": 0.55,
+      "threshold": 1.2,
+      "smoothing": 0.3,
+      "radius": 0.6
+    },
+    "lens": {
+      "vignette": 0.45,
+      "grain": 0.25,
+      "aberration": 0.0025
+    },
+    "taa": {
+      "feedback": 0.9
     }
   }
 }

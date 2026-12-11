@@ -158,8 +158,14 @@ def run(browser, server):
     # D441: the render-backend contract on the three.js backend, in DesMou's page: the same conformance run as on the
     # recording backend in Node, then a picture through it and a pick of a known instance
     rb = page.evaluate(RB)
-    # D449: version 2: the sky's dome and light, the water, fog, a sky light from a geometry refused
-    require(rb['conformance']['version'] == 2 and rb['conformance']['refused'] == ['bad-param', 'unknown-param', 'unknown-material', 'bad-param']
+    # D449: version 2: the sky's dome and light, the water, fog, a sky light from a geometry refused; D451: version 3: a colour table,
+    # every pass of the contract switched off and on after compile (a frame drawn each time), a program's own parameter refused then,
+    # more instances drawn than a set holds refused
+    c = rb['conformance']
+    order = ['taa', 'exposure', 'bloom', 'tonemap', 'lut3d', 'smaa', 'fxaa', 'lens']
+    require(c['version'] == 3 and c['passes'] == order and c.get('lut') and c['badLut'] == 'bad-lut' and c['fixedAfter'] == 'unsupported'
+            and c['switched'] == order and c['stats']['passesOn'] == order and c['badDrawn'] == 'bad-count', 'the contract\'s version 3 on three.js: %r' % c)
+    require(rb['conformance']['version'] == 3 and rb['conformance']['refused'] == ['bad-param', 'unknown-param', 'unknown-material', 'bad-param']
             and rb['conformance']['badTransforms'] == 'bad-transforms' and rb['conformance']['badHandle'] == 'bad-handle'
             and rb['conformance']['badSource'] == 'bad-handle' and rb['conformance'].get('skyLight') and rb['conformance'].get('fog')
             and rb['conformance']['compiled'] and rb['conformance']['stats']['draws'] >= 4, 'the contract on three.js: %r' % rb['conformance'])

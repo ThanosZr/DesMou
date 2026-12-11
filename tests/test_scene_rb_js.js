@@ -24,7 +24,7 @@ async function main() {
   try {
     const C = await import(pathToFileURL(path.join(dir, 'contract.js')).href);
     const { rbOpen } = await import(pathToFileURL(path.join(dir, 'record.js')).href);
-    eq(C.RB_VERSION, 2, 'contract version');
+    eq(C.RB_VERSION, 3, 'contract version');
     eq(Object.keys(C.RB_MATERIALS), ['pbr', 'unlit', 'emissive', 'water', 'foliage', 'line', 'point', 'sprite', 'sky'], 'the material kinds');
     eq(C.RB_LIGHTS, ['sun', 'point', 'spot', 'ambient', 'sky'], 'the light types');
     eq(C.RB_PASS_ORDER.slice().sort(), Object.keys(C.RB_PASSES).sort(), 'every pass has its place in the order');
@@ -65,17 +65,34 @@ async function main() {
     eq(C.rbFog({ color: 0x102030, density: 0.01 }), { color: 0x102030, density: 0.01 }, 'fog');
     refuse(() => C.rbFog({ density: 1 }), 'bad-param');
     refuse(() => C.rbFogParam('height', 1), 'unknown-param');
+    // v3 (D451): the 3D tables, the passes' switches, a program's own parameters only before compile(), the order
+    eq(C.RB_PASS_ORDER, ['taa', 'exposure', 'bloom', 'tonemap', 'lut3d', 'smaa', 'fxaa', 'lens'], 'TAA first, on the HDR image; the lens last');
+    eq(C.rbLut({ size: 2, data: new Uint8Array(32) }).size, 2, 'a 2³ table');
+    refuse(() => C.rbLut({ size: 1, data: new Uint8Array(4) }), 'bad-lut');
+    refuse(() => C.rbLut({ size: 4, data: new Uint8Array(255) }), 'bad-lut');
+    refuse(() => C.rbLut({ size: 2, data: new Float32Array(32) }), 'bad-lut');
+    for (const kind of Object.keys(C.RB_PASSES)) eq(C.rbPassParams(kind, { on: false }), { on: false }, kind + ' can be switched off');
+    eq(C.rbPassParam('bloom', 'intensity', 2, true), 2, 'the bloom moved after compile');
+    refuse(() => C.rbPassParam('bloom', 'levels', 4, true), 'unsupported');
+    refuse(() => C.rbPassParam('tonemap', 'mode', 'aces', true), 'unsupported');
+    eq(C.rbPassParam('tonemap', 'mode', 'aces', false), 'aces', 'a program\'s own before compile');
+    refuse(() => C.rbPassParams('exposure', { range: 5 }), 'bad-param');
+    refuse(() => C.rbPassParams('lut3d', { lut: 0 }), 'bad-param');
 
     const rb = await rbOpen({ width: 640, height: 360 });
     const seen = await C.rbConformance(rb);
-    eq(seen.version, 2, 'the backend speaks version 2');
+    eq(seen.version, 3, 'the backend speaks version 3');
     eq(seen.refused, ['bad-param', 'unknown-param', 'unknown-material', 'bad-param'], 'the conformance run\'s refusals');
     ok(seen.compiled && seen.handles, 'compiled, handles distinct');
     eq(seen.stats.draws, 4, 'a ground node, one instanced set, the sky\'s dome and the water are drawn');
     ok(Number.isInteger(seen.skyLight) && Number.isInteger(seen.fog), 'a sky light from the sky material, and fog');
     eq(seen.badSource, 'bad-handle', 'a sky light from a geometry is refused');
-    eq(seen.stats.frames, 2, 'two frames');
+    eq(seen.stats.frames, 2 + Object.keys(C.RB_PASSES).length + 1, 'two frames, one with each pass off, one after the moves');
     eq(seen.stats.passes, C.RB_PASS_ORDER, 'the passes in their order');
+    eq(seen.switched, C.RB_PASS_ORDER, 'each pass switched off and on after compile');
+    eq([seen.badLut, seen.fixedAfter], ['bad-lut', 'unsupported'], 'a short table refused; the bloom\'s levels refused after compile');
+    eq(seen.badDrawn, 'bad-count', 'more instances drawn than the set holds: refused');
+    eq(seen.stats.passesOn, C.RB_PASS_ORDER, 'all on again');
     eq(seen.pickMiss, null, 'a pick outside the canvas finds nothing');
     eq([seen.badTransforms, seen.badHandle], ['bad-transforms', 'bad-handle'], 'bad transforms and a foreign handle refused');
 
@@ -102,6 +119,14 @@ async function main() {
     refuse(() => r2.set(plain, 'refresh', true), 'unknown-param');
     r2.fog({});
     refuse(() => r2.fog({}), 'unsupported');
+    // v3 on the recording backend: a pass of a kind once; a table's handle must be a texture; the record of a pass
+    const lutH = r2.lut({ size: 2, data: new Uint8Array(32) });
+    const grade = r2.pass('lut3d', { lut: lutH, strength: 0.5 });
+    refuse(() => r2.pass('lut3d', {}), 'unsupported');
+    refuse(() => r2.pass('bloom', { levels: 9 }), 'bad-param');
+    refuse(() => r2.set(grade, 'lutB', mat), 'bad-handle');
+    r2.set(grade, 'on', false);
+    eq(r2.passOf(grade), { kind: 'lut3d', lut: lutH, strength: 0.5, on: false }, 'the pass as set');
     r2.dispose();
     refuse(() => r2.geometry({ shape: 'box' }), 'disposed');
 

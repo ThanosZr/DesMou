@@ -30,7 +30,8 @@ export function cycleAt(keys, hour) {
   const a = keys[(i - 1 + n) % n], b = keys[i];
   const span = wrap24(b.hour - a.hour) || 24, w = smooth(0, 1, wrap24(h - a.hour) / span);
   const lerp = (x, y) => x + (y - x) * w;
-  return { a, b, w, exposure: lerp(a.exposure, b.exposure), fog: lerp(a.fog, b.fog), wind: lerp(a.wind, b.wind), lamps: lerp(a.lamps, b.lamps) };
+  return { a, b, w, exposure: lerp(a.exposure, b.exposure), fog: lerp(a.fog, b.fog), wind: lerp(a.wind, b.wind), lamps: lerp(a.lamps, b.lamps),
+           bloom: lerp(a.bloom ?? 1, b.bloom ?? 1) };
 }
 
 // the sun: rises at 06:24 over the sea (east, 90°), 70° high at 13:09 in the south, sets at 19:54 behind the city (west);
@@ -69,7 +70,7 @@ export function cycleState(world, hour) {
   const hdri = { a: ea || null, b: eb || null, weightA: ea ? 1 - w : 0, weightB: eb ? w : 0,
                  intensity: ea && eb ? mix(key.a.hdriIntensity, key.b.hdriIntensity) : (ea ? key.a.hdriIntensity : eb ? key.b.hdriIntensity : 0),
                  from: ea && eb ? mix(key.a.hdriFrom, key.b.hdriFrom) : (ea ? key.a.hdriFrom : eb ? key.b.hdriFrom : 90) };
-  return { hour: wrap24(hour), key, sun, moon, day, sunLight, moonLight, stars, exposure, hdri,
+  return { hour: wrap24(hour), key, sun, moon, day, sunLight, moonLight, stars, exposure, hdri, bloom: key.bloom,
            sky: { turbidity: mix(sa.turbidity, sb.turbidity), rayleigh: mix(sa.rayleigh, sb.rayleigh), mie: mix(sa.mie, sb.mie), mieG: mix(sa.mieG, sb.mieG) },
            fog: { color: mix3(sa.fog, sb.fog), density: key.fog }, sunColor: mix3(sa.sun, sb.sun) };
 }

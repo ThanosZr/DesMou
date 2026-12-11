@@ -195,3 +195,12 @@ Downloaded with the owner's yes (D440) from registry.npmjs.org, each tarball che
 | `street_lamp_01_l2.glb` | 1779388 | `e2b7d084b23e0fc9045bd1df2af711648ac8f115c9f7c6e63460b7cfa87b893c` |  | Poly Haven, Street Lamp 01 (1k glTF: `.gltf`, `.bin` and its three 1k JPEGs), Josh Dean (https://polyhaven.com/a/street_lamp_01) | derived: `gltfpack -si 0.06 -se 0.08 -sp -noq` (gltfpack 1.3.0, MIT) from `street_lamp_01_1k.gltf`; its textures embedded |
 | `victoria_sunset_2k.hdr` | 6698120 | `473446313876e7b997dfa4762766ed6bb2e317b412daeac6e20b7588e6234176` | `93fb129b74009213fac7a77e20f06748` | Poly Haven, Victoria Sunset, Greg Zaal (https://polyhaven.com/a/victoria_sunset) | original |
 | `yughues_palms_readme.txt` | 853 | `afe0b5b6179ffbc56127b16cc5344bb40f90d20383a2512d3727852301fa5597` |  | OpenGameArt, Free palm treeZ v3, Yughues (Nobiax) (its readme with the licence) (https://opengameart.org/node/6731) | original (as in `ocean-assets-v1`) |
+
+## D451 — P3 (the final image) and P4 (the city): methods, no new download (11/12/2026)
+
+Nothing was downloaded for P3 or P4: the hotels are generated from the world's `block` rule (the stucco of `ocean-assets-v2`, `beige_wall_001`, Poly Haven, CC0), the traffic uses the Kenney car kit already in the Release, the colour tables are baked from the world's `grades`. The methods written again in our own code (no code copied):
+- Brian Karis, *High Quality Temporal Supersampling*, SIGGRAPH 2014 Advances in Real-Time Rendering: the jitter, the history reprojected, the neighbourhood clamp, the 1/(1+luma) weighting (`web/scene/rb/three-post.js`, the `taa` pass).
+- Marco Salvi, *An Excursion in Temporal Supersampling*, GDC 2016: the variance clip of the history (the same pass).
+- The Halton low-discrepancy sequence (bases 2 and 3) for the jitter's 8 positions.
+- The ACES filmic tone mapping and the colour grade's operations (white balance, lift/gamma/gain as a colourist's wheels, contrast, a hue rotation about the grey axis, saturation about luma), the GTA V timecycle's grade per key (Courrèges, plan §7): `web/scene/parts/grade.js`; the tone mapping is three.js's own (`ACESFilmicToneMapping`, MIT, R015) through pmndrs/postprocessing's `ToneMappingEffect` (Zlib, R016).
+- Miami Beach's art-deco hotels (pastel stucco, eyebrow ledges over the windows, vertical fins, stepped crowns, neon) as the generator's vocabulary; no picture or model of a real building is used.

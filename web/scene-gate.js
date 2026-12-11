@@ -19,7 +19,11 @@ function sceneEngineMount(host, opts = {}) {
     tier: () => (mount ? mount.tier() : null), drawn: () => (mount ? mount.drawn() : {}), setQuality(q) { if (mount) mount.setQuality(q); },
     // D449 (P2): the day's hour (null: the drive's) and what lights the scene
     setHour(hr) { if (mount) mount.setHour(hr); }, hour: () => (mount ? mount.hour() : null), lighting: () => (mount ? mount.lighting() : null),
-    frames: () => (mount ? mount.frames() : 0) };
+    frames: () => (mount ? mount.frames() : 0),
+    // D451 (P3, P4): the final image's layers and their switches, a fixed moment of the drive, the city, the debug overlay
+    layers: () => (mount ? mount.layers() : {}), setLayer: (k, on) => (mount ? mount.setLayer(k, on) : false), setDrive(t) { if (mount) mount.setDrive(t); },
+    image: () => (mount ? mount.image() : null), city: () => (mount ? mount.city() : null), debugInfo: () => (mount ? mount.debugInfo() : null),
+    debug: (on) => (mount ? mount.debug(on) : false) };
   const quality = document.documentElement.dataset.sceneQuality || 'auto';
   import('/scene/scene.js').then(({ sceneMount }) => sceneMount(host, { quality,
     onReady: (info) => { if (stopped) return; h.info = info; if (opts.onReady) opts.onReady(info); },

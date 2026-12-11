@@ -81,6 +81,13 @@ def running_server(root):
         thread.join()
         server.server_close()
         server.scheduler.close()
+        # D450: the server's request threads are daemons, so server_close() does not wait for them; one still answering (its
+        # library connection open) kept library.sqlite3 when the caller removed the folder on Windows (WinError 32, windows_e2e
+        # at 6300dee). They are waited for here, briefly: each one ends when its browser connection does.
+        deadline = time.monotonic() + 10
+        for t in threading.enumerate():
+            if t is not threading.current_thread() and 'process_request_thread' in t.name:
+                t.join(max(0.0, deadline - time.monotonic()))
 
 
 def run_session(browser, server, first):

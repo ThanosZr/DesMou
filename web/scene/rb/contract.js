@@ -30,8 +30,23 @@
 //   re-read when set(light, 'refresh', true);
 // - fog({color, density}): exponential fog, its colour and density set at run time (made before compile());
 // - caps.lights lists the light types a backend draws and caps.fog says whether it has fog.
+//
+// Version 3 (D451, P3 of the plan: the final image, its three layers and the anti-aliasing):
+// - lut({size, data}): a 3D colour table of size³ RGBA8 texels (red fastest, then green, then blue) over sRGB-encoded colour, a
+//   texture of the lut3d pass; the pass blends two (`lut`, `lutB` by `mix`: the timecycle's two keys) by `strength`;
+// - every pass takes `on` (default true): the debug overlay's switch, at any time, building no program;
+// - set(pass, name, value) after compile(): every parameter but a program's own (RB_PASS_FIXED: bloom.levels, tonemap.mode,
+//   smaa.preset), so the timecycle moves the exposure, the bloom and the grade every frame;
+// - exposure: `value` in stops, and with `adapt` the eye's adaptation to the image's average luminance (towards middle grey,
+//   within ± `range` stops, at `speed`), measured on the card, never read back;
+// - taa: with it on, the backend jitters every frame itself (Halton 2, 3: 8 positions within the pixel), reprojects the history
+//   by the depth and the camera's last view, clamps it to the pixel's neighbourhood and keeps `feedback` of it; jitter(x, y) is
+//   for a backend without it;
+// - RB_PASS_ORDER: the anti-aliasing in time first, on the HDR image (before the light layer); the lens and screen layer last;
+// - drawn(instances, n): only the first n instances of a set are drawn (a set is made at its capacity; a level of detail packs
+//   the instances it shows first, so the others cost nothing: before, an instance held at scale 0 was still drawn).
 
-export const RB_VERSION = 2;
+export const RB_VERSION = 3;
 
 export const RB_SHAPES = Object.freeze(['sphere', 'plane', 'box', 'ring']);
 export const RB_SPACES = Object.freeze(['srgb', 'linear']);
@@ -62,17 +77,21 @@ export const RB_MATERIALS = Object.freeze({
 });
 
 export const RB_PASSES = Object.freeze({
-  bloom: { intensity: num(0, 20), threshold: num(0, 100), smoothing: num(0, 1), levels: num(1, 8) },
-  exposure: { value: num(-10, 10), adapt: flag },
-  tonemap: { mode: { type: 'enum', of: ['agx', 'aces', 'neutral', 'reinhard', 'linear'] } },
-  lut3d: { lut: texture, strength: num(0, 1) },
-  lens: { vignette: num(0, 1), grain: num(0, 1), aberration: num(0, 0.05) },
-  fxaa: {},
-  smaa: { preset: { type: 'enum', of: ['low', 'medium', 'high', 'ultra'] } },
-  taa: { feedback: num(0, 1) },
+  bloom: { intensity: num(0, 20), threshold: num(0, 100), smoothing: num(0, 1), levels: num(1, 8), radius: num(0, 1), on: flag },
+  exposure: { value: num(-10, 10), adapt: flag, range: num(0, 4), speed: num(0.01, 20), on: flag },
+  tonemap: { mode: { type: 'enum', of: ['agx', 'aces', 'neutral', 'reinhard', 'linear'] }, on: flag },
+  lut3d: { lut: texture, lutB: texture, mix: num(0, 1), strength: num(0, 1), on: flag },
+  lens: { vignette: num(0, 1), grain: num(0, 1), aberration: num(0, 0.05), on: flag },
+  fxaa: { on: flag },
+  smaa: { preset: { type: 'enum', of: ['low', 'medium', 'high', 'ultra'] }, on: flag },
+  taa: { feedback: num(0, 1), on: flag },
 });
-// the order of the final image (plan §2.2 post: light, colour, lens and screen), then anti-aliasing
-export const RB_PASS_ORDER = Object.freeze(['exposure', 'bloom', 'tonemap', 'lut3d', 'lens', 'taa', 'smaa', 'fxaa']);
+// v3: the parameters that are a program's own (set when the pass is made, never after compile())
+export const RB_PASS_FIXED = Object.freeze({ bloom: ['levels'], tonemap: ['mode'], smaa: ['preset'] });
+// the order of the final image: the anti-aliasing in time on the HDR image, plan §2.2 post's light and colour layers, the
+// anti-aliasing of the finished image, and the lens and screen layer last (its grain and aberration are not smoothed away)
+export const RB_PASS_ORDER = Object.freeze(['taa', 'exposure', 'bloom', 'tonemap', 'lut3d', 'smaa', 'fxaa', 'lens']);
+export const RB_LUT_SIZES = Object.freeze([2, 64]);
 
 export class RbError extends Error {
   constructor(code, detail) { super(code + (detail ? ': ' + detail : '')); this.name = 'RbError'; this.code = code; }
@@ -106,6 +125,19 @@ function rbParams(table, kind, params, what) {
 
 export const rbMaterialParams = (kind, params) => rbParams(RB_MATERIALS, kind, params, 'material');
 export const rbPassParams = (kind, params) => rbParams(RB_PASSES, kind, params, 'pass');
+// v3: what set(pass, name, value) takes; `compiled` refuses a program's own parameter after compile()
+export function rbPassParam(kind, name, value, compiled) {
+  const v = rbPassParams(kind, { [name]: value })[name];
+  if (compiled && (RB_PASS_FIXED[kind] || []).includes(name)) throw new RbError('unsupported', kind + '.' + name + ' after compile');
+  return v;
+}
+
+// v3: a 3D colour table: {size, data} with size³ RGBA8 texels, red fastest
+export function rbLut(desc) {
+  if (!desc || !Number.isInteger(desc.size) || desc.size < RB_LUT_SIZES[0] || desc.size > RB_LUT_SIZES[1]) throw new RbError('bad-lut', 'size');
+  if (!(desc.data instanceof Uint8Array) || desc.data.length !== desc.size ** 3 * 4) throw new RbError('bad-lut', 'data');
+  return { size: desc.size, data: desc.data };
+}
 
 export function rbMaterialParam(kind, name, value) {
   return rbMaterialParams(kind, { [name]: value })[name];
@@ -137,6 +169,12 @@ export function rbGeometry(desc) {
   }
   return { positions: p, normals: check(desc.normals, 3, 'normals'), uvs: check(desc.uvs, 2, 'uvs'),
            colors: check(desc.colors, 3, 'colors'), indices };
+}
+
+// v3: how many instances of a set of `count` are drawn
+export function rbDrawn(n, count) {
+  if (!Number.isInteger(n) || n < 0 || n > count) throw new RbError('bad-count', String(n));
+  return n;
 }
 
 export function rbMatrix(m) {
@@ -221,6 +259,7 @@ export async function rbConformance(rb) {
   const ms = new Float32Array(16 * 64);
   for (let i = 0; i < 64; i++) { ms.set(I, 16 * i); ms[16 * i + 12] = (i % 8) * 2 - 7; ms[16 * i + 13] = 1; ms[16 * i + 14] = Math.floor(i / 8) * -2; }
   rb.transforms(many, ms, 0, 64);
+  if (rb.version >= 3) { rb.drawn(many, 32); try { rb.drawn(many, 65); seen.badDrawn = 'accepted'; } catch (e) { seen.badDrawn = e.code; } rb.drawn(many, 64); }
   rb.visible(ground, true);
   const sun = rb.light({ type: 'sun', intensity: 2, shadow: true, shadowSize: 1024, cascades: 2, shadowFar: 60 });
   rb.light({ type: 'ambient', intensity: 0.3 });
@@ -238,13 +277,35 @@ export async function rbConformance(rb) {
   rb.view(cam, V);
   rb.set(sun, 'direction', [0.4, -1, 0.3]);
   if (v2) rb.set(sun, 'shadowFar', 80);
-  for (const kind of RB_PASS_ORDER) if (rb.caps.passes.includes(kind)) rb.pass(kind, {});
+  const passOf = {};
+  if (rb.version >= 3 && rb.caps.passes.includes('lut3d')) {
+    const n = 4, data = new Uint8Array(n ** 3 * 4);
+    for (let b = 0, i = 0; b < n; b++) for (let g = 0; g < n; g++) for (let r = 0; r < n; r++, i += 4) data.set([r * 85, g * 85, b * 85, 255], i);
+    seen.lut = rb.lut({ size: n, data });
+    try { rb.lut({ size: n, data: new Uint8Array(8) }); seen.badLut = 'accepted'; } catch (e) { seen.badLut = e.code; }
+  }
+  for (const kind of RB_PASS_ORDER) {
+    if (!rb.caps.passes.includes(kind)) continue;
+    passOf[kind] = rb.pass(kind, kind === 'lut3d' && seen.lut ? { lut: seen.lut, strength: 1 } : {});
+  }
   const built = await rb.compile();
   seen.compiled = typeof built.ms === 'number' && built.ms >= 0;
   rb.frame({ camera: cam, time: 0 });
   if (seen.skyLight) rb.set(seen.skyLight, 'refresh', true);
   if (seen.fog) rb.set(seen.fog, 'density', 0.02);
   rb.frame({ camera: cam, time: 1 / 60 });
+  if (rb.version >= 3) {
+    // v3: a pass turned off and on, and moved, after compile(); a program's own parameter refused then
+    const set = [];
+    for (const [kind, h] of Object.entries(passOf)) { rb.set(h, 'on', false); rb.frame({ camera: cam, time: 2 / 60 }); rb.set(h, 'on', true); set.push(kind); }
+    if (passOf.exposure) rb.set(passOf.exposure, 'value', -1);
+    if (passOf.bloom) {
+      rb.set(passOf.bloom, 'intensity', 2);
+      try { rb.set(passOf.bloom, 'levels', 3); seen.fixedAfter = 'accepted'; } catch (e) { seen.fixedAfter = e.code; }
+    }
+    rb.frame({ camera: cam, time: 3 / 60 });
+    seen.switched = set;
+  }
   seen.stats = rb.stats();
   seen.pickMiss = rb.pick(-1, -1);
   seen.handles = handles.every((h) => Number.isInteger(h) && h > 0) && new Set(handles).size === handles.length;

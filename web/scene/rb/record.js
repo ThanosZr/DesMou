@@ -4,7 +4,7 @@
 // so the engine's parts, the core and the globe can be tested in Node (the CI's JavaScript list), without a browser or
 // a GPU. caps lists every kind and pass of the contract.
 import { RB_LIGHTS, RB_MATERIALS, RB_PASSES, RB_VERSION, RbError, rbCamera, rbFog, rbFogParam, rbGeometry, rbLight, rbLightParam,
-         rbMatrix, rbMaterialParam, rbMaterialParams, rbPassParams } from './contract.js';
+         rbDrawn, rbLut, rbMatrix, rbMaterialParam, rbMaterialParams, rbPassParam, rbPassParams } from './contract.js';
 
 export async function rbOpen(canvas, opts = {}) {
   let next = 1, disposed = false;
@@ -45,6 +45,8 @@ export async function rbOpen(canvas, opts = {}) {
       if (!(bytes instanceof ArrayBuffer || ArrayBuffer.isView(bytes))) throw new RbError('bad-environment');
       return add('environment', { bytes: bytes.byteLength });
     },
+    // v3: a 3D colour table, a texture of the lut3d pass
+    lut(desc) { const d = rbLut(desc); return add('texture', { lut: d.size }); },
     material(kind, params) {
       const checked = rbMaterialParams(kind, params);
       for (const [name, value] of Object.entries(checked)) {
@@ -61,7 +63,11 @@ export async function rbOpen(canvas, opts = {}) {
         r.desc[name] = rbLightParam(name, value);
         if ((name === 'shadowFar' && !(r.desc.type === 'sun' && r.desc.shadow)) || (name === 'refresh' && r.desc.type !== 'sky')) throw new RbError('unknown-param', 'light.' + name);
       }
-      else r.desc[name] = rbPassParams(r.kind, { [name]: value })[name];
+      else {
+        const v = rbPassParam(r.kind, name, value, compiled);
+        if (RB_PASSES[r.kind][name].type === 'texture') get(v, 'texture');
+        r.desc[name] = v;
+      }
       calls.push(['set', handle, name]);
     },
     node(geo, mat, m4) {
@@ -84,6 +90,8 @@ export async function rbOpen(canvas, opts = {}) {
       r.desc.set = Math.max(r.desc.set, to);
       calls.push(['transforms', handle, from, to]);
     },
+    // v3: only the first n instances drawn
+    drawn(handle, n) { live(); const r = get(handle, 'instances'); r.desc.drawn = rbDrawn(n, r.desc.count); },
     visible(handle, on) {
       live();
       const r = get(handle, 'node', 'instances');
@@ -107,6 +115,8 @@ export async function rbOpen(canvas, opts = {}) {
     },
     pass(kind, params) {
       const checked = rbPassParams(kind, params);
+      for (const [name, value] of Object.entries(checked)) if (RB_PASSES[kind][name].type === 'texture') get(value, 'texture');
+      if (passes.includes(kind)) throw new RbError('unsupported', 'one ' + kind + ' pass');
       const h = add('pass', checked, kind);
       passes.push(kind);
       return h;
@@ -120,12 +130,14 @@ export async function rbOpen(canvas, opts = {}) {
       frames++;
       calls.push(['frame']);
     },
+    // v3: what a pass holds now (the tests read it)
+    passOf(handle) { const r = get(handle, 'pass'); return { kind: r.kind, ...r.desc }; },
     pick(x, y) { live(); if (!Number.isFinite(x) || !Number.isFinite(y)) throw new RbError('bad-pick'); return null; },
     stats() {
       let draws = 0;
       for (const r of made.values()) if ((r.what === 'node' || r.what === 'instances') && r.desc.visible) draws++;
       return { draws, triangles: 0, programs: 0, textures: [...made.values()].filter((r) => r.what === 'texture').length,
-               frames, passes: passes.slice() };
+               frames, passes: passes.slice(), passesOn: [...made.values()].filter((r) => r.what === 'pass' && r.desc.on !== false).map((r) => r.kind) };
     },
     resize(w, h, scale = 1) {
       live();

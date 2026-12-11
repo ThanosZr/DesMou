@@ -2,8 +2,8 @@
 //
 // Pure functions, no backend: the same world and seed give the same places on every computer, and Node tests them. Units are
 // metres, y up; the road runs along z, the beach and the sea on the +x side. P1 places the road, its pavements and kerbs, the
-// sand, the sea's plane, the palms of each `row` and the cars of `traffic` parked at the kerbs (they drive with P4); P2 (D449) the
-// street lamps of a `lamps` rule and the water's grid; the `block` generator (the art-deco hotels) comes with P4.
+// sand, the sea's plane, the palms of each `row` and the cars of `traffic` parked at the kerbs; P2 (D449) the street lamps of a
+// `lamps` rule and the water's grid; P4 (D451) the hotels of a `block` rule and the cars driving their lanes are in ./city.js.
 
 // a small, fast, deterministic generator (mulberry32)
 export function layoutRandom(seed) {
@@ -53,8 +53,9 @@ export function layoutParked(world, road) {
   for (const side of [-1, 1]) {
     for (let z = road.z0 + 6; z < road.z1 - 6; z += 7.2) {
       if (rnd() > rule.density) continue;
+      // D451: the kit's cars face +z, so a car of the +x side (whose lane drives -z) is turned round; drawn at a car's size (0.78)
       out.push({ model: rule.cars[Math.floor(rnd() * rule.cars.length) % rule.cars.length], x: road.x + side * kerbLane, z: z + rnd() * 1.5,
-                 yaw: side > 0 ? 0 : Math.PI, scale: 1, side });
+                 yaw: side > 0 ? Math.PI : 0, scale: 0.78, side });
     }
   }
   return out;

@@ -4,17 +4,17 @@
 // (/scene-lib/, installed on a press and checked, D440). It implements the contract of ./contract.js on WebGL2.
 // Today it draws the kinds pbr (with v2's wet asphalt and detail), unlit, emissive, foliage (alpha cut-out; its wind with
 // P5), line, point, sky and water (D449), instanced models (D446), the lights sun (cascaded with three's CSM when it casts
-// shadows), point, spot, ambient and sky (the environment of a sky material or an HDRI, prefiltered with PMREM), fog, and the
-// passes exposure, bloom, tonemap, lens, smaa and fxaa (caps says so); sprite, lut3d and taa come with P3. Every program is
-// built in compile() with compileAsync, for the target the frames draw into (the composer's buffer), which does not hold the
-// page (D435).
-import { RB_PASS_ORDER, RB_VERSION, RbError, rbCamera, rbFog, rbFogParam, rbGeometry, rbLight, rbLightParam, rbMatrix,
-         rbMaterialParam, rbMaterialParams, rbPassParams } from './contract.js';
+// shadows), point, spot, ambient and sky (the environment of a sky material or an HDRI, prefiltered with PMREM), fog, and every
+// pass of the contract (D451, P3: ./three-post.js; caps says so); sprite comes later. Every program is built in compile() with
+// compileAsync, for the target the frames draw into (the composer's buffer), which does not hold the page (D435).
+import { RB_PASSES, RB_PASS_ORDER, RB_VERSION, RbError, rbCamera, rbDrawn, rbFog, rbFogParam, rbGeometry, rbLight, rbLightParam, rbLut,
+         rbMatrix, rbMaterialParam, rbMaterialParams, rbPassParam, rbPassParams } from './contract.js';
 import { hdrHalf, hdrRead } from './hdr.js';
+import { postChain } from './three-post.js';
 import { SKY_FRAGMENT, SKY_VERTEX, WATER_HOOK, WET_HOOK } from './three-glsl.js';
 
 const KINDS = ['pbr', 'unlit', 'emissive', 'foliage', 'line', 'point', 'sky', 'water'];
-const PASSES = ['exposure', 'bloom', 'tonemap', 'lens', 'smaa', 'fxaa'];
+const PASSES = RB_PASS_ORDER.slice();
 const LIGHTS = ['sun', 'point', 'spot', 'ambient', 'sky'];
 // an HDRI's lamps reach 10^5, past a half float: clipped, as web/ocean.js did (D433)
 const HDR_CLIP = 64;
@@ -49,7 +49,7 @@ export async function rbOpen(canvas, opts = {}) {
   const made = new Map(); // handle -> {what, kind?, obj, extra?}
   const byObject = new WeakMap();
   const passes = [];
-  let next = 1, composer = null, lastCamera = null, disposed = false, compiled = false, csm = null, pmrem = null;
+  let next = 1, composer = null, post = null, lastCamera = null, disposed = false, compiled = false, csm = null, pmrem = null;
   const timed = [];        // materials whose uniforms follow frame({time}) (sky, water)
   const skyLights = [];    // {rec, target, pending}
   const planar = [];       // water nodes with a planar reflection: {obj, mat, rt, scale}
@@ -64,6 +64,7 @@ export async function rbOpen(canvas, opts = {}) {
   };
   const colour = (c) => new THREE.Color(c);
   const tex = (h) => get(h, 'texture', 'environment').obj;
+  const lutTex = (h) => { const r = get(h, 'texture'); if (!r.obj.isData3DTexture) throw new RbError('bad-handle', 'not a lut: ' + h); return r.obj; };
   // a shader hook on a built-in material (v2's wet ground, the water): its own uniforms, its own program key; chained after
   // CSM's own hook when the cascades are set up in compile()
   const hook = (m, key, fn, uniforms) => {
@@ -165,6 +166,16 @@ export async function rbOpen(canvas, opts = {}) {
       t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; t.flipY = false; t.needsUpdate = true;
       return add('environment', t);
     },
+    // v3 (D451): a 3D colour table (size³ RGBA8, red fastest) for the lut3d pass, read in sRGB-encoded space
+    lut(desc) {
+      live();
+      const d = rbLut(desc);
+      const t = new THREE.Data3DTexture(d.data.slice(), d.size, d.size, d.size);
+      t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.colorSpace = THREE.NoColorSpace;
+      t.minFilter = t.magFilter = THREE.LinearFilter; t.wrapS = t.wrapT = t.wrapR = THREE.ClampToEdgeWrapping;
+      t.generateMipmaps = false; t.unpackAlignment = 1; t.needsUpdate = true;
+      return add('texture', t);
+    },
     material(kind, params) {
       const p = rbMaterialParams(kind, params);
       if (!KINDS.includes(kind)) throw new RbError('unsupported', kind);
@@ -232,8 +243,11 @@ export async function rbOpen(canvas, opts = {}) {
         else l.intensity = v;
         return;
       }
-      r.extra[name] = rbPassParams(r.kind, { [name]: value })[name];
-      if (compiled) throw new RbError('unsupported', 'pass parameters after compile (P3)');
+      // v3 (D451): a pass's parameters at any time (but a program's own after compile()); a table must be a lut's
+      const v = rbPassParam(r.kind, name, value, compiled);
+      if (RB_PASSES[r.kind][name].type === 'texture') lutTex(v);
+      r.extra[name] = v;
+      if (post) post.set(r.kind, name, v);
     },
     node(geo, mat, m4) {
       const g = get(geo, 'geometry', 'model'); rbMatrix(m4);
@@ -300,6 +314,12 @@ export async function rbOpen(canvas, opts = {}) {
       r.obj.instanceMatrix.array.set(matrices, 16 * from);
       r.obj.instanceMatrix.needsUpdate = true;
       r.obj.computeBoundingSphere();
+    },
+    // v3 (D451): only the first n instances drawn (InstancedMesh.count); the bounds again over those
+    drawn(handle, n) {
+      live();
+      const r = get(handle, 'instances'), k = rbDrawn(n, r.extra.count);
+      for (const im of r.extra.subs ? r.extra.subs.map((x) => x.im) : [r.obj]) { im.count = k; if (k) im.computeBoundingSphere(); }
     },
     visible(handle, on) {
       live();
@@ -374,7 +394,9 @@ export async function rbOpen(canvas, opts = {}) {
     pass(kind, params) {
       const p = rbPassParams(kind, params);
       if (!PASSES.includes(kind)) throw new RbError('unsupported', kind);
-      if (compiled) throw new RbError('unsupported', 'a pass after compile (P3)');
+      if (compiled) throw new RbError('unsupported', 'a pass after compile');
+      if (passes.some((h) => made.get(h).kind === kind)) throw new RbError('unsupported', 'one ' + kind + ' pass');
+      for (const [name, value] of Object.entries(p)) if (RB_PASSES[kind][name].type === 'texture') lutTex(value);
       const h = add('pass', null, kind, p);
       passes.push(h);
       return h;
@@ -384,20 +406,10 @@ export async function rbOpen(canvas, opts = {}) {
       if (!lastCamera) throw new RbError('no-camera');
       const t0 = performance.now();
       if (passes.length && !composer) {
+        // D451 (P3): the final image's chain, in the contract's order (./three-post.js)
         const want = new Map(passes.map((h) => [made.get(h).kind, made.get(h).extra]));
-        composer = new PP.EffectComposer(renderer, { frameBufferType: rb.caps.halfFloat ? THREE.HalfFloatType : THREE.UnsignedByteType });
-        composer.addPass(new PP.RenderPass(scene, lastCamera));
-        const image = [];
-        if (want.has('exposure')) renderer.toneMappingExposure = Math.pow(2, want.get('exposure').value ?? 0);
-        if (want.has('bloom')) { const b = want.get('bloom'); image.push(new PP.BloomEffect({ intensity: b.intensity ?? 1, luminanceThreshold: b.threshold ?? 1, luminanceSmoothing: b.smoothing ?? 0.1, mipmapBlur: true, levels: b.levels ?? 6 })); }
-        if (want.has('tonemap')) { const mode = { agx: 'AGX', aces: 'ACES_FILMIC', neutral: 'NEUTRAL', reinhard: 'REINHARD', linear: 'LINEAR' }[want.get('tonemap').mode || 'agx']; image.push(new PP.ToneMappingEffect({ mode: PP.ToneMappingMode[mode] })); }
-        if (want.has('lens')) { const l = want.get('lens'); image.push(new PP.VignetteEffect({ darkness: l.vignette ?? 0.4 })); if (l.grain) { const n = new PP.NoiseEffect({ premultiply: true }); n.blendMode.opacity.value = l.grain; image.push(n); } }
-        if (image.length) composer.addPass(new PP.EffectPass(lastCamera, ...image));
-        if (want.has('smaa')) {
-          const [search, area] = await Promise.all([blobImage(PP.SMAAEffect.searchImageDataURL), blobImage(PP.SMAAEffect.areaImageDataURL)]);
-          const preset = { low: 'LOW', medium: 'MEDIUM', high: 'HIGH', ultra: 'ULTRA' }[want.get('smaa').preset || 'medium'];
-          composer.addPass(new PP.EffectPass(lastCamera, new PP.SMAAEffect(search, area, PP.SMAAPreset[preset], PP.EdgeDetectionMode.COLOR)));
-        } else if (want.has('fxaa')) composer.addPass(new PP.EffectPass(lastCamera, new PP.FXAAEffect()));
+        post = await postChain(THREE, PP, renderer, { scene, camera: lastCamera, halfFloat: rb.caps.halfFloat, want, blobImage, luts: lutTex });
+        composer = post.composer;
         composer.setSize(size.w, size.h, false);
       }
       await Promise.all([...made.values()].filter((x) => x.what === 'texture' && x.obj.userData.ready).map((x) => x.obj.userData.ready));
@@ -441,6 +453,7 @@ export async function rbOpen(canvas, opts = {}) {
       try { await renderer.compileAsync(scene, lastCamera); } finally { renderer.setRenderTarget(was); }
       compiled = true;
       draw(lastCamera, 0, 0);
+      if (post) post.settle();
       return { ms: Math.round(performance.now() - t0) };
     },
     frame(desc) {
@@ -471,7 +484,8 @@ export async function rbOpen(canvas, opts = {}) {
       const i = renderer.info;
       return { draws: i.render.calls, triangles: i.render.triangles, programs: i.programs ? i.programs.length : 0,
                programNames: i.programs ? i.programs.map((x) => x.name) : [],
-               textures: i.memory.textures, geometries: i.memory.geometries, passes: passes.map((h) => made.get(h).kind) };
+               textures: i.memory.textures, geometries: i.memory.geometries, passes: passes.map((h) => made.get(h).kind),
+               passesOn: post ? post.passes.filter((k) => post.on(k)) : [] };
     },
     resize(w, h, scale = 1) {
       live();
@@ -490,6 +504,7 @@ export async function rbOpen(canvas, opts = {}) {
       for (const s of skyLights) if (s.target) s.target.dispose();
       for (const w of planar) if (w.rt) w.rt.dispose();
       if (pmrem) pmrem.dispose();
+      if (post) post.dispose();
       if (composer) composer.dispose();
       renderer.dispose();
       made.clear();
@@ -506,8 +521,13 @@ export async function rbOpen(canvas, opts = {}) {
     for (const s of skyLights) if (s.pending) refreshSky(s);
     if (csm) csm.update();
     for (const w of planar) if (w.obj.visible) reflect(w, c);
-    if (composer) composer.render(delta); else renderer.render(scene, c);
+    if (!composer) { renderer.render(scene, c); return; }
+    // D451: the TAA's jitter on this frame's projection only (pick() and the next frame see the camera as it was)
+    const buf = renderer.getDrawingBufferSize(drawSize);
+    post.frame(c, buf.x, buf.y);
+    try { composer.render(delta); } finally { post.done(c); }
   }
+  const drawSize = new THREE.Vector2();
   // the cascaded sun's direction, colour, intensity and reach, on every cascade
   function applySun(d) {
     csm.lightDirection.set(...d.direction).normalize();

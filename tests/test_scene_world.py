@@ -64,6 +64,16 @@ class Shipped(unittest.TestCase):
         for t in bare['profiles'].values():
             t.pop('shadowFar')
         self.assertEqual(check_world(bare, 'ocean-drive')[0]['world']['profiles']['high']['shadowFar'], 150, 'the default reach')
+        # D451: every key's grade is one of the world's; the final image's defaults filled; a world without grades or post still
+        # checks (no grade, the defaults)
+        self.assertTrue(all(k['lut'] in world['grades'] for k in world['timecycle']))
+        self.assertEqual(sorted(world['grades']['day_warm']), ['contrast', 'gain', 'gamma', 'hue', 'lift', 'saturation', 'temperature', 'tint'])
+        self.assertEqual(world['grades']['day_warm']['gamma'], [1, 1, 1], 'a grade\'s defaults filled')
+        self.assertEqual((world['post']['tonemap'], world['post']['taa']['feedback']), ('aces', 0.9))
+        bare = shipped('ocean-drive')
+        bare.pop('grades'); bare.pop('post')
+        plain = check_world(bare, 'ocean-drive')[0]['world']
+        self.assertEqual((plain['grades'], plain['post']['exposure'], plain['post']['lens']['grain']), ({}, {'adapt': False, 'range': 0.5, 'speed': 1.5}, 0.0))
         for bad in ('../ocean-drive', 'Ocean', '', 'missing', None, 'a' * 41):
             with self.assertRaises(KeyError):
                 worlds.get(bad)
@@ -132,6 +142,26 @@ class Rules(unittest.TestCase):
             (lambda w: w['layout'][0].update(pavement='marble'), 'unknown-texture'),
             (lambda w: w['profiles']['ultra'].update(shadowFar=5), 'out-of-range'),
             (lambda w: w.update(release='ocean-assets-v1'), 'bad-choice'),
+            # D451 (P3, P4): the grades, the final image, the keys' bloom, the neon, the traffic's speeds
+            (lambda w: w['timecycle'][0].update(lut='sepia'), 'unknown-grade'),
+            (lambda w: w['timecycle'][0].update(bloom=5), 'out-of-range'),
+            (lambda w: w['grades']['day_warm'].update(saturation=4), 'out-of-range'),
+            (lambda w: w['grades']['day_warm'].update(lift=[0, 0]), 'bad-list'),
+            (lambda w: w['grades']['day_warm'].update(gamma=[1, 0, 1]), 'out-of-range'),
+            (lambda w: w['grades']['day_warm'].update(vibrance=1), 'unknown-key'),
+            (lambda w: w['grades'].update({'Warm Day': {}}), 'bad-name'),
+            (lambda w: w.update(grades={}), 'bad-list'),
+            (lambda w: w['post'].update(tonemap='filmic'), 'bad-choice'),
+            (lambda w: w['post'].update(lut=4), 'out-of-range'),
+            (lambda w: w['post'].update(lut=32.0), 'out-of-range'),
+            (lambda w: w['post']['exposure'].update(adapt=1), 'bad-choice'),
+            (lambda w: w['post']['bloom'].update(levels=6), 'unknown-key'),
+            (lambda w: w['post']['lens'].update(aberration=0.1), 'out-of-range'),
+            (lambda w: w['post']['taa'].update(feedback=1), 'out-of-range'),
+            (lambda w: w['post'].update(dof='on'), 'unknown-key'),
+            (lambda w: next(r for r in w['layout'] if r['kind'] == 'block').update(neon=['pink']), 'bad-colour'),
+            (lambda w: next(r for r in w['layout'] if r['kind'] == 'traffic').update(speed=[15, 10]), 'not-increasing'),
+            (lambda w: next(r for r in w['layout'] if r['kind'] == 'traffic').update(speed=[10]), 'bad-list'),
         ]
         for i, (change, rule) in enumerate(cases):
             world = copy.deepcopy(base)

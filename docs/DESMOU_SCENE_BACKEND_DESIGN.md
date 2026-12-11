@@ -155,6 +155,29 @@ policy (`script-src 'self'`) allows both; nothing comes from a CDN.
 - `compile()` builds every program a frame needs before the first one: the scene's materials for the target the frames draw
   into (`compileAsync`), then one frame drawn inside it for the shadow maps' and image passes' few programs.
 
+### 3.6 Version 3 (D451, P3; `RB_VERSION` = 3)
+
+- `lut({size, data})`: a 3D colour table of size³ RGBA8 texels (red fastest, then green, then blue; size 2–64) over sRGB-encoded
+  colour, a texture of the `lut3d` pass. The tables are baked by the parts from the world's `grades`
+  (`web/scene/parts/grade.js`), one per key of the timecycle.
+- Every pass takes `on` (default true): the debug overlay's switch, at any time, building no program. `set(pass, name, value)`
+  after `compile()` takes every parameter but a program's own (`RB_PASS_FIXED`: `bloom.levels`, `tonemap.mode`, `smaa.preset`).
+- `exposure`: `value` in stops; with `adapt` the eye's adaptation to the image's geometric mean luminance (64×64 log luminance, its
+  last mip, followed over time at `speed`, towards middle grey within ± `range` stops), measured on the card, never read back.
+- `lut3d`: `lut` and `lutB` blended by `mix` (the timecycle's two keys), by `strength`. `bloom` gains `radius`.
+- `taa`: with it on the backend jitters every frame itself (Halton 2, 3: 8 positions), reprojects the history by the depth and
+  the camera's last view without the jitter, clamps it to the pixel's 3×3 neighbourhood in YCoCg (a variance clip within the
+  min/max box) weighted by 1/(1+luma), and keeps `feedback` of it; a reset after a cut (a tier, a jump). Moving objects have no
+  motion vectors yet: the clamp keeps their ghosts short.
+- `RB_PASS_ORDER` = taa, exposure, bloom, tonemap, lut3d, smaa, fxaa, lens: the anti-aliasing in time on the HDR image, the light
+  and colour layers, the anti-aliasing of the finished image, and the lens and screen layer last (its grain is not smoothed away).
+- `drawn(instances, n)`: only the first n instances of a set are drawn. A set is made at its capacity; a level of detail packs the
+  instances it shows first. Before, an instance held at scale 0 was still drawn (OPT-070: the street lamp's 30,610 triangles once
+  per lamp of the road at every level, in every shadow map: 26.6 M → 3.0 M triangles a frame at High).
+- The three backend's chain is `web/scene/rb/three-post.js` (pmndrs/postprocessing's composer; the library's bloom, tone mapping,
+  SMAA and FXAA blended NORMAL so `on` is an opacity; the TAA, the exposure, the grade and the lens are ours). An anti-aliasing
+  pass that is off is skipped, unless it is the one that draws to the screen.
+
 ### 5.1 As built (D444)
 
 - The setting is `workspace.globe`: `off` (default), `instead`, `beside`, in Settings ▸ Navigator; the first choice of

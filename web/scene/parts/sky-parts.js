@@ -33,22 +33,23 @@ export function skyPart() {
     },
     update(dt, ctx) { this.apply(ctx); },
     apply(ctx) {
-      const rb = ctx.rb, s = cycleState(ctx.world, skyHour(ctx)), m = this.mat, e = s.exposure;
+      const rb = ctx.rb, s = cycleState(ctx.world, skyHour(ctx)), m = this.mat;
       ctx.cycle = s;
       rb.set(m, 'sunElevation', s.sun.elevation); rb.set(m, 'sunAzimuth', ((s.sun.azimuth % 360) + 360) % 360);
       rb.set(m, 'moonElevation', s.moon.elevation); rb.set(m, 'moonAzimuth', ((s.moon.azimuth % 360) + 360) % 360);
       rb.set(m, 'turbidity', s.sky.turbidity); rb.set(m, 'rayleigh', s.sky.rayleigh); rb.set(m, 'mie', s.sky.mie); rb.set(m, 'mieG', s.sky.mieG);
       rb.set(m, 'stars', s.stars); rb.set(m, 'moon', Math.min(1, s.moonLight + s.stars * 0.5));
-      // the analytic sky is a day's: dimmed towards the night, where the stars, the moon and the night's HDRI take over
-      rb.set(m, 'intensity', Math.min(100, e * (0.06 + 0.94 * s.day)));
+      // the analytic sky is a day's: dimmed towards the night, where the stars, the moon and the night's HDRI take over; the key's
+      // exposure is the final image's (D451: the post part's exposure pass), so the sky and the lights here are at an exposure of 0
+      rb.set(m, 'intensity', Math.min(100, 0.06 + 0.94 * s.day));
       const ha = s.hdri.a && this.envs[s.hdri.a], hb = s.hdri.b && this.envs[s.hdri.b];
       if (ha && hb) { rb.set(m, 'map', ha); rb.set(m, 'mapB', hb); rb.set(m, 'mix', s.key.w); rb.set(m, 'mapWeight', 1); }
       else if (ha || hb) { rb.set(m, 'map', ha || hb); rb.set(m, 'mix', 0); rb.set(m, 'mapWeight', ha ? s.hdri.weightA : s.hdri.weightB); }
       else rb.set(m, 'mapWeight', 0);
       rb.set(m, 'mapIntensity', Math.min(100, s.hdri.intensity)); rb.set(m, 'mapFrom', s.hdri.from);
-      rb.set(this.fog, 'color', cycleColour(s.fog.color.map((v) => v * Math.min(4, e) * (0.25 + 0.75 * s.day + 0.75 * (1 - s.day)))));
+      rb.set(this.fog, 'color', cycleColour(s.fog.color));
       rb.set(this.fog, 'density', s.fog.density);
-      rb.set(this.light, 'intensity', Math.min(1e5, e * (0.6 + 0.4 * s.day)));
+      rb.set(this.light, 'intensity', 0.6 + 0.4 * s.day);
       // the sky's light again once the hour has moved enough (a jump, as a test asks, at once)
       const step = REFRESH[ctx.tier] || 0.1, d = this.refreshed == null ? 0 : Math.abs(s.hour - this.refreshed);
       if (this.refreshed == null || Math.min(d, 24 - d) >= step) { rb.set(this.light, 'refresh', true); this.refreshed = s.hour; ctx.skyRefreshes = (ctx.skyRefreshes || 0) + 1; }
@@ -77,7 +78,7 @@ export function lightingPart() {
       const intensity = bySun ? 3.4 * s.sunLight : 0.9 * s.moonLight;
       ctx.rb.set(this.sun, 'direction', [-dir[0], -dir[1], -dir[2]]);
       ctx.rb.set(this.sun, 'color', cycleColour(colour));
-      ctx.rb.set(this.sun, 'intensity', Math.min(1e5, intensity * s.exposure));
+      ctx.rb.set(this.sun, 'intensity', Math.min(1e5, intensity));
       ctx.lightBy = bySun ? 'sun' : 'moon';
     },
   });
@@ -106,12 +107,12 @@ export function lampsPart() {
     },
     update(dt, ctx) {
       if (!this.lamps.length || !ctx.cycle) return;
-      const rb = ctx.rb, v = ctx.view, eye = [v[12], v[13], v[14]], on = ctx.cycle.key.lamps * (1 - ctx.cycle.day * 0.9), e = ctx.cycle.exposure;
+      const rb = ctx.rb, v = ctx.view, eye = [v[12], v[13], v[14]], on = ctx.cycle.key.lamps * (1 - ctx.cycle.day * 0.9);
       const level = Math.round(on * 50) / 50;
       if (level !== this.level) {
         this.level = level;
-        rb.set(this.glow, 'intensity', Math.min(1e4, 24 * level * e));
-        for (const l of this.lights) rb.set(l, 'intensity', Math.min(1e5, 30 * level * e));
+        rb.set(this.glow, 'intensity', 24 * level);
+        for (const l of this.lights) rb.set(l, 'intensity', 30 * level);
       }
       if (this.from && Math.hypot(eye[0] - this.from[0], eye[2] - this.from[2]) < 3) return;
       this.from = eye;

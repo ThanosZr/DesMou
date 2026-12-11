@@ -72,7 +72,7 @@ export async function coreMount(host, opts = {}) {
     size: { w: first.w, h: first.h, dpr: first.dpr }, dirty: true,
     camera: null, view: new Float32Array(opts.view || [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 5, 1]),
     invalidate() { ctx.dirty = true; schedule(); },
-    renderScale: 1,
+    renderScale: 1, partMs: {}, frameMs: null,
     // a part may resize the drawing buffer (a new render scale) or ask for another tier (the run-time step of plan §3)
     resize: () => resize(),
     setQuality: (q) => applyQuality(q),
@@ -88,6 +88,11 @@ export async function coreMount(host, opts = {}) {
     info.quality = ctx.quality = ctx.tier || info.quality;
     resize(); // the tier's render scale, set by a part in its init
     for (const [kind, params] of opts.passes || []) rb.pass(kind, params || {});
+    // D451: the parts' first update before the build, so compile()'s own frame draws what the first frame draws (the levels of
+    // detail packed, the lamps' lights placed, the traffic on the road): at Ultra a shadow program of an instanced set was built
+    // by the first frame (the cars' and lamps' sets were still where init left them)
+    for (const p of parts) p.update(0, ctx);
+    rb.view(ctx.camera, ctx.view);
     const built = await rb.compile();
     info.buildMs = Math.round(now() - t0);
     info.compileMs = built.ms;
@@ -123,9 +128,20 @@ export async function coreMount(host, opts = {}) {
 
   function draw(dt) {
     ctx.time += dt;
-    for (const p of parts) p.update(dt, ctx);
+    // D451: each part's update time (the debug overlay's), smoothed; the whole frame's on the main thread
+    const t0 = now();
+    let t = t0;
+    for (const p of parts) {
+      p.update(dt, ctx);
+      const t1 = now();
+      ctx.partMs[p.id] = ctx.partMs[p.id] === undefined ? t1 - t : ctx.partMs[p.id] * 0.9 + (t1 - t) * 0.1;
+      t = t1;
+    }
     rb.view(ctx.camera, ctx.view);
     rb.frame({ camera: ctx.camera, time: ctx.time, delta: dt });
+    const t2 = now();
+    ctx.partMs.frame = ctx.partMs.frame === undefined ? t2 - t : ctx.partMs.frame * 0.9 + (t2 - t) * 0.1;
+    if (dt > 0) ctx.frameMs = ctx.frameMs ? ctx.frameMs * 0.9 + dt * 100 : dt * 1000;
     ctx.dirty = false;
     info.frames++;
     if (opts.onFrame) opts.onFrame(ctx);

@@ -109,6 +109,7 @@ async function globeCoreCheck() {
   if (globeCore?.job?.state === 'running') globeCoreTimer = setTimeout(globeCoreCheck, 600);
   for (const fn of [...globeWaiting]) fn();
   if (typeof globeSettingDraw === 'function') globeSettingDraw();
+  if (typeof settingsSceneDraw === 'function') settingsSceneDraw(); // D451: what the new scene engine lacks
   return globeCore;
 }
 async function globeCoreInstall() {

@@ -20,7 +20,7 @@ const ROOT = path.join(__dirname, '..');
 
 async function main() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'desmou-p1-'));
-  for (const rel of ['core.js', 'scene.js', 'parts/layout.js', 'parts/ocean-parts.js', 'parts/sky-parts.js', 'parts/timecycle.js', 'rb/contract.js', 'rb/record.js']) {
+  for (const rel of ['core.js', 'scene.js', 'parts/layout.js', 'parts/ocean-parts.js', 'parts/sky-parts.js', 'parts/timecycle.js', 'rb/contract.js', 'rb/record.js', 'parts/post-parts.js', 'parts/grade.js', 'parts/city.js', 'parts/city-parts.js']) {
     fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
     fs.copyFileSync(path.join(WEB, 'scene', rel), path.join(dir, rel));
   }
@@ -80,12 +80,18 @@ async function main() {
     const m = await mountWith('auto', index);
     eq(m.info.failed, null, 'the scene mounts');
     eq([m.ctx.tier, m.info.quality], ['high', 'high'], 'auto: the hint (a discrete card) gives High');
-    eq(rb.stats().passes, ['tonemap', 'smaa'], 'tone mapping and SMAA (TAA comes with P3)');
+    // D451 (P3): every pass of the final image, made once; the tier's anti-aliasing on (High: TAA), the others off
+    eq(rb.stats().passes, ['taa', 'exposure', 'bloom', 'tonemap', 'lut3d', 'smaa', 'fxaa', 'lens'], 'the final image\'s passes in their order');
+    eq(rb.stats().passesOn, ['taa', 'exposure', 'bloom', 'tonemap', 'lut3d', 'lens'], 'High: TAA, not SMAA or FXAA');
     // D449: every level of detail of the ten models of P1 and the street lamp (palms 3, cars 2, the lamp 3), each once
     eq(rb.calls.filter((c) => c[0] === 'model').length, Object.values(world.models).reduce((n, m) => n + m.lod.length, 0), 'every level of every model, each once');
     const sets = rb.calls.filter((c) => c[0] === 'instances').length;
     const used = Object.keys(world.models).filter((k) => [...rows, ...cars, ...L.layoutLamps(world, road)].some((x) => x.model === k));
-    eq(sets, used.reduce((n, k) => n + world.models[k].lod.length, 0) + 1, 'one instanced set per model and level, and the lamps\' bulbs');
+    // D451 (P4): the hotels' windows (three sets) and the traffic (its own set per model and level, the head and tail lamps)
+    const CITY = await import(pathToFileURL(path.join(dir, 'parts', 'city.js')).href);
+    const driving = [...new Set(CITY.trafficCars(world, road).map((c) => c.model))];
+    eq(sets, used.reduce((n, k) => n + world.models[k].lod.length, 0) + 1 + 3 + driving.reduce((n, k) => n + world.models[k].lod.length, 0) + 2,
+       'one instanced set per model and level, the lamps\' bulbs, the windows, the traffic and its lamps');
     ok(m.ctx.lodDrawn.vegetation > 20 && m.ctx.lodDrawn.parked > 20, 'palms and cars drawn: ' + JSON.stringify(m.ctx.lodDrawn));
     ok(m.ctx.lodDrawn.vegetation < rows.length, 'the far ones hidden');
     const z0 = m.ctx.view[14], f0 = m.info.frames;

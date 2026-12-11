@@ -166,3 +166,23 @@ Part 1 reached the size limit of rule 11 (each document under 25 000 tokens); ne
 - **Not measured yet:** the owner's card (the harness of OPT-067 first, then this scene: P2's gate asks the frame ms per tier within budget on his card); Firefox and WebKit.
 - **Status:** MEASURED here on software.
 
+
+## The Ocean Drive scene's final image and city, P3 and P4 — OPT-070 (11/12/2026, D451)
+- **Module and symbols:** `web/scene/rb/three-post.js` (`postChain`: the TAA, exposure, grade and lens of ours, the library's bloom, tone mapping, SMAA, FXAA), `web/scene/rb/three.js` (`drawn`, `lut`, `compile`, `draw`), `web/scene/core.js` (the parts' update before `compile()`, each part's update time), `web/scene/parts/ocean-parts.js` (`lodPart`, `assetsPart`), `web/scene/parts/post-parts.js`, `web/scene/parts/city-parts.js`; checks `tools/scene_p3_e2e.py`, `tools/scene_p2_e2e.py`, `tests/test_scene_p3_js.js`.
+- **Bottleneck found and removed: instances at scale 0 were drawn.** Every set of a level of detail was made at its capacity (one slot per object of the road) and the levels not shown held their objects at scale 0; the GPU still ran every vertex of every slot, in the view, in every cascade, in each shadowed spot light and in the planar reflection. The worst: the street lamp's 30,610-triangle LOD0, once per lamp of the road (62). Now `drawn(instances, n)` (contract v3) draws only the first n, and each level packs the instances it shows first. **Measured, the same view** (High, 640×360, the drive fixed at 40 s, 13:00, ANGLE over llvmpipe), with `drawn` made a no-op and as built: **26,552,402 → 3,014,967 triangles a frame (−89 %), 479 → 399 draws.** The same packing for the traffic and the windows.
+- **A second waste removed:** each model's picture was decoded and uploaded once per model that names it (the car kit's 64 × 64 colour map six times, the palms' 1k picture four times): now once per picture (the record backend's count of textures in `tests/test_scene_p3_js.js`).
+- **A stall removed:** at Ultra one shadow program of an instanced set (instancing without alpha test) was built by the page's first frame (31 built in `compile()`, 32 after the first frame): `compile()`'s own frame drew the sets where the parts' `init` left them. The core now runs every part's update once before `compile()`: 32 and 32, none late (P2's gate checks every tier, P3's gate that no switch or tier step builds one).
+- **Measured here** (Chromium of Playwright 1.63 headless, ANGLE over Mesa's llvmpipe, **software: relative only**), 640×360, `python -m tools.scene_p2_e2e` (now at a fixed moment of the drive) with P3's passes and P4's city on:
+
+  | Tier | Build (ms) | First frame (ms) | Programs | Frame (ms, the page's loop) | OPT-069 (P2, before) |
+  |---|---|---|---|---|---|
+  | Low (FXAA) | 3,659 | 5 | 31 | 113 | 325 |
+  | Medium (SMAA) | 4,523 | 12 | 31 | 411 | 884 |
+  | High (TAA) | 6,996 | 20 | 31 | 645 | 1,444 |
+  | Ultra (TAA + SMAA) | 11,921 | 16 | 32 | 1,462 | 2,470 |
+
+  The views differ (OPT-069 measured a moving drive, without the city), so the columns compare loads, not one change; the per-frame cost fell although P3 adds six full-screen passes and P4 about 16,000 triangles of hotels, 1,339 windows and 13 cars. `tools/scene_p3_e2e.py` at High: build 7,821 ms, 31 programs, a frame of 620 ms, 402 draws, 2,908,975 triangles. The anti-aliasing on this view, as the high-frequency energy of the picture (the standard deviation of a Laplacian, the lens off): TAA 33.5 → 22.1, SMAA 23.5 → 19.7, FXAA 19.0 → 14.6.
+- **Correctness invariants:** the parts call only the contract; every program built before the first frame, none by a layer's switch or a tier step (each pass made once, the tier's anti-aliasing on and the others off, an off pass skipped or an opacity); the TAA's history reset on a cut (a tier, a resize, the pass switched on); the exposure measured on the card, never read back; the same hour gives the same grade (the tables' bytes the same every time).
+- **Candidates (not done, not measured):** motion vectors for the cars (the TAA now reprojects by the camera only); the bloom's mip chain at a lower resolution on Low; GPU-driven LOD selection; ambient occlusion (plan §3) with its cost per tier; the owner's card for all of it.
+- **Not measured yet:** the owner's card (the harness of OPT-067, then this scene); Firefox and WebKit.
+- **Status:** MEASURED here on software.

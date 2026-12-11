@@ -22,7 +22,7 @@ const ROOT = path.join(__dirname, '..');
 
 async function main() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'desmou-p2-'));
-  for (const rel of ['core.js', 'parts/layout.js', 'parts/ocean-parts.js', 'parts/sky-parts.js', 'parts/timecycle.js', 'rb/contract.js', 'rb/record.js']) {
+  for (const rel of ['core.js', 'parts/layout.js', 'parts/ocean-parts.js', 'parts/sky-parts.js', 'parts/timecycle.js', 'rb/contract.js', 'rb/record.js', 'parts/post-parts.js', 'parts/grade.js', 'parts/city.js', 'parts/city-parts.js']) {
     fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
     fs.copyFileSync(path.join(WEB, 'scene', rel), path.join(dir, rel));
   }
@@ -126,7 +126,7 @@ async function main() {
     eq([rb2.calls.filter((c) => c[0] === 'instances').length, rb2.calls.filter((c) => c[0] === 'light').length], [sets, lightsMade], 'no new set or light');
     m2.stop();
     // the parts' ids and order (the tier before the files, the sky before the light, the ground before the water and the lamps)
-    eq(P.oceanParts({}).map((p) => p.id), ['quality', 'assets', 'sky', 'lighting', 'ground', 'water', 'drive', 'vegetation', 'parked', 'lamps', 'lamp-lights'], 'the parts in their order');
+    eq(P.oceanParts({}).map((p) => p.id), ['quality', 'assets', 'sky', 'post', 'lighting', 'ground', 'water', 'drive', 'vegetation', 'parked', 'lamps', 'lamp-lights', 'buildings', 'traffic'], 'the parts in their order');
     eq(typeof S.skyHour, 'function', 'the hour of a mount is the sky part\'s');
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });

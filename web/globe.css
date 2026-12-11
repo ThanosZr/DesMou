@@ -38,3 +38,8 @@
 .harness-table th:first-child,.harness-table td:first-child{text-align:left}
 .harness-table tr[data-over] td{color:var(--k-c0392b)}
 #harness-json{max-height:30vh;overflow:auto;font-size:.75rem;user-select:all}
+/* D451: the scene engine's debug overlay (web/scene/parts/post-parts.js): frame time per part, draws, the layers' switches */
+.scene-debug{position:absolute;left:8px;bottom:8px;z-index:3;max-width:min(420px,90%);padding:6px 8px;border-radius:8px;background:rgba(8,14,28,.72);color:var(--k-eef3ff);font-size:.72rem;pointer-events:auto}
+.scene-debug-stats{margin:0 0 4px;font:inherit;font-family:ui-monospace,monospace;white-space:pre}
+.scene-debug-layers{display:flex;flex-wrap:wrap;gap:4px 10px}
+.scene-debug-layers label{display:inline-flex;gap:3px;align-items:center}

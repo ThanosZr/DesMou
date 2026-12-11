@@ -116,6 +116,12 @@ ASSETS = {'/': ('index.html', 'text/html; charset=utf-8'), '/app.js': ('app.js',
           '/scene/rb/hdr.js': ('scene/rb/hdr.js', 'text/javascript; charset=utf-8'),
           '/scene/parts/timecycle.js': ('scene/parts/timecycle.js', 'text/javascript; charset=utf-8'),
           '/scene/parts/sky-parts.js': ('scene/parts/sky-parts.js', 'text/javascript; charset=utf-8'),
+          # D451 (P3, P4): the final image (the post chain, the grades, the post and debug parts) and the city (hotels, traffic)
+          '/scene/rb/three-post.js': ('scene/rb/three-post.js', 'text/javascript; charset=utf-8'),
+          '/scene/parts/post-parts.js': ('scene/parts/post-parts.js', 'text/javascript; charset=utf-8'),
+          '/scene/parts/grade.js': ('scene/parts/grade.js', 'text/javascript; charset=utf-8'),
+          '/scene/parts/city.js': ('scene/parts/city.js', 'text/javascript; charset=utf-8'),
+          '/scene/parts/city-parts.js': ('scene/parts/city-parts.js', 'text/javascript; charset=utf-8'),
           # D443: the scene engine's core, the Navigator's globe (its parts and its mount) and the page's glue
           '/scene/core.js': ('scene/core.js', 'text/javascript; charset=utf-8'),
           '/scene/globe.js': ('scene/globe.js', 'text/javascript; charset=utf-8'),

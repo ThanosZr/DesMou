@@ -10,6 +10,8 @@
 // render-backend contract.
 import { layoutBox, layoutDrive, layoutLamps, layoutMatrix, layoutParked, layoutQuad, layoutRoad, layoutRows, layoutShore } from './layout.js';
 import { lampsPart, lightingPart, skyPart, waterPart } from './sky-parts.js';
+import { postPart } from './post-parts.js';
+import { buildingsPart, trafficPart } from './city-parts.js';
 
 const I = () => new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
 const noop = () => {};
@@ -44,9 +46,11 @@ export function assetsPart(fetcher) {
         if (t.file.endsWith('.hdr')) { if (hdris.has(key)) envs[key] = ctx.rb.environment(await bytesOf(t.file)); return; }
         textures[key] = ctx.rb.texture({ bytes: await bytesOf(pick(t)), space: t.space, aniso });
       }));
+      // D451: each model's picture once (the six cars share one, the four palms another; each was made once per model before)
+      const pictures = [...new Set(Object.values(w.models).map((m) => m.texture).filter(Boolean))];
+      await Promise.all(pictures.map(async (name) => { maps[name] = ctx.rb.texture({ bytes: await bytesOf(name), space: 'srgb', flipY: false }); }));
       await Promise.all(Object.entries(w.models).map(async ([key, m]) => {
         models[key] = await Promise.all(m.lod.filter((f) => !f.startsWith('impostor:')).map(async (f) => ctx.rb.model(await bytesOf(f))));
-        if (m.texture && !maps[m.texture]) maps[m.texture] = ctx.rb.texture({ bytes: await bytesOf(m.texture), space: 'srgb', flipY: false });
       }));
       ctx.assets = { textures, models, maps, envs, files: Object.keys(index).length, size: want };
     },
@@ -68,9 +72,7 @@ export function qualityPart(chosen = 'auto') {
       ctx.tier = tier;
       ctx.profile = ctx.world.profiles[tier];
       ctx.renderScale = ctx.profile.renderScale;
-      ctx.rb.pass('tonemap', { mode: 'agx' });
-      ctx.rb.pass(ctx.profile.aa === 'fxaa' ? 'fxaa' : 'smaa', ctx.profile.aa === 'fxaa' ? {} : { preset: tier === 'ultra' ? 'ultra' : 'high' }); // TAA comes with P3
-      this.auto = chosen === 'auto';
+      this.auto = chosen === 'auto'; // D451: the passes of the final image are the post part's (./post-parts.js)
     },
     setQuality(q, ctx) {
       ctx.tier = q;
@@ -155,18 +157,20 @@ export function lodPart(id, place, opts = {}) {
       ctx.lodDrawn = ctx.lodDrawn || {};
       let drawn = 0;
       for (const set of Object.values(this.sets)) {
-        const ms = set.levels.map(() => new Float32Array(16 * set.own.length));
-        set.own.forEach((x, i) => {
+        // D451: each level's instances packed first and only those drawn (an instance at scale 0 was still drawn: the street
+        // lamp's 30,610 triangles once per lamp of the road at every level, in every shadow map)
+        const ms = set.levels.map(() => new Float32Array(16 * set.own.length)), n = set.levels.map(() => 0);
+        set.own.forEach((x) => {
           if (stride > 1 && this.items.indexOf(x) % stride) return;
           const d = Math.hypot(x.x - eye[0], x.z - eye[2]);
           if (d > far) return;
           let level = set.distances.findIndex((lim) => d < lim * bias);
           if (level < 0) level = set.distances.length;
           if (level >= set.levels.length) return; // beyond its last level (an impostor comes with ocean-assets-v2)
-          ms[level].set(layoutMatrix(x.x, 0, x.z, x.yaw, x.scale), 16 * i);
+          ms[level].set(layoutMatrix(x.x, 0, x.z, x.yaw, x.scale), 16 * n[level]++);
           drawn++;
         });
-        set.levels.forEach((h, k) => ctx.rb.transforms(h, ms[k], 0, set.own.length));
+        set.levels.forEach((h, k) => { ctx.rb.drawn(h, n[k]); if (n[k]) ctx.rb.transforms(h, ms[k].subarray(0, 16 * n[k]), 0, n[k]); });
       }
       ctx.lodDrawn[id] = drawn;
     },
@@ -175,15 +179,17 @@ export function lodPart(id, place, opts = {}) {
 
 export function drivePart() {
   return part('drive', {
-    init(ctx) { ctx.view.set(layoutDrive(ctx.road, 0)); },
-    update(dt, ctx) { ctx.view.set(layoutDrive(ctx.road, ctx.time)); },
+    init(ctx) { ctx.driveTime = 0; ctx.view.set(layoutDrive(ctx.road, 0)); },
+    // D451: a fixed moment of the drive (a still picture, the gate's checks of the final image) or the scene's time
+    update(dt, ctx) { ctx.driveTime = ctx.driveFixed != null ? ctx.driveFixed : ctx.time; ctx.view.set(layoutDrive(ctx.road, ctx.driveTime)); },
   });
 }
 
 // the order matters: the tier before the files (their sizes), the files before the sky (its HDRIs), the sky before the light,
 // the ground (the road and the shore) before the water and the lamps, the drive (the view) before the levels of detail
+// (D451) the final image after the sky (its timecycle), the city after the ground (the road) and the traffic after the drive
 export function oceanParts(opts = {}) {
-  return [qualityPart(opts.quality), assetsPart(opts.fetcher), skyPart(), lightingPart(), groundPart(), waterPart(), drivePart(),
+  return [qualityPart(opts.quality), assetsPart(opts.fetcher), skyPart(), postPart(), lightingPart(), groundPart(), waterPart(), drivePart(),
           lodPart('vegetation', layoutRows, { kind: 'foliage', cap: (ctx) => (ctx.profile ? ctx.profile.palms : Infinity) }),
-          lodPart('parked', layoutParked, { far: 300 }), lodPart('lamps', layoutLamps, { far: 260 }), lampsPart()];
+          lodPart('parked', layoutParked, { far: 300 }), lodPart('lamps', layoutLamps, { far: 260 }), lampsPart(), buildingsPart(), trafficPart()];
 }

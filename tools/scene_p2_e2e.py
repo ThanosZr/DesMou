@@ -39,12 +39,17 @@ PROFILE = {  # what plan §3 (ocean-drive.json's profiles) asks of each tier
 }
 
 
+# D451: P4's hotels stand on the left and the palms on the right, so the sky is read over the road's vanishing point (the top fifth of
+# the middle band) at a fixed moment of the drive (the traffic and the city the same in every picture)
+DRIVE = 40.0
+
+
 def regions(png):
-    """Mean linear-ish RGB of the sky (the top fifth), of the road (the bottom third's middle) and the picture's spread."""
+    """Mean linear-ish RGB of the sky (the top fifth of the middle band), of the road (the bottom third's middle) and the picture's spread."""
     from PIL import Image, ImageStat
     im = Image.open(io.BytesIO(png)).convert('RGB')
     w, h = im.size
-    sky = ImageStat.Stat(im.crop((0, 0, w, h // 5))).mean
+    sky = ImageStat.Stat(im.crop((int(w * 0.38), 0, int(w * 0.58), h // 5))).mean
     road = ImageStat.Stat(im.crop((w // 4, 2 * h // 3, 3 * w // 4, h))).mean
     whole = ImageStat.Stat(im.convert('L'))
     lum = lambda c: round(0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2], 1)
@@ -73,7 +78,7 @@ def mount(browser, server, sink, quality):
 
 
 def at(page, hour, settle=900):
-    page.evaluate('(h) => dmIntroOcean.setHour(h)', hour)
+    page.evaluate('([h, t]) => { dmIntroOcean.setDrive(t); dmIntroOcean.setHour(h); }', [hour, DRIVE])
     page.wait_for_timeout(settle)
     shot = regions(page.locator('#dm-intro canvas.scene-engine').screenshot())
     return {**shot, 'light': page.evaluate('() => dmIntroOcean.lighting()')}

@@ -8,7 +8,9 @@ The page receives it only through ``GET /scene-world/<id>``, after this module h
   (``desmou.scene_assets.SCENE_FILES``), with the right kind of file; the answer carries each one's URL under
   ``/scene-assets/``, SHA-256 and size, and their total must stay within the owner's budget (150 MB, D438);
 * a scene's quality profiles (plan §3: Low, Medium, High, Ultra) as data with their ranges; the globe has none (it is light,
-  design §5).
+  design §5);
+* (D451, P3) a scene's colour grades (one per key of the timecycle: white balance, lift/gamma/gain, contrast, hue, saturation)
+  and its final image (`post`: the tone mapping, the exposure's adaptation, the bloom, the lens, the TAA's feedback).
 
 A world that breaks a rule is refused with the rule's name (a test failure, never a state the page sees). The answer is
 the checked world with its defaults filled, the asset index and the profiles, and its SHA-256 (the route's ETag).
@@ -150,7 +152,7 @@ def _timecycle(keys):
     out = []
     for i, k in enumerate(keys):
         where = 'timecycle[%d]' % i
-        _keys(k, where, ('hour', 'sky'), ('exposure', 'lut', 'fog', 'wind', 'lamps', 'hdri', 'hdriIntensity', 'hdriFrom'))
+        _keys(k, where, ('hour', 'sky'), ('exposure', 'lut', 'fog', 'wind', 'lamps', 'hdri', 'hdriIntensity', 'hdriFrom', 'bloom'))
         hour = _num(k['hour'], 0, 23.999, where + '.hour')
         if out and hour <= out[-1]['hour']:
             raise WorldError('not-increasing', where + '.hour')
@@ -162,7 +164,9 @@ def _timecycle(keys):
                     # D449: the key's HDRI (a texture of the world that is an .hdr) and its brightness over the sky
                     'hdri': _name(k['hdri'], where + '.hdri') if 'hdri' in k else None,
                     'hdriIntensity': _num(k.get('hdriIntensity', 1), 0, 100, where + '.hdriIntensity'),
-                    'hdriFrom': _num(k.get('hdriFrom', 3), -10, 90, where + '.hdriFrom')})
+                    'hdriFrom': _num(k.get('hdriFrom', 3), -10, 90, where + '.hdriFrom'),
+                    # D451: the bloom of the key, a factor of the post's
+                    'bloom': _num(k.get('bloom', 1), 0, 4, where + '.bloom')})
     return out
 
 
@@ -228,7 +232,7 @@ def _layout(rules, models, textures):
                     'seed': _num(r.get('seed', 0), 0, 2 ** 31 - 1, where + '.seed', True), 'color': colour,
                     'height': _num(r.get('height', 3.3), 0.5, 30, where + '.height')}
         elif kind == 'block':
-            _keys(r, where, ('kind', 'generator', 'side', 'every', 'floors', 'palette'), ('seed', 'texture'))
+            _keys(r, where, ('kind', 'generator', 'side', 'every', 'floors', 'palette'), ('seed', 'texture', 'neon'))
             floors = _list(r['floors'], 2, 2, where + '.floors')
             lo, hi = (_num(f, 1, 80, '%s.floors[%d]' % (where, j), True) for j, f in enumerate(floors))
             if lo > hi:
@@ -242,8 +246,14 @@ def _layout(rules, models, textures):
                     'floors': [lo, hi], 'palette': list(palette), 'seed': _num(r.get('seed', 0), 0, 2 ** 31 - 1, where + '.seed', True)}
             if 'texture' in r:
                 item['texture'] = r['texture'] if r['texture'] in textures else _bad('unknown-texture', where + '.texture')
+            if 'neon' in r:  # D451: the neon tubes' colours
+                neon = _list(r['neon'], 1, 8, where + '.neon')
+                for j, c in enumerate(neon):
+                    if type(c) is not str or not COLOUR.match(c):
+                        raise WorldError('bad-colour', '%s.neon[%d]' % (where, j))
+                item['neon'] = list(neon)
         else:
-            _keys(r, where, ('kind', 'lanes', 'cars', 'density'), ('seed',))
+            _keys(r, where, ('kind', 'lanes', 'cars', 'density'), ('seed', 'speed'))
             lanes = _list(r['lanes'], 1, 8, where + '.lanes')
             cars = _list(r['cars'], 1, 16, where + '.cars')
             for n in cars:
@@ -252,12 +262,60 @@ def _layout(rules, models, textures):
             item = {'kind': kind, 'lanes': [_num(x, -50, 50, '%s.lanes[%d]' % (where, j)) for j, x in enumerate(lanes)],
                     'cars': list(cars), 'density': _num(r['density'], 0, 1, where + '.density'),
                     'seed': _num(r.get('seed', 0), 0, 2 ** 31 - 1, where + '.seed', True)}
+            if 'speed' in r:  # D451: the cars' speeds, metres per second, lowest and highest
+                speed = _list(r['speed'], 2, 2, where + '.speed')
+                lo, hi = (_num(v, 0, 60, '%s.speed[%d]' % (where, j)) for j, v in enumerate(speed))
+                if lo > hi:
+                    raise WorldError('not-increasing', where + '.speed')
+                item['speed'] = [lo, hi]
         out.append(item)
     return out
 
 
 def _bad(rule, where):
     raise WorldError(rule, where)
+
+
+GRADE = {  # D451: a colour grade (web/scene/parts/grade.js): key -> (low, high, default)
+    'temperature': (-1, 1, 0), 'tint': (-1, 1, 0), 'saturation': (0, 3, 1), 'contrast': (0, 3, 1), 'hue': (-180, 180, 0)}
+GRADE_RGB = {'lift': (-0.5, 0.5, 0), 'gamma': (0.2, 5, 1), 'gain': (0, 3, 1)}
+
+
+def _grades(grades):
+    if type(grades) is not dict or not 1 <= len(grades) <= 16:
+        raise WorldError('bad-list', 'grades')
+    out = {}
+    for name, g in grades.items():
+        where = 'grades.' + _name(name, 'grades')
+        _keys(g, where, (), tuple(GRADE) + tuple(GRADE_RGB))
+        item = {k: _num(g.get(k, d), lo, hi, where + '.' + k) for k, (lo, hi, d) in GRADE.items()}
+        for k, (lo, hi, d) in GRADE_RGB.items():
+            rgb = _list(g.get(k, [d, d, d]), 3, 3, where + '.' + k)
+            item[k] = [_num(v, lo, hi, '%s.%s[%d]' % (where, k, j)) for j, v in enumerate(rgb)]
+        out[name] = item
+    return out
+
+
+POST = {  # D451: the final image (plan §2.2 post): part -> key -> check, with the defaults filled
+    'exposure': {'adapt': (lambda v, w: _choice(v, (False, True), w), False), 'range': (lambda v, w: _num(v, 0, 4, w), 0.5),
+                 'speed': (lambda v, w: _num(v, 0.01, 20, w), 1.5)},
+    'bloom': {'intensity': (lambda v, w: _num(v, 0, 20, w), 0.8), 'threshold': (lambda v, w: _num(v, 0, 100, w), 1.0),
+              'smoothing': (lambda v, w: _num(v, 0, 1, w), 0.2), 'radius': (lambda v, w: _num(v, 0, 1, w), 0.7)},
+    'lens': {'vignette': (lambda v, w: _num(v, 0, 1, w), 0.4), 'grain': (lambda v, w: _num(v, 0, 1, w), 0.0),
+             'aberration': (lambda v, w: _num(v, 0, 0.05, w), 0.0)},
+    'taa': {'feedback': (lambda v, w: _num(v, 0, 0.98, w), 0.9)},
+}
+
+
+def _post(post):
+    _keys(post, 'post', (), ('tonemap', 'lut', 'gradeStrength') + tuple(POST))
+    out = {'tonemap': _choice(post.get('tonemap', 'agx'), ('agx', 'aces', 'neutral', 'reinhard', 'linear'), 'post.tonemap'),
+           'lut': _num(post.get('lut', 32), 8, 64, 'post.lut', True), 'gradeStrength': _num(post.get('gradeStrength', 1), 0, 1, 'post.gradeStrength')}
+    for part, keys in POST.items():
+        given = post.get(part, {})
+        _keys(given, 'post.' + part, (), tuple(keys))
+        out[part] = {k: check(given.get(k, default), 'post.%s.%s' % (part, k)) for k, (check, default) in keys.items()}
+    return out
 
 
 PROFILE = {  # key -> (check, where it comes from in plan §3)
@@ -325,7 +383,7 @@ def _globe(g):
 
 def check_world(raw, wid):
     """The checked, normalised world of id `wid` (a parsed JSON object); WorldError on any broken rule."""
-    _keys(raw, 'world', ('id', 'version', 'kind'), ('profiles', 'release', 'day', 'timecycle', 'models', 'textures', 'layout', 'globe'))
+    _keys(raw, 'world', ('id', 'version', 'kind'), ('profiles', 'release', 'day', 'timecycle', 'models', 'textures', 'layout', 'globe', 'grades', 'post'))
     if raw['id'] != wid or _name(raw['id'], 'id') != wid:
         raise WorldError('id-not-file-name', 'id')
     if raw['version'] != WORLD_VERSION or type(raw['version']) is not int:
@@ -350,6 +408,12 @@ def check_world(raw, wid):
         for i, k in enumerate(world['timecycle']):
             if k['hdri'] is not None and (k['hdri'] not in world['textures'] or not world['textures'][k['hdri']]['file'].endswith('.hdr')):
                 raise WorldError('unknown-texture', 'timecycle[%d].hdri' % i)
+        # D451: the grades (each key's `lut` names one) and the final image
+        world['grades'] = _grades(raw['grades']) if 'grades' in raw else {}
+        for i, k in enumerate(world['timecycle']):
+            if k['lut'] is not None and world['grades'] and k['lut'] not in world['grades']:
+                raise WorldError('unknown-grade', 'timecycle[%d].lut' % i)
+        world['post'] = _post(raw.get('post', {}))
         for m in world['models'].values():
             files.update(level for level in m['lod'] if not level.startswith('impostor:'))
             if 'texture' in m:
@@ -357,7 +421,7 @@ def check_world(raw, wid):
         files.update(t['file'] for t in world['textures'].values())
         files.update(f for t in world['textures'].values() for f in t.get('sizes', {}).values())
     else:
-        for key in ('profiles', 'release', 'day', 'timecycle', 'models', 'textures', 'layout'):
+        for key in ('profiles', 'release', 'day', 'timecycle', 'models', 'textures', 'layout', 'grades', 'post'):
             if key in raw:
                 raise WorldError('unknown-key', 'world.' + key)
         if 'globe' not in raw:
