@@ -1,77 +1,133 @@
 import * as THREE from '/scene-lib/three/build/three.module.js';
 import { GLTFLoader } from '/scene-lib/three/examples/jsm/loaders/GLTFLoader.js';
+import { SKY_FRAGMENT, SKY_VERTEX } from '../scene/rb/three-glsl.js';
 import { DRIVE, buildOceanWorld } from './world.js';
 
 const clamp = (x, min, max) => Math.min(max, Math.max(min, x));
 
-function sky(scene) {
+const DAY = {
+  direction: new THREE.Vector3(.59, .71, .39).normalize(),
+  sun: 0xffedcd, intensity: 2.92, skyIntensity: .79, environment: .97,
+  fill: .48, ground: 0xaaa18e, fog: 0xa3b6c8, density: .00235, exposure: .98,
+};
+const NIGHT = {
+  direction: new THREE.Vector3(-.62, .53, -.58).normalize(),
+  sun: 0xa4b8dd, intensity: .16, skyIntensity: .165, environment: .98,
+  fill: .14, ground: 0x8e8179, fog: 0x373437, density: .0041, exposure: 1.20,
+};
+const NIGHT_SUN = new THREE.Vector3(-.7,-.58,.4).normalize();
+
+// Render the same atmosphere into the background and the PBR environment.
+function sky(scene, renderer) {
+  const night = { value: 0 };
   const material = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
-    toneMapped: false,
-    uniforms: { night: { value: 0 } },
-    vertexShader: `
-      varying vec3 direction;
-      void main() {
-        direction = normalize(position);
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
+    uniforms: {
+      uSun: { value: DAY.direction.clone() }, uMoon: { value: NIGHT.direction },
+      uTurbidity: { value: 2.4 }, uRayleigh: { value: 2.25 }, uMie: { value: .009 },
+      uMieG: { value: .8 }, uIntensity: { value: DAY.skyIntensity },
+      uStars: { value: 0 }, uMoonI: { value: 0 }, uDisc: { value: 1 }, uTime: { value: 0 },
+      uMapWeight: { value: 0 }, uHasA: { value: 0 }, uHasB: { value: 0 }, uNight: night,
+      uMapIntensity: { value: 0 }, uMix: { value: 0 }, uMapFrom: { value: 0 },
+      uMapA: { value: null }, uMapB: { value: null },
+    },
+    vertexShader: SKY_VERTEX,
+    fragmentShader: `uniform float uNight;
+      float odHash(vec2 p) { return fract(sin(dot(p,vec2(121.71,289.13)))*43758.5453); }
+      float odNoise(vec2 p) {
+        vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
+        return mix(mix(odHash(i),odHash(i+vec2(1,0)),f.x),mix(odHash(i+vec2(0,1)),odHash(i+1.),f.x),f.y);
       }
-    `,
-    fragmentShader: `
-      varying vec3 direction;
-      uniform float night;
-      float hash(vec2 p) { return fract(sin(dot(p,vec2(121.71,289.13)))*43758.5453); }
-      float noise(vec2 p) {
-        vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
-        return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);
-      }
-      void main() {
-        vec3 ray=normalize(direction);
-        float h=pow(max(0.,ray.y),.52);
-        vec3 dusk=mix(vec3(.035,.044,.061),vec3(.005,.010,.023),h);
-        vec3 daylight=mix(vec3(.52,.67,.81),vec3(.038,.19,.52),h);
-        vec2 p=ray.xz/(max(.05,ray.y)+.17)*3.3;
-        float cloud=noise(p)*.55+noise(p*2.15)*.27+noise(p*4.5)*.11+noise(p*9.1)*.07;
-        cloud=smoothstep(.54,.77,cloud)*smoothstep(.035,.18,ray.y);
-        daylight=mix(daylight,vec3(.87,.90,.93),cloud*.7);
-        dusk=mix(dusk,vec3(.075,.067,.053),cloud*.42);
-        gl_FragColor=vec4(mix(daylight,dusk,night),1.);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }
-    `,
+      ${SKY_FRAGMENT.replace('  gl_FragColor =', `
+        vec2 p=dir.xz/(max(.025,dir.y)+.15)*3.7;
+        float c=odNoise(p)*.56+odNoise(p*2.3)*.26+odNoise(p*4.5)*.12+odNoise(p*9.3)*.06;
+        float clouds=smoothstep(.58,.78,c)*smoothstep(.012,.13,dir.y);
+        vec3 clear=col*vec3(.36,.57,1.04);
+        vec3 day=mix(clear,vec3(.91,.94,.97),clouds*.88);
+        float haze=exp(-max(0.,dir.y)*5.5);
+        vec3 citySky=mix(vec3(.012,.017,.025),vec3(.13,.103,.086),haze);
+        citySky+=vec3(.09,.062,.047)*clouds;
+        col=mix(day,col+citySky,uNight);
+        col=mix(mix(vec3(.20,.22,.24),vec3(.038,.031,.028),uNight),col,smoothstep(-.30,.025,dir.y));
+        // The broad skylight includes neutral fill from the buildings and pavement.
+        if (uDisc < 0.5 && uNight < 0.5) {
+          float luminance=dot(col,vec3(.2126,.7152,.0722));
+          col=mix(col,vec3(luminance),.79)*vec3(1.06,1.01,.92);
+        }
+        gl_FragColor =`)}`,
   });
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(350,32,18),material);
+  const geometry = new THREE.SphereGeometry(1,32,18);
+  const dome = new THREE.Mesh(geometry,material);
   dome.renderOrder = -10;
+  dome.frustumCulled = false;
   scene.add(dome);
-  return dome;
+  const environmentScene = new THREE.Scene();
+  const environmentDome = new THREE.Mesh(geometry,material);
+  environmentDome.frustumCulled = false;
+  environmentScene.add(environmentDome);
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const maps = new Map();
+  return {
+    set(isNight, key) {
+      const { uSun, uMoonI, uIntensity, uDisc } = material.uniforms;
+      night.value = Number(isNight);
+      uSun.value.copy(isNight ? NIGHT_SUN : DAY.direction);
+      uMoonI.value = isNight ? .23 : 0;
+      uIntensity.value = key.skyIntensity;
+      if (!maps.has(isNight)) {
+        uDisc.value = 0;
+        try { maps.set(isNight, pmrem.fromScene(environmentScene, 0, .1, 10, { size: 64 })); }
+        finally { uDisc.value = 1; }
+      }
+      scene.environment = maps.get(isNight).texture;
+      scene.environmentIntensity = key.environment;
+    },
+    dispose() {
+      for (const map of maps.values()) map.dispose();
+      pmrem.dispose();
+    },
+  };
 }
 
-function reflection(renderer) {
-  const width=256,height=128;
-  const data = new Uint8Array(width*height*4);
-  for (let y=0;y<height;y++) {
-    for (let x=0;x<width;x++) {
-      const row = y/height;
-      const front = Math.max(0,Math.cos((x/width-.18)*Math.PI*2));
-      const horizon = 1-Math.min(1,Math.abs(row-.49)*2.1);
-      const bright = Math.max(0, 1 - Math.hypot((x/width-.23)*3.6,(row-.3)*2.8));
-      const at = (y*width+x)*4;
-      data[at] = 46 + 123*horizon + 71*bright + 12*front;
-      data[at+1] = 52 + 126*horizon + 61*bright;
-      data[at+2] = 63 + 138*horizon + 38*bright;
-      data[at+3] = 255;
-    }
-  }
-  const tex = new THREE.DataTexture(data,width,height);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.mapping = THREE.EquirectangularReflectionMapping;
-  tex.needsUpdate = true;
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const target = pmrem.fromEquirectangular(tex);
-  tex.dispose();
-  pmrem.dispose();
-  return target;
+function roadReflection(renderer, scene, camera, world) {
+  const reflection = new THREE.WebGLRenderTarget(256,128,{
+    type: renderer.extensions.has('EXT_color_buffer_float') ? THREE.HalfFloatType : THREE.UnsignedByteType,
+    minFilter: THREE.LinearMipmapLinearFilter,
+    generateMipmaps: true,
+  });
+  const mirror = new THREE.PerspectiveCamera();
+  const heading = new THREE.Vector3();
+  const viewProjection = new THREE.Matrix4();
+  return {
+    draw() {
+      camera.updateMatrixWorld();
+      camera.getWorldDirection(heading);
+      mirror.position.copy(camera.position);
+      mirror.position.y *= -1;
+      heading.y *= -1;
+      mirror.up.set(0,-1,0);
+      mirror.lookAt(heading.add(mirror.position));
+      mirror.updateMatrixWorld();
+      mirror.projectionMatrix.copy(camera.projectionMatrix);
+      mirror.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
+      viewProjection.multiplyMatrices(mirror.projectionMatrix, mirror.matrixWorldInverse);
+      const previous = renderer.getRenderTarget();
+      const autoShadows = renderer.shadowMap.autoUpdate;
+      for (const mesh of world.roadMeshes) mesh.visible = false;
+      renderer.shadowMap.autoUpdate = false;
+      try {
+        renderer.setRenderTarget(reflection);
+        renderer.render(scene,mirror);
+      } finally {
+        renderer.setRenderTarget(previous);
+        renderer.shadowMap.autoUpdate = autoShadows;
+        for (const mesh of world.roadMeshes) mesh.visible = true;
+      }
+      world.mirror(reflection.texture,viewProjection);
+    },
+    dispose() { reflection.dispose(); },
+  };
 }
 
 function disposeScene(scene) {
@@ -98,8 +154,8 @@ export async function mountOceanDrive(view, { signal, onPosition, night: initial
   const scene = new THREE.Scene();
   scene.fog = new THREE.FogExp2(0xb9c9d1,.00392);
   const camera = new THREE.PerspectiveCamera(57,1,.14,450);
-  const fill = new THREE.HemisphereLight(0xefefff,0x8e8380,1.76);
-  const sun = new THREE.DirectionalLight(0xfff0d7,2.38);
+  const fill = new THREE.HemisphereLight(0xdce9fc);
+  const sun = new THREE.DirectionalLight();
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048,2048);
   sun.shadow.camera.left = -48;
@@ -111,20 +167,23 @@ export async function mountOceanDrive(view, { signal, onPosition, night: initial
   sun.shadow.normalBias = .045;
   sun.shadow.bias = -.00012;
   scene.add(fill,sun,sun.target);
-  const dome = sky(scene);
-  let environment;
+  let atmosphere;
+  let asphaltReflection;
   let world;
   try {
     world = await buildOceanWorld(THREE,GLTFLoader,scene,renderer);
     if (signal.aborted) { disposeScene(scene); renderer.dispose(); return null; }
-    environment = reflection(renderer);
+    atmosphere = sky(scene, renderer);
+    atmosphere.set(initialNight, initialNight ? NIGHT : DAY);
+    asphaltReflection = roadReflection(renderer,scene,camera,world);
   } catch (error) {
+    atmosphere?.dispose();
+    asphaltReflection?.dispose();
     disposeScene(scene); renderer.dispose();
     throw error;
   }
-  scene.environment = environment.texture;
   let north=DRIVE.start,x=DRIVE.initialX,speed=0,heading=0,yaw=-.21,pitch=-.02,automatic=false,night=initialNight;
-  let frame=0, prev=null, drag=null, redraw=true, shadowOrigin=NaN;
+  let frame=0, prev=null, drag=null, redraw=true, shadowOrigin=NaN, mirrorTime=-Infinity;
   const input = new Set();
   const canvas = renderer.domElement;
   canvas.className = 'od-live';
@@ -137,6 +196,7 @@ export async function mountOceanDrive(view, { signal, onPosition, night: initial
     camera.aspect=width/height;
     camera.updateProjectionMatrix();
     renderer.setSize(width,height,false);
+    mirrorTime = -Infinity;
     redraw=true;
   }
   const observer = new ResizeObserver(resize);
@@ -144,16 +204,18 @@ export async function mountOceanDrive(view, { signal, onPosition, night: initial
   resize();
 
   function lighting() {
-    fill.color.setHex(night ? 0x879fc2 : 0xecf3ff);
-    fill.groundColor.setHex(night ? 0x5d5347 : 0x9a8b77);
-    fill.intensity = night ? .47 : 1.95;
-    sun.color.setHex(night ? 0xabbad8 : 0xfff0d9);
-    sun.intensity = night ? .24 : 2.26;
-    scene.environmentIntensity = night ? .16 : .67;
-    scene.fog.color.setHex(night ? 0x252a35 : 0xb9c9d1);
-    renderer.toneMappingExposure = night ? 1.03 : 1.1;
-    dome.material.uniforms.night.value = Number(night);
+    const key = night ? NIGHT : DAY;
+    fill.groundColor.setHex(key.ground);
+    fill.intensity = key.fill;
+    sun.color.setHex(key.sun);
+    sun.intensity = key.intensity;
+    scene.fog.color.setHex(key.fog);
+    scene.fog.density = key.density;
+    renderer.toneMappingExposure = key.exposure;
+    atmosphere.set(night, key);
     world.light(night);
+    shadowOrigin = NaN;
+    mirrorTime = -Infinity;
     redraw=true;
   }
   lighting();
@@ -180,15 +242,18 @@ export async function mountOceanDrive(view, { signal, onPosition, night: initial
     redraw=false;
     if (!(Math.abs(north-shadowOrigin)<6)) {
       shadowOrigin=north;
-      sun.position.set(45,64,-north-26);
       sun.target.position.set(-5,0,-north-23);
+      sun.position.copy(sun.target.position).addScaledVector((night ? NIGHT : DAY).direction, 76);
     }
     const direction=heading+yaw;
     camera.position.set(x,1.64,-north);
     camera.lookAt(x+Math.sin(direction)*25,1.64+Math.sin(pitch)*25,-north-Math.cos(direction)*25);
-    dome.position.copy(camera.position);
     world.moveTraffic(north);
     onPosition({ distance: north-DRIVE.start, speed: Math.abs(speed)*3.6, automatic });
+    if (night && (!moving || now - mirrorTime >= 100)) {
+      asphaltReflection.draw();
+      mirrorTime = now;
+    }
     renderer.render(scene,camera);
   }
   frame = requestAnimationFrame(loop);
@@ -219,7 +284,8 @@ export async function mountOceanDrive(view, { signal, onPosition, night: initial
     close() {
       cancelAnimationFrame(frame); observer.disconnect();
       view.classList.remove('od-ready'); canvas.remove();
-      sun.shadow.dispose(); disposeScene(scene); environment.dispose(); renderer.dispose(); renderer.forceContextLoss();
+      sun.shadow.dispose(); disposeScene(scene); atmosphere.dispose(); asphaltReflection.dispose();
+      renderer.dispose(); renderer.forceContextLoss();
     },
   };
 }

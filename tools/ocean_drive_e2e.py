@@ -7,6 +7,7 @@ import tempfile
 
 from tools.browser_e2e import running_server
 from tools.e2e_engine import chromium, launch as launch_engine
+from tools.e2e_wait import wait_js
 from tools.scene_p1_e2e import choose
 from tools.synthetic_cache import offline_public_sources, seed
 
@@ -42,7 +43,7 @@ def run(browser, server, screenshots):
     assert page.locator('.hero canvas').count() == 0
     page.emulate_media(reduced_motion='no-preference')
     page.locator('.hero video.is-playing').wait_for()
-    page.wait_for_function('''() => {
+    wait_js(page, '''() => {
         const video = document.querySelector('.hero video');
         return video.currentSrc.endsWith('.webm') && video.currentTime > .15;
     }''')
@@ -67,15 +68,15 @@ def run(browser, server, screenshots):
 
     page.locator('.od-view').focus()
     page.keyboard.down('ArrowUp')
-    page.wait_for_function('() => document.querySelector(".od-hud progress").value > 3')
+    wait_js(page, '() => document.querySelector(".od-hud progress").value > 3')
     page.keyboard.up('ArrowUp')
     page.get_by_role('button', name='Reset drive').click()
-    page.wait_for_function('() => document.querySelector(".od-hud progress").value === 0')
+    wait_js(page, '() => document.querySelector(".od-hud progress").value === 0')
     auto = page.get_by_role('button', name='Auto drive')
     auto.click()
     # SwiftShader can take seconds per night frame. Check real movement after engagement.
     expect(auto).to_have_attribute('aria-pressed', 'true', timeout=60_000)
-    page.wait_for_function('() => document.querySelector(".od-hud progress").value > 2', timeout=60_000)
+    wait_js(page, '() => document.querySelector(".od-hud progress").value > 2', timeout=60_000)
     page.keyboard.press('Escape')
     page.locator('.od-dialog').wait_for(state='detached')
     assert not errors, errors

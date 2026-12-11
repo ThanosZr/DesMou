@@ -1,3 +1,5 @@
+import { WET_HOOK } from '../scene/rb/three-glsl.js';
+
 // North is negative Z, east is positive X, and distances are in metres.
 export const DRIVE = { start: 4, end: 129, lane: [-2.4, 0.6], initialX: 0.25 };
 export const MEDIA = '/ocean-drive/media/';
@@ -66,6 +68,34 @@ export async function buildOceanWorld(THREE, GLTFLoader, scene, renderer) {
     return mesh;
   }
   const span = ROAD.last - ROAD.first, mid = (ROAD.last + ROAD.first) / 2;
+  const roadMeshes = [];
+  const wetness = { value: 0 }, puddles = { value: 0 };
+  const roadMirror = { value: null }, mirrorVP = { value: new THREE.Matrix4() };
+  function roadFinish(shader) {
+    Object.assign(shader.uniforms, {
+      uWetness: wetness, uPuddles: puddles, uDetail: { value: 0 },
+      uRoadMirror: roadMirror, uRoadMirrorVP: mirrorVP,
+    });
+    WET_HOOK(shader);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>
+      uniform sampler2D uRoadMirror;
+      uniform mat4 uRoadMirrorVP;`).replace('#include <opaque_fragment>', `
+      if (uWetness > 0.0) {
+        vec4 mirrorClip = uRoadMirrorVP * vec4(vDmWorld, 1.0);
+        vec2 st = mirrorClip.xy / mirrorClip.w * 0.5 + 0.5;
+        if (mirrorClip.w > 0.0 && all(greaterThan(st, vec2(0.0))) && all(lessThan(st, vec2(1.0)))) {
+          vec2 pos = vDmWorld.xz;
+          vec2 ripple = vec2(dmNoise(pos * 4.7), dmNoise(pos * 4.7 + 31.7)) - 0.5;
+          float facing = clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
+          float fresnel = 0.025 + 0.975 * pow(1.0 - facing, 5.0);
+          float gloss = 1.0 - smoothstep(0.13, 0.70, roughnessFactor);
+          vec3 reflected = textureLod(uRoadMirror, st + ripple * (0.008 + roughnessFactor * 0.015),
+                                      0.4 + roughnessFactor * 4.0).rgb;
+          outgoingLight = mix(outgoingLight, reflected, 0.66 * gloss * fresnel);
+        }
+      }
+      #include <opaque_fragment>`);
+  }
   function repeat(name, width, depth, size) {
     const source = bank[name], clone = source.clone();
     clone.wrapS = clone.wrapT = THREE.RepeatWrapping;
@@ -73,18 +103,22 @@ export async function buildOceanWorld(THREE, GLTFLoader, scene, renderer) {
     clone.needsUpdate = true;
     return clone;
   }
-  function materialStrip(x0, x1, y, color, name, metres, useNormal = false) {
+  function materialStrip(x0, x1, y, color, name, metres, isRoad = false) {
     const w = x1 - x0;
     const para = { map: repeat(name,w,span,metres) };
-    if (useNormal) {
+    if (isRoad) {
       para.normalMap = repeat('asphalt-normal',w,span,metres);
-      para.normalScale = new THREE.Vector2(.29,.29);
+      para.normalScale = new THREE.Vector2(.39,.39);
+      para.roughness = .79;
     }
     const center = (x0 + x1) / 2;
-    plane(w, span, surface(color, para), center, y, mid);
+    const material = surface(color, para);
+    if (isRoad) material.onBeforeCompile = roadFinish;
+    const mesh = plane(w, span, material, center, y, mid);
+    if (isRoad) roadMeshes.push(mesh);
   }
   materialStrip(ROAD.west, ROAD.east, 0, 0xb5b3b0, 'asphalt', 5.2, true);
-  materialStrip(ROAD.bikeWest, ROAD.east, .012, 0x7c9a83, 'asphalt', 5.2);
+  materialStrip(ROAD.bikeWest, ROAD.east, .012, 0x94a798, 'asphalt', 5.2, true);
   materialStrip(-12.2, ROAD.west, .143, 0xd4bbb1, 'paving', 3.2);
   materialStrip(4.4, 8.8, .15, 0xe6c6bf, 'paving', 3.7);
   materialStrip(8.7, 37, .095, 0xd4e2bf, 'grass', 3.8);
@@ -126,7 +160,7 @@ export async function buildOceanWorld(THREE, GLTFLoader, scene, renderer) {
     mesh.rotation.y = Math.PI / 2;
     return mesh;
   }
-  const ivory = surface(0xdad7c8), windowGlass = surface(0x4c5c58, { roughness: .29, metalness: .25 });
+  const ivory = surface(0xe4ddca), windowGlass = surface(0x677979, { roughness: .21, metalness: .31 });
   const blueNeon = surface(0x8fc4f2, { emissive: 0x389be2, emissiveIntensity: 0 });
   const goldNeon = surface(0xe4c18b, { emissive: 0xff9951, emissiveIntensity: 0 });
   nightMaterials.push([blueNeon, 2.4], [goldNeon, 1.6]);
@@ -154,10 +188,11 @@ export async function buildOceanWorld(THREE, GLTFLoader, scene, renderer) {
     const center = start + width / 2, face = -11.1;
     const body = surface(paint);
     const nightOnly = photo === 'boulevard';
-    const facade = surface(0xffffff, { map: bank[photo] });
+    const facade = surface(0xffffff, { map: bank[photo], roughness: .93 });
     const mainWidth = photo === 'beacon' ? width * .62 : width;
     const mainCenter = center + (width-mainWidth) / 2 - .33;
     block(face-depth/2, height/2, center, depth, height, width, body, true);
+    block(face-.12,height-.12,center,.35,.29,width+.10,ivory,true);
     front(facade,face+.015,(height+3.45)/2,mainCenter,mainWidth-.24,height-3.45);
     // Setback and side windows keep the oblique view dimensional at each cross street.
     for (let y=5; y<height-1; y+=2.68) {
@@ -178,10 +213,9 @@ export async function buildOceanWorld(THREE, GLTFLoader, scene, renderer) {
     }
     if (photo === 'colony') {
       seasonalMaps.push((night) => {
-        facade.map = bank[night ? 'colony-night' : 'colony'];
         facade.emissiveMap = night ? bank['colony-night'] : null;
         facade.emissive.setHex(night ? 0x9dc6ef : 0x000000);
-        facade.emissiveIntensity = night ? .77 : 0;
+        facade.emissiveIntensity = night ? .58 : 0;
         facade.needsUpdate = true;
       });
       block(face+.27,8.0,center-.38,.46,9.3,.52,fin,true);
@@ -207,13 +241,15 @@ export async function buildOceanWorld(THREE, GLTFLoader, scene, renderer) {
       storefront.map = night ? bank['shop-night'] : dayfront;
       storefront.emissiveMap = night ? bank['shop-night'] : null;
       storefront.emissive.setHex(night ? 0xf5c9a0 : 0x000000);
-      storefront.emissiveIntensity = night ? .65 : 0;
+      storefront.emissiveIntensity = night ? .52 : 0;
       storefront.needsUpdate = true;
     });
     const bays = Math.round(width / 3.15);
     for (let i=0; i<bays; i++) {
       const north = start + (i+.5)*width/bays;
       block(face+.19,1.75,north-width/bays/2+.18,.41,3.18,.24,ivory);
+      block(face+.082,.46,north,.17,.22,width/bays-.20,body);
+      block(face+.062,2.77,north,.14,.075,width/bays-.20,doors);
     }
     block(face+.3,3.43,center,1.5,.165,width-.52,ivory,true);
     const fabric = surface(hotel.awning, { side: THREE.DoubleSide });
@@ -242,17 +278,14 @@ export async function buildOceanWorld(THREE, GLTFLoader, scene, renderer) {
     if (i%3 === 0) plant(palmBend,-8.7,north+5,7.1+(i%4)*.79,i*.67);
   }
 
-  const lamps = [], darkMetal = surface(0x4a4b41, {metalness:.6});
-  const lampMat = surface(0xffe4ad, {emissive:0xffbd73,emissiveIntensity:0});
-  nightMaterials.push([lampMat,3.2]);
+  const darkMetal = surface(0x53544e, {metalness:.6});
+  const lampMat = surface(0xffeee0, {emissive:0xffdeba,emissiveIntensity:0});
+  nightMaterials.push([lampMat,4.0]);
   const stem = new THREE.CylinderGeometry(.058,.096,3.75,12);
-  for (const north of [-15,8,31,54,79,103,127,150]) {
+  const parkLamps = [-27,-10,8,24,41,57,74,91,109,127,145];
+  for (const north of parkLamps) {
     put(stem,darkMetal,8.24,2.02,north); block(8.12,3.91,north,.63,.1,.18,darkMetal);
     block(7.87,3.82,north,.26,.085,.19,lampMat);
-    if (north > 0) {
-      const light = new THREE.PointLight(0xffb875,0,19,2);
-      light.position.set(7.71,3.67,-north); terrain.add(light); lamps.push(light);
-    }
   }
 
   const sign = surface(0xdad7ca), post = surface(0x858780,{metalness:.65}), red = surface(0xa7342d);
@@ -273,11 +306,45 @@ export async function buildOceanWorld(THREE, GLTFLoader, scene, renderer) {
     side.castShadow = true;
     put(new THREE.CylinderGeometry(.048,.048,.067,9),roadPaint,1.01,.47,n);
   }
-  for (const [north,color] of [[17,0xffcf8f],[48,0xffba70],[71,0x68bbff],[92,0xee7e65]]) {
-    const light = new THREE.PointLight(color,0,15,2);
-    light.position.set(-7.6,2.7,-north);
-    terrain.add(light); lamps.push(light);
+  const coneBody = new THREE.CylinderGeometry(.038,.155,.61,16), coneBand = new THREE.CylinderGeometry(.081,.095,.086,16);
+  const coneOrange = surface(0xcd4b21, { roughness: .48 });
+  for (const [x,north] of [[.98,7.8],[1.02,24.8],[.99,44.2]]) {
+    block(x,.038,north,.37,.045,.36,darkMetal);
+    put(coneBody,coneOrange,x,.36,north).castShadow = true;
+    put(coneBand,roadPaint,x,.415,north);
   }
+  // Keep the spotlight count fixed. Only sources within the visible block need direct illumination.
+  const cafeColors = { avalon: 0xffd2a3, beacon: 0xf3d9aa, colony: 0x69beff, boulevard: 0xff997c, neighbor: 0xffd5a5 };
+  const cafeLamps = HOTELS.flatMap(({ start, width, photo }) => [0.24,0.72].map(t => ({
+    north: start + width*t, x: -9.93, y: 3.14, targetX: -4.5, targetY: 0, color: cafeColors[photo], intensity: 80,
+  })));
+  const facadeColors = { avalon: 0x55dfaa, beacon: 0xffdfbd, colony: 0x63acff, boulevard: 0xfd8272, neighbor: 0xf4cfaa };
+  const facadeLamps = HOTELS.flatMap(({ start, width, photo }) => [.23,.73].map(t => ({
+    north: start + width*t, x: -8.67, y: 4.77, targetX: -11.15, targetY: 7.72, color: facadeColors[photo], intensity: 82,
+  })));
+  const parkSources = parkLamps.map(north => ({ north, x: 7.72, y: 3.69, targetX: 3.28, targetY: 0, color: 0xffe6c6, intensity: 235 }));
+  function spotlightPool(sources, count, angle, reach) {
+    const lights = Array.from({ length: count }, () => {
+      const light = new THREE.SpotLight(0xffffff, 0, reach, angle, .64, 2);
+      terrain.add(light,light.target);
+      return light;
+    });
+    return (north, active) => {
+      const center = north + 17;
+      const nearby = active && sources.slice().sort((a,b) => Math.abs(a.north-center)-Math.abs(b.north-center));
+      lights.forEach((light,i) => {
+        const source = nearby && nearby[i];
+        light.intensity = source ? source.intensity : 0;
+        if (!source) return;
+        light.color.setHex(source.color);
+        light.position.set(source.x,source.y,-source.north);
+        light.target.position.set(source.targetX,source.targetY,-source.north);
+      });
+    };
+  }
+  const setParkLights = spotlightPool(parkSources,4,.79,25);
+  const setHotelLights = spotlightPool(cafeLamps,4,.95,23);
+  const setFacadeLights = spotlightPool(facadeLamps,4,.92,18);
 
   function placeCar(x,north,paint,yaw) {
     const root = car.scene.clone(true);
@@ -285,8 +352,9 @@ export async function buildOceanWorld(THREE, GLTFLoader, scene, renderer) {
       if (!mesh.isMesh) return;
       mesh.castShadow = mesh.receiveShadow = true;
       if (mesh.material.name === 'Body paint') {
-        mesh.material = mesh.material.clone();
-        mesh.material.color.setHex(paint);
+        mesh.material = new THREE.MeshPhysicalMaterial({
+          color: paint, roughness: .34, metalness: .46, clearcoat: .77, clearcoatRoughness: .22,
+        });
       }
     });
     const bounds = new THREE.Box3().setFromObject(root);
@@ -312,12 +380,28 @@ export async function buildOceanWorld(THREE, GLTFLoader, scene, renderer) {
   const moving = placeCar(-1.1,28,0x7d4237,Math.PI);
   batchBlocks();
 
+  let litNorth = NaN;
+  let nightDrive = false;
   return {
-    moveTraffic(north) { moving.position.z = -Math.min(DRIVE.end + 6,north + 24); },
+    roadMeshes,
+    mirror(texture, viewProjection) { roadMirror.value = texture; mirrorVP.value.copy(viewProjection); },
+    moveTraffic(north) {
+      moving.position.z = -Math.min(DRIVE.end + 6,north + 24);
+      if (!(Math.abs(north-litNorth) < 3)) {
+        litNorth = north;
+        setParkLights(north,nightDrive);
+        setHotelLights(north,nightDrive);
+        setFacadeLights(north,nightDrive);
+      }
+    },
     light(night) {
+      nightDrive = night;
+      litNorth = NaN;
+      // The reference daytime view is dry and the nighttime view is after rain.
+      wetness.value = night ? .78 : 0;
+      puddles.value = night ? .64 : 0;
       for (const [material, strength] of nightMaterials) material.emissiveIntensity = night ? strength : 0;
-      for (const light of lamps) light.intensity = night ? 87 : 0;
-      palmMaterial.emissiveIntensity = night ? .018 : .27;
+      palmMaterial.emissiveIntensity = night ? .011 : .047;
       for (const update of seasonalMaps) update(night);
     },
   };
