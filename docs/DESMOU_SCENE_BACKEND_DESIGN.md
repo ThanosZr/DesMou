@@ -163,7 +163,8 @@ policy (`script-src 'self'`) allows both; nothing comes from a CDN.
 - Every pass takes `on` (default true): the debug overlay's switch, at any time, building no program. `set(pass, name, value)`
   after `compile()` takes every parameter but a program's own (`RB_PASS_FIXED`: `bloom.levels`, `tonemap.mode`, `smaa.preset`).
 - `exposure`: `value` in stops; with `adapt` the eye's adaptation to the image's geometric mean luminance (64×64 log luminance, its
-  last mip, followed over time at `speed`, towards middle grey within ± `range` stops), measured on the card, never read back.
+  last mip, followed over time at `speed`, towards middle grey within ± `range` stops), measured on the card, never read back;
+  setting `adapt` again starts it from the picture as it is (the parts do so at a cut: a jump of the hour, the drive fixed or let go).
 - `lut3d`: `lut` and `lutB` blended by `mix` (the timecycle's two keys), by `strength`. `bloom` gains `radius`.
 - `taa`: with it on the backend jitters every frame itself (Halton 2, 3: 8 positions), reprojects the history by the depth and
   the camera's last view without the jitter, clamps it to the pixel's 3×3 neighbourhood in YCoCg (a variance clip within the

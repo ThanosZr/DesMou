@@ -182,7 +182,7 @@ export async function postChain(THREE, PP, renderer, { scene, camera, halfFloat,
     ctl.exposure = { params: { on: true, ...e }, apply(name, v) {
       const u = effect.uniforms;
       if (name === 'value') u.get('dmExposure').value = Math.pow(2, v);
-      else if (name === 'adapt') u.get('dmAdapt').value = v ? 1 : 0;
+      else if (name === 'adapt') { u.get('dmAdapt').value = v ? 1 : 0; adapt.uniforms.uReset.value = 1; } // set again: from the picture as it is
       else if (name === 'range') u.get('dmRange').value = v;
       else if (name === 'speed') speed = v;
       else if (name === 'on') { u.get('dmExposureOn').value = v ? 1 : 0; adapt.uniforms.uReset.value = 1; }

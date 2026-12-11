@@ -108,8 +108,13 @@ async function main() {
     m.ctx.hourFixed = 16.25; flush(32);
     ok(m.ctx.grade.mix > 0.2 && m.ctx.grade.mix < 0.8, 'between the day and the dusk, both tables: ' + JSON.stringify(m.ctx.grade));
     ok(rb.passOf(passes.exposure).value > -0.6 && rb.passOf(passes.exposure).value < 0.2, 'and an exposure between theirs');
+    const cuts = m.ctx.cuts || 0;
     m.ctx.hourFixed = 23; flush(48);
     eq([m.ctx.grade.a, m.ctx.grade.b], ['night_teal_magenta', 'night_teal_magenta'], 'by night, the night\'s grade');
+    eq(m.ctx.cuts, cuts + 1, 'a jump of the hour is a cut: the adaptation and the TAA start again');
+    const adaptSets = rb.calls.filter((c) => c[0] === 'set' && c[1] === passes.exposure && c[2] === 'adapt').length;
+    flush(52); flush(56);
+    eq(rb.calls.filter((c) => c[0] === 'set' && c[1] === passes.exposure && c[2] === 'adapt').length, adaptSets, 'no cut while the hour holds');
     ok(rb.passOf(passes.bloom).intensity > world.post.bloom.intensity, 'and a stronger bloom (the key\'s)');
     // the layers: off and on, the tier's choice kept; a step of tier switches the anti-aliasing, no new pass
     const layers = m.ctx.post.layers();

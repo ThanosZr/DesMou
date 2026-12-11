@@ -6,8 +6,9 @@ Chromium headless with ANGLE on SwiftShader, as P2's gate (tools/scene_p2_e2e.py
 DIR or registry.npmjs.org, the scene's files (`ocean-assets-v2`) from an installed folder or their Release, each checked. One
 mount at High (TAA), a fixed moment of the drive, on the synthetic seeded snapshot. Checked, as the plan's gate for P3 asks ("each
 layer can be turned off in the debug overlay and shown to differ; AA measured on edges"), and for P4:
-1. each layer of the final image (exposure, bloom, tone mapping, grade, lens) switched off changes the picture by more than two
-   pictures with everything on differ (the grain and the jitter), and on again; the debug overlay's switches do the same;
+1. each layer of the final image (exposure, bloom, tone mapping, grade, lens) switched off changes the picture by more than twice
+   what two pictures with everything on differ (the grain, the water), and on again it differs no more than they do; the debug
+   overlay's switches do the same; the waits count the page's frames (a software renderer's rate varies between runners);
 2. the anti-aliasing on edges: the high-frequency energy of the picture (the mean of a Laplacian) with each tier's anti-aliasing
    on below the same picture with it off: TAA at High, SMAA at Medium, FXAA at Low (a run-time step: no new program);
 3. the hotels and the traffic: blocks along the road, more windows lit and brighter neon by night, the city side brighter than
@@ -33,9 +34,12 @@ DRIVE = 40.0  # seconds into the drive: hotels on the left, palms, a car ahead, 
 LAYERS = ('exposure', 'bloom', 'tonemap', 'grade', 'lens')
 
 
-def picture(page, wait=1500):
-    page.wait_for_timeout(wait)
+def picture(page, frames=10):
+    """The canvas after `frames` more frames of the page's own loop (counted, not timed: a software renderer's frame rate varies
+    several times between runners, and the TAA's history and the eye's adaptation settle by frames)."""
     from PIL import Image
+    start = page.evaluate('() => dmIntroOcean.frames()')
+    wait_js(page, '(n) => dmIntroOcean.frames() >= n', start + frames, timeout=240000)
     return Image.open(io.BytesIO(page.locator('#dm-intro canvas.scene-engine').screenshot())).convert('RGB')
 
 
@@ -87,23 +91,22 @@ def run(browser, server):
 
     # 1. each layer off differs; night (the bloom of the windows, the neon, the lamps) and day (the exposure of −0.6 stops)
     found = {}
-    for hour, names in ((22.5, ('bloom', 'tonemap', 'grade', 'lens')), (13.0, ('exposure', 'grade'))):
+    for hour, names in ((22.5, ('bloom', 'tonemap', 'grade')), (13.0, ('exposure', 'grade', 'lens'))):  # the vignette shows on the day's bright corners
         page.evaluate('(h) => dmIntroOcean.setHour(h)', hour)
-        # the eye's adaptation follows the frames' time: on a software renderer it settles in some seconds
-        base = picture(page, 7000)
-        noise = diff(base, picture(page, 2500))
+        # a jump of the hour is a cut (D451): the adaptation starts from the new picture, the TAA's history again; 24 frames settle both
+        base = picture(page, 24)
+        noise = diff(base, picture(page, 8))
         for name in names:
             require(page.evaluate('([k]) => dmIntroOcean.setLayer(k, false)', [name]) is True, name + ' switched off')
-            off = picture(page, 2500)
+            off = picture(page, 12)
             d = diff(base, off)
             found['%s@%g' % (name, hour)] = {'off': d, 'noise': noise}
             require(d > max(1.0, 2 * noise), '%s off at %g h changes the picture: %.2f (two pictures on: %.2f)' % (name, hour, d, noise))
             page.evaluate('([k]) => dmIntroOcean.setLayer(k, true)', [name])
-        again = diff(base, picture(page, 2500))
+        again = diff(base, picture(page, 16))
         found['again@%g' % hour] = again
-        # the water's waves and the grain go on between the pictures: the same picture within the largest change seen of a layer's
-        require(again < 0.5 * min(v['off'] for k, v in found.items() if k.endswith('@%g' % hour) and isinstance(v, dict)),
-                'all on again at %g h: the picture as before (%.2f): %r' % (hour, again, found))
+        # the water's waves and the grain go on between the pictures: all on again differs as two pictures on do, not as a layer off
+        require(again < max(1.0, 1.6 * noise), 'all on again at %g h: the picture as before (%.2f, two pictures on: %.2f): %r' % (hour, again, noise, found))
     out['layers'] = found
     # the debug overlay: its switches are the same layers
     require(page.evaluate('() => dmIntroOcean.debug(true)') is True, 'the debug overlay opens')
@@ -122,9 +125,9 @@ def run(browser, server):
     for tier, kind in (('high', 'taa'), ('medium', 'smaa'), ('low', 'fxaa')):
         page.evaluate('(t) => dmIntroOcean.setQuality(t)', tier)
         require(page.evaluate('([k]) => dmIntroOcean.layers()[k]', [kind]) is True, '%s: %s on' % (tier, kind))
-        on = picture(page, 5000 if kind == 'taa' else 2500)
+        on = picture(page, 24 if kind == 'taa' else 8)
         page.evaluate('([k]) => dmIntroOcean.setLayer(k, false)', [kind])
-        off = picture(page, 2500)
+        off = picture(page, 8)
         page.evaluate('([k]) => dmIntroOcean.setLayer(k, true)', [kind])
         aa[kind] = {'on': edges(on), 'off': edges(off)}
         require(aa[kind]['on'] < aa[kind]['off'] * 0.97, '%s smooths the edges: %r' % (kind, aa[kind]))
@@ -136,7 +139,7 @@ def run(browser, server):
     page.wait_for_timeout(2000)
     day = page.evaluate('() => dmIntroOcean.city()')
     page.evaluate('() => dmIntroOcean.setHour(22.5)')
-    night_im = picture(page, 3000)
+    night_im = picture(page, 12)
     night = page.evaluate('() => dmIntroOcean.city()')
     require(day['city']['blocks'] > 30 and day['city']['windows'] > 500, 'hotels along the road: %r' % day['city'])
     require(night['city']['lit'] > 3 * max(1, day['city']['lit']) and night['city']['neon'] > 3 * day['city']['neon'],

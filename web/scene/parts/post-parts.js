@@ -41,6 +41,7 @@ export function postPart() {
         lens: rb.pass('lens', { vignette: l.vignette ?? 0.4, grain: l.grain ?? 0, aberration: l.aberration ?? 0 }),
       };
       this.tierAa = aa;
+      this.adapt = !!e.adapt;
       this.bloom = b.intensity ?? 0.8;
       this.last = {};
       const self = this;
@@ -73,6 +74,15 @@ export function postPart() {
     update(dt, ctx) {
       const s = ctx.cycle, rb = ctx.rb;
       if (!s) return;
+      // a cut (the hour jumped, as a test or a still picture asks, or the drive was fixed or let go): the eye's adaptation starts
+      // from the new picture and the TAA's history again, as after a cut in a film; the drive's own hour moves 0.03 h a second
+      const jump = this.last.hour != null && Math.min(Math.abs(s.hour - this.last.hour), 24 - Math.abs(s.hour - this.last.hour)) > 0.2;
+      if (jump || (this.last.hour != null && (ctx.driveFixed ?? null) !== this.last.drive)) {
+        rb.set(this.pass.exposure, 'adapt', this.adapt);
+        if (this.wanted('taa')) rb.set(this.pass.taa, 'on', true);
+        ctx.cuts = (ctx.cuts || 0) + 1;
+      }
+      this.last.hour = s.hour; this.last.drive = ctx.driveFixed ?? null;
       // layer 1: the key's exposure in stops (the lights and the sky are the key's light at an exposure of 0, D451)
       const ev = Math.round(Math.log2(s.exposure) * 100) / 100;
       if (ev !== this.last.ev) { rb.set(this.pass.exposure, 'value', ev); this.last.ev = ev; }

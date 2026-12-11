@@ -77,9 +77,11 @@ def mount(browser, server, sink, quality):
     return context, page, page.evaluate('() => dmIntroOcean.info')
 
 
-def at(page, hour, settle=900):
+def at(page, hour, frames=6):
+    # D451: a jump of the hour is a cut (the eye's adaptation starts from the new picture); a few frames, counted, not timed
     page.evaluate('([h, t]) => { dmIntroOcean.setDrive(t); dmIntroOcean.setHour(h); }', [hour, DRIVE])
-    page.wait_for_timeout(settle)
+    start = page.evaluate('() => dmIntroOcean.frames()')
+    wait_js(page, '(n) => dmIntroOcean.frames() >= n', start + frames, timeout=240000)
     shot = regions(page.locator('#dm-intro canvas.scene-engine').screenshot())
     return {**shot, 'light': page.evaluate('() => dmIntroOcean.lighting()')}
 

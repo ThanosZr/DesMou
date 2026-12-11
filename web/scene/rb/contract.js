@@ -38,7 +38,8 @@
 // - set(pass, name, value) after compile(): every parameter but a program's own (RB_PASS_FIXED: bloom.levels, tonemap.mode,
 //   smaa.preset), so the timecycle moves the exposure, the bloom and the grade every frame;
 // - exposure: `value` in stops, and with `adapt` the eye's adaptation to the image's average luminance (towards middle grey,
-//   within ± `range` stops, at `speed`), measured on the card, never read back;
+//   within ± `range` stops, at `speed`), measured on the card, never read back; setting `adapt` (again) starts it from the
+//   picture as it is (a cut: a jump of the hour, a still picture);
 // - taa: with it on, the backend jitters every frame itself (Halton 2, 3: 8 positions within the pixel), reprojects the history
 //   by the depth and the camera's last view, clamps it to the pixel's neighbourhood and keeps `feedback` of it; jitter(x, y) is
 //   for a backend without it;
