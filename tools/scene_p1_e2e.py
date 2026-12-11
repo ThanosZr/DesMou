@@ -143,7 +143,9 @@ def run(browser, server, assets):
     require(ultra['tier'] == 'ultra' and abs(ultra['width'] / (ultra['css'][0] * ultra['dpr']) - 1.0) < 0.02, 'Ultra chosen: %r' % ultra)
     out['ultra'] = {'readyMs': ultra['info'].get('readyMs'), 'buffer': [ultra['width'], ultra['height']], 'drawn': ultra['drawn']}
     violations += page.evaluate('() => window.__csp')
-    # «Είσοδος» ends the picture and the scene with it
+    # «Είσοδος» ends the picture and the scene with it. D449: on a CI runner's software renderer an Ultra frame of P2's scene takes
+    # seconds, and a click waits for the button to hold still over two animation frames: the scene is paused first (it ends anyway)
+    page.evaluate('() => dmIntroOcean.pause(true)')
     page.locator('.dm-enter').click()
     wait_js(page, '() => !document.getElementById("dm-intro")')
     page.wait_for_timeout(300)
