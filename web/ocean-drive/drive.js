@@ -1,7 +1,9 @@
 import * as THREE from '/scene-lib/three/build/three.module.js';
 import { GLTFLoader } from '/scene-lib/three/examples/jsm/loaders/GLTFLoader.js';
 import { SKY_FRAGMENT, SKY_VERTEX } from '../scene/rb/three-glsl.js';
+import { VEHICLE_BODY } from '../scene/vehicle-motion.js';
 import { DRIVE, buildOceanWorld } from './world.js';
+import { startVehicleWorker } from './physics-client.js';
 
 const clamp = (x, min, max) => Math.min(max, Math.max(min, x));
 
@@ -145,7 +147,7 @@ function disposeScene(scene) {
   for (const texture of textures) texture.dispose();
 }
 
-export async function mountOceanDrive(view, { signal, onPosition, night: initialNight = false }) {
+export async function mountOceanDrive(view, { signal, onPosition, onPhysicsFailure, night: initialNight = false }) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -185,6 +187,10 @@ export async function mountOceanDrive(view, { signal, onPosition, night: initial
   let north=DRIVE.start,x=DRIVE.initialX,speed=0,heading=0,yaw=-.21,pitch=-.02,automatic=false,night=initialNight;
   let frame=0, prev=null, drag=null, redraw=true, shadowOrigin=NaN, mirrorTime=-Infinity, lastDraw=-Infinity;
   let lastHud;
+  let physics = null, physicalPose = null;
+  const head = { heave:0, pitch:0, roll:0 }, headVelocity = { heave:0, pitch:0, roll:0 };
+  const currentPose = () => ({ x,north,heading,speed });
+  const physicalDriver = () => ({ x,north,...VEHICLE_BODY });
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const input = new Set();
   const canvas = renderer.domElement;
@@ -222,6 +228,41 @@ export async function mountOceanDrive(view, { signal, onPosition, night: initial
   }
   lighting();
 
+  function applyPhysicalPose(pose) {
+    const next = world.limitDriver(physicalDriver(),{
+      x:clamp(pose.x,DRIVE.lane[0],DRIVE.lane[1]), north:clamp(pose.north,DRIVE.start,DRIVE.end),
+    });
+    const stopX = next.x !== pose.x, stopNorth = next.north !== pose.north;
+    if (stopX || stopNorth) physics?.correct({...next,stopX,stopNorth});
+    ({x,north} = next);
+    heading = pose.heading;
+    speed = stopNorth ? 0 : pose.speed;
+    if (automatic && north >= DRIVE.end-.1 && Math.abs(speed)<.13) automatic=false;
+    physicalPose = pose;
+    redraw = true;
+  }
+
+  function moveHead(dt) {
+    for (const key of ['heave','pitch','roll']) {
+      const target = clamp(physicalPose?.[key] ?? 0,-.12,.12);
+      const offset = target-head[key];
+      if (Math.abs(offset)<1e-4 && Math.abs(headVelocity[key])<1e-3) {
+        head[key]=target; headVelocity[key]=0;
+        continue;
+      }
+      headVelocity[key] += (80*offset-16*headVelocity[key])*dt;
+      const step = headVelocity[key]*dt;
+      head[key] += step;
+      redraw = true;
+    }
+  }
+
+  function disablePhysics() {
+    physics?.close();
+    physics = physicalPose = null;
+    redraw = true;
+  }
+
   function loop(now) {
     frame = requestAnimationFrame(loop);
     const dt = prev === null ? 0 : Math.min(.08,(now-prev)/1000);
@@ -231,8 +272,12 @@ export async function mountOceanDrive(view, { signal, onPosition, night: initial
     const steer = Number(input.has('right')) - Number(input.has('left'));
     const moving = !!(power || steer || Math.abs(speed)>.01);
     const ambient = !reducedMotion.matches;
-    if (moving || ambient) world.advanceTraffic(dt,{ x,north });
-    if (moving) {
+    const driver = physics ? physicalDriver() : { x,north };
+    if (moving || ambient) world.advanceTraffic(dt,driver);
+    if (moving && physics) {
+      const headroom = world.limitDriver(driver,{x,north:DRIVE.end}).north-north;
+      physics.step(dt,{ power,steer,headroom,automatic,brake:input.has('brake') });
+    } else if (moving) {
       const target = input.has('brake') ? 0 : power * (power<0 ? 2.8 : 7);
       speed += (target-speed)*Math.min(1,dt*(target ? 1.8 : 4.65));
       heading += (steer*.36-heading)*Math.min(1,dt*4.8);
@@ -247,6 +292,7 @@ export async function mountOceanDrive(view, { signal, onPosition, night: initial
       ({ x,north } = next);
       if ((north === DRIVE.end && speed>0)||(north===DRIVE.start && speed<0)) { speed=0; automatic=false; }
     }
+    if (physics || head.heave || head.pitch || head.roll) moveHead(dt);
     if (!redraw && !moving && (!ambient || now-lastDraw < 42)) return;
     redraw=false;
     lastDraw=now;
@@ -256,8 +302,10 @@ export async function mountOceanDrive(view, { signal, onPosition, night: initial
       sun.position.copy(sun.target.position).addScaledVector((night ? NIGHT : DAY).direction, 76);
     }
     const direction=heading+yaw;
-    camera.position.set(x,1.64,-north);
-    camera.lookAt(x+Math.sin(direction)*25,1.64+Math.sin(pitch)*25,-north-Math.cos(direction)*25);
+    const eyeHeight=1.64+head.heave, roll=Math.sin(head.roll);
+    camera.position.set(x,eyeHeight,-north);
+    camera.up.set(Math.cos(direction)*roll,Math.cos(head.roll),Math.sin(direction)*roll);
+    camera.lookAt(x+Math.sin(direction)*25,eyeHeight+Math.sin(pitch+head.pitch)*25,-north-Math.cos(direction)*25);
     world.updateView(north);
     const distance = north-DRIVE.start, kmh = Math.abs(speed)*3.6;
     if (lastHud?.distance !== distance || lastHud.speed !== kmh || lastHud.automatic !== automatic) {
@@ -271,6 +319,12 @@ export async function mountOceanDrive(view, { signal, onPosition, night: initial
     renderer.render(scene,camera);
   }
   frame = requestAnimationFrame(loop);
+  document.addEventListener('visibilitychange',() => {
+    if (document.hidden && physics) {
+      input.clear();
+      physics.reset(currentPose());
+    }
+  },{ signal });
 
   canvas.addEventListener('pointerdown', event => {
     if (event.button !== 0) return;
@@ -292,15 +346,30 @@ export async function mountOceanDrive(view, { signal, onPosition, night: initial
       } else input.delete(key);
     },
     clear() { input.clear(); },
-    ride(on) { if (on && north === DRIVE.end) this.reset(); automatic=on; redraw=true; },
+    ride(on) { if (on && north >= DRIVE.end-(physics ? .1 : 0)) this.reset(); automatic=on; redraw=true; },
     setNight(on) { night=on; lighting(); },
+    async setPhysics(on) {
+      if (!on) { disablePhysics(); return; }
+      const client = await startVehicleWorker(currentPose(),DRIVE.laneCenter,signal,applyPhysicalPose,() => {
+        disablePhysics();
+        onPhysicsFailure?.();
+      });
+      if (signal.aborted) { client.close(); return; }
+      // The viewpoint may have moved during package startup.
+      physics = client;
+      physics.reset(currentPose());
+    },
     reset() {
       north=DRIVE.start; x=DRIVE.initialX; yaw=-.21; pitch=-.02; speed=heading=0; automatic=false;
+      physicalPose = null;
+      head.heave = head.pitch = head.roll = headVelocity.heave = headVelocity.pitch = headVelocity.roll = 0;
+      physics?.reset(currentPose());
       world.resetTraffic();
       mirrorTime=-Infinity;
       redraw=true;
     },
     close() {
+      disablePhysics();
       cancelAnimationFrame(frame); observer.disconnect();
       view.classList.remove('od-ready'); canvas.remove();
       sun.shadow.dispose(); disposeScene(scene); atmosphere.dispose(); asphaltReflection.dispose();

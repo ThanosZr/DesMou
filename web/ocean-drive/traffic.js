@@ -6,8 +6,8 @@ const DRIVER_HALF_WIDTH = .72;
 export function createStreetTraffic(laneX, entrance, exit, entries) {
   const cars = entries.map((entry) => ({ ...entry, north: entry.start, speed: entry.cruise }));
 
-  function lateralGap(car) {
-    return car.width/2 + DRIVER_HALF_WIDTH;
+  function lateralGap(car, driver) {
+    return car.width/2 + (driver.halfWidth ?? DRIVER_HALF_WIDTH);
   }
 
   function reset() {
@@ -27,8 +27,8 @@ export function createStreetTraffic(laneX, entrance, exit, entries) {
       if (leader) {
         limit = Math.min(limit,leader.north-(car.length+leader.length)/2-FOLLOW_GAP);
       }
-      if (driver.north >= car.north && driverOffset < lateralGap(car)) {
-        limit = Math.min(limit,driver.north-car.length/2-DRIVER_HALF_LENGTH-FOLLOW_GAP);
+      if (driver.north >= car.north && driverOffset < lateralGap(car,driver)) {
+        limit = Math.min(limit,driver.north-car.length/2-(driver.halfLength ?? DRIVER_HALF_LENGTH)-FOLLOW_GAP);
       }
       const room = Math.max(0,limit-car.north);
       const target = Math.min(car.cruise,room*1.35);
@@ -49,12 +49,15 @@ export function createStreetTraffic(laneX, entrance, exit, entries) {
   function limitDriver(from, to) {
     let north = to.north, x = to.x;
     for (const car of cars) {
-      const clearance = car.length/2 + DRIVER_HALF_LENGTH + .6;
-      const left = laneX - lateralGap(car), right = laneX + lateralGap(car);
+      const clearance = car.length/2 + (from.halfLength ?? DRIVER_HALF_LENGTH) + .6;
+      const left = laneX - lateralGap(car,from), right = laneX + lateralGap(car,from);
       const back = car.north - clearance, front = car.north + clearance;
       if (from.x > left && from.x < right) {
         if (from.north <= back) north = Math.min(north,back);
-        if (from.north >= front) north = Math.max(north,front);
+        else if (from.north >= front) north = Math.max(north,front);
+        // A wider vehicle can be enabled in an existing queue. It must be able to move out.
+        else if (from.north < car.north) north = Math.min(north,from.north);
+        else north = Math.max(north,from.north);
       }
       if (north > back && north < front) {
         if (from.x <= left) x = Math.min(x,left);

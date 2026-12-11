@@ -11,6 +11,70 @@ const { cp, mkdtemp, readFile, rm, writeFile } = require('node:fs/promises');
 const { tmpdir } = require('node:os');
 const { pathToFileURL } = require('node:url');
 const { join } = require('node:path');
+const assert = require('node:assert/strict');
+
+async function checkVehicleMotion(RAPIER) {
+  const source = await readFile(join(__dirname,'../web/scene/vehicle-motion.js'));
+  const {createVehicleMotion,VEHICLE_STEP} = await import('data:text/javascript;base64,'+source.toString('base64'));
+  const idle = {power:0, steer:0, brake:false, automatic:false, headroom:100};
+
+  function run(start,command,seconds,batch=1) {
+    const motion = createVehicleMotion(RAPIER,{x:0,north:0,...start},0);
+    const input = {...idle,...command};
+    let stop = null, pitch = 0, roll = 0, laneError = 0;
+    let pose = motion.pose();
+    const trace = [];
+    try {
+      for (let step=0; step<seconds*120; step+=batch) {
+        pose = motion.advance(batch*VEHICLE_STEP,input);
+        pitch = Math.min(pitch,pose.pitch);
+        if (Math.abs(pose.roll)>Math.abs(roll)) roll=pose.roll;
+        if (stop === null && Math.abs(pose.speed)<.1) stop = pose.north;
+        laneError = Math.max(laneError,Math.abs(pose.x));
+        if ((step+batch)%120 === 0) trace.push(pose);
+      }
+      return {pose,stop,pitch,roll,laneError,trace};
+    } finally { motion.close(); }
+  }
+
+  const forward = run({}, {power:1},3).pose;
+  assert.ok(forward.north>10 && forward.speed>5,'rear-wheel drive moves north');
+  const reverse = run({}, {power:-1},3).pose;
+  assert.ok(reverse.north<-4 && reverse.speed<-2,'reverse moves south');
+  const braking = run({speed:50/3.6},{brake:true},4);
+  assert.ok(braking.stop>=9 && braking.stop<=16 && Math.abs(braking.pose.speed)<.1,'brake from 50 km/h on the test surface');
+  assert.ok(braking.pitch<-.01,'nose pitches down under braking');
+  const right = run({speed:4},{power:1,steer:1},2);
+  const left = run({speed:4},{power:1,steer:-1},2);
+  assert.ok(right.pose.x>1 && right.roll<-.002,'a right turn rolls outward');
+  assert.ok(left.pose.x<-1 && left.roll>.002,'a left turn rolls outward');
+  const auto = run({x:.2,heading:.01},{automatic:true},8);
+  assert.ok(auto.laneError<.3 && auto.pose.north>35,'autopilot keeps the lane');
+  const recovery = run({x:1,heading:.05},{automatic:true},8);
+  assert.ok(Math.abs(recovery.pose.x)<.05,'autopilot returns to the centre from an offset');
+  assert.deepEqual(run({x:.2,heading:.01},{automatic:true},8,4).trace,auto.trace,
+    'the same controls give identical one-second samples at 30 and 120 Hz');
+  assert.deepEqual(run({x:.2,heading:.01},{automatic:true},8).trace,auto.trace,
+    'a new vehicle from the same pose reproduces the drive');
+
+  const parked = createVehicleMotion(RAPIER,{x:0,north:0},0);
+  try {
+    let pose = parked.pose();
+    for (let i=0; i<8*120; i++) {
+      pose = parked.advance(VEHICLE_STEP,{...idle,automatic:true,headroom:Math.max(0,12-pose.north)});
+      assert.ok(pose.north<=12.02,'autopilot stops within the reported distance to the constraint');
+    }
+    assert.ok(pose.north>11.8 && Math.abs(pose.speed)<.13,'autopilot settles at the stop');
+    parked.constrain({x:.25,north:9,stopX:true,stopNorth:true});
+    assert.equal(parked.pose().x,.25);
+    assert.equal(parked.pose().north,9);
+    assert.equal(parked.pose().speed,0);
+  } finally { parked.close(); }
+  return {
+    brake_distance_m:+braking.stop.toFixed(2), brake_pitch_deg:+(braking.pitch*180/Math.PI).toFixed(2),
+    lane_max_error_m:+auto.laneError.toFixed(3), same_30_and_120_hz:true,
+  };
+}
 
 async function main() {
 const installed = process.argv[2];
@@ -70,9 +134,11 @@ out.same_bits = Buffer.compare(Buffer.from(a.trace.buffer), Buffer.from(b.trace.
 if (!out.same_bits) throw new Error('two drives from the same start differ');
 if (!(out.forward_m > 1)) throw new Error('the car did not move');
 if (!out.contact) throw new Error('a wheel is not on the ground');
+out.vehicle = await checkVehicleMotion(RAPIER);
 out.node = process.version;
 await rm(folder, { recursive: true, force: true });
 console.log(JSON.stringify(out));
 }
 
-main().catch((e) => { console.error(e && e.stack || e); process.exit(1); });
+module.exports = { checkVehicleMotion };
+if (require.main === module) main().catch((e) => { console.error(e && e.stack || e); process.exit(1); });

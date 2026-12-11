@@ -194,3 +194,9 @@ The default home uses native video decoding and a static image. It loads the fil
 ### 7th Street façade and fleet cost · D453
 
 Each photo relief uses one geometry with two material groups. The procedural sedan and crossover share template geometries across cars, and the wheel and lamp pairs use instancing. Construction on the pinned Three.js r187 gives 1,878 triangles per procedural car including its instanced details. Each render includes the current traffic positions. A stopped camera caps ambient redraws, and reduced motion or a hidden view suspends ambient rendering. The wet-road mirror refreshes more slowly while the camera is stationary. Measure the same day and night camera views on a physical GPU before claiming a frame-rate result.
+
+### 7th Street vehicle physics · D454
+
+Rapier runs only while the driver chooses Vehicle physics. Its existing pinned group is installed by that action. The renderer keeps at most one worker request in flight. The worker steps at 120 Hz, with at most 100 ms of elapsed time carried between requests. Reset discards replies from earlier generations. The existing traffic limits use the physical chassis dimensions while the mode is active.
+
+The local checks use the pinned Rapier 0.21.0 package. The model stopped from 50 km/h in 10.56 m on its flat test surface, pitched down by 1.52°, stayed within 0.20 m of the lane centre in the lane-following test and produced identical samples at 30 and 120 input updates per second. These are simulation results. Physical GPU frame times are unmeasured.

@@ -55,6 +55,9 @@ def run(browser, server, screenshots):
     canvas = page.locator('canvas.od-live')
     canvas.wait_for(timeout=90000)
     page.locator('.od-controls').wait_for()
+    physics = page.get_by_role('button', name='Vehicle physics')
+    expect(physics).to_have_attribute('aria-pressed', 'false')
+    assert page.request.get(origin + 'scene-lib/').json().get('physics') is False
 
     def camera_image():
         return Image.open(io.BytesIO(canvas.screenshot(timeout=25000))).convert('RGB')
@@ -102,6 +105,19 @@ def run(browser, server, screenshots):
     # SwiftShader can take seconds per night frame. Check real movement after engagement.
     expect(auto).to_have_attribute('aria-pressed', 'true', timeout=60_000)
     wait_js(page, '() => document.querySelector(".od-hud progress").value > 2', timeout=60_000)
+    page.get_by_role('button', name='Day', exact=True).click()
+    page.get_by_role('button', name='Reset drive').click()
+    physics.click()
+    expect(physics).to_have_attribute('aria-pressed', 'true', timeout=65_000)
+    assert page.request.get(origin + 'scene-lib/').json().get('physics') is True
+    page.locator('.od-view').focus()
+    page.keyboard.down('ArrowUp')
+    wait_js(page, '() => document.querySelector(".od-hud progress").value > 1', timeout=60_000)
+    page.keyboard.up('ArrowUp')
+    page.get_by_role('button', name='Reset drive').click()
+    expect(page.locator('.od-hud progress')).to_have_js_property('value', 0)
+    physics.click()
+    expect(physics).to_have_attribute('aria-pressed', 'false')
     page.keyboard.press('Escape')
     page.locator('.od-dialog').wait_for(state='detached')
     assert not errors, errors
@@ -111,6 +127,7 @@ def run(browser, server, screenshots):
         'night_day_mean_rgb_difference': round(difference, 2),
         'stationary_driver_traffic_rgb_difference': round(traffic_difference, 3),
         'video_range': 206, 'fallback': 'WebM',
+        'vehicle_physics': 'installed, driven, reset, disabled',
     }
 
 

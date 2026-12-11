@@ -7,10 +7,12 @@
 // P0 answers one message, {type: 'check'}: it loads Rapier, drives a car of four ray-cast wheels on a ground plane
 // at 120 Hz for 3 s, twice, and posts {type: 'checked', ...} with Rapier's version, the time to instantiate its
 // module, the distance driven and whether the two drives were equal bit for bit (the deterministic build).
-// The scene's physics part (P5) grows from here.
 'use strict';
 
+import { createVehicleMotion } from './vehicle-motion.js';
+
 let physicsRapier = null, physicsInstantiateMs = 0;
+let vehicle = null;
 
 async function physicsLoad() {
   if (physicsRapier) return physicsRapier;
@@ -59,14 +61,32 @@ function physicsSame(a, b) {
 
 self.onmessage = async (event) => {
   const message = event.data || {};
-  if (message.type !== 'check') return;
+  const { type, generation } = message;
   try {
-    const R = await physicsLoad();
-    const a = physicsDrive(R), b = physicsDrive(R);
-    self.postMessage({ type: 'checked', version: R.version(), instantiateMs: Math.round(physicsInstantiateMs),
-      forward: +Math.abs(a.z).toFixed(3), height: +a.y.toFixed(3), contact: a.contact, same: physicsSame(a.trace, b.trace) });
+    if (type === 'check') {
+      const R = await physicsLoad();
+      const a = physicsDrive(R), b = physicsDrive(R);
+      self.postMessage({ type:'checked', version:R.version(), instantiateMs:Math.round(physicsInstantiateMs),
+        forward:+Math.abs(a.z).toFixed(3), height:+a.y.toFixed(3), contact:a.contact, same:physicsSame(a.trace,b.trace) });
+    } else if (type === 'vehicle-open' || type === 'vehicle-reset') {
+      // Only open loads WebAssembly. Reset is synchronous and keeps subsequent steps ordered.
+      const R = physicsRapier || await physicsLoad();
+      vehicle?.close();
+      vehicle = createVehicleMotion(R,message.start,message.laneCenter);
+      self.postMessage({ type:'vehicle-ready', generation, pose:vehicle.pose() });
+    } else if (type === 'vehicle-step' && vehicle) {
+      if (message.correction) vehicle.constrain(message.correction);
+      const pose = vehicle.advance(message.seconds,message.command);
+      self.postMessage({ type:'vehicle-pose', generation, pose });
+    }
   } catch (e) {
-    if (e && e.message === 'not-installed') self.postMessage({ type: 'error', error: 'not-installed' });
-    else self.postMessage({ type: 'error', error: (e && e.name) || 'Error', message: String((e && e.message) || '').slice(0, 200) });
+    const failure = { type:'error' };
+    if (generation !== undefined) failure.generation = generation;
+    if (e?.message === 'not-installed') failure.error = 'not-installed';
+    else {
+      failure.error = e?.name || 'Error';
+      failure.message = String(e?.message || '').slice(0,200);
+    }
+    self.postMessage(failure);
   }
 };

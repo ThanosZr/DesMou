@@ -73,7 +73,7 @@ WORKER_POLICIES = {'/scene/physics-worker.js': "default-src 'none'; script-src '
 OCEAN_DRIVE_FILES = {
     'dialog.js': 'text/javascript; charset=utf-8', 'drive.js': 'text/javascript; charset=utf-8',
     'world.js': 'text/javascript; charset=utf-8', 'credits.html': 'text/html; charset=utf-8',
-    **{name + '.js': 'text/javascript; charset=utf-8' for name in ('facades', 'traffic', 'vehicles')},
+    **{name + '.js': 'text/javascript; charset=utf-8' for name in ('facades', 'traffic', 'vehicles', 'physics-client')},
     **{'assets/' + name + '.webp': 'image/webp' for name in (
         'asphalt', 'asphalt-normal', 'paving', 'sand', 'grass', 'palm', 'avalon', 'beacon',
         'beacon-wing', 'colony', 'colony-night', 'boulevard', 'neighbor', 'shop-avalon', 'shop-day', 'shop-night')},
@@ -121,6 +121,7 @@ ASSETS = {'/': ('index.html', 'text/html; charset=utf-8'), '/app.js': ('app.js',
           '/ocean-presentation.js': ('ocean-presentation.js', 'text/javascript; charset=utf-8'),
           '/scene-gate.js': ('scene-gate.js', 'text/javascript; charset=utf-8'),  # D446: which engine draws the scene
           '/scene/physics-worker.js': ('scene/physics-worker.js', 'text/javascript; charset=utf-8'),  # D441: Rapier's worker (its own policy)
+          '/scene/vehicle-motion.js': ('scene/vehicle-motion.js', 'text/javascript; charset=utf-8'),
           '/scene/rb/contract.js': ('scene/rb/contract.js', 'text/javascript; charset=utf-8'),  # D441: the render-backend contract
           '/scene/rb/record.js': ('scene/rb/record.js', 'text/javascript; charset=utf-8'),
           '/scene/rb/three.js': ('scene/rb/three.js', 'text/javascript; charset=utf-8'),  # the one file that imports three.js

@@ -7,7 +7,7 @@ function oceanDriveOpen(greek) {
   dialog.className = 'od-dialog';
   const lifetime = new AbortController();
   const options = { signal: lifetime.signal };
-  let drive = null, isNight = false, auto = false;
+  let drive = null, isNight = false, auto = false, physicsEnabled = false;
   function item(tag, cls, text) {
     const element = document.createElement(tag);
     if (cls) element.className = cls;
@@ -52,6 +52,11 @@ function oceanDriveOpen(greek) {
   });
   const reset = action(t('Αρχή διαδρομής','Reset drive'), () => drive?.reset());
   light.setAttribute('aria-pressed','false');
+  const physics = action(t('Φυσική οχήματος','Vehicle physics'),togglePhysics);
+  physics.setAttribute('aria-pressed','false');
+  const physicsStatus = item('span','od-note');
+  physicsStatus.setAttribute('role','status');
+  physicsStatus.hidden = true;
   const pedals = item('div','od-pedals');
   const keys = { ArrowUp:'forward',w:'forward',ArrowDown:'back',s:'back',ArrowLeft:'left',a:'left',ArrowRight:'right',d:'right',' ':'brake' };
   const labels = [['left','←',t('Αριστερά','Steer left')],['forward','↑',t('Μπροστά','Drive forward')],
@@ -76,7 +81,7 @@ function oceanDriveOpen(greek) {
     b.addEventListener('blur', () => drive?.input(driveKey,false),options);
     pedals.append(b);
   }
-  toolbar.append(autoButton,light,reset,pedals);
+  toolbar.append(autoButton,light,reset,physics,physicsStatus,pedals);
   toolbar.hidden = hud.hidden = true;
   const note = item('p','od-note',t('Οδήγηση με βέλη ή WASD · φρένο με Space · σύρε την εικόνα για να κοιτάξεις γύρω.',
     'Drive with arrow keys or WASD · brake with Space · drag the picture to look around.'));
@@ -129,17 +134,59 @@ function oceanDriveOpen(greek) {
     install.disabled = true;
     status.textContent = t('Εγκατάσταση του πυρήνα 3D…','Installing the 3D engine…');
     try {
-      await api('/api/scene-engine/install',{ groups:['core'] });
-      for (let attempt=0; attempt<100 && !lifetime.signal.aborted; attempt++) {
-        const state = await api('/api/scene-engine');
-        if (state.groups?.core?.installed) return launch();
-        if (state.job?.state === 'failed') break;
-        await new Promise(resolve => setTimeout(resolve,400));
-      }
+      if (await installGroup('core')) return launch();
     } catch { /* Leave a retry action in the open dialog. */ }
     if (lifetime.signal.aborted) return;
     status.textContent = t('Η εγκατάσταση του πυρήνα 3D δεν ολοκληρώθηκε.','The 3D engine could not be installed.');
     install.disabled = false;
+  }
+
+  async function installGroup(group) {
+    const current = await api('/api/scene-engine');
+    if (current.groups?.[group]?.installed) return true;
+    if (lifetime.signal.aborted) return false;
+    await api('/api/scene-engine/install',{ groups:[group] });
+    for (let attempt=0; attempt<100 && !lifetime.signal.aborted; attempt++) {
+      const state = await api('/api/scene-engine');
+      if (state.groups?.[group]?.installed) return true;
+      if (state.job?.state === 'failed') break;
+      await new Promise(resolve => setTimeout(resolve,400));
+    }
+    return false;
+  }
+
+  function showPhysicsStatus(text) {
+    physicsStatus.textContent = text;
+    physicsStatus.hidden = !text;
+  }
+
+  function physicsFailed() {
+    physicsEnabled = false;
+    physics.setAttribute('aria-pressed','false');
+    showPhysicsStatus(t('Η φυσική οχήματος δεν άνοιξε. Μπορείς να συνεχίσεις με τη βασική οδήγηση.',
+      'Vehicle physics could not start. Basic driving is available.'));
+  }
+
+  async function togglePhysics() {
+    if (!drive) return;
+    const enabled = !physicsEnabled;
+    physics.disabled = true;
+    if (enabled) showPhysicsStatus(t('Προετοιμασία φυσικής οχήματος…','Preparing vehicle physics…'));
+    try {
+      if (enabled && !await installGroup('physics')) {
+        if (!lifetime.signal.aborted) physicsFailed();
+        return;
+      }
+      if (lifetime.signal.aborted) return;
+      await drive.setPhysics(enabled);
+      if (lifetime.signal.aborted) return;
+      physicsEnabled = enabled;
+      physics.setAttribute('aria-pressed',String(enabled));
+      showPhysicsStatus('');
+      view.focus({ preventScroll:true });
+    } catch {
+      if (!lifetime.signal.aborted) physicsFailed();
+    } finally { physics.disabled = false; }
   }
 
   async function launch() {
@@ -151,6 +198,7 @@ function oceanDriveOpen(greek) {
       if (lifetime.signal.aborted) return;
       drive = await mountOceanDrive(view,{
         signal:lifetime.signal, night:isNight,
+        onPhysicsFailure:physicsFailed,
         onPosition(state) {
           progress.value = state.distance;
           pace.textContent = Math.round(state.speed) + ' km/h';

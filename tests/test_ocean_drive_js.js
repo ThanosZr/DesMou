@@ -48,6 +48,13 @@ async function main() {
   assert.equal(queue.limitDriver({ x:lane,north:queued+5 },{ x:lane,north:queued }).north,queued+clearance);
   assert.equal(queue.limitDriver({ x:lane+2,north:queued },{ x:lane+1,north:queued }).x,lane+(entries[0].width/2+.72));
 
+  const chassis = { x:lane,north:queued-6,halfLength:1.92,halfWidth:.83 };
+  const bumper = queued-(entries[0].length/2+chassis.halfLength+.6);
+  assert.equal(queue.limitDriver(chassis,{ x:lane,north:queued }).north,bumper);
+  const near = { ...chassis,north:bumper+.5 };
+  assert.equal(queue.limitDriver(near,{ x:lane,north:queued }).north,near.north);
+  assert.equal(queue.limitDriver(near,{ x:lane,north:bumper-1 }).north,bumper-1);
+
   const { facadeRelief } = await importDrive('facades.js');
   class BufferGeometry {
     attributes = {};

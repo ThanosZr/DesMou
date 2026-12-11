@@ -4,7 +4,7 @@ import { createStreetTraffic } from './traffic.js';
 import { vehicleFactory } from './vehicles.js';
 
 // North is negative Z, east is positive X, and distances are in metres.
-export const DRIVE = { start: 4, end: 129, lane: [-2.4, 0.6], initialX: 0.25 };
+export const DRIVE = { start: 4, end: 129, lane: [-2.4, 0.6], laneCenter: -1.23, initialX: 0.25 };
 export const MEDIA = '/ocean-drive/media/';
 const ASSETS = '/ocean-drive/assets/';
 const ROAD = { first: -42, last: 160, west: -6.5, east: 4.4, bikeWest: 1.15 };
@@ -383,7 +383,7 @@ export async function buildOceanWorld(THREE, GLTFLoader, scene, renderer) {
   ];
   for (const [type,color,north] of parked) placeVehicle(type,color,-5.17,north);
 
-  const trafficLane = -1.23;
+  const trafficLane = DRIVE.laneCenter;
   const traffic = createStreetTraffic(trafficLane,ROAD.first+4,ROAD.last-4,[
     ['sedan',0x7d4237,-16,5.35], ['coupe',0xc6beb4,21,5.9],
     ['crossover',0x273b4d,55,4.85], ['sedan',0xd1d2c7,96,5.25],
