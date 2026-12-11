@@ -28,7 +28,7 @@ from tools.browser_e2e import foreign_request, require, running_server
 from tools.e2e_engine import chromium, launch as launch_engine
 from tools.e2e_wait import wait_js
 
-POLICY = ("default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; img-src 'self' blob:; "
+POLICY = ("default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; img-src 'self' blob:; media-src 'self'; "
           "frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
 
 
@@ -99,7 +99,7 @@ def run(browser, server, assets):
     context, page = open_page(browser, server, sink)
     no_engine(page, sink, 'by default')
     context.close()
-    choose(server, scene=True, scene_engine='new', scene_quality='low')
+    choose(server, scene=True, scene_engine='deprecated-procedural', scene_quality='low')
     sink['engine'].clear()
     context, page = open_page(browser, server, sink)
     require(page.evaluate('() => [document.documentElement.dataset.scene, document.documentElement.dataset.sceneEngine, document.documentElement.dataset.sceneQuality]') == ['on', 'new', 'low'],

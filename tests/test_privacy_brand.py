@@ -1,4 +1,5 @@
 """D378: the privacy checker accepts the identity's pictures under web/brand/ and nothing else new."""
+from pathlib import Path
 import unittest
 
 from tools.privacy_check import inspect
@@ -28,6 +29,14 @@ class PrivacyBrand(unittest.TestCase):
         for name in ('x.png', 'x.jpg', 'x.woff2', 'x.exe', 'x.zip'):
             self.assertEqual(inspect('web/brand/desmou/' + name, b'\x00\x01'), ['path not allowed'], name)
         self.assertEqual(inspect('web/brand/desmou/icon.svg', b'<svg>\x00</svg>'), ['binary or size limit'])
+
+    def test_ocean_film_only_accepts_reviewed_binary(self):
+        path = 'web/ocean-drive/media/day.mp4'
+        data = (Path(__file__).resolve().parents[1] / path).read_bytes()
+        self.assertEqual(inspect(path, data), [])
+        damaged = data[:-1] + bytes([data[-1] ^ 1])
+        self.assertEqual(inspect(path, damaged), ['Ocean Drive asset does not match the reviewed bytes'])
+        self.assertEqual(inspect('web/ocean-drive/media/other.mp4', data), ['path not allowed'])
 
 
 if __name__ == '__main__':

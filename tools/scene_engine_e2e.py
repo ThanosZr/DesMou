@@ -27,7 +27,7 @@ from tools.e2e_engine import chromium, launch as launch_engine
 from tools.e2e_wait import wait_js
 
 WORKER_POLICY = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'"
-POLICY = ("default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; img-src 'self' blob:; "
+POLICY = ("default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; img-src 'self' blob:; media-src 'self'; "
           "frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
 
 SCENE = """async () => {

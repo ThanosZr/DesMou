@@ -8,7 +8,7 @@
 // D428 (USER 15:44): it now plays until the person presses «Είσοδος», which shows when DesMou has loaded (or after DM_INTRO_READY at the latest);
 // behind the mark, the live Ocean Drive scene (web/ocean.js) where WebGL2 and the card allow it, else the picture of D390.
 const DM_INTRO_READY = 9000, DM_INTRO_FADE = 350, DM_BRAND = '/brand/desmou/';
-let dmIntroOcean = null, dmIntroPoll = 0;
+let dmIntroOcean = null, dmIntroFilm = null, dmIntroPoll = 0;
 // The platform's current orientation (USER 14:14: «ECE NTUA ... όχι στο logo αλλά στον τρέχοντα προσανατολισμό της πλατφόρμας»): the department the catalogue, the courses and the
 // community are about. It is its own line under the mark and a chip in the header, never a part of the logo files; one place to change when the platform is oriented to another
 // school. It says what the platform is about, not that the School is behind it (D298: no claim of an official tie).
@@ -32,7 +32,13 @@ function dmIntroEnd() {
   if (dmIntroPoll) clearInterval(dmIntroPoll);
   if (dmIntroOcean) { dmIntroOcean.stop(); dmIntroOcean = null; }
   box.classList.add('dm-out');
-  setTimeout(() => { box.remove(); if (dmIntro === box) dmIntro = null; }, dmIntroReduced() ? 0 : DM_INTRO_FADE);
+  dmIntroFilm?.pause(true);
+  setTimeout(() => {
+    dmIntroFilm?.stop(); dmIntroFilm = null;
+    box.remove();
+    if (dmIntro === box) dmIntro = null;
+    document.dispatchEvent(new Event('dm-intro-closed'));
+  }, dmIntroReduced() ? 0 : DM_INTRO_FADE);
 }
 function dmIntroPlay(force) {
   if (dmIntro || !(force || dmIntroWanted(location.hash, navigator.webdriver, document.documentElement.dataset.intro))) return false;
@@ -57,6 +63,11 @@ function dmIntroPlay(force) {
   // D428: the live scene behind the mark; the picture stays under it if WebGL2 is missing or the card is too slow
   // D435: and until the scene's first frame (its programs build in the background), so the picture is never replaced by an empty canvas
   // D436 (USER 22:29): only where the person chose it in Settings and its files are installed
+  const mode = oceanPresentation();
+  if (mode === 'film' || mode === 'still') {
+    dmIntroFilm = oceanFilmMount(box, { still: still || mode === 'still', onReady: () => box.classList.add('dm-film-ready') });
+    dmIntroFilm.pause(false);
+  }
   const engine = typeof sceneEngineWanted === 'function' && sceneEngineWanted(document); // D446: the new engine, where chosen
   if (!still && typeof oceanMount === 'function' && oceanWanted(document)) (engine ? sceneEngineInstalled : oceanInstalled)().then((ok) => {
     if (!ok || dmIntro !== box || box.classList.contains('dm-out')) return;

@@ -1,5 +1,6 @@
 """Conservative outbound source scan; human rights/privacy review remains required."""
 import argparse
+from hashlib import sha256
 import re
 import subprocess
 from pathlib import Path, PurePosixPath
@@ -11,6 +12,32 @@ SUFFIX = {'.py', '.md', '.html', '.css', '.js', '.json', '.toml', '.txt', '.yml'
 # D378: the identity's pictures (web/brand/): vector files are read as text and scanned like any source; the one raster preview (a GIF) is checked by its signature and size and
 # scanned byte for byte as latin-1, because a GIF can carry a comment. Nothing else outside SUFFIX, and nothing outside web/brand/, is allowed.
 BRAND_DIR, BRAND_SUFFIX, RASTER_SUFFIX = 'web/brand/', {'.svg'}, {'.gif'}
+# Reviewed public media only. See web/ocean-drive/credits.html for each source and licence.
+OCEAN_MEDIA_PINS = {
+    'web/ocean-drive/assets/asphalt-normal.webp': (270944, '7f3420c66098851fd31214f4d0042efc44f3042e4660972fb03bba6a48da0f82'),
+    'web/ocean-drive/assets/asphalt.webp': (282480, '437c5ffea4dfbbf623313a2cb3ce8778a8be1bd6b47498a37c560b00472297bc'),
+    'web/ocean-drive/assets/avalon.webp': (57376, 'e3162bcb7b84b6ce938719d0cb94507ea1b500a5d473fefdecdcfdade846c240'),
+    'web/ocean-drive/assets/beacon-wing.webp': (21558, 'b9f22016da8068996de882083f280b968cf33f6b80d29015b09938abebad4bdf'),
+    'web/ocean-drive/assets/beacon.webp': (74698, '68f59d0f4d11fed09d342575c7dc0b4342a62cf459155d83cbd599cc7ce40083'),
+    'web/ocean-drive/assets/boulevard.webp': (45538, '205cfd6e96e1e869ae03315d4802ca88acf73c1f1ce51b0d09fda981bc8b14e9'),
+    'web/ocean-drive/assets/car.glb': (2428396, '425006f7a5c8de02aa6ab4ce7b047062a10b853dfe6b0139e6786969785ef7a0'),
+    'web/ocean-drive/assets/colony-night.webp': (92556, '6d870d89e54f3d59070e2d671287f37c29a1d937ea5f5e797eb5fa5c0442b146'),
+    'web/ocean-drive/assets/colony.webp': (87652, '6462dcb2ca554c8fce3edaf10b04bcf21a3272557d82bc6aa3a1ea930bcfa47e'),
+    'web/ocean-drive/assets/grass.webp': (270346, '2fec633908bc4dce1a06ca279c94a2e9e9d3d084f998d98c535ca2fa42c6565c'),
+    'web/ocean-drive/assets/neighbor.webp': (15900, 'f0d39e548538852ac2dd67926eeed37b6b5c12463b85f0de3487ba8076eca571'),
+    'web/ocean-drive/assets/palm.webp': (350294, '3d8a32bc4866579b1cd17b7655853a7fe774de39430207a8c95620737bdf545e'),
+    'web/ocean-drive/assets/palm_bend.glb': (30200, 'e3f07f6ca8b232310506a6e04aa25d170081b8c5d0d5734946118191005c66da'),
+    'web/ocean-drive/assets/palm_straight.glb': (30200, '23cb27df8d7ecfed07c635e4cd311859e7d2a88dec51a2ac2b4978b9d06aa7a8'),
+    'web/ocean-drive/assets/paving.webp': (117316, '5fe3d14dce86bc6f555eacddb32b4d55c48793513e84080ed114148f277424ae'),
+    'web/ocean-drive/assets/sand.webp': (80730, 'aeeda5eb8225a81bea09fc7ce02bf75c7c60f9ecde8382792c1397ad5263d417'),
+    'web/ocean-drive/assets/shop-avalon.webp': (30120, 'ac661fb2783652ce98e5d590ca63cd72278d2f1dc77f84ec6fad178e9ae2e16b'),
+    'web/ocean-drive/assets/shop-day.webp': (45084, '6dc3d7927e7378aeabcdd8ad98c7600a58eb6d18ced1e939f6397cf6fb823773'),
+    'web/ocean-drive/assets/shop-night.webp': (43724, '3d6deaa991e7cca29436cd9034e6ca776a9f002486da6e5e07d76a61ae0aa4f2'),
+    'web/ocean-drive/media/day.mp4': (2275881, '30750951499fb621aa028f582121db33c55fd8bed85d90b8608fa0a7233f8c1f'),
+    'web/ocean-drive/media/day.webp': (115496, '850ca2d071d9b948dac985ff61e7015405ea48f848172f201380cf19155f548c'),
+    'web/ocean-drive/media/night.mp4': (1515798, 'da4e250a4b16410f96853be6026e90170b44d44dbd4e909260b73965d68cbc5a'),
+    'web/ocean-drive/media/night.webp': (91674, '2b918322399caa2b30e07ad5b48dcd76a46f7da23fb1705f71374d7336ba1e79'),
+}
 RULES = {
     'credential': re.compile(r'\b(?:gh[pousr]_|github_pat_|sk-[a-zA-Z0-9_-]{8,})[a-zA-Z0-9_\-]{16,}|AKIA[A-Z0-9]{16}|-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----'),
     'literal secret': re.compile(r'''(?im)\b(?:password|client_secret|access_token|api_key)\s*[:=]\s*['"][^'"\n]{8,}['"]'''),
@@ -21,6 +48,9 @@ RULES = {
 
 
 def inspect(path, data):
+    if path in OCEAN_MEDIA_PINS:
+        size, digest = OCEAN_MEDIA_PINS[path]
+        return [] if len(data) == size and sha256(data).hexdigest() == digest else ['Ocean Drive asset does not match the reviewed bytes']
     p = PurePosixPath(path)
     if (p.is_absolute() or '..' in p.parts or '\\' in path or not p.parts
             or any(x.lower() in DENY or x.lower().startswith('.env') for x in p.parts)

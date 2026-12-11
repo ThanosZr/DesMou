@@ -1,0 +1,165 @@
+'use strict';
+
+function oceanDriveOpen(greek) {
+  const t = (el, en) => greek ? el : en;
+  const previous = document.activeElement;
+  const dialog = document.createElement('dialog');
+  dialog.className = 'od-dialog';
+  const lifetime = new AbortController();
+  const options = { signal: lifetime.signal };
+  let drive = null, isNight = false, auto = false;
+  function item(tag, cls, text) {
+    const element = document.createElement(tag);
+    if (cls) element.className = cls;
+    if (text) element.textContent = text;
+    return element;
+  }
+  function action(label, run) {
+    const b = item('button', '', label);
+    b.type = 'button';
+    b.addEventListener('click', run, options);
+    return b;
+  }
+
+  const header = item('header','od-header'), words = item('div','od-title');
+  const title = item('h2','', 'Ocean Drive'); title.id = 'od-title';
+  words.append(title,item('p','',t('7th Street · Miami Beach','7th Street · Miami Beach')));
+  const close = action(t('Κλείσιμο','Close'), () => dialog.close());
+  close.autofocus = true;
+  header.append(words,close);
+  const view = item('div','od-view');
+  view.tabIndex = 0;
+  const poster = item('img','od-poster'); poster.src = OCEAN_DRIVE_MEDIA + 'day.webp'; poster.alt = '';
+  const status = item('p','od-status',t('Έλεγχος του 3D…','Checking 3D…')); status.setAttribute('role','status');
+  const install = action(t('Εγκατάσταση 3D','Install 3D'),installEngine);
+  install.hidden = true;
+  const message = item('div','od-message'); message.append(status,install);
+  view.append(poster,message);
+
+  const hud = item('div','od-hud');
+  const pace = item('span','od-pace','0 km/h');
+  const progress = item('progress',''); progress.max = 125; progress.value = 0;
+  progress.setAttribute('aria-label',t('Πρόοδος διαδρομής','Route progress'));
+  hud.append(pace,progress); view.append(hud);
+  const toolbar = item('div','od-controls');
+  const autoButton = action(t('Αυτόματη βόλτα','Auto drive'), () => drive?.ride(!auto));
+  autoButton.setAttribute('aria-pressed','false');
+  const light = action(t('Νύχτα','Night'), () => {
+    isNight = !isNight;
+    light.textContent = isNight ? t('Ημέρα','Day') : t('Νύχτα','Night');
+    light.setAttribute('aria-pressed',String(isNight));
+    drive?.setNight(isNight);
+  });
+  const reset = action(t('Αρχή διαδρομής','Reset drive'), () => drive?.reset());
+  light.setAttribute('aria-pressed','false');
+  const pedals = item('div','od-pedals');
+  const keys = { ArrowUp:'forward',w:'forward',ArrowDown:'back',s:'back',ArrowLeft:'left',a:'left',ArrowRight:'right',d:'right',' ':'brake' };
+  const labels = [['left','←',t('Αριστερά','Steer left')],['forward','↑',t('Μπροστά','Drive forward')],
+    ['back','↓',t('Όπισθεν','Reverse')],['right','→',t('Δεξιά','Steer right')]];
+  function hold(driveKey,b,event) {
+    if (event.button !== 0 || !drive) return;
+    b.setPointerCapture(event.pointerId);
+    drive.input(driveKey,true);
+  }
+  for (const [driveKey,label,a11y] of labels) {
+    const b = item('button','',label);
+    b.type = 'button';
+    b.setAttribute('aria-label',a11y);
+    b.addEventListener('pointerdown', e => hold(driveKey,b,e), options);
+    for (const event of ['pointerup','pointercancel','lostpointercapture']) b.addEventListener(event,() => drive?.input(driveKey,false),options);
+    b.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); drive?.input(driveKey,true); }
+    },options);
+    b.addEventListener('keyup', e => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); drive?.input(driveKey,false); }
+    },options);
+    b.addEventListener('blur', () => drive?.input(driveKey,false),options);
+    pedals.append(b);
+  }
+  toolbar.append(autoButton,light,reset,pedals);
+  toolbar.hidden = hud.hidden = true;
+  const note = item('p','od-note',t('Οδήγηση με βέλη ή WASD · φρένο με Space · σύρε την εικόνα για να κοιτάξεις γύρω.',
+    'Drive with arrow keys or WASD · brake with Space · drag the picture to look around.'));
+  const credits = oceanFilmCredit(document);
+  credits.className = 'od-credit';
+  credits.textContent = t('Πηγές και άδειες','Sources and licences');
+  const footer = item('footer','od-footer'); footer.append(note,credits);
+  dialog.setAttribute('aria-labelledby',title.id);
+  dialog.append(header,view,toolbar,footer);
+  document.body.append(dialog);
+
+  function keyboard(event,down) {
+    const key = keys[event.key] || keys[event.key.toLowerCase()];
+    if (!drive || !key || (event.key === ' ' && event.target instanceof HTMLButtonElement)) return;
+    event.preventDefault();
+    drive.input(key,down);
+  }
+  dialog.addEventListener('keydown',e => keyboard(e,true),options);
+  dialog.addEventListener('keyup',e => keyboard(e,false),options);
+  window.addEventListener('blur',() => drive?.clear(),options);
+  dialog.addEventListener('close', () => {
+    lifetime.abort();
+    drive?.close();
+    dialog.remove();
+    document.dispatchEvent(new Event('dm-ocean-drive-visibility'));
+    previous?.focus();
+  }, { once:true });
+  dialog.showModal();
+  document.dispatchEvent(new Event('dm-ocean-drive-visibility'));
+
+  async function checkEngine() {
+    try {
+      const r = await fetch('/scene-lib/', { signal:lifetime.signal });
+      if (!r.ok) throw Error('engine state');
+      if ((await r.json()).core) return launch();
+      status.textContent = t('Η οδήγηση χρειάζεται τον τοπικό πυρήνα Three.js.','The drive needs the local Three.js engine.');
+      install.hidden = false;
+    } catch (error) {
+      if (!lifetime.signal.aborted) status.textContent = t('Δεν βρέθηκε ο τοπικός πυρήνας 3D.','The local 3D engine is unavailable.');
+    }
+  }
+
+  async function installEngine() {
+    install.disabled = true;
+    status.textContent = t('Εγκατάσταση του πυρήνα 3D…','Installing the 3D engine…');
+    try {
+      await api('/api/scene-engine/install',{ groups:['core'] });
+      for (let attempt=0; attempt<100 && !lifetime.signal.aborted; attempt++) {
+        const state = await api('/api/scene-engine');
+        if (state.groups?.core?.installed) return launch();
+        if (state.job?.state === 'failed') break;
+        await new Promise(resolve => setTimeout(resolve,400));
+      }
+    } catch { /* Leave a retry action in the open dialog. */ }
+    if (lifetime.signal.aborted) return;
+    status.textContent = t('Η εγκατάσταση του πυρήνα 3D δεν ολοκληρώθηκε.','The 3D engine could not be installed.');
+    install.disabled = false;
+  }
+
+  async function launch() {
+    if (lifetime.signal.aborted) return;
+    install.hidden = true;
+    status.textContent = t('Φόρτωση της 7th Street…','Loading 7th Street…');
+    try {
+      const { mountOceanDrive } = await import('/ocean-drive/drive.js');
+      if (lifetime.signal.aborted) return;
+      drive = await mountOceanDrive(view,{
+        signal:lifetime.signal, night:isNight,
+        onPosition(state) {
+          progress.value = state.distance;
+          pace.textContent = Math.round(state.speed) + ' km/h';
+          if (auto !== state.automatic) { auto=state.automatic; autoButton.setAttribute('aria-pressed',String(auto)); }
+        },
+      });
+      if (!drive || lifetime.signal.aborted) return;
+      message.hidden = true;
+      toolbar.hidden = hud.hidden = false;
+      view.focus({ preventScroll:true });
+    } catch {
+      if (lifetime.signal.aborted) return;
+      status.textContent = t('Η σκηνή 3D δεν άνοιξε. Απαιτείται WebGL 2 και τα τοπικά αρχεία της 7th Street.',
+        'The 3D scene could not open. WebGL 2 and the local 7th Street assets are required.');
+    }
+  }
+  checkEngine();
+}

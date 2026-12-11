@@ -25,7 +25,8 @@ function skyImage(name, cls) {
 let skyKept = null;
 function mountSky(heroNow, isStaticNow, isUsableNow = () => true) {
   if (skyKept && skyKept.alive()) { const kept = skyKept; skyKept = null; return kept.adopt(heroNow, isStaticNow, isUsableNow); }
-  let hero = heroNow, isStatic = isStaticNow, isUsable = isUsableNow, detached = false, disposed = false, visible = true, timer = 0, frame = 0, io = null, layers = [], ocean = null, oceanTried = false;
+  let hero = heroNow, isStatic = isStaticNow, isUsable = isUsableNow, detached = false, disposed = false, visible = true, timer = 0, frame = 0, io = null, layers = [], film = null, ocean = null, oceanTried = false;
+  let presentation = null;
   const scene = document.createElement('div');
   scene.className = 'sky-scene';
   scene.setAttribute('aria-hidden', 'true');
@@ -39,6 +40,7 @@ function mountSky(heroNow, isStaticNow, isUsableNow = () => true) {
     if (still.complete && still.naturalWidth) live(); else { still.addEventListener('load', live, { once: true }); still.addEventListener('error', () => scene.remove(), { once: true }); }
   }
   function stop() {
+    film?.pause(true);
     if (ocean) ocean.pause(true);
     for (const l of layers) l.remove();
     layers = [];
@@ -46,7 +48,8 @@ function mountSky(heroNow, isStaticNow, isUsableNow = () => true) {
   }
   function go() {  // the layers: only while someone can see them
     if (disposed || detached) return;
-    if (quiet() || document.hidden || !visible) { stop(); return; }
+    if (quiet() || document.hidden || !visible || document.querySelector('.od-dialog[open]')) { stop(); return; }
+    if (film) { film.pause(!!document.getElementById('dm-intro')); return; }
     // D428: the live Ocean Drive scene (web/ocean.js) where WebGL2 and the card allow it; not while the startup picture plays it already.
     // D433: not under automation (navigator.webdriver), as the startup picture (D378): a software renderer's probe, a few ms either side of
     // its limit, would decide whether a test saw the scene or these layers; the engine has its own test (tools/ocean_e2e.py).
@@ -54,9 +57,10 @@ function mountSky(heroNow, isStaticNow, isUsableNow = () => true) {
     if (!oceanTried && typeof oceanMount === 'function' && !navigator.webdriver && oceanWanted(document)) {
       if (document.getElementById('dm-intro')) { setTimeout(go, 1200); return; }
       oceanTried = true;
+      const wanted = presentation;
       const engine = typeof sceneEngineWanted === 'function' && sceneEngineWanted(document); // D446: the new engine, where chosen
       (engine ? sceneEngineInstalled : oceanInstalled)().then((ok) => {
-        if (!ok || disposed || detached) return;
+        if (!ok || disposed || detached || wanted !== presentation) return;
         // D435: the class (which hides the layers) once the scene has drawn; while its programs build, the layers stay
         ocean = (engine ? sceneEngineMount : oceanMount)(scene, { onReady: () => scene.classList.add('sky-ocean'), onFail: () => { ocean?.stop?.(); ocean = null; scene.classList.remove('sky-ocean'); go(); } });
         if (ocean) go();
@@ -86,8 +90,27 @@ function mountSky(heroNow, isStaticNow, isUsableNow = () => true) {
     if (disposed) return;
     // Decorative work never contends with the layout and the cache's start, even when the first launch is slow.
     if (!isUsable()) { if (performance.now() < bootDeadline) timer = setTimeout(init, 120); return; }
-    show();
+    const mode = oceanPresentation();
+    if (presentation === mode) { go(); return; }
+    presentation = mode;
+    if (mode === 'film' || mode === 'still') {
+      film = oceanFilmMount(scene, {
+        still: mode === 'still',
+        onReady: () => { if (!disposed) hero.classList.add('sky-live'); },
+      });
+    } else show();
     go();
+  }
+  function changePresentation() {
+    if (disposed || detached || presentation === oceanPresentation()) return;
+    stop(); film?.stop(); film = null;
+    ocean?.stop(); ocean = null; oceanTried = false;
+    scene.replaceChildren();
+    scene.classList.remove('sky-ocean');
+    hero.classList.remove('sky-live');
+    hero.querySelector('.ocean-film-credit')?.remove();
+    if (['film','still'].includes(oceanPresentation())) hero.append(oceanFilmCredit(document));
+    init();
   }
   function observe() {
     if (typeof IntersectionObserver !== 'function') return;
@@ -100,10 +123,14 @@ function mountSky(heroNow, isStaticNow, isUsableNow = () => true) {
   wire();
   motion.addEventListener('change', go);
   document.addEventListener('visibilitychange', go);
+  document.addEventListener('dm-intro-closed', go);
+  document.addEventListener('dm-ocean-settings', changePresentation);
+  document.addEventListener('dm-ocean-drive-visibility', go);
   function kill() {
     disposed = true; clearTimeout(timer); if (frame) cancelAnimationFrame(frame); if (ocean) { ocean.stop(); ocean.canvas.remove(); ocean = null; }
-    unwire(); stop(); scene.remove();
-    motion.removeEventListener('change', go); document.removeEventListener('visibilitychange', go);
+    unwire(); stop(); film?.stop(); scene.remove();
+    motion.removeEventListener('change', go); document.removeEventListener('visibilitychange', go); document.removeEventListener('dm-intro-closed', go); document.removeEventListener('dm-ocean-settings', changePresentation);
+    document.removeEventListener('dm-ocean-drive-visibility', go);
     if (skyKept === api) skyKept = null;
   }
   const api = {
@@ -120,7 +147,8 @@ function mountSky(heroNow, isStaticNow, isUsableNow = () => true) {
       clearTimeout(api.keep);
       hero = next; isStatic = nextStatic; isUsable = nextUsable; detached = false;
       hero.prepend(scene);
-      if (scene.querySelector('.sky-still')) { hero.classList.add('sky-live'); go(); } else if (!timer) timer = setTimeout(init, 60);
+      if (presentation !== null && presentation !== oceanPresentation()) changePresentation();
+      if (scene.querySelector('.sky-still, .ocean-film-poster')) { hero.classList.add('sky-live'); go(); } else if (!timer) timer = setTimeout(init, 60);
       wire();
       return api;
     },

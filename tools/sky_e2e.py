@@ -27,6 +27,9 @@ def distinct_frames(page, count=6, gap=500):
 def main():
     from playwright.sync_api import sync_playwright, expect
     with tempfile.TemporaryDirectory(prefix='desmou-sky-e2e-') as root, sync_playwright() as pw, running_server(Path(root).resolve()) as server:
+        current = server.settings.read()
+        current['value']['workspace'].update(scene=True, scene_engine='deprecated-classic')
+        server.settings.write({'expected':current['revision'], 'value':current['value']})
         browser = launch_engine(pw)
         try:
             errors = []

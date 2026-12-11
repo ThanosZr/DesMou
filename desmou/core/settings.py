@@ -66,7 +66,7 @@ IMGTEX_PLACES = ('float', 'tab', 'window')  # D396 (I4, D307): where the box «�
 IMGTEX_AFTER = ('show', 'insert')  # D396: after a reading, only show it (default), or also put it at the caret of the open solution
 RAILS = ('mono', 'color')  # D385 (USER 07/12/2026 20:20): the left menu's symbols in one colour (as before) or each in its own soft colour; colour by default since S2 (D414 (b))
 COURSES_PANELS = ('popup', 'pinned')  # D426 (USER 10/12/2026 14:35): the courses list hidden, opened by its «Εμφάνιση» tab (default), or kept beside the rail
-SCENE_ENGINES = ('classic', 'new')  # D446 (P1): the Ocean Drive scene by the current engine (web/ocean.js, default) or by the new one while it is built
+SCENE_ENGINES = ('film', 'still', 'deprecated-classic', 'deprecated-procedural', 'classic', 'new')  # Old 'classic' and 'new' now play the film.
 SCENE_QUALITIES = ('auto', 'low', 'medium', 'high', 'ultra')  # D446: plan §3; auto = the renderer's hint and the run-time steps
 GLOBES = ('off', 'instead', 'beside')  # D443 (D440 (2)): the Navigator's globe: not shown (default), in place of the Navigator's conversation, or beside it
 SPACES = ('all', 'courses', 'community')  # S2b (D415, D420 (1)): «Όλα μαζί» at the first start
@@ -106,7 +106,7 @@ DEFAULTS = {
     # whether only the chosen ones are shown (False: all, the selection kept for later).
     'workspace': {'grouping': 'course', 'collapse_others': True, 'font': 'system', 'menu': [], 'menu_hidden': [], 'menu_only': False,
                   'theme': 'system', 'text_size': 'normal', 'intro': True, 'rail': 'color', 'rail_chosen': False, 'rail_place': 'left',
-                  'courses_panel': 'popup', 'space': 'all', 'hide': [], 'scene': False, 'globe': 'off', 'scene_engine': 'classic', 'scene_quality': 'auto'},  # D446: scene_engine, scene_quality; D443: globe; D436: scene (the live Ocean Drive scene, off unless chosen); D426: courses_panel, hide; S2b: space  # font, menu: USER D250; theme: D2; text_size: D365; intro: D384 (the startup picture, shown unless turned off); rail: D385, colour by default since S2 (D414 (b)); rail_chosen, rail_place: S2 (D420)
+                  'courses_panel': 'popup', 'space': 'all', 'hide': [], 'scene': False, 'globe': 'off', 'scene_engine': 'film', 'scene_quality': 'auto'},  # D446: scene_engine, scene_quality; D443: globe; D436: scene (the live Ocean Drive scene, off unless chosen); D426: courses_panel, hide; S2b: space  # font, menu: USER D250; theme: D2; text_size: D365; intro: D384 (the startup picture, shown unless turned off); rail: D385, colour by default since S2 (D414 (b)); rail_chosen, rail_place: S2 (D420)
     'infra': {'url': ''},  # track G (USER D322): DesMou's infrastructure; '' = none (or DESMOU_INFRA_URL)
     'imgtex': {'place': 'float', 'after': 'show'},  # D396 (I4, D307, D370 §3.2): the box «Εικόνα → εξίσωση»: floating beside the page by default; a reading is shown, never inserted by itself
 }

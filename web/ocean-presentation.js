@@ -1,0 +1,79 @@
+'use strict';
+
+const OCEAN_DRIVE_MEDIA = '/ocean-drive/media/';
+
+function oceanPresentation(doc = document) {
+  const { scene, sceneEngine } = doc.documentElement.dataset;
+  if (sceneEngine === 'still') return 'still';
+  if (scene === 'on') return sceneEngine === 'new' ? 'new' : 'classic';
+  return 'film';
+}
+
+function oceanApplyPresentation(workspace) {
+  const root = document.documentElement;
+  const previous = oceanPresentation();
+  const choice = workspace.scene_engine;
+  delete root.dataset.scene;
+  delete root.dataset.sceneEngine;
+  delete root.dataset.sceneQuality;
+  if (choice === 'still') root.dataset.sceneEngine = 'still';
+  if (workspace.scene && ['deprecated-classic','deprecated-procedural'].includes(choice)) {
+    root.dataset.scene = 'on';
+    if (choice === 'deprecated-procedural') root.dataset.sceneEngine = 'new';
+    if (workspace.scene_quality !== 'auto') root.dataset.sceneQuality = workspace.scene_quality;
+  }
+  if (previous !== oceanPresentation()) document.dispatchEvent(new Event('dm-ocean-settings'));
+}
+
+function oceanFilmMount(host, { still = false, onReady } = {}) {
+  const doc = host.ownerDocument;
+  const localHour = new Date().getHours();
+  const base = OCEAN_DRIVE_MEDIA + (localHour >= 7 && localHour < 19 ? 'day' : 'night');
+  const poster = doc.createElement('img');
+  poster.className = 'ocean-film-poster';
+  poster.alt = '';
+  poster.draggable = false;
+  poster.decoding = 'async';
+  poster.addEventListener('load', () => onReady?.(), { once: true });
+  poster.src = base + '.webp';
+  host.prepend(poster);
+
+  let video = null, failed = false;
+  function pause(paused) {
+    if (paused) { video?.pause(); return; }
+    if (still || failed) return;
+    if (!video) {
+      video = doc.createElement('video');
+      video.className = 'ocean-film-video';
+      video.loop = video.muted = video.defaultMuted = video.playsInline = true;
+      video.setAttribute('aria-hidden', 'true');
+      video.preload = 'none';
+      video.addEventListener('playing', () => { video?.classList.add('is-playing'); onReady?.(); });
+      video.addEventListener('error', () => { failed = true; video?.remove(); video = null; });
+      video.src = base + '.mp4';
+      poster.after(video);
+    }
+    video.play()?.catch(() => {}); // The poster stays visible if autoplay is blocked.
+  }
+
+  return { pause, stop() {
+    if (video) {
+      video.pause();
+      video.removeAttribute('src');
+      video.load();
+      video.remove();
+      video = null;
+    }
+    poster.remove();
+  } };
+}
+
+function oceanFilmCredit(doc = document) {
+  const link = doc.createElement('a');
+  link.className = 'ocean-film-credit';
+  link.textContent = 'Dough4872 · CC BY-SA 4.0';
+  link.href = '/ocean-drive/credits.html';
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  return link;
+}

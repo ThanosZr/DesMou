@@ -1,0 +1,101 @@
+"""Check the local Ocean Drive films and interactive 7th Street scene on Chromium."""
+import argparse
+import io
+import json
+from pathlib import Path
+import tempfile
+
+from tools.browser_e2e import running_server
+from tools.e2e_engine import chromium, launch as launch_engine
+from tools.scene_p1_e2e import choose
+from tools.synthetic_cache import offline_public_sources, seed
+
+
+def run(browser, server, screenshots):
+    from PIL import Image, ImageChops, ImageStat
+
+    origin = server.origin + '/'
+    url = origin + '#' + server.secret + ':en'
+    request = origin + 'ocean-drive/media/day.mp4'
+    context = browser.new_context(viewport={'width': 1180, 'height': 850}, reduced_motion='reduce')
+    page = context.new_page()
+    foreign = []
+    errors = []
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    page.on('request', lambda req: foreign.append(req.url) if not req.url.startswith(origin) else None)
+    response = page.request.get(request, headers={'Range': 'bytes=0-31'})
+    assert response.status == 206 and len(response.body()) == 32 and b'ftyp' in response.body()
+    assert response.headers['content-type'] == 'video/mp4'
+    assert page.request.get(request, headers={'Range': 'bytes=-0'}).status == 416
+
+    # A formerly automatic procedural selection opens the new photographic background.
+    choose(server, scene=True, scene_engine='new')
+    page.goto(url)
+    page.locator('.hero.sky-live .ocean-film-poster').wait_for()
+    assert page.locator('.hero video').count() == 0
+    assert page.locator('.hero canvas').count() == 0
+    page.emulate_media(reduced_motion='no-preference')
+    page.locator('.hero video.is-playing').wait_for()
+    page.wait_for_function('() => document.querySelector(".hero video").currentTime > .15')
+    if screenshots:
+        page.screenshot(path=screenshots / 'home.png')
+
+    page.get_by_role('button', name='Drive Ocean Drive').click()
+    canvas = page.locator('canvas.od-live')
+    canvas.wait_for(timeout=90000)
+    page.locator('.od-controls').wait_for()
+    day = Image.open(io.BytesIO(canvas.screenshot())).convert('RGB')
+    if screenshots:
+        day.save(screenshots / 'day.png')
+    night_button = page.get_by_role('button', name='Night', exact=True)
+    night_button.click()
+    page.locator('.od-controls button[aria-pressed=true]').wait_for()
+    night = Image.open(io.BytesIO(canvas.screenshot())).convert('RGB')
+    if screenshots:
+        night.save(screenshots / 'night.png')
+    difference = sum(ImageStat.Stat(ImageChops.difference(day, night)).mean) / 3
+    assert difference > 12, f'Night should change the view, got {difference:.2f} on a 0–255 scale'
+
+    page.locator('.od-view').focus()
+    page.keyboard.down('ArrowUp')
+    page.wait_for_function('() => document.querySelector(".od-hud progress").value > 3')
+    page.keyboard.up('ArrowUp')
+    page.get_by_role('button', name='Reset drive').click()
+    page.wait_for_function('() => document.querySelector(".od-hud progress").value === 0')
+    page.get_by_role('button', name='Auto drive').click()
+    page.wait_for_function('() => document.querySelector(".od-hud progress").value > 8')
+    page.keyboard.press('Escape')
+    page.locator('.od-dialog').wait_for(state='detached')
+    assert not errors, errors
+    assert not foreign, foreign
+    context.close()
+    return {'night_day_mean_rgb_difference': round(difference, 2), 'video_range': 206}
+
+
+def main():
+    from playwright.sync_api import sync_playwright
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--browser', help='Optional local Chromium executable')
+    parser.add_argument('--screenshots', type=Path)
+    args = parser.parse_args()
+    if not chromium():
+        print(json.dumps({'ocean_drive': 'skipped', 'reason': 'Chromium required for the SwiftShader flags'}))
+        return
+    if args.screenshots:
+        args.screenshots.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix='desmou-ocean-drive-') as root, sync_playwright() as pw, offline_public_sources():
+        seed(root)
+        with running_server(Path(root)) as server:
+            assert server.scene_engine.install(['core'])['groups']['core']['installed']
+            flags = ['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']
+            options = {'executable_path': args.browser} if args.browser else {}
+            browser = launch_engine(pw, args=flags, **options)
+            try:
+                result = run(browser, server, args.screenshots)
+            finally:
+                browser.close()
+    print(json.dumps({'ocean_drive': 'passed', **result}))
+
+
+if __name__ == '__main__':
+    main()

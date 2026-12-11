@@ -25,7 +25,7 @@ from tools.browser_e2e import foreign_request, list_view, require, running_serve
 from tools.e2e_engine import chromium, launch as launch_engine
 from tools.e2e_wait import wait_js
 
-POLICY = ("default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; img-src 'self' blob:; "
+POLICY = ("default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; img-src 'self' blob:; media-src 'self'; "
           "frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
 
 

@@ -59,7 +59,7 @@ def regions(png):
 
 def mount(browser, server, sink, quality):
     """A page with the startup picture's scene at `quality`; returns (context, page, ready info)."""
-    choose(server, scene=True, scene_engine='new', scene_quality=quality)
+    choose(server, scene=True, scene_engine='deprecated-procedural', scene_quality=quality)
     context = browser.new_context(viewport={'width': 640, 'height': 360}, service_workers='block')
     page = context.new_page()
     page.set_default_timeout(180000)

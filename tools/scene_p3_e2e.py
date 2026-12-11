@@ -65,7 +65,7 @@ def halves(im):
 
 def run(browser, server):
     sink = {'errors': [], 'foreign': []}
-    choose(server, scene=True, scene_engine='new', scene_quality='high')
+    choose(server, scene=True, scene_engine='deprecated-procedural', scene_quality='high')
     context = browser.new_context(viewport={'width': 640, 'height': 360}, service_workers='block')
     page = context.new_page()
     page.set_default_timeout(240000)

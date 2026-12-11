@@ -64,11 +64,20 @@ from desmou.portable import pairs, reject
 from desmou.sync import SyncService, public_handlers, valid_path
 from desmou.workers.scheduler import Busy, Scheduler, demo
 
-PAGE_POLICY = ("default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; img-src 'self' blob:; "
+PAGE_POLICY = ("default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; img-src 'self' blob:; media-src 'self'; "
                "frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
 # D441 (the owner's yes): Rapier's WebAssembly is compiled only in the scene's physics worker, so that one response
 # alone allows 'wasm-unsafe-eval'; a worker takes its policy from its own response, and the page keeps PAGE_POLICY.
 WORKER_POLICIES = {'/scene/physics-worker.js': "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'"}
+
+OCEAN_DRIVE_FILES = {
+    'dialog.js': 'text/javascript; charset=utf-8', 'drive.js': 'text/javascript; charset=utf-8',
+    'world.js': 'text/javascript; charset=utf-8', 'credits.html': 'text/html; charset=utf-8',
+    **{'assets/' + name + '.webp': 'image/webp' for name in (
+        'asphalt', 'asphalt-normal', 'paving', 'sand', 'grass', 'palm', 'avalon', 'beacon',
+        'beacon-wing', 'colony', 'colony-night', 'boulevard', 'neighbor', 'shop-avalon', 'shop-day', 'shop-night')},
+    **{'assets/' + name + '.glb': 'model/gltf-binary' for name in ('palm_straight', 'palm_bend', 'car')},
+}
 
 ASSETS = {'/': ('index.html', 'text/html; charset=utf-8'), '/app.js': ('app.js', 'text/javascript; charset=utf-8'),
           '/app.css': ('app.css', 'text/css; charset=utf-8'),
@@ -106,6 +115,9 @@ ASSETS = {'/': ('index.html', 'text/html; charset=utf-8'), '/app.js': ('app.js',
           '/threads.js': ('threads.js', 'text/javascript; charset=utf-8'),  # D426: related discussions
           '/spaces.js': ('spaces.js', 'text/javascript; charset=utf-8'),  # S2b: the three spaces
           '/ocean.js': ('ocean.js', 'text/javascript; charset=utf-8'),  # D428: the Ocean Drive engine
+          **{'/ocean-drive/' + name: ('ocean-drive/' + name, mime)
+             for name, mime in OCEAN_DRIVE_FILES.items() if not name.startswith('assets/')},
+          '/ocean-presentation.js': ('ocean-presentation.js', 'text/javascript; charset=utf-8'),
           '/scene-gate.js': ('scene-gate.js', 'text/javascript; charset=utf-8'),  # D446: which engine draws the scene
           '/scene/physics-worker.js': ('scene/physics-worker.js', 'text/javascript; charset=utf-8'),  # D441: Rapier's worker (its own policy)
           '/scene/rb/contract.js': ('scene/rb/contract.js', 'text/javascript; charset=utf-8'),  # D441: the render-backend contract
@@ -149,6 +161,13 @@ ASSETS = {'/': ('index.html', 'text/html; charset=utf-8'), '/app.js': ('app.js',
           # D064 auxiliary window shell: no credential, no application state.
           '/viewhost.html': ('viewhost.html', 'text/html; charset=utf-8'), '/viewhost.js': ('viewhost.js', 'text/javascript; charset=utf-8')}
 ROOT = Path(__file__).resolve().parents[2] / 'web'
+# Bundled, licensed public scenery; kept out of the eager startup asset cache.
+OCEAN_MEDIA = {f'/ocean-drive/media/{name}': (ROOT / 'ocean-drive' / 'media' / name, mime)
+               for name, mime in {'day.mp4': 'video/mp4', 'night.mp4': 'video/mp4',
+                                  'day.webp': 'image/webp', 'night.webp': 'image/webp'}.items()}
+OCEAN_MEDIA.update({f'/ocean-drive/{name}': (ROOT / 'ocean-drive' / name, mime)
+                    for name, mime in OCEAN_DRIVE_FILES.items() if name.startswith('assets/')})
+
 # R56 (iteration 11): small JSON requests of the Inbox, attachments and Forum window.
 INBOX_POSTS = ('/api/inbox/discard', '/api/inbox/attach', '/api/inbox/reveal', '/api/attachments/remove', '/api/forum-window/forget',
                '/api/inbox/test-dump', '/api/inbox/test-dump-remove',  # D394: one random «test dump to be deleted» PDF per course, and their removal
@@ -287,9 +306,10 @@ class Server(ThreadingHTTPServer):
         extra += b' data-courses="pinned"' if w.get('courses_panel') == 'pinned' else b''
         extra += {'courses': b' data-space="courses"', 'community': b' data-space="community"'}.get(w.get('space'), b'')
         # D436 (USER 22:29): the live Ocean Drive scene only where the person chose it; the page also asks that its files are installed.
-        extra += b' data-scene="on"' if w.get('scene') is True else b''
+        extra += b' data-scene="on"' if w.get('scene') is True and w.get('scene_engine') in ('deprecated-classic', 'deprecated-procedural') else b''
         # D446 (P1): which engine draws it while the new one is built (the current one by default), and its tier when not automatic
-        extra += b' data-scene-engine="new"' if w.get('scene') is True and w.get('scene_engine') == 'new' else b''
+        extra += b' data-scene-engine="new"' if w.get('scene') is True and w.get('scene_engine') == 'deprecated-procedural' else b''
+        extra += b' data-scene-engine="still"' if w.get('scene_engine') == 'still' else b''
         extra += {t: b' data-scene-quality="' + t.encode() + b'"' for t in ('low', 'medium', 'high', 'ultra')}.get(w.get('scene_quality'), b'')
         page = data.replace(*self.INTRO_OFF, 1) if off else data
         if extra:
@@ -485,6 +505,29 @@ class Handler(BaseHTTPRequestHandler):
         s.ready.set()
         return {'ready': True, 'profile_startup': s.startup_profile is not None, 'native_windows': s.native_windows.launch is not None, 'host': s.app_host}
 
+    def ocean_media(self):
+        path, mime = OCEAN_MEDIA[self.path]
+        try:
+            with path.open('rb') as stream:
+                size = path.stat().st_size
+                header = self.one('Range') if mime == 'video/mp4' else None
+                if header is None:
+                    return self.reply(200, stream.read(), mime)
+                match = re.fullmatch(r'bytes=([0-9]{0,12})-([0-9]{0,12})', header)
+                if match is None or not any(match.groups()):
+                    return self.reply(416, b'', mime, headers={'Content-Range': f'bytes */{size}'})
+                first, last = match.groups()
+                start = int(first) if first else max(0, size - int(last))
+                end = min(int(last), size - 1) if first and last else size - 1
+                if start > end:
+                    return self.reply(416, b'', mime, headers={'Content-Range': f'bytes */{size}'})
+                stream.seek(start)
+                data = stream.read(end - start + 1)
+        except FileNotFoundError:
+            return self.deny(404)
+        return self.reply(206, data, mime, headers={'Content-Range': f'bytes {start}-{end}/{size}',
+                                                  'Accept-Ranges': 'bytes'})
+
     def do_GET(self):
         if not self.allowed():
             return self.deny()
@@ -504,6 +547,8 @@ class Handler(BaseHTTPRequestHandler):
             return scene_assets_http.serve(self)
         if self.path.startswith('/scene-lib/'):
             return scene_engine_http.serve(self)
+        if self.path in OCEAN_MEDIA:
+            return self.ocean_media()
         if self.path.startswith('/scene-world/'):
             return scene_world_http.serve(self)
         if self.path.startswith('/pdf-external/'):  # USER D231 (3): a navigation, so a ticket, not the session

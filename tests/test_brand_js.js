@@ -12,6 +12,7 @@ function load({ intro, hash = '', webdriver = false, reduced = false } = {}) {
   const node = () => ({ classList: { add() {}, contains: () => false }, setAttribute() {}, append() {}, remove() {}, className: '', dataset: {} });
   const document = { documentElement: { dataset: intro === undefined ? {} : { intro }, append: (n) => appended.push(n) }, createElement: node, querySelectorAll: () => [] };
   const context = vm.createContext({ document, location: { hash }, navigator: { webdriver }, matchMedia: () => ({ matches: reduced }),
+    oceanPresentation: () => 'film', oceanFilmMount: () => ({ pause() {}, stop() {} }),
     addEventListener: (t) => listeners.push(t), removeEventListener() {}, setTimeout: (f, ms) => timers.push(ms) });
   vm.runInContext(source, context);
   return { shown: appended.length === 1, timers, listeners, context };

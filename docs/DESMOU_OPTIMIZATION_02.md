@@ -186,3 +186,7 @@ Part 1 reached the size limit of rule 11 (each document under 25 000 tokens); ne
 - **Candidates (not done, not measured):** motion vectors for the cars (the TAA now reprojects by the camera only); the bloom's mip chain at a lower resolution on Low; GPU-driven LOD selection; ambient occlusion (plan §3) with its cost per tier; the owner's card for all of it.
 - **Not measured yet:** the owner's card (the harness of OPT-067, then this scene); Firefox and WebKit.
 - **Status:** MEASURED here on software.
+
+### Ocean Drive home and interactive drive · D452
+
+The default home uses native video decoding and a static image. It loads the film only with motion enabled, pauses it out of view, and pauses it while the 3D drive is open. The 3D drive draws on demand when idle, limits pixel ratio to 1.5 and groups static box geometry into instances by material and shadow state. The reference browser check uses SwiftShader and establishes functionality. It supplies no hardware FPS estimate.

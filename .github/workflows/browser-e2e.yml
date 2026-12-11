@@ -207,6 +207,9 @@ jobs:
       - name: P3's and P4's gate (D451) for the scene engine; each layer of the final image off differs, AA on edges, the hotels and the traffic
         if: success() || failure()
         run: python -m tools.scene_p3_e2e --assets "$RUNNER_TEMP/desmou-scene/cache/assets/scene-ocean-v2"
+      - name: Local Ocean Drive films and interactive 7th Street
+        if: success() || failure()
+        run: python -m tools.ocean_drive_e2e
       - name: The scene engine's harness (P0.6) through Settings on SwiftShader; relative times only (the owner's card gives the real ones)
         if: success() || failure()
         run: python -m tools.scene_harness_e2e
