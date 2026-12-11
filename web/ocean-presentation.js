@@ -50,7 +50,12 @@ function oceanFilmMount(host, { still = false, onReady } = {}) {
       video.preload = 'none';
       video.addEventListener('playing', () => { video?.classList.add('is-playing'); onReady?.(); });
       video.addEventListener('error', () => { failed = true; video?.remove(); video = null; });
-      video.src = base + '.mp4';
+      for (const [extension, type] of [['mp4', 'video/mp4; codecs="avc1.64001f"'], ['webm', 'video/webm; codecs="vp9"']]) {
+        const source = doc.createElement('source');
+        source.src = base + '.' + extension;
+        source.type = type;
+        video.append(source);
+      }
       poster.after(video);
     }
     video.play()?.catch(() => {}); // The poster stays visible if autoplay is blocked.
@@ -59,7 +64,7 @@ function oceanFilmMount(host, { still = false, onReady } = {}) {
   return { pause, stop() {
     if (video) {
       video.pause();
-      video.removeAttribute('src');
+      video.replaceChildren();
       video.load();
       video.remove();
       video = null;

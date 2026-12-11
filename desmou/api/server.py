@@ -164,6 +164,7 @@ ROOT = Path(__file__).resolve().parents[2] / 'web'
 # Bundled, licensed public scenery; kept out of the eager startup asset cache.
 OCEAN_MEDIA = {f'/ocean-drive/media/{name}': (ROOT / 'ocean-drive' / 'media' / name, mime)
                for name, mime in {'day.mp4': 'video/mp4', 'night.mp4': 'video/mp4',
+                                  'day.webm': 'video/webm', 'night.webm': 'video/webm',
                                   'day.webp': 'image/webp', 'night.webp': 'image/webp'}.items()}
 OCEAN_MEDIA.update({f'/ocean-drive/{name}': (ROOT / 'ocean-drive' / name, mime)
                     for name, mime in OCEAN_DRIVE_FILES.items() if name.startswith('assets/')})
@@ -510,7 +511,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             with path.open('rb') as stream:
                 size = path.stat().st_size
-                header = self.one('Range') if mime == 'video/mp4' else None
+                header = self.one('Range') if mime.startswith('video/') else None
                 if header is None:
                     return self.reply(200, stream.read(), mime)
                 match = re.fullmatch(r'bytes=([0-9]{0,12})-([0-9]{0,12})', header)

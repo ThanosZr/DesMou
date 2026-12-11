@@ -29,6 +29,10 @@ def run(browser, server, screenshots):
     assert response.status == 206 and len(response.body()) == 32 and b'ftyp' in response.body()
     assert response.headers['content-type'] == 'video/mp4'
     assert page.request.get(request, headers={'Range': 'bytes=-0'}).status == 416
+    webm = page.request.get(request.replace('.mp4', '.webm'), headers={'Range': 'bytes=0-31'})
+    assert webm.status == 206 and webm.body().startswith(bytes.fromhex('1a45dfa3'))
+    assert webm.headers['content-type'] == 'video/webm'
+    page.route(origin + 'ocean-drive/media/*.mp4', lambda route: route.abort())
 
     # A formerly automatic procedural selection opens the new photographic background.
     choose(server, scene=True, scene_engine='new')
@@ -38,7 +42,10 @@ def run(browser, server, screenshots):
     assert page.locator('.hero canvas').count() == 0
     page.emulate_media(reduced_motion='no-preference')
     page.locator('.hero video.is-playing').wait_for()
-    page.wait_for_function('() => document.querySelector(".hero video").currentTime > .15')
+    page.wait_for_function('''() => {
+        const video = document.querySelector('.hero video');
+        return video.currentSrc.endsWith('.webm') && video.currentTime > .15;
+    }''')
     if screenshots:
         page.screenshot(path=screenshots / 'home.png')
 
@@ -74,7 +81,7 @@ def run(browser, server, screenshots):
     assert not errors, errors
     assert not foreign, foreign
     context.close()
-    return {'night_day_mean_rgb_difference': round(difference, 2), 'video_range': 206}
+    return {'night_day_mean_rgb_difference': round(difference, 2), 'video_range': 206, 'fallback': 'WebM'}
 
 
 def main():

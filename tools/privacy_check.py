@@ -34,8 +34,10 @@ OCEAN_MEDIA_PINS = {
     'web/ocean-drive/assets/shop-day.webp': (45084, '6dc3d7927e7378aeabcdd8ad98c7600a58eb6d18ced1e939f6397cf6fb823773'),
     'web/ocean-drive/assets/shop-night.webp': (43724, '3d6deaa991e7cca29436cd9034e6ca776a9f002486da6e5e07d76a61ae0aa4f2'),
     'web/ocean-drive/media/day.mp4': (2275881, '30750951499fb621aa028f582121db33c55fd8bed85d90b8608fa0a7233f8c1f'),
+    'web/ocean-drive/media/day.webm': (1626095, 'a24c87e825062012506312686989e1a5f375025b78c1eb95fbe6e1d4a81f75d4'),
     'web/ocean-drive/media/day.webp': (115496, '850ca2d071d9b948dac985ff61e7015405ea48f848172f201380cf19155f548c'),
     'web/ocean-drive/media/night.mp4': (1515798, 'da4e250a4b16410f96853be6026e90170b44d44dbd4e909260b73965d68cbc5a'),
+    'web/ocean-drive/media/night.webm': (1065934, 'fbe5a673b66b2884c6121ecb6a9949677664cd40e38903ac4a9fe90d2dfac21f'),
     'web/ocean-drive/media/night.webp': (91674, '2b918322399caa2b30e07ad5b48dcd76a46f7da23fb1705f71374d7336ba1e79'),
 }
 RULES = {
