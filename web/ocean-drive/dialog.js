@@ -24,7 +24,7 @@ function oceanDriveOpen(greek) {
   const header = item('header','od-header'), words = item('div','od-title');
   const title = item('h2','', 'Ocean Drive'); title.id = 'od-title';
   words.append(title,item('p','',t('7th Street · Miami Beach','7th Street · Miami Beach')));
-  const close = action(t('Κλείσιμο','Close'), () => dialog.close());
+  const close = action(t('Κλείσιμο','Close'), dismiss);
   close.autofocus = true;
   header.append(words,close);
   const view = item('div','od-view');
@@ -97,13 +97,19 @@ function oceanDriveOpen(greek) {
   dialog.addEventListener('keydown',e => keyboard(e,true),options);
   dialog.addEventListener('keyup',e => keyboard(e,false),options);
   window.addEventListener('blur',() => drive?.clear(),options);
-  dialog.addEventListener('close', () => {
+  function dismiss() {
+    if (lifetime.signal.aborted) return;
     lifetime.abort();
-    drive?.close();
+    dialog.close();
     dialog.remove();
-    document.dispatchEvent(new Event('dm-ocean-drive-visibility'));
-    previous?.focus();
-  }, { once:true });
+    try { drive?.close(); }
+    finally {
+      document.dispatchEvent(new Event('dm-ocean-drive-visibility'));
+      previous?.focus();
+    }
+  }
+  dialog.addEventListener('cancel', event => { event.preventDefault(); dismiss(); }, options);
+  dialog.addEventListener('close', dismiss, options);
   dialog.showModal();
   document.dispatchEvent(new Event('dm-ocean-drive-visibility'));
 

@@ -13,11 +13,13 @@ from tools.synthetic_cache import offline_public_sources, seed
 
 def run(browser, server, screenshots):
     from PIL import Image, ImageChops, ImageStat
+    from playwright.sync_api import expect
 
     origin = server.origin + '/'
     url = origin + '#' + server.secret + ':en'
     request = origin + 'ocean-drive/media/day.mp4'
-    context = browser.new_context(viewport={'width': 1180, 'height': 850}, reduced_motion='reduce')
+    viewport = {'width': 1180, 'height': 850} if screenshots else {'width': 800, 'height': 690}
+    context = browser.new_context(viewport=viewport, reduced_motion='reduce')
     page = context.new_page()
     foreign = []
     errors = []
@@ -62,8 +64,11 @@ def run(browser, server, screenshots):
     page.keyboard.up('ArrowUp')
     page.get_by_role('button', name='Reset drive').click()
     page.wait_for_function('() => document.querySelector(".od-hud progress").value === 0')
-    page.get_by_role('button', name='Auto drive').click()
-    page.wait_for_function('() => document.querySelector(".od-hud progress").value > 8')
+    auto = page.get_by_role('button', name='Auto drive')
+    auto.click()
+    # SwiftShader can take seconds per night frame. Check real movement after engagement.
+    expect(auto).to_have_attribute('aria-pressed', 'true', timeout=60_000)
+    page.wait_for_function('() => document.querySelector(".od-hud progress").value > 2', timeout=60_000)
     page.keyboard.press('Escape')
     page.locator('.od-dialog').wait_for(state='detached')
     assert not errors, errors
