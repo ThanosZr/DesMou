@@ -17,7 +17,9 @@ jobs:
   # the live accountless read is the last, separate, informational step.
   live-browser:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    # D449: 20 (was 15): the job ran 14.5 min at 386a008, and 15 min 16 s at 3aa16ef (cancelled in the harness, which now runs
+    # in scene-engine with the other scene checks)
+    timeout-minutes: 20
     env:
       PYTHONUTF8: '1'
     steps:
@@ -165,8 +167,6 @@ jobs:
         run: python -m tools.scene_engine_e2e
       - name: The Navigator's globe (D443) on the render backend, its core installed by the Settings press from registry.npmjs.org; off by default, the list, clicks, drag and keys, the conversation beside it
         run: python -m tools.globe_e2e
-      - name: The scene engine's harness (P0.6) through Settings on SwiftShader; relative times only (the owner's card gives the real ones)
-        run: python -m tools.scene_harness_e2e
       - name: The same libraries and Rapier in Node (D440); a ray-cast vehicle drives twice, bit for bit the same
         run: |
           python -m tools.install_scene_engine --root "$RUNNER_TEMP/desmou-engine" --physics
@@ -178,7 +178,7 @@ jobs:
       - name: Live accountless public read (informational; prints the unavailable reason)
         run: python -m tools.live_sync --annotate-unavailable
 
-  # D449: the Ocean Drive scene on the engine (P1's and P2's gates) in a job of its own: on SwiftShader every tier of P2 takes
+  # D449: the Ocean Drive scene on the engine (P1's and P2's gates, the harness) in a job of its own: on SwiftShader every tier of P2 takes
   # minutes, and live-browser already runs close to its 15 minutes. The scene's files (ocean-assets-v2, 146 MB) are fetched
   # once from their Release and checked by their pinned SHA-256; the engine's core from registry.npmjs.org, checked too.
   scene-engine:
@@ -204,6 +204,9 @@ jobs:
       - name: P2's gate (D449) for the scene engine; the day's cycle (sky, sun and moon, lamps) and every tier as plan §3; relative times only
         if: success() || failure()  # its own verdict even when P1's step failed; the job fails if either does
         run: python -m tools.scene_p2_e2e --assets "$RUNNER_TEMP/desmou-scene/cache/assets/scene-ocean-v2"
+      - name: The scene engine's harness (P0.6) through Settings on SwiftShader; relative times only (the owner's card gives the real ones)
+        if: success() || failure()
+        run: python -m tools.scene_harness_e2e
 
   # USER D256/D257: every browser is one of three engines (Chromium; Firefox's Gecko; WebKit:
   # Safari, and the system web view that DesMou's own window uses on macOS and Linux), so the
