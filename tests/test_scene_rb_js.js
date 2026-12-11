@@ -157,12 +157,13 @@ async function main() {
     const halves = H.hdrHalf({ w: 2, h: 1, rgbe: new Uint8Array([128, 64, 0, 129, 255, 255, 255, 200]) }, { clip: 64 });
     eq([...halves], [0x3c00, 0x3800, 0, 0x3c00, 0x5400, 0x5400, 0x5400, 0x3c00], 'RGBE to halves: 1, 0.5, 0; the bright one clipped at 64');
 
-    // only rb/three.js reaches the library; nothing else of web/ imports it or names its folder
+    // Keep direct imports confined to the shared Three.js backend and the independent Ocean Drive renderer.
     const files = [];
     const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else if (p.endsWith('.js')) files.push(p); } };
     walk(web);
     const users = files.filter((f) => /scene-lib\/(three|postprocessing)\//.test(fs.readFileSync(f, 'utf8')) || /lib \+ '(three|postprocessing)\//.test(fs.readFileSync(f, 'utf8')));
-    eq(users.map((f) => path.relative(web, f).split(path.sep).join('/')), ['scene/rb/three.js'], 'only the three backend imports the library');
+    eq(users.map((f) => path.relative(web, f).split(path.sep).join('/')).sort(),
+       ['ocean-drive/drive.js', 'scene/rb/three.js'], 'only the two rendering modules import the library');
     const three = fs.readFileSync(path.join(web, 'scene', 'rb', 'three.js'), 'utf8');
     ok(!/^import .* from ['"](three|postprocessing)/m.test(three), 'and only dynamically, from DesMou\'s /scene-lib/');
   } finally {

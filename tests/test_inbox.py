@@ -539,7 +539,7 @@ class SettingsUpgrade(unittest.TestCase):
             # the new default, and the workspace's defaults.
             self.assertEqual((read['status'], read['value']['course_list']['group'], read['value']['forum']['window']), ('saved', 'semester', 'app'))
             self.assertEqual(read['value']['workspace'], {'grouping': 'course', 'collapse_others': True, 'font': 'system', 'menu': [], 'menu_hidden': [], 'menu_only': False, 'theme': 'system', 'text_size': 'normal', 'intro': True, 'rail': 'color', 'rail_chosen': False, 'rail_place': 'left',
-                                                      'courses_panel': 'popup', 'space': 'all', 'hide': [], 'scene': False, 'globe': 'off', 'scene_engine': 'classic', 'scene_quality': 'auto'})  # D426, S2b
+                                                      'courses_panel': 'popup', 'space': 'all', 'hide': [], 'scene': False, 'globe': 'off', 'scene_engine': 'film', 'scene_quality': 'auto'})  # D426, S2b
 
 
 class Layout(unittest.TestCase):

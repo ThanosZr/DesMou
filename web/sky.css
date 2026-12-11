@@ -46,32 +46,32 @@
 .sky-scene .ocean-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;border-radius:inherit}
 .sky-scene.sky-ocean .sky-layer{display:none}
 
-.od-dialog{box-sizing:border-box;width:min(1180px,96vw);max-width:96vw;max-height:96vh;overflow:auto;padding:0;border:1px solid #546973;border-radius:20px;background:#141d24;color:#edf0ed;box-shadow:0 24px 70px #080c12ba}
-.od-dialog::backdrop{background:#070c12c9}
+.od-dialog{box-sizing:border-box;width:min(1180px,96vw);max-width:96vw;max-height:96vh;overflow:auto;padding:0;border:1px solid var(--k-546973);border-radius:20px;background:var(--k-141d24);color:var(--k-edf0ed);box-shadow:0 24px 70px var(--k-080c12ba)}
+.od-dialog::backdrop{background:var(--k-070c12c9)}
 .od-header,.od-footer,.od-controls{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 20px}
 .od-title h2{margin:0;font-size:clamp(1.25rem,3vw,2rem);font-weight:680;letter-spacing:-.03em}
-.od-title p,.od-note{margin:3px 0;color:#bdc8cc;font-size:.86rem}
-.od-view{position:relative;overflow:hidden;height:clamp(210px,61vh,670px);aspect-ratio:16/9;width:100%;isolation:isolate;background:#33404c}
+.od-title p,.od-note{margin:3px 0;color:var(--k-bdc8cc);font-size:.86rem}
+.od-view{position:relative;overflow:hidden;height:clamp(210px,61vh,670px);aspect-ratio:16/9;width:100%;isolation:isolate;background:var(--k-33404c)}
 .od-poster,.od-live{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .od-live{display:block;touch-action:none;cursor:grab}
 .od-live:active{cursor:grabbing}
 .od-ready .od-poster{display:none}
-.od-message{position:absolute;inset:auto 12px 12px;padding:12px;background:#111b23e8;border-radius:12px;line-height:1.55}
+.od-message{position:absolute;inset:auto 12px 12px;padding:12px;background:var(--k-111b23e8);border-radius:12px;line-height:1.55}
 .od-status{margin:0 0 6px}
-.od-controls{justify-content:flex-start;flex-wrap:wrap;border-bottom:1px solid #36434a}
+.od-controls{justify-content:flex-start;flex-wrap:wrap;border-bottom:1px solid var(--k-36434a)}
 .od-controls[hidden],.od-message[hidden],.od-hud[hidden]{display:none}
-.od-dialog button{background:#252f36;border:1px solid #596a75;border-radius:9px;color:#eef6f7;padding:.45rem .78rem;touch-action:none}
-.od-dialog button:hover,.od-dialog button[aria-pressed=true]{background:#365357}
+.od-dialog button{background:var(--k-252f36);border:1px solid var(--k-596a75);border-radius:9px;color:var(--k-eef6f7);padding:.45rem .78rem;touch-action:none}
+.od-dialog button:hover,.od-dialog button[aria-pressed=true]{background:var(--k-365357)}
 .od-pedals{display:flex;gap:5px;margin-left:auto}
 .od-pedals button{min-width:37px}
-.od-hud{position:absolute;left:16px;bottom:14px;display:grid;min-width:105px;gap:4px;padding:8px 11px;background:#111b23d7;border-radius:8px;pointer-events:none}
-.od-hud progress{width:100%;max-width:125px;height:7px;accent-color:#e1b172}
+.od-hud{position:absolute;left:16px;bottom:14px;display:grid;min-width:105px;gap:4px;padding:8px 11px;background:var(--k-111b23d7);border-radius:8px;pointer-events:none}
+.od-hud progress{width:100%;max-width:125px;height:7px;accent-color:var(--k-e1b172)}
 .od-pace{font-variant-numeric:tabular-nums;font-weight:650}
-.od-credit{color:#c8ddd9;text-decoration:underline;font-size:.85rem;white-space:nowrap}
-.od-credit:hover,.od-credit:focus-visible{color:#fff}
+.od-credit{color:var(--k-c8ddd9);text-decoration:underline;font-size:.85rem;white-space:nowrap}
+.od-credit:hover,.od-credit:focus-visible{color:var(--k-ffffff)}
 @media(max-width:600px){.od-header,.od-footer,.od-controls{padding:9px 10px}.od-view{height:48vh}.od-pedals{margin-left:0}.od-footer{flex-wrap:wrap}.od-dialog{border-radius:13px}}
 
-.od-source-page{margin:0;background:#141d24;color:#edf0ed;font:1rem/1.55 system-ui,sans-serif}
+.od-source-page{margin:0;background:var(--k-141d24);color:var(--k-edf0ed);font:1rem/1.55 system-ui,sans-serif}
 .od-source-page main{max-width:780px;padding:2rem clamp(1.1rem,5vw,4rem);margin:auto}
-.od-source-page a{color:#b4e6dc}
+.od-source-page a{color:var(--k-b4e6dc)}
 .od-source-page li{margin:.45rem 0}
