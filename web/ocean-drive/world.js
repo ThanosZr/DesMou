@@ -1,4 +1,7 @@
 import { WET_HOOK } from '../scene/rb/three-glsl.js';
+import { facadeRelief } from './facades.js';
+import { createStreetTraffic } from './traffic.js';
+import { vehicleFactory } from './vehicles.js';
 
 // North is negative Z, east is positive X, and distances are in metres.
 export const DRIVE = { start: 4, end: 129, lane: [-2.4, 0.6], initialX: 0.25 };
@@ -155,16 +158,17 @@ export async function buildOceanWorld(THREE, GLTFLoader, scene, renderer) {
   for (const north of [12,47,83,121]) plane(1.22,2.25,symbol,1.9,.05,north);
 
   const nightMaterials = [], seasonalMaps = [];
-  function front(material, x, y, north, width, height) {
-    const mesh = put(new THREE.PlaneGeometry(width, height), material, x,y,north);
+  function front(material, x, y, north, width, height, relief, wall) {
+    const mesh = put(relief ?? new THREE.PlaneGeometry(width,height), relief ? [material,wall] : material, x,y,north);
     mesh.rotation.y = Math.PI / 2;
+    mesh.castShadow = Boolean(relief);
     return mesh;
   }
   const ivory = surface(0xe4ddca), windowGlass = surface(0x677979, { roughness: .21, metalness: .31 });
   const blueNeon = surface(0x8fc4f2, { emissive: 0x389be2, emissiveIntensity: 0 });
   const goldNeon = surface(0xe4c18b, { emissive: 0xff9951, emissiveIntensity: 0 });
   nightMaterials.push([blueNeon, 2.4], [goldNeon, 1.6]);
-  const fin = surface(0xb9cbd0), doors = surface(0x80786c), chair = surface(0x423e38);
+  const doors = surface(0x80786c), chair = surface(0x423e38);
   const fabricGeometry = new THREE.ConeGeometry(1, .32, 8, 1, true);
   const poleGeometry = new THREE.CylinderGeometry(.026, .035, 2.15, 9);
   const tableGeometry = new THREE.CylinderGeometry(.38, .36, .05, 14);
@@ -183,33 +187,48 @@ export async function buildOceanWorld(THREE, GLTFLoader, scene, renderer) {
     }
   }
 
+  const storefrontTop = 3.45;
   for (const hotel of HOTELS) {
     const { start, width, height, depth, paint, photo } = hotel;
-    const center = start + width / 2, face = -11.1;
+    const center = start + width/2, face = -11.1;
     const body = surface(paint);
-    const nightOnly = photo === 'boulevard';
-    const facade = surface(0xffffff, { map: bank[photo], roughness: .93 });
-    const mainWidth = photo === 'beacon' ? width * .62 : width;
-    const mainCenter = center + (width-mainWidth) / 2 - .33;
-    block(face-depth/2, height/2, center, depth, height, width, body, true);
-    block(face-.12,height-.12,center,.35,.29,width+.10,ivory,true);
-    front(facade,face+.015,(height+3.45)/2,mainCenter,mainWidth-.24,height-3.45);
-    // Setback and side windows keep the oblique view dimensional at each cross street.
-    for (let y=5; y<height-1; y+=2.68) {
-      block(face-depth*.47,y-1.08,start-.12,depth*.94,.13,.31,ivory,true);
-      for (let dx=2.1; dx<depth; dx+=2.92) {
-        block(face-dx,y,start-.017,1.46,1.31,.043,windowGlass);
-        block(face-dx,y,start-.077,.045,1.32,.035,ivory);
+    const facade = surface(0xffffff,{ map:bank[photo],roughness:.93 });
+    const hasWing = photo === 'beacon';
+    const mainWidth = hasWing ? width*.62 : width;
+    const mainCenter = start + width - mainWidth/2;
+    const relief = facadeRelief(THREE,photo,mainWidth-.12,height-storefrontTop);
+    const backing = relief ? .42 : 0;
+    block(face-(depth+backing)/2,height/2,mainCenter,depth-backing,height,mainWidth,body,true);
+    block(face-.14,height-.12,mainCenter,.42,.29,mainWidth+.10,ivory,true);
+    front(facade,face+.015,(height+storefrontTop)/2,mainCenter,mainWidth-.12,height-storefrontTop,relief,body);
+    if (relief) {
+      for (const sign of [-1,1]) {
+        block(face-.16,(height+storefrontTop)/2,mainCenter+sign*(mainWidth/2-.035),
+          .42,height-storefrontTop,.13,body,true);
       }
     }
-    if (photo === 'beacon') {
-      const wingWidth = width-mainWidth;
-      const wing = surface(0xf6f1e7, { map: bank['beacon-wing'] });
-      front(wing,face+.017,6.45,start+wingWidth/2,wingWidth-.24,5.95);
-      block(face+.24,9.66,start+wingWidth/2,.53,.27,wingWidth,ivory,true);
-      // A setback crown and raised central piers give the Beacon's tower its silhouette.
+
+    let cornerFace = face, cornerHeight = height;
+    if (hasWing) {
+      cornerFace = face-.63;
+      cornerHeight = 9.66;
+      const wingWidth = width-mainWidth, wingCenter = start+wingWidth/2;
+      const wingDepth = depth-.63, wingPanelHeight = cornerHeight-storefrontTop;
+      const wing = surface(0xf6f1e7,{ map:bank['beacon-wing'] });
+      block(cornerFace-(wingDepth+.42)/2,cornerHeight/2,wingCenter,wingDepth-.42,cornerHeight,wingWidth,body,true);
+      block(cornerFace-.16,cornerHeight-.06,wingCenter,.52,.27,wingWidth+.08,ivory,true);
+      front(wing,cornerFace+.015,storefrontTop+wingPanelHeight/2,wingCenter,wingWidth,wingPanelHeight,
+        facadeRelief(THREE,'beacon-wing',wingWidth,wingPanelHeight),body);
       block(face-3.8,height+.73,mainCenter,7.5,1.46,mainWidth-.88,body,true);
-      for (const dn of [-4.6,-2.8,2.75,4.52]) block(face+.12,9.19,mainCenter+dn,.25,7.55,.16,ivory,true);
+    }
+    // Side windows and their ledges stay behind each street-facing wall.
+    const sideDepth = depth + cornerFace-face;
+    for (let y=5; y<cornerHeight-1; y+=2.68) {
+      block(cornerFace-sideDepth*.47,y-1.08,start-.12,sideDepth*.94,.13,.31,ivory,true);
+      for (let dx=2.1; dx<sideDepth; dx+=2.92) {
+        block(cornerFace-dx,y,start-.017,1.46,1.31,.043,windowGlass);
+        block(cornerFace-dx,y,start-.077,.045,1.32,.035,ivory);
+      }
     }
     if (photo === 'colony') {
       seasonalMaps.push((night) => {
@@ -218,25 +237,27 @@ export async function buildOceanWorld(THREE, GLTFLoader, scene, renderer) {
         facade.emissiveIntensity = night ? .58 : 0;
         facade.needsUpdate = true;
       });
-      block(face+.27,8.0,center-.38,.46,9.3,.52,fin,true);
-      block(face+.58,3.95,center-.38,.74,.66,6.1,ivory,true);
+      // Leave the raised vertical sign clear between the two runs of neon.
+      const photoWidth = mainWidth-.12;
+      for (const [imageY,offset] of [[121,.24],[302,.27],[427,.19]]) {
+        const y = height-(height-storefrontTop)*imageY/560;
+        for (const [left,right] of [[0,312],[425,768]]) {
+          const length = photoWidth*(right-left)/768;
+          const north = mainCenter + photoWidth*((left+right)/1536-.5);
+          block(face+offset+.042,y,north,.026,.034,length,blueNeon);
+        }
+      }
     }
-    if (nightOnly) seasonalMaps.push((night) => {
+    if (photo === 'boulevard') seasonalMaps.push((night) => {
       facade.map = bank[night ? photo : 'neighbor'];
       facade.emissiveMap = night ? bank[photo] : null;
       facade.emissive.setHex(night ? 0xfb805c : 0x000000);
       facade.emissiveIntensity = night ? .69 : 0;
       facade.needsUpdate = true;
     });
-    if (photo === 'beacon' || photo === 'colony' || photo === 'avalon') {
-      for (const y of (photo === 'beacon' ? [3.8] : [3.8,6.65,9.2])) {
-        block(face+.26,y,center,.55,.13,width+.15,ivory,true);
-        if (photo === 'colony') block(face+.55,y+.011,center,.021,.027,width-.51,blueNeon);
-      }
-    }
     const storefront = surface(0xfdf6e9,{map:bank[photo === 'avalon' ? 'shop-avalon' : 'shop-day'],roughness:.65});
     const dayfront = storefront.map;
-    front(storefront,face+.033,1.8,center,width-.23,2.77);
+    front(storefront,relief ? face-.22 : face+.033,1.8,center,width-.23,2.77);
     seasonalMaps.push((night) => {
       storefront.map = night ? bank['shop-night'] : dayfront;
       storefront.emissiveMap = night ? bank['shop-night'] : null;
@@ -346,38 +367,32 @@ export async function buildOceanWorld(THREE, GLTFLoader, scene, renderer) {
   const setHotelLights = spotlightPool(cafeLamps,4,.95,23);
   const setFacadeLights = spotlightPool(facadeLamps,4,.92,18);
 
-  function placeCar(x,north,paint,yaw) {
-    const root = car.scene.clone(true);
-    root.traverse(mesh => {
-      if (!mesh.isMesh) return;
-      mesh.castShadow = mesh.receiveShadow = true;
-      if (mesh.material.name === 'Body paint') {
-        mesh.material = new THREE.MeshPhysicalMaterial({
-          color: paint, roughness: .34, metalness: .46, clearcoat: .77, clearcoatRoughness: .22,
-        });
-      }
-    });
-    const bounds = new THREE.Box3().setFromObject(root);
-    const scale = 4.53 / (bounds.max.z - bounds.min.z);
-    const center = bounds.getCenter(new THREE.Vector3());
-    root.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);
-    root.scale.setScalar(scale);
-    const parent = new THREE.Group();
-    parent.position.set(x,.032,-north);
-    parent.rotation.y = yaw;
-    parent.add(root); terrain.add(parent);
-    return parent;
+  const { dimensions,makeVehicle } = vehicleFactory(THREE,car.scene,nightMaterials);
+  function placeVehicle(type,color,x,north) {
+    const root = new THREE.Group();
+    root.position.set(x,.018,-north);
+    root.rotation.y = Math.PI;
+    root.add(makeVehicle(type,color));
+    terrain.add(root);
+    return root;
   }
-  car.scene.traverse(obj => {
-    if (obj.isMesh && obj.material.name === 'Brake lens') {
-      obj.material.emissive.setHex(0xf12313);
-      nightMaterials.push([obj.material,.38]);
-    }
-  });
-  for (const [i,north] of [-17,17,28,44,74,96,127].entries()) {
-    placeCar(-5.09,north,[0x72838a,0xc0ad8e,0x26373d,0xe5e8e2,0x384c54][i%5],Math.PI);
-  }
-  const moving = placeCar(-1.1,28,0x7d4237,Math.PI);
+  const parked = [
+    ['sedan',0x72838a,-17], ['crossover',0xb7af9c,17], ['sedan',0x3f454e,28],
+    ['coupe',0xe8e8df,44], ['crossover',0x384c54,74], ['sedan',0x663935,96],
+    ['coupe',0x727d7b,127],
+  ];
+  for (const [type,color,north] of parked) placeVehicle(type,color,-5.17,north);
+
+  const trafficLane = -1.23;
+  const traffic = createStreetTraffic(trafficLane,ROAD.first+4,ROAD.last-4,[
+    ['sedan',0x7d4237,-16,5.35], ['coupe',0xc6beb4,21,5.9],
+    ['crossover',0x273b4d,55,4.85], ['sedan',0xd1d2c7,96,5.25],
+    ['crossover',0x6a4940,134,5.6],
+  ].map(([type,color,start,cruise]) => {
+    const { length,width } = dimensions[type];
+    return { type,color,start,cruise,length,width };
+  }));
+  const moving = traffic.cars.map(({ type,color,north }) => placeVehicle(type,color,trafficLane,north));
   batchBlocks();
 
   let litNorth = NaN;
@@ -385,8 +400,11 @@ export async function buildOceanWorld(THREE, GLTFLoader, scene, renderer) {
   return {
     roadMeshes,
     mirror(texture, viewProjection) { roadMirror.value = texture; mirrorVP.value.copy(viewProjection); },
-    moveTraffic(north) {
-      moving.position.z = -Math.min(DRIVE.end + 6,north + 24);
+    advanceTraffic: traffic.advance,
+    limitDriver: traffic.limitDriver,
+    resetTraffic: traffic.reset,
+    updateView(north) {
+      traffic.cars.forEach((vehicle,i) => { moving[i].position.z = -vehicle.north; });
       if (!(Math.abs(north-litNorth) < 3)) {
         litNorth = north;
         setParkLights(north,nightDrive);

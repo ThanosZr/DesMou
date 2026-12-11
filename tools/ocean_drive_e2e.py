@@ -50,20 +50,45 @@ def run(browser, server, screenshots):
     if screenshots:
         page.screenshot(path=screenshots / 'home.png')
 
+    page.emulate_media(reduced_motion='reduce')
     page.get_by_role('button', name='Drive Ocean Drive').click()
     canvas = page.locator('canvas.od-live')
     canvas.wait_for(timeout=90000)
     page.locator('.od-controls').wait_for()
-    day = Image.open(io.BytesIO(canvas.screenshot())).convert('RGB')
+
+    def camera_image():
+        return Image.open(io.BytesIO(canvas.screenshot(timeout=25000))).convert('RGB')
+
+    def rgb_difference(first, second):
+        return sum(ImageStat.Stat(ImageChops.difference(first, second)).mean) / 3
+
+    page.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
+    still = camera_image()
+    expect(page.locator('.od-hud progress')).to_have_js_property('value', 0)
+    page.emulate_media(reduced_motion='no-preference')
+    # Scene time advances while the driver and camera are stationary.
+    traffic_difference = 0
+    for _ in range(6):
+        page.wait_for_timeout(340)
+        traffic_difference = rgb_difference(still, camera_image())
+        if traffic_difference > .18:
+            break
+    assert traffic_difference > .18, f'Traffic must move with the driver stopped: {traffic_difference:.3f}'
+    expect(page.locator('.od-hud progress')).to_have_js_property('value', 0)
+    page.emulate_media(reduced_motion='reduce')
+    page.get_by_role('button', name='Reset drive').click()
+    page.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
+    day = camera_image()
     if screenshots:
         day.save(screenshots / 'day.png')
     night_button = page.get_by_role('button', name='Night', exact=True)
     night_button.click()
     page.locator('.od-controls button[aria-pressed=true]').wait_for()
-    night = Image.open(io.BytesIO(canvas.screenshot())).convert('RGB')
+    page.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
+    night = camera_image()
     if screenshots:
         night.save(screenshots / 'night.png')
-    difference = sum(ImageStat.Stat(ImageChops.difference(day, night)).mean) / 3
+    difference = rgb_difference(day, night)
     assert difference > 12, f'Night should change the view, got {difference:.2f} on a 0–255 scale'
 
     page.locator('.od-view').focus()
@@ -82,7 +107,11 @@ def run(browser, server, screenshots):
     assert not errors, errors
     assert not foreign, foreign
     context.close()
-    return {'night_day_mean_rgb_difference': round(difference, 2), 'video_range': 206, 'fallback': 'WebM'}
+    return {
+        'night_day_mean_rgb_difference': round(difference, 2),
+        'stationary_driver_traffic_rgb_difference': round(traffic_difference, 3),
+        'video_range': 206, 'fallback': 'WebM',
+    }
 
 
 def main():

@@ -190,3 +190,7 @@ Part 1 reached the size limit of rule 11 (each document under 25 000 tokens); ne
 ### Ocean Drive home and interactive drive · D452
 
 The default home uses native video decoding and a static image. It loads the film only with motion enabled, pauses it out of view, and pauses it while the 3D drive is open. The 3D drive draws on demand when idle, limits pixel ratio to 1.5 and groups static box geometry into instances by material and shadow state. The reference browser check uses SwiftShader and establishes functionality. It supplies no hardware FPS estimate.
+
+### 7th Street façade and fleet cost · D453
+
+Each photo relief uses one geometry with two material groups. The procedural sedan and crossover share template geometries across cars, and the wheel and lamp pairs use instancing. Construction on the pinned Three.js r187 gives 1,878 triangles per procedural car including its instanced details. Each render includes the current traffic positions. A stopped camera caps ambient redraws, and reduced motion or a hidden view suspends ambient rendering. The wet-road mirror refreshes more slowly while the camera is stationary. Measure the same day and night camera views on a physical GPU before claiming a frame-rate result.

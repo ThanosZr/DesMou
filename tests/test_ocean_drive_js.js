@@ -1,0 +1,73 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const importDrive = file => {
+  const source = fs.readFileSync(path.join(__dirname,'..','web','ocean-drive',file));
+  return import('data:text/javascript;base64,' + source.toString('base64'));
+};
+
+async function main() {
+  const { createStreetTraffic } = await importDrive('traffic.js');
+  const lane = -1.23, entrance = -38, exit = 156;
+  const entries = [
+    { start:5, length:4.7, width:1.86, cruise:6.1 },
+    { start:38, length:4.53, width:1.96, cruise:4.8 },
+    { start:119, length:4.57, width:1.94, cruise:5.5 },
+  ];
+  const traffic = createStreetTraffic(lane,entrance,exit,entries);
+  const witness = createStreetTraffic(lane,entrance,exit,entries);
+  let wrapped = false;
+  for (let frame=0; frame<1080; frame++) {
+    const leadBefore = traffic.cars[2].north;
+    traffic.advance(1/30,{ x:3,north:4 });
+    witness.advance(1/30,{ x:3,north:4+frame/6 });
+    wrapped ||= traffic.cars[2].north < leadBefore;
+    assert.deepEqual(traffic.cars,witness.cars,'Camera travel cannot pace traffic in a free lane');
+    const order = traffic.cars.slice().sort((a,b) => a.north-b.north);
+    for (let i=0; i<order.length-1; i++) {
+      const [rear,front] = [order[i],order[i+1]];
+      const gap = front.north-rear.north-(rear.length+front.length)/2;
+      assert.ok(gap >= 2.4-1e-8,'Following vehicles retain bumper clearance');
+    }
+    assert.ok(order[0].north >= entrance && order.at(-1).north <= exit);
+  }
+  assert.ok(wrapped,'A car re-enters past the opposite end of the drive');
+  traffic.reset();
+  assert.ok(traffic.cars.every((car,i) => car.north === entries[i].start));
+
+  const queue = createStreetTraffic(lane,entrance,exit,[entries[0]]);
+  const driver = { x:lane, north:23 };
+  for (let frame=0; frame<600; frame++) queue.advance(1/30,driver);
+  assert.ok(queue.cars[0].north > entries[0].start + 8);
+  assert.ok(driver.north-queue.cars[0].north >= entries[0].length/2+1.15+2.4-1e-8);
+  const { north:queued } = queue.cars[0];
+  const clearance = entries[0].length/2+1.15+.6;
+  assert.equal(queue.limitDriver({ x:lane,north:queued-5 },{ x:lane,north:queued }).north,queued-clearance);
+  assert.equal(queue.limitDriver({ x:lane,north:queued+5 },{ x:lane,north:queued }).north,queued+clearance);
+  assert.equal(queue.limitDriver({ x:lane+2,north:queued },{ x:lane+1,north:queued }).x,lane+(entries[0].width/2+.72));
+
+  const { facadeRelief } = await importDrive('facades.js');
+  class BufferGeometry {
+    attributes = {};
+    groups = [];
+    setAttribute(name,array) { this.attributes[name] = array; }
+    computeVertexNormals() {}
+    addGroup(start,count,material) { this.groups.push({ start,count,material }); }
+  }
+  const three = { BufferGeometry, Float32BufferAttribute: Float32Array };
+  for (const hotel of ['avalon','beacon','beacon-wing','colony']) {
+    const geo = facadeRelief(three,hotel,20,10);
+    const { position,uv } = geo.attributes;
+    const offsets = position.filter((_,idx) => idx%3===2);
+    assert.ok(offsets.some(offset => offset < -.25),hotel + ' recessed windows');
+    assert.ok(offsets.some(offset => offset > .10),hotel + ' projecting trim');
+    assert.ok(uv.every(value => value >= 0 && value <= 1),hotel + ' retains the original UV bounds');
+    assert.equal(geo.groups.length,2);
+    assert.equal(geo.groups.reduce((n,group) => n+group.count,0),position.length/3);
+  }
+  console.log('7th Street facade geometry, independent movement, following and driver clearance passed');
+}
+
+main().catch(error => { console.error(error); process.exitCode = 1; });

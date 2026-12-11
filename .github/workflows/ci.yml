@@ -116,6 +116,7 @@ jobs:
           node tests/test_scene_p1_js.js
           node tests/test_scene_p2_js.js
           node tests/test_scene_p3_js.js
+          node tests/test_ocean_drive_js.js
       - name: Portable contract parity fixtures
         run: node tests/test_portable_js.js
       - name: Contribution relay unit tests (R58; no network, no Cloudflare account, no npm install)

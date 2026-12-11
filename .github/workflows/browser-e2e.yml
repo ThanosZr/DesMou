@@ -209,7 +209,15 @@ jobs:
         run: python -m tools.scene_p3_e2e --assets "$RUNNER_TEMP/desmou-scene/cache/assets/scene-ocean-v2"
       - name: Local Ocean Drive films and interactive 7th Street
         if: success() || failure()
-        run: python -m tools.ocean_drive_e2e
+        run: python -m tools.ocean_drive_e2e --screenshots "${{ runner.temp }}/ocean-drive"
+      - name: Keep the 7th Street day and night views
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ocean-drive-day-night
+          path: ${{ runner.temp }}/ocean-drive/
+          if-no-files-found: ignore
+          retention-days: 14
       - name: The scene engine's harness (P0.6) through Settings on SwiftShader; relative times only (the owner's card gives the real ones)
         if: success() || failure()
         run: python -m tools.scene_harness_e2e

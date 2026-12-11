@@ -73,6 +73,7 @@ WORKER_POLICIES = {'/scene/physics-worker.js': "default-src 'none'; script-src '
 OCEAN_DRIVE_FILES = {
     'dialog.js': 'text/javascript; charset=utf-8', 'drive.js': 'text/javascript; charset=utf-8',
     'world.js': 'text/javascript; charset=utf-8', 'credits.html': 'text/html; charset=utf-8',
+    **{name + '.js': 'text/javascript; charset=utf-8' for name in ('facades', 'traffic', 'vehicles')},
     **{'assets/' + name + '.webp': 'image/webp' for name in (
         'asphalt', 'asphalt-normal', 'paving', 'sand', 'grass', 'palm', 'avalon', 'beacon',
         'beacon-wing', 'colony', 'colony-night', 'boulevard', 'neighbor', 'shop-avalon', 'shop-day', 'shop-night')},

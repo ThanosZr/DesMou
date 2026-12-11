@@ -183,7 +183,9 @@ export async function mountOceanDrive(view, { signal, onPosition, night: initial
     throw error;
   }
   let north=DRIVE.start,x=DRIVE.initialX,speed=0,heading=0,yaw=-.21,pitch=-.02,automatic=false,night=initialNight;
-  let frame=0, prev=null, drag=null, redraw=true, shadowOrigin=NaN, mirrorTime=-Infinity;
+  let frame=0, prev=null, drag=null, redraw=true, shadowOrigin=NaN, mirrorTime=-Infinity, lastDraw=-Infinity;
+  let lastHud;
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const input = new Set();
   const canvas = renderer.domElement;
   canvas.className = 'od-live';
@@ -228,18 +230,26 @@ export async function mountOceanDrive(view, { signal, onPosition, night: initial
     const power = Number(input.has('forward') || automatic)-Number(input.has('back'));
     const steer = Number(input.has('right')) - Number(input.has('left'));
     const moving = !!(power || steer || Math.abs(speed)>.01);
+    const ambient = !reducedMotion.matches;
+    if (moving || ambient) world.advanceTraffic(dt,{ x,north });
     if (moving) {
       const target = input.has('brake') ? 0 : power * (power<0 ? 2.8 : 7);
       speed += (target-speed)*Math.min(1,dt*(target ? 1.8 : 4.65));
       heading += (steer*.36-heading)*Math.min(1,dt*4.8);
-      const previous=north;
-      north=clamp(north+Math.cos(heading)*speed*dt,DRIVE.start,DRIVE.end);
-      x=clamp(x+Math.sin(heading)*speed*dt,DRIVE.lane[0],DRIVE.lane[1]);
+      const advance = Math.cos(heading)*dt;
+      const desired = {
+        north:clamp(north+speed*advance,DRIVE.start,DRIVE.end),
+        x:clamp(x+Math.sin(heading)*speed*dt,DRIVE.lane[0],DRIVE.lane[1]),
+      };
+      const next = world.limitDriver({ x,north },desired);
+      if (advance > 0 && next.north !== desired.north) speed = (next.north-north)/advance;
+      redraw ||= next.north!==north || next.x!==x || !!steer;
+      ({ x,north } = next);
       if ((north === DRIVE.end && speed>0)||(north===DRIVE.start && speed<0)) { speed=0; automatic=false; }
-      redraw ||= north!==previous || !!steer;
     }
-    if (!redraw) return;
+    if (!redraw && !moving && (!ambient || now-lastDraw < 42)) return;
     redraw=false;
+    lastDraw=now;
     if (!(Math.abs(north-shadowOrigin)<6)) {
       shadowOrigin=north;
       sun.target.position.set(-5,0,-north-23);
@@ -248,9 +258,13 @@ export async function mountOceanDrive(view, { signal, onPosition, night: initial
     const direction=heading+yaw;
     camera.position.set(x,1.64,-north);
     camera.lookAt(x+Math.sin(direction)*25,1.64+Math.sin(pitch)*25,-north-Math.cos(direction)*25);
-    world.moveTraffic(north);
-    onPosition({ distance: north-DRIVE.start, speed: Math.abs(speed)*3.6, automatic });
-    if (night && (!moving || now - mirrorTime >= 100)) {
+    world.updateView(north);
+    const distance = north-DRIVE.start, kmh = Math.abs(speed)*3.6;
+    if (lastHud?.distance !== distance || lastHud.speed !== kmh || lastHud.automatic !== automatic) {
+      lastHud = { distance, speed:kmh, automatic };
+      onPosition(lastHud);
+    }
+    if (night && now-mirrorTime >= (moving || drag ? 100 : 200)) {
       asphaltReflection.draw();
       mirrorTime = now;
     }
@@ -280,7 +294,12 @@ export async function mountOceanDrive(view, { signal, onPosition, night: initial
     clear() { input.clear(); },
     ride(on) { if (on && north === DRIVE.end) this.reset(); automatic=on; redraw=true; },
     setNight(on) { night=on; lighting(); },
-    reset() { north=DRIVE.start; x=DRIVE.initialX; yaw=-.21; pitch=-.02; speed=heading=0; automatic=false; redraw=true; },
+    reset() {
+      north=DRIVE.start; x=DRIVE.initialX; yaw=-.21; pitch=-.02; speed=heading=0; automatic=false;
+      world.resetTraffic();
+      mirrorTime=-Infinity;
+      redraw=true;
+    },
     close() {
       cancelAnimationFrame(frame); observer.disconnect();
       view.classList.remove('od-ready'); canvas.remove();
