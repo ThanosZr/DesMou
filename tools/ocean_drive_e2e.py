@@ -35,8 +35,8 @@ def run(browser, server, screenshots):
     assert webm.headers['content-type'] == 'video/webm'
     page.route(origin + 'ocean-drive/media/*.mp4', lambda route: route.abort())
 
-    # A formerly automatic procedural selection opens the new photographic background.
-    choose(server, scene=True, scene_engine='new')
+    # The photographic background is available as an explicit choice.
+    choose(server, scene=False, scene_engine='photo-film')
     page.goto(url)
     page.locator('.hero.sky-live .ocean-film-poster').wait_for()
     assert page.locator('.hero video').count() == 0

@@ -2,6 +2,8 @@
 
 **Current (D455, 12/12/2026).** The 0.40.0 lab branch implements the Markdown slice of R52. Import a Markdown file into an exam draft, submit the solution for review with an optional PDF, and read it in DesMou under its course and problem. The next acceptance step is a first licensed Markdown solution through the live sandbox, from the submission and approvals to the published course row. See DESMOU_DECISIONS_09.md.
 
+**D456 (12/12/2026).** Classic is the default Ocean Drive background. The startup screen and Home show the classic artwork while the live animation prepares its first frame. Promote 0.40.0 to main after the final commit passes CI.
+
 **Previous (D454, 11/12/2026).** The 0.39.0 branch adds the first P5 slice to the interactive 7th Street drive. The optional vehicle runs on the pinned Rapier group with steering, braking, reverse, automatic lane following and a camera that follows the suspension. The 0.38.0 base `776bd0f5ab968649038a0fc6314064d7665777c0` was verified on `main`. The next P5 work covers the cockpit and wind. Comparing the day/night renders against the 7th Street photos and measuring physical GPU performance remain open. See `DESMOU_DECISIONS_09.md`.
 
 ## Τρέχουσα κατάσταση (06/12/2026, active branch `lab-desmou-0.24.0` from `main` = `0f24e28` (D336, the owner's approval; `main` = `lab-desmou-0.23.0`); repository `ThanosZr/DesMou`; `main` follows the branch fast-forward only with the owner's approval, USER D216, D221, D231, D241, D249, D256, D285, D319, D363)

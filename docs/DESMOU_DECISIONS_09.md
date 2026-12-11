@@ -45,3 +45,9 @@ The Documents view and an exam session's card import a UTF-8 `.md` or `.markdown
 The course board and the GitHub workflow list show both formats on the same solution. Reviewers can open Markdown directly from the pull request details. The reader uses the existing renderer for text, tables and equations. Local PNG and JPEG figures come from the same listed solution. The backend checks the Git blob identities of the Markdown and figures, including the pull request head during review. A published row carries the approval stamp when one approved merge brought every displayed file. Forum export can link to and save the approved Markdown.
 
 The acceptance fixture imports a problem solution, sends it through a fork, opens it during review and reads it after merge against the synthetic GitHub server. A first submission of licensed material through the live sandbox remains open. Cockpit and wind, visual acceptance against the street photos and physical GPU measurements also remain open.
+
+## Classic Ocean Drive background · 12/12/2026
+
+**D456 · Owner direction and implementation.** Classic is a supported background and the default in both the startup screen and Home. The classic artwork shows as soon as the page can paint. It gives way to the live scene at its first frame, on devices that can render it. The scene can draw with procedural materials while the optional textures load. Reduced motion keeps the classic artwork still.
+
+Saved Classic settings and the earlier Photo film default resolve to Classic. An explicit Photo film selection made in 0.40.0 is kept in Settings. Still photograph is also available. The owner approved promoting the complete 0.40.0 version to main after CI passes on its final commit.

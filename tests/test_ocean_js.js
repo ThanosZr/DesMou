@@ -76,16 +76,26 @@ eq(files, ['asphalt_02_diff_1k.jpg', 'asphalt_02_nor_gl_1k.jpg', 'asphalt_02_arm
 eq(run('Object.values(OCEAN_ASSET_TEX).map((f) => f[1])'), [true, false, false, true, false, false], 'colours sRGB, normals and ARM linear');
 const scene = fs.readFileSync(path.join(__dirname, '../desmou/scene_assets.py'), 'utf8');
 ok(files.every((f) => scene.includes("'" + f + "'")), 'each one pinned by desmou/scene_assets.py');
-// D436 (USER 22:29): the scene only where chosen and installed; the startup picture and the hero ask both before mounting it
-{ const f = new Function(source + '; return { oceanWanted };')();
-  ok(f.oceanWanted({ documentElement: { dataset: { scene: 'on' } } }) === true && f.oceanWanted({ documentElement: { dataset: {} } }) === false && f.oceanWanted(undefined) === false, 'oceanWanted: only data-scene="on"');
+// The startup picture and hero share Classic by default and honor either explicitly selected photo mode.
+{ const presentation = fs.readFileSync(path.join(__dirname, '..', 'web', 'ocean-presentation.js'), 'utf8');
+  const f = new Function(presentation + '; return { oceanWanted, oceanPresentation, oceanSceneSelection };')();
+  const doc = dataset => ({ documentElement: { dataset } });
+  eq(f.oceanPresentation(doc({})), 'classic', 'Classic from the first paint');
+  for (const sceneEngine of ['film', 'still']) {
+    eq(f.oceanPresentation(doc({ sceneEngine })), sceneEngine, 'explicit photo presentation');
+    ok(!f.oceanWanted(doc({ sceneEngine })), 'photo modes do not mount a scene');
+  }
+  ok(f.oceanWanted(doc({})) && f.oceanWanted(doc({ scene: 'on', sceneEngine: 'new' })) && !f.oceanWanted(undefined), 'both 3D choices mount a scene');
+  for (const scene_engine of ['classic', 'deprecated-classic', 'new', 'film'])
+    eq(f.oceanSceneSelection({ scene: true, scene_engine }), 'classic', 'old settings can select Classic');
+  eq(f.oceanSceneSelection({ scene: false, scene_engine: 'photo-film' }), 'photo-film', 'a new explicit Photo film choice stays selected');
   const brand = fs.readFileSync(path.join(__dirname, '..', 'web', 'brand.js'), 'utf8'), sky = fs.readFileSync(path.join(__dirname, '..', 'web', 'sky.js'), 'utf8');
   for (const [name, js] of [['brand.js', brand], ['sky.js', sky]]) {
-    // D446: the mount is the current engine's or the new one's (web/scene-gate.js), each after its own «installed»
+    // The alternate engine waits for its install. Classic can start with procedural materials.
     const at = js.indexOf('oceanMount)(box') >= 0 ? js.indexOf('oceanMount)(box') : js.indexOf('oceanMount)(scene');
     const before = js.slice(Math.max(0, at - 900), at);
-    ok(at > 0 && before.includes('oceanWanted(document)') && before.includes('(engine ? sceneEngineInstalled : oceanInstalled)().then(')
-       && before.includes('sceneEngineWanted(document)') && js.slice(at - 40, at + 10).includes('(engine ? sceneEngineMount : oceanMount'), name + ': mounts the scene only after oceanWanted and its engine\'s «installed»');
+    ok(at > 0 && before.includes('oceanWanted(document)') && before.includes('(engine ? sceneEngineInstalled() : Promise.resolve(true)).then(')
+       && before.includes('sceneEngineWanted(document)') && js.slice(at - 40, at + 10).includes('(engine ? sceneEngineMount : oceanMount'), name + ': Classic starts while only the alternate engine waits for files');
   } }
 for (const fn of ['vec3 hand(', 'vec2 finger(', 'float sdTaper(', 'float smin('])
   ok(glsl.cars.includes(fn), 'D434: the hands are built by the cars model: ' + fn);

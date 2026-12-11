@@ -95,9 +95,10 @@ def picture(png):
 def run(browser, server, assets):
     sink = {'errors': [], 'foreign': [], 'engine': []}
     out = {}
-    # 1. the gate: off by default; chosen but the core missing; core there but the scene's files missing
+    # 1. the gate: a photo background; chosen but the core missing; core there but the scene's files missing
+    choose(server, scene=False, scene_engine='photo-film')
     context, page = open_page(browser, server, sink)
-    no_engine(page, sink, 'by default')
+    no_engine(page, sink, 'photo film')
     context.close()
     choose(server, scene=True, scene_engine='deprecated-procedural', scene_quality='low')
     sink['engine'].clear()

@@ -62,14 +62,14 @@ function dmIntroPlay(force) {
   dmIntro = box;
   // D428: the live scene behind the mark; the picture stays under it if WebGL2 is missing or the card is too slow
   // D435: and until the scene's first frame (its programs build in the background), so the picture is never replaced by an empty canvas
-  // D436 (USER 22:29): only where the person chose it in Settings and its files are installed
+  // Classic can draw its first frame with procedural materials while optional textures load.
   const mode = oceanPresentation();
   if (mode === 'film' || mode === 'still') {
     dmIntroFilm = oceanFilmMount(box, { still: still || mode === 'still', onReady: () => box.classList.add('dm-film-ready') });
     dmIntroFilm.pause(false);
   }
   const engine = typeof sceneEngineWanted === 'function' && sceneEngineWanted(document); // D446: the new engine, where chosen
-  if (!still && typeof oceanMount === 'function' && oceanWanted(document)) (engine ? sceneEngineInstalled : oceanInstalled)().then((ok) => {
+  if (!still && typeof oceanMount === 'function' && oceanWanted(document)) (engine ? sceneEngineInstalled() : Promise.resolve(true)).then((ok) => {
     if (!ok || dmIntro !== box || box.classList.contains('dm-out')) return;
     const o = (engine ? sceneEngineMount : oceanMount)(box, { onReady: () => { if (dmIntroOcean === o) box.classList.add('dm-live'); },
       onFail: () => { box.classList.remove('dm-live'); if (dmIntroOcean === o) dmIntroOcean = null; } });

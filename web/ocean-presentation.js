@@ -4,22 +4,35 @@ const OCEAN_DRIVE_MEDIA = '/ocean-drive/media/';
 
 function oceanPresentation(doc = document) {
   const { scene, sceneEngine } = doc.documentElement.dataset;
-  if (sceneEngine === 'still') return 'still';
-  if (scene === 'on') return sceneEngine === 'new' ? 'new' : 'classic';
-  return 'film';
+  if (sceneEngine === 'film' || sceneEngine === 'still') return sceneEngine;
+  return scene === 'on' && sceneEngine === 'new' ? 'new' : 'classic';
+}
+
+function oceanWanted(doc) {
+  if (!doc?.documentElement) return false;
+  const mode = oceanPresentation(doc);
+  return mode === 'classic' || mode === 'new';
+}
+
+function oceanSceneSelection(workspace) {
+  const choice = workspace.scene_engine;
+  if (choice === 'photo-film' || choice === 'still') return choice;
+  if (choice === 'deprecated-procedural' && workspace.scene) return choice;
+  return 'classic';
 }
 
 function oceanApplyPresentation(workspace) {
   const root = document.documentElement;
   const previous = oceanPresentation();
-  const choice = workspace.scene_engine;
+  const choice = oceanSceneSelection(workspace);
   delete root.dataset.scene;
   delete root.dataset.sceneEngine;
   delete root.dataset.sceneQuality;
+  if (choice === 'photo-film') root.dataset.sceneEngine = 'film';
   if (choice === 'still') root.dataset.sceneEngine = 'still';
-  if (workspace.scene && ['deprecated-classic','deprecated-procedural'].includes(choice)) {
+  if (choice === 'deprecated-procedural') {
     root.dataset.scene = 'on';
-    if (choice === 'deprecated-procedural') root.dataset.sceneEngine = 'new';
+    root.dataset.sceneEngine = 'new';
     if (workspace.scene_quality !== 'auto') root.dataset.sceneQuality = workspace.scene_quality;
   }
   if (previous !== oceanPresentation()) document.dispatchEvent(new Event('dm-ocean-settings'));

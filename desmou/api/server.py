@@ -308,12 +308,12 @@ class Server(ThreadingHTTPServer):
         # D426: the courses list kept beside the rail (the default hides it behind its «Εμφάνιση» tab); S2b: a space other than «Όλα μαζί».
         extra += b' data-courses="pinned"' if w.get('courses_panel') == 'pinned' else b''
         extra += {'courses': b' data-space="courses"', 'community': b' data-space="community"'}.get(w.get('space'), b'')
-        # D436 (USER 22:29): the live Ocean Drive scene only where the person chose it; the page also asks that its files are installed.
-        extra += b' data-scene="on"' if w.get('scene') is True and w.get('scene_engine') in ('deprecated-classic', 'deprecated-procedural') else b''
-        # D446 (P1): which engine draws it while the new one is built (the current one by default), and its tier when not automatic
-        extra += b' data-scene-engine="new"' if w.get('scene') is True and w.get('scene_engine') == 'deprecated-procedural' else b''
-        extra += b' data-scene-engine="still"' if w.get('scene_engine') == 'still' else b''
-        extra += {t: b' data-scene-quality="' + t.encode() + b'"' for t in ('low', 'medium', 'high', 'ultra')}.get(w.get('scene_quality'), b'')
+        # Classic is the default from the first paint. Only an alternate presentation needs a marker.
+        engine = w.get('scene_engine')
+        extra += {'photo-film': b' data-scene-engine="film"', 'still': b' data-scene-engine="still"'}.get(engine, b'')
+        if w.get('scene') is True and engine == 'deprecated-procedural':
+            extra += b' data-scene="on" data-scene-engine="new"'
+            extra += {t: b' data-scene-quality="' + t.encode() + b'"' for t in ('low', 'medium', 'high', 'ultra')}.get(w.get('scene_quality'), b'')
         page = data.replace(*self.INTRO_OFF, 1) if off else data
         if extra:
             head = self.INTRO_OFF[1] if off else self.INTRO_OFF[0]

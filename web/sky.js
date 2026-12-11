@@ -53,13 +53,13 @@ function mountSky(heroNow, isStaticNow, isUsableNow = () => true) {
     // D428: the live Ocean Drive scene (web/ocean.js) where WebGL2 and the card allow it; not while the startup picture plays it already.
     // D433: not under automation (navigator.webdriver), as the startup picture (D378): a software renderer's probe, a few ms either side of
     // its limit, would decide whether a test saw the scene or these layers; the engine has its own test (tools/ocean_e2e.py).
-    // D436 (USER 22:29): only where the person chose it in Settings and its files are installed; the layers play meanwhile.
+    // Let the layers play during setup. Only the alternate 3D engine requires the installed files.
     if (!oceanTried && typeof oceanMount === 'function' && !navigator.webdriver && oceanWanted(document)) {
       if (document.getElementById('dm-intro')) { setTimeout(go, 1200); return; }
       oceanTried = true;
       const wanted = presentation;
       const engine = typeof sceneEngineWanted === 'function' && sceneEngineWanted(document); // D446: the new engine, where chosen
-      (engine ? sceneEngineInstalled : oceanInstalled)().then((ok) => {
+      (engine ? sceneEngineInstalled() : Promise.resolve(true)).then((ok) => {
         if (!ok || disposed || detached || wanted !== presentation) return;
         // D435: the class (which hides the layers) once the scene has drawn; while its programs build, the layers stay
         ocean = (engine ? sceneEngineMount : oceanMount)(scene, { onReady: () => scene.classList.add('sky-ocean'), onFail: () => { ocean?.stop?.(); ocean = null; scene.classList.remove('sky-ocean'); go(); } });
