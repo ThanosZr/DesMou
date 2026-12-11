@@ -1,6 +1,6 @@
 """D432: the Ocean Drive scene's CC0 assets (desmou.scene_assets, desmou.api.scene_assets_http).
 
-Checked: the pinned table (the release's 23 files, safe names, known types, under the 25 MB budget the owner was shown); nothing
+Checked: the pinned table (D449: the 65 files of ocean-assets-v2, safe names, known types, within the owner's 150 MB); nothing
 installed at first and nothing fetched until install(); install fetches only the release's URLs, checks size and SHA-256, and puts
 the files in place together (a wrong digest, a short or long body leave the previous state); reads are re-checked (a changed file
 is refused); the routes serve an installed file with its type and 404 for anything else; the API is the main session's only.
@@ -46,16 +46,21 @@ def synthetic():
 
 class Table(unittest.TestCase):
     def test_the_release_table(self):
-        self.assertEqual(len(SCENE_FILES), 23)
-        self.assertLess(sum(size for _, size in SCENE_FILES.values()), 25 * 1024 * 1024, 'under the budget the owner was shown')
+        # D449: ocean-assets-v2, the list of D447 (65 files), within the owner's 150 MB (D438)
+        self.assertEqual(len(SCENE_FILES), 65)
+        self.assertLessEqual(sum(size for _, size in SCENE_FILES.values()), 150 * 1000 * 1000, 'within the owner\'s budget')
         for name, (sha, size) in SCENE_FILES.items():
             self.assertRegex(name, r'^[A-Za-z0-9_\-]+\.(hdr|jpg|png|glb|txt)$')
             self.assertRegex(sha, r'^[0-9a-f]{64}$')
             self.assertGreater(size, 0)
             self.assertTrue(scene_type(name))
-        self.assertEqual(SCENE_BASE, 'https://github.com/ThanosZr/DesMou/releases/download/ocean-assets-v1/')
+        self.assertEqual(SCENE_BASE, 'https://github.com/ThanosZr/DesMou/releases/download/ocean-assets-v2/')
         self.assertIn('blue_lagoon_night_2k.hdr', SCENE_FILES)
-        self.assertEqual(SCENE_FILES['blue_lagoon_night_2k.hdr'][1], 6299487, 'Poly Haven\'s 2k .hdr, byte for byte')
+        self.assertEqual(SCENE_FILES['blue_lagoon_night_2k.hdr'], ('0dd42b7d55e9d1d8a9ba80b317613678a5065226c240bbfb9a31966030e2c61d', 6299487),
+                         'v1\'s files byte for byte')
+        self.assertEqual(SCENE_FILES['illovo_beach_balcony_2k.hdr'][1], 6028693, 'Poly Haven\'s 2k .hdr, the size its API gives')
+        for lod in ('palm_straight_l1.glb', 'palm_straight_l2.glb', 'car-taxi_l1.glb', 'street_lamp_01.glb', 'street_lamp_01_l2.glb'):
+            self.assertIn(lod, SCENE_FILES)
 
 
 class Install(unittest.TestCase):

@@ -2,47 +2,492 @@
   "id": "ocean-drive",
   "version": 1,
   "kind": "scene",
-  "release": "ocean-assets-v1",
-  "day": { "minutes": 12, "start": 19.0 },
+  "release": "ocean-assets-v2",
+  "day": {
+    "minutes": 12,
+    "start": 19.0
+  },
   "timecycle": [
-    { "hour": 6.5,  "sky": "dawn",  "exposure": 0.3,  "lut": "dawn_pink",          "fog": 0.020, "wind": 0.20, "lamps": 0 },
-    { "hour": 13.0, "sky": "day",   "exposure": -0.6, "lut": "day_warm",           "fog": 0.006, "wind": 0.30, "lamps": 0 },
-    { "hour": 19.5, "sky": "dusk",  "exposure": 0.2,  "lut": "dusk_orange",        "fog": 0.010, "wind": 0.35, "lamps": 1 },
-    { "hour": 22.0, "sky": "night", "exposure": 0.0,  "lut": "night_teal_magenta", "fog": 0.012, "wind": 0.35, "lamps": 1 }
+    {
+      "hour": 5.0,
+      "sky": "night",
+      "exposure": 0.0,
+      "lut": "night_teal_magenta",
+      "fog": 0.008,
+      "wind": 0.3,
+      "lamps": 1,
+      "hdri": "night_sky",
+      "hdriIntensity": 4.0,
+      "hdriFrom": 15
+    },
+    {
+      "hour": 6.5,
+      "sky": "dawn",
+      "exposure": 0.3,
+      "lut": "dawn_pink",
+      "fog": 0.008,
+      "wind": 0.2,
+      "lamps": 0,
+      "hdri": "dawn_sky",
+      "hdriIntensity": 0.6,
+      "hdriFrom": 6
+    },
+    {
+      "hour": 13.0,
+      "sky": "day",
+      "exposure": -0.6,
+      "lut": "day_warm",
+      "fog": 0.003,
+      "wind": 0.3,
+      "lamps": 0
+    },
+    {
+      "hour": 19.5,
+      "sky": "dusk",
+      "exposure": 0.2,
+      "lut": "dusk_orange",
+      "fog": 0.006,
+      "wind": 0.35,
+      "lamps": 1,
+      "hdri": "dusk_sky",
+      "hdriIntensity": 0.5,
+      "hdriFrom": 30
+    },
+    {
+      "hour": 22.0,
+      "sky": "night",
+      "exposure": 0.0,
+      "lut": "night_teal_magenta",
+      "fog": 0.008,
+      "wind": 0.35,
+      "lamps": 1,
+      "hdri": "night_sky",
+      "hdriIntensity": 4.0,
+      "hdriFrom": 15
+    }
   ],
   "textures": {
-    "asphalt":     { "file": "asphalt_02_diff_1k.jpg",      "space": "srgb",   "repeat": 4 },
-    "asphalt_nor": { "file": "asphalt_02_nor_gl_1k.jpg",    "space": "linear", "repeat": 4 },
-    "asphalt_arm": { "file": "asphalt_02_arm_1k.jpg",       "space": "linear", "repeat": 4 },
-    "stucco":      { "file": "beige_wall_001_diff_2k.jpg",  "space": "srgb",   "repeat": 2 },
-    "stucco_nor":  { "file": "beige_wall_001_nor_gl_2k.jpg", "space": "linear", "repeat": 2 },
-    "stucco_arm":  { "file": "beige_wall_001_arm_2k.jpg",   "space": "linear", "repeat": 2 },
-    "night_sky":   { "file": "blue_lagoon_night_2k.hdr",    "space": "linear" }
+    "asphalt": {
+      "file": "asphalt_02_diff_1k.jpg",
+      "space": "srgb",
+      "repeat": 4,
+      "sizes": {
+        "2k": "asphalt_02_diff_2k.jpg",
+        "4k": "asphalt_02_diff_4k.jpg"
+      }
+    },
+    "asphalt_nor": {
+      "file": "asphalt_02_nor_gl_1k.jpg",
+      "space": "linear",
+      "repeat": 4,
+      "sizes": {
+        "2k": "asphalt_02_nor_gl_2k.jpg",
+        "4k": "asphalt_02_nor_gl_4k.jpg"
+      }
+    },
+    "asphalt_arm": {
+      "file": "asphalt_02_arm_1k.jpg",
+      "space": "linear",
+      "repeat": 4,
+      "sizes": {
+        "2k": "asphalt_02_arm_2k.jpg",
+        "4k": "asphalt_02_arm_4k.jpg"
+      }
+    },
+    "pavers": {
+      "file": "square_concrete_pavers_diff_1k.jpg",
+      "space": "srgb",
+      "repeat": 2,
+      "sizes": {
+        "2k": "square_concrete_pavers_diff_2k.jpg"
+      }
+    },
+    "pavers_nor": {
+      "file": "square_concrete_pavers_nor_gl_1k.jpg",
+      "space": "linear",
+      "repeat": 2,
+      "sizes": {
+        "2k": "square_concrete_pavers_nor_gl_2k.jpg"
+      }
+    },
+    "pavers_arm": {
+      "file": "square_concrete_pavers_arm_1k.jpg",
+      "space": "linear",
+      "repeat": 2,
+      "sizes": {
+        "2k": "square_concrete_pavers_arm_2k.jpg"
+      }
+    },
+    "sand": {
+      "file": "sand_03_diff_1k.jpg",
+      "space": "srgb",
+      "repeat": 3,
+      "sizes": {
+        "2k": "sand_03_diff_2k.jpg",
+        "4k": "sand_03_diff_4k.jpg"
+      }
+    },
+    "sand_nor": {
+      "file": "sand_03_nor_gl_1k.jpg",
+      "space": "linear",
+      "repeat": 3,
+      "sizes": {
+        "2k": "sand_03_nor_gl_2k.jpg",
+        "4k": "sand_03_nor_gl_4k.jpg"
+      }
+    },
+    "sand_arm": {
+      "file": "sand_03_arm_1k.jpg",
+      "space": "linear",
+      "repeat": 3,
+      "sizes": {
+        "2k": "sand_03_arm_2k.jpg",
+        "4k": "sand_03_arm_4k.jpg"
+      }
+    },
+    "stucco": {
+      "file": "beige_wall_001_diff_1k.jpg",
+      "space": "srgb",
+      "repeat": 2,
+      "sizes": {
+        "2k": "beige_wall_001_diff_2k.jpg"
+      }
+    },
+    "stucco_nor": {
+      "file": "beige_wall_001_nor_gl_1k.jpg",
+      "space": "linear",
+      "repeat": 2,
+      "sizes": {
+        "2k": "beige_wall_001_nor_gl_2k.jpg"
+      }
+    },
+    "stucco_arm": {
+      "file": "beige_wall_001_arm_1k.jpg",
+      "space": "linear",
+      "repeat": 2,
+      "sizes": {
+        "2k": "beige_wall_001_arm_2k.jpg"
+      }
+    },
+    "dawn_sky": {
+      "file": "blouberg_sunrise_1_2k.hdr",
+      "space": "linear"
+    },
+    "dusk_sky": {
+      "file": "victoria_sunset_2k.hdr",
+      "space": "linear"
+    },
+    "night_sky": {
+      "file": "blue_lagoon_night_2k.hdr",
+      "space": "linear"
+    }
   },
   "models": {
-    "palm_straight": { "lod": ["palm_straight.glb"], "texture": "palm_diffuse_1k.png", "wind": { "bend": 0.06, "flutter": 0.4 } },
-    "palm_bend":     { "lod": ["palm_bend.glb"],     "texture": "palm_diffuse_1k.png", "wind": { "bend": 0.08, "flutter": 0.4 } },
-    "palm_dual":     { "lod": ["palm_dual.glb"],     "texture": "palm_diffuse_1k.png", "wind": { "bend": 0.06, "flutter": 0.5 } },
-    "palm_trio":     { "lod": ["palm_trio.glb"],     "texture": "palm_diffuse_1k.png", "wind": { "bend": 0.05, "flutter": 0.5 } },
-    "car_taxi":      { "lod": ["car-taxi.glb"],      "texture": "car_colormap.png" },
-    "car_sedan":     { "lod": ["car-sedan.glb"],     "texture": "car_colormap.png" },
-    "car_suv":       { "lod": ["car-suv.glb"],       "texture": "car_colormap.png" },
-    "car_van":       { "lod": ["car-van.glb"],       "texture": "car_colormap.png" },
-    "car_hatchback": { "lod": ["car-hatchback-sports.glb"], "texture": "car_colormap.png" },
-    "car_sports":    { "lod": ["car-sedan-sports.glb"],     "texture": "car_colormap.png" }
+    "palm_straight": {
+      "lod": [
+        "palm_straight.glb",
+        "palm_straight_l1.glb",
+        "palm_straight_l2.glb"
+      ],
+      "distances": [
+        30,
+        80
+      ],
+      "texture": "palm_diffuse_1k.png",
+      "wind": {
+        "bend": 0.06,
+        "flutter": 0.4
+      }
+    },
+    "palm_bend": {
+      "lod": [
+        "palm_bend.glb",
+        "palm_bend_l1.glb",
+        "palm_bend_l2.glb"
+      ],
+      "distances": [
+        30,
+        80
+      ],
+      "texture": "palm_diffuse_1k.png",
+      "wind": {
+        "bend": 0.08,
+        "flutter": 0.4
+      }
+    },
+    "palm_dual": {
+      "lod": [
+        "palm_dual.glb",
+        "palm_dual_l1.glb",
+        "palm_dual_l2.glb"
+      ],
+      "distances": [
+        30,
+        80
+      ],
+      "texture": "palm_diffuse_1k.png",
+      "wind": {
+        "bend": 0.06,
+        "flutter": 0.5
+      }
+    },
+    "palm_trio": {
+      "lod": [
+        "palm_trio.glb",
+        "palm_trio_l1.glb",
+        "palm_trio_l2.glb"
+      ],
+      "distances": [
+        30,
+        80
+      ],
+      "texture": "palm_diffuse_1k.png",
+      "wind": {
+        "bend": 0.05,
+        "flutter": 0.5
+      }
+    },
+    "car_taxi": {
+      "lod": [
+        "car-taxi.glb",
+        "car-taxi_l1.glb"
+      ],
+      "distances": [
+        45
+      ],
+      "texture": "car_colormap.png"
+    },
+    "car_sedan": {
+      "lod": [
+        "car-sedan.glb",
+        "car-sedan_l1.glb"
+      ],
+      "distances": [
+        45
+      ],
+      "texture": "car_colormap.png"
+    },
+    "car_suv": {
+      "lod": [
+        "car-suv.glb",
+        "car-suv_l1.glb"
+      ],
+      "distances": [
+        45
+      ],
+      "texture": "car_colormap.png"
+    },
+    "car_van": {
+      "lod": [
+        "car-van.glb",
+        "car-van_l1.glb"
+      ],
+      "distances": [
+        45
+      ],
+      "texture": "car_colormap.png"
+    },
+    "car_hatchback": {
+      "lod": [
+        "car-hatchback-sports.glb",
+        "car-hatchback-sports_l1.glb"
+      ],
+      "distances": [
+        45
+      ],
+      "texture": "car_colormap.png"
+    },
+    "car_sports": {
+      "lod": [
+        "car-sedan-sports.glb",
+        "car-sedan-sports_l1.glb"
+      ],
+      "distances": [
+        45
+      ],
+      "texture": "car_colormap.png"
+    },
+    "street_lamp": {
+      "lod": [
+        "street_lamp_01.glb",
+        "street_lamp_01_l1.glb",
+        "street_lamp_01_l2.glb"
+      ],
+      "distances": [
+        18,
+        55
+      ]
+    }
   },
   "layout": [
-    { "kind": "road", "from": [0, 0, -400], "to": [0, 0, 400], "lanes": 4, "width": 8.3, "wet": 0.6, "texture": "asphalt" },
-    { "kind": "row", "model": ["palm_straight", "palm_bend", "palm_dual"], "side": 1, "offset": 6.2, "every": 11, "jitter": 1.5, "seed": 7 },
-    { "kind": "row", "model": ["palm_trio", "palm_straight"], "side": -1, "offset": 7.5, "every": 23, "jitter": 2.0, "seed": 11 },
-    { "kind": "sea", "from": 40, "waves": 4 },
-    { "kind": "block", "generator": "artdeco", "side": -1, "every": 16, "floors": [4, 9], "palette": ["#f8b8c6", "#9eebd6", "#faed9e", "#a8ccfa"], "seed": 3, "texture": "stucco" },
-    { "kind": "traffic", "lanes": [-2.1, 2.1], "cars": ["car_taxi", "car_sedan", "car_suv", "car_van", "car_hatchback", "car_sports"], "density": 0.5, "seed": 5 }
+    {
+      "kind": "road",
+      "from": [
+        0,
+        0,
+        -400
+      ],
+      "to": [
+        0,
+        0,
+        400
+      ],
+      "lanes": 4,
+      "width": 8.3,
+      "wet": 0.6,
+      "texture": "asphalt",
+      "pavement": "pavers"
+    },
+    {
+      "kind": "row",
+      "model": [
+        "palm_straight",
+        "palm_bend",
+        "palm_dual"
+      ],
+      "side": 1,
+      "offset": 6.2,
+      "every": 11,
+      "jitter": 1.5,
+      "seed": 7
+    },
+    {
+      "kind": "row",
+      "model": [
+        "palm_trio",
+        "palm_straight"
+      ],
+      "side": -1,
+      "offset": 7.5,
+      "every": 23,
+      "jitter": 2.0,
+      "seed": 11
+    },
+    {
+      "kind": "lamps",
+      "model": "street_lamp",
+      "side": 0,
+      "offset": 4.7,
+      "every": 26,
+      "seed": 13,
+      "color": "#ffcf8a",
+      "height": 3.32
+    },
+    {
+      "kind": "sea",
+      "from": 40,
+      "waves": 6,
+      "swell": 0.35,
+      "sand": "sand"
+    },
+    {
+      "kind": "block",
+      "generator": "artdeco",
+      "side": -1,
+      "every": 16,
+      "floors": [
+        4,
+        9
+      ],
+      "palette": [
+        "#f8b8c6",
+        "#9eebd6",
+        "#faed9e",
+        "#a8ccfa"
+      ],
+      "seed": 3,
+      "texture": "stucco"
+    },
+    {
+      "kind": "traffic",
+      "lanes": [
+        -2.1,
+        2.1
+      ],
+      "cars": [
+        "car_taxi",
+        "car_sedan",
+        "car_suv",
+        "car_van",
+        "car_hatchback",
+        "car_sports"
+      ],
+      "density": 0.5,
+      "seed": 5
+    }
   ],
   "profiles": {
-    "low":    { "renderScale": 0.6, "shadowMaps": 1, "shadowSize": 1024, "lampShadows": 0, "ao": "none",      "water": "env",         "aa": "fxaa",     "bloomLevels": 4, "dof": "off",   "motionBlur": false, "lodBias": 0.5,  "textures": "1k", "aniso": 2,  "palms": 120, "budgetMs": 33 },
-    "medium": { "renderScale": 0.8, "shadowMaps": 2, "shadowSize": 2048, "lampShadows": 2, "ao": "sao-half",  "water": "env",         "aa": "smaa",     "bloomLevels": 5, "dof": "off",   "motionBlur": true,  "lodBias": 0.75, "textures": "1k", "aniso": 4,  "palms": 250, "budgetMs": 25 },
-    "high":   { "renderScale": 1.0, "shadowMaps": 3, "shadowSize": 2048, "lampShadows": 4, "ao": "gtao-half", "water": "planar-half", "aa": "taa",      "bloomLevels": 6, "dof": "on",    "motionBlur": true,  "lodBias": 1.0,  "textures": "2k", "aniso": 8,  "palms": 500, "budgetMs": 16.7 },
-    "ultra":  { "renderScale": 1.0, "shadowMaps": 4, "shadowSize": 4096, "lampShadows": 8, "ao": "gtao-full", "water": "planar-full", "aa": "taa+smaa", "bloomLevels": 6, "dof": "bokeh", "motionBlur": true,  "lodBias": 1.5,  "textures": "2k", "aniso": 16, "palms": 900, "budgetMs": 16.7 }
+    "low": {
+      "renderScale": 0.6,
+      "shadowMaps": 1,
+      "shadowSize": 1024,
+      "lampShadows": 0,
+      "ao": "none",
+      "water": "env",
+      "aa": "fxaa",
+      "bloomLevels": 4,
+      "dof": "off",
+      "motionBlur": false,
+      "lodBias": 0.5,
+      "textures": "1k",
+      "aniso": 2,
+      "palms": 120,
+      "budgetMs": 33,
+      "shadowFar": 60
+    },
+    "medium": {
+      "renderScale": 0.8,
+      "shadowMaps": 2,
+      "shadowSize": 2048,
+      "lampShadows": 2,
+      "ao": "sao-half",
+      "water": "env",
+      "aa": "smaa",
+      "bloomLevels": 5,
+      "dof": "off",
+      "motionBlur": true,
+      "lodBias": 0.75,
+      "textures": "1k",
+      "aniso": 4,
+      "palms": 250,
+      "budgetMs": 25,
+      "shadowFar": 100
+    },
+    "high": {
+      "renderScale": 1.0,
+      "shadowMaps": 3,
+      "shadowSize": 2048,
+      "lampShadows": 4,
+      "ao": "gtao-half",
+      "water": "planar-half",
+      "aa": "taa",
+      "bloomLevels": 6,
+      "dof": "on",
+      "motionBlur": true,
+      "lodBias": 1.0,
+      "textures": "2k",
+      "aniso": 8,
+      "palms": 500,
+      "budgetMs": 16.7,
+      "shadowFar": 150
+    },
+    "ultra": {
+      "renderScale": 1.0,
+      "shadowMaps": 4,
+      "shadowSize": 4096,
+      "lampShadows": 8,
+      "ao": "gtao-full",
+      "water": "planar-full",
+      "aa": "taa+smaa",
+      "bloomLevels": 6,
+      "dof": "bokeh",
+      "motionBlur": true,
+      "lodBias": 1.5,
+      "textures": "4k",
+      "aniso": 16,
+      "palms": 900,
+      "budgetMs": 16.7,
+      "shadowFar": 250
+    }
   }
 }

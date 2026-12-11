@@ -1,8 +1,9 @@
 """Explicit installer of the Ocean Drive scene's CC0 assets (D429, D432).
 
-Same as the «Λήψη» button in Settings: the 23 files of the GitHub Release ocean-assets-v1 of ThanosZr/DesMou (an HDRI and
-textures of Poly Haven, palms of Yughues/Nobiax, cars of Kenney; CC0 1.0), each checked by its size and SHA-256 pinned in
-desmou/scene_assets.py, into <data root>/cache/assets/scene-ocean-v1. Never runs at startup.
+Same as the «Λήψη» button in Settings: the 65 files of the GitHub Release ocean-assets-v2 of ThanosZr/DesMou (D449: HDRIs,
+textures and a street lamp of Poly Haven, palms of Yughues/Nobiax, cars of Kenney, their levels of detail; CC0 1.0), each
+checked by its size and SHA-256 pinned in desmou/scene_assets.py, into <data root>/cache/assets/scene-ocean-v2. Never runs at
+startup.
 
     python -m tools.install_scene_assets [--root PATH]
 """

@@ -1,6 +1,6 @@
 # DesMou — the scene engine's render backend, world service and the Navigator's globe (P0 design, D439)
 
-Status: **ACCEPTED (D440, 10/12/2026), with the changes of §0; built: P0.2–P0.3 (the libraries, D440), P0.7 (Rapier's worker policy) and the interface's first version (contract, record, three; D441), P0.5 (the world service, D442), the globe and the core's first version (D444), the harness P0.6 (D445). Not yet: the owner's card's run of the harness, P0.8 (the `ocean-assets-v2` list).** It is the first step of P0 of
+Status: **ACCEPTED (D440, 10/12/2026), with the changes of §0; built: P0.2–P0.3 (the libraries, D440), P0.7 (Rapier's worker policy) and the interface's first version (contract, record, three; D441), P0.5 (the world service, D442), the globe and the core's first version (D444), the harness P0.6 (D445), P0.8 (`ocean-assets-v2`, D449), the contract's version 2 (P2, D449, §3.5). Not yet: the owner's card's run of the harness.** It is the first step of P0 of
 `docs/DESMOU_SCENE_ENGINE_PLAN.md`, which the owner started (D439: «Ναι, ξεκίνα την P0»). It changes the plan's §2 only
 where it says so (§6 below); everything else in the plan stands.
 
@@ -134,6 +134,26 @@ policy (`script-src 'self'`) allows both; nothing comes from a CDN.
 - `texture({..., flipY: false})`: the image's rows as they are, for glTF's UVs (default `true`, the GL convention).
 - The three backend draws the `foliage` kind (alpha cut-out, both faces); its wind comes with P5.
 - `pick(x, y).instance` is the instance's index for any instanced set (models included).
+
+### 3.5 Version 2 (D449, P2; `RB_VERSION` = 2)
+
+- `environment(hdrBytes)`: a Radiance picture (`.hdr`, RGBE; `web/scene/rb/hdr.js` reads it), an equirectangular RGBA16F
+  texture clipped at 64; its handle is a texture parameter of the `sky` kind or a `sky` light's source.
+- The `sky` kind: a sphere node with it is the dome, drawn last behind everything and following the camera. Parameters:
+  the sun's and the moon's elevation and azimuth (degrees; azimuth from north, -z, towards east, +x), `turbidity`,
+  `rayleigh`, `mie`, `mieG`, `intensity`, `stars`, `moon`, and two HDRIs `map` and `mapB` blended by `mix`, over the
+  analytic sky by `mapWeight` × `mapIntensity`, above `mapFrom` degrees of elevation. The three backend writes the analytic
+  daylight of Preetham, Shirley and Smits (1999) as three's `Sky.js` computes it, again (`web/scene/rb/three-glsl.js`).
+- The `water` kind draws: `waves` Gerstner waves of `height` metres at `speed`, moved by `frame({time})`; the environment's
+  reflection; a planar one at `planar` × the drawing buffer's size (0: none).
+- `pbr` gains `wetness`, `puddles` and `detail` (set at creation: they are a define of its program).
+- Lights: a `sun` with `shadow` is cascaded (`cascades` 1–4 of `shadowSize`, over `shadowFar` metres, set at run time); one
+  per scene. A `sky` light lights the scene from its `source` (a `sky` material or an environment), prefiltered again when
+  `set(light, 'refresh', true)`. Spot lights take `position` and `direction`.
+- `fog({color, density})`: exponential fog, one per scene, before `compile()`; colour and density at run time.
+- `caps.lights`, `caps.fog`; `stats().programNames`.
+- `compile()` builds every program a frame needs before the first one: the scene's materials for the target the frames draw
+  into (`compileAsync`), then one frame drawn inside it for the shadow maps' and image passes' few programs.
 
 ### 5.1 As built (D444)
 

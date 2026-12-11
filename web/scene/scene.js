@@ -10,7 +10,7 @@ import { oceanParts } from './parts/ocean-parts.js';
 
 export const SCENE_WORLD = '/scene-world/ocean-drive';
 
-// opts: { quality: 'auto' | 'low' | 'medium' | 'high' | 'ultra', onReady(info), onFail(reason), rbOpen?, lib?, dpr?, world? (an answer) }
+// opts: { quality: 'auto' | 'low' | 'medium' | 'high' | 'ultra', hour? (a fixed hour), onReady(info), onFail(reason), rbOpen?, lib?, dpr?, world? (an answer) }
 export async function sceneMount(host, opts = {}) {
   const doc = host.ownerDocument;
   let stopped = false, mount = null;
@@ -25,6 +25,13 @@ export async function sceneMount(host, opts = {}) {
     setQuality(q) { if (mount) mount.setQuality(q); },
     tier: () => (mount && mount.ctx ? mount.ctx.tier : null),
     drawn: () => (mount && mount.ctx ? { ...(mount.ctx.lodDrawn || {}) } : {}),
+    // D449 (P2): the hour of the day's cycle: a fixed one (a still picture, the tests) or null to follow the drive's again
+    setHour(h) { if (mount && mount.ctx) { mount.ctx.hourFixed = h == null ? null : ((Number(h) % 24) + 24) % 24; mount.render(); } },
+    hour: () => (mount && mount.ctx && mount.ctx.cycle ? mount.ctx.cycle.hour : null),
+    frames: () => (mount ? mount.info.frames : 0),
+    // what the light is made of now (for the e2e and the harness's notes): the tier, the light's body, the cascades, the lamps, the water
+    lighting: () => { const c = mount && mount.ctx; return c ? { tier: c.tier, by: c.lightBy || null, shadow: c.shadow || null, lamps: c.lampLights || null,
+      water: c.water || null, skyRefreshes: c.skyRefreshes || 0, textures: c.assets ? c.assets.size : null } : null; },
   };
   const fail = (reason, error) => { if (handle.info.failed) return; handle.info.failed = reason; handle.info.error = error ? String(error.message || error).slice(0, 300) : null; canvas.remove(); if (!stopped && opts.onFail) opts.onFail(reason, error); };
   let answer = opts.world || null;

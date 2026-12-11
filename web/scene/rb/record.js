@@ -3,8 +3,8 @@
 // It draws nothing: every call is checked against the contract exactly as a drawing backend checks it, and recorded,
 // so the engine's parts, the core and the globe can be tested in Node (the CI's JavaScript list), without a browser or
 // a GPU. caps lists every kind and pass of the contract.
-import { RB_MATERIALS, RB_PASSES, RB_VERSION, RbError, rbCamera, rbGeometry, rbLight, rbLightParam, rbMatrix,
-         rbMaterialParam, rbMaterialParams, rbPassParams } from './contract.js';
+import { RB_LIGHTS, RB_MATERIALS, RB_PASSES, RB_VERSION, RbError, rbCamera, rbFog, rbFogParam, rbGeometry, rbLight, rbLightParam,
+         rbMatrix, rbMaterialParam, rbMaterialParams, rbPassParams } from './contract.js';
 
 export async function rbOpen(canvas, opts = {}) {
   let next = 1, disposed = false;
@@ -26,7 +26,8 @@ export async function rbOpen(canvas, opts = {}) {
   const rb = {
     id: 'record', version: RB_VERSION,
     caps: { webgl2: false, halfFloat: false, parallelCompile: false, timerQuery: false, maxTexture: 16384, maxAniso: 16,
-            renderer: 'record', kinds: Object.keys(RB_MATERIALS), passes: Object.keys(RB_PASSES), environment: true },
+            renderer: 'record', kinds: Object.keys(RB_MATERIALS), passes: Object.keys(RB_PASSES), environment: true,
+            lights: RB_LIGHTS.slice(), fog: true },
     calls,
     geometry(desc) { return add('geometry', rbGeometry(desc)); },
     async model(bytes) {
@@ -53,9 +54,13 @@ export async function rbOpen(canvas, opts = {}) {
     },
     set(handle, name, value) {
       live();
-      const r = get(handle, 'material', 'light', 'pass');
+      const r = get(handle, 'material', 'light', 'pass', 'fog');
       if (r.what === 'material') r.desc[name] = rbMaterialParam(r.kind, name, value);
-      else if (r.what === 'light') r.desc[name] = rbLightParam(name, value);
+      else if (r.what === 'fog') r.desc[name] = rbFogParam(name, value);
+      else if (r.what === 'light') {
+        r.desc[name] = rbLightParam(name, value);
+        if ((name === 'shadowFar' && !(r.desc.type === 'sun' && r.desc.shadow)) || (name === 'refresh' && r.desc.type !== 'sky')) throw new RbError('unknown-param', 'light.' + name);
+      }
       else r.desc[name] = rbPassParams(r.kind, { [name]: value })[name];
       calls.push(['set', handle, name]);
     },
@@ -85,7 +90,13 @@ export async function rbOpen(canvas, opts = {}) {
       if (typeof on !== 'boolean') throw new RbError('bad-param', 'visible');
       r.desc.visible = on;
     },
-    light(desc) { return add('light', rbLight(desc)); },
+    light(desc) {
+      const d = rbLight(desc);
+      // a sky light reads a `sky` material or an environment
+      if (d.type === 'sky') { const s = get(d.source, 'material', 'environment'); if (s.what === 'material' && s.kind !== 'sky') throw new RbError('bad-handle', String(d.source)); }
+      return add('light', d);
+    },
+    fog(desc) { if ([...made.values()].some((r) => r.what === 'fog')) throw new RbError('unsupported', 'one fog'); if (compiled) throw new RbError('unsupported', 'fog after compile'); return add('fog', rbFog(desc)); },
     camera(desc) { return add('camera', rbCamera(desc)); },
     view(cam, m4) { live(); get(cam, 'camera'); rbMatrix(m4); calls.push(['view', cam]); },
     jitter(x, y) { live(); if (!Number.isFinite(x) || !Number.isFinite(y) || Math.abs(x) > 1 || Math.abs(y) > 1) throw new RbError('bad-jitter'); },

@@ -20,7 +20,7 @@ const ROOT = path.join(__dirname, '..');
 
 async function main() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'desmou-p1-'));
-  for (const rel of ['core.js', 'scene.js', 'parts/layout.js', 'parts/ocean-parts.js', 'rb/contract.js', 'rb/record.js']) {
+  for (const rel of ['core.js', 'scene.js', 'parts/layout.js', 'parts/ocean-parts.js', 'parts/sky-parts.js', 'parts/timecycle.js', 'rb/contract.js', 'rb/record.js']) {
     fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
     fs.copyFileSync(path.join(WEB, 'scene', rel), path.join(dir, rel));
   }
@@ -81,9 +81,11 @@ async function main() {
     eq(m.info.failed, null, 'the scene mounts');
     eq([m.ctx.tier, m.info.quality], ['high', 'high'], 'auto: the hint (a discrete card) gives High');
     eq(rb.stats().passes, ['tonemap', 'smaa'], 'tone mapping and SMAA (TAA comes with P3)');
-    eq(rb.calls.filter((c) => c[0] === 'model').length, 10, 'the ten models, each once');
+    // D449: every level of detail of the ten models of P1 and the street lamp (palms 3, cars 2, the lamp 3), each once
+    eq(rb.calls.filter((c) => c[0] === 'model').length, Object.values(world.models).reduce((n, m) => n + m.lod.length, 0), 'every level of every model, each once');
     const sets = rb.calls.filter((c) => c[0] === 'instances').length;
-    eq(sets, Object.keys(world.models).filter((k) => [...rows, ...cars].some((x) => x.model === k)).length, 'one instanced set per model and level');
+    const used = Object.keys(world.models).filter((k) => [...rows, ...cars, ...L.layoutLamps(world, road)].some((x) => x.model === k));
+    eq(sets, used.reduce((n, k) => n + world.models[k].lod.length, 0) + 1, 'one instanced set per model and level, and the lamps\' bulbs');
     ok(m.ctx.lodDrawn.vegetation > 20 && m.ctx.lodDrawn.parked > 20, 'palms and cars drawn: ' + JSON.stringify(m.ctx.lodDrawn));
     ok(m.ctx.lodDrawn.vegetation < rows.length, 'the far ones hidden');
     const z0 = m.ctx.view[14], f0 = m.info.frames;

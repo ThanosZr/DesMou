@@ -111,6 +111,11 @@ ASSETS = {'/': ('index.html', 'text/html; charset=utf-8'), '/app.js': ('app.js',
           '/scene/rb/contract.js': ('scene/rb/contract.js', 'text/javascript; charset=utf-8'),  # D441: the render-backend contract
           '/scene/rb/record.js': ('scene/rb/record.js', 'text/javascript; charset=utf-8'),
           '/scene/rb/three.js': ('scene/rb/three.js', 'text/javascript; charset=utf-8'),  # the one file that imports three.js
+          # D449 (P2): the three backend's own shaders, the Radiance reader, the day's cycle, the sky, light, lamps and water
+          '/scene/rb/three-glsl.js': ('scene/rb/three-glsl.js', 'text/javascript; charset=utf-8'),
+          '/scene/rb/hdr.js': ('scene/rb/hdr.js', 'text/javascript; charset=utf-8'),
+          '/scene/parts/timecycle.js': ('scene/parts/timecycle.js', 'text/javascript; charset=utf-8'),
+          '/scene/parts/sky-parts.js': ('scene/parts/sky-parts.js', 'text/javascript; charset=utf-8'),
           # D443: the scene engine's core, the Navigator's globe (its parts and its mount) and the page's glue
           '/scene/core.js': ('scene/core.js', 'text/javascript; charset=utf-8'),
           '/scene/globe.js': ('scene/globe.js', 'text/javascript; charset=utf-8'),

@@ -1,13 +1,15 @@
 // DesMou scene engine · the Ocean Drive scene's parts for P1 (D446; plan §2.2, §5 P1).
 //
 // assets (the world's files from /scene-assets/, each checked by size and SHA-256 against the world service's index, then
-// handed to the backend), quality (the tier: the setting, else a hint from the renderer's name; the profile's render scale,
-// LOD bias and palm count; one step down after 2 s over the frame budget, one up after 8 s well under it, never above the
-// first tier), sun (the light of the world's starting hour), ground (road, pavements, kerbs, sand), sea (its plane; its
-// waves are P2's), lod (models instanced per level of detail, each instance at the level its distance and the tier's bias
-// choose, far ones hidden), and drive (the camera along the road; the autopilot and the physics are P5's). They call only
-// the render-backend contract.
-import { layoutBox, layoutDrive, layoutMatrix, layoutParked, layoutQuad, layoutRoad, layoutRows, layoutShore } from './layout.js';
+// handed to the backend; P2: each texture at the first tier's size, the timecycle's HDRIs as environments), quality (the tier:
+// the setting, else a hint from the renderer's name; the profile's render scale, LOD bias and palm count; one step down after
+// 2 s over the frame budget, one up after 8 s well under it, never above the first tier), ground (road, pavements, kerbs,
+// sand; P2: wet asphalt, the pavers and the sand of ocean-assets-v2), lod (models instanced per level of detail, each instance
+// at the level its distance and the tier's bias choose, far ones hidden), and drive (the camera along the road; the autopilot
+// and the physics are P5's). P2's sky, lighting, lamps and water are in ./sky-parts.js (D449). They call only the
+// render-backend contract.
+import { layoutBox, layoutDrive, layoutLamps, layoutMatrix, layoutParked, layoutQuad, layoutRoad, layoutRows, layoutShore } from './layout.js';
+import { lampsPart, lightingPart, skyPart, waterPart } from './sky-parts.js';
 
 const I = () => new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
 const noop = () => {};
@@ -33,15 +35,20 @@ export function assetsPart(fetcher) {
         if (b.byteLength !== a.bytes || (await sha256(b)) !== a.sha256) throw new Error('not-installed: ' + name + ' changed');
         return b;
       };
-      const w = ctx.world, textures = {}, models = {}, maps = {};
-      await Promise.all(Object.entries(w.textures).filter(([, t]) => !t.file.endsWith('.hdr')).map(async ([key, t]) => {
-        textures[key] = ctx.rb.texture({ bytes: await bytesOf(t.file), space: t.space, aniso: 8 });
+      const w = ctx.world, textures = {}, models = {}, maps = {}, envs = {};
+      // D449: each texture at the first tier's size (or the largest below it), the HDRIs the timecycle names as environments
+      const want = (ctx.profile && ctx.profile.textures) || '1k', order = ['1k', '2k', '4k'], aniso = (ctx.profile && ctx.profile.aniso) || 8;
+      const pick = (t) => { for (let i = order.indexOf(want); i > 0; i--) if (t.sizes && t.sizes[order[i]]) return t.sizes[order[i]]; return t.file; };
+      const hdris = new Set((w.timecycle || []).map((k) => k.hdri).filter(Boolean));
+      await Promise.all(Object.entries(w.textures).map(async ([key, t]) => {
+        if (t.file.endsWith('.hdr')) { if (hdris.has(key)) envs[key] = ctx.rb.environment(await bytesOf(t.file)); return; }
+        textures[key] = ctx.rb.texture({ bytes: await bytesOf(pick(t)), space: t.space, aniso });
       }));
       await Promise.all(Object.entries(w.models).map(async ([key, m]) => {
         models[key] = await Promise.all(m.lod.filter((f) => !f.startsWith('impostor:')).map(async (f) => ctx.rb.model(await bytesOf(f))));
         if (m.texture && !maps[m.texture]) maps[m.texture] = ctx.rb.texture({ bytes: await bytesOf(m.texture), space: 'srgb', flipY: false });
       }));
-      ctx.assets = { textures, models, maps, files: Object.keys(index).length };
+      ctx.assets = { textures, models, maps, envs, files: Object.keys(index).length, size: want };
     },
   });
 }
@@ -85,50 +92,39 @@ export function qualityPart(chosen = 'auto') {
   });
 }
 
-// the light of the world's starting hour: P1 has the sun alone (its sky, the day's cycle and the cascaded shadows are P2's)
-export function sunPart() {
-  return part('sun', {
-    init(ctx) {
-      const hour = ctx.world.day?.start ?? 19, low = hour >= 17 || hour <= 8;
-      this.sun = ctx.rb.light({ type: 'sun', color: low ? 0xffa868 : 0xfff2e0, intensity: low ? 2.4 : 3.2, shadow: false });
-      ctx.rb.set(this.sun, 'direction', low ? [0.85, -0.28, 0.32] : [0.3, -1, 0.2]);
-      ctx.rb.light({ type: 'ambient', color: low ? 0x6a6aa8 : 0xbfd4ff, intensity: low ? 0.55 : 0.7 });
-    },
-  });
-}
-
 export function groundPart() {
   return part('ground', {
     init(ctx) {
       const rb = ctx.rb, road = layoutRoad(ctx.world), shore = layoutShore(ctx.world, road), t = ctx.assets.textures;
       ctx.road = road;
+      // a material from a texture set of the world (name, name_nor, name_arm), else a plain colour
+      const set = (name, fallback, extra = {}) => (name && t[name]
+        ? rb.material('pbr', { color: 0xffffff, roughness: 1, map: t[name], ...(t[name + '_nor'] ? { normalMap: t[name + '_nor'] } : {}),
+                               ...(t[name + '_arm'] ? { armMap: t[name + '_arm'] } : {}), ...extra })
+        : rb.material('pbr', { color: fallback, roughness: 0.9, ...extra }));
       const tex = ctx.world.textures[road.texture] ? road.texture : null;
       const tile = road.width / (ctx.world.textures[tex]?.repeat || 4);
-      const asphalt = rb.material('pbr', { color: 0xffffff, roughness: 1, ...(tex && t[tex] ? { map: t[tex] } : { color: 0x2b2c30 }),
-                                           ...(t[tex + '_nor'] ? { normalMap: t[tex + '_nor'] } : {}), ...(t[tex + '_arm'] ? { armMap: t[tex + '_arm'] } : {}) });
+      // D449: the asphalt wet by the world's `wet` (darker and smoother; standing water where the mask says)
+      const asphalt = set(tex, 0x2b2c30, { wetness: Math.min(1, road.wet * 0.6), puddles: Math.min(1, road.wet * 0.8) });
       const half = road.width / 2;
       rb.node(rb.geometry(layoutQuad(road.x - half, road.x + half, road.z0, road.z1, 0, tile)), asphalt, I());
-      const pave = rb.material('pbr', { color: 0xb9b2a6, roughness: 0.85 }), kerb = rb.material('pbr', { color: 0xd8d4cc, roughness: 0.7 });
+      const paveRule = ctx.world.layout.find((x) => x.kind === 'road')?.pavement;
+      const pave = set(paveRule, 0xb9b2a6), kerb = rb.material('pbr', { color: 0xd8d4cc, roughness: 0.7 });
+      const paveTile = road.pavement / (ctx.world.textures[paveRule]?.repeat || 2);
       for (const side of [-1, 1]) {
         const a = road.x + side * half, b = a + side * road.pavement;
-        rb.node(rb.geometry(layoutQuad(Math.min(a, b), Math.max(a, b), road.z0, road.z1, road.kerb, 1.5)), pave, I());
+        rb.node(rb.geometry(layoutQuad(Math.min(a, b), Math.max(a, b), road.z0, road.z1, road.kerb, paveTile)), pave, I());
         const k0 = side > 0 ? a : a - 0.25, k1 = side > 0 ? a + 0.25 : a;
         rb.node(rb.geometry(layoutBox(k0, k1, 0, road.kerb + 0.005, road.z0, road.z1, 1)), kerb, I());
       }
-      const sand = rb.material('pbr', { color: 0xd9c49a, roughness: 0.95 }); // a sand texture comes with ocean-assets-v2 (P0.8)
-      rb.node(rb.geometry(layoutQuad(shore.sand.x0, shore.sand.x1, shore.sand.z0, shore.sand.z1, 0.02, 4)), sand, I());
+      // D449: the beach's sand of ocean-assets-v2 (its `repeat` tiles across the beach's width), with a fine relief over it
+      const sandRule = ctx.world.layout.find((x) => x.kind === 'sea')?.sand;
+      const sand = set(sandRule, 0xd9c49a, { detail: 0.25 });
+      const sandTile = (shore.sand.x1 - shore.sand.x0) / (ctx.world.textures[sandRule]?.repeat || 16);
+      rb.node(rb.geometry(layoutQuad(shore.sand.x0, shore.sand.x1, shore.sand.z0, shore.sand.z1, 0.02, sandTile)), sand, I());
       const city = rb.material('pbr', { color: 0x34343a, roughness: 0.9 }); // the land of the city side (its blocks come with P4)
       rb.node(rb.geometry(layoutQuad(road.x - half - road.pavement - 400, road.x - half - road.pavement, road.z0 - 400, road.z1 + 400, 0.01, 8)), city, I());
       ctx.shore = shore;
-    },
-  });
-}
-
-export function seaPart() {
-  return part('sea', {
-    init(ctx) {
-      const s = ctx.shore.sea;
-      ctx.rb.node(ctx.rb.geometry(layoutQuad(s.x0, s.x1, s.z0, s.z1, -0.05, 50)), ctx.rb.material('pbr', { color: 0x16465f, roughness: 0.08, metalness: 0.1 }), I());
     },
   });
 }
@@ -184,8 +180,10 @@ export function drivePart() {
   });
 }
 
+// the order matters: the tier before the files (their sizes), the files before the sky (its HDRIs), the sky before the light,
+// the ground (the road and the shore) before the water and the lamps, the drive (the view) before the levels of detail
 export function oceanParts(opts = {}) {
-  return [assetsPart(opts.fetcher), qualityPart(opts.quality), sunPart(), groundPart(), seaPart(), drivePart(),
+  return [qualityPart(opts.quality), assetsPart(opts.fetcher), skyPart(), lightingPart(), groundPart(), waterPart(), drivePart(),
           lodPart('vegetation', layoutRows, { kind: 'foliage', cap: (ctx) => (ctx.profile ? ctx.profile.palms : Infinity) }),
-          lodPart('parked', layoutParked, { far: 300 })];
+          lodPart('parked', layoutParked, { far: 300 }), lodPart('lamps', layoutLamps, { far: 260 }), lampsPart()];
 }

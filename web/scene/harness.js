@@ -10,12 +10,12 @@
 // own timer. Nothing is sent anywhere: the result is shown, and copied only on the person's press.
 import { globeMount } from './globe.js';
 
-// plan §3, as the contract can draw it today (TAA and cascades come with P3 and P2: SMAA stands in for TAA)
+// plan §3, as the contract can draw it today (D449: the sun's shadows cascaded as in plan §3; TAA comes with P3: SMAA stands in for it)
 export const HARNESS_TIERS = Object.freeze({
-  low: { scale: 0.6, shadow: 1024, lamps: 0, bloom: 4, aa: 'fxaa', palms: 120, budgetMs: 33 },
-  medium: { scale: 0.8, shadow: 2048, lamps: 2, bloom: 5, aa: 'smaa', palms: 250, budgetMs: 25 },
-  high: { scale: 1.0, shadow: 2048, lamps: 4, bloom: 6, aa: 'smaa', palms: 500, budgetMs: 16.7 },
-  ultra: { scale: 1.0, shadow: 4096, lamps: 8, bloom: 6, aa: 'smaa', palms: 900, budgetMs: 16.7 },
+  low: { scale: 0.6, shadow: 1024, cascades: 1, far: 60, lamps: 0, bloom: 4, aa: 'fxaa', palms: 120, budgetMs: 33 },
+  medium: { scale: 0.8, shadow: 2048, cascades: 2, far: 100, lamps: 2, bloom: 5, aa: 'smaa', palms: 250, budgetMs: 25 },
+  high: { scale: 1.0, shadow: 2048, cascades: 3, far: 150, lamps: 4, bloom: 6, aa: 'smaa', palms: 500, budgetMs: 16.7 },
+  ultra: { scale: 1.0, shadow: 4096, cascades: 4, far: 250, lamps: 8, bloom: 6, aa: 'smaa', palms: 900, budgetMs: 16.7 },
 });
 export const HARNESS_ORDER = Object.freeze(['high', 'low', 'medium', 'ultra']);
 export const HARNESS_SIZE = Object.freeze([1920, 1080]);
@@ -59,7 +59,7 @@ export function harnessScene(rb, tier) {
   const lamps = 60;
   const bulbs = rb.instances(ball, rb.material('emissive', { color: 0xff40a0, intensity: 8 }), lamps);
   rb.transforms(bulbs, fill(lamps, (i) => M(0.4, 0.4, 0.4, i % 2 ? 5 : -5, 7, -400 + (800 * i) / lamps)), 0, lamps);
-  const sun = rb.light({ type: 'sun', intensity: 2.5, shadow: true, shadowSize: t.shadow });
+  const sun = rb.light({ type: 'sun', intensity: 2.5, shadow: true, shadowSize: t.shadow, cascades: t.cascades, shadowFar: t.far });
   rb.set(sun, 'direction', [-0.4, -1, -0.3]);
   rb.light({ type: 'ambient', intensity: 0.35 });
   for (let i = 0; i < t.lamps; i++) {

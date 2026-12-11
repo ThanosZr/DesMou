@@ -139,6 +139,7 @@ Part 1 reached the size limit of rule 11 (each document under 25 000 tokens); ne
 - **Correctness invariants:** only the contract is called by the scene and the globe (the scan of `tests/test_scene_rb_js.js`); the harness's copy is the shown result (`scene_harness_e2e` reads the clipboard back); nothing is sent; no policy violation.
 - **Not measured yet:** **the owner's RTX 5060** (P0's gate: High's first frame under 3 s, its p95 within 16.7 ms), which only his run gives; Firefox and WebKit (Chromium only, as the other engine checks).
 - **Status:** MEASURED here on software; the card's run pending (his).
+- **Update 11/12/2026 (D449), the same machine, relative only:** the harness's sun is cascaded per tier (1/2/3/4 over 60/100/150/250 m) and `compile()` now draws one frame itself (so "build" includes it): Low ready 974 ms (build 239), Medium 2,008 (378), High 3,746 (695), Ultra 4,964 (923); p50 202 / 473 / 833 / 1,359 ms; 32 / 66 / 98 / 148 draws; 9–11 programs; the globe 101 ms. More draws and triangles than before at High and Ultra: each cascade draws the shadow casters again.
 
 ## The Ocean Drive scene on the engine, P1 — OPT-068 (11/12/2026, D446)
 - **Module and symbols:** `web/scene/scene.js` (`sceneMount`), `web/scene/parts/ocean-parts.js` (`assetsPart`, `qualityPart`, `lodPart`, `groundPart`), `web/scene/parts/layout.js`; the backend's instanced models (`web/scene/rb/three.js` `instances`); checks `tools/scene_p1_e2e.py`, `tests/test_scene_p1_js.js`.
@@ -146,3 +147,22 @@ Part 1 reached the size limit of rule 11 (each document under 25 000 tokens); ne
 - **Correctness invariants:** nothing of the engine is loaded unless the scene and the new engine are chosen and both the core and the scene's files are installed (the e2e watches the requests); every file checked by size and SHA-256 before use; the same seed gives the same places; a tier change makes no backend resource.
 - **Not measured yet:** the owner's card (the harness of OPT-067 first, then this scene); the textures' upload time on a card; Firefox and WebKit.
 - **Status:** MEASURED here on software.
+
+## The Ocean Drive scene's sky, light, ground and water, P2 — OPT-069 (11/12/2026, D449)
+- **Module and symbols:** `web/scene/parts/sky-parts.js` (`skyPart`, `lightingPart`, `lampsPart`, `waterPart`), `web/scene/parts/timecycle.js`, `web/scene/rb/three.js` (`compile`, `draw`, `refreshSky`, `reflect`, `applySun`), `web/scene/rb/three-glsl.js`, `web/scene/rb/hdr.js`; checks `tools/scene_p2_e2e.py`, `tests/test_scene_p2_js.js`.
+- **Programs before the first frame (a change, measured):** P1's first frame built 5 programs (3 shadow-depth variants, 2 image passes) after `compileAsync`, which knows neither, and `compileAsync` built the scene's programs for the screen while the frames draw into the composer's buffer (another variant). Now `compile()` builds them for the composer's buffer and draws one frame itself: on SwiftShader at Low, before 12 built in `compile()` and 17 after the first frame; after 17 and 17; the first frame fell from 1,872–2,773 ms to 33–51 ms (the time moved into the build, not saved: the card's driver builds the same programs). On a card the benefit is that the page's first frame no longer stalls on a build (the lesson of OPT-065).
+- **Measured here** (Chromium of Playwright 1.63 headless, ANGLE over Mesa's llvmpipe, **software: relative only**), `python -m tools.scene_p2_e2e` at 640×360:
+
+  | Tier | Build (ms) | First frame (ms) | Programs | Frame (ms, the page's own loop) |
+  |---|---|---|---|---|
+  | Low (1 cascade 1024, 2 lamps, no planar, 1k) | 3,457 | 37 | 17 | 325 |
+  | Medium (2 × 2048, 2 lamps with shadows, 1k) | 6,684 | 36 | 19 | 884 |
+  | High (3 × 2048, 4 shadowed lamps, planar ½, 2k) | 6,642 | 42 | 19 | 1,444 |
+  | Ultra (4 × 4096, 8 shadowed lamps, planar full, 4k) | 23,726 | 45 | 19 | 2,470 |
+
+  The build includes reading, checking and decoding the files: the three HDRIs (each 2048 × 1024 RGBE read and turned into half floats: 60–95 ms in Node on this machine, `web/scene/rb/hdr.js`), the textures at the tier's size (Ultra's six 4k JPEGs dominate its build here), the lamp's three GLBs, the PMREM of the sky. The key times at Low (the sky's mean luminance, 0–255): dawn 116, day 170, dusk 147, night 4, 16:15 (between day and dusk) 182.
+- **Correctness invariants:** only the contract is called by the parts (the scan of `tests/test_scene_rb_js.js`); the same hour gives the same light; a run-time tier step builds no program and makes no light (the cascades stay; their reach follows the tier); the sky's light is prefiltered once per step of the hour, not per frame (0.25/0.1/0.05/0.05 h by tier); every file checked by size and SHA-256 before use; the page's policy unchanged (the e2e records no violation).
+- **Candidates (not done, not measured):** decode the HDRIs in a worker (about 0.25 s of the main thread at a start); KTX2/Basis textures instead of JPEG (Ultra's 4k decode and upload); a split environment (the day's HDRI for diffuse light only).
+- **Not measured yet:** the owner's card (the harness of OPT-067 first, then this scene: P2's gate asks the frame ms per tier within budget on his card); Firefox and WebKit.
+- **Status:** MEASURED here on software.
+

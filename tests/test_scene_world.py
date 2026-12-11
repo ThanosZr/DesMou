@@ -49,6 +49,21 @@ class Shipped(unittest.TestCase):
         filled = check_world(bare, 'globe')[0]['world']['globe']
         self.assertEqual((filled['sphere']['gridColor'], filled['links'], filled['views']), ('#3a5280', {'color': '#9fb4d8', 'opacity': 0.45}, {'color': '#e8eefc'}))
         self.assertNotIn('profiles', globe['world'])
+        # D449: the HDRI of each key that has one is one of the world's .hdr textures; every size of a texture is named; the
+        # cascades' reach per tier (filled when a profile leaves it out); the release is v2
+        world = scene['world']
+        self.assertEqual(world['release'], 'ocean-assets-v2')
+        for k in world['timecycle']:
+            if k['hdri']:
+                self.assertTrue(world['textures'][k['hdri']]['file'].endswith('.hdr'))
+        for t in world['textures'].values():
+            for f in [t['file'], *t.get('sizes', {}).values()]:
+                self.assertIn(f, scene['assets'])
+        self.assertEqual([world['profiles'][t]['shadowFar'] for t in ('low', 'medium', 'high', 'ultra')], [60, 100, 150, 250])
+        bare = shipped('ocean-drive')
+        for t in bare['profiles'].values():
+            t.pop('shadowFar')
+        self.assertEqual(check_world(bare, 'ocean-drive')[0]['world']['profiles']['high']['shadowFar'], 150, 'the default reach')
         for bad in ('../ocean-drive', 'Ocean', '', 'missing', None, 'a' * 41):
             with self.assertRaises(KeyError):
                 worlds.get(bad)
@@ -74,7 +89,7 @@ class Rules(unittest.TestCase):
             (lambda w: w['timecycle'][1].update(hour=5), 'not-increasing'),
             (lambda w: w['timecycle'][0].update(sky='noon'), 'bad-choice'),
             (lambda w: w['timecycle'][0].update(fog=True), 'out-of-range'),
-            (lambda w: w['textures']['asphalt'].update(file='asphalt_02_diff_4k.jpg'), 'unknown-file'),
+            (lambda w: w['textures']['asphalt'].update(file='asphalt_02_diff_8k.jpg'), 'unknown-file'),
             (lambda w: w['textures']['asphalt'].update(file='palm_bend.glb'), 'wrong-file-kind'),
             (lambda w: w['models']['car_taxi'].update(lod=['car_colormap.png']), 'wrong-file-kind'),
             (lambda w: w['models']['car_taxi'].update(lod=['car-taxi.glb', 'car-van.glb'], distances=[]), 'bad-list'),
@@ -86,9 +101,9 @@ class Rules(unittest.TestCase):
             (lambda w: w['layout'].insert(0, w['layout'].pop(1)), 'no-road-before'),
             (lambda w: w['layout'][1].update(model=['palm_giant']), 'unknown-model'),
             (lambda w: w['layout'][1].update(side=0), 'bad-choice'),
-            (lambda w: w['layout'][4]['palette'].append('pink'), 'bad-colour'),
-            (lambda w: w['layout'][4].update(floors=[9, 4]), 'not-increasing'),
-            (lambda w: w['layout'][5]['cars'].append('car_tank'), 'unknown-model'),
+            (lambda w: next(r for r in w['layout'] if r['kind'] == 'block')['palette'].append('pink'), 'bad-colour'),
+            (lambda w: next(r for r in w['layout'] if r['kind'] == 'block').update(floors=[9, 4]), 'not-increasing'),
+            (lambda w: next(r for r in w['layout'] if r['kind'] == 'traffic')['cars'].append('car_tank'), 'unknown-model'),
             (lambda w: w['layout'].append({'kind': 'volcano'}), 'bad-choice'),
             (lambda w: w['layout'][0].update(texture='marble'), 'unknown-texture'),
             (lambda w: w['profiles'].pop('ultra'), 'missing-key'),
@@ -98,6 +113,25 @@ class Rules(unittest.TestCase):
             (lambda w: w['profiles']['low'].update(motionBlur=0), 'bad-choice'),
             (lambda w: w['layout'][1].update(side=True), 'bad-choice'),
             (lambda w: w['profiles']['low'].update(aniso=2.0), 'bad-choice'),
+            # D449 (P2): texture sizes, the keys' HDRIs, the lamps, the sea's sand, the road's pavement, the cascades' reach
+            (lambda w: w['textures']['sand']['sizes'].update({'8k': 'sand_03_diff_4k.jpg'}), 'bad-choice'),
+            (lambda w: w['textures']['sand']['sizes'].update({'2k': 'night.hdr'}), 'wrong-file-kind'),
+            (lambda w: w['textures']['sand']['sizes'].update({'2k': 'sand_03_diff_8k.jpg'}), 'unknown-file'),
+            (lambda w: w['textures']['sand'].update(sizes={}), 'bad-list'),
+            (lambda w: w['timecycle'][-1].update(hdri='sand'), 'unknown-texture'),
+            (lambda w: w['timecycle'][-1].update(hdri='moon_sky'), 'unknown-texture'),
+            (lambda w: w['timecycle'][-1].update(hdriFrom=95), 'out-of-range'),
+            (lambda w: w['timecycle'][-1].update(hdriIntensity=-1), 'out-of-range'),
+            (lambda w: next(r for r in w['layout'] if r['kind'] == 'lamps').update(model='lamp_post'), 'unknown-model'),
+            (lambda w: next(r for r in w['layout'] if r['kind'] == 'lamps').update(color='orange'), 'bad-colour'),
+            (lambda w: next(r for r in w['layout'] if r['kind'] == 'lamps').update(side=2), 'bad-choice'),
+            (lambda w: next(r for r in w['layout'] if r['kind'] == 'lamps').update(every=1), 'out-of-range'),
+            (lambda w: w['layout'].insert(0, next(r for r in w['layout'] if r['kind'] == 'lamps')), 'no-road-before'),
+            (lambda w: next(r for r in w['layout'] if r['kind'] == 'sea').update(sand='dune'), 'unknown-texture'),
+            (lambda w: next(r for r in w['layout'] if r['kind'] == 'sea').update(swell=9), 'out-of-range'),
+            (lambda w: w['layout'][0].update(pavement='marble'), 'unknown-texture'),
+            (lambda w: w['profiles']['ultra'].update(shadowFar=5), 'out-of-range'),
+            (lambda w: w.update(release='ocean-assets-v1'), 'bad-choice'),
         ]
         for i, (change, rule) in enumerate(cases):
             world = copy.deepcopy(base)

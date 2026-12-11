@@ -118,16 +118,30 @@ def _models(models):
     return out
 
 
+SIZES = ('1k', '2k', '4k')
+
+
 def _textures(textures):
     if type(textures) is not dict or len(textures) > 64:
         raise WorldError('bad-list', 'textures')
     out = {}
     for name, t in textures.items():
         where = 'textures.' + _name(name, 'textures')
-        _keys(t, where, ('file',), ('space', 'repeat'))
+        _keys(t, where, ('file',), ('space', 'repeat', 'sizes'))
         out[name] = {'file': _file(t['file'], ('.jpg', '.png', '.hdr'), where + '.file'),
                      'space': _choice(t.get('space', 'srgb'), ('srgb', 'linear'), where + '.space'),
                      'repeat': _num(t.get('repeat', 1), 0.01, 1000, where + '.repeat')}
+        # D449: larger pictures of the same texture, chosen by the tier's `textures` (plan §3); `file` is the smallest
+        if 'sizes' in t:
+            sizes = t['sizes']
+            if type(sizes) is not dict or not 1 <= len(sizes) <= 3:
+                raise WorldError('bad-list', where + '.sizes')
+            out[name]['sizes'] = {}
+            for size, f in sizes.items():
+                _choice(size, SIZES, where + '.sizes')
+                if f.endswith('.hdr'):
+                    raise WorldError('wrong-file-kind', where + '.sizes.' + size)
+                out[name]['sizes'][size] = _file(f, ('.jpg', '.png'), where + '.sizes.' + size)
     return out
 
 
@@ -136,7 +150,7 @@ def _timecycle(keys):
     out = []
     for i, k in enumerate(keys):
         where = 'timecycle[%d]' % i
-        _keys(k, where, ('hour', 'sky'), ('exposure', 'lut', 'fog', 'wind', 'lamps'))
+        _keys(k, where, ('hour', 'sky'), ('exposure', 'lut', 'fog', 'wind', 'lamps', 'hdri', 'hdriIntensity', 'hdriFrom'))
         hour = _num(k['hour'], 0, 23.999, where + '.hour')
         if out and hour <= out[-1]['hour']:
             raise WorldError('not-increasing', where + '.hour')
@@ -144,7 +158,11 @@ def _timecycle(keys):
                     'exposure': _num(k.get('exposure', 0), -10, 10, where + '.exposure'),
                     'lut': _name(k['lut'], where + '.lut') if 'lut' in k else None,
                     'fog': _num(k.get('fog', 0), 0, 0.2, where + '.fog'), 'wind': _num(k.get('wind', 0), 0, 2, where + '.wind'),
-                    'lamps': _num(k.get('lamps', 0), 0, 1, where + '.lamps')})
+                    'lamps': _num(k.get('lamps', 0), 0, 1, where + '.lamps'),
+                    # D449: the key's HDRI (a texture of the world that is an .hdr) and its brightness over the sky
+                    'hdri': _name(k['hdri'], where + '.hdri') if 'hdri' in k else None,
+                    'hdriIntensity': _num(k.get('hdriIntensity', 1), 0, 100, where + '.hdriIntensity'),
+                    'hdriFrom': _num(k.get('hdriFrom', 3), -10, 90, where + '.hdriFrom')})
     return out
 
 
@@ -155,14 +173,16 @@ def _layout(rules, models, textures):
         where = 'layout[%d]' % i
         if type(r) is not dict or 'kind' not in r:
             raise WorldError('missing-key', where + '.kind')
-        kind = _choice(r['kind'], ('road', 'row', 'area', 'sea', 'block', 'traffic'), where + '.kind')
+        kind = _choice(r['kind'], ('road', 'row', 'area', 'sea', 'block', 'traffic', 'lamps'), where + '.kind')
         if kind == 'road':
-            _keys(r, where, ('kind', 'from', 'to', 'lanes', 'width'), ('wet', 'texture'))
+            _keys(r, where, ('kind', 'from', 'to', 'lanes', 'width'), ('wet', 'texture', 'pavement'))
             item = {'kind': kind, 'from': _vec3(r['from'], where + '.from'), 'to': _vec3(r['to'], where + '.to'),
                     'lanes': _num(r['lanes'], 1, 8, where + '.lanes', True), 'width': _num(r['width'], 2, 40, where + '.width'),
                     'wet': _num(r.get('wet', 0), 0, 1, where + '.wet')}
             if 'texture' in r:
                 item['texture'] = r['texture'] if r['texture'] in textures else _bad('unknown-texture', where + '.texture')
+            if 'pavement' in r:  # D449: the pavements' texture
+                item['pavement'] = r['pavement'] if r['pavement'] in textures else _bad('unknown-texture', where + '.pavement')
             roads += 1
         elif kind == 'row':
             _keys(r, where, ('kind', 'model', 'side', 'offset', 'every'), ('jitter', 'seed', 'along'))
@@ -188,8 +208,25 @@ def _layout(rules, models, textures):
                 pts.append([_num(v, -100000, 100000, '%s.polygon[%d]' % (where, j)) for v in p])
             item = {'kind': kind, 'texture': r['texture'], 'polygon': pts}
         elif kind == 'sea':
-            _keys(r, where, ('kind', 'from'), ('waves',))
-            item = {'kind': kind, 'from': _num(r['from'], -100000, 100000, where + '.from'), 'waves': _num(r.get('waves', 4), 0, 8, where + '.waves', True)}
+            _keys(r, where, ('kind', 'from'), ('waves', 'swell', 'sand'))
+            item = {'kind': kind, 'from': _num(r['from'], -100000, 100000, where + '.from'), 'waves': _num(r.get('waves', 4), 0, 8, where + '.waves', True),
+                    'swell': _num(r.get('swell', 0.4), 0, 5, where + '.swell')}  # D449: the waves' height (metres)
+            if 'sand' in r:  # D449: the beach's texture
+                item['sand'] = r['sand'] if r['sand'] in textures else _bad('unknown-texture', where + '.sand')
+        elif kind == 'lamps':
+            # D449: street lamps along the road (a model), lit from the timecycle's `lamps`; the nearest light the road
+            _keys(r, where, ('kind', 'model', 'side', 'offset', 'every'), ('seed', 'color', 'height'))
+            if r['model'] not in models:
+                raise WorldError('unknown-model', where + '.model')
+            if not roads:
+                raise WorldError('no-road-before', where + '.model')
+            colour = r.get('color', '#ffd59a')
+            if type(colour) is not str or not COLOUR.match(colour):
+                raise WorldError('bad-colour', where + '.color')
+            item = {'kind': kind, 'model': r['model'], 'side': _choice(r['side'], (-1, 0, 1), where + '.side'),
+                    'offset': _num(r['offset'], 0, 200, where + '.offset'), 'every': _num(r['every'], 4, 500, where + '.every'),
+                    'seed': _num(r.get('seed', 0), 0, 2 ** 31 - 1, where + '.seed', True), 'color': colour,
+                    'height': _num(r.get('height', 3.3), 0.5, 30, where + '.height')}
         elif kind == 'block':
             _keys(r, where, ('kind', 'generator', 'side', 'every', 'floors', 'palette'), ('seed', 'texture'))
             floors = _list(r['floors'], 2, 2, where + '.floors')
@@ -240,6 +277,9 @@ PROFILE = {  # key -> (check, where it comes from in plan §3)
     'palms': lambda v, w: _num(v, 0, 10000, w, True),
     'budgetMs': lambda v, w: _num(v, 4, 100, w),
 }
+# D449: optional, with the default of each tier: how far from the camera the cascaded shadows reach (metres)
+PROFILE_OPTIONAL = {'shadowFar': lambda v, w: _num(v, 10, 2000, w)}
+SHADOW_FAR = {'low': 60, 'medium': 100, 'high': 150, 'ultra': 250}
 
 
 def _profiles(profiles):
@@ -247,8 +287,9 @@ def _profiles(profiles):
     out = {}
     for tier in TIERS:
         where = 'profiles.' + tier
-        _keys(profiles[tier], where, tuple(PROFILE))
+        _keys(profiles[tier], where, tuple(PROFILE), tuple(PROFILE_OPTIONAL))
         out[tier] = {k: PROFILE[k](profiles[tier][k], where + '.' + k) for k in PROFILE}
+        out[tier]['shadowFar'] = PROFILE_OPTIONAL['shadowFar'](profiles[tier].get('shadowFar', SHADOW_FAR[tier]), where + '.shadowFar')
     order = [out[t]['budgetMs'] for t in TIERS]
     if order != sorted(order, reverse=True):
         raise WorldError('not-increasing', 'profiles.budgetMs')
@@ -299,18 +340,22 @@ def check_world(raw, wid):
         if 'globe' in raw:
             raise WorldError('unknown-key', 'world.globe')
         world['profiles'] = _profiles(raw['profiles'])
-        world['release'] = _choice(raw['release'], ('ocean-assets-v1',), 'release')
+        world['release'] = _choice(raw['release'], ('ocean-assets-v2',), 'release')  # D449
         _keys(raw['day'], 'day', ('minutes', 'start'))
         world['day'] = {'minutes': _num(raw['day']['minutes'], 1, 240, 'day.minutes'), 'start': _num(raw['day']['start'], 0, 23.999, 'day.start')}
         world['timecycle'] = _timecycle(raw['timecycle'])
         world['textures'] = _textures(raw['textures'])
         world['models'] = _models(raw['models'])
         world['layout'] = _layout(raw['layout'], world['models'], world['textures'])
+        for i, k in enumerate(world['timecycle']):
+            if k['hdri'] is not None and (k['hdri'] not in world['textures'] or not world['textures'][k['hdri']]['file'].endswith('.hdr')):
+                raise WorldError('unknown-texture', 'timecycle[%d].hdri' % i)
         for m in world['models'].values():
             files.update(level for level in m['lod'] if not level.startswith('impostor:'))
             if 'texture' in m:
                 files.add(m['texture'])
         files.update(t['file'] for t in world['textures'].values())
+        files.update(f for t in world['textures'].values() for f in t.get('sizes', {}).values())
     else:
         for key in ('profiles', 'release', 'day', 'timecycle', 'models', 'textures', 'layout'):
             if key in raw:

@@ -158,9 +158,11 @@ def run(browser, server):
     # D441: the render-backend contract on the three.js backend, in DesMou's page: the same conformance run as on the
     # recording backend in Node, then a picture through it and a pick of a known instance
     rb = page.evaluate(RB)
-    require(rb['conformance']['version'] == 1 and rb['conformance']['refused'] == ['bad-param', 'unknown-param', 'unknown-material', 'bad-param']
+    # D449: version 2: the sky's dome and light, the water, fog, a sky light from a geometry refused
+    require(rb['conformance']['version'] == 2 and rb['conformance']['refused'] == ['bad-param', 'unknown-param', 'unknown-material', 'bad-param']
             and rb['conformance']['badTransforms'] == 'bad-transforms' and rb['conformance']['badHandle'] == 'bad-handle'
-            and rb['conformance']['compiled'] and rb['conformance']['stats']['draws'] >= 2, 'the contract on three.js: %r' % rb['conformance'])
+            and rb['conformance']['badSource'] == 'bad-handle' and rb['conformance'].get('skyLight') and rb['conformance'].get('fog')
+            and rb['conformance']['compiled'] and rb['conformance']['stats']['draws'] >= 4, 'the contract on three.js: %r' % rb['conformance'])
     require(rb['px']['mean'] > 5 and rb['px']['sd'] > 3, 'a picture through the backend: %r' % rb['px'])
     require(rb['pick'] == {'id': rb['spheres'], 'instance': 4} and rb['miss'] is None, 'the pick finds the middle instance: %r' % rb)
     out['rb_three'] = {'kinds': rb['conformance']['kinds'], 'passes': rb['conformance']['passes'], 'compile_ms': rb['compile_ms'],

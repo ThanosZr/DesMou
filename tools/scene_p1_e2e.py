@@ -3,8 +3,8 @@
     python -m tools.scene_p1_e2e [--tarballs DIR] [--assets DIR]
 
 Chromium headless with ANGLE on SwiftShader. The engine's `core` group comes from the npm tarballs in DIR (D440) or from
-registry.npmjs.org; the scene's files (`ocean-assets-v1`, D433) from a folder that holds them installed (`--assets`, the
-`scene-ocean-v1` folder of a data root) or from their GitHub Release, each checked by its pinned SHA-256. On the synthetic seeded
+registry.npmjs.org; the scene's files (`ocean-assets-v2` since D449) from a folder that holds them installed (`--assets`, the
+`scene-ocean-v2` folder of a data root) or from their GitHub Release, each checked by its pinned SHA-256. On the synthetic seeded
 snapshot. Checked, as the plan's gate asks:
 1. the opt-in gate: by default the page loads no engine module and makes no canvas; with the scene chosen and the new engine
    chosen, still none while the engine's core is missing, and none while the scene's files are missing;
@@ -161,7 +161,7 @@ def main(argv=None):
     from tools.synthetic_cache import offline_public_sources, seed
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('--tarballs', help='a folder with the checked npm tarballs of three and postprocessing (else they are fetched)')
-    parser.add_argument('--assets', help='a folder with the installed ocean-assets-v1 files (else they are fetched from the Release)')
+    parser.add_argument('--assets', help='a folder with the installed ocean-assets-v2 files (else they are fetched from the Release)')
     args = parser.parse_args(argv)
     if not chromium():
         print(json.dumps({'scene_p1_e2e': 'skipped', 'reason': 'ANGLE on SwiftShader is a Chromium option'}))

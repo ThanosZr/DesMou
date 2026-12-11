@@ -2,8 +2,8 @@
 //
 // Pure functions, no backend: the same world and seed give the same places on every computer, and Node tests them. Units are
 // metres, y up; the road runs along z, the beach and the sea on the +x side. P1 places the road, its pavements and kerbs, the
-// sand, the sea's plane, the palms of each `row` and the cars of `traffic` parked at the kerbs (they drive with P4); the
-// `block` generator (the art-deco hotels) comes with P4.
+// sand, the sea's plane, the palms of each `row` and the cars of `traffic` parked at the kerbs (they drive with P4); P2 (D449) the
+// street lamps of a `lamps` rule and the water's grid; the `block` generator (the art-deco hotels) comes with P4.
 
 // a small, fast, deterministic generator (mulberry32)
 export function layoutRandom(seed) {
@@ -92,6 +92,41 @@ export function layoutBox(x0, x1, y0, y1, z0, z1, tile) {
   face([x1, y0, z0], [x1, y0, z1], [x1, y1, z1], [x1, y1, z0], [1, 0, 0], lz, ly);
   face([x0, y0, z1], [x0, y0, z0], [x0, y1, z0], [x0, y1, z1], [-1, 0, 0], lz, ly);
   return { positions: new Float32Array(P), normals: new Float32Array(N), uvs: new Float32Array(U), indices: new Uint16Array(I) };
+}
+
+// D449 (P2): the street lamps of a `lamps` rule: one every `every` metres on its side (0: both sides, the other half a step on)
+export function layoutLamps(world, road) {
+  const out = [];
+  for (const rule of world.layout.filter((x) => x.kind === 'lamps')) {
+    const rnd = layoutRandom(rule.seed ?? 1), sides = rule.side === 0 ? [1, -1] : [rule.side];
+    for (const side of sides) {
+      const start = road.z0 + rule.every / 2 + (side < 0 && rule.side === 0 ? rule.every / 2 : 0);
+      for (let z = start; z < road.z1; z += rule.every) {
+        out.push({ model: rule.model, x: road.x + side * rule.offset, z: z + (rnd() * 2 - 1) * 0.3, yaw: side > 0 ? Math.PI : 0, scale: 1, side,
+                   height: rule.height, color: rule.color });
+      }
+    }
+  }
+  return out;
+}
+
+// D449 (P2): a flat grid on y = h, finer near x0 (the shore) than far out (its columns at (i/nx)^2), for the water's waves
+export function layoutGrid(x0, x1, z0, z1, h, nx, nz) {
+  const positions = new Float32Array((nx + 1) * (nz + 1) * 3), normals = new Float32Array(positions.length);
+  const uvs = new Float32Array((nx + 1) * (nz + 1) * 2), indices = new Uint32Array(nx * nz * 6);
+  for (let j = 0, k = 0; j <= nz; j++) {
+    for (let i = 0; i <= nx; i++, k++) {
+      const u = i / nx, x = x0 + (x1 - x0) * u * u, z = z0 + ((z1 - z0) * j) / nz;
+      positions.set([x, h, z], 3 * k); normals.set([0, 1, 0], 3 * k); uvs.set([u, j / nz], 2 * k);
+    }
+  }
+  for (let j = 0, k = 0; j < nz; j++) {
+    for (let i = 0; i < nx; i++) {
+      const a = j * (nx + 1) + i, b = a + 1, c = a + nx + 1, d = c + 1;
+      indices.set([a, c, b, b, c, d], k); k += 6;
+    }
+  }
+  return { positions, normals, uvs, indices };
 }
 
 // the camera's drive for P1: along the right lane at a driver's eye, a slow loop (the autopilot and the physics come with P5)

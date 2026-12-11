@@ -16,7 +16,10 @@ function sceneEngineMount(host, opts = {}) {
   let mount = null, stopped = false;
   const h = { info: { engine: 'scene' }, canvas: null,
     stop() { stopped = true; if (mount) mount.stop(); }, pause(on) { if (mount) mount.pause(on); }, render() { if (mount) mount.render(); },
-    tier: () => (mount ? mount.tier() : null), drawn: () => (mount ? mount.drawn() : {}), setQuality(q) { if (mount) mount.setQuality(q); } };
+    tier: () => (mount ? mount.tier() : null), drawn: () => (mount ? mount.drawn() : {}), setQuality(q) { if (mount) mount.setQuality(q); },
+    // D449 (P2): the day's hour (null: the drive's) and what lights the scene
+    setHour(hr) { if (mount) mount.setHour(hr); }, hour: () => (mount ? mount.hour() : null), lighting: () => (mount ? mount.lighting() : null),
+    frames: () => (mount ? mount.frames() : 0) };
   const quality = document.documentElement.dataset.sceneQuality || 'auto';
   import('/scene/scene.js').then(({ sceneMount }) => sceneMount(host, { quality,
     onReady: (info) => { if (stopped) return; h.info = info; if (opts.onReady) opts.onReady(info); },

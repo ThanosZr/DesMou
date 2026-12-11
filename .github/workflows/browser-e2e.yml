@@ -167,8 +167,6 @@ jobs:
         run: python -m tools.globe_e2e
       - name: The scene engine's harness (P0.6) through Settings on SwiftShader; relative times only (the owner's card gives the real ones)
         run: python -m tools.scene_harness_e2e
-      - name: P1's gate (D446) for the scene engine in the startup picture; the scene's files from their Release, the core from registry.npmjs.org
-        run: python -m tools.scene_p1_e2e
       - name: The same libraries and Rapier in Node (D440); a ray-cast vehicle drives twice, bit for bit the same
         run: |
           python -m tools.install_scene_engine --root "$RUNNER_TEMP/desmou-engine" --physics
@@ -179,6 +177,32 @@ jobs:
         run: xvfb-run -a -s "-screen 0 1920x1200x24" python -m tools.aux_windows_e2e
       - name: Live accountless public read (informational; prints the unavailable reason)
         run: python -m tools.live_sync --annotate-unavailable
+
+  # D449: the Ocean Drive scene on the engine (P1's and P2's gates) in a job of its own: on SwiftShader every tier of P2 takes
+  # minutes, and live-browser already runs close to its 15 minutes. The scene's files (ocean-assets-v2, 146 MB) are fetched
+  # once from their Release and checked by their pinned SHA-256; the engine's core from registry.npmjs.org, checked too.
+  scene-engine:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install browser test dependencies
+        run: |
+          python -m pip install playwright==1.51.0 Pillow==12.3.0 psutil==7.0.0
+          python -m playwright install --with-deps chromium
+      - name: The scene's files (ocean-assets-v2, D449) from their Release, once, each checked by its pinned SHA-256
+        run: python -m tools.install_scene_assets --root "$RUNNER_TEMP/desmou-scene"
+      - name: P1's gate (D446) for the scene engine in the startup picture; the scene's files installed above, the core from registry.npmjs.org
+        run: python -m tools.scene_p1_e2e --assets "$RUNNER_TEMP/desmou-scene/cache/assets/scene-ocean-v2"
+      - name: P2's gate (D449) for the scene engine; the day's cycle (sky, sun and moon, lamps) and every tier as plan §3; relative times only
+        run: python -m tools.scene_p2_e2e --assets "$RUNNER_TEMP/desmou-scene/cache/assets/scene-ocean-v2"
 
   # USER D256/D257: every browser is one of three engines (Chromium; Firefox's Gecko; WebKit:
   # Safari, and the system web view that DesMou's own window uses on macOS and Linux), so the

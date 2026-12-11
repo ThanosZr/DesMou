@@ -91,11 +91,16 @@ export async function coreMount(host, opts = {}) {
     const built = await rb.compile();
     info.buildMs = Math.round(now() - t0);
     info.compileMs = built.ms;
+    // D449: the programs built by compile() and after the first frame (a program the first frame had to build is a stall on a card)
+    info.programsCompiled = rb.stats().programs;
     if (stopped) return handle();
     ready = true;
     const f0 = now();
     draw(0);
     info.firstFrameMs = Math.round(now() - f0);
+    const late = rb.stats();
+    info.programsFirstFrame = late.programs;
+    if (late.programNames) { info.programsLate = late.programNames.slice(info.programsCompiled); info.programNames = late.programNames; }
     info.readyMs = Math.round(now() - t0);
   } catch (e) {
     fail(e);

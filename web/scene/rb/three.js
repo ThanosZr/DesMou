@@ -2,14 +2,28 @@
 //
 // The only file of the engine that imports three.js (0.187.0) and postprocessing (6.39.6), both from DesMou itself
 // (/scene-lib/, installed on a press and checked, D440). It implements the contract of ./contract.js on WebGL2.
-// Today it draws the kinds pbr, unlit, emissive, foliage (alpha cut-out; its wind with P5), line and point, instanced
-// models (D446), and the passes exposure, bloom, tonemap, lens, smaa and fxaa (caps says so); water, sprite, lut3d, taa,
-// cascaded shadows and environments come with their phases (P2, P3). Every program is built in compile() with compileAsync, which does not hold the page (D435).
-import { RB_PASS_ORDER, RB_VERSION, RbError, rbCamera, rbGeometry, rbLight, rbLightParam, rbMatrix, rbMaterialParam,
-         rbMaterialParams, rbPassParams } from './contract.js';
+// Today it draws the kinds pbr (with v2's wet asphalt and detail), unlit, emissive, foliage (alpha cut-out; its wind with
+// P5), line, point, sky and water (D449), instanced models (D446), the lights sun (cascaded with three's CSM when it casts
+// shadows), point, spot, ambient and sky (the environment of a sky material or an HDRI, prefiltered with PMREM), fog, and the
+// passes exposure, bloom, tonemap, lens, smaa and fxaa (caps says so); sprite, lut3d and taa come with P3. Every program is
+// built in compile() with compileAsync, for the target the frames draw into (the composer's buffer), which does not hold the
+// page (D435).
+import { RB_PASS_ORDER, RB_VERSION, RbError, rbCamera, rbFog, rbFogParam, rbGeometry, rbLight, rbLightParam, rbMatrix,
+         rbMaterialParam, rbMaterialParams, rbPassParams } from './contract.js';
+import { hdrHalf, hdrRead } from './hdr.js';
+import { SKY_FRAGMENT, SKY_VERTEX, WATER_HOOK, WET_HOOK } from './three-glsl.js';
 
-const KINDS = ['pbr', 'unlit', 'emissive', 'foliage', 'line', 'point'];
+const KINDS = ['pbr', 'unlit', 'emissive', 'foliage', 'line', 'point', 'sky', 'water'];
 const PASSES = ['exposure', 'bloom', 'tonemap', 'lens', 'smaa', 'fxaa'];
+const LIGHTS = ['sun', 'point', 'spot', 'ambient', 'sky'];
+// an HDRI's lamps reach 10^5, past a half float: clipped, as web/ocean.js did (D433)
+const HDR_CLIP = 64;
+// the sky kind's uniforms (contract name -> uniform) and the water's
+const SKY_UNIFORMS = { sunElevation: 'uSunEl', sunAzimuth: 'uSunAz', moonElevation: 'uMoonEl', moonAzimuth: 'uMoonAz', turbidity: 'uTurbidity',
+  rayleigh: 'uRayleigh', mie: 'uMie', mieG: 'uMieG', intensity: 'uIntensity', stars: 'uStars', moon: 'uMoonI', mix: 'uMix',
+  mapWeight: 'uMapWeight', mapIntensity: 'uMapIntensity', mapFrom: 'uMapFrom' };
+const WATER_UNIFORMS = { waves: 'uWaves', speed: 'uSpeed', height: 'uHeight' };
+const WET_UNIFORMS = { wetness: 'uWetness', puddles: 'uPuddles', detail: 'uDetail' };
 
 // SMAA's two lookup tables ship as data: URLs, which the page's img-src refuses; they become blob: images (D440)
 async function blobImage(dataUrl) {
@@ -26,7 +40,7 @@ export async function rbOpen(canvas, opts = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, stencil: false, powerPreference: 'high-performance',
                                              preserveDrawingBuffer: !!opts.preserve });
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap; // 0.187: PCFSoftShadowMap is gone (it became this, with a warning)
   renderer.info.autoReset = false;
   const gl = renderer.getContext();
   const debug = gl.getExtension('WEBGL_debug_renderer_info');
@@ -35,7 +49,10 @@ export async function rbOpen(canvas, opts = {}) {
   const made = new Map(); // handle -> {what, kind?, obj, extra?}
   const byObject = new WeakMap();
   const passes = [];
-  let next = 1, composer = null, lastCamera = null, disposed = false, compiled = false;
+  let next = 1, composer = null, lastCamera = null, disposed = false, compiled = false, csm = null, pmrem = null;
+  const timed = [];        // materials whose uniforms follow frame({time}) (sky, water)
+  const skyLights = [];    // {rec, target, pending}
+  const planar = [];       // water nodes with a planar reflection: {obj, mat, rt, scale}
   const size = { w: canvas.width || 300, h: canvas.height || 150, scale: 1 };
 
   const live = () => { if (disposed) throw new RbError('disposed'); };
@@ -46,9 +63,31 @@ export async function rbOpen(canvas, opts = {}) {
     return r;
   };
   const colour = (c) => new THREE.Color(c);
-  const tex = (h) => get(h, 'texture').obj;
+  const tex = (h) => get(h, 'texture', 'environment').obj;
+  // a shader hook on a built-in material (v2's wet ground, the water): its own uniforms, its own program key; chained after
+  // CSM's own hook when the cascades are set up in compile()
+  const hook = (m, key, fn, uniforms) => {
+    m.userData.dm = { key, fn, uniforms };
+    m.onBeforeCompile = (s) => { Object.assign(s.uniforms, uniforms); fn(s); };
+    m.customProgramCacheKey = () => 'dm:' + key;
+  };
+  const dirOf = (el, az) => { const e = el * Math.PI / 180, a = az * Math.PI / 180; return new THREE.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)); };
 
   function applyMaterial(m, kind, name, value) {
+    if (kind === 'sky') {
+      const u = m.uniforms;
+      if (name === 'map' || name === 'mapB') { u[name === 'map' ? 'uMapA' : 'uMapB'].value = tex(value); u[name === 'map' ? 'uHasA' : 'uHasB'].value = 1; return; }
+      u[SKY_UNIFORMS[name]].value = value;
+      if (name === 'sunElevation' || name === 'sunAzimuth') u.uSun.value.copy(dirOf(u.uSunEl.value, u.uSunAz.value));
+      if (name === 'moonElevation' || name === 'moonAzimuth') u.uMoon.value.copy(dirOf(u.uMoonEl.value, u.uMoonAz.value));
+      return;
+    }
+    if (kind === 'water' && WATER_UNIFORMS[name]) { m.userData.dm.uniforms[WATER_UNIFORMS[name]].value = value; return; }
+    if (kind === 'water' && name === 'planar') { m.userData.planar = value; return; }
+    if (kind === 'pbr' && WET_UNIFORMS[name]) {
+      if (!m.userData.dm) throw new RbError('unsupported', name + ' on a pbr made without it'); // a define: set at creation
+      m.userData.dm.uniforms[WET_UNIFORMS[name]].value = value; return;
+    }
     if (name === 'color' || name === 'emissive') { (kind === 'emissive' ? m.emissive : m[name]).set(value); return; }
     if (name === 'map' || name === 'normalMap') { m[name] = tex(value); m.needsUpdate = true; return; }
     if (name === 'translucency' || name === 'bend' || name === 'flutter') { m.userData[name] = value; return; } // foliage: wind and translucency come with P2 and P5
@@ -64,7 +103,7 @@ export async function rbOpen(canvas, opts = {}) {
     caps: { webgl2: true, halfFloat: !!gl.getExtension('EXT_color_buffer_float'), parallelCompile: !!gl.getExtension('KHR_parallel_shader_compile'),
             timerQuery: !!gl.getExtension('EXT_disjoint_timer_query_webgl2'), maxTexture: gl.getParameter(gl.MAX_TEXTURE_SIZE),
             maxAniso: renderer.capabilities.getMaxAnisotropy(), renderer: debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : 'n/a',
-            kinds: KINDS.slice(), passes: PASSES.slice(), environment: false, revision: THREE.REVISION },
+            kinds: KINDS.slice(), passes: PASSES.slice(), environment: true, lights: LIGHTS.slice(), fog: true, revision: THREE.REVISION },
 
     geometry(desc) {
       const d = rbGeometry(desc);
@@ -90,7 +129,10 @@ export async function rbOpen(canvas, opts = {}) {
       const { GLTFLoader } = await import(lib + 'three/examples/jsm/loaders/GLTFLoader.js');
       const buffer = bytes instanceof ArrayBuffer ? bytes : bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
       if (buffer.byteLength < 12 || String.fromCharCode(...new Uint8Array(buffer, 0, 4)) !== 'glTF') throw new RbError('bad-model', 'not a GLB');
-      const gltf = await new Promise((ok, fail) => new GLTFLoader().parse(buffer, '', ok, () => fail(new RbError('bad-model'))));
+      // D449: a model's own pictures (the street lamp's) are blob: URLs; three's ImageBitmapLoader fetch()es them, which the page's
+      // connect-src refuses, so they are decoded as images (img-src allows blob:), as the TextureLoader does
+      const loader = new GLTFLoader().register((parser) => { parser.textureLoader = new THREE.TextureLoader(parser.options.manager); return { name: 'desmou_images' }; });
+      const gltf = await new Promise((ok, fail) => loader.parse(buffer, '', ok, () => fail(new RbError('bad-model'))));
       return add('model', gltf.scene);
     },
     texture(desc) {
@@ -111,7 +153,18 @@ export async function rbOpen(canvas, opts = {}) {
       }
       return add('texture', t);
     },
-    environment() { throw new RbError('unsupported', 'environment (P2)'); },
+    // v2: a Radiance picture as an equirectangular RGBA16F texture (no mipmaps: it is the sky's, seen large)
+    environment(bytes) {
+      live();
+      if (!(bytes instanceof ArrayBuffer || ArrayBuffer.isView(bytes))) throw new RbError('bad-environment');
+      const img = hdrRead(bytes);
+      if (!img) throw new RbError('bad-environment', 'not a Radiance picture');
+      const t = new THREE.DataTexture(hdrHalf(img, { clip: HDR_CLIP }), img.w, img.h, THREE.RGBAFormat, THREE.HalfFloatType);
+      t.colorSpace = THREE.LinearSRGBColorSpace; t.mapping = THREE.EquirectangularReflectionMapping;
+      t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping;
+      t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; t.flipY = false; t.needsUpdate = true;
+      return add('environment', t);
+    },
     material(kind, params) {
       const p = rbMaterialParams(kind, params);
       if (!KINDS.includes(kind)) throw new RbError('unsupported', kind);
@@ -122,18 +175,59 @@ export async function rbOpen(canvas, opts = {}) {
       // D446 (P1): leaves and fronds cut out by their texture's alpha, both faces lit
       else if (kind === 'foliage') m = new THREE.MeshStandardMaterial({ roughness: 0.8, metalness: 0, alphaTest: 0.5, side: THREE.DoubleSide });
       else if (kind === 'line') m = new THREE.LineBasicMaterial();
-      else m = new THREE.PointsMaterial({ size: 4, sizeAttenuation: false });
+      else if (kind === 'point') m = new THREE.PointsMaterial({ size: 4, sizeAttenuation: false });
+      else if (kind === 'sky') {
+        // D449: the dome behind everything; it follows the camera in its vertex shader and is drawn last, where nothing covers it
+        m = new THREE.ShaderMaterial({ vertexShader: SKY_VERTEX, fragmentShader: SKY_FRAGMENT, side: THREE.BackSide, depthWrite: false, fog: false,
+          uniforms: { uSun: { value: dirOf(30, 120) }, uMoon: { value: dirOf(-30, 300) }, uSunEl: { value: 30 }, uSunAz: { value: 120 },
+            uMoonEl: { value: -30 }, uMoonAz: { value: 300 }, uTurbidity: { value: 2.5 }, uRayleigh: { value: 1.2 }, uMie: { value: 0.005 },
+            uMieG: { value: 0.8 }, uIntensity: { value: 1 }, uStars: { value: 0 }, uMoonI: { value: 0 }, uMapA: { value: null }, uMapB: { value: null },
+            uHasA: { value: 0 }, uHasB: { value: 0 }, uMix: { value: 0 }, uMapWeight: { value: 0 }, uMapIntensity: { value: 1 }, uMapFrom: { value: 3 },
+            uDisc: { value: 1 }, uTime: { value: 0 } } });
+        timed.push(m);
+      } else if (kind === 'water') {
+        // D449: Gerstner waves (the swell moves the vertices, every wave the normal), the environment's reflection; a planar one by tier
+        m = new THREE.MeshStandardMaterial({ color: 0x16465f, roughness: 0.04, metalness: 0 });
+        hook(m, 'water', WATER_HOOK, { uTime: { value: 0 }, uWaves: { value: 4 }, uSpeed: { value: 1 }, uHeight: { value: 0.4 },
+          uPlanarMap: { value: null }, uPlanarOn: { value: 0 }, uMirrorVP: { value: new THREE.Matrix4() } });
+        m.userData.planar = 0;
+        timed.push(m);
+      } else m = null;
+      if (kind === 'pbr' && (p.wetness !== undefined || p.puddles !== undefined || p.detail !== undefined)) {
+        hook(m, 'wet', WET_HOOK, { uWetness: { value: 0 }, uPuddles: { value: 0 }, uDetail: { value: 0 } });
+      }
       for (const [name, value] of Object.entries(p)) applyMaterial(m, kind, name, value);
-      return add('material', m, kind, { shadows: p.shadows !== false && (kind === 'pbr' || kind === 'foliage') });
+      return add('material', m, kind, { shadows: p.shadows !== false && (kind === 'pbr' || kind === 'foliage' || kind === 'water') });
     },
     set(handle, name, value) {
       live();
-      const r = get(handle, 'material', 'light', 'pass');
+      const r = get(handle, 'material', 'light', 'pass', 'fog');
       if (r.what === 'material') return applyMaterial(r.obj, r.kind, name, rbMaterialParam(r.kind, name, value));
+      if (r.what === 'fog') { const v = rbFogParam(name, value); if (name === 'color') r.obj.color.set(v); else r.obj.density = v; return; }
+      if (r.what === 'light' && r.kind === 'csm') {
+        // the cascaded sun: its desc until compile() makes the cascades, then the cascades themselves
+        const v = rbLightParam(name, value), d = r.extra;
+        if (name === 'refresh' || name === 'position') throw new RbError('unknown-param', 'light.' + name);
+        d[name] = v;
+        if (csm) applySun(d);
+        return;
+      }
+      if (r.what === 'light' && r.kind === 'sky') {
+        const v = rbLightParam(name, value);
+        if (name === 'intensity') { r.extra.intensity = v; if (r.extra.applied) scene.environmentIntensity = v; }
+        else if (name === 'refresh') r.extra.pending = r.extra.pending || v;
+        else throw new RbError('unknown-param', 'light.' + name);
+        return;
+      }
       if (r.what === 'light') {
         const v = rbLightParam(name, value), l = r.obj;
-        if (name === 'direction') { l.position.set(-v[0], -v[1], -v[2]).normalize().multiplyScalar(100); l.target.position.set(0, 0, 0); }
-        else if (name === 'position') l.position.set(...v);
+        if (name === 'shadowFar' || name === 'refresh') throw new RbError('unknown-param', 'light.' + name);
+        if (name === 'direction' && l.isSpotLight) { l.userData.dir = v; l.target.position.set(l.position.x + v[0], l.position.y + v[1], l.position.z + v[2]); }
+        else if (name === 'direction') { l.position.set(-v[0], -v[1], -v[2]).normalize().multiplyScalar(100); l.target.position.set(0, 0, 0); }
+        else if (name === 'position') {
+          l.position.set(...v);
+          if (l.isSpotLight) { const d = l.userData.dir || [0, -1, 0]; l.target.position.set(v[0] + d[0], v[1] + d[1], v[2] + d[2]); }
+        }
         else if (name === 'color') l.color.set(v);
         else l.intensity = v;
         return;
@@ -151,6 +245,8 @@ export async function rbOpen(canvas, opts = {}) {
         const r = get(mat, 'material');
         obj = r.kind === 'line' ? new THREE.LineSegments(g.obj, r.obj) : r.kind === 'point' ? new THREE.Points(g.obj, r.obj) : new THREE.Mesh(g.obj, r.obj);
         obj.castShadow = obj.receiveShadow = !!r.extra.shadows;
+        if (r.kind === 'sky') { obj.castShadow = obj.receiveShadow = false; obj.frustumCulled = false; obj.renderOrder = 1e6; obj.raycast = () => {}; }
+        if (r.kind === 'water') { obj.castShadow = false; if (r.obj.userData.planar > 0) planar.push({ obj, mat: r.obj, rt: null, scale: r.obj.userData.planar }); }
       }
       obj.matrixAutoUpdate = false;
       obj.matrix.fromArray(m4);
@@ -213,6 +309,19 @@ export async function rbOpen(canvas, opts = {}) {
     light(desc) {
       const d = rbLight(desc);
       let l;
+      if (d.type === 'sun' && d.shadow) {
+        // D449: a shadowed sun is cascaded (three's CSM, made in compile() once the camera is known); one per scene
+        if ([...made.values()].some((x) => x.what === 'light' && x.kind === 'csm')) throw new RbError('unsupported', 'one shadowed sun');
+        if (compiled) throw new RbError('unsupported', 'a shadowed sun after compile');
+        return add('light', null, 'csm', { ...d, direction: [-0.4, -1, -0.3] });
+      }
+      if (d.type === 'sky') {
+        const s = get(d.source, 'material', 'environment');
+        if (s.what === 'material' && s.kind !== 'sky') throw new RbError('bad-handle', String(d.source));
+        const rec = { source: s, size: d.size, intensity: d.intensity, pending: true, target: null, applied: false };
+        skyLights.push(rec);
+        return add('light', null, 'sky', rec);
+      }
       if (d.type === 'sun') {
         l = new THREE.DirectionalLight(d.color, d.intensity);
         l.position.set(30, 60, 20);
@@ -222,11 +331,21 @@ export async function rbOpen(canvas, opts = {}) {
           Object.assign(l.shadow.camera, { left: -60, right: 60, top: 60, bottom: -60, near: 1, far: 250 });
           l.shadow.bias = -0.0004; l.shadow.normalBias = 0.02;
         }
-      } else if (d.type === 'point') { l = new THREE.PointLight(d.color, d.intensity, 0, 2); l.castShadow = d.shadow; }
-      else if (d.type === 'spot') { l = new THREE.SpotLight(d.color, d.intensity, 0, Math.PI / 5, 0.4, 2); l.castShadow = d.shadow; scene.add(l.target); }
+      } else if (d.type === 'point') { l = new THREE.PointLight(d.color, d.intensity, 0, 2); l.castShadow = d.shadow; if (d.shadow) l.shadow.mapSize.set(d.shadowSize, d.shadowSize); }
+      else if (d.type === 'spot') {
+        l = new THREE.SpotLight(d.color, d.intensity, 0, Math.PI / 4, 0.5, 2); l.castShadow = d.shadow; scene.add(l.target);
+        if (d.shadow) { l.shadow.mapSize.set(d.shadowSize, d.shadowSize); l.shadow.bias = -0.0005; l.shadow.camera.near = 0.2; l.shadow.camera.far = 30; }
+      }
       else l = new THREE.AmbientLight(d.color, d.intensity);
       scene.add(l);
       return add('light', l);
+    },
+    fog(desc) {
+      const d = rbFog(desc);
+      if (scene.fog) throw new RbError('unsupported', 'one fog');
+      if (compiled) throw new RbError('unsupported', 'fog after compile');
+      scene.fog = new THREE.FogExp2(d.color, d.density);
+      return add('fog', scene.fog);
     },
     camera(desc) {
       const d = rbCamera(desc);
@@ -282,8 +401,46 @@ export async function rbOpen(canvas, opts = {}) {
         composer.setSize(size.w, size.h, false);
       }
       await Promise.all([...made.values()].filter((x) => x.what === 'texture' && x.obj.userData.ready).map((x) => x.obj.userData.ready));
-      await renderer.compileAsync(scene, lastCamera);
+      const sun = [...made.values()].find((x) => x.what === 'light' && x.kind === 'csm');
+      if (sun) {
+        const { CSM } = await import(lib + 'three/examples/jsm/csm/CSM.js');
+        const d = sun.extra;
+        csm = new CSM({ camera: lastCamera, parent: scene, cascades: d.cascades, maxFar: d.shadowFar, shadowMapSize: d.shadowSize,
+                        lightDirection: new THREE.Vector3(...d.direction).normalize(), lightIntensity: d.intensity, lightNear: 1, lightFar: 900,
+                        lightMargin: 150, shadowBias: -0.00015, mode: 'practical' });
+        csm.fade = true;
+        applySun(d);
+        // every lit material takes the cascades (a lit one left out would add every cascade's light); a hook of ours runs after CSM's
+        const seen = new Set();
+        scene.traverse((o) => {
+          for (const m of [].concat(o.material || [])) {
+            if (!m || seen.has(m) || !(m.isMeshStandardMaterial || m.isMeshPhysicalMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial)) continue;
+            seen.add(m);
+            const dm = m.userData.dm;
+            csm.setupMaterial(m);
+            const csmHook = m.onBeforeCompile;
+            m.onBeforeCompile = (s, r) => { csmHook(s, r); if (dm) { Object.assign(s.uniforms, dm.uniforms); dm.fn(s); } };
+            m.customProgramCacheKey = () => 'csm' + d.cascades + ':' + (dm ? dm.key : '');
+          }
+        });
+      }
+      if (skyLights.length) {
+        pmrem = new THREE.PMREMGenerator(renderer);
+        for (const s of skyLights) refreshSky(s);
+      }
+      for (const w of planar) {
+        w.rt = new THREE.WebGLRenderTarget(4, 4, { type: rb.caps.halfFloat ? THREE.HalfFloatType : THREE.UnsignedByteType });
+        w.mat.userData.dm.uniforms.uPlanarMap.value = w.rt.texture; w.mat.userData.dm.uniforms.uPlanarOn.value = 1;
+        sizePlanar(w);
+      }
+      // the programs for the target the frames draw into: the composer's buffer (linear, no tone mapping) when there are passes,
+      // built in parallel where the card can (compileAsync); then one frame drawn here, which builds the few programs compileAsync
+      // does not know (the shadow maps' depth and the image passes' quads), so the first frame the page asks for builds none (D449)
+      const was = renderer.getRenderTarget();
+      renderer.setRenderTarget(composer ? composer.inputBuffer : null);
+      try { await renderer.compileAsync(scene, lastCamera); } finally { renderer.setRenderTarget(was); }
       compiled = true;
+      draw(lastCamera, 0, 0);
       return { ms: Math.round(performance.now() - t0) };
     },
     frame(desc) {
@@ -291,9 +448,8 @@ export async function rbOpen(canvas, opts = {}) {
       if (!desc) throw new RbError('bad-frame');
       const c = get(desc.camera, 'camera').obj;
       if (!compiled) throw new RbError('not-compiled');
-      if (c.aspect !== size.w / size.h) { c.aspect = size.w / size.h; c.updateProjectionMatrix(); }
-      renderer.info.reset();
-      if (composer) composer.render(desc.delta ?? 1 / 60); else renderer.render(scene, c);
+      if (c.aspect !== size.w / size.h) { c.aspect = size.w / size.h; c.updateProjectionMatrix(); if (csm) csm.updateFrustums(); }
+      draw(c, Number.isFinite(desc.time) ? desc.time : 0, desc.delta ?? 1 / 60);
     },
     pick(x, y) {
       live();
@@ -314,6 +470,7 @@ export async function rbOpen(canvas, opts = {}) {
     stats() {
       const i = renderer.info;
       return { draws: i.render.calls, triangles: i.render.triangles, programs: i.programs ? i.programs.length : 0,
+               programNames: i.programs ? i.programs.map((x) => x.name) : [],
                textures: i.memory.textures, geometries: i.memory.geometries, passes: passes.map((h) => made.get(h).kind) };
     },
     resize(w, h, scale = 1) {
@@ -323,11 +480,16 @@ export async function rbOpen(canvas, opts = {}) {
       renderer.setPixelRatio(scale);
       renderer.setSize(w, h, false);
       if (composer) composer.setSize(w, h, false);
+      for (const p of planar) if (p.rt) sizePlanar(p);
     },
     dispose() {
       if (disposed) return;
       disposed = true;
       for (const r of made.values()) if (r.obj && typeof r.obj.dispose === 'function') r.obj.dispose();
+      if (csm) { csm.remove(); csm.dispose(); }
+      for (const s of skyLights) if (s.target) s.target.dispose();
+      for (const w of planar) if (w.rt) w.rt.dispose();
+      if (pmrem) pmrem.dispose();
       if (composer) composer.dispose();
       renderer.dispose();
       made.clear();
@@ -338,6 +500,66 @@ export async function rbOpen(canvas, opts = {}) {
     },
     gl: () => gl,
   };
+  function draw(c, time, delta) {
+    for (const m of timed) (m.uniforms || m.userData.dm.uniforms).uTime.value = time;
+    renderer.info.reset();
+    for (const s of skyLights) if (s.pending) refreshSky(s);
+    if (csm) csm.update();
+    for (const w of planar) if (w.obj.visible) reflect(w, c);
+    if (composer) composer.render(delta); else renderer.render(scene, c);
+  }
+  // the cascaded sun's direction, colour, intensity and reach, on every cascade
+  function applySun(d) {
+    csm.lightDirection.set(...d.direction).normalize();
+    for (const l of csm.lights) { l.color.set(d.color); l.intensity = d.intensity; l.shadow.normalBias = 0.04; }
+    if (csm.maxFar !== d.shadowFar) { csm.maxFar = d.shadowFar; csm.updateFrustums(); }
+  }
+  // a sky light: its source prefiltered (PMREM) into the scene's environment; the sky's own sun disc is left out (the sun
+  // light gives the highlights)
+  function refreshSky(s) {
+    s.pending = false;
+    let target;
+    if (s.source.what === 'environment') target = pmrem.fromEquirectangular(s.source.obj);
+    else {
+      if (!s.scene) { s.scene = new THREE.Scene(); const dome = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16), s.source.obj); dome.frustumCulled = false; s.scene.add(dome); }
+      const u = s.source.obj.uniforms;
+      u.uDisc.value = 0;
+      try { target = pmrem.fromScene(s.scene, 0, 0.1, 10, { size: s.size }); } finally { u.uDisc.value = 1; }
+    }
+    if (s.target) s.target.dispose();
+    s.target = target;
+    scene.environment = target.texture;
+    scene.environmentIntensity = s.intensity;
+    s.applied = true;
+  }
+  function sizePlanar(w) {
+    const k = w.scale * size.scale, rw = Math.max(16, Math.round(size.w * k)), rh = Math.max(16, Math.round(size.h * k));
+    if (w.rt.width !== rw || w.rt.height !== rh) w.rt.setSize(rw, rh);
+  }
+  // the planar reflection: the scene seen from the camera mirrored in the water's plane, into the water's target; the shadow
+  // maps of the frame are not drawn again
+  const mirror = new THREE.PerspectiveCamera();
+  function reflect(w, c) {
+    const h = w.obj.matrixWorld.elements[13];
+    const eye = new THREE.Vector3().setFromMatrixPosition(c.matrixWorld);
+    const ahead = new THREE.Vector3(0, 0, -1).applyMatrix4(c.matrixWorld);
+    const up = new THREE.Vector3(0, 1, 0).transformDirection(c.matrixWorld);
+    mirror.copy(c);
+    mirror.matrixAutoUpdate = true;
+    mirror.position.set(eye.x, 2 * h - eye.y, eye.z);
+    mirror.up.set(up.x, -up.y, up.z);
+    mirror.lookAt(ahead.x, 2 * h - ahead.y, ahead.z);
+    mirror.updateMatrixWorld(true);
+    mirror.projectionMatrix.copy(c.projectionMatrix);
+    mirror.projectionMatrixInverse.copy(c.projectionMatrixInverse);
+    w.mat.userData.dm.uniforms.uMirrorVP.value.multiplyMatrices(mirror.projectionMatrix, mirror.matrixWorldInverse);
+    const was = renderer.getRenderTarget(), auto = renderer.shadowMap.autoUpdate;
+    w.obj.visible = false;
+    renderer.shadowMap.autoUpdate = false;
+    try { renderer.setRenderTarget(w.rt); renderer.clear(); renderer.render(scene, mirror); }
+    finally { renderer.setRenderTarget(was); renderer.shadowMap.autoUpdate = auto; w.obj.visible = true; }
+  }
+
   rb.resize(Math.max(1, canvas.width || 300), Math.max(1, canvas.height || 150), 1);
   return rb;
 }

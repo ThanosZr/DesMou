@@ -13,12 +13,29 @@
 // keep the model's own materials (D446: a model is instanced as a whole, each of its meshes at the instance's matrix).
 // texture({..., flipY: false}) keeps the image's rows as they are, as glTF's UVs expect (default true: the GL convention).
 // pick(x, y).instance is the instance's index for instanced sets, null otherwise.
+//
+// Version 2 (D449, P2 of the plan: the sky, the light, the ground's materials, the water):
+// - environment(hdrBytes) takes a Radiance picture (.hdr, RGBE); its handle can be a material's texture (the `sky` kind's
+//   `map` and `mapB`) or the source of a `sky` light;
+// - the `sky` kind: the dome drawn behind everything (a sphere node with it follows the camera), a physically based
+//   daylight (Rayleigh and Mie scattering, the sun's disc) from the sun's elevation and azimuth, the moon and the stars by
+//   night, and up to two HDRIs blended over it (the timecycle's keys) above `mapFrom` degrees of elevation (an HDRI's own
+//   ground and buildings stay below it);
+// - the `water` kind draws: Gerstner waves (`waves` of them, `height` metres, `speed`) moved by frame({time}), the
+//   environment's reflection, and a planar reflection at `planar` of the drawing buffer's size (0: none);
+// - `pbr` gains `wetness` and `puddles` (wet asphalt: darker, smoother, standing water where a fixed world-space mask says)
+//   and `detail` (a fine procedural relief, for sand until its texture comes);
+// - lights: a `sun` with `shadow` is cascaded: `cascades` maps (1-4) of `shadowSize` over `shadowFar` metres from the
+//   camera (set at run time); a `sky` light lights the scene from its `source` (a `sky` material or an environment),
+//   re-read when set(light, 'refresh', true);
+// - fog({color, density}): exponential fog, its colour and density set at run time (made before compile());
+// - caps.lights lists the light types a backend draws and caps.fog says whether it has fog.
 
-export const RB_VERSION = 1;
+export const RB_VERSION = 2;
 
 export const RB_SHAPES = Object.freeze(['sphere', 'plane', 'box', 'ring']);
 export const RB_SPACES = Object.freeze(['srgb', 'linear']);
-export const RB_LIGHTS = Object.freeze(['sun', 'point', 'spot', 'ambient']);
+export const RB_LIGHTS = Object.freeze(['sun', 'point', 'spot', 'ambient', 'sky']);
 
 const num = (lo, hi) => ({ type: 'number', lo, hi });
 const colour = { type: 'colour' };
@@ -28,14 +45,20 @@ const flag = { type: 'boolean' };
 // kind -> parameter -> rule; a parameter not listed is refused
 export const RB_MATERIALS = Object.freeze({
   pbr: { color: colour, roughness: num(0, 1), metalness: num(0, 1), map: texture, normalMap: texture, armMap: texture,
-         emissive: colour, emissiveIntensity: num(0, 1e4), opacity: num(0, 1), shadows: flag },
+         emissive: colour, emissiveIntensity: num(0, 1e4), opacity: num(0, 1), shadows: flag,
+         wetness: num(0, 1), puddles: num(0, 1), detail: num(0, 1) },
   unlit: { color: colour, map: texture, opacity: num(0, 1), wireframe: flag },
   emissive: { color: colour, intensity: num(0, 1e4) },
-  water: { color: colour, roughness: num(0, 1), waves: num(0, 8), speed: num(0, 10) },
+  water: { color: colour, roughness: num(0, 1), waves: num(0, 8), speed: num(0, 10), height: num(0, 5), planar: num(0, 1) },
   foliage: { color: colour, map: texture, normalMap: texture, translucency: texture, bend: num(0, 1), flutter: num(0, 4) },
   line: { color: colour, opacity: num(0, 1), vertexColors: flag },
   point: { color: colour, size: num(0, 256), opacity: num(0, 1), sizeAttenuation: flag, vertexColors: flag },
   sprite: { color: colour, map: texture, size: num(0, 1e4), opacity: num(0, 1) },
+  // v2: angles in degrees (azimuth from north, -z, towards east, +x); intensity scales the whole dome (the key's exposure)
+  sky: { sunElevation: num(-90, 90), sunAzimuth: num(-360, 360), moonElevation: num(-90, 90), moonAzimuth: num(-360, 360),
+         turbidity: num(1, 20), rayleigh: num(0, 4), mie: num(0, 0.1), mieG: num(0, 0.9999), intensity: num(0, 100),
+         stars: num(0, 1), moon: num(0, 1), map: texture, mapB: texture, mix: num(0, 1), mapWeight: num(0, 1), mapIntensity: num(0, 100),
+         mapFrom: num(-10, 90) },
 });
 
 export const RB_PASSES = Object.freeze({
@@ -130,6 +153,15 @@ export function rbLight(desc) {
   out.shadowSize = desc.shadowSize || 1024;
   if (desc.cascades !== undefined && !(Number.isInteger(desc.cascades) && desc.cascades >= 1 && desc.cascades <= 4)) throw new RbError('bad-light', 'cascades');
   out.cascades = desc.cascades || 1;
+  // v2: how far from the camera the cascades reach (metres)
+  out.shadowFar = desc.shadowFar === undefined ? 120 : rbValue(num(10, 5000), desc.shadowFar, 'light.shadowFar');
+  // v2: a sky light's source (a `sky` material or an environment, checked by the backend) and its picture's size
+  if (desc.type === 'sky') {
+    if (!(Number.isInteger(desc.source) && desc.source > 0)) throw new RbError('bad-light', 'source');
+    out.source = desc.source;
+    if (desc.size !== undefined && ![32, 64, 128, 256].includes(desc.size)) throw new RbError('bad-light', 'size');
+    out.size = desc.size || 128;
+  } else if (desc.source !== undefined || desc.size !== undefined) throw new RbError('bad-light', 'source');
   return out;
 }
 
@@ -142,7 +174,21 @@ export function rbLightParam(name, value) {
   if (name === 'direction' || name === 'position') return vec3(value, 'light.' + name);
   if (name === 'color') return rbValue(colour, value, 'light.color');
   if (name === 'intensity') return rbValue(num(0, 1e5), value, 'light.intensity');
+  if (name === 'shadowFar') return rbValue(num(10, 5000), value, 'light.shadowFar');
+  if (name === 'refresh') return rbValue(flag, value, 'light.refresh');
   throw new RbError('unknown-param', 'light.' + name);
+}
+
+// v2: exponential fog
+export function rbFog(desc) {
+  const d = desc || {};
+  return { color: d.color === undefined ? 0x808080 : rbValue(colour, d.color, 'fog.color'),
+           density: d.density === undefined ? 0.002 : rbValue(num(0, 0.2), d.density, 'fog.density') };
+}
+export function rbFogParam(name, value) {
+  if (name === 'color') return rbValue(colour, value, 'fog.color');
+  if (name === 'density') return rbValue(num(0, 0.2), value, 'fog.density');
+  throw new RbError('unknown-param', 'fog.' + name);
 }
 
 export function rbCamera(desc) {
@@ -176,16 +222,28 @@ export async function rbConformance(rb) {
   for (let i = 0; i < 64; i++) { ms.set(I, 16 * i); ms[16 * i + 12] = (i % 8) * 2 - 7; ms[16 * i + 13] = 1; ms[16 * i + 14] = Math.floor(i / 8) * -2; }
   rb.transforms(many, ms, 0, 64);
   rb.visible(ground, true);
-  const sun = rb.light({ type: 'sun', intensity: 2, shadow: true, shadowSize: 1024 });
+  const sun = rb.light({ type: 'sun', intensity: 2, shadow: true, shadowSize: 1024, cascades: 2, shadowFar: 60 });
   rb.light({ type: 'ambient', intensity: 0.3 });
+  const v2 = rb.version >= 2;
+  if (v2 && rb.caps.kinds.includes('sky')) {
+    const sky = rb.material('sky', { sunElevation: 30, sunAzimuth: 120, turbidity: 3, intensity: 1 });
+    rb.node(sphere, sky, I);
+    if ((rb.caps.lights || []).includes('sky')) seen.skyLight = rb.light({ type: 'sky', source: sky, intensity: 0.5, size: 32 });
+    try { rb.light({ type: 'sky', source: sphere }); seen.badSource = 'accepted'; } catch (e) { seen.badSource = e.code; }
+  }
+  if (v2 && rb.caps.kinds.includes('water')) rb.node(plane, rb.material('water', { color: 0x16465f, waves: 4, height: 0.4, speed: 1 }), I);
+  if (v2 && rb.caps.fog) seen.fog = rb.fog({ color: 0x8899aa, density: 0.01 });
   const cam = rb.camera({ fov: 60, near: 0.1, far: 200 });
   const V = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 3, 14, 1]);
   rb.view(cam, V);
   rb.set(sun, 'direction', [0.4, -1, 0.3]);
+  if (v2) rb.set(sun, 'shadowFar', 80);
   for (const kind of RB_PASS_ORDER) if (rb.caps.passes.includes(kind)) rb.pass(kind, {});
   const built = await rb.compile();
   seen.compiled = typeof built.ms === 'number' && built.ms >= 0;
   rb.frame({ camera: cam, time: 0 });
+  if (seen.skyLight) rb.set(seen.skyLight, 'refresh', true);
+  if (seen.fog) rb.set(seen.fog, 'density', 0.02);
   rb.frame({ camera: cam, time: 1 / 60 });
   seen.stats = rb.stats();
   seen.pickMiss = rb.pick(-1, -1);
