@@ -5,7 +5,8 @@ import subprocess
 from pathlib import Path, PurePosixPath
 
 ROOTS = {'desmou', 'web', 'tests', 'tools', 'docs', 'fixtures', '.github', 'relay'}  # relay: R58 Worker source (D089)
-TOP = {'run.py', 'pyproject.toml', 'requirements.txt', 'requirements-pdf.txt', 'requirements-models.txt', 'requirements-window.txt', 'LICENSE', 'readme.md', 'README.md', '.gitignore'}
+TOP = {'run.py', 'pyproject.toml', 'requirements.txt', 'requirements-pdf.txt', 'requirements-models.txt', 'requirements-window.txt',
+       'LICENSE', 'readme.md', 'README.md', 'AGENTS.md', '.gitignore'}
 DENY = {'private', 'workspace', 'outbox', 'cache', 'backups', 'browser-profile', '__pycache__', '.venv', 'screenshots', 'node_modules', '.wrangler'}
 SUFFIX = {'.py', '.md', '.html', '.css', '.js', '.json', '.toml', '.txt', '.yml', '.yaml'}
 # D378: the identity's pictures (web/brand/): vector files are read as text and scanned like any source; the one raster preview (a GIF) is checked by its signature and size and
