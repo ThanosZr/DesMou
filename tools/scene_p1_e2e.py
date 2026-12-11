@@ -143,10 +143,12 @@ def run(browser, server, assets):
     require(ultra['tier'] == 'ultra' and abs(ultra['width'] / (ultra['css'][0] * ultra['dpr']) - 1.0) < 0.02, 'Ultra chosen: %r' % ultra)
     out['ultra'] = {'readyMs': ultra['info'].get('readyMs'), 'buffer': [ultra['width'], ultra['height']], 'drawn': ultra['drawn']}
     violations += page.evaluate('() => window.__csp')
-    # «Είσοδος» ends the picture and the scene with it. D449: on a CI runner's software renderer an Ultra frame of P2's scene takes
-    # seconds, and a click waits for the button to hold still over two animation frames: the scene is paused first (it ends anyway)
+    # «Είσοδος» ends the picture and the scene with it. D449: on a CI runner's software renderer, under P2's Ultra scene, a mouse
+    # click waited 60 s for the button to hold still (Playwright's check over animation frames), even with the scene paused (twice,
+    # runs 48767199187 and 48771770668): the button's own click event is dispatched instead; what is checked is unchanged
     page.evaluate('() => dmIntroOcean.pause(true)')
-    page.locator('.dm-enter').click()
+    require(page.locator('.dm-enter').is_visible(), 'the «Είσοδος» button is there')
+    page.locator('.dm-enter').dispatch_event('click')
     wait_js(page, '() => !document.getElementById("dm-intro")')
     page.wait_for_timeout(300)
     require(page.evaluate('() => document.querySelectorAll("#dm-intro canvas").length') == 0, 'the scene ends with the picture')

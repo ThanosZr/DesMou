@@ -202,6 +202,7 @@ jobs:
       - name: P1's gate (D446) for the scene engine in the startup picture; the scene's files installed above, the core from registry.npmjs.org
         run: python -m tools.scene_p1_e2e --assets "$RUNNER_TEMP/desmou-scene/cache/assets/scene-ocean-v2"
       - name: P2's gate (D449) for the scene engine; the day's cycle (sky, sun and moon, lamps) and every tier as plan §3; relative times only
+        if: success() || failure()  # its own verdict even when P1's step failed; the job fails if either does
         run: python -m tools.scene_p2_e2e --assets "$RUNNER_TEMP/desmou-scene/cache/assets/scene-ocean-v2"
 
   # USER D256/D257: every browser is one of three engines (Chromium; Firefox's Gecko; WebKit:
