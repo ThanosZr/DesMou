@@ -91,14 +91,18 @@ export function palmWind(T,material,map) {
     shader.uniforms.dmSeconds=time;
     shader.vertexShader=shader.vertexShader.replace('#include <common>',`#include <common>
       uniform float dmSeconds;`).replace('#include <begin_vertex>',`#include <begin_vertex>
-      vec3 world=(modelMatrix*vec4(transformed,1.)).xyz;
-      float phase=dmSeconds*1.35+modelMatrix[3].z*.18+modelMatrix[3].x*.31;
+      mat4 objectWorld=modelMatrix;
+      #ifdef USE_INSTANCING
+        objectWorld=modelMatrix*instanceMatrix;
+      #endif
+      vec3 world=(objectWorld*vec4(transformed,1.)).xyz;
+      float phase=dmSeconds*1.35+objectWorld[3].z*.18+objectWorld[3].x*.31;
       float bend=smoothstep(.22,9.,world.y);
       float leaves=smoothstep(4.5,7.,world.y);
       float gust=.18*sin(phase)+.083*sin(phase*1.73+.8);
       float flutter=.065*leaves*sin(dmSeconds*4.6+dot(world.xz,vec2(1.7,1.3)));
       vec3 wind=vec3(gust*bend+flutter,flutter*.62,.07*bend*cos(phase*.79));
-      mat3 basis=mat3(modelMatrix);
+      mat3 basis=mat3(objectWorld);
       transformed += (wind*basis)/vec3(dot(basis[0],basis[0]),dot(basis[1],basis[1]),dot(basis[2],basis[2]));`);
   };
   return {depth,advance(dt){time.value+=dt;}};

@@ -42,7 +42,7 @@ function oceanApplyPresentation(workspace) {
 function oceanStreetMount(host, { statusHost = host, onReady, onFallback } = {}) {
   const doc = host.ownerDocument;
   const greek = doc.documentElement.lang === 'el' || location.hash.endsWith(':el');
-  const label = greek ? 'Φόρτωση της 7th Street' : 'Loading 7th Street';
+  const label = greek ? 'Φόρτωση της Ίμπιζας' : 'Loading Ibiza';
   const canvasHost = doc.createElement('div'), badge = doc.createElement('span');
   const lifetime = new AbortController();
   const { signal } = lifetime;
@@ -72,8 +72,8 @@ function oceanStreetMount(host, { statusHost = host, onReady, onFallback } = {})
     badge.removeAttribute('aria-label');
     badge.removeAttribute('aria-valuenow');
     badge.textContent = missingCore
-      ? (greek ? '7th Street · Εγκατάσταση 3D από «Οδήγηση στο Ocean Drive»' : '7th Street · Install 3D from Drive Ocean Drive')
-      : (greek ? 'Το animation της 7th Street δεν άνοιξε.' : 'The 7th Street animation could not start.');
+      ? (greek ? 'Ibiza · Εγκατάσταση 3D από «Οδήγηση στο Ocean Drive»' : 'Ibiza · Install 3D from Drive Ocean Drive')
+      : (greek ? 'Το animation της Ίμπιζας δεν άνοιξε.' : 'The Ibiza animation could not start.');
     onFallback?.();
   }
 
@@ -93,7 +93,7 @@ function oceanStreetMount(host, { statusHost = host, onReady, onFallback } = {})
       progress(10);
       const hour = new Date().getHours();
       drive = await mountOceanDrive(canvasHost, {
-        signal, background: true, isPaused: () => paused,
+        signal, route: 'ibiza', background: true, isPaused: () => paused,
         night: hour < 7 || hour >= 19,
         onAsset(loaded, total) {
           if (state === 'loading') progress(10 + Math.floor(80 * loaded / total));

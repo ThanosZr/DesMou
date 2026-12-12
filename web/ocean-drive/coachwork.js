@@ -1,11 +1,17 @@
 // Fixed details are baked into one indexed buffer per finish on each rigid part.
 // The scene's existing disposer owns the finished buffers. Units are metres.
+const primitives = new WeakMap();
 export function workshop(T, parent) {
   const batches = new Map(), up = new T.Vector3(0,1,0);
   const point = new T.Vector3(), matrix = new T.Matrix4(), normal = new T.Matrix3();
-  const box = new T.BoxGeometry(), ball = new T.SphereGeometry(1,16,10);
-  const cylinder = new T.CylinderGeometry(1,1,1,12);
+  if (!primitives.has(T)) primitives.set(T,{
+    box:new T.BoxGeometry(),ball:new T.SphereGeometry(1,20,14),
+    cylinder:new T.CylinderGeometry(1,1,1,12),
+  });
+  const {box,ball,cylinder}=primitives.get(T);
+  let parts=0;
   function add(material,g,x=0,y=0,z=0,sx=1,sy=1,sz=1,rotation=new T.Quaternion()) {
+    parts++;
     if (!batches.has(material)) batches.set(material,{p:[],n:[],i:[]});
     const {p,n,i} = batches.get(material), base = p.length/3;
     matrix.compose(point.set(x,y,z),rotation,new T.Vector3(sx,sy,sz));
@@ -40,6 +46,8 @@ export function workshop(T, parent) {
       mesh.receiveShadow=true;
       parent.add(mesh);
     }
+    parent.userData.authoredParts=(parent.userData.authoredParts||0)+parts;
+    parts=0;
     batches.clear();
   }
   return {add,block,oval,link,tube,finish};

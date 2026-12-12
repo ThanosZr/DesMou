@@ -1,0 +1,80 @@
+// Millimetre-scale facial details in head space. Retain the original UVs and colour map.
+export function portrait(T,face,group,eyes) {
+  const geo=face.geometry, pos=geo.attributes.position;
+  const skin=face.material=face.material.clone();
+  skin.color.setHex(0xe4c6b3);skin.roughness=.69;
+  geo.setAttribute('restFace',pos.clone());
+  skin.onBeforeCompile=shader=>{
+    shader.vertexShader='attribute vec3 restFace; varying vec3 vRest;\n'+shader.vertexShader
+      .replace('#include <begin_vertex>','#include <begin_vertex>\n vRest=restFace;');
+    shader.fragmentShader='varying vec3 vRest;\n'+shader.fragmentShader
+      .replace('#include <color_fragment>',`#include <color_fragment>
+        vec3 p=vRest*1000.;
+        vec2 st=vec2(abs(p.x),p.y);
+        float grain=fract(sin(dot(floor(vec2(p.x+.34*p.z,p.y+.13*p.z)*2.5),vec2(12.99,48.73)))*1174.);
+        float cheek=smoothstep(14.,55.,st.x)*smoothstep(-2.,30.,p.z);
+        float beard=(1.-smoothstep(-28.,1.,p.y+14.-cheek*31.))*smoothstep(-8.,43.,p.z);
+        beard=max(beard,(1.-smoothstep(3.,11.,abs(p.y+14.+.13*st.x)))*(1.-smoothstep(14.,27.,st.x)));
+        beard*=smoothstep(4.,10.,length(vec2(st.x*.37,p.y+23.)));
+        float orbit=1.-smoothstep(6.,22.,length((st-vec2(30.,40.))*vec2(.65,1.3)));
+        float brow=1.-smoothstep(1.7,4.6,abs(p.y-52.-3.*sin((st.x-18.)*.092)));
+        brow*=smoothstep(9.,17.,st.x)*(1.-smoothstep(42.,54.,st.x))*smoothstep(55.,82.,p.z);
+        float underHair=1.-smoothstep(75.,96.,p.y);
+        diffuseColor.rgb*=mix(vec3(1.),vec3(.39,.38,.38),beard*(.31+.35*grain));
+        diffuseColor.rgb*=1.-.13*orbit-.12*(1.-underHair)-.07*grain;
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.038,.019,.012),brow*(.51+.31*grain));
+      `);
+  };
+  // Fitted brows follow the mesh instead of a decal on a flat billboard.
+  const strokes=[],ray=new T.Raycaster(),normal=new T.Vector3(0,0,-1);
+  face.updateMatrixWorld(true);
+  for(const [x,y,z] of eyes) {
+    const sign=Math.sign(x);
+    for(let i=0;i<60;i++){
+      const u=i/59,dx=sign*(.012+u*.039),dy=.052+.003*Math.sin((Math.abs(dx)-.018)*92);
+      ray.set(new T.Vector3(dx,dy,.145),normal);
+      const h=ray.intersectObject(face,false)[0];
+      if(!h)continue;
+      for(let j=0;j<3;j++){
+        const d=.002*Math.sin(i*17+j*2.2),len=.003*(1-.65*u);
+        strokes.push(dx,dy+d-.001,h.point.z+.00075,dx+sign*.003,dy+d+len,h.point.z+.0007);
+      }
+    }
+  }
+  const lines=new T.BufferGeometry();lines.setAttribute('position',new T.Float32BufferAttribute(strokes,3));
+  group.add(new T.LineSegments(lines,new T.LineBasicMaterial({color:0x342017,transparent:true,opacity:.24})));
+  const blink=pos.clone();
+  for(let i=0;i<pos.count;i++){
+    const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i),dx=Math.abs(x)-.02931,dy=y-.03887;
+    if(Math.abs(dx)>.017||Math.abs(dy)>.014||z<.089)continue;
+    const falloff=Math.max(0,Math.min(1,(.016-Math.abs(dx))/.005,(.014-Math.abs(dy))/.006));
+    const ny=y-falloff*(dy+.001);
+    const sphere=.083435+Math.sqrt(Math.max(0,.0122**2-dx**2-(ny-.03887)**2));
+    blink.setXYZ(i,x,ny,Math.max(z,sphere+.00025));
+  }
+  geo.morphAttributes.position=[blink];
+}
+
+// Specular cornea, limbal ring, iris fibres and catch-light move with gaze.
+export function eyePair(T,group,eyes) {
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=256;
+  const c=canvas.getContext('2d');c.translate(128,128);
+  c.fillStyle='#252824';c.beginPath();c.arc(0,0,127,0,Math.PI*2);c.fill();
+  for(let i=0;i<960;i++){
+    const t=i*.006545;
+    c.strokeStyle='hsl('+(42+Math.sin(i*13)*14)+' 29% '+(29+Math.sin(i*53)*10)+'%)';
+    c.lineWidth=1.7;c.beginPath();c.moveTo(40*Math.cos(t),40*Math.sin(t));
+    const r=109+8*Math.sin(i*14);c.lineTo(r*Math.cos(t),r*Math.sin(t));c.stroke();
+  }
+  c.fillStyle='#100d0b';c.beginPath();c.arc(0,0,53,0,Math.PI*2);c.fill();
+  c.fillStyle='#ffffe8';c.beginPath();c.arc(-27,-39,12,0,Math.PI*2);c.fill();
+  const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;
+  const iris=new T.MeshPhysicalMaterial({map,roughness:.18,clearcoat:1,transparent:true,alphaTest:.3});
+  const sclera=new T.MeshStandardMaterial({color:0xaaa49c,roughness:.33});
+  return eyes.map(([x,y,z])=>{
+    const eye=new T.Mesh(new T.SphereGeometry(.0119,32,20),sclera);
+    eye.position.set(x,y,z);group.add(eye);
+    const disc=new T.Mesh(new T.CircleGeometry(.00575,36),iris);
+    disc.position.z=.01199;eye.add(disc);return eye;
+  });
+}

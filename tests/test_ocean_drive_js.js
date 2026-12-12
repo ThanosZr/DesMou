@@ -9,6 +9,51 @@ const importDrive = file => {
 };
 
 async function main() {
+  const {IBIZA,progress,bounds,center,widthFactor,tangent,follow,sprint}=await importDrive('route.js');
+  assert.equal(IBIZA.initialX,center(0));
+  assert.equal(progress(0),0);
+  assert.ok(Math.abs(progress(IBIZA.end)-638.797)<.002);
+  for(let n=0;n<IBIZA.end;n+=.25){
+    assert.ok(progress(n+.25)>progress(n));
+    assert.ok(follow(n,14).north>n);
+    assert.ok(Math.abs((center(n+.01)-center(n-.01))/.02-Math.tan(tangent(n)))<1e-6);
+    for(const dir of [-1,1]){
+      const x=bounds(n,center(n)+dir*100);
+      assert.ok(Math.abs((x-center(n))/widthFactor(n)-dir*2.78)<1e-8);
+    }
+  }
+  const asUrl=s=>'data:text/javascript;base64,'+Buffer.from(s).toString('base64');
+  const read=name=>fs.readFileSync(path.join(__dirname,'..','web','ocean-drive',name),'utf8');
+  const {passBy}=await import(asUrl(read('pass.js').replace('./route.js',asUrl(read('route.js')))));
+  const passage=(n,reduce)=>passBy(center(n),n,tangent(n),14,3,reduce);
+  const approach=passage(31),passing=passage(52),depart=passage(78);
+  assert.ok(approach.doppler>1&&depart.doppler<1&&passing.gain>approach.gain);
+  assert.ok(approach.pan>0&&depart.pan<0);
+  assert.equal(passage(52,true).shake,0);
+  assert.ok(Math.abs(passing.shake)<.0025&&passage(110).lift===1);
+  const clock=sprint();
+  clock.advance(5,0,false,false,false);assert.equal(clock.read().time,0);
+  clock.advance(.5,1,true,false,true);clock.advance(.5,2,true,false,true);
+  clock.advance(1,IBIZA.end,true,false,false);assert.equal(clock.read().best,4);
+  clock.advance(8,IBIZA.end,true,false,false);assert.equal(clock.read().time,4);
+  clock.reset();clock.advance(.5,1,true,true,false);clock.advance(.5,IBIZA.end,true,false,false);
+  assert.equal(clock.read().best,4);assert.equal(clock.read().assisted,true);
+  const {mooring,wave}=await importDrive('coast.js');
+  const floating=mooring(86,9);
+  const evolve=hz=>{
+    floating.reset();let p;const results=[];
+    for(let i=1;i<=hz*10;i++){
+      p=floating.advance(1/hz);
+      assert.ok(Math.abs(p.y)<.38 && Math.abs(p.v)<1.9 && Math.abs(p.rx)<.54);
+      if(i%hz===0)results.push(p);
+    }
+    assert.deepEqual(floating.advance(0),p);
+    return results;
+  };
+  const at120=evolve(120);
+  assert.deepEqual(evolve(30),at120);assert.deepEqual(evolve(60),at120);
+  assert.ok(at120.some(p=>Math.abs(p.y-wave(86,9,p.t))>.02));
+  assert.ok(at120.some(p=>Math.abs(p.rz)>.04));
   const { signedTravel,animateAxles,suspension } = await importDrive('motion.js');
   const start = {x:-1,north:6}, end = {x:2,north:10};
   assert.equal(signedTravel(start,end,0),5);

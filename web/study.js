@@ -1,0 +1,247 @@
+'use strict';
+// D464: one problem, its pinned statement/solution and private notes on that exact blob.
+// Reuse the safe Markdown tree: a heading inside code/math never splits a study step.
+const studyWords={
+    el:{done:'Το ολοκλήρωσα',resume:'Πρώτο εκκρεμές βήμα',count:(a,b)=>a+' από '+b+' ολοκληρωμένα',
+        search:'Εύρεση στις σημειώσεις μου',discard:'Να κλείσει η μελέτη και να χαθούν οι μη αποθηκευμένες αλλαγές;',
+        changed:'Η πρόοδος άλλαξε σε άλλο παράθυρο. Ελέγξτε την ενημερωμένη έκδοση και δοκιμάστε ξανά.',open:'Μελέτη θέματος',statement:'Εκφώνηση',solution:'Λύση',reveal:'Εμφάνιση λύσης',hide:'Απόκρυψη λύσης',
+        next:'Επόμενο βήμα',all:'Όλα τα βήματα',step:'Βήμα',close:'Κλείσιμο',source:'Πηγή και έκδοση',
+        missing:'Η εκφώνηση δεν περιλαμβάνεται στο Markdown.',pdf:'Προβολή της εκφώνησης PDF εδώ',loading:'Φόρτωση εκφώνησης…',
+        private:'Οι σημειώσεις μένουν στη συσκευή σου, στη συγκεκριμένη έκδοση και στο συγκεκριμένο βήμα.',
+        note:'Σημείωση για αυτό το βήμα',save:'Αποθήκευση σημείωσης',saved:'Αποθηκεύτηκε σε αυτή την έκδοση.',
+        conflict:'Η σημείωση άλλαξε σε άλλο παράθυρο. Το κείμενό σου διατηρήθηκε. Διάβασε πρώτα την αποθηκευμένη σημείωση.',
+        latest:'Ανάγνωση αποθηκευμένης σημείωσης',review:'Αποθηκευμένη σημείωση',retry:'Διάβασα τη σημείωση — αποθήκευση του δικού μου κειμένου',
+        history:'Εκδόσεις που άνοιξες σε αυτή τη συσκευή',none:'Δεν υπάρχουν σημειώσεις σε αυτή την έκδοση.',
+        more:'Εμφανίζονται οι 24 πιο πρόσφατες εκδόσεις που άνοιξες.',current:'Τρέχουσα προβολή',raw:'Ολόκληρο το αρχείο',
+        line:'Γραμμή πηγής',unreviewed:'Χωρίς επιβεβαιωμένη σφραγίδα ελέγχου',feedback:'Σχόλια ελέγχου',
+        empty:'Δεν υπάρχει χωριστή λύση σε αυτό το αρχείο.',failed:'Δεν ήταν δυνατή η φόρτωση. Δοκίμασε ξανά.',
+        pdfFailed:'Δεν ήταν δυνατή η φόρτωση της εκφώνησης PDF.',mathMissing:'Οι τύποι εμφανίζονται προσωρινά ως TeX.',mathInstall:'Ενεργοποίηση μαθηματικών τύπων',
+        installing:'Εγκατάσταση μαθηματικών τύπων…',mathFailed:'Η εγκατάσταση δεν ολοκληρώθηκε. Δοκίμασε ξανά.',
+        progress:(a,b)=>`${a} από ${b} βήματα ανοιχτά`,notes:n=>`${n} σημειώσεις`},
+    en:{done:'Completed',resume:'First incomplete step',count:(a,b)=>a+' of '+b+' complete',
+        search:'Find in my notes',discard:'Close this problem and discard unsaved changes?',
+        changed:'Progress changed in another window. Check the updated state and try again.',open:'Study problem',statement:'Statement',solution:'Solution',reveal:'Reveal solution',hide:'Hide solution',
+        next:'Next step',all:'All steps',step:'Step',close:'Close',source:'Source and revision',
+        missing:'The statement is not included in this Markdown file.',pdf:'Read the PDF statement here',loading:'Loading statement…',
+        private:'Notes stay on this device, attached to this exact revision and step.',
+        note:'Note for this step',save:'Save note',saved:'Saved on this revision.',
+        conflict:'The note changed in another window. Your text was kept. Read the saved note first.',
+        latest:'Read saved note',review:'Saved note',retry:'I read the note — save my text',
+        history:'Revisions opened on this device',none:'There are no notes on this revision.',
+        more:'Showing the 24 most recently opened revisions.',current:'Current view',raw:'Whole file',
+        line:'Source line',unreviewed:'No verified review stamp',feedback:'Review comments',
+        empty:'There is no separate solution in this file.',failed:'Could not load. Try again.',
+        pdfFailed:'Could not load the PDF statement.',mathMissing:'Formulas are temporarily shown as TeX.',mathInstall:'Enable mathematical formulas',
+        installing:'Installing mathematical formulas…',mathFailed:'Installation did not finish. Try again.',
+        progress:(a,b)=>`${a} of ${b} steps open`,notes:n=>`${n} notes`}
+};
+const studyWord=(key,...args)=>{const v=studyWords[lang==='el'?'el':'en'][key];return typeof v==='function'?v(...args):v;};
+function studySections(text){
+    const lines=mdSplit(text),blocks=mdParse(text),label=b=>lines[b.line-1].replace(/^\s*#{1,6}\s*/,'').replace(/\s*#+\s*$/,'').trim();
+    const heading=(b,re)=>b.t==='h'&&re.test(wfNorm(label(b)));
+    const isStatement=b=>heading(b,/^(εκφωνηση|statement|question)(\s|:|$)/);
+    const isSolution=b=>heading(b,/^(λυση|solution|απαντηση|answer)(\s|:|$)/);
+    const isStep=b=>heading(b,/^(βημα|step)\s/);
+    let title='',body=blocks;
+    if(blocks[0]?.t==='h'&&blocks[0].level===1){title=label(blocks[0]);body=blocks.slice(1);}
+    let statement=[],solution=[],reading=false;
+    for(const b of body){
+        if(isStatement(b)){reading=true;continue;}
+        if(isSolution(b)){reading=false;continue;}
+        if(reading&&isStep(b))reading=false;
+        (reading?statement:solution).push(b);
+    }
+    const steps=[];
+    for(const b of solution){
+        if(b.t==='h'&&b.level<=3)steps.push({title:label(b),line:b.line,blocks:[b]});
+        else{
+            if(!steps.length)steps.push({title:'',line:b.line,blocks:[]});
+            steps.at(-1).blocks.push(b);
+        }
+    }
+    // An ordinary numbered solution remains a useful step sequence without inventing sections.
+    if(steps.length===1&&steps[0].blocks.length===1&&steps[0].blocks[0].t==='list'&&steps[0].blocks[0].ordered){
+        const list=steps[0].blocks[0];return {title,statement,steps:list.items.map(item=>({title:'',line:item.line,blocks:item}))};
+    }
+    return {title,statement,steps};
+}
+function studyButton(item,exam,review={},number){
+    const b=button(studyWord('open'),e=>wfRun(()=>studyOpen(e.currentTarget.ownerDocument,item,exam,review,number)));
+    b.className='wf-file study-open';b.dataset.studyOpen=item.path;
+    if(item.problem)b.append(' · '+wfw('pubProblem',item.problem));
+    return b;
+}
+async function studyOpen(doc,item,exam,review={},number){
+    const route=number?'/api/workflow/board/open':'/api/workflow/published/open';
+    const request={path:item.path,sha:item.sha,...(number?{number}:{})};
+    const ref=await wfApi(route,request);
+    if(ref.format!=='markdown')throw Error('Markdown expected');
+    const parsed=studySections(ref.text),dialog=doc.createElement('dialog');
+    dialog.className='study-dialog';dialog.dataset.study='1';dialog.setAttribute('aria-label',parsed.title||ref.name);
+    const el=(tag,text,cls)=>{const n=doc.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n;};
+    const act=(text,fn,cls)=>{const b=el('button',text,cls);b.type='button';b.onclick=fn;return b;};
+    const render=(parent,blocks)=>{const a=el('div',null,'md-preview');mdBlocksDom(doc,a,blocks);parent.append(a);return a;};
+    const controller=new AbortController(),urls=new Map();let snapshot=ref.study,pdf=null,alive=true,mathTimer=0;
+    const editors=[];
+    const acceptSnapshot=(next,line)=>{
+        snapshot=next;
+        update();
+        for(const editor of editors){
+            const text=next.value.notes.find(n=>n.line===editor.line)?.text||'';
+            // Reading one conflicting step never authorizes overwriting another stale step.
+            if(editor.line===line||text===editor.stored){editor.expected=next.revision;editor.stored=text;}
+        }
+    };
+    const head=el('header'),names=el('div');names.append(el('small',studyWord('open')),el('h2',parsed.title||ref.name));
+    const dirty=()=>editors.some(e=>e.input.value!==e.baseline);
+    const requestClose=()=>{if(!dirty()||doc.defaultView.confirm(studyWord('discard')))dialog.close();};
+    dialog.addEventListener('cancel',e=>{e.preventDefault();requestClose();});
+    const close=act(studyWord('close'),requestClose);close.autofocus=true;head.append(names,close);
+    const meta=el('details',null,'study-source');meta.append(el('summary',studyWord('source')),
+        el('p',ref.repo+' · '+ref.path),el('code',ref.sha));
+    if(review.stamp)meta.append(el('p',wfStampText(review.stamp)),el('code',review.stamp.line));
+    else meta.append(el('p',studyWord('unreviewed')));
+    meta.append(act(studyWord('raw'),()=>wfMarkdownReader(doc,ref,route,request)));
+    const content=el('div',null,'study-content'),statement=el('section',null,'study-statement');
+    statement.append(el('h3',studyWord('statement')));
+    if(parsed.statement.length)render(statement,parsed.statement);
+    else statement.append(el('p',studyWord('missing'),'study-muted'));
+    if(exam?.statement){
+        const load=act(studyWord('pdf'),async()=>{
+            load.disabled=true;load.textContent=studyWord('loading');
+            try{
+                const s=exam.statement,req={path:s.path,sha:s.sha,...(number?{number}:{})};
+                // A submission may use the published statement: only request a PR path when the statement belongs to it.
+                const statementRoute=exam.statementNumber?'/api/workflow/board/open':'/api/workflow/published/open';
+                if(exam.statementNumber)req.number=exam.statementNumber;else delete req.number;
+                const pinned=await wfApi(statementRoute,req);if(!alive)return;
+                pdf=el('section',null,'study-pdf');statement.append(pdf);
+                pdfPanel(pdf,{id:'study-'+crypto.randomUUID(),kind:'document',ref:pinned,page:1,zoom:90});
+                load.remove();
+            }catch{if(alive){load.disabled=false;load.textContent=studyWord('pdfFailed')+' '+studyWord('pdf');}}
+        },'study-pdf-open');statement.append(load);
+    }
+    const solution=el('section',null,'study-solution');solution.append(el('h3',studyWord('solution')));
+    const area=el('div');area.dataset.studySteps='1';area.hidden=true;
+    const progress=el('p',null,'study-muted');progress.setAttribute('aria-live','polite');
+    const details=[],completed=el('p',null,'study-muted'),notice=el('p',null,'study-muted');
+    completed.setAttribute('aria-live','polite');notice.setAttribute('aria-live','polite');
+    function jump(editor){
+        if(!editor)return;
+        editor.d.open=true;
+        const summary=editor.d.querySelector('summary');
+        summary.focus();summary.scrollIntoView({block:'center'});
+    }
+    const resume=act(studyWord('resume'),()=>jump(editors.find(e=>!e.box.checked)));
+    const search=el('input'),hits=el('div',null,'study-actions');
+    search.type='search';search.placeholder=studyWord('search');search.setAttribute('aria-label',search.placeholder);
+    function findNotes(){
+        hits.replaceChildren();
+        const q=search.value.trim().toLocaleLowerCase();
+        if(!q)return;
+        for(const e of editors)if(e.input.value.toLocaleLowerCase().includes(q))
+            hits.append(act(e.title,()=>{jump(e);e.input.focus();}));
+        if(!hits.childElementCount)hits.textContent=studyWord('notes',0);
+    }
+    search.oninput=findNotes;
+    const update=()=>{
+        progress.textContent=studyWord('progress',details.filter(d=>d.open).length,details.length);
+        const done=new Set(snapshot.value.done||[]);
+        for(const e of editors)e.box.checked=done.has(e.line);
+        const n=editors.filter(e=>e.box.checked).length;
+        completed.textContent=studyWord('count',n,details.length);resume.disabled=n===details.length;
+    };
+    const actions=el('div',null,'study-actions');actions.append(act(studyWord('next'),()=>{const next=details.find(d=>!d.open);if(next)next.open=true;update();}),
+        act(studyWord('all'),()=>{for(const d of details)d.open=true;update();}),progress,resume,completed,search);area.append(actions,hits,notice);
+    for(const [i,step] of parsed.steps.entries()){
+        const d=el('details',null,'study-step');d.dataset.studyStep=String(step.line);details.push(d);d.ontoggle=update;
+        const title=step.title||studyWord('step')+' '+(i+1);d.append(el('summary',title));
+        const stepBody=el('div',null,'study-step-body');
+        render(stepBody,step.blocks[0]?.t==='h'?step.blocks.slice(1):step.blocks);
+        const notes=el('div',null,'study-notes'),label=el('label',studyWord('note'));
+        const input=el('textarea');input.maxLength=4000;input.rows=3;input.dataset.studyNote=String(step.line);
+        input.value=snapshot.value.notes.find(n=>n.line===step.line)?.text||'';label.append(input);
+        const box=el('input'),mark=el('label',studyWord('done'));
+        box.type='checkbox';box.dataset.studyComplete=String(step.line);mark.prepend(box);stepBody.append(mark);
+        const editor={line:step.line,expected:snapshot.revision,stored:input.value,baseline:input.value,input,d,title,box};
+        editors.push(editor);input.oninput=findNotes;
+        box.onchange=async()=>{
+            const done=box.checked;
+            notice.textContent='';box.disabled=true;
+            try{
+                const next=await wfApi('/api/workflow/study/note',{id:snapshot.id,expected:snapshot.revision,line:step.line,done});
+                if(alive)acceptSnapshot(next,null);
+            }catch(e){
+                if(!alive)return;
+                if(e.status===409){
+                    try{
+                        const latest=await wfApi('/api/workflow/study/read',{id:snapshot.id});
+                        if(alive)acceptSnapshot(latest,null);
+                    }catch{notice.textContent=studyWord('failed');return;}
+                    notice.textContent=studyWord('changed');
+                }else notice.textContent=wfTr(e.message);
+            }finally{if(alive){box.disabled=false;update();}}
+        };
+        const status=el('p',null,'study-note-status');status.setAttribute('role','status');
+        const save=act(studyWord('save'),async()=>{
+            save.disabled=true;
+            try{const text=input.value;const saved=await wfApi('/api/workflow/study/note',{id:snapshot.id,expected:editor.expected,line:step.line,text});
+                if(!alive)return;acceptSnapshot(saved,step.line);editor.baseline=text;status.textContent=studyWord('saved');refresh.hidden=true;historyLoaded=false;
+            }catch(e){if(!alive)return;status.textContent=e.status===409?studyWord('conflict'):wfTr(e.message);
+                if(e.status===409){refresh.hidden=false;save.disabled=true;}}
+            finally{if(alive&&refresh.hidden)save.disabled=false;}
+        });
+        const refresh=act(studyWord('latest'),async()=>{
+            refresh.disabled=true;
+            try{const latest=await wfApi('/api/workflow/study/read',{id:snapshot.id});if(!alive)return;acceptSnapshot(latest,step.line);
+                const stored=latest.value.notes.find(n=>n.line===step.line)?.text||studyWord('none');
+                status.replaceChildren(el('strong',studyWord('review')),el('pre',stored));
+                save.textContent=studyWord('retry');save.disabled=false;refresh.hidden=true;
+            }catch(e){if(alive)status.textContent=wfTr(e.message);}finally{refresh.disabled=false;}
+        });refresh.hidden=true;
+        notes.append(label,el('small',studyWord('line')+' '+step.line),save,refresh,status);stepBody.append(notes);d.append(stepBody);area.append(d);
+    }
+    if(!parsed.steps.length)area.append(el('p',studyWord('empty')));
+    const reveal=act(studyWord('reveal'),()=>{area.hidden=!area.hidden;reveal.textContent=studyWord(area.hidden?'reveal':'hide');
+        reveal.setAttribute('aria-expanded',String(!area.hidden));if(!area.hidden&&!details.some(d=>d.open)&&details[0])details[0].open=true;update();},'study-reveal');
+    reveal.setAttribute('aria-expanded','false');reveal.dataset.studyReveal='1';solution.append(reveal,area,el('p',studyWord('private'),'study-private'));
+    const history=el('details',null,'study-history'),historyBody=el('div');let historyLoaded=false;
+    history.append(el('summary',studyWord('history')),historyBody);
+    history.ontoggle=async()=>{
+        if(!history.open||historyLoaded)return;
+        try{const h=await wfApi('/api/workflow/study/read',{id:snapshot.id});if(!alive)return;historyBody.replaceChildren();
+            for(const version of h.versions){const row=el('div',null,'study-version');
+                row.append(el('code',version.sha),el('span',studyWord('notes',version.notes)));
+                if(version.id===snapshot.id)row.append(el('small',studyWord('current')));
+                else row.append(act(studyWord('review'),async()=>{
+                    try{const old=await wfApi('/api/workflow/study/read',{id:version.id});if(!alive)return;
+                        let list=row.querySelector('ul');if(!list){list=el('ul');row.append(list);}list.replaceChildren();
+                        if(!old.value.notes.length)list.append(el('li',studyWord('none')));
+                        for(const note of old.value.notes)list.append(el('li',studyWord('line')+' '+note.line+': '+note.text));
+                    }catch(e){if(alive)row.append(el('p',wfTr(e.message)));}
+                }));historyBody.append(row);}
+            if(h.more)historyBody.append(el('p',studyWord('more')));historyLoaded=true;
+        }catch(e){if(alive)historyBody.replaceChildren(el('p',wfTr(e.message)));}
+    };
+    content.append(statement,solution);
+    dialog.append(head,meta,content,history);
+    if(review.comments?.length){const feedback=el('section',null,'study-feedback');feedback.append(el('h3',studyWord('feedback')),wfBoardComments(review.comments,'study:'+ref.sha));dialog.append(feedback);}
+    dialog.addEventListener('close',()=>{alive=false;clearTimeout(mathTimer);controller.abort();pdf?.cleanup?.();for(const url of urls.values())URL.revokeObjectURL(url);dialog.remove();},{once:true});
+    doc.body.append(dialog);dialog.showModal();update();
+    mdMath(dialog).then(result=>{
+        if(!alive||result.katex||!result.math)return;
+        const notice=el('div',null,'study-math-notice'),message=el('span',studyWord('mathMissing'));
+        const install=act(studyWord('mathInstall'),async()=>{
+            install.disabled=true;message.textContent=studyWord('installing');const deadline=Date.now()+120000;
+            const poll=async()=>{
+                try{const state=await api('/api/tex');if(!alive)return;
+                    if(state.assets?.katex?.installed){mdKatexPromise=null;for(const e of dialog.querySelectorAll('.md-raw'))e.classList.remove('md-raw');await mdMath(dialog);notice.remove();return;}
+                    if(state.assets?.job?.state==='failed'||Date.now()>deadline)throw Error('install');
+                    mathTimer=setTimeout(poll,700);
+                }catch{if(alive){install.disabled=false;message.textContent=studyWord('mathFailed');}}
+            };
+            try{await api('/api/assets/install',{});if(alive)poll();}catch{if(alive){install.disabled=false;message.textContent=studyWord('mathFailed');}}
+        });notice.append(message,install);meta.after(notice);
+    });
+    wfMarkdownFigures(dialog,ref.figures,route,request,controller.signal,urls);
+}

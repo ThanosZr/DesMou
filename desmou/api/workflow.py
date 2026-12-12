@@ -28,13 +28,15 @@ from desmou.workflow import board, forum, github, key as keys, model, package, p
 from desmou.workflow.auth import Credentials, DeviceLogin, token_link, valid_client_id, valid_token
 from desmou.workflow.github import Client, GitHubError, Waiting
 from desmou.workflow.store import OUTBOX_ID, validate_config
+from desmou.workflow import study
 
 POSTS = ('/api/github/status', '/api/github/config', '/api/github/login/start', '/api/github/login/state', '/api/github/login/cancel',
          '/api/github/token', '/api/github/logout', '/api/github/open',
          '/api/workflow/preview', '/api/workflow/prepare', '/api/workflow/outbox', '/api/workflow/send', '/api/workflow/discard',
          '/api/workflow/route', '/api/workflow/pulls', '/api/workflow/pull', '/api/workflow/pull/open',
          '/api/workflow/published', '/api/workflow/published/open', '/api/workflow/review', '/api/workflow/merge', '/api/workflow/key',
-         '/api/workflow/verify', '/api/workflow/forum', '/api/workflow/pdf/remove', '/api/workflow/kit', '/api/workflow/qr', '/api/workflow/board', '/api/workflow/board/open')
+         '/api/workflow/verify', '/api/workflow/forum', '/api/workflow/pdf/remove', '/api/workflow/kit', '/api/workflow/qr', '/api/workflow/board', '/api/workflow/board/open',
+         '/api/workflow/study/read', '/api/workflow/study/note')
 PDF_ROUTE = '/api/workflow/pdf'
 LIMIT = 65536
 # D393 (USER 08/12/2026 18:07-18:08: «να είναι έτοιμο και να μπορώ επίσης να κάνω sign in», «σκοπός είναι να μπαίνει κάποιος βρε και να μπορεί να κάνει
@@ -604,7 +606,10 @@ class WorkflowAPI:
             except ValueError as e:
                 raise Problem(409, str(e))
             root = path.rsplit('/', 1)[0] + '/'
+            with self.lock:
+                kept = study.snapshot(self.library, repo, path, item['sha'], title[:255], text, int(time.time()))
             return {'format': 'markdown', 'text': text, 'name': title[:255],
+                    'repo': repo, 'path': path, 'sha': item['sha'], 'study': kept,
                     'figures': {f['path'][len(root):]: f['sha'] for f in published.figure_files(item)}}
         data = self._read_blob(repo, item, published.MAX_PDF, 'the file is larger than 10 MiB: open it on GitHub')
         if self.community is None:
@@ -614,6 +619,43 @@ class WorkflowAPI:
         except ValueError:
             raise Problem(409, 'the file is not a PDF')
         return {'file': sha256, 'name': title[:255]}
+
+    def study_read(self, request):
+        if type(request) is not dict or set(request) != {'id'} or type(request['id']) is not str or not study.ID.fullmatch(request['id']):
+            raise ValueError('invalid request')
+        with self.lock:
+            row = self.library.get('study', request['id'])
+            if row is None or row.value is None:
+                raise KeyError('study')
+            return {'id': row.entity_id, 'value': row.value, 'revision': row.revision,
+                    **study.history(self.library, row.value)}
+
+    def study_note(self, request):
+        progress = type(request) is dict and 'done' in request
+        field = 'done' if progress else 'text'
+        if (type(request) is not dict or set(request) != {'id', 'expected', 'line', field}
+                or type(request['id']) is not str or not study.ID.fullmatch(request['id'])
+                or type(request['line']) is not int
+                or (type(request['done']) is not bool if progress else not study.valid_text(request['text'], 4000))):
+            raise ValueError('invalid request')
+        with self.lock:
+            row = self.library.get('study', request['id'])
+            if row is None or row.value is None:
+                raise KeyError('study')
+            if row.revision != request['expected']:
+                raise RevisionConflict('study revision conflict')
+            if not 1 <= request['line'] <= row.value['lines']:
+                raise ValueError('invalid request')
+            if progress:
+                done = set(row.value.get('done', []))
+                (done.add if request['done'] else done.discard)(request['line'])
+                saved = self.library.save('study', row.entity_id, {**row.value, 'done': sorted(done)}, row.revision)
+                return {'id': saved.entity_id, 'value': saved.value, 'revision': saved.revision}
+            notes = [n for n in row.value['notes'] if n['line'] != request['line']]
+            if request['text'].strip():
+                notes.append({'line': request['line'], 'text': request['text'].strip(), 'updated': int(time.time())})
+            saved = self.library.save('study', row.entity_id, {**row.value, 'notes': notes}, row.revision)
+            return {'id': saved.entity_id, 'value': saved.value, 'revision': saved.revision}
 
     def published_open(self, request):
         """Open a file from the last listing of the default branch."""
@@ -1070,6 +1112,8 @@ def handle(handler, method):
             '/api/workflow/qr': lambda: api.qr(data),
             '/api/workflow/board': lambda: api.board_state(data),
             '/api/workflow/board/open': lambda: api.board_open(data),
+            '/api/workflow/study/read': lambda: api.study_read(data),
+            '/api/workflow/study/note': lambda: api.study_note(data),
         }
         result = routes[path]()
         if type(result) is tuple:

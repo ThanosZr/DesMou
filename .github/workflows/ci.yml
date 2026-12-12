@@ -51,6 +51,7 @@ jobs:
           node --check web/navigator.js
           node --check web/inbox.js
           node --check web/markdown.js
+          node --check web/study.js
           node --check web/docs.js
           node --check web/file_viewer.js
           node --check web/doctools.js
@@ -77,6 +78,7 @@ jobs:
           node --check web/threads.js
           node --check web/spaces.js
           node --check web/ocean.js
+          node -e "const fs=require('node:fs'),cp=require('node:child_process'); for(const file of fs.readdirSync('web/ocean-drive').filter(x=>x.endsWith('.js')))cp.execFileSync(process.execPath,['--input-type=module','--check'],{input:fs.readFileSync('web/ocean-drive/'+file)})"
           node --check web/scene-gate.js
           node --check web/scene/physics-worker.js
           node --check web/globe.js
@@ -86,6 +88,7 @@ jobs:
           node tests/test_pdf_js.js
           node tests/test_web_globals_js.js
           node tests/test_markdown_js.js
+          node tests/test_study_js.js
           node tests/test_doctools_js.js
           node tests/test_coursemap_js.js
           node tests/test_organize_js.js

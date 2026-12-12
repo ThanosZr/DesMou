@@ -1,5 +1,5 @@
 import { workshop, profile } from './coachwork.js';
-import { buildDriver } from './driver.js';
+import { buildDriver, ROADSTER_STATION } from './driver.js';
 
 // Printed dial faces. Keep the two needles separate so speed changes never
 // redraw a texture. Positive local Z points down the road, +X is driver's left.
@@ -49,7 +49,9 @@ function instrument(T,body,shop,x,metal,leather,needlePaint,speedometer) {
 }
 
 function bucketSeat(T,shop,x,saddle,leather,metal,seam) {
-  const back=[[.58,x,-.50,.21,.115],[.69,x,-.51,.255,.105],[.89,x,-.568,.259,.095],
+  shop.add(saddle,profile(T,[[.587,x,-.32,.19,.23],[.606,x,-.32,.213,.254],
+    [.621,x,-.32,.20,.245],[.627,x,-.32,.17,.22]],28));
+  const back=[[.58,x,-.588,.21,.095],[.69,x,-.60,.255,.095],[.89,x,-.603,.259,.085],
     [1.046,x,-.613,.262,.087],[1.098,x,-.628,.223,.080],[1.13,x,-.642,.141,.064],
     [1.132,x,-.642,.001,.001]];
   shop.add(leather,profile(T,back,28));
@@ -62,7 +64,7 @@ function bucketSeat(T,shop,x,saddle,leather,metal,seam) {
       [x+sign*.166,1.04,-.529],[x+sign*.124,1.086,-.542]],.003);
   }
   for (let i=-3;i<=3;i++) {
-    const z=-.529-.005*i*i;
+    const z=-.564-.005*i*i;
     shop.link(saddle,[x+.041*i,.79,z+.06],[x+.041*i,1.066,z-.026],.023);
   }
   shop.add(saddle,profile(T,[[1.156,x,-.66,.002,.001],[1.164,x,-.66,.126,.055],
@@ -96,22 +98,22 @@ function steeringWheel(T,wheel,leather,metal,seam) {
   shop.finish();
 }
 
-export function buildCockpit(T,body,materials) {
+export function buildCockpit(T,body,materials,headTemplate) {
   const leather = new T.MeshStandardMaterial({color:0x171c22,roughness:.65});
-  const saddle = new T.MeshStandardMaterial({color:0x934626,roughness:.57});
-  const seam = new T.MeshStandardMaterial({color:0xf0af6c,roughness:.52});
+  const saddle = new T.MeshStandardMaterial({color:0x582e20,roughness:.52});
+  const seam = new T.MeshStandardMaterial({color:0xb48960,roughness:.52});
   const metal = materials.rim;
   const needlePaint=new T.MeshBasicMaterial({color:0xff6138,toneMapped:false});
   const glass = new T.MeshPhysicalMaterial({
-    transparent:true,opacity:.056,roughness:.1,metalness:.27,color:0x8acfdc,side:T.DoubleSide,depthWrite:false,
+    transparent:true,opacity:.122,roughness:.1,metalness:.27,color:0x8acfdc,side:T.DoubleSide,depthWrite:false,
   });
   const shop=workshop(T,body);
   const {block,link,oval,tube}=shop;
   for(const side of [-1,1]) {
     bucketSeat(T,shop,side*.34,saddle,leather,metal,seam);
-    block(leather,side*.709,.662,-.035,.074,.36,1.52);
-    block(saddle,side*.68,.758,-.035,.03,.13,1.44);
-    link(metal,[side*.672,.824,.57],[side*.672,.824,-.70],.007);
+    const door=body.getObjectByName(side>0?'door-left':'door-right');
+    const insert=new T.Mesh(new T.BoxGeometry(.03,.13,1.28),saddle);
+    insert.position.set(side*.651,.752,-.035).sub(door.position);door.add(insert);
     link(metal,[side*.77,.84,.83],[side*.67,1.53,.47],.026);
     link(leather,[side*.743,.84,.82],[side*.647,1.53,.46],.023);
     tube(leather,[[side*.025,.925,.68],[side*.19,.927,.69],[side*.53,.925,.72]],.006);
@@ -133,7 +135,11 @@ export function buildCockpit(T,body,materials) {
     const mesh=new T.Mesh(shape.rotateY(Math.PI),metal);
     mesh.position.set(x,y,z);
     mirrors.push(mesh);
-    body.add(mesh);
+    if(x===0)body.add(mesh);
+    else{
+      const door=body.getObjectByName(x>0?'door-left':'door-right');
+      mesh.position.sub(door.position);door.add(mesh);
+    }
   }
   reflector(new T.PlaneGeometry(.22,.059),0,1.46,.395,.20,.60);
   for(const side of [-1,1]) {
@@ -141,7 +147,8 @@ export function buildCockpit(T,body,materials) {
     reflector(face,side*.924,.915,.407,side>0?0:.69,.31);
   }
   block(leather,0,.543,-.029,1.47,.085,1.19);
-  block(leather,0,.746,.5,1.47,.295,.25);
+  // Leave the actual footwell open below the dashboard.
+  block(leather,0,.873,.5,1.47,.064,.25);
   block(saddle,0,.641,-.02,.216,.145,.88);
   block(leather,0,.758,.246,.18,.16,.12);
   for(let i=0;i<5;i++) block(metal,-.012+i*.034,.778,.182,.016,.023,.022);
@@ -158,21 +165,38 @@ export function buildCockpit(T,body,materials) {
   }
   const speed=instrument(T,body,shop,.255,metal,leather,needlePaint,true);
   const revs=instrument(T,body,shop,.425,metal,leather,needlePaint,false);
+  // Pedal surfaces correspond to the driver's left rest, accelerator and
+  // brake targets. Their rubber ribs are part of the static cockpit batch.
+  for(const [x,z] of [[.46,.625],[.235,.648],[.328,.645]]) {
+    block(metal,x,.596,z,.074,.018,.105);
+    for(let i=-2;i<=2;i++)block(leather,x,.607,z+i*.018,.060,.005,.006);
+    link(metal,[x,.584,z+.04],[x,.72,z+.11],.007);
+  }
   shop.finish();
   const column=new T.Group(), wheel=new T.Group();
-  column.position.set(.34,.99,.238);
-  column.rotation.x=.32;
+  column.position.fromArray(ROADSTER_STATION.column);
+  column.rotation.x=ROADSTER_STATION.rake;
   body.add(column);
   column.add(wheel);
   steeringWheel(T,wheel,leather,metal,seam);
-  const occupant=buildDriver(T,body,column,wheel,metal);
+  let occupant=null,lastView='road';
+  function occupy(template){
+    const old=occupant;
+    old?.root.removeFromParent();
+    occupant=template?buildDriver(T,body,column,wheel,template):null;
+    occupant?.visibility(lastView);
+    return old;
+  }
+  if(headTemplate)occupy(headTemplate);
   function setView(view) {
-    occupant.driver.visible=view==='chase';
+    lastView=view;occupant?.visibility(view);
     for (const mesh of mirrors) mesh.material=view==='cockpit'?mirror:metal;
   }
-  return {mirror,mirrors,setView,arms:occupant.arms,wheel,speed,update(steer,velocity,night) {
+  return {mirror,mirrors,setView,occupy,station:ROADSTER_STATION,column,wheel,speed,
+    get arms(){return occupant?.arms??[];},get human(){return occupant;},reset(){occupant?.reset();},
+    update(steer,velocity,night,dt=0,pose={}) {
     wheel.rotation.z=steer*3.1;
-    occupant.update(steer,night);
+    occupant?.update(steer,night,dt,{...pose,speed:velocity});
     leather.emissive.setHex(night?0x080c11:0);
     speed.rotation.z=-2.35+4.7*Math.min(1,Math.abs(velocity)*3.6/60);
     // No drivetrain telemetry is available. The left instrument is illustrative.

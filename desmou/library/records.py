@@ -8,6 +8,7 @@ from desmou.core.organize import validate as validate_organize
 from desmou.core.annotations import validate as validate_annotations
 from desmou.core.ink import validate as validate_ink
 from desmou.workflow.store import validate_config as validate_github, validate_outbox
+from desmou.workflow.study import validate as validate_study
 
 FIELDS = {
     'course': 'title selected identity_status sources',
@@ -43,6 +44,7 @@ FIELDS = {
     # where GitHub pages open) and the outbox of prepared submissions; desmou.workflow.store.
     'github': 'repo client_id app window keep_signin',  # app (D387): the GitHub App's name, '' in a record kept before it existed
     'outbox': 'doc_id repo folder base branch license title fingerprint files created state pull sent_at previous',
+    'study': 'repo path sha title lines seen notes',
 }
 DOCUMENT_FORMATS = ('markdown', 'latex')
 DOCUMENT_TEMPLATES = ('solution', 'thesis', 'blank')
@@ -123,6 +125,8 @@ def encode(kind, entity_id, value):
         fields = FIELDS[kind].split()
         if kind == 'github' and type(value) is dict and 'app' not in value:
             fields.remove('app')  # written before the App's name existed
+        if kind == 'study' and type(value) is dict and 'done' in value:
+            fields.append('done')  # records predating completion tracking have no done list
         p.object_fields(value, fields)
     v = value
     if kind == 'course':
@@ -180,6 +184,8 @@ def encode(kind, entity_id, value):
         validate_github(entity_id, v)
     elif kind == 'outbox':
         validate_outbox(entity_id, v)
+    elif kind == 'study':
+        validate_study(entity_id, v)
     elif kind == 'attachment':
         ident(v['course_id']); p.require(p.match(SHA256, v['sha256'])); file_name(v['name'])
         p.require(p.integer(v['size'], 1, MAX_ATTACHMENT_SIZE) and v['media'] in ATTACHMENT_MEDIA)

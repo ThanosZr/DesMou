@@ -34,6 +34,13 @@ export function suspension(initialSpeed=0) {
     const accel = clamp((speed-lastSpeed)/dt,8);
     const moving = distance!==lastDistance;
     const ripple = moving ? .008*Math.sin(distance*1.7)+.004*Math.sin(distance*4.3) : 0;
+    if(physics?.wheels){
+      // Already sprung by Rapier. Do not apply a second, distance-driven bounce.
+      body.rise=physics.heave;body.tilt=physics.pitch;body.lean=physics.roll;
+      velocity.rise=velocity.tilt=velocity.lean=0;
+      lastSpeed=speed;lastDistance=distance;
+      return body;
+    }
     const target = {
       rise:clamp((physics?.heave ?? 0)*.55+ripple,.033),
       tilt:clamp(physics?.pitch ?? (accel*.0037+ripple*.4),.032),

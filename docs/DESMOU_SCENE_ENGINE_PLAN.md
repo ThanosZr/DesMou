@@ -246,3 +246,11 @@ P0 authorised by the owner (D439: «Ναι, ξεκίνα την P0»), with the 
 - R. Craig Coulter, *Implementation of the Pure Pursuit Path Tracking Algorithm*, CMU-RI-TR-92-01 (1992): the
   geometry and the effect of the look-ahead distance.
   https://www.ri.cmu.edu/publications/implementation-of-the-pure-pursuit-path-tracking-algorithm/
+
+## P5 update · D466 · December 2026
+
+The interactive street now runs a bounded buoyancy model for seven markers with shared surface displacement, heave, damping and slope response. See [0.45 review and measurements](DESMOU_STREET_045.md). Unconstrained vessel motion, measured water interaction and expanded scene fidelity remain open. The street benchmark does not replace the standalone engine harness.
+
+## Ibiza · D468–469
+
+Use the original Ibiza coast as the primary interactive driving environment. Keep comparison cameras and measurements for each quality tier. Next visual work starts with a readable owner reference and equal field-of-view frames. Priorities include vegetation silhouettes and occlusion, rock stratification, boat decks and contact shadows, far waves, paint and driver close-ups. The temporary film is produced separately. See [0.46](DESMOU_IBIZA_046.md).

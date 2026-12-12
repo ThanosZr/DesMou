@@ -59,6 +59,47 @@ async function checkVehicleMotion(RAPIER) {
   assert.deepEqual(run({x:.2,heading:.01},{automatic:true},8).trace,auto.trace,
     'a new vehicle from the same pose reproduces the drive');
 
+  // Inspect the same street patch at several render cadences. Compare poses at
+  // integer seconds, including the four ray contacts and the filtered acceleration.
+  const street={street:true,north:7,speed:5};
+  const pass=run(street,{power:1},3,1);
+  for(const batch of [2,4])assert.deepEqual(run(street,{power:1},3,batch).trace,pass.trace);
+  const crossing=createVehicleMotion(RAPIER,{x:0,...street},0);
+  let peak=0,front=null,rear=null,load=0;
+  try {
+    for(let i=0;i<360;i++){
+      const state=crossing.advance(VEHICLE_STEP,{...idle,power:1});
+      assert.equal(state.wheels.length,4);
+      for(const [j,w] of state.wheels.entries()){
+        assert.ok(Number.isFinite(w.load)&&Number.isFinite(w.height)&&w.load>=0);
+        if(!w.contact)continue;
+        peak=Math.max(peak,w.height);load=Math.max(load,w.load);
+        if(w.height>.01){if(j<2)front??=i;else rear??=i;}
+      }
+      if(i===90)assert.deepEqual(crossing.advance(0,idle),state);
+    }
+    assert.ok(peak>.031&&peak<.036&&front!==null&&rear>front&&load>0,'axles follow the raised joint in sequence');
+    assert.ok(crossing.pose().wheels.every(w=>w.contact&&Math.abs(w.height)<.001));
+  } finally {crossing.close();}
+  const course=await readFile(join(__dirname,'../web/ocean-drive/route.js'));
+  const {IBIZA,follow,center,widthFactor}=await import('data:text/javascript;base64,'+course.toString('base64'));
+  let islandError=0,finalNorth=0,peakSpeed=0;
+  for(const wet of [false,true]){
+    const lap=createVehicleMotion(RAPIER,{x:IBIZA.initialX,north:0,heading:IBIZA.heading,island:true},0);
+    try{
+      let pose=lap.pose();
+      for(let i=0;i<80*60;i++){
+        const goal=follow(pose.north,pose.speed);
+        pose=lap.advance(1/60,{...idle,automatic:true,wet,goal,headroom:IBIZA.end-pose.north});
+        islandError=Math.max(islandError,Math.abs(pose.x-center(pose.north))/widthFactor(pose.north));
+        peakSpeed=Math.max(peakSpeed,pose.speed);
+        if(pose.north>=IBIZA.end-.1 && Math.abs(pose.speed)<.13)break;
+      }
+      finalNorth=pose.north;
+      assert.ok(finalNorth>=IBIZA.end-.1 && finalNorth<IBIZA.end+.3 && islandError<1.6,
+        JSON.stringify({finalNorth,islandError,peakSpeed,wet,speed:pose.speed}));
+    }finally{lap.close();}
+  }
   const parked = createVehicleMotion(RAPIER,{x:0,north:0},0);
   try {
     let pose = parked.pose();
@@ -73,6 +114,8 @@ async function checkVehicleMotion(RAPIER) {
     assert.equal(parked.pose().speed,0);
   } finally { parked.close(); }
   return {
+    island:{islandError,finalNorth,peakSpeed},
+    bump_m:peak,front_tick:front,rear_tick:rear,peak_load_N:load,street_cadences:[30,60,120],
     brake_distance_m:+braking.stop.toFixed(2), brake_pitch_deg:+(braking.pitch*180/Math.PI).toFixed(2),
     lane_max_error_m:+auto.laneError.toFixed(3), same_30_and_120_hz:true,
   };

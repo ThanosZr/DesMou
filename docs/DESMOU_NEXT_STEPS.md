@@ -1,8 +1,17 @@
 # DesMou · Ενεργό πλάνο · v0.4 · 26/11/2026
 
-**Current · 0.43.0 candidate · D461–D462 · 12/12/2026.** The 7th Street drive has sculpted bodywork, alloy wheels, a driver with articulated arms and fitted gloves, a calibrated speedometer and three mirrors. See [decisions](DESMOU_DECISIONS_09.md). Keep this lab branch. Promotion to main needs separate approval after CI.
+**Current · 0.46.0 Ibiza candidate · D468–D470 · 12/12/2026.** Lab branch `lab-desmou-0.46.0-ibiza-coast` directly from certified main `c6bf810116604bd37c902b9326b929a95f58ab85`, incorporating the exact 0.45 tree. Read [Ibiza scope, controls, measurements and limitations](DESMOU_IBIZA_046.md). Publish only this completed lab candidate and verify CI on its exact SHA. Keep all lab branches. Main requires separate owner approval.
 
-**Next acceptance · R52.** Complete the [sandbox setup](DESMOU_SANDBOX_SETUP.md) and verify a licensed Markdown submission, two independent reviews, coordinator approval and merge, then the stamped course row signed out. The sandbox still has no roles or rulesets. For readiness, count work waiting solely on School infrastructure as complete until that infrastructure is available. GitHub acceptance, a clean-device pilot and release checks remain open. The scene still needs physical GPU measurements, comparison with street photos and P5 buoyancy.
+**Next visual pass.** Obtain a readable owner reference, match the camera, and bring up close landscape, vegetation, waterline, sailboats and character detail together. Check the first frame and time per frame again. The separate car and sunset film also takes place in Ibiza. Retain the open S007, PDF and R52 work below.
+
+**Previous · 0.45.0 candidate · D465–D467 · 12/12/2026.** `lab-desmou-0.45.0-driver-dynamics` directly on 0.43 main `c6bf810116604bd37c902b9326b929a95f58ab85`. The unshipped 0.44 tree and its study flow are incorporated. See [models, controls, measurements, S007 acceptance criteria and limitations](DESMOU_STREET_045.md). Preserve all lab branches. Publish this candidate once under D450 and verify jobs on its exact SHA. A separate approval is required for main.
+
+**Visual acceptance open.** Continue the neutral-day comparison with the owner. Prioritise close hand contact in motion, eyes, hair, cloth, hotel glazing, a livelier sidewalk and less repeated foliage and distant water. Recheck memory, startup, optional physics and the four tiers. Complete the PDF gate on the prepared runner. S007 T004, T006-A and T007 are partial slices, not closed epics.
+
+**Next acceptance · R52 and real-device review.** The [sandbox setup](DESMOU_SANDBOX_SETUP.md) still lacks roles, CODEOWNERS, PR template and both rulesets. A real licensed Markdown submission needs Solver, two independent Reviewers and Coordinator approval/merge, followed by verification of its stamped course row signed out. Local rehearsal does not close this gate. Review the new study flow on a clean device with a real student. Follow up the recorded on-device street timing with the separate engine harness and extend P5 beyond anchored markers. Work waiting solely on School infrastructure remains complete for the readiness assessment under D462; deployment/live verification stay recorded separately.
+
+**Previous · 0.43.0.** Main and the retained driver-detail lab were verified at `c6bf810116604bd37c902b9326b929a95f58ab85`, with 21 jobs passing across Foundation, WASM, Package and Browser (Browser attempt 2). The previous macOS PDF and Firefox member-card timing failures were retries, not fixes.
+
 
 **Previous · 0.42.0.** Main and the retained lab reached the same certified commit. D458 added rolling wheels, cockpit and Chase, D459 added channel search and D460 added private Navigator questions.
 

@@ -1,0 +1,203 @@
+"""Study problem through the real local UI/backend and a clearly labelled FAKE GitHub."""
+import argparse
+import json
+import os
+import runpy
+import tempfile
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from tools.browser_e2e import running_server, foreign_request
+from tools.e2e_engine import launch
+from tools.e2e_wait import wait_js
+from tools.fake_github import FakeGitHub
+from tools.synthetic_cache import seed, offline_public_sources
+from desmou.workflow.auth import Credentials, MemoryStore
+
+REPO = 'Org/Sandbox'
+PATH = '3ο_Εξάμηνο/Σήματα_και_Συστήματα/2025/ΕΠΑΝ/lysi_2/main.md'
+BODY = r'''# Ενέργεια διακριτού σήματος · Θέμα 2
+
+## Εκφώνηση
+Δίνεται $x[n]=(1/2)^n$ για $n\geq0$ και $x[n]=0$ για $n<0$.
+Υπολόγισε τη συνολική ενέργεια του σήματος σε αντίσταση $1\,\Omega$.
+
+## Λύση
+### Βήμα 1 · Ορισμός της ενέργειας
+Υψώνουμε το μέτρο του σήματος στο τετράγωνο:
+
+$$E=\sum_{n=0}^{\infty}|x[n]|^2=\sum_{n=0}^{\infty}(1/4)^n$$
+
+### Βήμα 2 · Γεωμετρική σειρά
+Ο λόγος είναι $r=1/4<1$, άρα η σειρά συγκλίνει:
+
+$$E=\frac{1}{1-1/4}=\frac{4}{3}$$
+
+### Βήμα 3 · Έλεγχος του αποτελέσματος
+Οι πρώτοι όροι $1+1/4+1/16$ δίνουν $1.3125$, κοντά στο $4/3$.
+'''
+
+
+def run(browser, server, fake, screenshots=None):
+    from playwright.sync_api import expect
+    context = browser.new_context(viewport={'width': 1280, 'height': 940}, reduced_motion='reduce')
+    errors, foreign = [], []
+    context.on('page', lambda p: p.on('pageerror', lambda e: errors.append(str(e))))
+    context.on('request', lambda r: foreign.append(r.url) if foreign_request(r.url, urlsplit(server.origin)) else None)
+    page = context.new_page()
+    page.goto(server.origin + '/#' + server.secret + ':el')
+    wait_js(page, '() => settingsLoaded === true && !!data?.snapshot')
+    page.locator('#github').click()
+    button = page.locator('[data-study-open]').first
+    expect(button).to_be_visible(timeout=20000)
+    button.click()
+    dialog = page.locator('dialog[data-study]')
+    expect(dialog.locator('.study-statement')).to_contain_text('Υπολόγισε τη συνολική ενέργεια')
+    expect(dialog.locator('[data-study-steps]')).to_be_hidden()
+    # Missing optional math assets must offer a deliberate install and preserve a retry.
+    # This failure injection tests the request method/UI; it never downloads an asset.
+    if not server.doc_assets.katex_installed():
+        attempts = []
+        def decline_install(route):
+            attempts.append(route.request.method)
+            route.fulfill(status=503, content_type='application/json', body='{}')
+        page.route('**/api/assets/install', decline_install)
+        install = dialog.get_by_role('button', name='Ενεργοποίηση μαθηματικών τύπων', exact=True)
+        expect(install).to_be_visible()
+        install.click()
+        expect(dialog.locator('.study-math-notice')).to_contain_text('Η εγκατάσταση δεν ολοκληρώθηκε')
+        expect(install).to_be_enabled()
+        assert attempts == ['POST'], attempts
+        page.unroute('**/api/assets/install', decline_install)
+    if screenshots:
+        dialog.screenshot(path=screenshots / 'study-question.png')
+    dialog.locator('[data-study-reveal]').click()
+    steps = dialog.locator('[data-study-step]')
+    expect(steps).to_have_count(3)
+    expect(steps.first).to_have_attribute('open', '')
+    expect(steps.nth(1)).not_to_have_attribute('open', '')
+    line = int(steps.first.get_attribute('data-study-step'))
+    note = steps.first.locator('textarea')
+    note.fill('Πρώτα τετράγωνο του μέτρου, μετά άθροισμα.')
+    steps.first.get_by_role('button', name='Αποθήκευση σημείωσης', exact=True).click()
+    expect(steps.first.locator('[role=status]')).to_have_text('Αποθηκεύτηκε σε αυτή την έκδοση.')
+    dialog.get_by_role('button', name='Επόμενο βήμα', exact=True).click()
+    expect(steps.nth(1)).to_have_attribute('open', '')
+    steps.nth(1).locator('textarea').fill('Το δικό μου πρόχειρο δεύτερου βήματος.')
+    if screenshots:
+        dialog.screenshot(path=screenshots / 'study-steps.png')
+    steps.first.locator('[data-study-complete]').check()
+    expect(dialog.get_by_text('1 από 3 ολοκληρωμένα')).to_be_visible()
+    dialog.get_by_role('button', name='Πρώτο εκκρεμές βήμα').click()
+    expect(steps.nth(1)).to_have_attribute('open', '')
+    dialog.get_by_role('searchbox').fill('τετράγωνο')
+    dialog.locator('.study-actions button').filter(has_text='Ορισμός').click()
+    expect(note).to_be_focused()
+    # The statement uses the real pinned PDF cache and sandboxed raster process in place.
+    dialog.locator('.study-pdf-open').click()
+    pdf = dialog.locator('.study-pdf')
+    expect(pdf).to_have_attribute('data-pdf-ready', '1:90', timeout=35000)
+    expect(pdf.locator('.pdf-viewport img')).to_be_visible()
+    pdf.locator('[data-pdf=next]').click()
+    expect(pdf).to_have_attribute('data-pdf-ready', '2:90', timeout=35000)
+    # A second dialog is another editor of the same stored revision. Preserve a stale draft.
+    listing = server.workflow.published()
+    item = listing['exams'][0]['solutions'][0]
+    page.evaluate('([item,exam]) => studyOpen(document,item,exam)', [item, listing['exams'][0]])
+    other = page.locator('dialog[data-study]').last
+    other.locator('[data-study-reveal]').click()
+    other.locator('textarea').first.fill('Νεότερη σημείωση από δεύτερο παράθυρο.')
+    other.locator('[data-study-step]').first.get_by_role('button', name='Αποθήκευση σημείωσης', exact=True).click()
+    expect(other.locator('[data-study-step]').first.locator('[role=status]')).to_have_text('Αποθηκεύτηκε σε αυτή την έκδοση.')
+    other.get_by_role('button', name='Επόμενο βήμα', exact=True).click()
+    other.locator('textarea').nth(1).fill('Νεότερη σημείωση δεύτερου βήματος.')
+    other.locator('[data-study-step]').nth(1).get_by_role('button', name='Αποθήκευση σημείωσης', exact=True).click()
+    expect(other.locator('[data-study-step]').nth(1).locator('[role=status]')).to_have_text('Αποθηκεύτηκε σε αυτή την έκδοση.')
+    other.get_by_role('button', name='Κλείσιμο', exact=True).click()
+    note.fill('Το δικό μου μη αποθηκευμένο κείμενο <script>alert(1)</script>')
+    steps.first.get_by_role('button', name='Αποθήκευση σημείωσης', exact=True).click()
+    expect(steps.first.locator('[role=status]')).to_contain_text('άλλαξε σε άλλο παράθυρο')
+    expect(note).to_have_value('Το δικό μου μη αποθηκευμένο κείμενο <script>alert(1)</script>')
+    expect(steps.first.get_by_role('button', name='Αποθήκευση σημείωσης', exact=True)).to_be_disabled()
+    steps.first.get_by_role('button', name='Ανάγνωση αποθηκευμένης σημείωσης', exact=True).click()
+    expect(steps.first.locator('[role=status]')).to_contain_text('Νεότερη σημείωση από δεύτερο παράθυρο.')
+    steps.first.get_by_role('button', name='Διάβασα τη σημείωση — αποθήκευση του δικού μου κειμένου', exact=True).click()
+    expect(steps.first.locator('[role=status]')).to_have_text('Αποθηκεύτηκε σε αυτή την έκδοση.')
+    steps.nth(1).get_by_role('button', name='Αποθήκευση σημείωσης', exact=True).click()
+    expect(steps.nth(1).locator('[role=status]')).to_contain_text('άλλαξε σε άλλο παράθυρο')
+    expect(steps.nth(1).locator('textarea')).to_have_value('Το δικό μου πρόχειρο δεύτερου βήματος.')
+    expect(dialog.locator('script')).to_have_count(0)
+    dialog.get_by_role('button', name='Κλείσιμο', exact=True).click()
+    expect(dialog).to_be_visible()
+    expect(steps.nth(1).locator('textarea')).to_have_value('Το δικό μου πρόχειρο δεύτερου βήματος.')
+    page.once('dialog', lambda ask: ask.accept())
+    page.keyboard.press('Escape')
+    expect(dialog).to_have_count(0)
+    # Updating the source changes the identity. Previous notes remain readable in local history.
+    fake.put_file(REPO, PATH, BODY.replace('κοντά στο', 'και πλησιάζουν το').encode(), 'Owner')
+    listing = server.workflow.published()
+    page.evaluate('([item,exam]) => studyOpen(document,item,exam)', [listing['exams'][0]['solutions'][0], listing['exams'][0]])
+    dialog = page.locator('dialog[data-study]')
+    dialog.locator('[data-study-reveal]').click()
+    expect(dialog.locator('textarea').first).to_have_value('')
+    expect(dialog.locator('[data-study-complete]').first).not_to_be_checked()
+    dialog.locator('.study-history > summary').click()
+    expect(dialog.locator('.study-version')).to_have_count(2)
+    dialog.locator('.study-history').get_by_role('button', name='Αποθηκευμένη σημείωση', exact=True).click()
+    expect(dialog.locator('.study-version ul')).to_contain_text('Το δικό μου μη αποθηκευμένο κείμενο <script>alert(1)</script>')
+    expect(dialog.locator('script')).to_have_count(0)
+    dialog.get_by_role('button', name='Κλείσιμο', exact=True).click()
+    page.set_viewport_size({'width': 390, 'height': 844})
+    page.evaluate('([item,exam]) => studyOpen(document,item,exam)', [listing['exams'][0]['solutions'][0], listing['exams'][0]])
+    dialog = page.locator('dialog[data-study]')
+    assert dialog.evaluate('(d) => d.scrollWidth <= d.clientWidth + 1')
+    if screenshots:
+        dialog.screenshot(path=screenshots / 'study-mobile.png')
+    assert not errors, errors
+    assert not foreign, foreign
+    writes = [c for c in fake.calls if c[0] != 'GET' and c[1].startswith('/repos/')]
+    assert not writes, writes
+    context.close()
+    return {'steps': 3, 'source_line': line, 'revision_history': 2, 'conflict_draft_preserved': True,
+            'foreign_requests': 0, 'repository_writes': 0, 'mobile_width': 390, 'inline_pdf_pages': 2,
+            'independent_step_conflicts': True}
+
+
+def main():
+    from playwright.sync_api import sync_playwright
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--browser')
+    p.add_argument('--assets', type=Path, help='Previously installed document asset cache')
+    p.add_argument('--screenshots', type=Path)
+    args = p.parse_args()
+    if args.screenshots:
+        args.screenshots.mkdir(parents=True, exist_ok=True)
+    fake = FakeGitHub().start()
+    os.environ['DESMOU_GITHUB_TEST_BASE'] = fake.base
+    fake.add_repo(REPO, 'Owner')
+    fake.put_file(REPO, PATH, BODY.encode(), 'Owner')
+    fixture = runpy.run_path(str(Path(__file__).resolve().parents[1] / 'tests/test_pdf_preview.py'))['fixture']
+    fake.put_file(REPO, PATH.rsplit('/', 2)[0] + '/thema.pdf', fixture(), 'Owner')
+    try:
+        with tempfile.TemporaryDirectory() as root, sync_playwright() as pw, offline_public_sources():
+            seed(root)
+            if args.assets:
+                import shutil
+                shutil.copytree(args.assets, Path(root) / 'cache' / 'assets', dirs_exist_ok=True)
+            with running_server(root) as server:
+                server.workflow.credentials = Credentials(MemoryStore())
+                server.workflow.set_config({'value': {'repo': REPO, 'client_id': 'Iv23liFAKEFAKEFAKE00', 'app': '',
+                                                      'window': 'browser', 'keep_signin': False}, 'expected': None})
+                browser = launch(pw, **({'executable_path': args.browser} if args.browser else {}))
+                try:
+                    result = run(browser, server, fake, args.screenshots)
+                finally:
+                    browser.close()
+    finally:
+        os.environ.pop('DESMOU_GITHUB_TEST_BASE', None)
+        fake.stop()
+    print(json.dumps({'study_e2e': 'passed', 'github': 'FAKE', **result}))
+
+
+if __name__ == '__main__':
+    main()

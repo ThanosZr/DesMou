@@ -506,11 +506,11 @@ class SettingsHTTP(unittest.TestCase):
                 self.assertEqual(get('/')[2], page.replace(Server.INTRO_OFF[0], b'<html lang="en" data-shell="new" data-scene="on" data-scene-engine="new" data-scene-quality="high">', 1))
                 revision = server.settings.read()['revision']
                 server.settings.write({'expected': revision, 'value': changed(workspace__scene=True, workspace__scene_engine='new')})
-                self.assertEqual(get('/')[2], page)  # Saved automatic selections follow 7th Street.
+                self.assertEqual(get('/')[2], page)  # Saved automatic selections follow Ibiza.
                 revision = server.settings.read()['revision']
                 server.settings.write({'expected': revision, 'value': changed(workspace__scene=False, workspace__scene_engine='film')})
                 self.assertEqual(server.settings.read()['value']['workspace']['scene_engine'], 'street')
-                self.assertEqual(get('/')[2], page)  # The previously saved film default follows 7th Street too.
+                self.assertEqual(get('/')[2], page)  # The previously saved film default follows Ibiza too.
                 revision = server.settings.read()['revision']
                 server.settings.write({'expected': revision, 'value': changed(workspace__scene=False, workspace__scene_engine='photo-film')})
                 self.assertEqual(get('/')[2], page.replace(Server.INTRO_OFF[0], b'<html lang="en" data-shell="new" data-scene-engine="film">', 1))

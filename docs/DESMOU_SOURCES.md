@@ -204,3 +204,15 @@ Nothing was downloaded for P3 or P4: the hotels are generated from the world's `
 - The Halton low-discrepancy sequence (bases 2 and 3) for the jitter's 8 positions.
 - The ACES filmic tone mapping and the colour grade's operations (white balance, lift/gamma/gain as a colourist's wheels, contrast, a hue rotation about the grey axis, saturation about luma), the GTA V timecycle's grade per key (Courrèges, plan §7): `web/scene/parts/grade.js`; the tone mapping is three.js's own (`ACESFilmicToneMapping`, MIT, R015) through pmndrs/postprocessing's `ToneMappingEffect` (Zlib, R016).
 - Miami Beach's art-deco hotels (pastel stucco, eyebrow ledges over the windows, vertical fins, stepped crowns, neon) as the generator's vocabulary; no picture or model of a real building is used.
+
+## D463 · Anatomical head graphical data · 12/12/2026
+
+MakeHuman system graphical assets under CC0 1.0, separately licensed from application source. The [complete manifest](DESMOU_HUMAN_ASSET.md) records the pinned commit, asset-pack provenance, original credits, input and output digests and the original rebuild script. This addition contains a head/neck and hair GLB with embedded unmodified skin/hair textures. The body assembly is original code. No new runtime package or service is introduced.
+
+## 0.45 · D465–D466
+
+[MakeHuman system assets, extra rig file and exact digest](DESMOU_HUMAN_ASSET.md) under CC0 1.0. No third-party executable or purchased model added. Photographic reference [Ocean Drive NB past 7th Street Miami Beach](https://commons.wikimedia.org/wiki/File:Ocean_Drive_NB_past_7th_Street_Miami_Beach.jpeg), Dough4872, CC BY-SA 4.0, used for study only. The photograph is not redistributed or mapped into the scene. The sport bodywork, assembly code, buoy geometry and water shader are authored locally. See [0.45 review and measurements](DESMOU_STREET_045.md).
+
+## D468 · Ibiza
+
+Original parametric route, landscape, maritime geometry, vegetation clusters, material shaders, procedural audio and camera movement. All third-party assets reuse the sources, hashes and licences already recorded for the street, driver and scene libraries. The island requests asphalt and normals, pavers, sand, grass, palm texture and two palm models, car and clothed human. The standalone preview carries source credits and MIT notices. No new external asset, recording or owner reference image has been incorporated.

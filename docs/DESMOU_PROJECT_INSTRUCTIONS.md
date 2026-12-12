@@ -1,7 +1,7 @@
 # DesMou — Open Engineering Workspace
 ## Οδηγίες έργου · v0.4 · 26/11/2026
 
-**Ενεργή κατάσταση:** DESMOU-S003, ενιαίο οικοσύστημα Tools & Materials. Επόμενο DESMOU-T001. Προτεινόμενο ιδιωτικό repository `ThanosZr/DesMou`· ο έλεγχος πρόσβασης επέστρεψε 404 στις 26/11/2026. Δεν υπάρχει επιβεβαιωμένο HEAD ή CI. Δες `DESMOU_NEXT_STEPS.md`.
+**Ενεργή κατάσταση (12/12/2026):** 0.46.0 lab candidate, D468–D470, από την πιστοποιημένη main 0.43.0 `c6bf810116604bd37c902b9326b929a95f58ab85`. Το δημόσιο `ThanosZr/DesMou` είναι η πηγή αλήθειας. Διάβασε πρώτα την κορυφή του `DESMOU_NEXT_STEPS.md` και τις τελευταίες αποφάσεις, μετά επαλήθευσε live refs/CI. Η D450 και η τελευταία παράδοση απαιτούν τοπική ολοκλήρωση, ένα τελικό lab push και χωριστή έγκριση main μετά το CI. Όλα τα lab branches διατηρούνται. Τα παλιότερα στάδια παρακάτω είναι ιστορικό και υπερισχύουν οι νεότερες εντολές.
 
 ## Σκοπός
 Ανοικτό, offline-first ακαδημαϊκό περιβάλλον εργασίας, αρχικά για τη ΣΗΜΜΥ ΕΜΠ. Η εφαρμογή υποστηρίζει την κοινότητα επίλυσης θεμάτων, όχι το αντίστροφο. Προσωπική βιβλιοθήκη, επεξεργασία λύσεων, αιτήματα, δύο ανεξάρτητοι έλεγχοι, συντονισμός και ελεγχόμενη δημοσίευση. Ξεχωριστός κώδικας εφαρμογής και αποθετήριο εκπαιδευτικού υλικού. Αρχικά Python και τοπικό GUI, χωρίς υποχρεωτικό hosting ή λογαριασμό για ανάγνωση/ιδιωτική εργασία. Απώτερος στόχος διανομή χωρίς προεγκατεστημένη Python.
@@ -80,3 +80,11 @@ What needs a server is built as a real system, not a mockup: DesMou's own infras
 
 ## USER decision — the subtitle (09/12/2026, D414 (d))
 Where DesMou describes itself, the description is «για την κοινότητα του ΕΜΠ» / «for the NTUA community», replacing «για φοιτητές ΣΗΜΜΥ ΕΜΠ» / «for ECE NTUA students» of D308 (2) in the section above. The line under the logo stays «Connect. Study. Create.» (D378); the header's chip «ECE NTUA» is the platform's current orientation (the catalogue's School, `web/brand.js`), not the description, and stays until another School's catalogue exists; nothing claims an official tie to NTUA (D298). Rules 1–11 and the sections above are unchanged.
+
+## 12 December 2026 · D465
+
+For new scene work, build reusable models and controls before composing the shot. Verify them independently and at their physical contact points, then show actual renderer frames as soon as available. Keep the Ocean Drive fleet sporting. Record concrete limitations of realism and physical modelling. See [0.45 review and measurements](DESMOU_STREET_045.md).
+
+## 12 December 2026 · D468
+
+The driving environment and the independent film now take inspiration from Ibiza. Keep the water visible from the route. An exact real-world layout is optional. Show actual renderer frames early. Assess realism separately at geometry, surface, light, atmosphere, movement and camera level. See [Ibiza](DESMOU_IBIZA_046.md).

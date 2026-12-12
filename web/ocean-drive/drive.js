@@ -2,22 +2,32 @@ import * as THREE from '/scene-lib/three/build/three.module.js';
 import { GLTFLoader } from '/scene-lib/three/examples/jsm/loaders/GLTFLoader.js';
 import { SKY_FRAGMENT, SKY_VERTEX } from '../scene/rb/three-glsl.js';
 import { VEHICLE_BODY } from '../scene/vehicle-motion.js';
-import { DRIVE, buildOceanWorld } from './world.js';
+import { makeMotor, lookout, passBy } from './pass.js';
+import { IBIZA, follow, progress, sprint, tangent } from './route.js';
+import { DRIVE as MIAMI, buildOceanWorld } from './world.js';
 import { signedTravel } from './motion.js';
 import { startVehicleWorker } from './physics-client.js';
 
 const clamp = (x, min, max) => Math.min(max, Math.max(min, x));
 
 const DAY = {
-  direction: new THREE.Vector3(.59, .71, .39).normalize(),
+  direction: new THREE.Vector3(.83, .67, .27).normalize(),
   sun: 0xffedcd, intensity: 2.92, skyIntensity: .79, environment: .97,
-  fill: .48, ground: 0xaaa18e, fog: 0xa3b6c8, density: .00235, exposure: .98,
+  fill: .48, ground: 0xaaa18e, fog: 0xa3b6c8, density: .00345, exposure: .98,
+};
+const DUSK = {
+  direction:new THREE.Vector3(-.69,.195,-.67).normalize(),
+  sun:0xffae6a,intensity:2.13,skyIntensity:.57,environment:.78,
+  fill:.64,ground:0xd19a81,fog:0xe6a286,density:.0049,exposure:1.17,
 };
 const NIGHT = {
   direction: new THREE.Vector3(-.62, .53, -.58).normalize(),
   sun: 0xa4b8dd, intensity: .16, skyIntensity: .165, environment: .98,
   fill: .245, ground: 0x8e8179, fog: 0x253049, density: .0048, exposure: 1.20,
 };
+const ISLAND_DAY={...DAY,direction:new THREE.Vector3(-.72,.9,-.35).normalize(),intensity:3.64,
+  fill:.66,environment:.83,skyIntensity:.78,exposure:.93};
+const ISLAND_SUNSET={...DUSK,direction:new THREE.Vector3(.89,.106,-.44).normalize(),intensity:3.64,fill:.45,skyIntensity:.84};
 const NIGHT_SUN = new THREE.Vector3(-.7,-.58,.4).normalize();
 
 // Render the same atmosphere into the background and the PBR environment.
@@ -45,13 +55,21 @@ function sky(scene, renderer) {
       ${SKY_FRAGMENT.replace('  gl_FragColor =', `
         vec2 p=dir.xz/(max(.025,dir.y)+.15)*3.7;
         float c=odNoise(p)*.56+odNoise(p*2.3)*.26+odNoise(p*4.5)*.12+odNoise(p*9.3)*.06;
-        float clouds=smoothstep(.58,.78,c)*smoothstep(.012,.13,dir.y);
-        vec3 clear=col*vec3(.36,.57,1.04);
-        vec3 day=mix(clear,vec3(.91,.94,.97),clouds*.88);
+        c=.89*c+.075*odNoise(p*16.)+.035*odNoise(p*32.);
+        float clouds=smoothstep(.495,.73,c)*smoothstep(.012,.19,dir.y);
+        // Reduce the high-altitude white veil while preserving low haze and the twilight gradient.
+        vec3 clear=col*mix(vec3(.32,.54,1.01),vec3(.079,.236,.74),smoothstep(.0,.37,dir.y));
+        vec3 day=mix(clear,vec3(1.,.98,.96)*(.84+.51*smoothstep(.5,.71,c)),clouds*.71);
         float haze=exp(-max(0.,dir.y)*5.5);
         vec3 citySky=mix(vec3(.012,.028,.078),vec3(.082,.106,.167),haze);
         citySky+=vec3(.09,.062,.047)*clouds;
-        col=mix(day,col+citySky,uNight);
+        float twilight=4.*uNight*(1.-uNight);
+        day=mix(day,mix(vec3(.25,.33,.62),vec3(1.,.47,.24),pow(haze,.68)),twilight);
+        col=mix(day,col+citySky,uNight*uNight);
+        float angle=max(dot(dir,uSun),0.);
+        float halo=pow(angle,26.)*.24+pow(angle,161.)*.41+pow(angle,1300.)*.83;
+        col+=vec3(1.,.51,.19)*twilight*halo;
+        col+=vec3(11.,6.,2.8)*twilight*smoothstep(.99993,.999965,angle)*uDisc;
         col=mix(mix(vec3(.20,.22,.24),vec3(.038,.031,.028),uNight),col,smoothstep(-.30,.025,dir.y));
         // The broad skylight includes neutral fill from the buildings and pavement.
         if (uDisc < 0.5 && uNight < 0.5) {
@@ -74,19 +92,19 @@ function sky(scene, renderer) {
   return {
     set(isNight, key) {
       const { uSun, uMoonI, uIntensity, uDisc } = material.uniforms;
-      night.value = Number(isNight);
-      uSun.value.copy(isNight ? NIGHT_SUN : DAY.direction);
+      night.value = (key===DUSK||key===ISLAND_SUNSET) ? .39 : Number(isNight);
+      uSun.value.copy(isNight ? NIGHT_SUN : key.direction);
       uMoonI.value = isNight ? .23 : 0;
       uIntensity.value = key.skyIntensity;
-      if (!maps.has(isNight)) {
+      if (!maps.has(key)) {
         uDisc.value = 0;
-        try { maps.set(isNight, pmrem.fromScene(environmentScene, 0, .1, 10, { size: 64 })); }
+        try { maps.set(key, pmrem.fromScene(environmentScene, 0, .1, 10, { size: 64 })); }
         finally { uDisc.value = 1; }
       }
-      scene.environment = maps.get(isNight).texture;
+      scene.environment = maps.get(key).texture;
       scene.environmentIntensity = key.environment;
     },
-    reflectStreet(world,isNight,north) {
+    reflectStreet(world,isNight,north,east) {
       // One filtered street probe per lighting preset. Exclude the cars
       // themselves and reuse the map for all bodywork and windows.
       if (!street.has(isNight)) {
@@ -94,7 +112,7 @@ function sky(scene, renderer) {
         world.vehicles.visible=false;
         renderer.shadowMap.autoUpdate=false;
         try {
-          const position=new THREE.Vector3(-1,1.32,-north-12);
+          const position=new THREE.Vector3(east,1.32,-north-(world.island?0:12));
           street.set(isNight,pmrem.fromScene(scene,0,.25,95,{position,size:64}));
         } finally {
           world.vehicles.visible=true;
@@ -103,7 +121,7 @@ function sky(scene, renderer) {
       }
       for (const paint of world.paintwork) {
         paint.envMap=street.get(isNight).texture;
-        paint.envMapIntensity=isNight ? 1.55 : .86;
+        paint.envMapIntensity=isNight===true ? 1.55 : .86;
         paint.needsUpdate=true;
       }
     },
@@ -156,8 +174,10 @@ function roadReflection(renderer, scene, camera, world) {
 }
 
 function disposeScene(scene) {
-  const geometries = new Set(), materials = new Set(), textures = new Set();
+  const geometries = new Set(), materials = new Set(), textures = new Set(), skeletons = new Set();
   scene.traverse(obj => {
+    if (obj.isInstancedMesh) obj.dispose();
+    if (obj.skeleton) skeletons.add(obj.skeleton);
     if (obj.geometry) geometries.add(obj.geometry);
     if (obj.customDepthMaterial) materials.add(obj.customDepthMaterial);
     if (!obj.material) return;
@@ -169,24 +189,29 @@ function disposeScene(scene) {
   for (const geometry of geometries) geometry.dispose();
   for (const material of materials) material.dispose();
   for (const texture of textures) texture.dispose();
+  for (const skeleton of skeletons) skeleton.dispose();
 }
 
 export async function mountOceanDrive(view, {
-  signal, onPosition, onPhysicsFailure, onAsset, onFirstFrame, onFailure,
-  night: initialNight = false, background = false, isPaused = () => false,
+  signal, onFrame, onPosition, onPhysicsFailure, onAsset, onFirstFrame, onFailure,
+  route='miami', night: initialNight = false, background = false, isPaused = () => false, quality=background?1:2,
 }) {
-  const renderer = new THREE.WebGLRenderer({ antialias: !background, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, background ? 1 : 1.5));
+  const island=route==='ibiza', DRIVE=island?IBIZA:MIAMI, race=island?sprint():null;
+  const startHeading=DRIVE.heading??0, roadYaw=island ? .135 : -.21;
+  let edge=false,motor=null;
+  if(!Number.isInteger(quality)||quality<0||quality>3)quality=2;
+  const renderer = new THREE.WebGLRenderer({ antialias: !background && quality>0, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, background ? 1 : [.76,1,1.5,2][quality]));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   const scene = new THREE.Scene();
   scene.fog = new THREE.FogExp2(0xb9c9d1,.00392);
-  const camera = new THREE.PerspectiveCamera(57,1,.14,450);
+  const camera = new THREE.PerspectiveCamera(island?54:57,1,.14,island?2000:450);
   const fill = new THREE.HemisphereLight(0xdce9fc);
   const sun = new THREE.DirectionalLight();
   sun.castShadow = true;
-  const shadowSize = background ? 1024 : 2048;
+  const shadowSize = Math.min(renderer.capabilities.maxTextureSize,background?1024:[512,1024,2048,4096][quality]);
   sun.shadow.mapSize.set(shadowSize,shadowSize);
   sun.shadow.camera.left = -48;
   sun.shadow.camera.right = 48;
@@ -228,25 +253,27 @@ export async function mountOceanDrive(view, {
   let asphaltReflection;
   let world;
   try {
-    world = await buildOceanWorld(THREE,GLTFLoader,scene,renderer,onAsset);
-    if (signal.aborted) { disposeScene(scene); renderer.dispose(); renderer.forceContextLoss(); return null; }
+    const build=island?(await import('./island.js')).buildIsland:buildOceanWorld;
+    world = await build(THREE,GLTFLoader,scene,renderer,onAsset,quality);
+    if (signal.aborted) { world.dispose?.();disposeScene(scene); renderer.dispose(); renderer.forceContextLoss(); return null; }
     atmosphere = sky(scene, renderer);
-    atmosphere.set(initialNight, initialNight ? NIGHT : DAY);
-    asphaltReflection = roadReflection(renderer,scene,camera,world);
+
+    if(!island)asphaltReflection = roadReflection(renderer,scene,camera,world);
   } catch (error) {
     atmosphere?.dispose();
     asphaltReflection?.dispose();
     disposeScene(scene); renderer.dispose(); renderer.forceContextLoss();
     throw error;
   }
-  let north=DRIVE.start,x=DRIVE.initialX,speed=0,heading=0,yaw=-.21,pitch=-.02,automatic=background,night=initialNight;
+  let north=DRIVE.start,x=DRIVE.initialX,speed=0,heading=startHeading,yaw=roadYaw,pitch=island?-.075:-.02,automatic=background,night=initialNight;
   let frame=0, prev=null, drag=null, redraw=true, shadowOrigin=NaN, mirrorTime=-Infinity, lastDraw=-Infinity;
-  let lastHud, reflectedNight;
+  let lastHud, reflectedNight, dusk=false, pendingTime=0;
   let paused=isPaused(), closed=false, painted=false;
-  let cameraMode = 'road', travel=0, steering=0, previousSpeed=0;
+  let cameraMode = island&&!background?'chase':'road', travel=0, steering=0, previousSpeed=0;
+  if(cameraMode==='chase')yaw=0;
   let physics = null, physicalPose = null;
   const head = { heave:0, pitch:0, roll:0 }, headVelocity = { heave:0, pitch:0, roll:0 };
-  const currentPose = () => ({ x,north,heading,speed });
+  const currentPose = () => ({ x,north,heading,speed,street:!island,island });
   const physicalDriver = () => ({ x,north,...VEHICLE_BODY });
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const input = new Set();
@@ -268,17 +295,19 @@ export async function mountOceanDrive(view, {
   observer.observe(view);
   resize();
 
+  const skyKey=()=>night?NIGHT:dusk?(island?ISLAND_SUNSET:DUSK):(island?ISLAND_DAY:DAY);
   function lighting() {
-    const key = night ? NIGHT : DAY;
+    const key=skyKey();
     fill.groundColor.setHex(key.ground);
     fill.intensity = key.fill;
     sun.color.setHex(key.sun);
     sun.intensity = key.intensity;
     scene.fog.color.setHex(key.fog);
-    scene.fog.density = key.density;
+    scene.fog.density = island ? (night ? .0035 : dusk ? .00265 : .00227) : key.density;
+    if(island&&!night&&!dusk)scene.fog.color.setHex(0xb9d7e3);
     renderer.toneMappingExposure = key.exposure;
     atmosphere.set(night, key);
-    world.light(night);
+    world.light(night,dusk,key.direction);
     shadowOrigin = NaN; rearTime=-Infinity;
     mirrorTime = -Infinity;
     redraw=true;
@@ -287,14 +316,15 @@ export async function mountOceanDrive(view, {
 
   function applyPhysicalPose(pose) {
     const next = world.limitDriver(physicalDriver(),{
-      x:clamp(pose.x,DRIVE.lane[0],DRIVE.lane[1]), north:clamp(pose.north,DRIVE.start,DRIVE.end),
+      x:island?pose.x:clamp(pose.x,DRIVE.lane[0],DRIVE.lane[1]), north:clamp(pose.north,DRIVE.start,DRIVE.end),
     });
     const stopX = next.x !== pose.x, stopNorth = next.north !== pose.north;
-    if (stopX || stopNorth) physics?.correct({...next,stopX,stopNorth});
+    edge=stopX;
+    if (stopX || stopNorth) physics?.correct({...next,stopX,stopNorth,alignment:island?tangent(next.north):undefined});
     travel += signedTravel({x,north},next,pose.heading);
     steering = pose.steering;
     ({x,north} = next);
-    heading = pose.heading;
+    heading = island&&(stopX||stopNorth)?tangent(north):pose.heading;
     speed = stopNorth ? 0 : pose.speed;
     if (automatic && north >= DRIVE.end-.1 && Math.abs(speed)<.13) automatic=false;
     physicalPose = pose;
@@ -303,7 +333,9 @@ export async function mountOceanDrive(view, {
 
   function moveHead(dt) {
     for (const key of ['heave','pitch','roll']) {
-      const target = clamp(physicalPose?.[key] ?? 0,-.12,.12);
+      const inertial=key==='pitch'?(physicalPose?.longitudinal??0)*.002:
+        key==='roll'?-(physicalPose?.lateral??0)*.003:0;
+      const target = clamp((physicalPose?.[key] ?? 0)+inertial,-.12,.12);
       const offset = target-head[key];
       if (Math.abs(offset)<1e-4 && Math.abs(headVelocity[key])<1e-3) {
         head[key]=target; headVelocity[key]=0;
@@ -337,84 +369,132 @@ export async function mountOceanDrive(view, {
     const moving = !!(power || steer || Math.abs(steering)>.001 || Math.abs(speed)>.01 ||
       (physics && (input.has('brake') || physicalPose?.braking)));
     if (!physics) {
-      steering += (steer*.34-steering)*(1-Math.exp(-dt*9));
-      if (!steer && Math.abs(steering)<.001) steering=0;
+      let demand=steer*.34;
+      if(island && automatic){
+        const goal=follow(north,speed),dx=goal.x-x,dz=goal.north-north;
+        demand=clamp(Math.atan2(5*Math.sin(Math.atan2(dx,dz)-heading),Math.hypot(dx,dz)),-.34,.34);
+      }
+      steering += (demand-steering)*(1-Math.exp(-dt*9));
+      if (!demand && Math.abs(steering)<.001) steering=0;
     }
     const ambient = !reducedMotion.matches;
     const driver = physicalDriver();
     if (moving || ambient) world.advanceTraffic(dt,driver);
-    if (moving && physics) {
-      const headroom = world.limitDriver(driver,{x,north:DRIVE.end}).north-north;
-      physics.step(dt,{ power,steer,headroom,automatic,brake:input.has('brake') });
+    if (physics && (moving || ambient)) {
+      const headroom = island?DRIVE.end-north:world.limitDriver(driver,{x,north:DRIVE.end}).north-north;
+      physics.step(dt,{ power,steer,headroom,automatic,wet:night,brake:input.has('brake'),
+        goal:island&&automatic?follow(north,speed):null });
     } else if (moving) {
-      const target = input.has('brake') ? 0 : power * (power<0 ? 2.8 : 7);
-      speed += (target-speed)*Math.min(1,dt*(target ? 1.8 : 4.65));
+      const target = input.has('brake') ? 0 : power * (power<0 ? 2.8 : island ? (automatic ? 14 : 22) : 7);
+      if(island){
+        const accel=target ? 4.6 : input.has('brake') ? 10 : 2.8;
+        speed+=clamp(target-speed,-dt*accel,dt*accel);
+      }else speed += (target-speed)*(1-Math.exp(-dt*(target ? 1.8 : 4.65)));
       // A bicycle model turns only while travelling, with the opposite
       // heading change in reverse. Assist recentering on the straight street.
       const turn = Math.tan(steering)*speed/2.5;
-      heading = clamp(heading+turn*dt,-.45,.45);
-      if (!steer) heading *= Math.exp(-Math.abs(speed)*dt*.64);
+      if(island){
+        const h=tangent(north);
+        heading=clamp(heading+turn*dt,h-.51,h+.51);
+      }else {
+        heading = clamp(heading+turn*dt,-.45,.45);
+        if (!steer) heading *= Math.exp(-Math.abs(speed)*dt*.64);
+      }
       const advance = Math.cos(heading)*dt;
       const desired = {
         north:clamp(north+speed*advance,DRIVE.start,DRIVE.end),
-        x:clamp(x+Math.sin(heading)*speed*dt,DRIVE.lane[0],DRIVE.lane[1]),
+        x:island?x+Math.sin(heading)*speed*dt:clamp(x+Math.sin(heading)*speed*dt,DRIVE.lane[0],DRIVE.lane[1]),
       };
       const next = world.limitDriver(driver,desired);
+      edge=next.x!==desired.x;
+      if(island&&edge){
+        const sign=Math.sign(next.x-desired.x)*Math.sign(speed);
+        heading=tangent(next.north)+sign*.1;
+        speed*=.75;
+      }
       if (advance > 0 && next.north !== desired.north) speed = (next.north-north)/advance;
       redraw ||= next.north!==north || next.x!==x || !!steer;
       travel += signedTravel(driver,next,heading);
       ({ x,north } = next);
       if (background && north === DRIVE.end) {
         north=DRIVE.start;
-        travel=0; x=DRIVE.initialX;
-        world.resetTraffic();
+        travel=0; x=DRIVE.initialX;heading=startHeading;steering=0;
+        pendingTime=0; input.clear();world.resetTraffic();
       } else if ((north === DRIVE.end && speed>0)||(north===DRIVE.start && speed<0)) { speed=0; automatic=false; }
     }
+    race?.advance(dt,north,power>0,automatic,edge);
     if (!physics && !moving && speed!==0) { speed=0; redraw=true; }
     if (physics || head.heave || head.pitch || head.roll) moveHead(dt);
+    pendingTime+=dt;
+    if (race && lastHud?.sprint?.active && !lastHud.sprint.finish && now-lastDraw>96)redraw=true;
     if (!redraw && !moving && (!ambient || now-lastDraw < 42)) return;
     redraw=false;
     lastDraw=now;
     if (!(Math.abs(north-shadowOrigin)<6)) {
       shadowOrigin=north;
-      sun.target.position.set(-5,0,-north-23);
-      sun.position.copy(sun.target.position).addScaledVector((night ? NIGHT : DAY).direction, 76);
+      sun.target.position.set(island?x:-5,0,-north-23);
+      sun.position.copy(sun.target.position).addScaledVector(skyKey().direction, 76);
     }
     const direction=heading+yaw;
     const eyeHeight=1.64+head.heave, roll=Math.sin(head.roll);
     const sn=Math.sin(heading), cs=Math.cos(heading);
     camera.up.set(Math.cos(direction)*roll,Math.cos(head.roll),Math.sin(direction)*roll);
-    if (cameraMode==='chase') {
-      const orbit=direction-.62;
-      const back=5.34*Math.max(1,1.45/camera.aspect);
-      camera.position.set(x-Math.sin(orbit)*back,2.02+head.heave-pitch*2.7,-north+Math.cos(orbit)*back);
-      camera.lookAt(x+sn*.5,.92,-north-cs*.5);
+    const point=island&&cameraMode==='pass'?passBy(x,north,heading,speed,now*.001,reducedMotion.matches):null;
+    motor?.update(dt,speed,power!==0,point);
+    if(point){
+      camera.up.set(0,1,0);
+      const lift=reducedMotion.matches?0:point.lift;
+      camera.position.set(lookout.x+11.7*lift,lookout.y+5.25*lift+point.shake,-lookout.north-3*lift);
+      camera.lookAt(camera.position.x+Math.sin(point.yaw),camera.position.y+Math.sin(point.pitch+point.shake),
+        camera.position.z-Math.cos(point.yaw));
+    }else if(island&&cameraMode==='coast'){
+      camera.position.set(x+4,10,-north+9);
+      const coastAngle=1.008+yaw,tilt=dusk?-.179:-.308;
+      camera.lookAt(camera.position.x+Math.sin(coastAngle)*60,
+        camera.position.y+60*Math.sin(tilt+pitch+.075),camera.position.z-Math.cos(coastAngle)*60);
+    }else if(cameraMode==='coast'){
+      camera.position.set(87.5,1.37,-3);
+      camera.lookAt(92,.63,-9);
+    }else if(cameraMode==='driver'){
+      camera.position.set(x-1.42*cs+1.04*sn,1.61,-north-1.04*cs-1.42*sn);
+      camera.lookAt(x-.34*cs,1.037,-north-.34*sn);
+    }else if (cameraMode==='chase') {
+      const orbit=island?direction+.185:direction-.62;
+      const back=(island?6.46:5.34)*Math.max(1,1.45/camera.aspect);
+      camera.position.set(x-Math.sin(orbit)*back,(island?2.89:2.02)+head.heave-pitch*2.7,-north+Math.cos(orbit)*back);
+      if(island)camera.lookAt(x+sn*3,1.12,-north-cs*3);
+      else camera.lookAt(x+sn*.5,.92,-north-cs*.5);
     } else {
       const cabin=cameraMode==='cockpit';
-      camera.position.set(x-(cabin ? .34*cs+.428*sn : 0),cabin ? 1.275+head.heave : eyeHeight,
+      camera.position.set(x-(cabin ? .34*cs+.428*sn : 0),cabin ? 1.303+head.heave : eyeHeight,
         -north+(cabin ? .428*cs-.34*sn : 0));
       camera.lookAt(camera.position.x+Math.sin(direction)*25,
         camera.position.y+Math.sin(pitch+head.pitch-(cabin ? .133 : 0))*25,camera.position.z-Math.cos(direction)*25);
     }
     const braking=input.has('brake') || !!physicalPose?.braking || Math.abs(speed)<Math.abs(previousSpeed)-.025;
     previousSpeed=speed;
-    world.updateView(north,dt,{x,heading,speed,steering,braking,distance:travel,physics:physicalPose},cameraMode,ambient);
-    const distance = north-DRIVE.start, kmh = Math.abs(speed)*3.6;
-    if (lastHud?.distance !== distance || lastHud.speed !== kmh || lastHud.automatic !== automatic) {
-      lastHud = { distance, speed:kmh, automatic };
+    world.updateView(north,pendingTime,{x,heading,speed,steering,braking,distance:travel,physics:physicalPose},cameraMode,ambient);
+    pendingTime=0;
+    const distance = island?progress(north):north-DRIVE.start, kmh = Math.abs(speed)*3.6;
+    const split=race?.read(),tenths=Math.floor((split?.time??0)*10);
+    if ((race && (lastHud?.tenths !== tenths || lastHud?.sprint?.active !== split.active)) || lastHud?.distance !== distance || lastHud.speed !== kmh || lastHud.automatic !== automatic) {
+      lastHud = { distance, speed:kmh, automatic, total:island?progress(DRIVE.end):125, sprint:split, tenths };
       onPosition?.(lastHud);
     }
     try {
-      if (reflectedNight!==night) {
-        atmosphere.reflectStreet(world,night,north);
-        reflectedNight=night;
+      const preset=dusk?"dusk":night;
+      if (reflectedNight!==preset) {
+        atmosphere.reflectStreet(world,preset,north,island?x:-1);
+        reflectedNight=preset;
       }
       mirror(now);
-      if (night && now-mirrorTime >= (moving || drag ? 100 : 200)) {
+      if (!island && night && now-mirrorTime >= (moving || drag ? 100 : 200)) {
         asphaltReflection.draw();
         mirrorTime = now;
       }
+      world.reflect?.(camera,now);
       renderer.render(scene,camera);
+      onFrame?.({renderer,world,camera,physicalPose,speed,north,x,heading,steering,travel,braking});
     } catch (error) {
       if (!onFailure) throw error;
       close();
@@ -429,6 +509,7 @@ export async function mountOceanDrive(view, {
   schedule();
   document.addEventListener('visibilitychange',() => {
     prev=null;
+    if(document.hidden)motor?.mute();
     if (document.hidden && physics) {
       input.clear();
       physics.reset(currentPose());
@@ -458,27 +539,33 @@ export async function mountOceanDrive(view, {
   function close() {
     if (closed) return;
     closed=true;
+    motor?.close();motor=null;
     disablePhysics();
     cancelAnimationFrame(frame); observer.disconnect();
     view.classList.remove('od-ready'); canvas.remove();
     world.player.cockpit.setView('road');
     world.player.cockpit.mirror.dispose();
-    rearView?.dispose(); sun.shadow.dispose(); disposeScene(scene); atmosphere.dispose(); asphaltReflection.dispose();
+    rearView?.dispose(); sun.shadow.dispose(); world.dispose?.(); disposeScene(scene); atmosphere.dispose(); asphaltReflection?.dispose();
     renderer.dispose(); renderer.forceContextLoss();
   }
 
   return {
+    sound(on){
+      if(on)motor??=makeMotor();
+      else{motor?.close();motor=null;}
+      redraw=true;
+    },
     pause(on) {
       if (on === paused || closed) return;
       paused=on;
       prev=null;
-      if (paused) { cancelAnimationFrame(frame); frame=0; }
+      if (paused) { motor?.mute();input.clear();cancelAnimationFrame(frame);frame=0; }
       else schedule();
     },
     input(key,on) {
       redraw=true;
       if (on) {
-        if (key === 'brake' || key === 'back') automatic = false;
+        if (key === 'brake' || key === 'back' || (island && (key==='left'||key==='right'))) automatic = false;
         input.add(key);
       } else input.delete(key);
     },
@@ -486,10 +573,11 @@ export async function mountOceanDrive(view, {
     ride(on) { if (on && north >= DRIVE.end-(physics ? .1 : 0)) this.reset(); automatic=on; redraw=true; },
     setCamera(mode) {
       cameraMode=mode;
-      yaw=mode==='road' ? -.21 : 0; pitch=-.02;
+      yaw=mode==='road' ? roadYaw : 0; pitch=island?-.075:-.02;
       rearTime=mirrorTime=-Infinity; redraw=true;
     },
-    setNight(on) { night=on; lighting(); },
+    setNight(on) { dusk=false; night=on; lighting(); },
+    setDusk(on) { dusk=on;night=false;lighting(); },
     async setPhysics(on) {
       if (!on) { disablePhysics(); return; }
       const client = await startVehicleWorker(currentPose(),DRIVE.laneCenter,signal,applyPhysicalPose,() => {
@@ -502,11 +590,12 @@ export async function mountOceanDrive(view, {
       physics.reset(currentPose());
     },
     reset() {
-      north=DRIVE.start; x=DRIVE.initialX; yaw=cameraMode==='road' ? -.21 : 0; pitch=-.02; speed=heading=travel=steering=previousSpeed=0; automatic=false;
+      north=DRIVE.start; x=DRIVE.initialX; yaw=cameraMode==='road' ? roadYaw : 0; pitch=island?-.075:-.02;
+      heading=startHeading;edge=false;race?.reset();speed=travel=steering=previousSpeed=0; automatic=false;
       physicalPose = null;
       head.heave = head.pitch = head.roll = headVelocity.heave = headVelocity.pitch = headVelocity.roll = 0;
       physics?.reset(currentPose());
-      world.resetTraffic();
+      pendingTime=0; input.clear();world.resetTraffic();
       rearTime=mirrorTime=-Infinity;
       redraw=true;
     },

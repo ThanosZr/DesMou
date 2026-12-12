@@ -7,6 +7,7 @@ function oceanDriveOpen(greek) {
   dialog.className = 'od-dialog';
   const lifetime = new AbortController();
   const options = { signal: lifetime.signal };
+  let sceneLifetime = new AbortController();
   let drive = null, isNight = false, auto = false, physicsEnabled = false;
   function item(tag, cls, text) {
     const element = document.createElement(tag);
@@ -23,7 +24,13 @@ function oceanDriveOpen(greek) {
 
   const header = item('header','od-header'), words = item('div','od-title');
   const title = item('h2','', 'Ocean Drive'); title.id = 'od-title';
-  words.append(title,item('p','',t('7th Street · Miami Beach','7th Street · Miami Beach')));
+  const route=item('select','od-route');
+  route.disabled=true;
+  route.setAttribute('aria-label',t('Διαδρομή','Route'));
+  for(const [key,name] of [['ibiza',t('Ίμπιζα · Ακτή','Ibiza · Coast')],['miami','Miami · 7th Street']]){
+    const choice=item('option','',name);choice.value=key;route.append(choice);
+  }
+  words.append(title,route);
   const close = action(t('Κλείσιμο','Close'), dismiss);
   close.autofocus = true;
   header.append(words,close);
@@ -40,11 +47,23 @@ function oceanDriveOpen(greek) {
   const pace = item('span','od-pace','0 km/h');
   const progress = item('progress',''); progress.max = 125; progress.value = 0;
   progress.setAttribute('aria-label',t('Πρόοδος διαδρομής','Route progress'));
-  hud.append(pace,progress); view.append(hud);
+  const timer=item('span','od-time');
+  const record=item('span','od-best');
+  hud.append(pace,progress,timer,record); view.append(hud);
   const toolbar = item('div','od-controls');
   const autoButton = action(t('Αυτόματη βόλτα','Auto drive'), () => drive?.ride(!auto));
   autoButton.setAttribute('aria-pressed','false');
+  let atDusk=false;
+  const twilight=action(t('Σούρουπο','Dusk'),()=>{
+    atDusk=!atDusk;isNight=false;
+    light.textContent=t('Νύχτα','Night');
+    light.setAttribute('aria-pressed','false');
+    twilight.setAttribute('aria-pressed',String(atDusk));
+    drive?.setDusk(atDusk);
+  });
+  twilight.setAttribute('aria-pressed','false');
   const light = action(t('Νύχτα','Night'), () => {
+    atDusk=false;twilight.setAttribute('aria-pressed','false');
     isNight = !isNight;
     light.textContent = isNight ? t('Ημέρα','Day') : t('Νύχτα','Night');
     light.setAttribute('aria-pressed',String(isNight));
@@ -81,19 +100,52 @@ function oceanDriveOpen(greek) {
     b.addEventListener('blur', () => drive?.input(driveKey,false),options);
     pedals.append(b);
   }
+  const sound=action(t('Ήχος','Audio'),()=>{
+    if(!drive)return;
+    const enabled=sound.getAttribute('aria-pressed')!=='true';
+    try{
+      drive.sound(enabled);sound.setAttribute('aria-pressed',String(enabled));
+    }catch{showPhysicsStatus(t('Ο ήχος δεν είναι διαθέσιμος.','Audio unavailable.'));}
+  });
+  sound.setAttribute('aria-pressed','false');
   const cameras = item('div','od-cameras');
   cameras.setAttribute('role','group');
   cameras.setAttribute('aria-label',t('Κάμερα','Camera'));
-  for (const [mode,label] of [['road',t('Δρόμος','Road')],['cockpit',t('Καμπίνα','Cockpit')],['chase',t('Εξωτερική','Chase')]]) {
+  for (const [mode,label] of [['road',t('Δρόμος','Road')],['cockpit',t('Καμπίνα','Cockpit')],['chase',t('Εξωτερική','Chase')],
+    ['driver',t('Οδηγός','Driver')],['coast',t('Ακτή','Coast')],['pass',t('Πέρασμα','Flyby')]]) {
     const b = action(label,() => {
       for (const other of cameras.children) other.setAttribute('aria-pressed',String(other===b));
       drive?.setCamera(mode);
+      if(mode==='pass'&&drive){
+        drive.reset();
+        if(!atDusk)twilight.click();
+        drive.ride(true);
+      }
       view.focus({preventScroll:true});
     });
     b.setAttribute('aria-pressed',String(mode==='road'));
     cameras.append(b);
   }
-  toolbar.append(autoButton,light,reset,physics,cameras,physicsStatus,pedals);
+  const quality=item('select','od-quality');
+  quality.setAttribute('aria-label',t('Ποιότητα γραφικών','Graphics quality'));
+  for(const name of ['Low','Medium','High','Ultra'])quality.append(item('option','',name));
+  quality.selectedIndex=navigator.deviceMemory && navigator.deviceMemory<4 ? 1 : 2;
+  function remount(){
+    if(physics.disabled||route.disabled)return;
+    sceneLifetime.abort();drive?.close();drive=null;
+    sceneLifetime=new AbortController();physicsEnabled=auto=atDusk=false;
+    for(const control of [autoButton,physics,twilight,sound])control.setAttribute('aria-pressed','false');
+    for(const b of cameras.children)b.setAttribute('aria-pressed',String(b===cameras.children[route.value==='ibiza'?2:0]));
+    showPhysicsStatus('');
+    progress.value=0;pace.textContent='0 km/h';
+    toolbar.hidden=hud.hidden=true;message.hidden=false;
+    launch();
+  }
+  route.addEventListener('change',remount,options);
+  quality.addEventListener('change',remount,options);
+  cameras.firstChild.setAttribute('aria-pressed','false');
+  cameras.children[2].setAttribute('aria-pressed','true');
+  toolbar.append(autoButton,light,twilight,reset,physics,sound,cameras,quality,physicsStatus,pedals);
   toolbar.hidden = hud.hidden = true;
   const note = item('p','od-note',t('Οδήγηση με βέλη ή WASD · φρένο με Space · σύρε την εικόνα για να κοιτάξεις γύρω.',
     'Drive with arrow keys or WASD · brake with Space · drag the picture to look around.'));
@@ -107,7 +159,7 @@ function oceanDriveOpen(greek) {
 
   function keyboard(event,down) {
     const key = keys[event.key] || keys[event.key.toLowerCase()];
-    if (!drive || !key || (event.key === ' ' && event.target instanceof HTMLButtonElement)) return;
+    if (!drive || !key || event.target===quality || event.target===route || (event.key === ' ' && event.target instanceof HTMLButtonElement)) return;
     event.preventDefault();
     drive.input(key,down);
   }
@@ -116,7 +168,7 @@ function oceanDriveOpen(greek) {
   window.addEventListener('blur',() => drive?.clear(),options);
   function dismiss() {
     if (lifetime.signal.aborted) return;
-    lifetime.abort();
+    lifetime.abort();sceneLifetime.abort();
     dialog.close();
     dialog.remove();
     try { drive?.close(); }
@@ -185,7 +237,7 @@ function oceanDriveOpen(greek) {
   async function togglePhysics() {
     if (!drive) return;
     const enabled = !physicsEnabled;
-    physics.disabled = true;
+    route.disabled=quality.disabled=physics.disabled = true;
     if (enabled) showPhysicsStatus(t('Προετοιμασία φυσικής οχήματος…','Preparing vehicle physics…'));
     try {
       if (enabled && !await installGroup('physics')) {
@@ -201,33 +253,55 @@ function oceanDriveOpen(greek) {
       view.focus({ preventScroll:true });
     } catch {
       if (!lifetime.signal.aborted) physicsFailed();
-    } finally { physics.disabled = false; }
+    } finally { route.disabled=quality.disabled=physics.disabled = false; }
   }
 
   async function launch() {
     if (lifetime.signal.aborted) return;
     install.hidden = true;
-    status.textContent = t('Φόρτωση της 7th Street…','Loading 7th Street…');
+    route.disabled=true;
+    const island=route.value==='ibiza';
+    timer.hidden=record.hidden=!island;
+    cameras.lastElementChild.hidden=!island;
+    note.textContent=island?t('Βέλη ή WASD · Space για φρένο · +2 s στην άκρη · Πέρασμα για την κάμερα στη στροφή.',
+      'Arrows or WASD · Space to brake · +2 s at the edge · Flyby for the roadside camera.'):
+      t('Βέλη ή WASD · Space για φρένο · σύρε για να κοιτάξεις γύρω.','Arrows or WASD · Space to brake · drag to look around.');
+    status.textContent=t('Φόρτωση','Loading')+' '+route.selectedOptions[0].textContent+'…';
     try {
       const { mountOceanDrive } = await import('/ocean-drive/drive.js');
       if (lifetime.signal.aborted) return;
       drive = await mountOceanDrive(view,{
-        signal:lifetime.signal, night:isNight,
+        signal:sceneLifetime.signal, route:route.value, night:isNight, quality:quality.selectedIndex,
+        onAsset:(loaded,total)=>{
+          const percent=Math.round(100*loaded/total);
+          if(Number.isFinite(percent))status.textContent=t('Φόρτωση','Loading')+' '+percent+'%';
+        },
         onPhysicsFailure:physicsFailed,
         onPosition(state) {
-          progress.value = state.distance;
+          progress.max=state.total;
+          progress.value=state.distance;
+          if(state.sprint){
+            const s=state.sprint;
+            const mode=s.assisted?t('Βόλτα','Tour'):s.finish?t('Τερματισμός','Finish'):t('Χρόνος','Time');
+            const value=mode+'  '+s.time.toFixed(1)+' s'+(s.penalty&&!s.assisted?'  (+'+s.penalty+')':'');
+            if(timer.textContent!==value)timer.textContent=value;
+            const best=s.best===null?'':t('Καλύτερος ','Best ')+s.best.toFixed(2)+' s';
+            if(record.textContent!==best)record.textContent=best;
+          }
           pace.textContent = Math.round(state.speed) + ' km/h';
           if (auto !== state.automatic) { auto=state.automatic; autoButton.setAttribute('aria-pressed',String(auto)); }
         },
       });
       if (!drive || lifetime.signal.aborted) return;
+      route.disabled=false;
       message.hidden = true;
       toolbar.hidden = hud.hidden = false;
       view.focus({ preventScroll:true });
     } catch {
       if (lifetime.signal.aborted) return;
-      status.textContent = t('Η σκηνή 3D δεν άνοιξε. Απαιτείται WebGL 2 και τα τοπικά αρχεία της 7th Street.',
-        'The 3D scene could not open. WebGL 2 and the local 7th Street assets are required.');
+      route.disabled=false;
+      status.textContent = t('Η διαδρομή δεν άνοιξε. Απαιτούνται WebGL 2 και τα τοπικά αρχεία 3D.',
+        'The drive could not open. WebGL 2 and local 3D assets are required.');
     }
   }
   checkEngine();

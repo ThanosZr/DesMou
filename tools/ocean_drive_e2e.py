@@ -77,7 +77,8 @@ def check_wheels(page):
       const {GLTFLoader} = await import('/scene-lib/three/examples/jsm/loaders/GLTFLoader.js');
       const {vehicleFactory} = await import('/ocean-drive/vehicles.js');
       const car = await new GLTFLoader().loadAsync('/ocean-drive/assets/car.glb');
-      const {makeVehicle} = vehicleFactory(T,car.scene);
+      const humanHead = await new GLTFLoader().loadAsync('/ocean-drive/assets/human-head.glb');
+      const {makeVehicle} = vehicleFactory(T,car.scene,humanHead.scene);
       const report = {wheels:{}, driver_poses:0};
       function checkDriver(rig) {
         const {arms,wheel,speed,mirror,mirrors,setView}=rig.cockpit;
@@ -97,7 +98,8 @@ def check_wheels(page):
           if (!(a.distanceTo(b)<1e-6)) throw Error(label+' gap '+a.distanceTo(b));
         };
         if (arms.length!==2 || arms[0].side===arms[1].side) throw Error('two hands');
-        const zero=arms.map(a=>a.elbow.clone());
+        rig.reset();rig.update(0,{steering:0,speed:0,distance:0},false);
+        const zero=arms.map(a=>a.elbow.clone()),middle=arms.map(a=>a.elbow.clone());
         for (let k=-17;k<=17;k++) {
           const steering=k*.02, velocity=k*.5;
           rig.update(1/60,{steering,speed:velocity,distance:k*.2,
@@ -106,7 +108,7 @@ def check_wheels(page):
           if (Math.abs(wheel.rotation.z-3.1*steering)>1e-8) throw Error('steering ratio');
           if (Math.abs(speed.rotation.z-(-2.35+4.7*Math.abs(velocity)*3.6/60))>1e-8) throw Error('speed scale');
           arms.forEach(({side,upper,lower,hand,elbow,wrist,shoulder},i)=>{
-            const anchor=hand.localToWorld(V(.018,-.050,-.042));
+            const anchor=hand.localToWorld(V(.021,-.006,-.104));
             const rim=wheel.worldToLocal(hand.localToWorld(V()));
             if (Math.abs(rim.length()-.177)>1e-7 || Math.abs(rim.z)>1e-7 || side*rim.x<=0)
               throw Error('grip left the rim');
@@ -114,8 +116,8 @@ def check_wheels(page):
             near(upper.localToWorld(V(0,.315,0)),lower.localToWorld(V()),'elbow');
             near(lower.localToWorld(V(0,.285,0)),anchor,'glove');
             near(rig.body.localToWorld(wrist.clone()),anchor,'wrist');
-            if (k===0) zero[i].copy(elbow);
-            if (k===17 && zero[i].distanceTo(elbow)<.035) throw Error('fixed elbow');
+            if (k===0) middle[i].copy(elbow);
+            if (k===17 && middle[i].distanceTo(elbow)<.035) throw Error('fixed elbow');
           });
           report.driver_poses++;
         }
@@ -190,7 +192,20 @@ def run(browser, server, screenshots):
     canvas = page.locator('canvas.od-live')
     canvas.wait_for(timeout=90000)
     page.locator('.od-controls').wait_for()
+    route = page.get_by_label('Route', exact=True)
+    expect(route).to_have_value('ibiza')
+    wait_js(page, '() => document.querySelector(".od-hud progress").max > 600')
+    expect(page.get_by_role('button', name='Chase', exact=True)).to_have_attribute('aria-pressed', 'true')
+    page.get_by_role('button', name='Flyby', exact=True).click()
+    wait_js(page, '() => document.querySelector(".od-hud progress").value > 1', timeout=60_000)
+    expect(page.get_by_role('button', name='Dusk', exact=True)).to_have_attribute('aria-pressed', 'true')
+    route.select_option('miami')
+    wait_js(page, '() => document.querySelector(".od-hud progress").max === 125', timeout=90000)
+    expect(canvas).to_have_count(1)
     physics = page.get_by_role('button', name='Vehicle physics')
+    assert page.get_by_label('Graphics quality').locator('option').all_text_contents() == ['Low', 'Medium', 'High', 'Ultra']
+    for mode in ('Dusk', 'Driver', 'Coast'):
+        expect(page.get_by_role('button', name=mode, exact=True)).to_be_visible()
     expect(physics).to_have_attribute('aria-pressed', 'false')
     assert page.request.get(origin + 'scene-lib/').json().get('physics') is False
 

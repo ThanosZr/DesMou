@@ -1,0 +1,179 @@
+{
+  "environment": "software WebGL (SwiftShader)",
+  "legacy": true,
+  "models": {
+    "human": {
+      "parts": null,
+      "meshes": 27,
+      "bones": 0,
+      "vertices": 19645,
+      "triangles": 30532,
+      "potential_draws": 27,
+      "geometry_bytes": 380544,
+      "resident_vertices": 11446,
+      "unique_geometries": 17,
+      "texture_rgba_mipmap_estimate": 0,
+      "dimensions_m": [
+        0.624859012946913,
+        0.7369999784231185,
+        0.791778592571269
+      ]
+    },
+    "roadster": {
+      "parts": null,
+      "meshes": 74,
+      "bones": 0,
+      "vertices": 65071,
+      "triangles": 97850,
+      "potential_draws": 74,
+      "geometry_bytes": 1544276,
+      "resident_vertices": 46750,
+      "unique_geometries": 49,
+      "texture_rgba_mipmap_estimate": 1747627
+    },
+    "vehicles": {
+      "coupe": {
+        "parts": null,
+        "meshes": 17,
+        "bones": 0,
+        "vertices": 79985,
+        "triangles": 83182,
+        "potential_draws": 17,
+        "geometry_bytes": 2418764,
+        "resident_vertices": 79985,
+        "unique_geometries": 17,
+        "texture_rgba_mipmap_estimate": 174763
+      },
+      "sedan": {
+        "parts": null,
+        "meshes": 19,
+        "bones": 0,
+        "vertices": 14611,
+        "triangles": 21210,
+        "potential_draws": 19,
+        "geometry_bytes": 407756,
+        "resident_vertices": 12451,
+        "unique_geometries": 13,
+        "texture_rgba_mipmap_estimate": 174763
+      },
+      "crossover": {
+        "parts": null,
+        "meshes": 19,
+        "bones": 0,
+        "vertices": 14811,
+        "triangles": 21330,
+        "potential_draws": 19,
+        "geometry_bytes": 413276,
+        "resident_vertices": 12651,
+        "unique_geometries": 13,
+        "texture_rgba_mipmap_estimate": 174763
+      }
+    }
+  },
+  "studio_timing": {
+    "samples": 10,
+    "median_ms": 3.900000000372529,
+    "p95_ms": 30.600000001490116,
+    "calls": 96,
+    "triangles": 136478,
+    "gpu_objects": {
+      "geometries": 67,
+      "textures": 6
+    },
+    "js_heap": 29134647,
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+  },
+  "model_timing": {
+    "human": {
+      "samples": 10,
+      "median_ms": 0.7000000011175871,
+      "p95_ms": 2.599999999627471,
+      "calls": 28,
+      "triangles": 30534,
+      "gpu_objects": {
+        "geometries": 67,
+        "textures": 6
+      },
+      "js_heap": 21863830,
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+    },
+    "coupe": {
+      "samples": 10,
+      "median_ms": 0.7999999988824129,
+      "p95_ms": 0.8000000007450581,
+      "calls": 32,
+      "triangles": 159529,
+      "gpu_objects": {
+        "geometries": 84,
+        "textures": 7
+      },
+      "js_heap": 14359542,
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+    },
+    "sedan": {
+      "samples": 10,
+      "median_ms": 0.6999999992549419,
+      "p95_ms": 2.699999999254942,
+      "calls": 33,
+      "triangles": 40764,
+      "gpu_objects": {
+        "geometries": 97,
+        "textures": 8
+      },
+      "js_heap": 18578366,
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+    },
+    "crossover": {
+      "samples": 10,
+      "median_ms": 0.7999999988824129,
+      "p95_ms": 1.400000000372529,
+      "calls": 34,
+      "triangles": 41400,
+      "gpu_objects": {
+        "geometries": 108,
+        "textures": 9
+      },
+      "js_heap": 19031342,
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+    }
+  },
+  "whole_scene": {
+    "scene": {
+      "parts": null,
+      "meshes": 535,
+      "bones": 0,
+      "vertices": 527904,
+      "triangles": 525384,
+      "potential_draws": 467,
+      "geometry_bytes": 5572028,
+      "resident_vertices": 175963,
+      "unique_geometries": 151,
+      "texture_rgba_mipmap_estimate": 59606635
+    },
+    "player": {
+      "parts": null,
+      "meshes": 74,
+      "bones": 0,
+      "vertices": 4,
+      "triangles": 2,
+      "potential_draws": 1,
+      "geometry_bytes": 1544276,
+      "resident_vertices": 46750,
+      "unique_geometries": 49,
+      "texture_rgba_mipmap_estimate": 1747627
+    }
+  },
+  "scene_timing": {
+    "samples": 10,
+    "median_ms": 5.199999999254942,
+    "p95_ms": 7.599999999627471,
+    "calls": 593,
+    "triangles": 817154,
+    "gpu_objects": {
+      "geometries": 100,
+      "textures": 21
+    },
+    "js_heap": 36473543,
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+  }
+}

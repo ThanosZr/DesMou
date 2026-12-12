@@ -1,0 +1,17 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const context=vm.createContext({});
+vm.runInContext(fs.readFileSync('web/markdown.js','utf8')+`\nconst lang='el';const wfNorm=t=>String(t).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();\n`+fs.readFileSync('web/study.js','utf8'),context);
+const parse=text=>JSON.parse(vm.runInContext('JSON.stringify(studySections('+JSON.stringify(text)+'))',context));
+const normal=parse('# Πρόβλημα 2\n\n## Εκφώνηση\nΠόση είναι η ενέργεια;\n\n## Λύση\n### Βήμα 1\nΤετράγωνο.\n### Βήμα 2\nΆθροισμα.');
+assert.equal(normal.title,'Πρόβλημα 2');assert.equal(normal.statement.length,1);
+assert.deepEqual(normal.steps.map(s=>[s.title,s.line]),[['Βήμα 1',7],['Βήμα 2',9]]);
+const fence=parse('# Example\n## Statement\nQuestion\n## Solution\n```md\n## Statement\n### Step 2\n```\n### Step 1\nAnswer');
+assert.equal(fence.statement.length,1);assert.equal(fence.steps.length,2);assert.equal(fence.steps[0].blocks[0].t,'code');
+const old=parse('# Legacy solution\n\n$E=4/3$\n\nA complete answer.');
+assert.equal(old.statement.length,0);assert.equal(old.steps.length,1);assert.equal(old.steps[0].line,3);
+const ordered=parse('# Answer\n\n1. Square\n2. Add\n3. Check units');
+assert.deepEqual(ordered.steps.map(s=>s.line),[3,4,5]);
+const statement=parse('# Question\n## Statement\nNo solution is published.');assert.equal(statement.steps.length,0);
+assert.deepEqual(parse('# Q\r\n## Εκφώνηση\r\nQ\r\n## Λύση\r\n### Βήμα 1\r\nA').steps.map(s=>s.line),[5]);
+console.log('study: statement, legacy, exact source lines and code-fence boundaries passed');

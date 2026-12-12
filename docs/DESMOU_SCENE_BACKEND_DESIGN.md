@@ -231,3 +231,7 @@ download is the whole package, checked against npm's `integrity` (SHA-512) befor
 2. The globe in the Navigator: always offered (it is light and needs no download), or chosen in Settings like the
    scene?
 3. Yes to the three downloads of §7?
+
+## D465 integration boundary
+
+Ocean Drive uses its own Three.js skinning, assembly, instancing and material adapters. Its pose data, fixed-step controller and geometric tests remain separate from the camera. Backend portability of these custom materials is unverified. See [0.45 review and measurements](DESMOU_STREET_045.md).

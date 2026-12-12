@@ -74,11 +74,13 @@ OCEAN_DRIVE_FILES = {
     'dialog.js': 'text/javascript; charset=utf-8', 'drive.js': 'text/javascript; charset=utf-8',
     'world.js': 'text/javascript; charset=utf-8', 'credits.html': 'text/html; charset=utf-8',
     **{name + '.js': 'text/javascript; charset=utf-8' for name in ('facades', 'traffic', 'vehicles', 'physics-client',
-                                                                 'cockpit', 'motion', 'street-light', 'coachwork', 'driver', 'bodywork')},
+                                                                 'cockpit', 'motion', 'street-light', 'coachwork', 'driver', 'bodywork',
+                                                                 'human', 'portrait', 'coast', 'hands', 'assembly',
+                                                                 'route', 'island', 'mediterranean', 'balearic', 'surfaces', 'pass')},
     **{'assets/' + name + '.webp': 'image/webp' for name in (
         'asphalt', 'asphalt-normal', 'paving', 'sand', 'grass', 'palm', 'avalon', 'beacon',
         'beacon-wing', 'colony', 'colony-night', 'boulevard', 'neighbor', 'shop-avalon', 'shop-day', 'shop-night')},
-    **{'assets/' + name + '.glb': 'model/gltf-binary' for name in ('palm_straight', 'palm_bend', 'car')},
+    **{'assets/' + name + '.glb': 'model/gltf-binary' for name in ('palm_straight', 'palm_bend', 'car', 'human-head')},
 }
 
 ASSETS = {'/': ('index.html', 'text/html; charset=utf-8'), '/app.js': ('app.js', 'text/javascript; charset=utf-8'),
@@ -149,6 +151,7 @@ ASSETS = {'/': ('index.html', 'text/html; charset=utf-8'), '/app.js': ('app.js',
           '/scene/parts/globe-parts.js': ('scene/parts/globe-parts.js', 'text/javascript; charset=utf-8'),
           '/globe.js': ('globe.js', 'text/javascript; charset=utf-8'), '/globe.css': ('globe.css', 'text/css; charset=utf-8'),
           '/workflow.js': ('workflow.js', 'text/javascript; charset=utf-8'), '/workflow.css': ('workflow.css', 'text/css; charset=utf-8'),
+          '/study.js': ('study.js', 'text/javascript; charset=utf-8'), '/study.css': ('study.css', 'text/css; charset=utf-8'),
           '/navigator.js': ('navigator.js', 'text/javascript; charset=utf-8'),
           '/inbox.js': ('inbox.js', 'text/javascript; charset=utf-8'),
           '/markdown.js': ('markdown.js', 'text/javascript; charset=utf-8'),

@@ -118,3 +118,15 @@ Branch `lab-desmou-0.42.0-rolling-wheels` from 0.41.0 at `360381f81efc34e97ba259
 ## 0.43.0 lab candidate · 12/12/2026
 
 Branch `lab-desmou-0.43.0-driver-detail` from 0.42.0 at `0c89bd88a1f2da5ed75c3e2ddd75135c741c677b`. D461 updates the interactive 7th Street vehicles and driver. D462 records the read-only readiness check for R52. Package metadata is unchanged. The handoff records the final SHA and CI results.
+
+## 0.44.0 lab candidate · 12/12/2026
+
+Branch `lab-desmou-0.44.0-human-model` from 0.43.0 at `c6bf810116604bd37c902b9326b929a95f58ab85`. D463 delivers the whole articulated driver, reviewed anatomical CC0 head and shared scene assembly/detail levels. D464 delivers the question-first study view, inline statement PDF and private per-step notes tied to the exact source revision. R52 live acceptance and physical GPU qualification stay open. Python package metadata remains 0.5.0, following the established distinction between lab iteration and package release. Final SHA and CI are recorded in the handoff after verification; main requires a new approval.
+
+## 0.45.0 · 12/12/2026 · local candidate
+
+`lab-desmou-0.45.0-driver-dynamics` from `c6bf810116604bd37c902b9326b929a95f58ab85`, incorporating the recovered 0.44 candidate. D465–467, OPT-075. Independent character and sports cars, contact and worker dynamics, P5 markers, lighting, quality selection and three S007 study slices. See [0.45 review and measurements](DESMOU_STREET_045.md). CI, visual approval, R52 and promotion are separate gates.
+
+## 0.46.0 · 12/12/2026 · candidate
+
+lab-desmou-0.46.0-ibiza-coast on c6bf810116604bd37c902b9326b929a95f58ab85. D468–470, OPT-076. [Ibiza](DESMOU_IBIZA_046.md) adds a coastal drive, route selection and timed runs, water reflections, a moving roadside camera and optional engine audio. Incorporates the unshipped model, dynamics and study work of 0.45. Visual acceptance, CI on this candidate and main promotion remain open.

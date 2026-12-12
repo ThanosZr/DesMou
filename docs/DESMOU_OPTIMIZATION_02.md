@@ -222,3 +222,49 @@ Navigator's explicit channel search uses a single bounded local query (100 chara
 Local Chromium with SwiftShader, 1152 × 640, one roadster and ground plane, no shadow pass. Read `renderer.info.render` immediately after drawing the car at the origin with a 32° camera at (4.4, 1.98, −4.7) looking at (0, .71, 0). The exterior draw count fell from 158 to 76. Triangles increased from 20,350 to 97,854. For a sedan under the same conditions the counts went from 22 to 20 draws and 2,894 to 21,212 triangles. This is a geometry trade-off. Whole-street performance and peak memory on physical hardware remain open.
 
 Recheck with `python -m tools.ocean_drive_e2e --screenshots OUTPUT`. Measure 35 steering poses in car space with suspension active, fixed segment lengths, wrist attachment and reset. Keep all tyre contacts within 8 mm. Before adding more detail, compare frame times with and without a lower-detail distant traffic mesh on a physical GPU.
+
+## OPT-074 · Full human and scene assembly · D463–D464
+
+The baseline is 0.43.0 `c6bf810116604bd37c902b9326b929a95f58ab85`. The candidate uses the same cameras, light setup, viewport and software renderer in `tools/human_model_e2e.py`. Raw observations: [0.43](evidence/opt074_model_043.json), [0.44](evidence/opt074_model_044.json). Models are at near detail. The comparison is not a physical-GPU qualification.
+
+| Model | Vertices 0.43 / 0.44 | Triangles 0.43 / 0.44 | Potential draws 0.43 / 0.44 | Unique geometry buffers, MiB 0.43 / 0.44 |
+|---|---:|---:|---:|---:|
+| Human (old upper body / new standing whole body) | 19,645 / 55,963 | 30,532 / 99,704 | 27 / 31 | 0.36 / 2.84 |
+| Roadster with cockpit and driver | 65,071 / 110,465 | 97,850 / 182,566 | 74 / 78 | 1.47 / 4.18 |
+| Coupe | 79,985 / 79,985 | 83,182 / 83,182 | 17 / 17 | 2.31 / 2.31 |
+| Sedan | 14,611 / 16,915 | 21,210 / 25,386 | 19 / 19 | 0.39 / 0.47 |
+| Crossover | 14,811 / 17,115 | 21,330 / 25,506 | 19 / 19 | 0.39 / 0.48 |
+
+Potential draws count visible material groups before frustum culling or shadow/mirror passes. Vertex/triangle counts include submitted copies; geometry bytes deduplicate shared buffers. Imported meshes and authored primitives have different part granularities. The new human records 131 authored parts, 31 meshes and 19 bones; the roadster records 534 parts/78 meshes. The old code did not record authored-part counts, so the baseline value is null. The complete standing human bounding box is about 0.498 × 1.625 × 0.347 m. The head's two original 2048-square textures add an estimated 42.67 MiB as RGBA with mipmaps; this is a storage estimate, not measured VRAM.
+
+The roadster remains at full detail. Traffic uses its distant shell at 65 m horizontal distance, facades use their photo planes at 75 m along the route, and palms select near/far instances at 70 m along the route. Static selections update after 2 m of progress. Benches compile 18 authored parts into two material buffers shared across five placements. Nearby palms and photographic facades retain their authored appearance.
+
+The whole street at the controlled road camera has 535 / 563 resident meshes, 527,904 / 443,106 visible vertices and 525,384 / 437,345 visible triangles. Unique geometry storage rises 5.31 → 8.31 MiB. Estimated resident RGBA/mipmap texture storage rises 56.85 → 99.51 MiB. Moving to north 130 m selects 357,408 visible triangles and 397 potential material draws. These are geometry selections, not rendered pixel counts.
+
+
+### Bounded software timing observations
+
+Chromium 158, ANGLE/SwiftShader; studio 1000 × 1000, whole street 960 × 540, pixel ratio 1, same cameras and 1024-square shadow map. Five warm-up frames followed by ten timed render calls with `gl.finish()`. The table gives CPU-observed synchronous render-call cost on the shared host; it is not end-to-end frame latency, FPS or hardware GPU time. P95 is the largest of only ten samples. Large outliers, garbage collection and shared-host scheduling prevent a general speedup claim.
+
+| Render | Actual draws 0.43 / 0.44 | Median ms 0.43 / 0.44 | Sample p95 ms 0.43 / 0.44 |
+|---|---:|---:|---:|
+| Human | 28 / 63 | 0.7 / 1.1 | 2.6 / 2.5 |
+| Coupe | 32 / 32 | 0.8 / 0.8 | 0.8 / 0.9 |
+| Sedan | 33 / 33 | 0.7 / 0.6 | 2.7 / 1.0 |
+| Crossover | 34 / 34 | 0.8 / 0.8 | 1.4 / 1.2 |
+| Roadster + floor + shadow | 96 / 131 | 3.9 / 1.2 | 30.6 / 1.6 |
+| Whole street + shadows | 593 / 522 | 5.2 / 3.5 | 7.6 / 27.5 |
+
+The controlled whole-street render submits 817,154 / 761,835 triangles and 593 / 522 calls, about 12% fewer calls. Available JavaScript heap at that observation is 34.78 / 53.41 MiB. Heap is a process observation affected by collection; renderer geometry/texture counts include previously rendered objects and are not per-model memory attribution. Neither peak process memory nor physical VRAM was measured. The added anatomical detail has a real memory cost.
+
+Reproduce against the frozen baseline with `PYTHONPATH=. python /path/to/candidate/tools/human_model_e2e.py --legacy --scene --screenshots OUTPUT` from its worktree; run `python -m tools.human_model_e2e --scene --screenshots OUTPUT` in the candidate. `--core` can copy a previously installed engine cache; the normal installer still validates its pinned bytes. `--browser` selects an available Chromium. Production rendering and simulation are exercised separately by `tools.ocean_drive_e2e`.
+
+The study view requests no external page resource. Notes remain local, each API mutation uses an optimistic revision check, and figure URLs/PDF work/install polling are cleaned up on close. A read-only local history is capped at 24 displayed source revisions. No performance claim is made for a large real-user history or the live GitHub workflow.
+
+## OPT-075 · 0.45 active street
+
+[0.45 review and measurements](DESMOU_STREET_045.md) and [raw frame samples](evidence/opt075_street.json). 723 intervals over four tiers on an RTX 5060 Laptop GPU. High median 14.8 ms, p95 22.1 ms, p99 33.8 ms. Added skinning, moving suspension, higher-detail fleet and wave shading cost real work. LOD and pixel caps reduce draw volume and shading load. Startup still requests 15,931,950 decoded resource bytes on every tier. First-frame JS heap, model byte estimates and triangle counters have different scopes. This run cannot be compared directly to OPT-074 software rendering.
+
+## OPT-076 · Coastal drive
+
+[Intervals by tier](evidence/opt076_ibiza.json) and [method, results and residual costs](DESMOU_IBIZA_046.md). High p50/p95/p99 measured 13.4/14.6/15.8 ms during the opening drive on one RTX 5060 Laptop. Its first frame took 5.97 s. The three-second startup target remains open. Single launches and different routes preclude a controlled speedup comparison.

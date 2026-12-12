@@ -477,6 +477,7 @@ function wfPublishedCard(root,s){
             for(const rep of wfRepresentations(solution)){
                 const label=wfProblemLabel(rep,rep.format==='markdown'?'Markdown':wfw('pubSolution'));
                 files.append(wfPubFile(rep,label,'solution',max));
+                if(rep.format==='markdown'&&rep.size<=WF_MD_MAX)files.append(studyButton(rep,e));
             }
         }
         if(!e.solutions.length){const only=node('span',wfw('pubStatementOnly'));only.className='wf-muted';files.append(only);}
@@ -716,8 +717,10 @@ function wfBoardRow(row,item,max){
     if(row.kind==='solution'){
         el.dataset.wfPath=r.path;
         top.append(node('strong',r.problem?wfw('pubSolution')+' · '+wfw('pubProblem',r.problem):wfw('pubSolution')),stage);
-        for(const rep of wfRepresentations(r))
+        for(const rep of wfRepresentations(r)){
             files.append(wfBoardFile(rep,rep.format==='markdown'?'Markdown':wfw('pubSolution'),'solution',max));
+            if(rep.format==='markdown'&&rep.size<=WF_MD_MAX)files.append(studyButton(rep,item,r));
+        }
         body.append(top);
         if(r.stamp){const s=node('small',wfStampText(r.stamp));s.className='wf-bstamp';s.dataset.wfStamp=r.stamp.key;body.append(s);
             const k=node('div');k.className='wf-bkey';const code=node('code',r.stamp.key);code.title=r.stamp.line;
@@ -731,7 +734,12 @@ function wfBoardRow(row,item,max){
         if(r.outdated){const o=node('span',wfw('bOutdated'));o.className='wf-pill';top.append(o);}
         body.append(top,node('small','@'+r.author+' · '+wfSummary({reviewers:r.reviewers,required_reviews:r.required,coordinator:r.coordinator,
             stale:r.stale.map(login=>({login})),blocking:r.blocking.map(login=>({login})),objections:r.objections.map(login=>({login}))})));
-        for(const p of r.markdowns||[])files.append(wfBoardFile(p,wfProblemLabel(p,'Markdown'),'solution',max,r.number));
+        for(const p of r.markdowns||[]){
+            files.append(wfBoardFile(p,wfProblemLabel(p,'Markdown'),'solution',max,r.number));
+            const statement=r.pdfs.find(f=>f.name==='thema.pdf');
+            const exam=statement?{...item,statement,statementNumber:r.number}:item;
+            if(p.size<=WF_MD_MAX)files.append(studyButton(p,exam,r,r.number));
+        }
         for(const p of r.pdfs)files.append(wfBoardFile(p,p.name==='thema.pdf'?wfw('pubStatement'):wfProblemLabel(p,wfw('pubSolution')),
             p.name==='thema.pdf'?'statement':'solution',max,r.number));
         el.append(wfAvatar(r.author),body);

@@ -20,6 +20,7 @@ OCEAN_MEDIA_PINS = {
     'web/ocean-drive/assets/beacon-wing.webp': (21558, 'b9f22016da8068996de882083f280b968cf33f6b80d29015b09938abebad4bdf'),
     'web/ocean-drive/assets/beacon.webp': (74698, '68f59d0f4d11fed09d342575c7dc0b4342a62cf459155d83cbd599cc7ce40083'),
     'web/ocean-drive/assets/boulevard.webp': (45538, '205cfd6e96e1e869ae03315d4802ca88acf73c1f1ce51b0d09fda981bc8b14e9'),
+    'web/ocean-drive/assets/human-head.glb': (9082112, 'c25985260e0421bd8b9adcdc045444e2e520c42b9c64f454132837cb58535d3e'),
     'web/ocean-drive/assets/car.glb': (2428396, '425006f7a5c8de02aa6ab4ce7b047062a10b853dfe6b0139e6786969785ef7a0'),
     'web/ocean-drive/assets/colony-night.webp': (92556, '6d870d89e54f3d59070e2d671287f37c29a1d937ea5f5e797eb5fa5c0442b146'),
     'web/ocean-drive/assets/colony.webp': (87652, '6462dcb2ca554c8fce3edaf10b04bcf21a3272557d82bc6aa3a1ea930bcfa47e'),

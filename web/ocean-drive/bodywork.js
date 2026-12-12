@@ -2,12 +2,12 @@ import { loft, workshop } from './coachwork.js';
 
 // Longitudinal stations through the front and rear wings. Use the actual axle
 // centres and tyre radii to open the arches, independently of paint or pose.
-function panels(T,shop,spec,m) {
+function panels(T,shop,spec,m,root) {
   const h=spec.length/2, w=spec.width/2, r=spec.wheel, arch=r+.056;
   const [back,front]=spec.axles, open=spec.driver;
   const clearance=.165, shoulder=open ? .862 : spec.belt+.036;
   const stations=new Set([-h,-h+.024,-h+.072,-h+.135,-h+.205,
-    -.91,-.80,-.74,-.54,-.27,0,.32,.55,.72,.81,.94,
+    -.91,-.80,-.74,-.71,.658,-.54,-.27,0,.32,.55,.72,.81,.94,
     h-.205,h-.135,h-.072,h-.024,h]);
   for (const axle of spec.axles) {
     for(let i=0;i<=20;i++) stations.add(axle+arch*Math.sin((i/20-.5)*Math.PI));
@@ -15,12 +15,14 @@ function panels(T,shop,spec,m) {
   }
   function section(z) {
     const d=Math.min(Math.abs(z-back),Math.abs(z-front)), end=h-Math.abs(z);
-    const rounding=Math.max(0,1-end/.27)**3;
+    const rounding=Math.max(0,1-end/(open?.41:.52))**2.25;
+    const taper=Math.max(0,(z-.66)/(h-.66))**1.67;
+    const venturi=spec.wing?.078:.041;
     const bulge=Math.exp(-((d/.60)**2));
-    const waist=w-(open ? .058 : .036)*(1-bulge)-.112*rounding;
+    const waist=w-(open ? .058 : venturi)*(1-bulge)-.115*rounding;
     const blend=Math.max(0,Math.min(1,(z+.74)/1.46));
-    const lift=open ? .048 : .017;
-    const belt=shoulder+lift*bulge-(open ? .028 : .02)*blend-.082*rounding;
+    const lift=open ? .048 : .045;
+    const belt=shoulder+lift*bulge-(open ? .028 : .02)*blend-.059*rounding-(open?.058:.115)*taper;
     const cut=d<=arch?r+Math.sqrt(Math.max(0,arch*arch-d*d)):
       clearance+(r-clearance)*Math.max(0,1-(d-arch)/.038);
     const low=Math.max(cut,clearance+.102*rounding);
@@ -29,13 +31,13 @@ function panels(T,shop,spec,m) {
     const side=[
       [waist-.118,low+.014,z],[waist-.024+.028*flare,low,z],[waist+.005*flare,low+.019,z],
       [waist-.028+.032*flare,low+.08*(top-low),z],
-      [waist-.036+.028*flare,low+.36*(top-low),z],
+      [waist-(open?.036:.061)*(1-flare)-.007,low+.36*(top-low),z],
       [waist-.013+.012*flare,low+.71*(top-low),z],
       [waist,top,z],[waist-.006,belt-.038,z],[waist-.022,belt-.015,z],
       [waist-.050,belt,z],[waist-.087,belt+.002,z],
     ];
     const deck=open ? (z<0 ? .874 : .794) : (z<0?spec.deck+.055:spec.hood+.065);
-    const mid=deck-.075*rounding+(open?0:.046*Math.max(0,1-Math.abs(z)/1.6));
+    const mid=deck-.050*rounding-(open?.062:.124)*taper+(open?0:.046*Math.max(0,1-Math.abs(z)/1.6));
     const crown=[[waist-.147,belt-.015,z],[waist-.202,mid+.019,z],
       [waist-.230,mid+.013,z],[waist-.29,mid+.012,z],[0,mid+.025,z]];
     return {side,crown,waist,belt,low,mid};
@@ -43,8 +45,12 @@ function panels(T,shop,spec,m) {
   const zs=[...stations].sort((a,b)=>a-b);
   const rows=zs.map(section);
   const mirror=points=>points.slice().reverse().map(([x,y,z])=>[-x,y,z]);
-  const flank=loft(T,rows.map(o=>o.side),false);
-  for(const sign of [-1,1]) shop.add(m.paint,flank,0,0,0,sign);
+  const doorStart=zs.indexOf(-.71),doorEnd=zs.indexOf(.658);
+  const flanks=open?[rows.slice(0,doorStart+1),rows.slice(doorEnd)]:[rows];
+  for(const part of flanks){
+    const flank=loft(T,part.map(o=>o.side),false);
+    for(const sign of [-1,1])shop.add(m.paint,flank,0,0,0,sign);
+  }
   const tops=rows.map(({side,crown})=>{
     const half=[side.at(-1),...crown];
     return [...half,...mirror(half.slice(0,-1))];
@@ -77,24 +83,44 @@ function panels(T,shop,spec,m) {
         [sign*(w-.284),r+(y-r)*.025,axle+(z-axle)*.025]]);
       shop.add(m.well,loft(T,well,false));
     }
-    const ends=open?[-.71,.658]:[-.891,-.052,.885];
+    const door=new T.Group(),trim=open?workshop(T,door):shop;
+    if(open){
+      trim.add(m.paint,loft(T,rows.slice(doorStart,doorEnd+1).map(o=>o.side),false),0,0,0,sign);
+      trim.block(m.trim,sign*.688,.506,-.026,.056,.64,1.361);
+      const inner=rows.slice(doorStart,doorEnd+1).map(({side})=>{
+        const [x,y,z]=side.at(-1);
+        return [[sign*x,y,z],[sign*.701,y-.008,z],[sign*.669,.821,z]];
+      });
+      trim.add(m.paint,loft(T,sign>0?inner:inner.reverse(),false));
+      trim.block(m.trim,sign*.672,.745,-.026,.04,.161,1.33);
+      trim.link(m.rim,[sign*.649,.803,.58],[sign*.649,.803,-.666],.006);
+      trim.block(m.rim,sign*.64,.722,.224,.022,.03,.18);
+      trim.block(m.trim,sign*.637,.648,-.068,.068,.05,.41);
+    }
+    const ends=open?[-.71,.658]:[-.89,.835];
     for(const z of ends) {
       const p=section(z);
       const points=[[sign*(p.waist-.073),p.belt+.005,z],at(z,p.belt-.03,-.004),at(z,p.belt-.104),
         at(z,.58,-.014),at(z,.36,-.029),at(z*.938,.225,-.021)];
-      shop.tube(m.trim,points,.004,16);
+      trim.tube(m.trim,points,.004,16);
     }
-    for(const z of open?[-.536]:[-.725,.093]) {
+    for(const z of open?[-.536]:[-.72]) {
       const y=section(z).belt-.107;
-      shop.oval(m.trim,...at(z,y,-.002),.014,.028,.101);
-      shop.oval(m.rim,...at(z,y+.007,.012),.018,.016,.093);
+      trim.oval(m.trim,...at(z,y,-.002),.014,.028,.101);
+      trim.oval(m.rim,...at(z,y+.007,.012),.018,.016,.093);
     }
     const pivot=open ? .549 : .832, height=section(pivot).belt;
-    shop.link(m.trim,at(pivot,height-.034,-.045),[sign*(w+.067),height+.049,pivot-.046],.024);
-    shop.oval(m.trim,sign*(w+.094),height+.048,pivot-.051,.115,.068,.089);
-    shop.oval(m.paint,sign*(w+.094),height+.061,pivot-.039,.116,.061,.084);
-    if (open) shop.oval(m.trim,sign*(w+.094),.915,.433,.105,.055,.025);
-    else shop.oval(m.rim,sign*(w+.094),height+.051,pivot-.127,.091,.045,.02);
+    trim.link(m.trim,at(pivot,height-.034,-.045),[sign*(w+.067),height+.049,pivot-.046],.024);
+    trim.oval(m.trim,sign*(w+.094),height+.048,pivot-.051,.115,.068,.089);
+    trim.oval(m.paint,sign*(w+.094),height+.061,pivot-.039,.116,.061,.084);
+    if (open) trim.oval(m.trim,sign*(w+.094),.915,.433,.105,.055,.025);
+    else trim.oval(m.rim,sign*(w+.094),height+.051,pivot-.127,.091,.045,.02);
+    if(open){
+      trim.finish();door.name=sign>0?'door-left':'door-right';
+      door.position.set(sign*.751,.55,.658);
+      for(const mesh of door.children)mesh.position.sub(door.position);
+      root.add(door);
+    }
   }
   return section;
 }
@@ -133,7 +159,9 @@ function roof(T,shop,spec,m,section) {
   // Painted cowls close the gaps below the front and rear windows.
   for (const z of [rear,front]) {
     const sill=section(z);
-    shop.block(m.paint,0,(Y(z)+sill.mid)/2,z,2*base,Math.abs(Y(z)-sill.mid)+.073,.052);
+    const curve=[...sill.crown,...sill.crown.slice(0,-1).reverse().map(([x,y,d])=>[-x,y,d])];
+    const cowl=curve.map(([x,y,d])=>[[x,y-.012,d],[x,y+.004,d],[x,Y(z)+.011,d-.035*Math.sign(z)]]);
+    shop.add(m.paint,loft(T,cowl,false));
   }
 }
 
@@ -188,12 +216,20 @@ function details(T,shop,spec,m,section) {
         shop.block(m.paint,sign*.383,y+.006,z-.02,.295,.016,.015);
       }
     } else {
+      // Curved recesses and a continuous LED signature wrap around each wing.
+      const blade=[[.272,-.033,.056],[.412,-.017,.067],[.615,.022,.063],[w-.174,.048,.024],[w-.091,.095,-.137]]
+        .map(([px,dy,dz])=>[sign*px,front+dy,h+dz]);
+      shop.tube(m.well,blade,.047,26,10);
+      shop.tube(m.front,blade.map(([px,py,pz])=>[px,py+.017,pz+.042]),.010,28,8);
+      for(let i=0;i<3;i++)shop.oval(m.front,sign*(.469+.064*i),front-.018+i*.009,h+.106,.022,.016,.009);
+      shop.tube(m.trim,[[sign*(w-.036),.29,-.86],[sign*(w-.063),.329,-.519],
+        [sign*(w-.084),.396,-.31],[sign*(w-.073),.49,-.65]],.027,16,8);
       for(const y of [-.031,.031]) {
         shop.block(m.rear,x,rear+y,-h-.054,.307,.028,.024);
-        shop.block(m.front,x,front+y,h+.05,.322,.036,.023);
+
       }
       shop.block(m.rear,x+sign*.141,rear,-h-.056,.029,.083,.026);
-      shop.block(m.front,x+sign*.145,front,h+.04,.031,.087,.026);
+
     }
     shop.block(m.reverse,x*.51,rear,-h-.054,.09,.034,.015);
     ring(m.rim,x,.238,-h-.092,.052,.009);
@@ -201,6 +237,29 @@ function details(T,shop,spec,m,section) {
     shop.block(m.rear,x,.32,-h-.059,.143,.018,.023);
     shop.block(m.trim,x,.318,h+.028,.226,.103,.057);
     shop.block(m.front,x,.332,h+.06,.167,.017,.018);
+  }
+  // Shared brake strip, diffuser strakes and front splitter. The track coupe has
+  // a fixed rear wing with end plates. The GT keeps a flush ducktail.
+  for(const side of [-1,1]){
+    shop.tube(m.trim,[[side*(w-.085),.162,-.75],[side*(w-.055),.135,0],[side*(w-.068),.164,.78]],.032);
+    if(!open)for(let i=0;i<4;i++){
+      const z=-.82+i*.056;
+      const x=side*(section(z).waist-.022);
+      shop.link(m.trim,[x,.42,z],[x+side*.014,.603,z-.069],.014);
+    }
+    shop.block(m.trim,side*.466,.152,h-.05,.56,.035,.206);
+    shop.link(m.trim,[side*.57,.155,-h-.06],[side*.48,.18,-h+.28],.022);
+  }
+  if(!open){
+    shop.block(m.rear,0,rear+.047,-h-.058,1.45,.015,.013);
+    shop.block(m.trim,0,spec.deck+.055,-h+.153,1.59,.032,.136);
+    if(spec.wing){
+      for(const side of [-1,1]){
+        shop.block(m.trim,side*.48,spec.deck+.143,-h+.174,.027,.24,.1);
+        shop.block(m.trim,side*.823,spec.deck+.258,-h+.174,.018,.11,.268);
+      }
+      shop.block(m.trim,0,spec.deck+.26,-h+.174,1.65,.042,.23);
+    }
   }
   if(open) {
     const edge=[[-.70,.884,-1.709],[-.50,.907,-1.784],[0,.91,-1.798],[.50,.907,-1.784],[.70,.884,-1.709]];
@@ -216,7 +275,7 @@ function details(T,shop,spec,m,section) {
 
 export function buildVehicle(T,spec,material) {
   const root=new T.Group(), shop=workshop(T,root);
-  const section=panels(T,shop,spec,material);
+  const section=panels(T,shop,spec,material,root);
   if (!spec.driver) roof(T,shop,spec,material,section);
   details(T,shop,spec,material,section);
   shop.finish();
