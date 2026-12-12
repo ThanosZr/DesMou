@@ -177,4 +177,8 @@ A Windows discovery run executed 949 cases with 38 skips, eight failure reports 
 
 ## D469 · Ibiza
 
+The 0.46 acceptance checks also cover the study button alongside a published exam PDF. In `tools.workflow_e2e`, wait for the startup document requests to finish before creating a document. On the same exam, open and close the study dialog, select the exact statement path, verify its accessible name and check the title and SHA-256 of the opened PDF. The workflow uses a synthetic GitHub fixture.
+
+The LAN refusal fixture in `tests.test_pm_lan` submits the HTTP header and body together. A server that rejects the header can close before the second send on Windows, losing the status to WinError 10053. The fixture still sends the full oversized body, checks the refusal codes and fails on transport errors. The service and its limits are unchanged.
+
 [0.46 controls, reproduction and results](DESMOU_IBIZA_046.md). The route, timing, edge penalties and camera dynamics are checked by node tests/test_ocean_drive_js.js. The real Rapier vehicle check follows a dry and a wet course. The browser test checks the default island, a passing car and return to the original block with the existing camera and worker gates. The local Chromium rehearsal and GitHub workflow gate are separate.

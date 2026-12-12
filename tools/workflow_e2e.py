@@ -13,6 +13,7 @@ from tools.e2e_engine import launch as launch_engine  # USER D257: chromium, fir
 import hashlib
 import json
 import os
+import re
 import tempfile
 from urllib.parse import quote, urlsplit
 
@@ -33,7 +34,7 @@ def sign_in(page, fake, login):
         out.get_by_role('button', name='Αποσύνδεση').click()
     out.locator('[data-wf-signin]').click()
     code = out.locator('[data-wf-code]')
-    expect(code).to_have_text(__import__('re').compile(r'^[0-9A-F]{4}-[0-9A-F]{4}$'))
+    expect(code).to_have_text(re.compile(r'^[0-9A-F]{4}-[0-9A-F]{4}$'))
     fake.approve_device(code.text_content(), login)
     expect(out).to_contain_text('Συνδεδεμένος ως @' + login, timeout=20000)
 
@@ -165,7 +166,8 @@ def published_view(page, server, fake, view, root):
     opened = server.opener.__self__
     other = '5ο_Εξάμηνο/Ηλεκτρομαγνητισμός/2024/ΕΠΑΝ'
     solution = text_pdf([[(72, 700, 14, 'Published solution of somebody else')]])
-    fake.put_file(REPO, other + '/thema.pdf', text_pdf([[(72, 700, 14, 'Statement')]]), 'Other')
+    statement = text_pdf([[(72, 700, 14, 'Statement')]])
+    fake.put_file(REPO, other + '/thema.pdf', statement, 'Other')
     fake.put_file(REPO, other + '/lysi_2.pdf', solution, 'Other')
     fake.put_file(REPO, other + '/lysi_2/main.md', b'# solution', 'Other')
     fake.put_file(REPO, 'README.md', b'# sandbox', 'Owner')
@@ -181,7 +183,7 @@ def published_view(page, server, fake, view, root):
     expect(card.locator('.wf-pub-ghead > .wf-av')).to_have_text(['Σ', 'Η'])
     expect(card).to_contain_text('Λύσεις: 2 · εξετάσεις: 2')
     expect(card.locator('[data-wf-exam="%s"] .wf-pub-when' % other)).to_have_text('2024ΕΠΑΝ')
-    size = __import__('re').compile(r'^[0-9]+ KB$')
+    size = re.compile(r'^[0-9]+ KB$')
     expect(card.locator('[data-wf-exam="%s"] .wf-file-solution > small' % other)).to_have_text([size, size])
     card.screenshot(path=os.path.join(tempfile.gettempdir(), 'desmou-workflow-published-list.png'))
     # The filter ignores accents and case, says when nothing matches, and the count follows it.
@@ -237,9 +239,21 @@ def published_view(page, server, fake, view, root):
         shown = 'ref opened (no PDF renderer installed here)'
     page.locator('#github').click()
     expect(view.locator('[data-wf-published]')).to_be_visible()
-    # D404 (the review D403): the statement opens too (D401 kept only the solutions as openable files).
-    card.locator('[data-wf-exam="%s"]' % other).get_by_role('button', name='Θέμα').click()
-    wait_js(page, "() => dockTabs().some(t => t.kind === 'document' && t.ref && / · thema\\.pdf$/.test(t.ref.name || ''))")
+    # The study action and the statement PDF share the word 'θέμα'. Exercise both on this exam.
+    study = row.get_by_role('button', name='Μελέτη θέματος · Πρόβλημα 2', exact=True)
+    expect(study).to_have_attribute('data-study-open', other + '/lysi_2/main.md')
+    study.click()
+    dialog = page.locator('dialog[data-study][open]')
+    expect(dialog.locator('header h2')).to_have_text('solution')
+    dialog.get_by_role('button', name='Κλείσιμο', exact=True).click()
+    expect(page.locator('dialog[data-study]')).to_have_count(0)
+    # D404: select the statement by its exact path, independently of its displayed size.
+    pdf = row.locator('button[data-wf-open-published="%s/thema.pdf"]' % other)
+    expect(pdf).to_have_accessible_name(re.compile(r'^Θέμα\s+[0-9]+ KB$'))
+    pdf.click()
+    title = other.replace('_', ' ').replace('/', ' · ') + ' · thema.pdf'
+    statement_ref = wait_js(page, "title => dockTabs().find(t => t.kind === 'document' && t.ref?.name === title)?.ref", title)
+    require(statement_ref['file'] == hashlib.sha256(statement).hexdigest(), 'the published statement bytes')
     page.locator('#github').click()
     # D404: over the 10 MiB of a submission a file is not fetched: its button says so and opens GitHub's own page of it.
     large = '7ο_Εξάμηνο/Μεγάλα_αρχεία/2023/ΣΕΠ'
@@ -265,7 +279,7 @@ def published_view(page, server, fake, view, root):
     expect(view.locator('[data-wf-rate]')).to_have_text('GitHub: απομένουν 1 από 2 αναγνώσεις αυτή την ώρα')
     card.locator('[data-wf-pub-refresh]').click()
     expect(view.locator('[data-wf-rate]')).to_have_attribute('data-wf-rate', '0')
-    expect(view.locator('[data-wf-rate]')).to_have_class(__import__('re').compile(r'wf-empty-rate'))
+    expect(view.locator('[data-wf-rate]')).to_have_class(re.compile(r'wf-empty-rate'))
     calls = len(fake.calls)
     card.locator('[data-wf-pub-refresh]').click()
     expect(card.locator('[data-wf-pub-error]')).to_contain_text('Χωρίς σύνδεση το GitHub δεν δέχεται άλλες αναγνώσεις από αυτό το δίκτυο έως τις')
@@ -315,7 +329,6 @@ def course_board(page, server, fake, view, root, key):
     press (a submission's from where its head lives); the filters; «Ενημέρωση» reads what changed. MOCK GitHub."""
     from playwright.sync_api import expect
     from tools.pdftools_e2e import text_pdf
-    import re
     second = text_pdf([[(72, 700, 14, 'Second solution, problem 2')]])
     pull = fake.open_pull(REPO, 'Elena', {FOLDER + '/lysi_2.pdf': second, FOLDER + '/lysi_2/main.md': b'# 2'}, 'Σήματα 2025 θέμα 2')['number']
     fake.add_review(REPO, pull, 'RevB', 'CHANGES_REQUESTED', 'Λείπει η μονάδα μέτρησης στο (β).')
@@ -429,7 +442,8 @@ def run(browser, server, fake, root):
     out = {}
     try:
         page.goto(server.origin + '/#' + server.secret + ':el')
-        wait_js(page, '() => settingsLoaded === true && !!data?.snapshot')
+        # Startup reads /api/tex using the same single slot as the document creation below.
+        wait_js(page, '() => settingsLoaded === true && !!data?.snapshot && !docsLoading')
         doc = page.evaluate("""() => api('/api/documents/create', {title: 'Σήματα 2025 ΚΑΝ θέμα 1', format: 'markdown', template: 'solution',
             course_id: null, course_title: 'Σήματα και Συστήματα', year: '2025', period: 'ΚΑΝ', exam_label: '', problem: '', lang: 'el'})""")
         # Settings of the view (the owner's values).

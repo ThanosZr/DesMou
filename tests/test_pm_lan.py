@@ -93,17 +93,21 @@ class TwoCopies(unittest.TestCase):
     def bid(self):
         return self.b.keys()[1].hex()
 
-    def ask(self, chat, name, body, headers=None):
+    def ask(self, chat, name, body, headers=None, *, method='POST'):
         port = chat.lan.server.server_port
-        conn = http.client.HTTPConnection('127.0.0.1', port, timeout=5)
-        try:
-            data = body if isinstance(body, bytes) else json.dumps(body).encode()
-            conn.request('POST', pm_lan.PREFIX + name, body=data, headers={'Content-Type': 'application/json', **(headers or {})})
-            r = conn.getresponse()
-            raw = r.read()
-            return r.status, (json.loads(raw) if raw else None)
-        finally:
-            conn.close()
+        data = body if isinstance(body, bytes) else json.dumps(body).encode()
+        # A refusal can close the connection on headers alone. With separate sends the
+        # body can arrive after that close on Windows (10053), hiding the HTTP status.
+        fields = {'Host': f'127.0.0.1:{port}', 'Content-Type': 'application/json',
+                  'Content-Length': str(len(data)), **(headers or {})}
+        request = f'{method} {pm_lan.PREFIX}{name} HTTP/1.1\r\n'
+        request += ''.join(f'{key}: {value}\r\n' for key, value in fields.items()) + '\r\n'
+        with socket.create_connection(('127.0.0.1', port), timeout=5) as conn:
+            conn.sendall(request.encode('ascii') + data)
+            with http.client.HTTPResponse(conn) as response:
+                response.begin()
+                raw = response.read()
+                return response.status, (json.loads(raw) if raw else None)
 
     def test_off_by_default_and_off_means_nothing_is_answered(self):
         self.assertFalse(self.a.posts_view()['lan']['on'])
@@ -169,11 +173,7 @@ class TwoCopies(unittest.TestCase):
         self.assertEqual(self.ask(self.ca, 'tags', {'salt': '00' * 16}, {'Origin': 'https://evil.example'})[0], 403, 'never a page of a browser')
         self.assertEqual(self.ask(self.ca, 'tags', {'salt': '00' * 16}, {'Content-Type': 'text/plain'})[0], 400)
         self.assertEqual(self.ask(self.ca, 'push', {'envs': []})[0], 405, 'nothing can be pushed')
-        port = self.ca.lan.server.server_port
-        conn = http.client.HTTPConnection('127.0.0.1', port, timeout=5)
-        conn.request('PUT', pm_lan.PREFIX + 'poll', body=b'{}', headers={'Content-Type': 'application/json'})
-        self.assertEqual(conn.getresponse().status, 405)
-        conn.close()
+        self.assertEqual(self.ask(self.ca, 'poll', {}, method='PUT')[0], 405)
         limiter = self.ca.lan.server.pm_limit
         with mock.patch.object(pm_lan, 'RATE', REAL_RATE):
             with limiter.lock:
