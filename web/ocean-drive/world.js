@@ -1,10 +1,11 @@
 import { WET_HOOK } from '../scene/rb/three-glsl.js';
 import { facadeRelief } from './facades.js';
 import { createStreetTraffic } from './traffic.js';
+import { palmWind, roadLighting } from './street-light.js';
 import { vehicleFactory } from './vehicles.js';
 
 // North is negative Z, east is positive X, and distances are in metres.
-export const DRIVE = { start: 4, end: 129, lane: [-2.4, 0.6], laneCenter: -1.23, initialX: 0.25 };
+export const DRIVE = { start: 4, end: 129, lane: [-2.4, .25], laneCenter: -1.23, initialX: 0.25 };
 export const MEDIA = '/ocean-drive/media/';
 const ASSETS = '/ocean-drive/assets/';
 const ROAD = { first: -42, last: 160, west: -6.5, east: 4.4, bikeWest: 1.15 };
@@ -81,6 +82,7 @@ export async function buildOceanWorld(THREE, GLTFLoader, scene, renderer, onAsse
   const roadMeshes = [];
   const wetness = { value: 0 }, puddles = { value: 0 };
   const roadMirror = { value: null }, mirrorVP = { value: new THREE.Matrix4() };
+  let runningLights;
   function roadFinish(shader) {
     Object.assign(shader.uniforms, {
       uWetness: wetness, uPuddles: puddles, uDetail: { value: 0 },
@@ -105,6 +107,7 @@ export async function buildOceanWorld(THREE, GLTFLoader, scene, renderer, onAsse
         }
       }
       #include <opaque_fragment>`);
+    runningLights.shader(shader);
   }
   function repeat(name, width, depth, size) {
     const source = bank[name], clone = source.clone();
@@ -144,7 +147,9 @@ export async function buildOceanWorld(THREE, GLTFLoader, scene, renderer, onAsse
     block(2.62,.023,north,.105,.017,2.7,yellowPaint);
     if (north > 2) block(-3.92,.025,north,.11,.015,2.15,roadPaint);
   }
-  plane(28, 8.2, surface(0xb5b3b0, { map: repeat('asphalt',28,8.2,5.2) }), -23, .169, 0);
+  // The crossing remains backed by terrain when looking sideways from the chase camera.
+  plane(84, 95, surface(0x958d81,{map:repeat('paving',84,95,4)}),-54,.125,3);
+  plane(82, 8.2, surface(0xb5b3b0, { map: repeat('asphalt',82,8.2,5.2) }), -50, .169, 0);
   for (let x = -6.1; x < 4.25; x += 1.13) block(x,.035,-1.7,.56,.017,3.8,roadPaint);
 
   // The park, pavement, bike lane and actual façade rhythm are visible from road level.
@@ -194,6 +199,13 @@ export async function buildOceanWorld(THREE, GLTFLoader, scene, renderer, onAsse
     }
   }
 
+  // Side elevations carry real reveals, frames and intermittent warm room light.
+  const room = surface(0x89969b,{roughness:.22,metalness:.27,emissive:0xffb974});
+  nightMaterials.push([room,1.05]);
+  const frame = surface(0x364650,{metalness:.34});
+  const sunshade = surface(0xefe9d7);
+  const strip = surface(0xffefd7,{emissive:0xffc682,emissiveIntensity:0});
+  nightMaterials.push([strip,2.1]);
   const storefrontTop = 3.45;
   for (const hotel of HOTELS) {
     const { start, width, height, depth, paint, photo } = hotel;
@@ -233,7 +245,11 @@ export async function buildOceanWorld(THREE, GLTFLoader, scene, renderer, onAsse
     for (let y=5; y<cornerHeight-1; y+=2.68) {
       block(cornerFace-sideDepth*.47,y-1.08,start-.12,sideDepth*.94,.13,.31,ivory,true);
       for (let dx=2.1; dx<sideDepth; dx+=2.92) {
-        block(cornerFace-dx,y,start-.017,1.46,1.31,.043,windowGlass);
+        const pane = Math.sin(dx*18.31+y*11.31+start)>.34 ? room : windowGlass;
+        block(cornerFace-dx,y,start-.017,1.46,1.31,.043,pane);
+        block(cornerFace-dx,y+.68,start-.11,1.68,.083,.32,sunshade,true);
+        block(cornerFace-dx,y-.68,start-.09,1.60,.07,.27,sunshade,true);
+        block(cornerFace-dx,y+.24,start-.054,1.46,.045,.054,frame);
         block(cornerFace-dx,y,start-.077,.045,1.32,.035,ivory);
       }
     }
@@ -272,6 +288,16 @@ export async function buildOceanWorld(THREE, GLTFLoader, scene, renderer, onAsse
       storefront.emissiveIntensity = night ? .52 : 0;
       storefront.needsUpdate = true;
     });
+    // Recessed entries, lit soffits, jambs and rails under each canopy.
+    const inset = relief ? face-.186 : face+.07;
+
+    block(face+1.31,3.32,center,.095,.044,width-.45,strip);
+    for (let n=start+1.34; n<start+width-.5; n+=2.68) {
+      block(inset,1.79,n,.085,2.79,.058,frame);
+      block(inset,2.52,n,.091,.053,2.67,frame);
+      block(face+.81,3.29,n,.37,.056,.17,strip);
+    }
+    block(face+.12,.225,center,.78,.158,width-.35,sunshade,true);
     const bays = Math.round(width / 3.15);
     for (let i=0; i<bays; i++) {
       const north = start + (i+.5)*width/bays;
@@ -288,10 +314,11 @@ export async function buildOceanWorld(THREE, GLTFLoader, scene, renderer, onAsse
 
   const palmMaterial = surface(0xf8ffe9,{ map: bank.palm, emissive:0x5d782d, emissiveMap:bank.palm, alphaTest:.43, side:THREE.DoubleSide });
   bank.palm.flipY = false; bank.palm.needsUpdate = true;
+  const wind = palmWind(THREE,palmMaterial,bank.palm);
   function plant(template,x,north,height,spin) {
     const root = template.scene.clone(true);
     root.traverse(obj => {
-      if (obj.isMesh) { obj.material = palmMaterial; obj.castShadow = obj.receiveShadow = true; }
+      if (obj.isMesh) { obj.material = palmMaterial; obj.customDepthMaterial = wind.depth; obj.castShadow = obj.receiveShadow = true; }
     });
     const bounds = new THREE.Box3().setFromObject(root);
     const scale = height / (bounds.max.y - bounds.min.y);
@@ -306,12 +333,58 @@ export async function buildOceanWorld(THREE, GLTFLoader, scene, renderer, onAsse
     if (i%3 === 0) plant(palmBend,-8.7,north+5,7.1+(i%4)*.79,i*.67);
   }
 
+  // The park falls away towards the beach. Low planted beds, rail posts
+  // and a second distant tree line break up the bare horizon.
+  const dune = surface(0xbdaa77), bush = surface(0x536030), shrub = surface(0x738049);
+  const clump = new THREE.IcosahedronGeometry(1,1);
+  const leaves = [bush,shrub].map(m=>new THREE.InstancedMesh(clump,m,126));
+  const matrix = new THREE.Matrix4();
+  for (let i=0;i<126;i++) {
+    const n=-33+i*1.52;
+    const h=.37+.21*Math.sin(i*1.37);
+    matrix.makeScale(1.8,h,1.61).setPosition(34+Math.sin(i*.4),.14,-n);
+    leaves[0].setMatrixAt(i,matrix);
+    matrix.makeScale(.81,h*.88,.87).setPosition(12.9+Math.sin(i*.43)*1.31,.1,-n-.31);
+    leaves[1].setMatrixAt(i,matrix);
+  }
+  for (const bed of leaves) { bed.receiveShadow=bed.castShadow=true; terrain.add(bed); }
+  for (let n=-32;n<157;n+=8) {
+    block(37.2,.53,n,.093,.88,.093,dune,true);
+    block(37.2,.76,n+4,.08,.08,8,dune);
+  }
+  for (let n=0;n<150;n+=19) {
+    plant(palmStraight,29+Math.sin(n)*2.5,n,5.6+Math.sin(n*.4),n);
+  }
+  const crossingWall=surface(0xdacdb9);
+  for (const side of [-1,1]) for (let i=0;i<4;i++) {
+    const x=-39-i*14, h=7+(i%3)*2.8;
+    block(x,h*.5,side*13,13,h,14,crossingWall,true);
+    for(let y=2.1;y<h;y+=2.9) for(let j=-2;j<=2;j++) {
+      block(x+j*2.35,y,side*5.96,1.31,1.47,.1,windowGlass);
+      block(x+j*2.35,y+.81,side*5.90,1.59,.094,.36,sunshade,true);
+    }
+  }
+
   const darkMetal = surface(0x53544e, {metalness:.6});
   const lampMat = surface(0xffeee0, {emissive:0xffdeba,emissiveIntensity:0});
   nightMaterials.push([lampMat,4.0]);
   const stem = new THREE.CylinderGeometry(.058,.096,3.75,12);
+  const haloCanvas = document.createElement('canvas');
+  haloCanvas.width=haloCanvas.height=64;
+  const haloContext=haloCanvas.getContext('2d');
+  const halo=haloContext.createRadialGradient(32,32,1,32,32,31);
+  halo.addColorStop(0,'rgba(255,244,218,.88)');
+  halo.addColorStop(.24,'rgba(255,207,147,.24)');
+  halo.addColorStop(1,'rgba(255,184,105,0)');
+  haloContext.fillStyle=halo; haloContext.fillRect(0,0,64,64);
+  const haze = new THREE.SpriteMaterial({map:new THREE.CanvasTexture(haloCanvas),
+    blending:THREE.AdditiveBlending,depthWrite:false,transparent:true});
+  seasonalMaps.push(night=>{ haze.visible=night; });
   const parkLamps = [-27,-10,8,24,41,57,74,91,109,127,145];
   for (const north of parkLamps) {
+    const bloom = new THREE.Sprite(haze);
+    bloom.scale.set(1.7,1.7,1);
+    bloom.position.set(7.84,3.75,-north+.08); terrain.add(bloom);
     put(stem,darkMetal,8.24,2.02,north); block(8.12,3.91,north,.63,.1,.18,darkMetal);
     block(7.87,3.82,north,.26,.085,.19,lampMat);
   }
@@ -328,15 +401,21 @@ export async function buildOceanWorld(THREE, GLTFLoader, scene, renderer, onAsse
     for (const dx of [-.65,.65]) block(7.87+dx,.35,n,.066,.38,.35,darkMetal);
   }
   // Bollards protect the bike lane. The café lights spill over the curb.
+  // Thin drain covers and regularly spaced joints provide road-scale cues.
+  for (let n=-35;n<ROAD.last;n+=7.5) {
+    block(-6.19,.011,n,.35,.019,.54,darkMetal);
+    for(let i=0;i<5;i++) block(-6.19,.024,n-.20+.10*i,.29,.012,.024,curb);
+    block(6.6,.151,n,4.23,.006,.02,chair);
+  }
   const divider = surface(0x5c5b52);
   for (const n of [23,45,68,92,115]) {
-    const side = put(new THREE.CylinderGeometry(.046,.052,.57,9),divider,1.01,.285,n);
+    const side = put(new THREE.CylinderGeometry(.046,.052,.57,9),divider,1.35,.285,n);
     side.castShadow = true;
     put(new THREE.CylinderGeometry(.048,.048,.067,9),roadPaint,1.01,.47,n);
   }
   const coneBody = new THREE.CylinderGeometry(.038,.155,.61,16), coneBand = new THREE.CylinderGeometry(.081,.095,.086,16);
   const coneOrange = surface(0xcd4b21, { roughness: .48 });
-  for (const [x,north] of [[.98,7.8],[1.02,24.8],[.99,44.2]]) {
+  for (const [x,north] of [[1.39,7.8],[1.40,24.8],[1.39,44.2]]) {
     block(x,.038,north,.37,.045,.36,darkMetal);
     put(coneBody,coneOrange,x,.36,north).castShadow = true;
     put(coneBand,roadPaint,x,.415,north);
@@ -370,18 +449,28 @@ export async function buildOceanWorld(THREE, GLTFLoader, scene, renderer, onAsse
       });
     };
   }
+  // A low reflected light from the promenade picks out nearby fronds at night.
+  const setPalmLights = spotlightPool(parkLamps.map(north=>({
+    north,x:8.1,y:3.71,targetX:10,targetY:8,color:0xffd5aa,intensity:96,
+  })),2,1.21,17);
   const setParkLights = spotlightPool(parkSources,4,.79,25);
   const setHotelLights = spotlightPool(cafeLamps,4,.95,23);
   const setFacadeLights = spotlightPool(facadeLamps,4,.92,18);
 
-  const { dimensions,makeVehicle } = vehicleFactory(THREE,car.scene,nightMaterials);
-  function placeVehicle(type,color,x,north) {
-    const root = new THREE.Group();
-    root.position.set(x,.018,-north);
+  const { dimensions,makeVehicle } = vehicleFactory(THREE,car.scene);
+  const vehicles = new THREE.Group(), paintwork = new Set();
+  terrain.add(vehicles);
+  function placeVehicle(type,color,x,north,cruise) {
+    const vehicle = makeVehicle(type,color,cruise);
+    const {root} = vehicle;
+    root.position.set(x,0,-north);
     root.rotation.y = Math.PI;
-    root.add(makeVehicle(type,color));
-    terrain.add(root);
-    return root;
+    root.traverse(obj => {
+      if (obj.material?.isMeshPhysicalMaterial || obj.material?.name==='Glazing' ||
+          obj.material?.name==='Window glass') paintwork.add(obj.material);
+    });
+    vehicles.add(root);
+    return vehicle;
   }
   const parked = [
     ['sedan',0x72838a,-17], ['crossover',0xb7af9c,17], ['sedan',0x3f454e,28],
@@ -399,22 +488,42 @@ export async function buildOceanWorld(THREE, GLTFLoader, scene, renderer, onAsse
     const { length,width } = dimensions[type];
     return { type,color,start,cruise,length,width };
   }));
-  const moving = traffic.cars.map(({ type,color,north }) => placeVehicle(type,color,trafficLane,north));
+  const moving = traffic.cars.map(({ type,color,north,cruise }) => placeVehicle(type,color,trafficLane,north,cruise));
+  const player = placeVehicle('roadster',0x116c78,DRIVE.initialX,DRIVE.start,0);
+  runningLights = roadLighting(THREE,moving.length+1);
   batchBlocks();
 
   let litNorth = NaN;
   let nightDrive = false;
   return {
-    roadMeshes,
+    roadMeshes, player, vehicles, paintwork,
     mirror(texture, viewProjection) { roadMirror.value = texture; mirrorVP.value.copy(viewProjection); },
     advanceTraffic: traffic.advance,
     limitDriver: traffic.limitDriver,
-    resetTraffic: traffic.reset,
-    updateView(north) {
-      traffic.cars.forEach((vehicle,i) => { moving[i].position.z = -vehicle.north; });
+    resetTraffic() {
+      traffic.reset();
+      player.reset();
+      for (const car of moving) car.reset();
+    },
+    updateView(north,dt,pose,view,ambient) {
+      if (ambient) wind.advance(dt);
+      traffic.cars.forEach((vehicle,i) => {
+        const car = moving[i];
+        car.root.position.z = -vehicle.north;
+        car.update(dt,vehicle,nightDrive);
+        runningLights.set(i,car.root,car.spec,vehicle.braking,false);
+      });
+      player.root.position.set(pose.x,0,-north);
+      player.root.rotation.y = Math.PI-pose.heading;
+      player.body.visible = view!=='road';
+      player.cockpit.driver.visible = view==='chase';
+      for (const {hub} of player.wheels) hub.visible=player.body.visible;
+      player.update(dt,pose,nightDrive);
+      runningLights.set(moving.length,player.root,player.spec,pose.braking,pose.speed<-.03);
       if (!(Math.abs(north-litNorth) < 3)) {
         litNorth = north;
         setParkLights(north,nightDrive);
+        setPalmLights(north,nightDrive);
         setHotelLights(north,nightDrive);
         setFacadeLights(north,nightDrive);
       }
@@ -426,7 +535,7 @@ export async function buildOceanWorld(THREE, GLTFLoader, scene, renderer, onAsse
       wetness.value = night ? .78 : 0;
       puddles.value = night ? .64 : 0;
       for (const [material, strength] of nightMaterials) material.emissiveIntensity = night ? strength : 0;
-      palmMaterial.emissiveIntensity = night ? .011 : .047;
+      palmMaterial.emissiveIntensity = night ? .061 : .064;
       for (const update of seasonalMaps) update(night);
     },
   };

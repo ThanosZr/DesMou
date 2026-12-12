@@ -39,8 +39,8 @@ The folding of the course panel's sections; the sidebar's compact map and the ma
 | **Mentions** | built (D347) | none (`@name#tag` is typed text) | — |
 | **Saved messages** | built (D347) | none (private preference, never an event, never leaves the computer) | — |
 | Local notifications (a desktop notice) | built (D357): per browser, off by default, only while DesMou is open and unfocused | none (a read of the log) | no |
-| Search in the chat and in Ctrl+K (C5) | built (D356), tested with Elena; **in the Navigator: not built** | none (local) | no |
-| «@Navigator» in the chat (C6) | not built | none (answers only the person) | no |
+| Search in the chat and in Ctrl+K (C5) | built (D356), tested with Elena; Navigator implemented in D459 | none (local) | no |
+| «@Navigator» in the chat (C6) | implemented in D460 | none (answers only the person) | no |
 | The chat's own window, `--chat` (C8) | not built | none | no |
 | The members by role (D4) | built as a dialog (D358): who wrote, moderators first; **a persistent right-hand pane: not built** (needs the width the narrow windows do not have) | none (roles come from `role.set`) | roots named (above), for a moderator to exist |
 | WebSockets with hibernation (C7) | not built | relay | **Yes** (his Worker, his deploy) |

@@ -110,3 +110,7 @@ Software remains 0.5.0. Base 41e5156 (T008/T009 slice 1 and the sandbox guide). 
 Software remains 0.5.0. Base 8cb4fc0 (T007 slice 8). Candidate: the detailed checks of D093 for R56, T007 slices 1–8 and T008/T009 slice 1 with their fixes (D151–D158) and the request harness `tools/api_fuzz.py`. See DESMOU_PIECE_CHECKS_01.md; exact HEAD in the handoff (delivered as a bundle: the session had no push access, D150).
 ## Checks per piece, part 2 · 29/11/2026 (lab-desmou-0.9.0-workflow)
 Software remains 0.5.0. Base 0a56f8a (part 1, which the session pushed itself: not a bundle, D159). Candidate: the checks of T006-A iterations 4–10 with their fixes (D160, D161, D163), the gating Forum window download step (D162) and the harness's claims round. See DESMOU_PIECE_CHECKS_02.md; exact HEAD and CI in the handoff.
+
+## 0.42.0 lab candidate · 12/12/2026
+
+Branch `lab-desmou-0.42.0-rolling-wheels` from 0.41.0 at `360381f81efc34e97ba259c6310cb45e77957dfb`. D458 covers 7th Street, D459 and D460 cover C5 and C6. The lab version follows branch numbering. Python package metadata is unchanged. Record the final SHA and run IDs in the handoff after verification.

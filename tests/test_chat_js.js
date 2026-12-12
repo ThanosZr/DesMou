@@ -11,6 +11,12 @@ let checks = 0;
 const eq = (a, b, m) => { assert.deepEqual(JSON.parse(JSON.stringify(a)), b, m); checks++; };
 const ok = (v, m) => { assert.ok(v, m); checks++; };
 
+for (const [typed,query] of [['  @Navigator: ψάξε στο chat σήματα','ψάξε στο chat σήματα'],
+  ['@NAVIGATOR open the chat','open the chat'],['@Navigator',''],['@Navigator#1234 hello',null],
+  ['hello @Navigator',null],['@Navigator2 hello',null]]) {
+  eq(run('chatPrivateQuery('+JSON.stringify(typed)+')'),query,typed);
+}
+
 // Discord-style names: lower case, dashes, any script, at most 50 characters, never a dash at an end.
 for (const [typed, slug] of [['Σήματα και Συστήματα', 'σήματα-και-συστήματα'], ['  Ψηφιακά Κυκλώματα  2025!! ', 'ψηφιακά-κυκλώματα-2025'],
   ['Off Topic', 'off-topic'], ['a/b.c,d', 'a-b-c-d'], ['--x--', 'x'], ['###', ''], ['Θέμα_3 (λύσεις)', 'θέμα_3-λύσεις'], ['ΑΒΓ', 'αβγ'],

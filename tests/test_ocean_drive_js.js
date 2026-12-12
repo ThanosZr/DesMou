@@ -9,6 +9,28 @@ const importDrive = file => {
 };
 
 async function main() {
+  const { signedTravel,animateAxles,suspension } = await importDrive('motion.js');
+  const start = {x:-1,north:6}, end = {x:2,north:10};
+  assert.equal(signedTravel(start,end,0),5);
+  assert.equal(signedTravel(end,start,0),-5);
+  assert.equal(signedTravel(end,end,.35),0);
+  const axles = [.325,.37,.33,.40].map((radius,i)=>({
+    radius,front:i<2,hub:{rotation:{}},rotor:{rotation:{}},
+  }));
+  for (const distance of [0,5,5,2,-1]) {
+    animateAxles(axles,distance,.28);
+    for (const wheel of axles) {
+      assert.equal(wheel.rotor.rotation.x,distance/wheel.radius);
+      assert.equal(wheel.hub.rotation.y,wheel.front ? -.28 : 0);
+    }
+  }
+  const spring=suspension(5);
+  const braking=spring.step(.06,{distance:0,speed:0});
+  assert.ok(braking.tilt<0,'braking loads the front axle');
+  for(let i=0;i<120;i++) spring.step(.016,{distance:0,speed:0});
+  assert.ok(Math.abs(braking.tilt)<1e-6,'settles at rest');
+  spring.reset();
+  assert.equal(braking.tilt,0);
   const { createStreetTraffic } = await importDrive('traffic.js');
   const lane = -1.23, entrance = -38, exit = 156;
   const entries = [
@@ -20,9 +42,14 @@ async function main() {
   const witness = createStreetTraffic(lane,entrance,exit,entries);
   let wrapped = false;
   for (let frame=0; frame<1080; frame++) {
+    const prior=traffic.cars.map(c=>({north:c.north,distance:c.distance}));
     const leadBefore = traffic.cars[2].north;
     traffic.advance(1/30,{ x:3,north:4 });
     witness.advance(1/30,{ x:3,north:4+frame/6 });
+    traffic.cars.forEach((car,i)=>{
+      const step=(car.north===entrance ? exit : car.north)-prior[i].north;
+      assert.ok(Math.abs(car.distance-prior[i].distance-step)<1e-9,'only road travel counts at wrap and in queues');
+    });
     wrapped ||= traffic.cars[2].north < leadBefore;
     assert.deepEqual(traffic.cars,witness.cars,'Camera travel cannot pace traffic in a free lane');
     const order = traffic.cars.slice().sort((a,b) => a.north-b.north);
@@ -42,6 +69,11 @@ async function main() {
   for (let frame=0; frame<600; frame++) queue.advance(1/30,driver);
   assert.ok(queue.cars[0].north > entries[0].start + 8);
   assert.ok(driver.north-queue.cars[0].north >= entries[0].length/2+1.15+2.4-1e-8);
+  assert.ok(queue.cars[0].braking);
+  const stoppedDistance=queue.cars[0].distance;
+  queue.advance(.05,driver);
+  assert.ok(Math.abs(queue.cars[0].distance-stoppedDistance)<1e-7);
+  assert.ok(traffic.cars.every(car=>car.distance===0 && !car.braking));
   const { north:queued } = queue.cars[0];
   const clearance = entries[0].length/2+1.15+.6;
   assert.equal(queue.limitDriver({ x:lane,north:queued-5 },{ x:lane,north:queued }).north,queued-clearance);

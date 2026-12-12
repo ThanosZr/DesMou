@@ -805,9 +805,37 @@ function navCurrentView(){
 // ---------------------------------------------------------------- answering
 function navChips(){return lang==='el'?['Βάλε τη γραμμική άλγεβρα στα αγαπημένα','Δείξε τα αγαπημένα μου','Παλιά θέματα σήματα και συστήματα','Οι λύσεις μου','Τι κατέβασα;','Πώς ανεβάζω μια λύση;','Κλείσε όλα τα παράθυρα','Ψάξε στις σημειώσεις μου']:['Add linear algebra to my favourites','Show my favourites','Past exams of signals and systems','My solutions','What did I download?','How do I upload a solution?','Close all windows','Search my notes'];}
 // The best intent for a request; ties keep registry order. Returns {intent, q, answer}.
+// C5. Keep handles, punctuation and spelling intact. Explicit message searches
+// must never be corrected into a course command or handed to the optional model.
+function navChatQuery(raw){
+    const text=String(raw??'').trim().normalize('NFC');
+    const m=/^(?:(?:search|find|ψ[αά]ξε|βρ[εέ][σς]|αναζ[ηή]τηση)\s+(?:(?:in|the|στο|στα|στον|το|τα)\s+)*(?:chat(?:\s+messages)?|messages|τσατ|μην[υύ]ματα)(?:\s+(?:for|about|για))?(?=\s|:|$)\s*:?|(?:chat|messages|τσατ|μην[υύ]ματα)\s*:)\s*/iu.exec(text);
+    return m ? text.slice(m[0].length).trim() : null;
+}
+
+async function navChatResults(query){
+    const el=lang==='el';
+    if(!query)return {text:el?'Γράψε «ψάξε στο chat» και τις λέξεις που θυμάσαι.':'Type “search chat” followed by the words you remember.',items:[]};
+    if([...query].length>100)return {text:el?'Χρησιμοποίησε έως 100 χαρακτήρες.':'Use up to 100 characters.',items:[]};
+    const terms=chatSearchTerms(query);
+    const {messages,more}=await api('/api/chat/search',{q:query,ch:null,limit:12});
+    if(!messages.length)return {text:cw('searchNone'),items:[]};
+    if(!chat.state)await chatLoad();
+    const items=messages.map(m=>{
+        const channel=chatChannel(m.ch),snippet=chatSnippet(m.text,terms,156);
+        return {label:chatProfile(m.author).name+' · '+(channel?chatChannelName(channel):m.ch),
+            detail:chatDayLabel(m.at)+' '+chatClock(m.at),snippet,marks:chatMarkRanges(snippet,terms),
+            actions:[navAction(cw('open'),()=>chatGoto(m.ch,m.id))]};
+    });
+    return {text:more?cw('searchMore',{n:items.length}):cw('searchMessages'),items};
+}
+
 // USER D216: the request as written, then, if a word was not understood, the corrected request
 // when its intent scores higher; then the next steps. `exact` answers the words as written.
 function navigatorAnswer(raw,exact=false){
+    const query=navChatQuery(raw);
+    if(query!==null)return {intent:'chat_messages',q:navParse(raw),score:1,
+        answer:{text:nw('searching'),items:[],pending:navChatResults(query)}};
     let r=navAnswerAs(raw);
     if(!exact){const fix=navCorrect(raw);if(fix){const c=navAnswerAs(fix.text);if(c.score>0&&c.score>=r.score){if(fix.words.some(w=>!w[3]))c.answer={...c.answer,corrected:{from:String(raw).slice(0,500),to:fix.text,words:fix.words}};r=c;}}}
     // D222: with a model chosen (web/navmodel.js), a request the rules did not understand is read by its meaning
@@ -1059,7 +1087,7 @@ function navigatorDraw(s,focusAnswer=false){
     const panel=s.panel;if(!panel?.isConnected)return;
     const root=node('div');root.className='navigator-root';
     const head=node('div');head.className='planner-head';head.append(node('h2',nw('title')));root.append(head); // D426: «local» and the model's controls moved to Settings ▸ Navigator
-    if(typeof navModelBar==='function')head.append(navModelBar(s)); // D222: the optional model
+    if(!s.privateDialog&&typeof navModelBar==='function')head.append(navModelBar(s)); // D222: the optional model
     // USER D111 (D112): old questions can be hidden (▾/▸), removed one by one (✕) or all at once.
     if(s.log.length){const clear=button(nw('clear'),()=>{s.log=[];navigatorDraw(s);});clear.className='navigator-clear';clear.dataset.navClear='1';head.append(clear);}
     const log=node('div');log.className='navigator-log';log.setAttribute('role','log');log.setAttribute('aria-live','polite');
@@ -1073,10 +1101,10 @@ function navigatorDraw(s,focusAnswer=false){
     }
     if(!s.log.length){const intro=node('p',nw('cap'));intro.className='navigator-a';log.append(intro,navChipsNode(s,navChips()));}
     const form=node('form');form.className='navigator-form';
-    const input=node('textarea');input.id='navigator-input';input.rows=2;input.maxLength=500;input.placeholder=nw('placeholder');input.setAttribute('aria-label',nw('placeholder'));input.value=s.draft||'';
+    const input=node('textarea');input.id=s.privateDialog?'chat-nav-input':'navigator-input';input.rows=2;input.maxLength=500;input.placeholder=nw('placeholder');input.setAttribute('aria-label',nw('placeholder'));input.value=s.draft||'';
     input.oninput=()=>s.draft=input.value;
-    input.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();navAskIn(s,input.value);}};
-    const send=button(nw('send'),e=>{e.preventDefault();navAskIn(s,input.value);});send.type='submit';send.id='navigator-send';
+    input.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();navAskIn(s,input.value);}};
+    const send=button(nw('send'),e=>{e.preventDefault();navAskIn(s,input.value);});send.type='submit';send.id=s.privateDialog?'chat-nav-send':'navigator-send';
     form.onsubmit=e=>{e.preventDefault();navAskIn(s,input.value);};
     form.append(input,send);root.append(log,form);
     panel.replaceChildren(root);
@@ -1119,6 +1147,7 @@ function navButton(s,e,x,primary=false){
     // A change is only proposed: it runs on this click (or Enter on the focused button).
     // The run gets the button itself, for a tour to return the focus to (USER D257).
     const b=button(x.change?nw('doIt')+': '+x.label:x.label,async()=>{
+        s.privateDialog?.close();
         try{const r=await x.run(b);e.status=r===false?nw('failed'):x.change?nw('done'):'';}catch{e.status=nw('failed');}
         if(e.status)navigatorDraw(s);
     });

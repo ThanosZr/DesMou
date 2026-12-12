@@ -206,3 +206,11 @@ The local checks use the pinned Rapier 0.21.0 package. The model stopped from 50
 `desmou/workflow/package.py` bounds email matching by address component length and starts at a local-part boundary. The former pattern searched the same long run of ordinary text from each character. The preview still flags email addresses before the solver consents, and the package fingerprint covers every exact file.
 
 On local Windows with Python 3.13.9, the minimum of three `timeit.repeat` runs of `EMAIL.search('x' * n)` was 84.574 → 0.095 ms at 8,192 bytes and 332.753 → 0.177 ms at 16,384 bytes. The base pattern was taken from `7b0a94402840712090fb7dcdd66b989d4c597a06`. Reproduce in each revision by importing `EMAIL` from `desmou.workflow.package` and using `number=1, repeat=3`. This measures the email scan on synthetic ASCII text. The workflow tests cover the warning and the 1 MiB Markdown limit.
+
+## OPT-072 · 7th Street and Navigator · D458–D460
+
+The GLB wheel buffers are split once per scene and shared by clones. The street reflection uses one 64-pixel cube probe per preset. Road reflections use a 512 × 256 target. Only Cockpit draws the 256 × 68 rear view, at most once per 120 ms. The two driven headlights are shared across camera choices. The traffic contribution uses a fixed array in the road shader. The background keeps its existing 30 Hz cap and hidden-view pause.
+
+Reproduce with `python -m tools.ocean_drive_e2e --screenshots OUTPUT` and `node tools/scene_engine_check.js ENGINE_PATH`. Require the actual wheel contact error under 8 mm across the tested poses, no foreign page requests and the first frame before the progress bar completes. Physical GPU frame time, peak memory and the cost of the new passes remain unmeasured.
+
+Navigator's explicit channel search uses a single bounded local query (100 characters, 12 displayed matches) and fetches older pages only on a jump. Check `python -m tools.chat_search_e2e` and `python -m tools.chat_e2e` for the older message, blocked pseudonyms and private questions with zero chat writes.

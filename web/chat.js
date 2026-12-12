@@ -289,9 +289,34 @@ async function chatOpen(courseId=null){
     await chatSelect(ch);
   }
 }
+// C6. A leading command is reserved locally. A real tagged person such as
+// @Navigator#1234 and a mention in ordinary prose are still channel messages.
+function chatPrivateQuery(text){
+  const prefix=/^\s*@navigator(?![\p{L}\p{N}_#])[\s,:;·]*/iu.exec(String(text));
+  return prefix ? String(text).slice(prefix[0].length).trim() : null;
+}
+function chatAskNavigator(query){
+  const title=lang==='el'?'Navigator · Μόνο εσύ':'Navigator · Only you';
+  const d=chatDialog(title,(body,dialog)=>{
+    const state={panel:body,log:[],draft:'',privateDialog:dialog};
+    dialog.classList.add('wide','chat-navigator');
+    dialog.addEventListener('close',()=>{state.panel=null;state.log.length=0;},{once:true});
+    if(query)navAskIn(state,query);
+    else navigatorDraw(state);
+  });
+  d.querySelector('textarea')?.focus();
+}
 async function chatSend(text){
   const s=chat.state,ch=chat.current;if(!s||!ch)return false;
   const body=String(text).replace(/\s+$/,'');if(!body.trim())return false;
+  const question=chatPrivateQuery(body);
+  if(question!==null){
+    // Intercept before either post or edit, even when the local view cannot start.
+    chatAskNavigator(question);
+    if(chat.edit)return false;
+    chat.drafts.delete(ch);
+    return true;
+  }
   if([...body].length>s.limits.text){chat.notice='tooLong';chatDrawAll();return false;}
   const r=chat.edit?await chatOp('msg.edit',{msg:chat.edit,text:body}):await chatOp('msg.post',{ch,text:body,reply:chat.reply||chat.thread||null}); // D426: in a thread, an answer to its first message
   if(!r){chatDrawAll();return false;}
@@ -731,6 +756,11 @@ function chatMentionPeople(q){
 function chatMentionUpdate(panel){
   const v=panel._chat,i=v.input,upto=i.value.slice(0,i.selectionStart??i.value.length),m=/(?:^|[\s(])@([^\s@#]{0,24})$/u.exec(upto);
   const items=m?chatMentionPeople(m[1]):[];
+  if(m&&upto.trimStart()==='@'+m[1]&&'navigator'.startsWith(m[1].toLowerCase())){
+    const option={name:'Navigator',local:true};
+    if(m[1])items.unshift(option);
+    else items.push(option);
+  }
   v.mention=items.length?{items,index:0,start:upto.length-m[1].length-1}:null;chatMentionDraw(panel);
 }
 function chatMentionDraw(panel){
@@ -739,13 +769,17 @@ function chatMentionDraw(panel){
   const rows=v.mention.items.map((p,k)=>{
     const b=chatBtn('chat-mention-opt'+(k===v.mention.index?' on':''),'',null,()=>chatMentionPick(panel,p));b.setAttribute('role','option');b.setAttribute('aria-selected',k===v.mention.index?'true':'false');b.id='chat-mention-'+k;
     b.onmousedown=e=>e.preventDefault();
+    if(p.local){
+      b.append(chatEl('b','','@Navigator'),chatEl('span','chat-muted',lang==='el'?'Μόνο εσύ':'Only you'));
+      return b;
+    }
     b.append(chatAvatar(p.author,true),chatEl('b','',p.name),chatEl('span','chat-muted','#'+p.tag));return b;
   });
   box.replaceChildren(...rows);box.hidden=false;v.input.setAttribute('aria-activedescendant','chat-mention-'+v.mention.index);
 }
 function chatMentionPick(panel,p){
   const v=panel._chat,i=v.input,at=v.mention?.start??0,caret=i.selectionStart??i.value.length;
-  const text='@'+p.name+'#'+p.tag+' ';
+  const text=p.local?'@Navigator ':'@'+p.name+'#'+p.tag+' ';
   i.value=i.value.slice(0,at)+text+i.value.slice(caret);i.selectionStart=i.selectionEnd=at+text.length;
   v.mention=null;chatMentionDraw(panel);chatGrow(i);if(chat.current&&!chat.edit)chat.drafts.set(chat.current,i.value);chatCounter(panel);i.focus();
 }
@@ -879,7 +913,7 @@ function chatBuildCompose(panel){
     else if(e.key==='Escape'&&(chat.reply||chat.edit)){e.preventDefault();chatCancelCompose();}
     else if(e.key==='ArrowUp'&&!input.value&&!chat.edit){const items=chat.messages.get(chat.current)?.items||[];const last=[...items].reverse().find(m=>m.author===chat.state?.me.author);if(last){e.preventDefault();chatStartEdit(last);}}
   };
-  const send=chatSym(chatBtn('chat-send','➤',cw('send'),async()=>{if(await chatSend(input.value)){input.value='';chatGrow(input);}input.focus();}),'send');
+  const send=chatSym(chatBtn('chat-send','➤',cw('send'),async()=>{if(await chatSend(input.value)){input.value='';chatGrow(input);chatCounter(panel);}input.focus();}),'send');
   box.append(input,send);
   const ment=chatEl('div','chat-mentions');ment.hidden=true;ment.setAttribute('role','listbox');ment.setAttribute('aria-label',cw('mentionPeople'));
   v.compose.append(bar,ment,box,hint);v.mentionBox=ment;
@@ -887,7 +921,15 @@ function chatBuildCompose(panel){
   v.input=input;v.bar=bar;v.hint=hint;v.send=send;
 }
 function chatCancelCompose(){chat.reply=null;if(chat.edit){chat.edit=null;for(const p of chatPanels){const i=p._chat?.input;if(i){i.value=chat.drafts.get(chat.current)||'';chatGrow(i);}}}chatDrawAll();chatFocusComposer();}
-function chatCounter(panel){const v=panel._chat;if(!v)return;const n=[...v.input.value].length,max=chat.state?.limits?.text??4000;v.hint.dataset.over=n>max?'1':'';v.hint.textContent=n>max*0.85?cw('hint')+' · '+n+'/'+max:cw('hint');}
+function chatCounter(panel){
+  const v=panel._chat;if(!v)return;
+  const n=[...v.input.value].length,max=chat.state?.limits?.text??4000;
+  v.hint.dataset.over=n>max?'1':'0';
+  const local=chatPrivateQuery(v.input.value)!==null;
+  const hint=lang==='el'?'Ιδιωτική ερώτηση στον Navigator':'Ask Navigator privately';
+  v.hint.textContent=local?hint:n>max*.85?cw('hint')+' · '+n+'/'+max:cw('hint')+' · @Navigator';
+  v.send.title=local?hint:cw('send');v.send.setAttribute('aria-label',v.send.title);
+}
 function chatDrawCompose(panel){
   const v=panel._chat,c=chatChannel(chat.current);
   v.input.placeholder=cw('message',{n:chatChannelName(c)});v.input.setAttribute('aria-label',v.input.placeholder);v.send.title=cw('send');v.send.setAttribute('aria-label',cw('send'));

@@ -81,7 +81,19 @@ function oceanDriveOpen(greek) {
     b.addEventListener('blur', () => drive?.input(driveKey,false),options);
     pedals.append(b);
   }
-  toolbar.append(autoButton,light,reset,physics,physicsStatus,pedals);
+  const cameras = item('div','od-cameras');
+  cameras.setAttribute('role','group');
+  cameras.setAttribute('aria-label',t('Κάμερα','Camera'));
+  for (const [mode,label] of [['road',t('Δρόμος','Road')],['cockpit',t('Καμπίνα','Cockpit')],['chase',t('Εξωτερική','Chase')]]) {
+    const b = action(label,() => {
+      for (const other of cameras.children) other.setAttribute('aria-pressed',String(other===b));
+      drive?.setCamera(mode);
+      view.focus({preventScroll:true});
+    });
+    b.setAttribute('aria-pressed',String(mode==='road'));
+    cameras.append(b);
+  }
+  toolbar.append(autoButton,light,reset,physics,cameras,physicsStatus,pedals);
   toolbar.hidden = hud.hidden = true;
   const note = item('p','od-note',t('Οδήγηση με βέλη ή WASD · φρένο με Space · σύρε την εικόνα για να κοιτάξεις γύρω.',
     'Drive with arrow keys or WASD · brake with Space · drag the picture to look around.'));

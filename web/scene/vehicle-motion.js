@@ -36,6 +36,7 @@ export function createVehicleMotion(R, start, laneCenter) {
     }
   }
   let carry = 0;
+  let steering = 0, brake = 0;
 
   function pose() {
     const p = body.translation(), q = body.rotation(), v = body.linvel();
@@ -44,7 +45,7 @@ export function createVehicleMotion(R, start, laneCenter) {
     const angle = Math.atan2(forwardX,forwardZ);
     const upX = 2*(q.x*q.y-q.w*q.z), upY = 1-2*(q.x*q.x+q.z*q.z), upZ = 2*(q.y*q.z+q.w*q.x);
     return {
-      x:p.x, north:p.z, heave:p.y-VEHICLE_REST_HEIGHT, heading:angle,
+      x:p.x, north:p.z, heave:p.y-VEHICLE_REST_HEIGHT, heading:angle, steering, braking:brake>3,
       speed:v.x*forwardX+v.z*forwardZ,
       pitch:Math.asin(clamp(forwardY,-1,1)),
       roll:Math.atan2(upX*Math.cos(angle)-upZ*Math.sin(angle),upY),
@@ -61,13 +62,13 @@ export function createVehicleMotion(R, start, laneCenter) {
     const along = current.speed*direction;
     const braking = command.brake || along < -.22;
     const coast = !direction && !command.automatic && !command.power;
-    const brake = braking ? WHEEL_BRAKE
+    brake = braking ? WHEEL_BRAKE
       : !direction ? coast ? 3 : WHEEL_BRAKE
       : WHEEL_BRAKE*clamp((along-Math.abs(target)-.08)*.6,0,1);
     const force = brake ? 0 : direction*clamp((Math.abs(target)-along)*2100,0,REAR_WHEEL_FORCE);
     const look = 4.5+.55*Math.abs(current.speed);
     const angle = Math.atan2(laneCenter-current.x,look)-current.heading;
-    const steering = command.automatic
+    steering = command.automatic
       ? clamp(Math.atan2(2*WHEELBASE*Math.sin(angle),look),-STEERING_LIMIT,STEERING_LIMIT)
       : command.steer*STEERING_LIMIT;
     for (let i=0; i<4; i++) {

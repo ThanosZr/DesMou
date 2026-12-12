@@ -333,3 +333,9 @@ assert.deepEqual(calls, [], 'no request ran an action by itself'); checks++;
   console.log(JSON.stringify({ navigator_answer: 2034, samples: times.length, p50_ms: +times[80].toFixed(3), p95_ms: +times[151].toFixed(3) }));
   console.log(`navigator JS contract: ${checks} checks passed`);
 })().catch((e) => { console.error(e); process.exit(1); });
+
+for (const [typed,want] of [['βρες στο chat Σήματα','Σήματα'],['ψάξε στα μηνύματα PA-1','PA-1'],
+  ['search chat for @name#1111','@name#1111'],['chat: FFT','FFT'],['find messages about FFT','FFT'],
+  ['open the chat',null],['where is chat?',null]]) {
+  assert.equal(context.navChatQuery(typed),want,typed);
+}

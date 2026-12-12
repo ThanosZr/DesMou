@@ -59,3 +59,19 @@ Saved Classic settings and the earlier Photo film default resolve to Classic. An
 Both surfaces share the scene used by **Drive Ocean Drive**. The background rides automatically and pauses when hidden or when the drive is open. The progress display advances as the local engine, the scene module and its assets become ready. It reaches 100% after the first rendered frame. If the core is missing, Classic stays visible and the app identifies the existing **Install 3D** action in the drive.
 
 The browser check holds a real texture request on each surface, verifies Classic and the progress percentage while it is outstanding, then confirms 100% and moving 7th Street frames.
+
+## Rolling wheels and the 7th Street roadster · 12/12/2026
+
+**D458 · Owner direction and implementation.** Start from `360381f81efc34e97ba259c6310cb45e77957dfb` (0.41.0 on main and the retained lab branch, 21 successful jobs). Implement wheel motion first and extend realism across the live 7th Street scene. Deliver the completed set once on `lab-desmou-0.42.0-rolling-wheels` per D450. Keep the branch. Main requires separate approval.
+
+The roadster, sedan, crossover and imported coupe each have four wheel pivots. A constrained displacement advances the player's signed travel. Traffic counts the distance it actually moves before each wrap. The renderer divides travel by each tyre's radius, rotates the front hubs with steering and keeps all four tyre contacts on the road while the chassis pitches and rolls. The worker reports its actual steering and brake state. The basic route runs without the optional physics package. The same driven car and traffic simulation serve Road, Cockpit and Chase. Road leaves the original view open for startup and Home.
+
+The new cockpit has a steering wheel and gloved hands, instruments and a live rear mirror. A vertex shader moves the palm crowns and their shadows together. Day and night use separate prefiltered street reflections. Vehicle lights illuminate the road, with an additional wet-road pass at night. Hotel side windows, canopy lighting, shop frames and the planted promenade add depth. The coupe and its attribution are the ones bundled in 0.41.0. All new geometry and masks are procedural. The camera, licence notes and checks are in the repository. This delivery does not certify performance on a physical GPU, match the reference photographs or finish P5 buoyancy.
+
+## Navigator and local channel messages · 12/12/2026
+
+**D459 · C5.** Extend the chat and Ctrl+K search of D356 to Navigator. Use “search chat for flip-flops” or «ψάξε στο chat ολοκλήρωση». The explicit search preserves spelling and handles and runs before spelling corrections or model suggestions. The existing read-only channel search applies visibility and block rules. Navigator shows up to twelve results with author, channel, time and a highlighted excerpt. Open follows the original message id, including older pages. Direct messages are outside this search.
+
+**D460 · C6.** Start a channel message with `@Navigator` to ask privately. The composer indicates that the question is private. Both Enter and the send button route the question to a local dialog before the post or edit operation. Follow-ups share only the dialog's temporary log. Closing discards it. Proposed actions require a click. A tagged person such as `@Navigator#1234` remains a regular mention. The chat protocol and relay are unchanged.
+
+**Open · D455.** At the time of the read-only check, the sandbox tree at `1b8ada65380028cd084a5574694715a6f277b85d` held only README.md. The roles and review setup are missing and no licensed solution was supplied for publication. The live acceptance remains open. No sandbox or upstream write was made.

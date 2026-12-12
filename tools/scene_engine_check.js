@@ -46,6 +46,8 @@ async function checkVehicleMotion(RAPIER) {
   assert.ok(braking.pitch<-.01,'nose pitches down under braking');
   const right = run({speed:4},{power:1,steer:1},2);
   const left = run({speed:4},{power:1,steer:-1},2);
+  assert.ok(right.pose.steering>0 && left.pose.steering<0,'front wheels receive actual Rapier steering');
+  assert.ok(braking.pose.braking,'brake command reaches the lamps');
   assert.ok(right.pose.x>1 && right.roll<-.002,'a right turn rolls outward');
   assert.ok(left.pose.x<-1 && left.roll>.002,'a left turn rolls outward');
   const auto = run({x:.2,heading:.01},{automatic:true},8);

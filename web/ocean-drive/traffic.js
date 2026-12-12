@@ -4,7 +4,7 @@ const DRIVER_HALF_WIDTH = .72;
 
 // The northbound lane has no oncoming traffic. All distances are in metres.
 export function createStreetTraffic(laneX, entrance, exit, entries) {
-  const cars = entries.map((entry) => ({ ...entry, north: entry.start, speed: entry.cruise }));
+  const cars = entries.map(entry => ({ ...entry, north:entry.start, speed:entry.cruise, distance:0, braking:false }));
 
   function lateralGap(car, driver) {
     return car.width/2 + (driver.halfWidth ?? DRIVER_HALF_WIDTH);
@@ -14,6 +14,8 @@ export function createStreetTraffic(laneX, entrance, exit, entries) {
     for (const car of cars) {
       car.north = car.start;
       car.speed = car.cruise;
+      car.distance = 0;
+      car.braking = false;
     }
   }
 
@@ -35,7 +37,10 @@ export function createStreetTraffic(laneX, entrance, exit, entries) {
       // Do not asymptotically approach the exit. Leave the road at cruising speed.
       const speed = limit === exit ? car.cruise : target;
       car.speed += (speed-car.speed)*Math.min(1,dt*2.6);
-      car.north += Math.min(room,car.speed*dt);
+      const step = Math.min(room,car.speed*dt);
+      car.north += step;
+      car.distance += step; // Never include the off-screen transfer back to the entrance.
+      car.braking = speed < car.speed-.08 || room < .3;
       leader = car;
     }
     const first = ordered[0], last = ordered.at(-1);
@@ -43,6 +48,7 @@ export function createStreetTraffic(laneX, entrance, exit, entries) {
         (first === last || last.north-entrance >= (first.length+last.length)/2+FOLLOW_GAP)) {
       first.north = entrance;
       first.speed = first.cruise;
+      first.braking = false;
     }
   }
 

@@ -274,3 +274,8 @@ textarea.chat-input-line { resize: vertical; }
 .chat-thread-back { display: inline-flex; align-items: center; gap: 4px; flex: none; padding: 3px 10px 3px 6px; border: 0; border-radius: 999px; background: var(--k-eef3f8); font: inherit; font-size: .8rem; font-weight: 500; cursor: pointer; }
 .chat-thread-back .k-ico { width: 14px; height: 14px; }
 .chat-thread-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--k-536d81); }
+
+.chat-navigator .navigator-root { min-height: 16rem; height: min(64vh, 38rem); }
+.chat-navigator .navigator-log { overflow: auto; }
+.chat-navigator .planner-head h2 { display: none; }
+.chat-navigator .navigator-item { overflow-wrap: anywhere; }

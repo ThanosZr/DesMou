@@ -70,6 +70,38 @@ def run_background(browser, server, screenshots):
     return {'startup_loading_percent': startup, 'home_loading_percent': home, 'first_frame_percent': 100}
 
 
+def check_wheels(page):
+    """Use the installed renderer and the distributed, initially pre-steered coupe."""
+    return page.evaluate("""async () => {
+      const T = await import('/scene-lib/three/build/three.module.js');
+      const {GLTFLoader} = await import('/scene-lib/three/examples/jsm/loaders/GLTFLoader.js');
+      const {vehicleFactory} = await import('/ocean-drive/vehicles.js');
+      const car = await new GLTFLoader().loadAsync('/ocean-drive/assets/car.glb');
+      const {makeVehicle} = vehicleFactory(T,car.scene);
+      const report = {};
+      for (const type of ['coupe','sedan','crossover','roadster']) {
+        const rig = makeVehicle(type,0x337777,0);
+        const wheels = rig.wheels;
+        if(wheels.length!==4 || wheels.filter(w=>w.front).length!==2) throw Error(type+' axles');
+        let previous=0;
+        for (const distance of [0,.45,.45,.18,0]) {
+          const steering = distance===.18 ? -.19 : .21;
+          rig.update(1/30,{distance,steering,speed:(distance-previous)*30},false);
+          rig.root.updateMatrixWorld(true);
+          for (const w of wheels) {
+            if (Math.abs(w.rotor.rotation.x*w.radius-distance)>1e-8 ||
+                w.hub.rotation.y!==(w.front ? -steering : 0)) throw Error(type+' wheel pose');
+            const bottom = new T.Box3().setFromObject(w.rotor,true).min.y;
+            if (Math.abs(bottom)>.008) throw Error(type+' contact gap '+bottom);
+          }
+          previous=distance;
+        }
+        report[type] = wheels.length;
+      }
+      return report;
+    }""")
+
+
 def run(browser, server, screenshots):
     from PIL import Image, ImageChops, ImageStat
     from playwright.sync_api import expect
@@ -142,9 +174,20 @@ def run(browser, server, screenshots):
     day = camera_image()
     if screenshots:
         day.save(screenshots / 'day.png')
+    wheels = check_wheels(page)
+    for name in ['Chase', 'Cockpit', 'Road']:
+        button = page.get_by_role('button', name=name, exact=True)
+        button.click()
+        expect(button).to_have_attribute('aria-pressed', 'true')
+        page.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
+        image = camera_image()
+        if name != 'Road':
+            assert rgb_difference(day, image) > 5, name
+        if screenshots:
+            image.save(screenshots / (name.lower() + '.png'))
     night_button = page.get_by_role('button', name='Night', exact=True)
     night_button.click()
-    page.locator('.od-controls button[aria-pressed=true]').wait_for()
+    expect(page.get_by_role('button', name='Day', exact=True)).to_have_attribute('aria-pressed', 'true')
     page.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
     night = camera_image()
     if screenshots:
@@ -154,7 +197,7 @@ def run(browser, server, screenshots):
 
     page.locator('.od-view').focus()
     page.keyboard.down('ArrowUp')
-    wait_js(page, '() => document.querySelector(".od-hud progress").value > 3')
+    wait_js(page, '() => document.querySelector(".od-hud progress").value > 3', timeout=60_000)
     page.keyboard.up('ArrowUp')
     page.get_by_role('button', name='Reset drive').click()
     wait_js(page, '() => document.querySelector(".od-hud progress").value === 0')
@@ -182,6 +225,7 @@ def run(browser, server, screenshots):
     assert not foreign, foreign
     context.close()
     return {
+        'wheels': wheels,
         'night_day_mean_rgb_difference': round(difference, 2),
         'stationary_driver_traffic_rgb_difference': round(traffic_difference, 3),
         'video_range': 206, 'fallback': 'WebM',

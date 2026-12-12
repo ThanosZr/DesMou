@@ -1,8 +1,12 @@
 # DesMou · Ενεργό πλάνο · v0.4 · 26/11/2026
 
+**Current · 0.42.0 candidate · D458–D460 · 12/12/2026.** The 7th Street roadster and traffic have independent rolling wheels, sprung bodywork and road lighting. Drive offers Road, Cockpit and Chase views. The park has animated palms. C5 now includes channel search in Navigator. C6 handles a leading `@Navigator` privately in the channel composer. See [decisions](DESMOU_DECISIONS_09.md).
+
+**Next acceptance.** The live sandbox still contains only its README. Complete the [owner setup](DESMOU_SANDBOX_SETUP.md), select a licensed Markdown solution and verify submission, independent reviews, coordinator merge and the course row. The visual comparison with the street photos, physical GPU timings and P5 buoyancy remain open. Keep the 0.42.0 lab branch. Promotion to main needs separate approval after CI.
+
 **D457 (12/12/2026).** The 0.41.0 candidate connects the new 7th Street animation to startup and Home. Both show a loading percentage over the Classic artwork and switch at the first rendered frame. See DESMOU_DECISIONS_09.md.
 
-**Current (D455, 12/12/2026).** The 0.40.0 lab branch implements the Markdown slice of R52. Import a Markdown file into an exam draft, submit the solution for review with an optional PDF, and read it in DesMou under its course and problem. The next acceptance step is a first licensed Markdown solution through the live sandbox, from the submission and approvals to the published course row. See DESMOU_DECISIONS_09.md.
+**Previous (D455, 12/12/2026).** The 0.40.0 lab branch implements the Markdown slice of R52. Import a Markdown file into an exam draft, submit the solution for review with an optional PDF, and read it in DesMou under its course and problem. The next acceptance step is a first licensed Markdown solution through the live sandbox, from the submission and approvals to the published course row. See DESMOU_DECISIONS_09.md.
 
 **D456 (12/12/2026).** Classic is the default Ocean Drive background. The startup screen and Home show the classic artwork while the live animation prepares its first frame. Promote 0.40.0 to main after the final commit passes CI.
 
@@ -214,8 +218,8 @@ To be discussed (D281–D282): pictures and files (C10), calls (C11); until then
 | C3 | Private groups (sender keys, re-keyed on leave) — **built locally (D377), not yet through the relay** | C2; size bound | same |
 | C4 | Threads, mentions, pins, local notifications | — | unit, JS, e2e |
 | C4b | The thread map: threads, channels, courses and their relations, like the course map (D270) | C4 | unit, JS, e2e |
-| C5 | Search in the chat (local), in Ctrl+K and the Navigator | — | unit, e2e |
-| C6 | «@Navigator» in the chat: finds and proposes, answers only the person | C5 | unit, e2e |
+| C5 | Search in the chat (local), in Ctrl+K and the Navigator (D356, D459, implemented) | — | unit, e2e |
+| C6 | «@Navigator» in the chat, private answers and proposals (D460, implemented) | C5 | unit, e2e |
 | C7 | WebSockets with hibernation instead of polling; cost measured; attachments later | relay permission | REAL |
 | C8 | The chat's own window, opt-in, made for it; in every host; DesMou runs while any of its windows is open; `--chat` (D280) | D1 | unit, JS, e2e, three engines and the own window |
 | C9 | Private conversations with the feel of Instagram: inbox, pinned, requests apart, double-click reactions; «seen» and «typing…» opt-in after C7 (D280) | C1, C2; C7 for seen/typing | unit, two copies, then REAL |

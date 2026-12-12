@@ -152,6 +152,20 @@ def run(browser, root, out):
             expect(page.locator('dialog.chat-dialog[open]')).to_have_count(0)
             out['blocked'] = 'left out, found again when unblocked'
 
+            # C5 — the regular Navigator also opens a matching message by id.
+            page.locator('#navigator').click()
+            query = page.locator('#navigator-input')
+            query.fill('βρες στο chat ολοκληρωση φυλλαδιο')
+            query.press('Enter')
+            hit = page.locator('.navigator-a[data-intent="chat_messages"] .navigator-item')
+            expect(hit).to_have_count(1)
+            expect(hit).to_contain_text('Elena')
+            expect(hit.locator('mark')).to_have_count(2)
+            hit.locator('button').click()
+            expect(chat.locator('.chat-title-name')).to_have_text('projects')
+            expect(chat.locator('.chat-msg.flash')).to_contain_text('φυλλάδιο 3')
+            out['navigator'] = 'two accented matches and an exact jump'
+
             # --- Looking made nothing: no event, the other copy has nothing new, and the page asked nothing of anyone else.
             require(server.chat.state()['events'] == events, 'the searches made no event: %r vs %r' % (server.chat.state()['events'], events))
             require(mine and me['author'], 'ids')
