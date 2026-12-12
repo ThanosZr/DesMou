@@ -308,9 +308,10 @@ class Server(ThreadingHTTPServer):
         # D426: the courses list kept beside the rail (the default hides it behind its «Εμφάνιση» tab); S2b: a space other than «Όλα μαζί».
         extra += b' data-courses="pinned"' if w.get('courses_panel') == 'pinned' else b''
         extra += {'courses': b' data-space="courses"', 'community': b' data-space="community"'}.get(w.get('space'), b'')
-        # Classic is the default from the first paint. Only an alternate presentation needs a marker.
+        # Only an explicit alternative to the 7th Street default needs a marker.
         engine = w.get('scene_engine')
-        extra += {'photo-film': b' data-scene-engine="film"', 'still': b' data-scene-engine="still"'}.get(engine, b'')
+        extra += {'classic-scene': b' data-scene-engine="classic"', 'photo-film': b' data-scene-engine="film"',
+                  'still': b' data-scene-engine="still"'}.get(engine, b'')
         if w.get('scene') is True and engine == 'deprecated-procedural':
             extra += b' data-scene="on" data-scene-engine="new"'
             extra += {t: b' data-scene-quality="' + t.encode() + b'"' for t in ('low', 'medium', 'high', 'ultra')}.get(w.get('scene_quality'), b'')

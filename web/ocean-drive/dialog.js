@@ -134,7 +134,10 @@ function oceanDriveOpen(greek) {
     install.disabled = true;
     status.textContent = t('Εγκατάσταση του πυρήνα 3D…','Installing the 3D engine…');
     try {
-      if (await installGroup('core')) return launch();
+      if (await installGroup('core')) {
+        document.dispatchEvent(new Event('dm-ocean-engine-ready'));
+        return launch();
+      }
     } catch { /* Leave a retry action in the open dialog. */ }
     if (lifetime.signal.aborted) return;
     status.textContent = t('Η εγκατάσταση του πυρήνα 3D δεν ολοκληρώθηκε.','The 3D engine could not be installed.');

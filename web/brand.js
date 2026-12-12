@@ -68,8 +68,14 @@ function dmIntroPlay(force) {
     dmIntroFilm = oceanFilmMount(box, { still: still || mode === 'still', onReady: () => box.classList.add('dm-film-ready') });
     dmIntroFilm.pause(false);
   }
+  if (!still && mode === 'street') {
+    dmIntroOcean = oceanStreetMount(box, {
+      onReady: () => box.classList.add('dm-live'),
+      onFallback: () => box.classList.remove('dm-live'),
+    });
+  }
   const engine = typeof sceneEngineWanted === 'function' && sceneEngineWanted(document); // D446: the new engine, where chosen
-  if (!still && typeof oceanMount === 'function' && oceanWanted(document)) (engine ? sceneEngineInstalled() : Promise.resolve(true)).then((ok) => {
+  if (!still && (mode === 'classic' || engine) && typeof oceanMount === 'function') (engine ? sceneEngineInstalled() : Promise.resolve(true)).then((ok) => {
     if (!ok || dmIntro !== box || box.classList.contains('dm-out')) return;
     const o = (engine ? sceneEngineMount : oceanMount)(box, { onReady: () => { if (dmIntroOcean === o) box.classList.add('dm-live'); },
       onFail: () => { box.classList.remove('dm-live'); if (dmIntroOcean === o) dmIntroOcean = null; } });

@@ -49,5 +49,8 @@ html:is([data-theme=dim],[data-theme=dark],[data-theme=black]) .dm-orient{color:
 #dm-intro .ocean-film-poster,#dm-intro .ocean-film-video{z-index:0}
 #dm-intro.dm-film-ready .dm-scene{display:none}
 #dm-intro .dm-stack,#dm-intro .dm-enter{z-index:1}
+.od-background{position:absolute;inset:0;visibility:hidden;pointer-events:none}
+.od-background-ready{visibility:visible}
+.od-background-status{position:absolute;z-index:1;right:1rem;bottom:.85rem;max-width:calc(100% - 2rem);padding:.35rem .65rem;border-radius:.5rem;background:rgb(10 19 34 / .83);color:#fff;font:600 .85rem/1.35 system-ui;pointer-events:none}
 .ocean-film-credit{position:absolute;top:12px;right:14px;padding:.25rem .55rem;border-radius:7px;background:var(--k-101920d9);color:var(--k-ffffff);font-size:.72rem;text-decoration:underline}
 .ocean-film-credit:hover,.ocean-film-credit:focus-visible{color:var(--k-ffffff);background:var(--k-101920)}

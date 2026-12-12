@@ -3,13 +3,71 @@ import argparse
 import io
 import json
 from pathlib import Path
+import re
 import tempfile
 
 from tools.browser_e2e import running_server
 from tools.e2e_engine import chromium, launch as launch_engine
 from tools.e2e_wait import wait_js
+from tools.intro_e2e import HUMAN
 from tools.scene_p1_e2e import choose
 from tools.synthetic_cache import offline_public_sources, seed
+
+
+def run_background(browser, server, screenshots):
+    """Keep a real texture pending so both views must show Classic and partial progress."""
+    from playwright.sync_api import expect
+
+    origin = server.origin + '/'
+    texture = origin + 'ocean-drive/assets/asphalt.webp'
+
+    def verify_surface(host, fallback, name):
+        # A cold context makes the held request observable even if startup warmed Home's image cache.
+        choose(server, intro=(name == 'startup'))
+        context = browser.new_context(viewport={'width': 820, 'height': 590}, service_workers='block')
+        context.add_init_script(HUMAN + '\nDate.prototype.getHours = () => 12;')
+        page = context.new_page()
+        held, errors, foreign = [], [], []
+        page.on('pageerror', lambda error: errors.append(str(error)))
+        page.on('request', lambda request: foreign.append(request.url) if not request.url.startswith(origin) else None)
+        page.route(texture, held.append)
+        try:
+            page.goto(origin + '#' + server.secret + ':en', wait_until='domcontentloaded')
+            assert page.evaluate('oceanPresentation()') == 'street'
+            status = page.locator(host + ' .od-background-status')
+            expect(status).to_have_attribute('aria-valuenow', re.compile(r'^[5-8][0-9]$'), timeout=45000)
+            expect(page.locator(fallback)).to_be_visible()
+            expect(page.locator(host + ' .od-background-ready')).to_have_count(0)
+            loading = int(status.get_attribute('aria-valuenow'))
+            if screenshots:
+                page.screenshot(path=screenshots / (name + '-loading.png'))
+            assert len(held) == 1
+            held.pop().continue_()
+            canvas = page.locator(host + ' .od-background-ready canvas.od-live')
+            canvas.wait_for(timeout=90000)
+            expect(status).to_have_attribute('aria-valuenow', '100')
+            first = canvas.screenshot(timeout=25000)
+            for _ in range(5):
+                page.wait_for_timeout(350)
+                if canvas.screenshot(timeout=25000) != first:
+                    break
+            else:
+                raise AssertionError(name + ' background has no moving frames')
+            if screenshots:
+                page.screenshot(path=screenshots / (name + '-live.png'))
+            if name == 'startup':
+                page.unroute(texture)
+                page.locator('#dm-intro .dm-enter').click()
+                expect(page.locator('.hero .od-background-status')).to_have_count(1)
+            assert not errors, errors
+            assert not foreign, foreign
+            return loading
+        finally:
+            context.close()
+
+    startup = verify_surface('#dm-intro', '#dm-intro .dm-scene', 'startup')
+    home = verify_surface('.hero', '.hero .sky-still', 'home')
+    return {'startup_loading_percent': startup, 'home_loading_percent': home, 'first_frame_percent': 100}
 
 
 def run(browser, server, screenshots):
@@ -48,7 +106,7 @@ def run(browser, server, screenshots):
         return video.currentSrc.endsWith('.webm') && video.currentTime > .15;
     }''')
     if screenshots:
-        page.screenshot(path=screenshots / 'home.png')
+        page.screenshot(path=screenshots / 'home-photo-film.png')
 
     page.emulate_media(reduced_motion='reduce')
     page.get_by_role('button', name='Drive Ocean Drive').click()
@@ -150,7 +208,8 @@ def main():
             options = {'executable_path': args.browser} if args.browser else {}
             browser = launch_engine(pw, args=flags, **options)
             try:
-                result = run(browser, server, args.screenshots)
+                result = {'live_background': run_background(browser, server, args.screenshots),
+                          **run(browser, server, args.screenshots)}
             finally:
                 browser.close()
     print(json.dumps({'ocean_drive': 'passed', **result}))

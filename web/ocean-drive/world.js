@@ -18,13 +18,20 @@ const HOTELS = [
   { start: 128, width: 27, height: 13.5, depth: 21, paint: 0xe3e6dc, photo: 'avalon', awning: 0xced6cc },
 ];
 
-export async function buildOceanWorld(THREE, GLTFLoader, scene, renderer) {
+export async function buildOceanWorld(THREE, GLTFLoader, scene, renderer, onAsset) {
   const loader = new THREE.TextureLoader(), models = new GLTFLoader(), bank = {};
   const textures = ['asphalt', 'asphalt-normal', 'paving', 'sand', 'grass', 'palm', 'avalon', 'beacon', 'beacon-wing',
     'colony', 'colony-night', 'boulevard', 'neighbor', 'shop-avalon', 'shop-day', 'shop-night'];
+  const modelNames = ['palm_straight', 'palm_bend', 'car'];
+  const total = textures.length + modelNames.length;
+  let loaded = 0;
+  const track = promise => promise.then(asset => {
+    onAsset?.(++loaded, total);
+    return asset;
+  });
   const [images, palmStraight, palmBend, car] = await Promise.all([
-    Promise.all(textures.map(name => loader.loadAsync(ASSETS + name + '.webp'))),
-    ...['palm_straight', 'palm_bend', 'car'].map(name => models.loadAsync(ASSETS + name + '.glb')),
+    Promise.all(textures.map(name => track(loader.loadAsync(ASSETS + name + '.webp')))),
+    ...modelNames.map(name => track(models.loadAsync(ASSETS + name + '.glb'))),
   ]);
   images.forEach((tex, idx) => {
     const name = textures[idx];

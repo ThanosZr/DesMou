@@ -29,7 +29,6 @@ function mountSky(heroNow, isStaticNow, isUsableNow = () => true) {
   let presentation = null;
   const scene = document.createElement('div');
   scene.className = 'sky-scene';
-  scene.setAttribute('aria-hidden', 'true');
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   const bootDeadline = performance.now() + 22000;
   const quiet = () => isStatic() || motion.matches;
@@ -47,7 +46,7 @@ function mountSky(heroNow, isStaticNow, isUsableNow = () => true) {
     scene.style.removeProperty('--px'); scene.style.removeProperty('--py');
   }
   function go() {  // the layers: only while someone can see them
-    if (disposed || detached) return;
+    if (disposed || detached || presentation === null) return;
     if (quiet() || document.hidden || !visible || document.querySelector('.od-dialog[open]')) { stop(); return; }
     if (film) { film.pause(!!document.getElementById('dm-intro')); return; }
     // D428: the live Ocean Drive scene (web/ocean.js) where WebGL2 and the card allow it; not while the startup picture plays it already.
@@ -55,18 +54,29 @@ function mountSky(heroNow, isStaticNow, isUsableNow = () => true) {
     // its limit, would decide whether a test saw the scene or these layers; the engine has its own test (tools/ocean_e2e.py).
     // Let the layers play during setup. Only the alternate 3D engine requires the installed files.
     if (!oceanTried && typeof oceanMount === 'function' && !navigator.webdriver && oceanWanted(document)) {
-      if (document.getElementById('dm-intro')) { setTimeout(go, 1200); return; }
+      if (document.getElementById('dm-intro')) return;
       oceanTried = true;
-      const wanted = presentation;
-      const engine = typeof sceneEngineWanted === 'function' && sceneEngineWanted(document); // D446: the new engine, where chosen
-      (engine ? sceneEngineInstalled() : Promise.resolve(true)).then((ok) => {
-        if (!ok || disposed || detached || wanted !== presentation) return;
-        // D435: the class (which hides the layers) once the scene has drawn; while its programs build, the layers stay
-        ocean = (engine ? sceneEngineMount : oceanMount)(scene, { onReady: () => scene.classList.add('sky-ocean'), onFail: () => { ocean?.stop?.(); ocean = null; scene.classList.remove('sky-ocean'); go(); } });
-        if (ocean) go();
-      });
+      if (presentation === 'street') {
+        ocean = oceanStreetMount(scene, {
+          statusHost: hero,
+          onReady: () => scene.classList.add('sky-ocean'),
+          onFallback: () => scene.classList.remove('sky-ocean'),
+        });
+      } else {
+        const wanted = presentation;
+        const engine = typeof sceneEngineWanted === 'function' && sceneEngineWanted(document); // D446: the new engine, where chosen
+        (engine ? sceneEngineInstalled() : Promise.resolve(true)).then((ok) => {
+          if (!ok || disposed || detached || wanted !== presentation) return;
+          // Keep the layers until the first frame.
+          ocean = (engine ? sceneEngineMount : oceanMount)(scene, { onReady: () => scene.classList.add('sky-ocean'), onFail: () => { ocean?.stop?.(); ocean = null; scene.classList.remove('sky-ocean'); go(); } });
+          if (ocean) go();
+        });
+      }
     }
-    if (ocean) { ocean.pause(false); return; }
+    if (ocean) {
+      ocean.pause(false);
+      if (presentation !== 'street' || scene.classList.contains('sky-ocean')) return;
+    }
     if (layers.length) return;
     layers = SKY_LAYERS.map(([name, k]) => {
       const img = skyImage(name, 'sky-layer');
@@ -104,7 +114,7 @@ function mountSky(heroNow, isStaticNow, isUsableNow = () => true) {
   function changePresentation() {
     if (disposed || detached || presentation === oceanPresentation()) return;
     stop(); film?.stop(); film = null;
-    ocean?.stop(); ocean = null; oceanTried = false;
+    ocean?.stop(); ocean = null; oceanTried = false; presentation = null;
     scene.replaceChildren();
     scene.classList.remove('sky-ocean');
     hero.classList.remove('sky-live');
@@ -127,7 +137,7 @@ function mountSky(heroNow, isStaticNow, isUsableNow = () => true) {
   document.addEventListener('dm-ocean-settings', changePresentation);
   document.addEventListener('dm-ocean-drive-visibility', go);
   function kill() {
-    disposed = true; clearTimeout(timer); if (frame) cancelAnimationFrame(frame); if (ocean) { ocean.stop(); ocean.canvas.remove(); ocean = null; }
+    disposed = true; clearTimeout(timer); if (frame) cancelAnimationFrame(frame); if (ocean) { ocean.stop(); ocean.canvas?.remove(); ocean = null; }
     unwire(); stop(); film?.stop(); scene.remove();
     motion.removeEventListener('change', go); document.removeEventListener('visibilitychange', go); document.removeEventListener('dm-intro-closed', go); document.removeEventListener('dm-ocean-settings', changePresentation);
     document.removeEventListener('dm-ocean-drive-visibility', go);
@@ -148,6 +158,7 @@ function mountSky(heroNow, isStaticNow, isUsableNow = () => true) {
       hero = next; isStatic = nextStatic; isUsable = nextUsable; detached = false;
       hero.prepend(scene);
       if (presentation !== null && presentation !== oceanPresentation()) changePresentation();
+      ocean?.moveStatus?.(hero);
       if (scene.querySelector('.sky-still, .ocean-film-poster')) { hero.classList.add('sky-live'); go(); } else if (!timer) timer = setTimeout(init, 60);
       wire();
       return api;

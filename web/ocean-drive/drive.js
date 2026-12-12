@@ -147,9 +147,12 @@ function disposeScene(scene) {
   for (const texture of textures) texture.dispose();
 }
 
-export async function mountOceanDrive(view, { signal, onPosition, onPhysicsFailure, night: initialNight = false }) {
-  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+export async function mountOceanDrive(view, {
+  signal, onPosition, onPhysicsFailure, onAsset, onFirstFrame, onFailure,
+  night: initialNight = false, background = false, isPaused = () => false,
+}) {
+  const renderer = new THREE.WebGLRenderer({ antialias: !background, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, background ? 1 : 1.5));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -159,7 +162,8 @@ export async function mountOceanDrive(view, { signal, onPosition, onPhysicsFailu
   const fill = new THREE.HemisphereLight(0xdce9fc);
   const sun = new THREE.DirectionalLight();
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048,2048);
+  const shadowSize = background ? 1024 : 2048;
+  sun.shadow.mapSize.set(shadowSize,shadowSize);
   sun.shadow.camera.left = -48;
   sun.shadow.camera.right = 48;
   sun.shadow.camera.top = 48;
@@ -173,20 +177,21 @@ export async function mountOceanDrive(view, { signal, onPosition, onPhysicsFailu
   let asphaltReflection;
   let world;
   try {
-    world = await buildOceanWorld(THREE,GLTFLoader,scene,renderer);
-    if (signal.aborted) { disposeScene(scene); renderer.dispose(); return null; }
+    world = await buildOceanWorld(THREE,GLTFLoader,scene,renderer,onAsset);
+    if (signal.aborted) { disposeScene(scene); renderer.dispose(); renderer.forceContextLoss(); return null; }
     atmosphere = sky(scene, renderer);
     atmosphere.set(initialNight, initialNight ? NIGHT : DAY);
     asphaltReflection = roadReflection(renderer,scene,camera,world);
   } catch (error) {
     atmosphere?.dispose();
     asphaltReflection?.dispose();
-    disposeScene(scene); renderer.dispose();
+    disposeScene(scene); renderer.dispose(); renderer.forceContextLoss();
     throw error;
   }
-  let north=DRIVE.start,x=DRIVE.initialX,speed=0,heading=0,yaw=-.21,pitch=-.02,automatic=false,night=initialNight;
+  let north=DRIVE.start,x=DRIVE.initialX,speed=0,heading=0,yaw=-.21,pitch=-.02,automatic=background,night=initialNight;
   let frame=0, prev=null, drag=null, redraw=true, shadowOrigin=NaN, mirrorTime=-Infinity, lastDraw=-Infinity;
   let lastHud;
+  let paused=isPaused(), closed=false, painted=false;
   let physics = null, physicalPose = null;
   const head = { heave:0, pitch:0, roll:0 }, headVelocity = { heave:0, pitch:0, roll:0 };
   const currentPose = () => ({ x,north,heading,speed });
@@ -263,11 +268,16 @@ export async function mountOceanDrive(view, { signal, onPosition, onPhysicsFailu
     redraw = true;
   }
 
+  function schedule() {
+    if (!frame && !paused && !closed && !document.hidden) frame=requestAnimationFrame(loop);
+  }
+
   function loop(now) {
-    frame = requestAnimationFrame(loop);
+    frame=0;
+    schedule();
+    if (paused || closed || document.hidden || (background && now-lastDraw<1000/30)) return;
     const dt = prev === null ? 0 : Math.min(.08,(now-prev)/1000);
     prev = now;
-    if (document.hidden) return;
     const power = Number(input.has('forward') || automatic)-Number(input.has('back'));
     const steer = Number(input.has('right')) - Number(input.has('left'));
     const moving = !!(power || steer || Math.abs(speed)>.01);
@@ -290,7 +300,11 @@ export async function mountOceanDrive(view, { signal, onPosition, onPhysicsFailu
       if (advance > 0 && next.north !== desired.north) speed = (next.north-north)/advance;
       redraw ||= next.north!==north || next.x!==x || !!steer;
       ({ x,north } = next);
-      if ((north === DRIVE.end && speed>0)||(north===DRIVE.start && speed<0)) { speed=0; automatic=false; }
+      if (background && north === DRIVE.end) {
+        north=DRIVE.start;
+        x=DRIVE.initialX;
+        world.resetTraffic();
+      } else if ((north === DRIVE.end && speed>0)||(north===DRIVE.start && speed<0)) { speed=0; automatic=false; }
     }
     if (physics || head.heave || head.pitch || head.roll) moveHead(dt);
     if (!redraw && !moving && (!ambient || now-lastDraw < 42)) return;
@@ -310,21 +324,40 @@ export async function mountOceanDrive(view, { signal, onPosition, onPhysicsFailu
     const distance = north-DRIVE.start, kmh = Math.abs(speed)*3.6;
     if (lastHud?.distance !== distance || lastHud.speed !== kmh || lastHud.automatic !== automatic) {
       lastHud = { distance, speed:kmh, automatic };
-      onPosition(lastHud);
+      onPosition?.(lastHud);
     }
-    if (night && now-mirrorTime >= (moving || drag ? 100 : 200)) {
-      asphaltReflection.draw();
-      mirrorTime = now;
+    try {
+      if (night && now-mirrorTime >= (moving || drag ? 100 : 200)) {
+        asphaltReflection.draw();
+        mirrorTime = now;
+      }
+      renderer.render(scene,camera);
+    } catch (error) {
+      if (!onFailure) throw error;
+      close();
+      onFailure(error);
+      return;
     }
-    renderer.render(scene,camera);
+    if (!painted) {
+      painted=true;
+      onFirstFrame?.();
+    }
   }
-  frame = requestAnimationFrame(loop);
+  schedule();
   document.addEventListener('visibilitychange',() => {
+    prev=null;
     if (document.hidden && physics) {
       input.clear();
       physics.reset(currentPose());
     }
+    schedule();
   },{ signal });
+
+  if (onFailure) canvas.addEventListener('webglcontextlost', () => {
+    if (closed) return;
+    close();
+    onFailure();
+  }, { signal });
 
   canvas.addEventListener('pointerdown', event => {
     if (event.button !== 0) return;
@@ -338,7 +371,25 @@ export async function mountOceanDrive(view, { signal, onPosition, onPhysicsFailu
     drag=[event.clientX,event.clientY]; redraw=true;
   }, { signal });
   for (const name of ['pointerup','pointercancel','lostpointercapture']) canvas.addEventListener(name, () => { drag=null; }, { signal });
+
+  function close() {
+    if (closed) return;
+    closed=true;
+    disablePhysics();
+    cancelAnimationFrame(frame); observer.disconnect();
+    view.classList.remove('od-ready'); canvas.remove();
+    sun.shadow.dispose(); disposeScene(scene); atmosphere.dispose(); asphaltReflection.dispose();
+    renderer.dispose(); renderer.forceContextLoss();
+  }
+
   return {
+    pause(on) {
+      if (on === paused || closed) return;
+      paused=on;
+      prev=null;
+      if (paused) { cancelAnimationFrame(frame); frame=0; }
+      else schedule();
+    },
     input(key,on) {
       if (on) {
         if (key === 'brake' || key === 'back') automatic = false;
@@ -368,12 +419,6 @@ export async function mountOceanDrive(view, { signal, onPosition, onPhysicsFailu
       mirrorTime=-Infinity;
       redraw=true;
     },
-    close() {
-      disablePhysics();
-      cancelAnimationFrame(frame); observer.disconnect();
-      view.classList.remove('od-ready'); canvas.remove();
-      sun.shadow.dispose(); disposeScene(scene); atmosphere.dispose(); asphaltReflection.dispose();
-      renderer.dispose(); renderer.forceContextLoss();
-    },
+    close,
   };
 }

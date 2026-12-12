@@ -4,21 +4,21 @@ const OCEAN_DRIVE_MEDIA = '/ocean-drive/media/';
 
 function oceanPresentation(doc = document) {
   const { scene, sceneEngine } = doc.documentElement.dataset;
-  if (sceneEngine === 'film' || sceneEngine === 'still') return sceneEngine;
-  return scene === 'on' && sceneEngine === 'new' ? 'new' : 'classic';
+  if (sceneEngine === 'classic' || sceneEngine === 'film' || sceneEngine === 'still') return sceneEngine;
+  return scene === 'on' && sceneEngine === 'new' ? 'new' : 'street';
 }
 
 function oceanWanted(doc) {
   if (!doc?.documentElement) return false;
   const mode = oceanPresentation(doc);
-  return mode === 'classic' || mode === 'new';
+  return mode === 'street' || mode === 'classic' || mode === 'new';
 }
 
 function oceanSceneSelection(workspace) {
   const choice = workspace.scene_engine;
-  if (choice === 'photo-film' || choice === 'still') return choice;
+  if (choice === 'classic-scene' || choice === 'photo-film' || choice === 'still') return choice;
   if (choice === 'deprecated-procedural' && workspace.scene) return choice;
-  return 'classic';
+  return 'street';
 }
 
 function oceanApplyPresentation(workspace) {
@@ -28,6 +28,7 @@ function oceanApplyPresentation(workspace) {
   delete root.dataset.scene;
   delete root.dataset.sceneEngine;
   delete root.dataset.sceneQuality;
+  if (choice === 'classic-scene') root.dataset.sceneEngine = 'classic';
   if (choice === 'photo-film') root.dataset.sceneEngine = 'film';
   if (choice === 'still') root.dataset.sceneEngine = 'still';
   if (choice === 'deprecated-procedural') {
@@ -36,6 +37,98 @@ function oceanApplyPresentation(workspace) {
     if (workspace.scene_quality !== 'auto') root.dataset.sceneQuality = workspace.scene_quality;
   }
   if (previous !== oceanPresentation()) document.dispatchEvent(new Event('dm-ocean-settings'));
+}
+
+function oceanStreetMount(host, { statusHost = host, onReady, onFallback } = {}) {
+  const doc = host.ownerDocument;
+  const greek = doc.documentElement.lang === 'el' || location.hash.endsWith(':el');
+  const label = greek ? 'Φόρτωση της 7th Street' : 'Loading 7th Street';
+  const canvasHost = doc.createElement('div'), badge = doc.createElement('span');
+  const lifetime = new AbortController();
+  const { signal } = lifetime;
+  let state = 'idle', paused = false, drive = null, badgeTimer = 0;
+  canvasHost.className = 'od-background';
+  canvasHost.setAttribute('aria-hidden', 'true');
+  badge.className = 'od-background-status';
+  host.append(canvasHost);
+  statusHost.append(badge);
+
+  function progress(value) {
+    if (signal.aborted) return;
+    badge.hidden = false;
+    badge.setAttribute('role', 'progressbar');
+    badge.setAttribute('aria-label', label);
+    badge.setAttribute('aria-valuenow', String(value));
+    badge.textContent = label + ' · ' + value + '%';
+  }
+
+  function fallback(missingCore) {
+    if (signal.aborted) return;
+    state = missingCore ? 'missing' : 'failed';
+    clearTimeout(badgeTimer);
+    canvasHost.classList.remove('od-background-ready');
+    badge.hidden = false;
+    badge.setAttribute('role', 'status');
+    badge.removeAttribute('aria-label');
+    badge.removeAttribute('aria-valuenow');
+    badge.textContent = missingCore
+      ? (greek ? '7th Street · Εγκατάσταση 3D από «Οδήγηση στο Ocean Drive»' : '7th Street · Install 3D from Drive Ocean Drive')
+      : (greek ? 'Το animation της 7th Street δεν άνοιξε.' : 'The 7th Street animation could not start.');
+    onFallback?.();
+  }
+
+  async function load() {
+    if (paused || state !== 'idle' || signal.aborted) return;
+    state = 'loading';
+    progress(0);
+    try {
+      const response = await fetch('/scene-lib/', { signal, cache: 'no-store', credentials: 'omit' });
+      if (!response.ok) throw Error('Scene engine status');
+      const { core } = await response.json();
+      if (signal.aborted) return;
+      if (!core) { fallback(true); return; }
+      progress(5);
+      const { mountOceanDrive } = await import('/ocean-drive/drive.js');
+      if (signal.aborted) return;
+      progress(10);
+      const hour = new Date().getHours();
+      drive = await mountOceanDrive(canvasHost, {
+        signal, background: true, isPaused: () => paused,
+        night: hour < 7 || hour >= 19,
+        onAsset(loaded, total) {
+          if (state === 'loading') progress(10 + Math.floor(80 * loaded / total));
+        },
+        onFirstFrame() {
+          if (signal.aborted) return;
+          state = 'ready';
+          canvasHost.classList.add('od-background-ready');
+          progress(100);
+          onReady?.();
+          badgeTimer = setTimeout(() => { badge.hidden = true; }, 700);
+        },
+        onFailure: () => fallback(false),
+      });
+      if (drive && state === 'loading') progress(95);
+    } catch { fallback(false); }
+  }
+
+  doc.addEventListener('dm-ocean-engine-ready', () => {
+    if (state !== 'missing') return;
+    state = 'idle';
+    load();
+  }, { signal });
+  load();
+  return {
+    pause(on) { paused = on; drive?.pause(on); if (!on) load(); },
+    moveStatus(parent) { if (badge.parentNode !== parent) parent.append(badge); },
+    stop() {
+      lifetime.abort();
+      clearTimeout(badgeTimer);
+      drive?.close();
+      canvasHost.remove();
+      badge.remove();
+    },
+  };
 }
 
 function oceanFilmMount(host, { still = false, onReady } = {}) {

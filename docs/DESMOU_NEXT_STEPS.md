@@ -1,5 +1,7 @@
 # DesMou · Ενεργό πλάνο · v0.4 · 26/11/2026
 
+**D457 (12/12/2026).** The 0.41.0 candidate connects the new 7th Street animation to startup and Home. Both show a loading percentage over the Classic artwork and switch at the first rendered frame. See DESMOU_DECISIONS_09.md.
+
 **Current (D455, 12/12/2026).** The 0.40.0 lab branch implements the Markdown slice of R52. Import a Markdown file into an exam draft, submit the solution for review with an optional PDF, and read it in DesMou under its course and problem. The next acceptance step is a first licensed Markdown solution through the live sandbox, from the submission and approvals to the published course row. See DESMOU_DECISIONS_09.md.
 
 **D456 (12/12/2026).** Classic is the default Ocean Drive background. The startup screen and Home show the classic artwork while the live animation prepares its first frame. Promote 0.40.0 to main after the final commit passes CI.

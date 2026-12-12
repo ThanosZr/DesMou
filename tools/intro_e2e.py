@@ -46,10 +46,10 @@ def run(browser, server):
     enter = page.locator('#dm-intro .dm-enter')
     expect(enter).to_have_text('Enter', timeout=20000)
     require(page.evaluate("!!document.getElementById('dm-intro')"), 'still playing after the load')
-    require(page.evaluate("oceanPresentation() === 'classic'"), 'Classic is the startup default')
+    require(page.evaluate("oceanPresentation() === 'street'"), '7th Street is the startup default')
     require(page.locator('#dm-intro .dm-scene').count() == 1 and page.locator('#dm-intro .ocean-film-poster').count() == 0,
             'the classic art backs the animation while it starts')
-    report['scene'] = 'the startup uses Classic directly from the first paint'
+    report['scene'] = 'the startup uses the Classic artwork while 7th Street is unavailable'
     page.keyboard.press('Enter')
     wait_js(page, "() => !document.getElementById('dm-intro')")
     expect(page.locator('.hero .sky-still')).to_have_count(1)

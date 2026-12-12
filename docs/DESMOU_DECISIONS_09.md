@@ -51,3 +51,11 @@ The acceptance fixture imports a problem solution, sends it through a fork, open
 **D456 · Owner direction and implementation.** Classic is a supported background and the default in both the startup screen and Home. The classic artwork shows as soon as the page can paint. It gives way to the live scene at its first frame, on devices that can render it. The scene can draw with procedural materials while the optional textures load. Reduced motion keeps the classic artwork still.
 
 Saved Classic settings and the earlier Photo film default resolve to Classic. An explicit Photo film selection made in 0.40.0 is kept in Settings. Still photograph is also available. The owner approved promoting the complete 0.40.0 version to main after CI passes on its final commit.
+
+## Live 7th Street in startup and Home · 12/12/2026
+
+**D457 · Owner direction and implementation.** Use the new 7th Street reconstruction for the animation behind the startup logo and on Home. Keep the Classic artwork on screen while the engine prepares its first frame, and offer the original Classic scene as an explicit setting. Saved 0.40.0 defaults follow the new default.
+
+Both surfaces share the scene used by **Drive Ocean Drive**. The background rides automatically and pauses when hidden or when the drive is open. The progress display advances as the local engine, the scene module and its assets become ready. It reaches 100% after the first rendered frame. If the core is missing, Classic stays visible and the app identifies the existing **Install 3D** action in the drive.
+
+The browser check holds a real texture request on each surface, verifies Classic and the progress percentage while it is outstanding, then confirms 100% and moving 7th Street frames.
