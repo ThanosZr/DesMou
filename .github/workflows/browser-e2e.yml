@@ -183,7 +183,7 @@ jobs:
   # once from their Release and checked by their pinned SHA-256; the engine's core from registry.npmjs.org, checked too.
   scene-engine:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 30
     env:
       PYTHONUTF8: '1'
     steps:

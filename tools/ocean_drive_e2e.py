@@ -30,7 +30,7 @@ def run_background(browser, server, screenshots):
         held, errors, foreign = [], [], []
         page.on('pageerror', lambda error: errors.append(str(error)))
         page.on('request', lambda request: foreign.append(request.url) if not request.url.startswith(origin) else None)
-        page.route(texture, held.append)
+        page.route(texture, lambda route: held.append(route))
         try:
             page.goto(origin + '#' + server.secret + ':en', wait_until='domcontentloaded')
             assert page.evaluate('oceanPresentation()') == 'street'
