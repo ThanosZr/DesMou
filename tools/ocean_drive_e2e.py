@@ -71,14 +71,58 @@ def run_background(browser, server, screenshots):
 
 
 def check_wheels(page):
-    """Use the installed renderer and the distributed, initially pre-steered coupe."""
+    """Check all four rolling rigs, then measure the driver through a full steering sweep."""
     return page.evaluate("""async () => {
       const T = await import('/scene-lib/three/build/three.module.js');
       const {GLTFLoader} = await import('/scene-lib/three/examples/jsm/loaders/GLTFLoader.js');
       const {vehicleFactory} = await import('/ocean-drive/vehicles.js');
       const car = await new GLTFLoader().loadAsync('/ocean-drive/assets/car.glb');
       const {makeVehicle} = vehicleFactory(T,car.scene);
-      const report = {};
+      const report = {wheels:{}, driver_poses:0};
+      function checkDriver(rig) {
+        const {arms,wheel,speed,mirror,mirrors,setView}=rig.cockpit;
+        setView('cockpit');
+        if (mirrors.length!==3 || mirrors.some(m=>m.material!==mirror)) throw Error('live mirrors');
+        for (const mesh of mirrors) {
+          const u=mesh.geometry.attributes.uv;
+          const values=Array.from({length:u.count},(_,i)=>u.getX(i));
+          const centre=(Math.min(...values)+Math.max(...values))/2;
+          const expected=mesh.position.x>0 ? .155 : mesh.position.x<0 ? .845 : .5;
+          if (!(Math.abs(centre-expected)<1e-5)) throw Error('mirror crop');
+        }
+        setView('chase');
+        if (mirrors.some(m=>m.material===mirror)) throw Error('stale cockpit reflection');
+        const V=(...p)=>new T.Vector3(...p);
+        const near=(a,b,label)=>{
+          if (!(a.distanceTo(b)<1e-6)) throw Error(label+' gap '+a.distanceTo(b));
+        };
+        if (arms.length!==2 || arms[0].side===arms[1].side) throw Error('two hands');
+        const zero=arms.map(a=>a.elbow.clone());
+        for (let k=-17;k<=17;k++) {
+          const steering=k*.02, velocity=k*.5;
+          rig.update(1/60,{steering,speed:velocity,distance:k*.2,
+            physics:{heave:.019,roll:.021,pitch:-.017}},k<0);
+          rig.root.updateMatrixWorld(true);
+          if (Math.abs(wheel.rotation.z-3.1*steering)>1e-8) throw Error('steering ratio');
+          if (Math.abs(speed.rotation.z-(-2.35+4.7*Math.abs(velocity)*3.6/60))>1e-8) throw Error('speed scale');
+          arms.forEach(({side,upper,lower,hand,elbow,wrist,shoulder},i)=>{
+            const anchor=hand.localToWorld(V(.018,-.050,-.042));
+            const rim=wheel.worldToLocal(hand.localToWorld(V()));
+            if (Math.abs(rim.length()-.177)>1e-7 || Math.abs(rim.z)>1e-7 || side*rim.x<=0)
+              throw Error('grip left the rim');
+            near(upper.position,shoulder,'shoulder');
+            near(upper.localToWorld(V(0,.315,0)),lower.localToWorld(V()),'elbow');
+            near(lower.localToWorld(V(0,.285,0)),anchor,'glove');
+            near(rig.body.localToWorld(wrist.clone()),anchor,'wrist');
+            if (k===0) zero[i].copy(elbow);
+            if (k===17 && zero[i].distanceTo(elbow)<.035) throw Error('fixed elbow');
+          });
+          report.driver_poses++;
+        }
+        rig.reset();
+        rig.update(0,{steering:0,speed:0,distance:0},false);
+        arms.forEach((a,i)=>near(a.elbow,zero[i],'reset'));
+      }
       for (const type of ['coupe','sedan','crossover','roadster']) {
         const rig = makeVehicle(type,0x337777,0);
         const wheels = rig.wheels;
@@ -96,7 +140,8 @@ def check_wheels(page):
           }
           previous=distance;
         }
-        report[type] = wheels.length;
+        report.wheels[type] = wheels.length;
+        if (type==='roadster') checkDriver(rig);
       }
       return report;
     }""")
@@ -174,7 +219,7 @@ def run(browser, server, screenshots):
     day = camera_image()
     if screenshots:
         day.save(screenshots / 'day.png')
-    wheels = check_wheels(page)
+    rigs = check_wheels(page)
     for name in ['Chase', 'Cockpit', 'Road']:
         button = page.get_by_role('button', name=name, exact=True)
         button.click()
@@ -225,7 +270,7 @@ def run(browser, server, screenshots):
     assert not foreign, foreign
     context.close()
     return {
-        'wheels': wheels,
+        **rigs,
         'night_day_mean_rgb_difference': round(difference, 2),
         'stationary_driver_traffic_rgb_difference': round(traffic_difference, 3),
         'video_range': 206, 'fallback': 'WebM',

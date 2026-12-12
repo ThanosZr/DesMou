@@ -114,3 +114,7 @@ Software remains 0.5.0. Base 0a56f8a (part 1, which the session pushed itself: n
 ## 0.42.0 lab candidate · 12/12/2026
 
 Branch `lab-desmou-0.42.0-rolling-wheels` from 0.41.0 at `360381f81efc34e97ba259c6310cb45e77957dfb`. D458 covers 7th Street, D459 and D460 cover C5 and C6. The lab version follows branch numbering. Python package metadata is unchanged. Record the final SHA and run IDs in the handoff after verification.
+
+## 0.43.0 lab candidate · 12/12/2026
+
+Branch `lab-desmou-0.43.0-driver-detail` from 0.42.0 at `0c89bd88a1f2da5ed75c3e2ddd75135c741c677b`. D461 updates the interactive 7th Street vehicles and driver. D462 records the read-only readiness check for R52. Package metadata is unchanged. The handoff records the final SHA and CI results.

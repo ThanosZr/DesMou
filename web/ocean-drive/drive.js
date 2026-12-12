@@ -198,11 +198,11 @@ export async function mountOceanDrive(view, {
   sun.shadow.bias = -.00012;
   scene.add(fill,sun,sun.target);
   let rearView, rearTime=-Infinity;
-  const rearCamera = new THREE.PerspectiveCamera(26,3.72,.15,165);
+  const rearCamera = new THREE.PerspectiveCamera(26,448/72,.15,165);
   function mirror(now) {
     if (cameraMode!=='cockpit' || now-rearTime<120) return;
     if (!rearView) {
-      rearView = new THREE.WebGLRenderTarget(256,68);
+      rearView = new THREE.WebGLRenderTarget(448,72);
       const material=world.player.cockpit.mirror;
       material.map=rearView.texture;
       material.map.repeat.x=-1;
@@ -391,10 +391,10 @@ export async function mountOceanDrive(view, {
       camera.lookAt(x+sn*.5,.92,-north-cs*.5);
     } else {
       const cabin=cameraMode==='cockpit';
-      camera.position.set(x-(cabin ? .34*cs+.39*sn : 0),cabin ? 1.275+head.heave : eyeHeight,
-        -north+(cabin ? .39*cs-.34*sn : 0));
+      camera.position.set(x-(cabin ? .34*cs+.428*sn : 0),cabin ? 1.275+head.heave : eyeHeight,
+        -north+(cabin ? .428*cs-.34*sn : 0));
       camera.lookAt(camera.position.x+Math.sin(direction)*25,
-        camera.position.y+Math.sin(pitch+head.pitch-(cabin ? .115 : 0))*25,camera.position.z-Math.cos(direction)*25);
+        camera.position.y+Math.sin(pitch+head.pitch-(cabin ? .133 : 0))*25,camera.position.z-Math.cos(direction)*25);
     }
     const braking=input.has('brake') || !!physicalPose?.braking || Math.abs(speed)<Math.abs(previousSpeed)-.025;
     previousSpeed=speed;
@@ -461,6 +461,8 @@ export async function mountOceanDrive(view, {
     disablePhysics();
     cancelAnimationFrame(frame); observer.disconnect();
     view.classList.remove('od-ready'); canvas.remove();
+    world.player.cockpit.setView('road');
+    world.player.cockpit.mirror.dispose();
     rearView?.dispose(); sun.shadow.dispose(); disposeScene(scene); atmosphere.dispose(); asphaltReflection.dispose();
     renderer.dispose(); renderer.forceContextLoss();
   }

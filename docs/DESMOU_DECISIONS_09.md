@@ -75,3 +75,19 @@ The new cockpit has a steering wheel and gloved hands, instruments and a live re
 **D460 · C6.** Start a channel message with `@Navigator` to ask privately. The composer indicates that the question is private. Both Enter and the send button route the question to a local dialog before the post or edit operation. Follow-ups share only the dialog's temporary log. Closing discards it. Proposed actions require a click. A tagged person such as `@Navigator#1234` remains a regular mention. The chat protocol and relay are unchanged.
 
 **Open · D455.** At the time of the read-only check, the sandbox tree at `1b8ada65380028cd084a5574694715a6f277b85d` held only README.md. The roles and review setup are missing and no licensed solution was supplied for publication. The live acceptance remains open. No sandbox or upstream write was made.
+
+## 7th Street vehicle and driver detail · 12/12/2026
+
+**D461 · Owner request and implementation.** Improve the vehicle models and the driver's hands. The 0.43.0 lab starts from the approved 0.42.0 main and retained lab at `0c89bd88a1f2da5ed75c3e2ddd75135c741c677b`. All 22 jobs of Browser 48917255778, Navigator models 48917255740, WASM 48917255728, Foundation 48917255861 and Packages 48917255745 passed at attempt 1 with that checkout. D450 applies to the new lab. Keep the previous branches and obtain separate owner approval for main.
+
+The roadster, sedan and crossover use longitudinal body sections, recessed wheel wells, separate glazing or an open cockpit, shaped mirrors and mechanical wheel geometry. Wheel bearings follow steering, rotors turn with road travel and the roadster calipers stay on the hubs. The existing attributed coupe and simulation are unchanged. The models are original local geometry. No new asset, service or runtime is required.
+
+The driver has mirrored five-digit leather grips. Each glove holds a point on the moving rim. The fixed shoulder and that wrist determine the elbow by two-link inverse kinematics. Both sleeve lengths stay fixed through the steering range. The head follows steering in Chase. In Cockpit three mirrors sample overlapping regions of one rear view. This approximates the side views without independent parallax. The speed dial reads the magnitude of the simulated speed in km/h. The rev counter is illustrative. The browser check measures both wrists, elbows, grip radii, speed and reset at 35 steering positions, alongside the 16 wheel contacts. See OPT-073.
+
+## Readiness of the solution workflow · 12/12/2026
+
+**D462 · Scope of the owner's assessment.** Count work awaiting only the School backend as complete for this assessment until infrastructure is available. Record deployment and live verification separately. The GitHub exercise can run independently.
+
+**Read-only evidence.** The sandbox still has only README at `1b8ada65380028cd084a5574694715a6f277b85d`. No PR was found. The public read-back reports missing roles, CODEOWNERS and PR template, neither expected ruleset and no enforcement on main or submission branches. The default sandbox App identifiers are present in DesMou. Live sign-in and the first licensed submission remain open. The separate read-only Problems-Solutions main tree at `9bea57bf6ed1a4a4772afa76c979449bb9ca0575` contained 157 placeholder files and a README. Neither repository supplied a worked solution. No files or settings were changed there.
+
+**Local evidence.** The course's Solutions tab, filters, review comments, Markdown reader with images and approved record after merge work against the synthetic GitHub service. This does not establish that the real service enforces approvals. See the [sandbox exercise](DESMOU_SANDBOX_SETUP.md). For a student pilot, evaluate a question-first view with the statement, optional reveal, solution steps and revision-specific feedback in one place. This view is a proposal. A separate clean-machine test, study session and release review remain open.

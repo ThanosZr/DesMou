@@ -516,7 +516,7 @@ export async function buildOceanWorld(THREE, GLTFLoader, scene, renderer, onAsse
       player.root.position.set(pose.x,0,-north);
       player.root.rotation.y = Math.PI-pose.heading;
       player.body.visible = view!=='road';
-      player.cockpit.driver.visible = view==='chase';
+      player.cockpit.setView(view);
       for (const {hub} of player.wheels) hub.visible=player.body.visible;
       player.update(dt,pose,nightDrive);
       runningLights.set(moving.length,player.root,player.spec,pose.braking,pose.speed<-.03);

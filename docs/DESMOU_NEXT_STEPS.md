@@ -1,8 +1,10 @@
 # DesMou · Ενεργό πλάνο · v0.4 · 26/11/2026
 
-**Current · 0.42.0 candidate · D458–D460 · 12/12/2026.** The 7th Street roadster and traffic have independent rolling wheels, sprung bodywork and road lighting. Drive offers Road, Cockpit and Chase views. The park has animated palms. C5 now includes channel search in Navigator. C6 handles a leading `@Navigator` privately in the channel composer. See [decisions](DESMOU_DECISIONS_09.md).
+**Current · 0.43.0 candidate · D461–D462 · 12/12/2026.** The 7th Street drive has sculpted bodywork, alloy wheels, a driver with articulated arms and fitted gloves, a calibrated speedometer and three mirrors. See [decisions](DESMOU_DECISIONS_09.md). Keep this lab branch. Promotion to main needs separate approval after CI.
 
-**Next acceptance.** The live sandbox still contains only its README. Complete the [owner setup](DESMOU_SANDBOX_SETUP.md), select a licensed Markdown solution and verify submission, independent reviews, coordinator merge and the course row. The visual comparison with the street photos, physical GPU timings and P5 buoyancy remain open. Keep the 0.42.0 lab branch. Promotion to main needs separate approval after CI.
+**Next acceptance · R52.** Complete the [sandbox setup](DESMOU_SANDBOX_SETUP.md) and verify a licensed Markdown submission, two independent reviews, coordinator approval and merge, then the stamped course row signed out. The sandbox still has no roles or rulesets. For readiness, count work waiting solely on School infrastructure as complete until that infrastructure is available. GitHub acceptance, a clean-device pilot and release checks remain open. The scene still needs physical GPU measurements, comparison with street photos and P5 buoyancy.
+
+**Previous · 0.42.0.** Main and the retained lab reached the same certified commit. D458 added rolling wheels, cockpit and Chase, D459 added channel search and D460 added private Navigator questions.
 
 **D457 (12/12/2026).** The 0.41.0 candidate connects the new 7th Street animation to startup and Home. Both show a loading percentage over the Classic artwork and switch at the first rendered frame. See DESMOU_DECISIONS_09.md.
 

@@ -214,3 +214,11 @@ The GLB wheel buffers are split once per scene and shared by clones. The street 
 Reproduce with `python -m tools.ocean_drive_e2e --screenshots OUTPUT` and `node tools/scene_engine_check.js ENGINE_PATH`. Require the actual wheel contact error under 8 mm across the tested poses, no foreign page requests and the first frame before the progress bar completes. Physical GPU frame time, peak memory and the cost of the new passes remain unmeasured.
 
 Navigator's explicit channel search uses a single bounded local query (100 characters, 12 displayed matches) and fetches older pages only on a jump. Check `python -m tools.chat_search_e2e` and `python -m tools.chat_e2e` for the older message, blocked pseudonyms and private questions with zero chat writes.
+
+## OPT-073 · Moving hands and body panels · D461
+
+`web/ocean-drive/coachwork.js` combines fixed parts by material within each moving group. Wheel clones share geometry. The pose update reuses vectors and the dial textures are painted once. A single rear pass at 448 × 72 replaces the 256 × 68 pass at the same 120 ms minimum interval. Only Cockpit requests it. No arm update runs while the driver's body is hidden.
+
+Local Chromium with SwiftShader, 1152 × 640, one roadster and ground plane, no shadow pass. Read `renderer.info.render` immediately after drawing the car at the origin with a 32° camera at (4.4, 1.98, −4.7) looking at (0, .71, 0). The exterior draw count fell from 158 to 76. Triangles increased from 20,350 to 97,854. For a sedan under the same conditions the counts went from 22 to 20 draws and 2,894 to 21,212 triangles. This is a geometry trade-off. Whole-street performance and peak memory on physical hardware remain open.
+
+Recheck with `python -m tools.ocean_drive_e2e --screenshots OUTPUT`. Measure 35 steering poses in car space with suspension active, fixed segment lengths, wrist attachment and reset. Keep all tyre contacts within 8 mm. Before adding more detail, compare frame times with and without a lower-detail distant traffic mesh on a physical GPU.
