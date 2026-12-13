@@ -15,14 +15,40 @@
     "en": true,
     "staticReducedMotion": true,
     "classicOnImageError": true,
-    "outerWidthAt320": 368
+    "outerWidthAt320": 368,
+    "layoutCombinations": 48,
+    "fallbackAfterAdoption": true,
+    "quickClassicSwitchExitMs": 9
   },
   "drive": {
     "routeChanges": 6,
     "oneCanvasPerMount": true,
     "externalRequests": 0,
     "pageErrors": 0,
-    "physicalVRAMSoak": false
+    "physicalVRAMSoak": false,
+    "geometryTextureCanvasCountsAfterFourCloses": [
+      [
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0
+      ]
+    ],
+    "cancelDuringLoad": true
   },
   "demo": {
     "courses": 4,
@@ -30,7 +56,8 @@
     "suppressed": 28,
     "offline": true,
     "conditional": 304,
-    "rowsPerLanguage": 21
+    "rowsPerLanguage": 21,
+    "localReadOnlyCliAndRollback": true
   },
   "tests": {
     "pythonSelected": 54,

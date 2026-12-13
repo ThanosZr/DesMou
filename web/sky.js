@@ -17,7 +17,13 @@ let skyKept = null;
 function mountSky(heroNow, isStaticNow, isUsableNow = () => true) {
   if (skyKept && skyKept.alive()) { const kept = skyKept; skyKept = null; return kept.adopt(heroNow, isStaticNow, isUsableNow); }
   let hero = heroNow, isStatic = isStaticNow, isUsable = isUsableNow, detached = false, disposed = false, visible = true, timer = 0, frame = 0, io = null, layers = [], film = null, ocean = null, oceanTried = false;
-  let presentation = null;
+  let presentation = null, upgradeTimer = 0, generation = 0;
+  function cancelUpgrade() {
+    clearTimeout(upgradeTimer);
+    upgradeTimer = 0;
+    generation++;
+    if (!ocean) oceanTried = false;
+  }
   const scene = document.createElement('div');
   scene.className = 'sky-scene';
   scene.classList.toggle('sky-ibiza', oceanPresentation() === 'street');
@@ -49,6 +55,7 @@ function mountSky(heroNow, isStaticNow, isUsableNow = () => true) {
     }, { once: true }); }
   }
   function stop() {
+    cancelUpgrade();
     film?.pause(true);
     if (ocean) ocean.pause(true);
     for (const l of layers) l.remove();
@@ -66,14 +73,29 @@ function mountSky(heroNow, isStaticNow, isUsableNow = () => true) {
     if (!oceanTried && typeof oceanMount === 'function' && !navigator.webdriver && oceanWanted(document)) {
       if (document.getElementById('dm-intro')) return;
       oceanTried = true;
+      // Show the Classic artwork immediately. Avoid starting an expensive
+      // shader build while the user is still cycling through presentations.
+      const request = ++generation;
       const wanted = presentation;
-      const engine = typeof sceneEngineWanted === 'function' && sceneEngineWanted(document); // D446: the new engine, where chosen
-      (engine ? sceneEngineInstalled() : Promise.resolve(true)).then((ok) => {
-        if (!ok || disposed || detached || wanted !== presentation) return;
-        // Keep the layers until the first frame.
-        ocean = (engine ? sceneEngineMount : oceanMount)(scene, { onReady: () => scene.classList.add('sky-ocean'), onFail: () => { ocean?.stop?.(); ocean = null; scene.classList.remove('sky-ocean'); go(); } });
-        if (ocean) go();
-      });
+      upgradeTimer = setTimeout(() => {
+        upgradeTimer = 0;
+        const engine = typeof sceneEngineWanted === 'function' && sceneEngineWanted(document);
+        (engine ? sceneEngineInstalled() : Promise.resolve(true)).then((ok) => {
+          if (!ok || disposed || detached || request !== generation || wanted !== presentation) return;
+          if (quiet() || document.hidden || !visible || document.getElementById('dm-intro') || document.querySelector('.od-dialog[open]')) {
+            cancelUpgrade();
+            return;
+          }
+          ocean = (engine ? sceneEngineMount : oceanMount)(scene, {
+            onReady: () => { if (!disposed && wanted === presentation) scene.classList.add('sky-ocean'); },
+            onFail: () => {
+              if (disposed || wanted !== presentation) return;
+              ocean?.stop?.(); ocean = null; scene.classList.remove('sky-ocean'); go();
+            },
+          });
+          if (ocean) go();
+        });
+      }, 450);
     }
     if (ocean) { ocean.pause(false); return; }
     if (layers.length) return;

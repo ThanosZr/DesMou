@@ -80,7 +80,8 @@ def run(browser, server):
     require(quick['asked'] == 0 and quick['info']['building'] is True and quick['hidden'] == 'hidden',
             'the mount returned without waiting for the build, its canvas hidden: %r' % quick)
     wait_js(page, "() => window.__quickReady === true && window.__quick.info().frame >= 1 && !window.__quick.info().building", timeout=60000)
-    built = page.evaluate("() => { const o = window.__quick; const r = { info: o.info(), shown: o.canvas.style.visibility }; o.stop(); document.getElementById('ocean-quick').remove(); return r; }")
+    built = page.evaluate("() => { const o = window.__quick; const r = { info: o.info(), shown: o.canvas.style.visibility }; o.stop(); o.stop(); o.pause(false); r.removed = !o.canvas.isConnected; document.getElementById('ocean-quick').remove(); return r; }")
+    require(built['removed'], 'stopping twice must detach the canvas permanently')
     require(built['shown'] == '' and built['info']['hdr'] is True and isinstance(built['info']['buildMs'], int), 'built in the background, then shown: %r' % built)
     out['background_build'] = {'mount_ms': round(quick['ms'], 1), 'build_ms': built['info']['buildMs'], 'parallel_extension': built['info']['parallel']}
     # 1. A still picture: the clock fixed, the probe skipped; the HDR passes build and the frames refine it.

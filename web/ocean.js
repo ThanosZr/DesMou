@@ -588,7 +588,12 @@ async function oceanAssetsLoad(gl, renderable) {
   try {
     if (!(await (await get('')).json()).installed) return null;  // the index first: a page without them asks nothing else
     const names = Object.keys(OCEAN_ASSET_TEX);
-    const made = await Promise.all([...names.map((k) => image(OCEAN_ASSET_TEX[k])), env()]);
+    const results = await Promise.allSettled([...names.map((k) => image(OCEAN_ASSET_TEX[k])), env()]);
+    if (results.some(r => r.status === 'rejected')) {
+      for (const r of results) if (r.status === 'fulfilled') gl.deleteTexture(r.value);
+      return null;
+    }
+    const made = results.map(r => r.value);
     const out = {}; names.forEach((k, i) => { out[k] = made[i]; }); out.uEnv = made[names.length];
     return out;
   } catch { return null; }
@@ -672,9 +677,10 @@ function oceanMount(host, opts = {}) {
   host.prepend(canvas);
   // D432: the installed assets, asked once, never awaited (the scene draws procedurally until they are there)
   const stand = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, stand); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([128, 128, 255, 255]));
+  let released = false;
   const assets = { state: opts.assets === false ? 'off' : 'loading', tex: null };
   if (assets.state === 'loading') oceanAssetsLoad(gl, hdr).then((tex) => {
-    if (!state.running) { if (tex) Object.values(tex).forEach((x) => gl.deleteTexture(x)); return; }  // stopped meanwhile: nothing kept
+    if (released) { if (tex) Object.values(tex).forEach((x) => gl.deleteTexture(x)); return; }  // stopped meanwhile: nothing kept
     assets.tex = tex; assets.state = tex ? 'ready' : 'missing'; state.n = 0;
   });
   const state = { tier: OCEAN_TIERS.length - 1, best: OCEAN_TIERS.length - 1, probe: [], times: [], last: 0, slow: 0, fast: 0, running: true, visible: true, raf: 0,
@@ -724,6 +730,8 @@ function oceanMount(host, opts = {}) {
     if (state.prevTime === null || Math.abs(time - state.prevTime) > 0.25 || state.tier !== state.drawnTier) state.n = 0;
     if (hdr && !ensure(w, h)) {  // the card refused a half-float target after all: the single pass
       hdr = false;
+      for (const program of Object.values(P)) gl.deleteProgram(program.prog);
+      P = null;
       try { P = build(false); } catch (e) { oceanMount.lastError = String(e?.message || e).slice(0, 400); api.stop(); canvas.remove(); if (opts.onFail) opts.onFail('build'); return; }
     }
     const S = P.scene, [jx, jy] = hdr ? oceanJitter(state.frame) : [0, 0];
@@ -796,9 +804,23 @@ function oceanMount(host, opts = {}) {
   const onVis = () => { state.last = 0; schedule(); };
   document.addEventListener('visibilitychange', onVis);
   const api = {
-    stop() { state.running = false; if (state.raf) cancelAnimationFrame(state.raf); state.raf = 0; if (state.poll) clearTimeout(state.poll); state.poll = 0;
-      if (pending) { drop(pending); pending = null; } io?.disconnect(); document.removeEventListener('visibilitychange', onVis); freeTargets(); },
-    pause(on) { state.running = !on; if (on) { if (state.raf) cancelAnimationFrame(state.raf); state.raf = 0; } else { state.last = 0; if (!pending) schedule(); else if (par || document.readyState === 'complete') kick(); } },
+    stop() {
+      if (released) return;
+      released = true;
+      removeEventListener('load', kick);
+      state.running = false; if (state.raf) cancelAnimationFrame(state.raf); state.raf = 0; if (state.poll) clearTimeout(state.poll); state.poll = 0;
+      if (pending) { drop(pending); pending = null; } io?.disconnect(); document.removeEventListener('visibilitychange', onVis);
+      freeTargets();
+      gl.useProgram(null);
+      for (const program of Object.values(P || {})) gl.deleteProgram(program.prog);
+      for (const texture of Object.values(assets.tex || {})) gl.deleteTexture(texture);
+      gl.deleteTexture(stand);
+      gl.deleteVertexArray(vao);
+      gl.deleteBuffer(buf);
+      assets.tex = P = null;
+      canvas.remove();
+    },
+    pause(on) { if (released) return; state.running = !on; if (on) { if (state.raf) cancelAnimationFrame(state.raf); state.raf = 0; } else { state.last = 0; if (!pending) schedule(); else if (par || document.readyState === 'complete') kick(); } },
     tier: () => state.tier, probeMs: () => state.probeMs ?? null, canvas,
     info: () => ({ hdr, frame: state.frame, accumulated: state.n, tier: state.tier, w: canvas.width, h: canvas.height, passes: hdr ? 4 + 2 * T.bloom.length : 1, assets: assets.state,
       building: !P, buildMs: state.buildMs, parallel: !!par }),
