@@ -5,8 +5,9 @@ import json
 from pathlib import Path
 import re
 import tempfile
+from urllib.parse import urlsplit
 
-from tools.browser_e2e import running_server
+from tools.browser_e2e import foreign_request, running_server
 from tools.e2e_engine import chromium, launch as launch_engine
 from tools.e2e_wait import wait_js
 from tools.intro_e2e import HUMAN
@@ -29,7 +30,7 @@ def run_background(browser, server, screenshots):
         page = context.new_page()
         held, errors, foreign = [], [], []
         page.on('pageerror', lambda error: errors.append(str(error)))
-        page.on('request', lambda request: foreign.append(request.url) if not request.url.startswith(origin) else None)
+        page.on('request', lambda request: foreign.append(request.url) if foreign_request(request.url, urlsplit(origin)) else None)
         page.route(texture, lambda route: held.append(route))
         try:
             page.goto(origin + '#' + server.secret + ':en', wait_until='domcontentloaded')
@@ -173,7 +174,7 @@ def run(browser, server, screenshots):
     foreign = []
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
-    page.on('request', lambda req: foreign.append(req.url) if not req.url.startswith(origin) else None)
+    page.on('request', lambda req: foreign.append(req.url) if foreign_request(req.url, urlsplit(origin)) else None)
     response = page.request.get(request, headers={'Range': 'bytes=0-31'})
     assert response.status == 206 and len(response.body()) == 32 and b'ftyp' in response.body()
     assert response.headers['content-type'] == 'video/mp4'

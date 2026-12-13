@@ -94,6 +94,10 @@ def run(browser, root, out):
             # 5. Pinned: saved, served pinned on the next load; then hidden again.
             pin = page.locator('#k-courses-pin')
             expect(pin).to_have_attribute('aria-label', 'Καρφίτσωμα δίπλα στο μενού')
+            # Match the slide-in check above before moving the pointer to Pin.
+            expect(page.locator('.layout')).to_have_class(OPEN)
+            wait_js(page, "() => Math.round(document.querySelector('.layout>aside').getBoundingClientRect().left) === Math.round(document.querySelector('.layout>aside>nav').getBoundingClientRect().right)")
+            expect(page.locator('#query')).to_be_focused()
             pin.click()
             wait_js(page, "() => settingsValue.workspace.courses_panel === 'pinned'")
             expect(tab).to_be_hidden()

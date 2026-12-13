@@ -294,6 +294,10 @@ def run(browser, server, root):
         lt = led.locator('.dt-panel[data-dt-panel="table"]')
         expect(lt.locator('[data-dt-format]')).to_have_value('tabular')
         lt.locator('.dt-stack input[type=text]').fill('Μετρήσεις & τιμές 50%')
+        # The asynchronous preview expands above Insert. Check the generated
+        # float and wait for the table before aiming at its moving button.
+        expect(lt.locator('[data-dt-table-code]')).to_have_value(re.compile(r'\\begin\{table\}\[htbp\]'))
+        expect(lt.locator('[data-dt-table-preview] table')).to_be_visible()
         lt.locator('[data-dt-table-insert]').click()
         expect(led.locator('.docs-source')).to_have_value(re.compile(r'\\begin\{table\}\[htbp\]'))  # inserted before it is read
         with_table = led.locator('.docs-source').input_value()
