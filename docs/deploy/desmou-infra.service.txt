@@ -1,0 +1,18 @@
+[Unit]
+Description=DesMou grade aggregates
+After=network.target
+
+[Service]
+User=desmou
+WorkingDirectory=/opt/desmou
+ExecStart=/usr/bin/python3 -B -m desmou.infra serve --data /srv/desmou/current --host 127.0.0.1 --port 8470
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadOnlyPaths=/srv/desmou
+
+[Install]
+WantedBy=multi-user.target

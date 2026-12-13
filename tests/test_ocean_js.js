@@ -98,7 +98,8 @@ ok(files.every((f) => scene.includes("'" + f + "'")), 'each one pinned by desmou
     const before = js.slice(Math.max(0, at - 900), at);
     ok(at > 0 && before.includes('(engine ? sceneEngineInstalled() : Promise.resolve(true)).then(')
        && before.includes('sceneEngineWanted(document)') && js.slice(at - 40, at + 10).includes('(engine ? sceneEngineMount : oceanMount'), name + ': Classic and the alternate renderer keep their separate mounts');
-    ok(js.includes('oceanStreetMount('), name + ': Ibiza shares the live drive renderer');
+    if (name === 'brand.js') ok(js.includes('oceanStreetMount('), 'startup keeps its own renderer');
+    else ok(!js.includes('oceanStreetMount(') && js.includes('ibiza-home.webp'), 'Home uses the local panorama');
   } }
 for (const fn of ['vec3 hand(', 'vec2 finger(', 'float sdTaper(', 'float smin('])
   ok(glsl.cars.includes(fn), 'D434: the hands are built by the cars model: ' + fn);

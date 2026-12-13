@@ -21,7 +21,6 @@ def main(argv=None):
     a = p.parse_args(argv)
     try:
         if a.cmd == 'serve':
-            store.check(a.data)
             httpd = server.make_server(a.data, a.host, a.port)
             print(json.dumps({'serving': f'http://{a.host}:{httpd.server_address[1]}', 'data': a.data}), flush=True)
             httpd.serve_forever()

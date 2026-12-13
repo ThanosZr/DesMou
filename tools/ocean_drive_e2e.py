@@ -15,7 +15,7 @@ from tools.synthetic_cache import offline_public_sources, seed
 
 
 def run_background(browser, server, screenshots):
-    """Keep a real texture pending so both views must show Classic and partial progress."""
+    """Check startup progress with a real pending texture, then the static Home panorama."""
     from playwright.sync_api import expect
 
     origin = server.origin + '/'
@@ -58,7 +58,10 @@ def run_background(browser, server, screenshots):
             if name == 'startup':
                 page.unroute(texture)
                 page.locator('#dm-intro .dm-enter').click()
-                expect(page.locator('.hero .od-background-status')).to_have_count(1)
+                photo = page.locator('.hero.sky-live .sky-ibiza-photo')
+                expect(photo).to_be_visible(timeout=15000)
+                expect(photo).to_have_js_property('naturalWidth', 2048)
+                expect(page.locator('.hero :is(.od-background-status, canvas, video, .sky-layer)')).to_have_count(0)
             assert not errors, errors
             assert not foreign, foreign
             return loading
@@ -66,8 +69,7 @@ def run_background(browser, server, screenshots):
             context.close()
 
     startup = verify_surface('#dm-intro', '#dm-intro .dm-scene', 'startup')
-    home = verify_surface('.hero', '.hero .sky-still', 'home')
-    return {'startup_loading_percent': startup, 'home_loading_percent': home, 'first_frame_percent': 100}
+    return {'startup_loading_percent': startup, 'home': 'ibiza-home.webp', 'first_frame_percent': 100}
 
 
 def check_wheels(page):
@@ -199,7 +201,13 @@ def run(browser, server, screenshots):
     page.get_by_role('button', name='Flyby', exact=True).click()
     wait_js(page, '() => document.querySelector(".od-hud progress").value > 1', timeout=60_000)
     expect(page.get_by_role('button', name='Dusk', exact=True)).to_have_attribute('aria-pressed', 'true')
-    route.select_option('miami')
+    # Exercise disposal across successive mounts and finish on Miami for the checks below.
+    for target in ('miami', 'ibiza', 'miami'):
+        route.select_option(target)
+        limit = '=== 125' if target == 'miami' else '> 600'
+        wait_js(page, '() => !!document.querySelector(".od-route:enabled") && document.querySelector(".od-hud progress").max ' + limit, timeout=90000)
+        expect(canvas).to_have_count(1)
+        expect(route).to_have_value(target)
     wait_js(page, '() => document.querySelector(".od-hud progress").max === 125', timeout=90000)
     expect(canvas).to_have_count(1)
     physics = page.get_by_role('button', name='Vehicle physics')

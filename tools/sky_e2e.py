@@ -1,6 +1,6 @@
 """Offline visual lifecycle smoke of the home hero's living scene (D390); software/GPU availability is reported honestly.
 
-The hero is the startup picture's Miami scene in four SVG files (web/brand/desmou/hero-miami-*.svg): a still twin that is always there, and three layers
+The optional Classic hero is the startup picture's Miami scene in four SVG files (web/brand/desmou/hero-miami-*.svg): a still twin that is always there, and three layers
 (sky, city, street) that move on their own and shift with the pointer. The test checks, in the real page and the engine's own browser, that: the poster
 is in CSS at once; reduced motion shows the still twin and no layer; with motion the layers sit ABOVE the still twin (a still painted over them hides the
 motion, which is how D390's first build looked) and the hero's pixels really change from one moment to the next; the pointer moves the layers; a redraw of the
@@ -11,6 +11,7 @@ import json
 import tempfile
 from pathlib import Path
 from tools.browser_e2e import running_server, tool
+from tools.scene_p1_e2e import choose
 
 ORDER = "()=>[...document.querySelector('.hero .sky-scene').children].map(e=>e.className.replace(/\\s*\\bon\\b/,'').trim())"
 
@@ -37,6 +38,27 @@ def main():
                 page.on('pageerror', lambda _: errors.append(True))
                 page.on('request', lambda r: foreign.append(r.url) if not r.url.startswith(server.origin + '/') else fetched.append(r.url.rsplit('/', 1)[-1]) if '/brand/desmou/hero-miami' in r.url else None)
 
+            # Default Home is a standalone panorama even with motion enabled.
+            default = browser.new_context(viewport={'width': 1280, 'height': 800}, reduced_motion='no-preference')
+            page = default.new_page()
+            watch(page)
+            page.goto(server.origin + '/#' + server.secret + ':el')
+            photo = page.locator('.hero.sky-live .sky-ibiza-photo')
+            expect(photo).to_be_visible(timeout=12000)
+            expect(photo).to_have_attribute('src', '/ocean-drive/media/ibiza-home.webp')
+            page.wait_for_timeout(1200)
+            assert photo.evaluate('i=>i.complete && i.naturalWidth===2048 && i.naturalHeight===682')
+            for w in (1280, 390):
+                page.set_viewport_size({'width': w, 'height': 800})
+                box = photo.bounding_box()
+                card = page.locator('.hero-card').bounding_box()
+                assert abs(box['height'] - box['width'] * 682 / 2048) < 1 and card['y'] >= box['y'] + box['height'] - 1
+                assert page.locator('.hero-actions button').evaluate_all('bs=>bs.length===4 && bs.every(b=>b.scrollWidth<=b.clientWidth+1)')
+                expect(page.locator('.hero :is(canvas,video,.sky-layer,.od-background-status)')).to_have_count(0)
+            assert not fetched, fetched
+            default.close()
+            # Exercise the original D390 checks under the explicit Classic setting.
+            choose(server, scene=True, scene_engine='classic-scene')
             # 1. Reduce motion: the poster in CSS at once, the still twin over it, no layer, nothing moves.
             quiet = browser.new_context(viewport={'width': 1280, 'height': 800}, reduced_motion='reduce')
             page = quiet.new_page()

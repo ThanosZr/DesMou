@@ -171,7 +171,8 @@ ROOT = Path(__file__).resolve().parents[2] / 'web'
 OCEAN_MEDIA = {f'/ocean-drive/media/{name}': (ROOT / 'ocean-drive' / 'media' / name, mime)
                for name, mime in {'day.mp4': 'video/mp4', 'night.mp4': 'video/mp4',
                                   'day.webm': 'video/webm', 'night.webm': 'video/webm',
-                                  'day.webp': 'image/webp', 'night.webp': 'image/webp'}.items()}
+                                  'day.webp': 'image/webp', 'night.webp': 'image/webp',
+                                  'ibiza-home.webp': 'image/webp'}.items()}
 OCEAN_MEDIA.update({f'/ocean-drive/{name}': (ROOT / 'ocean-drive' / name, mime)
                     for name, mime in OCEAN_DRIVE_FILES.items() if name.startswith('assets/')})
 

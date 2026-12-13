@@ -1,16 +1,7 @@
 'use strict';
-// D390 (USER 08/12/2026 13:43: «το αρχικό animation βάλτο και εδώ να είναι σουπερ»): the hero of the home page is the startup scene, «Miami Beach at dusk»,
-// alive. It replaces D346's canvas sky (clouds, hills, the campus): that picture is in git, this one is the identity's own.
-//
-// The scene is four SVG files written by tools/brand_scene.py (web/brand/desmou/hero-miami-*.svg): the still picture, and the same picture in three layers
-// (sky, city, street) whose own CSS keeps it moving without end: stars twinkle, a few windows go dark and come back, the searchlights sweep, the palms sway,
-// the street's reflections shimmer, a shooting star crosses now and then, a car passes every 25 s (every loop steps on one grid, so that a layer is painted
-// 10 times a second, not 60: docs/DESMOU_OPTIMIZATION_02.md OPT-061). The page moves the layers a little against each other
-// with the pointer (parallax, a CSS transform: nothing is drawn by a script). No canvas, no request but those four files, no script per frame.
-//
-// The still picture is shown first, by itself, and is the whole hero for «reduce motion» and for the static home (an <img> does not see the setting, so the
-// page chooses the files). The layers are only there while the hero is on screen, the page is visible and nothing asks for stillness; otherwise they are taken out
-// of the page and the still picture stays: a hero nobody sees costs nothing. web/sky.css paints a dusk gradient at once, so the page is never empty.
+// Home uses the owner's complete panorama for the default Ibiza presentation.
+// Startup and the interactive drive have independent lifecycles.
+// Classic and the legacy procedural scene retain the D390 SVG artwork and motion.
 const SKY_DIR = '/brand/desmou/', SKY_STILL = 'hero-miami-still.svg';
 const SKY_LAYERS = [['hero-miami-sky.svg', .12], ['hero-miami-city.svg', .45], ['hero-miami-street.svg', 1]];  // the file, how far it moves with the pointer
 function skyImage(name, cls) {
@@ -29,14 +20,33 @@ function mountSky(heroNow, isStaticNow, isUsableNow = () => true) {
   let presentation = null;
   const scene = document.createElement('div');
   scene.className = 'sky-scene';
+  scene.classList.toggle('sky-ibiza', oceanPresentation() === 'street');
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   const bootDeadline = performance.now() + 22000;
   const quiet = () => isStatic() || motion.matches;
-  function show() {  // the still picture; the hero fades the scene in over its gradient when it has loaded
-    const still = skyImage(SKY_STILL, 'sky-still');
+  function show() {
+    const ibiza = presentation === 'street';
+    const still = ibiza ? document.createElement('img') : skyImage(SKY_STILL, 'sky-still');
+    if (ibiza) {
+      still.className = 'sky-still sky-ibiza-photo';
+      still.alt = ''; still.draggable = false; still.decoding = 'async';
+      still.width = 2048; still.height = 682;
+      still.src = OCEAN_DRIVE_MEDIA + 'ibiza-home.webp';
+    }
     scene.prepend(still);  // always under the layers, whichever of the two the page got to first (the observer can start the layers before this runs)
-    const live = () => { if (!disposed) hero.classList.add('sky-live'); };
-    if (still.complete && still.naturalWidth) live(); else { still.addEventListener('load', live, { once: true }); still.addEventListener('error', () => scene.remove(), { once: true }); }
+    const live = () => { if (!disposed && still.parentNode === scene) hero.classList.add('sky-live'); };
+    if (still.complete && still.naturalWidth) live(); else { still.addEventListener('load', live, { once: true }); still.addEventListener('error', () => {
+      if (disposed || still.parentNode !== scene) return;
+      still.remove();
+      if (ibiza) {
+        scene.classList.remove('sky-ibiza');
+        const fallback = skyImage(SKY_STILL, 'sky-still');
+        fallback.addEventListener('load', () => {
+          if (!disposed && fallback.parentNode === scene) hero.classList.add('sky-live');
+        }, { once: true });
+        scene.prepend(fallback);
+      }
+    }, { once: true }); }
   }
   function stop() {
     film?.pause(true);
@@ -46,7 +56,7 @@ function mountSky(heroNow, isStaticNow, isUsableNow = () => true) {
     scene.style.removeProperty('--px'); scene.style.removeProperty('--py');
   }
   function go() {  // the layers: only while someone can see them
-    if (disposed || detached || presentation === null) return;
+    if (disposed || detached || presentation === null || presentation === 'street') return;
     if (quiet() || document.hidden || !visible || document.querySelector('.od-dialog[open]')) { stop(); return; }
     if (film) { film.pause(!!document.getElementById('dm-intro')); return; }
     // D428: the live Ocean Drive scene (web/ocean.js) where WebGL2 and the card allow it; not while the startup picture plays it already.
@@ -56,27 +66,16 @@ function mountSky(heroNow, isStaticNow, isUsableNow = () => true) {
     if (!oceanTried && typeof oceanMount === 'function' && !navigator.webdriver && oceanWanted(document)) {
       if (document.getElementById('dm-intro')) return;
       oceanTried = true;
-      if (presentation === 'street') {
-        ocean = oceanStreetMount(scene, {
-          statusHost: hero,
-          onReady: () => scene.classList.add('sky-ocean'),
-          onFallback: () => scene.classList.remove('sky-ocean'),
-        });
-      } else {
-        const wanted = presentation;
-        const engine = typeof sceneEngineWanted === 'function' && sceneEngineWanted(document); // D446: the new engine, where chosen
-        (engine ? sceneEngineInstalled() : Promise.resolve(true)).then((ok) => {
-          if (!ok || disposed || detached || wanted !== presentation) return;
-          // Keep the layers until the first frame.
-          ocean = (engine ? sceneEngineMount : oceanMount)(scene, { onReady: () => scene.classList.add('sky-ocean'), onFail: () => { ocean?.stop?.(); ocean = null; scene.classList.remove('sky-ocean'); go(); } });
-          if (ocean) go();
-        });
-      }
+      const wanted = presentation;
+      const engine = typeof sceneEngineWanted === 'function' && sceneEngineWanted(document); // D446: the new engine, where chosen
+      (engine ? sceneEngineInstalled() : Promise.resolve(true)).then((ok) => {
+        if (!ok || disposed || detached || wanted !== presentation) return;
+        // Keep the layers until the first frame.
+        ocean = (engine ? sceneEngineMount : oceanMount)(scene, { onReady: () => scene.classList.add('sky-ocean'), onFail: () => { ocean?.stop?.(); ocean = null; scene.classList.remove('sky-ocean'); go(); } });
+        if (ocean) go();
+      });
     }
-    if (ocean) {
-      ocean.pause(false);
-      if (presentation !== 'street' || scene.classList.contains('sky-ocean')) return;
-    }
+    if (ocean) { ocean.pause(false); return; }
     if (layers.length) return;
     layers = SKY_LAYERS.map(([name, k]) => {
       const img = skyImage(name, 'sky-layer');
@@ -102,6 +101,7 @@ function mountSky(heroNow, isStaticNow, isUsableNow = () => true) {
     if (!isUsable()) { if (performance.now() < bootDeadline) timer = setTimeout(init, 120); return; }
     const mode = oceanPresentation();
     if (presentation === mode) { go(); return; }
+    scene.classList.toggle('sky-ibiza', mode === 'street');
     presentation = mode;
     if (mode === 'film' || mode === 'still') {
       film = oceanFilmMount(scene, {
@@ -113,6 +113,7 @@ function mountSky(heroNow, isStaticNow, isUsableNow = () => true) {
   }
   function changePresentation() {
     if (disposed || detached || presentation === oceanPresentation()) return;
+    clearTimeout(timer); timer = 0; leave();
     stop(); film?.stop(); film = null;
     ocean?.stop(); ocean = null; oceanTried = false; presentation = null;
     scene.replaceChildren();
@@ -158,7 +159,6 @@ function mountSky(heroNow, isStaticNow, isUsableNow = () => true) {
       hero = next; isStatic = nextStatic; isUsable = nextUsable; detached = false;
       hero.prepend(scene);
       if (presentation !== null && presentation !== oceanPresentation()) changePresentation();
-      ocean?.moveStatus?.(hero);
       if (scene.querySelector('.sky-still, .ocean-film-poster')) { hero.classList.add('sky-live'); go(); } else if (!timer) timer = setTimeout(init, 60);
       wire();
       return api;

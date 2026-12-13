@@ -1,0 +1,16 @@
+# Pilot runbook
+
+## Local rehearsal
+Run `python -m tools.school_demo --check` then `python -m tools.school_demo --open` from source with Python 3.11+. The latter starts two loopback services and a fresh profile. Select the yellow DEMO button. The 21 rows for 3173 include seven suppressed groups. Ctrl+C stops both servers. The default profile is temporary. An explicit --root must be empty and is retained. Treat the launch URL as a local session only.
+
+## School acceptance
+The administrator and data owner must agree on audience, aggregate source and permission, support contact, storage and log retention, backup and rollback. Start with 5–10 users. A Linux VM with 1 vCPU, 1 GiB memory and 5 GiB disk is a sizing proposal. Measure resident memory with the full snapshot and peak latency before expanding. Only grades are supported. The desktop workspace stays local. Chat has its own relay. Shared notes and a School LLM are future work. R52 needs independent GitHub participants and a real approved submission.
+
+1. Install the reviewed Git revision at /opt/desmou with system Python 3.11+ and a dedicated unprivileged desmou reader. Keep release directories under /srv/desmou. Back up the previous release, code revision and proxy configuration. Prepare a new directory from a copy of the last accepted data or an empty directory for the first run. Never edit the current release.
+2. As a separate publisher run `python3 -m desmou.infra collect --data NEW --incoming APPROVED` then `python3 -m desmou.infra check --data NEW`. Replace NEW and APPROVED with real paths. Review course IDs, totals and suppressed groups. Discard a failed staging release. Keep inputs outside the served tree.
+3. Give the service read and directory traversal rights only. Test the new path as the service user on a spare loopback port. Switch the current symlink atomically within the same filesystem. Install the unit from [systemd](deploy/desmou-infra.service.txt) with the .txt suffix removed. Verify the unit with systemd-analyze verify, reload systemd, then restart desmou-infra. Each process holds a validated snapshot until restart.
+4. Configure managed DNS, certificate, HTTPS, site access restrictions, request limits and logging policy. Include the [nginx locations](deploy/desmou-infra.nginx.conf.txt) on a dedicated host. Check nginx -t before reload. The application does not implement interactive SSO. Confirm network policy with a real client. Never expose the desktop server.
+5. From a second device check discovery, index, one course and its SHA-256, HEAD, If-None-Match yielding 304, missing course 404 and rejected writes. Confirm restricted access from outside the pilot, absence of small distributions, offline cache after disconnection and recovery. Record date, host, revision, release hash and reviewer. Stop on any discrepancy.
+
+## Rollback
+Remove the endpoint from service if disclosure is suspected. Restore the last accepted data link, matching code and proxy configuration, verify configuration, restart and repeat acceptance. On a first launch with no known-good release leave the endpoint disabled. A rollback cannot recall downloaded data. Account for the five-minute HTTP cache and persistent offline copies in incident handling.

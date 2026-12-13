@@ -16,6 +16,7 @@ Only GET and HEAD; ETags and conditional GET; `Cache-Control: public, max-age=30
 people's addresses. Everything else is 404.
 
 ## Install and run
+First prepare the data using collect. Serving requires an existing complete index. See the [pilot procedure](DESMOU_INFRA_PILOT.md) for staging, approval, restarts and rollback. The process never rewrites data on startup and holds an immutable publication until restart. The following example uses /srv/desmou directly. The pilot template instead uses its current subdirectory.
 - Python 3.11 or newer, this repository (or the packaged DesMou's source folder); no other dependency.
 - A data folder, e.g. `/srv/desmou` (owned by an unprivileged account), with an optional `infra.json`:
   `{"name": "DesMou · ΣΗΜΜΥ ΕΜΠ", "version": "2026.12"}`.

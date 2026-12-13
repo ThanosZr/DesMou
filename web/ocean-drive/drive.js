@@ -251,18 +251,33 @@ export async function mountOceanDrive(view, {
   }
   let atmosphere;
   let asphaltReflection;
-  let world;
+  let world, released = false;
+  function release() {
+    if (released) return;
+    released = true;
+    try {
+      world?.player?.cockpit?.mirror?.dispose();
+      rearView?.dispose();
+      sun.shadow.dispose();
+      world?.dispose?.();
+      disposeScene(scene);
+      atmosphere?.dispose();
+      asphaltReflection?.dispose();
+    } finally {
+      // Synchronous context loss can stall the route change in software WebGL.
+      renderer.dispose();
+      renderer.domElement.remove();
+    }
+  }
   try {
     const build=island?(await import('./island.js')).buildIsland:buildOceanWorld;
     world = await build(THREE,GLTFLoader,scene,renderer,onAsset,quality);
-    if (signal.aborted) { world.dispose?.();disposeScene(scene); renderer.dispose(); renderer.forceContextLoss(); return null; }
+    if (signal.aborted) { release(); return null; }
     atmosphere = sky(scene, renderer);
 
     if(!island)asphaltReflection = roadReflection(renderer,scene,camera,world);
   } catch (error) {
-    atmosphere?.dispose();
-    asphaltReflection?.dispose();
-    disposeScene(scene); renderer.dispose(); renderer.forceContextLoss();
+    release();
     throw error;
   }
   let north=DRIVE.start,x=DRIVE.initialX,speed=0,heading=startHeading,yaw=roadYaw,pitch=island?-.075:-.02,automatic=background,night=initialNight;
@@ -544,9 +559,7 @@ export async function mountOceanDrive(view, {
     cancelAnimationFrame(frame); observer.disconnect();
     view.classList.remove('od-ready'); canvas.remove();
     world.player.cockpit.setView('road');
-    world.player.cockpit.mirror.dispose();
-    rearView?.dispose(); sun.shadow.dispose(); world.dispose?.(); disposeScene(scene); atmosphere.dispose(); asphaltReflection?.dispose();
-    renderer.dispose(); renderer.forceContextLoss();
+    release();
   }
 
   return {

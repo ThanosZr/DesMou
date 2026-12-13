@@ -1,5 +1,9 @@
 # DesMou · Ενεργό πλάνο · v0.4 · 26/11/2026
 
+**13/12/2026 · D474.** See [pilot and rollback](DESMOU_INFRA_PILOT.md) and [review evidence](evidence/home_infra_20261213.json). Check live CI at the reviewed SHA before promotion. Keep the 30-second film entirely outside the app. R52, S007, PDF and the School rollout remain separate.
+
+**Home · 13/12/2026 · D473.** The default Home uses the owner's offline Ibiza panorama. Preserve the existing startup and interactive driving choices. Keep School infrastructure planning separate from the open Browser acceptance issue on the 0.46 lab. See [the admin guide](DESMOU_INFRA.md) and D462. The next discussion should distinguish the School's read-only service from the desktop application and the GitHub submission workflow.
+
 **Current · 0.46.0 Ibiza candidate · D468–D470 · 12/12/2026.** Lab branch `lab-desmou-0.46.0-ibiza-coast` directly from certified main `c6bf810116604bd37c902b9326b929a95f58ab85`, incorporating the exact 0.45 tree. Read [Ibiza scope, controls, measurements and limitations](DESMOU_IBIZA_046.md). Publish only this completed lab candidate and verify CI on its exact SHA. Keep all lab branches. Main requires separate owner approval.
 
 **Next visual pass.** Obtain a readable owner reference, match the camera, and bring up close landscape, vegetation, waterline, sailboats and character detail together. Check the first frame and time per frame again. The separate car and sunset film also takes place in Ibiza. Retain the open S007, PDF and R52 work below.

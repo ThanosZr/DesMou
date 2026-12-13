@@ -1,0 +1,48 @@
+{
+  "base": "7b9e68295c4ab096927aa6872d2258de053a828a",
+  "platform": "Windows, Chrome 159.0.8154.58, Node Playwright, synthetic loopback",
+  "recovery": "Independent implementation from Git, local Home source edits and supplied WebP. Prior unpublished tree not reproduced.",
+  "home": {
+    "widths": [
+      320,
+      390,
+      768,
+      1280,
+      1366,
+      1440
+    ],
+    "el": true,
+    "en": true,
+    "staticReducedMotion": true,
+    "classicOnImageError": true,
+    "outerWidthAt320": 368
+  },
+  "drive": {
+    "routeChanges": 6,
+    "oneCanvasPerMount": true,
+    "externalRequests": 0,
+    "pageErrors": 0,
+    "physicalVRAMSoak": false
+  },
+  "demo": {
+    "courses": 4,
+    "examGroups": 84,
+    "suppressed": 28,
+    "offline": true,
+    "conditional": 304,
+    "rowsPerLanguage": 21
+  },
+  "tests": {
+    "pythonSelected": 54,
+    "passed": 50,
+    "skippedPsutil": 4,
+    "webGlobals": 5372,
+    "ocean": 112
+  },
+  "open": [
+    "School installation and acceptance",
+    "R52",
+    "nginx and systemd target validation",
+    "full Python Playwright suites on CI"
+  ]
+}

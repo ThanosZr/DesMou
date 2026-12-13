@@ -17,7 +17,8 @@ import os
 import time
 from pathlib import Path
 
-from desmou.core import gradestats
+from desmou.core import gradestats, infra
+from desmou.portable import pairs
 
 CSV_HEADER = ['course', 'year', 'period', 'month', 'grade', 'count', 'source_kind', 'source_url', 'source_date', 'licence']
 MAX_INCOMING = 4 * 1024 * 1024
@@ -78,7 +79,7 @@ def read_incoming(folder):
         text = path.read_text('utf-8-sig')
         try:
             if path.suffix == '.json':
-                out.append(gradestats.validate(json.loads(text)))
+                out.append(gradestats.validate(json.loads(text, object_pairs_hook=pairs)))
             elif path.suffix == '.csv':
                 out.extend(parse_csv(text))
             else:
@@ -108,14 +109,44 @@ def course_path(data, number):
     return Path(data) / 'grades' / 'courses' / (number + '.json')
 
 
-def write_index(data):
+def _course(path, raw):
+    if len(raw) > infra.MAX_COURSE:
+        raise ValueError('course too large')
+    value = gradestats.validate(json.loads(raw, object_pairs_hook=pairs))
+    if path.name != value['course'] + '.json':
+        raise ValueError('course filename mismatch')
+    if any(gradestats.publishable(e) != e for e in value['exams']):
+        raise ValueError('small group distribution')
+    return value
+
+
+def _scan(data):
     folder = Path(data) / 'grades' / 'courses'
-    courses = {}
-    if folder.is_dir():
-        for path in sorted(folder.glob('*.json')):
-            raw = path.read_bytes()
-            value = gradestats.validate(json.loads(raw))
-            courses[value['course']] = {'exams': len(value['exams']), 'bytes': len(raw), 'sha256': hashlib.sha256(raw).hexdigest()}
+    courses, files = {}, {}
+    for path in sorted(folder.glob('*.json')):
+        raw = path.read_bytes()
+        value = _course(path, raw)
+        files[path.name] = raw
+        courses[value['course']] = {'exams': len(value['exams']), 'bytes': len(raw), 'sha256': hashlib.sha256(raw).hexdigest()}
+    return courses, files
+
+
+def snapshot(data):
+    """Serve exactly the checked bytes until the next controlled restart."""
+    raw = (Path(data) / 'grades' / 'index.json').read_bytes()
+    index = json.loads(raw, object_pairs_hook=pairs)
+    courses, files = _scan(data)
+    if type(index) is not dict or set(index) != {'format', 'courses', 'generated'} or index['format'] != gradestats.INDEX_FORMAT:
+        raise ValueError('invalid grades index')
+    if type(index['generated']) is not str or dump(index['courses']) != dump(courses):
+        raise ValueError('stale grades index')
+    time.strptime(index['generated'], '%Y-%m-%dT%H:%M:%SZ')
+    files['index.json'] = raw
+    return files
+
+
+def write_index(data):
+    courses, _ = _scan(data)
     index = {'format': gradestats.INDEX_FORMAT, 'generated': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()), 'courses': courses}
     _atomic(Path(data) / 'grades' / 'index.json', dump(index))
     return index
@@ -123,6 +154,7 @@ def write_index(data):
 
 def collect(data, incoming):
     """Validate everything incoming, then merge and write it; returns what changed."""
+    _scan(data)
     files = read_incoming(incoming)
     merged = {}
     for value in files:
@@ -130,8 +162,10 @@ def collect(data, incoming):
         old = merged.get(number)
         if old is None:
             p = course_path(data, number)
-            old = gradestats.validate(json.loads(p.read_bytes())) if p.exists() else None
+            old = _course(p, p.read_bytes()) if p.exists() else None
         merged[number] = merge(old, value)
+    for number, value in merged.items():
+        _course(course_path(data, number), dump(value))
     for number, value in merged.items():
         _atomic(course_path(data, number), dump(value))
     index = write_index(data)
