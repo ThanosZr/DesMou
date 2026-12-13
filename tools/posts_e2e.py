@@ -200,6 +200,10 @@ def run(browser, root, out):
 
             # --- The LAN switch: what it says; it needs the chat's local network.
             page.locator('#profile').click()
+            # Complete a profile redraw in the middle of a real pointer click.
+            root_el.locator('[data-pp-lan]').evaluate("""button => {
+                button.addEventListener('pointerdown', () => peopleDrawAll(), {once:true});
+            }""")
             root_el.locator('[data-pp-lan]').click()
             lan = page.locator('dialog[data-pp-dialog=lan]')
             expect(lan).to_contain_text('Only sealed envelopes go')

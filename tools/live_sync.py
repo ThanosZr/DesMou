@@ -43,9 +43,11 @@ def main(argv=None):
         transport = service.transport
         start = time.perf_counter()
         try:
-            first = service.sync({}, Context())
+            first = service.sync({}, Context(), allow_offline=False)
             require(not first['offline'] and first['courses'] > 0 and first['exams'] > 0, 'first live source sync')
-            second = service.sync({}, Context())
+            # The normal desktop fallback would hide the transport exception
+            # after the first snapshot. Require a live read for both probes.
+            second = service.sync({}, Context(), allow_offline=False)
             require(not second['offline'], 'incremental live sync')
         except Unavailable as exc:
             reset = transport.rate_limit_reset

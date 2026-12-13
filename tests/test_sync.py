@@ -234,8 +234,38 @@ class Service(unittest.TestCase):
             self.assertEqual(t.calls,[])
             with self.assertRaises(ValueError): service.download({'snapshot':first,'path':'other'},ctx)
             t.offline=True
+            with self.assertRaisesRegex(Unavailable, 'offline'):
+                service.sync({},ctx,allow_offline=False)
+            self.assertEqual(service.cache.head()[0],second)
             self.assertEqual(service.sync({},ctx),{'snapshot':second,'offline':True})
             self.assertEqual(service.download(selection,ctx)['size'],3)
+
+
+class Probe(unittest.TestCase):
+    def test_second_read_keeps_transport_reason_and_fails_on_integrity(self):
+        import contextlib
+        import io
+        from unittest.mock import patch
+        from tools import live_sync
+        first = {'offline':False, 'courses':2, 'exams':3}
+        with patch.object(live_sync, 'SyncService') as factory:
+            service = factory.return_value
+            service.transport.rate_limit_reset = None
+            service.transport.failure = 'http_429_rate_limited'
+            for args, code in [([], 3), (['--annotate-unavailable'], 0)]:
+                service.sync.side_effect = [first, Unavailable('rate limit')]
+                with contextlib.redirect_stdout(io.StringIO()) as out:
+                    self.assertEqual(live_sync.main(args), code)
+                self.assertEqual(json.loads(out.getvalue().splitlines()[0])['live_public_read'], 'unavailable')
+                self.assertIn('http_429_rate_limited', out.getvalue())
+                self.assertNotIn('passed', out.getvalue())
+                self.assertFalse(service.sync.call_args.kwargs['allow_offline'])
+            service.sync.side_effect = [first, IntegrityError('bad tree')]
+            with self.assertRaises(IntegrityError):
+                live_sync.main(['--annotate-unavailable'])
+            service.sync.side_effect = [first, {'offline':True}]
+            with self.assertRaisesRegex(RuntimeError, 'incremental live sync'):
+                live_sync.main(['--annotate-unavailable'])
 
 
 class Api(unittest.TestCase):

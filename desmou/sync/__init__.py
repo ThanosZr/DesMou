@@ -296,7 +296,7 @@ class SyncService:
             return data.decode('utf-8')
         return reconcile({'truncated':False,'tree':manifest['mplas']['entries']}, read('flow'), read('atlas'), source('mplas','tree'), source('flow',SOURCES['flow'][1]), source('atlas',SOURCES['atlas'][1]))
 
-    def sync(self, payload, ctx):
+    def sync(self, payload, ctx, *, allow_offline=True):
         if payload != {}:
             raise ValueError('sync accepts no private payload')
         sid, old = self.cache.head()
@@ -320,7 +320,7 @@ class SyncService:
                 manifest[kind] = head
                 ctx.checkpoint((index+1)*25)
         except Unavailable:
-            if old is None:
+            if old is None or not allow_offline:
                 raise
             self.catalogue(old)
             return {'snapshot':sid, 'offline':True}

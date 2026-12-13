@@ -295,10 +295,34 @@ function peopleOpen(id) {
   if (typeof workspaceOpen === 'function') workspaceOpen('profile', id || null);
 }
 function peopleTitle(ref) { if (!ref) return ppw('me'); const f = peopleFriend(ref); return f ? f.name : ppw('profile'); }
+// A poll may finish between pointerdown and click. Keep the pressed control
+// mounted through click, then draw the latest state once for this panel.
+const peoplePresses = new WeakMap();
+function peoplePress(panel, e) {
+  if (e.button !== 0 || !e.isPrimary || !e.target.closest?.('button') || peoplePresses.has(panel)) return;
+  const view = panel.ownerDocument.defaultView;
+  const events = new view.AbortController();
+  const hold = { refresh: false };
+  peoplePresses.set(panel, hold);
+  const release = event => {
+    if (event.pointerId != null && event.pointerId !== e.pointerId) return;
+    events.abort();
+    peoplePresses.delete(panel);
+    if (hold.refresh) view.setTimeout(() => {
+      if (peopleAlive(panel)) peopleDraw(panel);
+    }, 0);
+  };
+  for (const name of ['pointerup', 'pointercancel', 'blur', 'pagehide']) {
+    view.addEventListener(name, release, { capture: name.startsWith('pointer'), signal: events.signal });
+  }
+}
 function peopleDraw(panel) {
+  const hold = peoplePresses.get(panel);
+  if (hold) { hold.refresh = true; return; }
   const ref = panel.dataset.ppRef || null, keep = panel.scrollTop;
   const root = peopleEl('div', 'pp-root');
   root.dataset.ppRoot = '1';
+  root.addEventListener('pointerdown', e => peoplePress(panel, e), true);
   if (!people.state) { root.append(peopleEl('p', 'pp-empty', people.failed ? ppw('failed') : ppw('loading'))); panel.replaceChildren(root); return; }
   if (peopleStored('note') !== 'hidden') {
     const n = peopleEl('div', 'pp-note');

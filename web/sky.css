@@ -139,7 +139,8 @@
   border:1px solid currentColor;margin-inline-end:6px;vertical-align:1px}
 .flight-tools button[aria-pressed=true]{color:rgb(18 42 57);background:rgb(163 235 220)}
 .flight-tools button[aria-pressed=true]::before{background:currentColor}
-.flight-tools button:hover{box-shadow:inset 0 0 0 1px currentColor}
+.flight-tools button:hover:not(:disabled){background:rgb(37 65 87);color:rgb(255 255 255);box-shadow:inset 0 0 0 1px currentColor}
+.flight-tools button[aria-pressed=true]:hover:not(:disabled){background:rgb(192 249 237);color:rgb(18 42 57)}
 .flight-tools button:focus-visible{outline:2px solid rgb(255 217 141);outline-offset:1px}
 #dm-intro .dm-stack{transition:opacity .32s ease}
 #dm-intro.flight-finale .dm-stack{opacity:0}

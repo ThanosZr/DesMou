@@ -8,6 +8,12 @@ The film runs for 720 frames at 24 fps. The application serves a local 1280 × 7
 
 The standalone 1920 × 1080 edit includes the entire mix. The opening uses projected coastal artwork, articulated flight surfaces and moving water. The second rig renders a road, two cars, roadside vegetation and a hillside settlement. The end retains the sea behind the logo. This is a rendered, fictional landscape. Keep the earlier Spyder Pearl film as a visual benchmark for the real-time driver, car, coast, houses and café. Visual acceptance requires matching footage and the owner's judgement.
 
+## Verification fixes
+
+At bf16632fad92953e2363d94e63f13842332e4a5e the macOS WebKit profile test did not see the LAN dialog. Forcing a poll redraw between pointer down and click reproduced a lost click locally. Defer the redraw of the pressed profile panel until release, then read the latest state. The browser test forces the same redraw during the click. The flight controls also have explicit hover colours to preserve contrast when a switch is off.
+
+The live public-source probe lost the original Unavailable exception when the second read fell back to the first cached snapshot. Require live data on both reads, preserving the transport reason for reporting. A failed live read remains unavailable, with the original CLI status 3 and the existing informational annotation in browser CI. Integrity errors and unexpected offline returns remain fatal. The desktop continues to recover offline.
+
 ## Checks and boundaries
 
 - Compare per-wheel distances and steering in both directions. Verify stationary steering and reversal in the Node checks. The browser test checks tyre contact, four rigs and driver poses.
