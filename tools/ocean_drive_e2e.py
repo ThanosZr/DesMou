@@ -15,7 +15,7 @@ from tools.synthetic_cache import offline_public_sources, seed
 
 
 def run_background(browser, server, screenshots):
-    """Check startup progress with a real pending texture, then the static Home panorama."""
+    """Check startup progress with a real pending texture, then the explicit Miami background."""
     from playwright.sync_api import expect
 
     origin = server.origin + '/'
@@ -23,7 +23,7 @@ def run_background(browser, server, screenshots):
 
     def verify_surface(host, fallback, name):
         # A cold context makes the held request observable even if startup warmed Home's image cache.
-        choose(server, intro=(name == 'startup'))
+        choose(server, intro=(name == 'startup'), scene=True, scene_engine='miami-3d')
         context = browser.new_context(viewport={'width': 820, 'height': 590}, service_workers='block')
         context.add_init_script(HUMAN + '\nDate.prototype.getHours = () => 12;')
         page = context.new_page()
@@ -33,7 +33,7 @@ def run_background(browser, server, screenshots):
         page.route(texture, lambda route: held.append(route))
         try:
             page.goto(origin + '#' + server.secret + ':en', wait_until='domcontentloaded')
-            assert page.evaluate('oceanPresentation()') == 'street'
+            assert page.evaluate('oceanPresentation()') == 'miami'
             status = page.locator(host + ' .od-background-status')
             expect(status).to_have_attribute('aria-valuenow', re.compile(r'^[5-8][0-9]$'), timeout=45000)
             expect(page.locator(fallback)).to_be_visible()
@@ -61,7 +61,8 @@ def run_background(browser, server, screenshots):
                 photo = page.locator('.hero.sky-live .sky-ibiza-photo')
                 expect(photo).to_be_visible(timeout=15000)
                 expect(photo).to_have_js_property('naturalWidth', 2048)
-                expect(page.locator('.hero :is(.od-background-status, canvas, video, .sky-layer)')).to_have_count(0)
+                expect(page.locator('.hero .od-background-ready canvas.od-live')).to_have_count(1, timeout=90000)
+                expect(page.locator('.hero video')).to_have_count(0)
             assert not errors, errors
             assert not foreign, foreign
             return loading
@@ -69,7 +70,7 @@ def run_background(browser, server, screenshots):
             context.close()
 
     startup = verify_surface('#dm-intro', '#dm-intro .dm-scene', 'startup')
-    return {'startup_loading_percent': startup, 'home': 'ibiza-home.webp', 'first_frame_percent': 100}
+    return {'startup_loading_percent': startup, 'home': 'miami-3d', 'first_frame_percent': 100}
 
 
 def check_wheels(page):
@@ -78,8 +79,11 @@ def check_wheels(page):
       const T = await import('/scene-lib/three/build/three.module.js');
       const {GLTFLoader} = await import('/scene-lib/three/examples/jsm/loaders/GLTFLoader.js');
       const {vehicleFactory} = await import('/ocean-drive/vehicles.js');
-      const car = await new GLTFLoader().loadAsync('/ocean-drive/assets/car.glb');
-      const humanHead = await new GLTFLoader().loadAsync('/ocean-drive/assets/human-head.glb');
+      const loader = new GLTFLoader();
+      loader.register(parser=>({name:'TestEmbeddedImages',
+        beforeRoot(){parser.textureLoader=new T.TextureLoader(parser.options.manager);}}));
+      const car = await loader.loadAsync('/ocean-drive/assets/car.glb');
+      const humanHead = await loader.loadAsync('/ocean-drive/assets/human-head.glb');
       const {makeVehicle} = vehicleFactory(T,car.scene,humanHead.scene);
       const report = {wheels:{}, driver_poses:0};
       function checkDriver(rig) {
@@ -132,13 +136,18 @@ def check_wheels(page):
         const wheels = rig.wheels;
         if(wheels.length!==4 || wheels.filter(w=>w.front).length!==2) throw Error(type+' axles');
         let previous=0;
+        const paths=new Map();
         for (const distance of [0,.45,.45,.18,0]) {
           const steering = distance===.18 ? -.19 : .21;
           rig.update(1/30,{distance,steering,speed:(distance-previous)*30},false);
           rig.root.updateMatrixWorld(true);
           for (const w of wheels) {
-            if (Math.abs(w.rotor.rotation.x*w.radius-distance)>1e-8 ||
-                w.hub.rotation.y!==(w.front ? -steering : 0)) throw Error(type+' wheel pose');
+            const l=wheels.find(a=>a.front).hub.position.z-wheels.find(a=>!a.front).hub.position.z;
+            const r=1+w.hub.position.x*Math.tan(steering)/l;
+            const expected=(paths.get(w)||0)+(distance-previous)*Math.hypot(r,w.front?Math.tan(steering):0);
+            paths.set(w,expected);
+            if (Math.abs(w.rotor.rotation.x*w.radius-expected)>1e-8 ||
+                Math.abs(w.hub.rotation.y+(w.front ? Math.atan(Math.tan(steering)/r) : 0))>1e-8) throw Error(type+' wheel pose');
             const bottom = new T.Box3().setFromObject(w.rotor,true).min.y;
             if (Math.abs(bottom)>.008) throw Error(type+' contact gap '+bottom);
           }

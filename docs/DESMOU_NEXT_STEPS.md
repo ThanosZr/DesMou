@@ -1,6 +1,8 @@
 # DesMou · Ενεργό πλάνο · v0.4 · 26/11/2026
 
-**13/12/2026 · D474.** See [pilot and rollback](DESMOU_INFRA_PILOT.md) and [review evidence](evidence/home_infra_20261213.json). Check live CI at the reviewed SHA before promotion. Keep the 30-second film entirely outside the app. R52, S007, PDF and the School rollout remain separate.
+**14/12/2026 · 0.48 · D476–D478.** The owner selected Ibiza Flight for startup and Home, superseding D473–D474 for presentation. Check the [candidate and remaining acceptance](DESMOU_FLIGHT_048.md). The lab is `lab-desmou-0.48.0-ibiza-flight`, parent `2ed231668887bd00865e2803f34f72c74bc3c4ff`. The owner requested promotion of this candidate after successful CI on its exact SHA. Retain all labs.
+
+**Previous · 13/12/2026 · D474.** See [pilot and rollback](DESMOU_INFRA_PILOT.md) and [review evidence](evidence/home_infra_20261213.json). Check live CI at the reviewed SHA before promotion. Keep the 30-second film entirely outside the app. R52, S007, PDF and the School rollout remain separate.
 
 **Home · 13/12/2026 · D473.** The default Home uses the owner's offline Ibiza panorama. Preserve the existing startup and interactive driving choices. Keep School infrastructure planning separate from the open Browser acceptance issue on the 0.46 lab. See [the admin guide](DESMOU_INFRA.md) and D462. The next discussion should distinguish the School's read-only service from the desktop application and the GitHub submission workflow.
 

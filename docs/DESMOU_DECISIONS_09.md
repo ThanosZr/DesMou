@@ -135,3 +135,11 @@ Private notes are keyed by repository, source path, blob SHA and original source
 **D474 · Publication and review.** Preserve all lab refs. The owner selected the supplied image for this public source tree. No film integration or new selector is authorized. Serve validated grade snapshots from memory and use a controlled restart for changes. Reject mismatched indexes and unsuppressed small groups. Separate local synthetic verification from the [School pilot](DESMOU_INFRA_PILOT.md) and R52. Release drive resources on close, cancellation and build failure without synchronous context loss.
 
 **D475 · Home lifecycle.** A rapid Classic selection followed by an immediate return to Ibiza could start a shader compilation just before exit. On Windows Chrome, leaving the page then exceeded 16 seconds. Keep Classic artwork immediate and defer its GPU upgrade for 450 ms, cancelling it if superseded. The same browser sequence then left in 9 ms. Release programs, buffers and textures on final stop, independently of pause. This does not guarantee driver compilation times for a sustained Classic selection.
+
+## 14 December 2026 - Ibiza Flight
+
+**D476.** The owner selected the new 30-second Ibiza film for startup and Home. This supersedes the poster-only instruction of D473 and the film exclusion in D474. Offer Miami 3D and the full still panorama separately. Keep the existing interactive Ibiza drive, alternate renderers and the older Pearl reference. A muted player can enable music, effects and repeat independently. Hold the clear final landscape and wordmark when repeat is off. Respect reduced motion.
+
+**D477.** Use separate front steering angles and signed rolling distances on the inside and outside tyres. Anchor the island trees to their forks and add instanced verge grasses. Retain real-device comparison and human visual approval as separate gates.
+
+**D478.** S007 adds optional step text to local accent-insensitive note search, keyboard navigation, guarded save and unsaved browser exit warning. Preserve the existing revision checks and the human review requirements of R52. The owner authorised fast-forward of this candidate after successful CI on the exact lab SHA. See [0.48](DESMOU_FLIGHT_048.md).

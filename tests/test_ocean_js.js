@@ -86,7 +86,7 @@ ok(files.every((f) => scene.includes("'" + f + "'")), 'each one pinned by desmou
     eq(f.oceanPresentation(doc({ sceneEngine })), sceneEngine, 'explicit photo presentation');
     ok(!f.oceanWanted(doc({ sceneEngine })), 'photo modes do not mount a scene');
   }
-  ok(f.oceanWanted(doc({})) && f.oceanWanted(doc({ scene: 'on', sceneEngine: 'new' })) && !f.oceanWanted(undefined), '3D choices mount a scene');
+  ok(!f.oceanWanted(doc({})) && f.oceanWanted(doc({sceneEngine:'miami'})) && f.oceanWanted(doc({ scene: 'on', sceneEngine: 'new' })) && !f.oceanWanted(undefined), '3D choices mount a scene');
   for (const scene_engine of ['classic', 'deprecated-classic', 'new', 'film'])
     eq(f.oceanSceneSelection({ scene: true, scene_engine }), 'street', 'old defaults follow Ibiza');
   eq(f.oceanSceneSelection({ scene: true, scene_engine: 'classic-scene' }), 'classic-scene', 'an explicit Classic selection stays selected');
@@ -99,7 +99,7 @@ ok(files.every((f) => scene.includes("'" + f + "'")), 'each one pinned by desmou
     ok(at > 0 && before.includes('(engine ? sceneEngineInstalled() : Promise.resolve(true)).then(')
        && before.includes('sceneEngineWanted(document)') && js.slice(at - 40, at + 10).includes('(engine ? sceneEngineMount : oceanMount'), name + ': Classic and the alternate renderer keep their separate mounts');
     if (name === 'brand.js') ok(js.includes('oceanStreetMount('), 'startup keeps its own renderer');
-    else ok(!js.includes('oceanStreetMount(') && js.includes('ibiza-home.webp'), 'Home uses the local panorama');
+    else ok(js.includes('oceanStreetMount(') && js.includes('oceanFlightMount(') && js.includes('ibiza-home.webp'), 'Home uses the local panorama');
   } }
 for (const fn of ['vec3 hand(', 'vec2 finger(', 'float sdTaper(', 'float smin('])
   ok(glsl.cars.includes(fn), 'D434: the hands are built by the cars model: ' + fn);

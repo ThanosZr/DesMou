@@ -2,7 +2,7 @@
 // D464: one problem, its pinned statement/solution and private notes on that exact blob.
 // Reuse the safe Markdown tree: a heading inside code/math never splits a study step.
 const studyWords={
-    el:{done:'Το ολοκλήρωσα',resume:'Πρώτο εκκρεμές βήμα',count:(a,b)=>a+' από '+b+' ολοκληρωμένα',
+    el:{pending:'Υπάρχουν μη αποθηκευμένες αλλαγές.',findStep:'Αναζήτηση και στα βήματα',done:'Το ολοκλήρωσα',resume:'Πρώτο εκκρεμές βήμα',count:(a,b)=>a+' από '+b+' ολοκληρωμένα',
         search:'Εύρεση στις σημειώσεις μου',discard:'Να κλείσει η μελέτη και να χαθούν οι μη αποθηκευμένες αλλαγές;',
         changed:'Η πρόοδος άλλαξε σε άλλο παράθυρο. Ελέγξτε την ενημερωμένη έκδοση και δοκιμάστε ξανά.',open:'Μελέτη θέματος',statement:'Εκφώνηση',solution:'Λύση',reveal:'Εμφάνιση λύσης',hide:'Απόκρυψη λύσης',
         next:'Επόμενο βήμα',all:'Όλα τα βήματα',step:'Βήμα',close:'Κλείσιμο',source:'Πηγή και έκδοση',
@@ -18,7 +18,7 @@ const studyWords={
         pdfFailed:'Δεν ήταν δυνατή η φόρτωση της εκφώνησης PDF.',mathMissing:'Οι τύποι εμφανίζονται προσωρινά ως TeX.',mathInstall:'Ενεργοποίηση μαθηματικών τύπων',
         installing:'Εγκατάσταση μαθηματικών τύπων…',mathFailed:'Η εγκατάσταση δεν ολοκληρώθηκε. Δοκίμασε ξανά.',
         progress:(a,b)=>`${a} από ${b} βήματα ανοιχτά`,notes:n=>`${n} σημειώσεις`},
-    en:{done:'Completed',resume:'First incomplete step',count:(a,b)=>a+' of '+b+' complete',
+    en:{pending:'There are unsaved changes.',findStep:'Include solution steps',done:'Completed',resume:'First incomplete step',count:(a,b)=>a+' of '+b+' complete',
         search:'Find in my notes',discard:'Close this problem and discard unsaved changes?',
         changed:'Progress changed in another window. Check the updated state and try again.',open:'Study problem',statement:'Statement',solution:'Solution',reveal:'Reveal solution',hide:'Hide solution',
         next:'Next step',all:'All steps',step:'Step',close:'Close',source:'Source and revision',
@@ -94,6 +94,14 @@ async function studyOpen(doc,item,exam,review={},number){
     };
     const head=el('header'),names=el('div');names.append(el('small',studyWord('open')),el('h2',parsed.title||ref.name));
     const dirty=()=>editors.some(e=>e.input.value!==e.baseline);
+    const pending=el('small',studyWord('pending'),'study-muted');
+    pending.hidden=true;pending.setAttribute('role','status');names.append(pending);
+    const warnExit=e=>{if(alive&&dirty()){e.preventDefault();e.returnValue=true;}};
+    function guardDraft(){
+        pending.hidden=!dirty();
+        if(pending.hidden)doc.defaultView.removeEventListener('beforeunload',warnExit);
+        else doc.defaultView.addEventListener('beforeunload',warnExit);
+    }
     const requestClose=()=>{if(!dirty()||doc.defaultView.confirm(studyWord('discard')))dialog.close();};
     dialog.addEventListener('cancel',e=>{e.preventDefault();requestClose();});
     const close=act(studyWord('close'),requestClose);close.autofocus=true;head.append(names,close);
@@ -135,12 +143,17 @@ async function studyOpen(doc,item,exam,review={},number){
     const resume=act(studyWord('resume'),()=>jump(editors.find(e=>!e.box.checked)));
     const search=el('input'),hits=el('div',null,'study-actions');
     search.type='search';search.placeholder=studyWord('search');search.setAttribute('aria-label',search.placeholder);
+    const include=el('input'),scope=el('label',studyWord('findStep'));
+    include.type='checkbox';scope.prepend(include);include.onchange=findNotes;
     function findNotes(){
         hits.replaceChildren();
-        const q=search.value.trim().toLocaleLowerCase();
+        const q=wfNorm(search.value.trim());
         if(!q)return;
-        for(const e of editors)if(e.input.value.toLocaleLowerCase().includes(q))
-            hits.append(act(e.title,()=>{jump(e);e.input.focus();}));
+        for(const e of editors){
+            const note=wfNorm(e.input.value).includes(q);
+            if(note||(include.checked&&e.words.includes(q)))
+                hits.append(act(e.title,()=>{jump(e);if(note)e.input.focus();}));
+        }
         if(!hits.childElementCount)hits.textContent=studyWord('notes',0);
     }
     search.oninput=findNotes;
@@ -152,7 +165,7 @@ async function studyOpen(doc,item,exam,review={},number){
         completed.textContent=studyWord('count',n,details.length);resume.disabled=n===details.length;
     };
     const actions=el('div',null,'study-actions');actions.append(act(studyWord('next'),()=>{const next=details.find(d=>!d.open);if(next)next.open=true;update();}),
-        act(studyWord('all'),()=>{for(const d of details)d.open=true;update();}),progress,resume,completed,search);area.append(actions,hits,notice);
+        act(studyWord('all'),()=>{for(const d of details)d.open=true;update();}),progress,resume,completed,search,scope);area.append(actions,hits,notice);
     for(const [i,step] of parsed.steps.entries()){
         const d=el('details',null,'study-step');d.dataset.studyStep=String(step.line);details.push(d);d.ontoggle=update;
         const title=step.title||studyWord('step')+' '+(i+1);d.append(el('summary',title));
@@ -164,7 +177,22 @@ async function studyOpen(doc,item,exam,review={},number){
         const box=el('input'),mark=el('label',studyWord('done'));
         box.type='checkbox';box.dataset.studyComplete=String(step.line);mark.prepend(box);stepBody.append(mark);
         const editor={line:step.line,expected:snapshot.revision,stored:input.value,baseline:input.value,input,d,title,box};
-        editors.push(editor);input.oninput=findNotes;
+        editor.words=wfNorm(title+' '+stepBody.querySelector('.md-preview').textContent);
+        editors.push(editor);
+        input.oninput=()=>{guardDraft();findNotes();if(refresh.hidden)status.textContent='';};
+        input.addEventListener('keydown',e=>{
+            if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){
+                e.preventDefault();e.stopPropagation();
+                if(!e.repeat&&!save.disabled&&refresh.hidden&&input.value!==editor.baseline)save.click();
+            }
+        });
+        d.querySelector('summary').addEventListener('keydown',e=>{
+            if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
+            const target={ArrowDown:i+1,ArrowUp:i-1,Home:0,End:editors.length-1}[e.key];
+            if(!Number.isInteger(target))return;
+            e.preventDefault();e.stopPropagation();
+            editors[target]?.d.querySelector('summary').focus();
+        });
         box.onchange=async()=>{
             const done=box.checked;
             notice.textContent='';box.disabled=true;
@@ -186,7 +214,7 @@ async function studyOpen(doc,item,exam,review={},number){
         const save=act(studyWord('save'),async()=>{
             save.disabled=true;
             try{const text=input.value;const saved=await wfApi('/api/workflow/study/note',{id:snapshot.id,expected:editor.expected,line:step.line,text});
-                if(!alive)return;acceptSnapshot(saved,step.line);editor.baseline=text;status.textContent=studyWord('saved');refresh.hidden=true;historyLoaded=false;
+                if(!alive)return;acceptSnapshot(saved,step.line);editor.baseline=text;guardDraft();status.textContent=studyWord(input.value===text?'saved':'pending');refresh.hidden=true;historyLoaded=false;
             }catch(e){if(!alive)return;status.textContent=e.status===409?studyWord('conflict'):wfTr(e.message);
                 if(e.status===409){refresh.hidden=false;save.disabled=true;}}
             finally{if(alive&&refresh.hidden)save.disabled=false;}
@@ -226,7 +254,7 @@ async function studyOpen(doc,item,exam,review={},number){
     content.append(statement,solution);
     dialog.append(head,meta,content,history);
     if(review.comments?.length){const feedback=el('section',null,'study-feedback');feedback.append(el('h3',studyWord('feedback')),wfBoardComments(review.comments,'study:'+ref.sha));dialog.append(feedback);}
-    dialog.addEventListener('close',()=>{alive=false;clearTimeout(mathTimer);controller.abort();pdf?.cleanup?.();for(const url of urls.values())URL.revokeObjectURL(url);dialog.remove();},{once:true});
+    dialog.addEventListener('close',()=>{alive=false;doc.defaultView.removeEventListener('beforeunload',warnExit);clearTimeout(mathTimer);controller.abort();pdf?.cleanup?.();for(const url of urls.values())URL.revokeObjectURL(url);dialog.remove();},{once:true});
     doc.body.append(dialog);dialog.showModal();update();
     mdMath(dialog).then(result=>{
         if(!alive||result.katex||!result.math)return;

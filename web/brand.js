@@ -68,7 +68,11 @@ function dmIntroPlay(force) {
     dmIntroFilm = oceanFilmMount(box, { still: still || mode === 'still', onReady: () => box.classList.add('dm-film-ready') });
     dmIntroFilm.pause(false);
   }
-  if (!still && mode === 'street') {
+  if (mode === 'street' || mode === 'poster') {
+    dmIntroFilm = oceanFlightMount(box, true, () => box.classList.add('dm-film-ready'));
+    if (!still && mode === 'street') dmIntroFilm.pause(false);
+  }
+  if (!still && mode === 'miami') {
     dmIntroOcean = oceanStreetMount(box, {
       onReady: () => box.classList.add('dm-live'),
       onFallback: () => box.classList.remove('dm-live'),
@@ -104,6 +108,7 @@ function dmIntroReady() {
 function dmIntroKey(e) {
   if (!dmIntro || dmIntro.classList.contains('dm-out')) return;
   if (!dmIntro.classList.contains('dm-ready')) return;
+  if (e.target?.closest?.('.flight-tools') && e.key !== 'Escape') return;
   if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); dmIntroEnd(); }
 }
 // The name as the pictures of the identity: the dark one is shown in a dark theme (web/brand.css). `alt` is read once, from the light one.

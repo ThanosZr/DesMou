@@ -1,5 +1,5 @@
 'use strict';
-// Home uses the owner's complete panorama for the default Ibiza presentation.
+// The Ibiza panorama backs the default flight and remains available on its own.
 // Startup and the interactive drive have independent lifecycles.
 // Classic and the legacy procedural scene retain the D390 SVG artwork and motion.
 const SKY_DIR = '/brand/desmou/', SKY_STILL = 'hero-miami-still.svg';
@@ -26,12 +26,12 @@ function mountSky(heroNow, isStaticNow, isUsableNow = () => true) {
   }
   const scene = document.createElement('div');
   scene.className = 'sky-scene';
-  scene.classList.toggle('sky-ibiza', oceanPresentation() === 'street');
+  scene.classList.toggle('sky-ibiza', ['street', 'poster', 'miami'].includes(oceanPresentation()));
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   const bootDeadline = performance.now() + 22000;
   const quiet = () => isStatic() || motion.matches;
   function show() {
-    const ibiza = presentation === 'street';
+    const ibiza = ['street', 'poster', 'miami'].includes(presentation);
     const still = ibiza ? document.createElement('img') : skyImage(SKY_STILL, 'sky-still');
     if (ibiza) {
       still.className = 'sky-still sky-ibiza-photo';
@@ -63,8 +63,12 @@ function mountSky(heroNow, isStaticNow, isUsableNow = () => true) {
     scene.style.removeProperty('--px'); scene.style.removeProperty('--py');
   }
   function go() {  // the layers: only while someone can see them
-    if (disposed || detached || presentation === null || presentation === 'street') return;
+    if (disposed || detached || presentation === null || presentation === 'poster') return;
     if (quiet() || document.hidden || !visible || document.querySelector('.od-dialog[open]')) { stop(); return; }
+    if (presentation === 'miami' && !film && !document.getElementById('dm-intro')) {
+      film = oceanStreetMount(scene);
+    }
+    if (presentation === 'miami' && !film) return;
     if (film) { film.pause(!!document.getElementById('dm-intro')); return; }
     // D428: the live Ocean Drive scene (web/ocean.js) where WebGL2 and the card allow it; not while the startup picture plays it already.
     // D433: not under automation (navigator.webdriver), as the startup picture (D378): a software renderer's probe, a few ms either side of
@@ -123,14 +127,18 @@ function mountSky(heroNow, isStaticNow, isUsableNow = () => true) {
     if (!isUsable()) { if (performance.now() < bootDeadline) timer = setTimeout(init, 120); return; }
     const mode = oceanPresentation();
     if (presentation === mode) { go(); return; }
-    scene.classList.toggle('sky-ibiza', mode === 'street');
+    scene.classList.toggle('sky-ibiza', ['street', 'poster', 'miami'].includes(mode));
+    scene.classList.toggle('sky-wide', mode === 'street' || mode === 'miami');
     presentation = mode;
     if (mode === 'film' || mode === 'still') {
       film = oceanFilmMount(scene, {
         still: mode === 'still',
         onReady: () => { if (!disposed) hero.classList.add('sky-live'); },
       });
-    } else show();
+    } else {
+      show();
+      if (mode === 'street') film = oceanFlightMount(scene, false, () => hero.classList.add('sky-live'));
+    }
     go();
   }
   function changePresentation() {

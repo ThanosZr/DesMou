@@ -38,8 +38,26 @@ def main():
                 page.on('pageerror', lambda _: errors.append(True))
                 page.on('request', lambda r: foreign.append(r.url) if not r.url.startswith(server.origin + '/') else fetched.append(r.url.rsplit('/', 1)[-1]) if '/brand/desmou/hero-miami' in r.url else None)
 
-            # Default Home is a standalone panorama even with motion enabled.
+            # Check the default film before verifying the explicit full panorama.
             default = browser.new_context(viewport={'width': 1280, 'height': 800}, reduced_motion='no-preference')
+            page = default.new_page()
+            watch(page)
+            page.goto(server.origin + '/#' + server.secret + ':el')
+            expect(page.locator('.hero.sky-live .sky-ibiza-photo')).to_be_visible(timeout=12000)
+            expect(page.locator('.hero.sky-live .sky-wide')).to_have_count(1)
+            media = page.evaluate("""() => {
+                const v = document.createElement('video');
+                return v.canPlayType('video/mp4; codecs="avc1.64001f, mp4a.40.2"') ||
+                       v.canPlayType('video/webm; codecs="vp9, opus"');
+            }""")
+            if media:
+                player = page.locator('.hero video.flight-video')
+                expect(player).to_have_count(1, timeout=15000)
+                assert player.evaluate("v=>v.muted && v.loop && /ibiza-flight[.](mp4|webm)$/.test(v.src)")
+                expect(page.locator('.hero .flight-music')).to_have_attribute('aria-pressed', 'false')
+                expect(page.locator('.hero .flight-loop')).to_have_attribute('aria-pressed', 'true')
+            choose(server, scene=False, scene_engine='ibiza-poster')
+            page.close()
             page = default.new_page()
             watch(page)
             page.goto(server.origin + '/#' + server.secret + ':el')

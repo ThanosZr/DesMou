@@ -136,7 +136,7 @@ export function vehicleFactory(THREE, coupe, headTemplate) {
     update(0,{},false);
     return { root,body,wheels,spec,cockpit,update,doors,openDoor,
       detail(distance){if(low){shell.visible=distance<65;low.visible=!shell.visible;}},
-      reset(){spring.reset();cockpit?.reset();for(const door of doors)if(door)door.rotation.y=0;} };
+      reset(){spring.reset();for(const w of wheels){w.arc=w.travel=w.rotor.rotation.x=w.hub.rotation.y=0;}cockpit?.reset();for(const door of doors)if(door)door.rotation.y=0;} };
   }
 
   return { dimensions, makeVehicle };

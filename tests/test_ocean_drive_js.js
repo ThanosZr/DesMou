@@ -62,6 +62,15 @@ async function main() {
   const axles = [.325,.37,.33,.40].map((radius,i)=>({
     radius,front:i<2,hub:{rotation:{}},rotor:{rotation:{}},
   }));
+  const rig = axles.map((w,i)=>({...w,rotor:{rotation:{}},hub:{rotation:{},position:{x:i%2 ? .8 : -.8,z:i<2?1.3:-1.3}}}));
+  animateAxles(rig,4,.28);
+  assert.ok(Math.abs(rig[0].hub.rotation.y) > Math.abs(rig[1].hub.rotation.y));
+  assert.ok(rig[2].arc < rig[3].arc && Math.abs(rig[2].arc+rig[3].arc-8)<1e-10);
+  const arcs = rig.map(w=>w.arc);
+  animateAxles(rig,4,-.28);
+  assert.deepEqual(rig.map(w=>w.arc),arcs);
+  animateAxles(rig,0,.28);
+  assert.ok(rig.every(w=>Math.abs(w.arc)<1e-10));
   for (const distance of [0,5,5,2,-1]) {
     animateAxles(axles,distance,.28);
     for (const wheel of axles) {

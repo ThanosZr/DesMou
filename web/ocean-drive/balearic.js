@@ -136,11 +136,16 @@ export function landscape(T,root,bank,quality,palms){
   for(let i=0;i<365;i++){
     const n=first+random()*(last-first),d=2+random()**2*61;
     const x=offsetX(n,-6.8)-d,y=hill(n,d),h=3+random()*7;
-    add('pole',wood,x,y+h*.34,n,h*.052,h*.84,h*.053,0,.13);
+    const lean=.08*Math.sin(i*37),fork=h*.68;
+    add('pole',wood,x-lean*h*.34,y+h*.34,n,h*.052,h*.84,h*.053,0,Math.atan(lean));
     for(let j=0;j<6;j++){
       const f=random()*6.28,r=h*(.17+.19*random()),v=h*(.62+random()*.29);
       const dx=Math.cos(f)*r,dn=Math.sin(f)*r;
-      add('pole',wood,x+dx*.5,y+v-r*.32,n+dn*.5,.105,r*1.38,.13,f,-.83);
+      // Connect every crown to the leaning trunk at a real fork.
+      const join=Math.min(fork,v-.56*r),rise=v-join,sx=-lean*join;
+      const run=Math.hypot(dx-sx,dn);
+      add('pole',wood,x+(dx+sx)*.5,y+(join+v)*.5,n+dn*.5,h*.019,Math.hypot(run,rise),h*.019,
+        Math.atan2(dn,dx-sx),-Math.atan2(run,rise));
       for(let k=0;k<3;k++)add('spray',leaf,x+dx,y+v,n+dn,r*3.1,r*2.35,1,f+k*1.02,random()*.34,
         [0x465831,0x69783c,0x58642c,0x414e24][j%4],random()*.98);
     }
@@ -202,7 +207,34 @@ export function landscape(T,root,bank,quality,palms){
     const size=.28+random()**2*(side>0 ? .94 : 2.25);
     const tint=[0xa59746,0x647325,0x718639,0x465724,0x949752,0x606226][i%6];
     for(let j=0;j<3;j++)
-      add('spray',leaf,x,size*.26,n,size*1.32,size,1,j*1.071,.2,tint,.39);
+      add('spray',leaf,x,size*.26,n,size*1.32,size,1,j*1.071+i*.71,.26*Math.sin(i+j),tint,.39);
+  }
+  // Sun-dried grasses at the gravel lip. A single tapered, curved tuft per
+  // instance keeps the blades rooted and avoids a second alpha texture.
+  if(quality>0){
+    const xyz=[],colors=[];
+    for(let i=0;i<13;i++){
+      const a=i*2.4,c=Math.cos(a),s=Math.sin(a),h=.44+.56*random(),bend=.12+.4*random();
+      const p=(u,w)=>[c*(.05+bend*u*u)-s*w,h*u,s*(.05+bend*u*u)+c*w];
+      for(const [u,w] of [[0,-.021],[0,.021],[.54,-.014],[.54,-.014],[0,.021],[.54,.014],[.54,-.014],[.54,.014],[1,0]]){
+        xyz.push(...p(u,w));
+        colors.push(.31+.69*u,.35+.65*u,.21+.67*u);
+      }
+    }
+    const blades=shapes.tuft=new T.BufferGeometry();
+    blades.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
+    blades.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+    blades.computeVertexNormals();
+    const straw=standard(0xffffff,{vertexColors:true,roughness:.94,side:T.DoubleSide});
+    for(let i=0;i<540;i++){
+      const n=-10+random()*643,side=i%3?-1:1;
+      const lateral=side>0?5.17+random()*.48:-4.49-random()*1.75;
+      const tint=[0xd5b66e,0x939445,0xa98c55,0xb7af66][i%4];
+      for(let j=0;j<(quality===1?2:5);j++){
+        const d=n+random()*.74,h=.13+.33*random();
+        add('tuft',straw,offsetX(d,lateral+random()*.21),-.03,d,h*.84,h,h,random()*6.28,0,tint);
+      }
+    }
   }
   // Chunk long rows for the camera, mirror and shadow frusta.
   for(const [m,set] of batches)for(const [g,all] of set){
@@ -215,7 +247,7 @@ export function landscape(T,root,bank,quality,palms){
     for(const list of tiles.values()){
       const mesh=new T.InstancedMesh(g,m,list.length);
       list.forEach(([matrix,color],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,color);});
-      mesh.castShadow=mesh.receiveShadow=true;root.add(mesh);
+      mesh.castShadow=g!==shapes.tuft;mesh.receiveShadow=true;root.add(mesh);
     }
   }
   return {advance(dt){for(const p of palmsInWind)p.advance(dt);},light(night,dusk){for(const p of palmsInWind)p.light(night);glass.emissiveIntensity=night?1.8:dusk?.48:0;road.roughness=night?.48:.87;}};

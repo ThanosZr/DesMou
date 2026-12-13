@@ -8,9 +8,19 @@ export function signedTravel(from, to, heading) {
 
 export function animateAxles(wheels,distance,steering) {
   // The models point along local +Z, with local +X on the driver's left.
-  for (const { hub, rotor, radius, front } of wheels) {
-    hub.rotation.y = front ? -steering : 0;
-    rotor.rotation.x = distance/radius;
+  const axle = front => wheels.find(w => w.front === front)?.hub.position?.z;
+  const length = axle(true) - axle(false);
+  const curvature = length > 0 ? Math.tan(steering) / length : 0;
+  for (const w of wheels) {
+    const { hub, rotor, radius, front } = w;
+    const radial = 1 + (hub.position?.x || 0) * curvature;
+    const tangent = front ? Math.tan(steering) : 0;
+    hub.rotation.y = !front ? 0 : curvature ? -Math.atan2(tangent, radial) : -steering;
+    const delta = distance - (w.travel ?? 0);
+    const scale = curvature ? Math.hypot(radial, tangent) : 1;
+    w.arc = (w.arc ?? 0) + delta * scale;
+    w.travel = distance;
+    rotor.rotation.x = w.arc / radius;
   }
 }
 

@@ -172,6 +172,8 @@ OCEAN_MEDIA = {f'/ocean-drive/media/{name}': (ROOT / 'ocean-drive' / 'media' / n
                for name, mime in {'day.mp4': 'video/mp4', 'night.mp4': 'video/mp4',
                                   'day.webm': 'video/webm', 'night.webm': 'video/webm',
                                   'day.webp': 'image/webp', 'night.webp': 'image/webp',
+                                  'ibiza-flight.mp4': 'video/mp4', 'ibiza-score.m4a': 'audio/mp4',
+                                  'ibiza-flight.webm': 'video/webm', 'ibiza-score.ogg': 'audio/ogg',
                                   'ibiza-home.webp': 'image/webp'}.items()}
 OCEAN_MEDIA.update({f'/ocean-drive/{name}': (ROOT / 'ocean-drive' / name, mime)
                     for name, mime in OCEAN_DRIVE_FILES.items() if name.startswith('assets/')})
@@ -313,13 +315,18 @@ class Server(ThreadingHTTPServer):
         # D426: the courses list kept beside the rail (the default hides it behind its «Εμφάνιση» tab); S2b: a space other than «Όλα μαζί».
         extra += b' data-courses="pinned"' if w.get('courses_panel') == 'pinned' else b''
         extra += {'courses': b' data-space="courses"', 'community': b' data-space="community"'}.get(w.get('space'), b'')
-        # Only an explicit alternative to the 7th Street default needs a marker.
+        # Only an explicit alternative to the Ibiza flight needs a marker.
         engine = w.get('scene_engine')
-        extra += {'classic-scene': b' data-scene-engine="classic"', 'photo-film': b' data-scene-engine="film"',
+        extra += {'miami-3d': b' data-scene-engine="miami"', 'ibiza-poster': b' data-scene-engine="poster"',
+                  'classic-scene': b' data-scene-engine="classic"', 'photo-film': b' data-scene-engine="film"',
                   'still': b' data-scene-engine="still"'}.get(engine, b'')
         if w.get('scene') is True and engine == 'deprecated-procedural':
             extra += b' data-scene="on" data-scene-engine="new"'
             extra += {t: b' data-scene-quality="' + t.encode() + b'"' for t in ('low', 'medium', 'high', 'ultra')}.get(w.get('scene_quality'), b'')
+        if w.get('flight_loop') is False:
+            extra += b' data-flight-loop="off"'
+        if w.get('flight_music') is True:
+            extra += b' data-flight-music="on"'
         page = data.replace(*self.INTRO_OFF, 1) if off else data
         if extra:
             head = self.INTRO_OFF[1] if off else self.INTRO_OFF[0]
@@ -519,7 +526,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             with path.open('rb') as stream:
                 size = path.stat().st_size
-                header = self.one('Range') if mime.startswith('video/') else None
+                header = self.one('Range') if mime.startswith(('video/', 'audio/')) else None
                 if header is None:
                     return self.reply(200, stream.read(), mime)
                 match = re.fullmatch(r'bytes=([0-9]{0,12})-([0-9]{0,12})', header)
