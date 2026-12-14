@@ -282,20 +282,51 @@ async function docsFindRun(){
     const q=docsFind.q.trim(),seq=++docsFind.seq;
     if(!q)return;
     const searchNotes=q.length<=160;
-    const [documents,notes]=await Promise.allSettled([
-        api('/api/search',{q,scopes:['private'],kinds:['document'],limit:20}),
-        searchNotes?wfApi('/api/workflow/study/search',{query:q,before:null}):null
-    ]);
-    if(seq!==docsFind.seq)return;
-    docsFind.result={
-        q,documents:documents.status==='fulfilled'?documents.value:{error:documents.reason?.status===429?'busy':'error'},
-        notes:!searchNotes?{error:'notesLimit'}:notes.status==='fulfilled'?notes.value:{error:'notesFail'}
+    const state=docsFind.result={q,documents:null,notes:searchNotes?null:{error:'notesLimit'},notesFirst:false};
+    const draw=part=>{
+        for(const panel of docsPanels){
+            const out=panel.querySelector?.('.docs-find-results');
+            if(out)docsFindDraw(out,part);
+        }
     };
-    for(const p of docsPanels){const out=p.querySelector?.('.docs-find-results');if(out)docsFindDraw(out);}
+    draw();
+    // Both stores are private. A late reply must not replace the other group's
+    // buttons, including an already focused note or a suggestion in another panel.
+    async function read(part,request){
+        let value;
+        try{value=await request();}
+        catch(error){value={error:part==='notes'?'notesFail':error?.status===429?'busy':'error'};}
+        if(seq!==docsFind.seq)return;
+        // A slow document list must not push an early, clickable note off screen.
+        if(part==='notes'&&!state.documents&&value?.items?.length)state.notesFirst=true;
+        state[part]=value;
+        draw(part);
+    }
+    await Promise.all([
+        read('documents',()=>api('/api/search',{q,scopes:['private'],kinds:['document'],limit:20})),
+        searchNotes&&read('notes',()=>wfApi('/api/workflow/study/search',{query:q,before:null}))
+    ]);
 }
-function docsFindDraw(out){
-    const state=docsFind.result;out.replaceChildren();if(!state)return;
-    const {q,documents:r,notes}=state;
+function docsFindDraw(out,part){
+    const state=docsFind.result;
+    if(!part)out.replaceChildren();
+    if(!state)return;
+    const order=state.notesFirst?['notes','documents']:['documents','notes'];
+    for(const name of part?[part]:order){
+        let group=out.querySelector('[data-docs-group="'+name+'"]');
+        if(!group){
+            group=node('div');group.dataset.docsGroup=name;out.append(group);
+        }
+        if(name==='notes'&&state.notesFirst&&group!==out.firstChild)out.prepend(group);
+        group.replaceChildren();
+        const value=state[name];
+        group.setAttribute('aria-busy',String(!value));
+        if(!value)group.append(node('h4',dsw(name+'Group')),node('p',dsw('loading')));
+        else if(name==='documents')docsFindDocuments(group,value);
+        else docsFindNotes(group,state.q,value);
+    }
+}
+function docsFindDocuments(out,r){
     out.append(node('h4',dsw('documentsGroup')));
     if(r.error)out.append(node('p',dsw(r.error)));
     else if(!r.results.length)out.append(node('p',dsw('searchNone')));
@@ -312,6 +343,8 @@ function docsFindDraw(out){
         ul.append(li);
     }
     if(ul.childElementCount)out.append(ul);
+}
+function docsFindNotes(out,q,notes){
     out.append(node('h4',dsw('notesGroup')));
     if(notes.error){out.append(node('p',dsw(notes.error)));return;}
     if(!notes.items.length)out.append(node('p',studyWord('libraryEmpty')));

@@ -20,7 +20,7 @@ console.log('study: statement, legacy, exact source lines and code-fence boundar
 async function studySearchRace(){
     const requests=[],notes=[];
     const search=vm.createContext({clearTimeout,setTimeout,docsPanels:[],
-        api:(path,body)=>new Promise(resolve=>requests.push({path,body,resolve})),
+        api:(path,body)=>new Promise((resolve,reject)=>requests.push({path,body,resolve,reject})),
         wfApi:(path,body)=>new Promise((resolve,reject)=>notes.push({path,body,resolve,reject}))});
     const docs=fs.readFileSync('web/docs.js','utf8');
     vm.runInContext('const docsFind={q:"",result:null,timer:0,seq:0};'+
@@ -31,9 +31,12 @@ async function studySearchRace(){
     assert.equal(JSON.stringify(requests[0].body.scopes),'["private"]');
     assert.equal(notes[1].path,'/api/workflow/study/search');
     assert.equal(notes[1].body.query,'beta');
-    notes[1].resolve({items:[],next:19});requests[1].resolve({results:[]});await second;
+    notes[1].resolve({items:[1],next:19});await new Promise(setImmediate);
+    assert.equal(result().notesFirst,true);
+    assert.equal(result().notes.next,19);assert.equal(result().documents,null);
+    requests[1].resolve({results:[]});await second;
     notes[0].resolve({items:[],next:null});requests[0].resolve({results:[]});await first;
-    assert.equal(result().q,'beta');assert.equal(result().notes.next,19);
+    assert.equal(result().q,'beta');assert.equal(result().notes.next,19);assert.equal(result().notesFirst,true);
     const cancelled=start('late');start('');
     notes[2].resolve({items:[]});requests[2].resolve({results:[]});await cancelled;
     assert.equal(result(),null);
@@ -42,6 +45,13 @@ async function studySearchRace(){
     assert.equal(result().notes.error,'notesFail');assert.equal(result().documents.results.length,1);
     const longer=start('a'.repeat(161));requests[4].resolve({results:[]});await longer;
     assert.equal(notes.length,4);assert.equal(result().notes.error,'notesLimit');
+    const slow=start('delta');
+    requests[5].resolve({results:[1]});await new Promise(setImmediate);
+    assert.equal(result().documents.results.length,1);assert.equal(result().notes,null);
+    assert.equal(result().notesFirst,false);
+    start('');notes[4].resolve({items:[1]});await slow;assert.equal(result(),null);
+    const busy=start('epsilon');requests[6].reject({status:429});notes[5].resolve({items:[2]});await busy;
+    assert.equal(result().documents.error,'busy');assert.equal(result().notes.items[0],2);
     console.log('study: private mixed search, cursor, stale responses, Escape and partial errors passed');
 }
 studySearchRace().catch(error=>{console.error(error);process.exitCode=1;});

@@ -275,3 +275,21 @@ The study view requests no external page resource. Notes remain local, each API 
 See [0.49](DESMOU_PEARL_DETAIL_049.md). Fixed furniture and façade parts are batched by material. Cloth and finish detail fades below pixel size. Café actors update at 24/12 Hz, are hidden beyond 55 m and use the existing scene scheduler. Reflection probes replace one target per lighting preset at 40 m route cells, disposing the old GPU target after materials switch; Ultra uses 128 pixels and other tiers 64. Pose culling reduces distant draw work, while all authored actors still have an initialization and memory cost. Physical-GPU startup, cell-transition frame times and memory remain open. No FPS or speedup claim is made from the shared host's SwiftShader observations.
 
 The study notebook uses the existing SQLite current-record/revision store, with a 64-record keyset page, at most 25 results and three 240-character snippets. Queries are bounded to 160 characters. Empty pages retain the next cursor. There is no startup rebuild, dependency, persistent search index or network fetch. This bounds response work and resident result size, not the total number of database rows SQLite might examine. Larger real histories and representative-student time-to-result remain to be measured.
+
+## OPT-078 · S007 · Document search and private study history (14/12/2026)
+
+- In `web/docs.js`, `docsFindChange` invalidates old results and `docsFindRun` issues both private requests together. A slow source delays the first combined paint because the code uses `Promise.allSettled`. The two failure states are independent. Server functions are `desmou/search/index.py` `LocalIndex.search` and `desmou/workflow/study.py` `search`. Measured on `ae1cdf1c27589ef77219b21380dd4020b04e1209`.
+- From the root of that checkout, run `python -X utf8 path/to/study_history_0511.py` from the 0.51.1 verification archive. Windows, Python 3.12.14, 64 synthetic documents and 512 study revisions across 128 problems. Five warmups and 50 alternating samples for each case. The first page had 16 documents and 16 study matches. Scanning eight pages found all 128 matching revisions, including the first one. Retrieving the oldest unique hit across eight pages took 142.2/239.8 ms p50/p95.
+- Same data and backend work. Serial document and note reads took 124.8/247.3 ms p50/p95, concurrent reads on two threads took 98.7/137.8 ms. Documents alone took 101.3/186.4 ms and one notes page alone took 17.8/54.8 ms. These are local backend measurements. The earlier product did not offer the combined query. Browser, network, typing debounce (250 ms), human pagination and rendering time are excluded. Test with a student before drawing conclusions about usability.
+- Keep source-revision identity, rejection of stale writes and late search results, private-only scopes, no attempt text in any result or copy, 20 documents, at most 25 note matches per page, and forward progress through empty pages. The script uses temporary synthetic records and fails on a returned attempt marker. Review the first paint after an artificial delay of one store if a real user experiences latency. Status measured locally, full UI timing open.
+
+## OPT-079 · S007 · First private result in the browser
+
+Run `python -m tools.study_paint` with local Chrome, Node and Playwright. A temporary synthetic collection holds 64 documents and 512 revisions across 128 problems. The test uses five warmups, then 30 Enter searches. It excludes the 250 ms typing debounce. All values below are local p50/p95 milliseconds in Chrome 159.0.8154.58.
+
+| Build | First DOM hit | Two animation callbacks after hit | Both groups |
+| --- | --- | --- | --- |
+| 0.51.1 | 53.6 / 57.2 | 62.7 / 63.4 | 53.6 / 57.2 |
+| Brisa | 15.9 / 18.0 | 30.5 / 36.9 | 53.9 / 60.3 |
+
+Two callbacks estimate an opportunity for display. A separate delayed-document check confirmed that keyboard focus stayed on the note with under 2 px movement. Under load another run measured 36.1 / 76.8 ms to first hit and 147.9 / 249.9 to both. The gain concerns initial availability. Both groups still depend on the slower store and system load. No telemetry or persistent index was added. Real student timing remains open.

@@ -139,3 +139,11 @@ Branch `lab-desmou-0.49.0-pearl-detail`, parent `4132f5d96ec1e82a7c014d656a7060e
 ## 0.50.0 · 14/12/2026 · Ibiza Terrace
 
 [Film and integration](DESMOU_TERRACE_050.md) on lab-desmou-0.50.0-ibiza-terrace combines both 0.49 candidates. Pearl Drive (D479–481) adds the camera, private attempts and P10. Pearl detail (D482–484) adds finishes, a second café, notebook search and guarded Documents copy. D485–487 cover integration, new media and the shared revision boundary. Package numbering is independent.
+
+## 0.51.0 and 0.51.1 · 14/12/2026 · Ibiza Flight
+
+[Motion and Terrace correction](DESMOU_MOTION_051.md) ended at `ae1cdf1c27589ef77219b21380dd4020b04e1209` with 21 passing jobs. Decisions D489–D493 cover the film, private search, and the renderer measurement.
+
+## 0.52.0 · 14/12/2026 · Brisa
+
+[Brisa and earlier private results](DESMOU_BRISA_052.md), lab `lab-desmou-0.52.0-brisa`. See D494–D495 and OPT-078–079. App package numbering is independent.
