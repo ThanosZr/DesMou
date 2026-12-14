@@ -21,6 +21,8 @@ The interactive road remains independent. The filtered coach finish feeds the Pe
 
 ## Verification
 
+The merge is 8707036afd06904c2aa00408c16a5a4059aa08be. The follow-up for D488 limits restarts on brief Home reattachments. Check that the retained video stays paused during rapid redraws, keeps one controls group and resumes when Home stays visible. Recheck the second Reset layout and saved preset on Linux WebKit. Use the final branch HEAD for CI.
+
 - Decode the full master, check 720 frames, both 30 s tracks, audio peak and black or repeated frames. Preloaded Chrome playback on the build host reached the end with 720 frames, zero drops during play and no stalls.
 - Verify Entry, Home, music with muted effects, effects on, repeat off, final hold, replay and reduced motion. Check the separate 3D drive with Flyby, Pearl, manual takeover and Miami / Ibiza remounts.
 - Run the study, settings and sandbox-readback suites. Save a private answer in two windows, resolve the stale draft, then search a note and copy to Documents. The note export excludes the saved attempt. Use the actual student and device for usability acceptance.

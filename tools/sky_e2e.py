@@ -60,6 +60,18 @@ def main():
                 expect(music).to_have_css('background-color', 'rgb(37, 65, 87)')
                 expect(music).to_have_css('color', 'rgb(255, 255, 255)')
                 expect(page.locator('.hero .flight-loop')).to_have_attribute('aria-pressed', 'true')
+                # Rapidly returning to Home must not start a decoder per redraw.
+                # Keep the actual element and its choice of controls.
+                kept = player.evaluate("""v => {
+                    const home = dockTabs().find(t => t.kind === 'home');
+                    for (let i = 0; i < 5; ++i) {
+                        dockUnmount(home.id);
+                        render();
+                        if (document.querySelector('.hero video.flight-video') !== v || !v.paused) return false;
+                    }
+                    return v.loop && v.muted && document.querySelectorAll('.hero .flight-tools').length === 1;
+                }""")
+                assert kept, 'One paused flight and one set of controls across immediate reattachments'
             choose(server, scene=False, scene_engine='ibiza-poster')
             page.close()
             page = default.new_page()

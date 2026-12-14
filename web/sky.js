@@ -17,7 +17,7 @@ let skyKept = null;
 function mountSky(heroNow, isStaticNow, isUsableNow = () => true) {
   if (skyKept && skyKept.alive()) { const kept = skyKept; skyKept = null; return kept.adopt(heroNow, isStaticNow, isUsableNow); }
   let hero = heroNow, isStatic = isStaticNow, isUsable = isUsableNow, detached = false, disposed = false, visible = true, timer = 0, frame = 0, io = null, layers = [], film = null, ocean = null, oceanTried = false;
-  let presentation = null, upgradeTimer = 0, generation = 0;
+  let presentation = null, upgradeTimer = 0, generation = 0, flightResume = 0;
   function cancelUpgrade() {
     clearTimeout(upgradeTimer);
     upgradeTimer = 0;
@@ -55,6 +55,9 @@ function mountSky(heroNow, isStaticNow, isUsableNow = () => true) {
     }, { once: true }); }
   }
   function stop() {
+    if (flightResume && (detached || disposed || presentation !== oceanPresentation())) {
+      clearTimeout(flightResume); flightResume = 0;
+    }
     cancelUpgrade();
     film?.pause(true);
     if (ocean) ocean.pause(true);
@@ -65,6 +68,7 @@ function mountSky(heroNow, isStaticNow, isUsableNow = () => true) {
   function go() {  // the layers: only while someone can see them
     if (disposed || detached || presentation === null || presentation === 'poster') return;
     if (quiet() || document.hidden || !visible || document.querySelector('.od-dialog[open]')) { stop(); return; }
+    if (flightResume) return;
     if (presentation === 'miami' && !film && !document.getElementById('dm-intro')) {
       film = oceanStreetMount(scene);
     }
@@ -189,6 +193,11 @@ function mountSky(heroNow, isStaticNow, isUsableNow = () => true) {
       hero = next; isStatic = nextStatic; isUsable = nextUsable; detached = false;
       hero.prepend(scene);
       if (presentation !== null && presentation !== oceanPresentation()) changePresentation();
+      else if (film && presentation === 'street') {
+        // A course tab can expose Home for only a frame. Keep the current picture
+        // and resume once the retained Home has stayed on screen for a moment.
+        flightResume = setTimeout(() => { flightResume = 0; go(); }, 180);
+      }
       if (scene.querySelector('.sky-still, .ocean-film-poster')) { hero.classList.add('sky-live'); go(); } else if (!timer) timer = setTimeout(init, 60);
       wire();
       return api;
