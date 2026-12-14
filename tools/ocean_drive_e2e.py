@@ -211,6 +211,11 @@ def run(browser, server, screenshots):
     page.get_by_role('button', name='Flyby', exact=True).click()
     wait_js(page, '() => document.querySelector(".od-hud progress").value > 1', timeout=60_000)
     expect(page.get_by_role('button', name='Dusk', exact=True)).to_have_attribute('aria-pressed', 'true')
+    pearl = page.get_by_role('button', name='Pearl', exact=True)
+    pearl.click()
+    expect(pearl).to_have_attribute('aria-pressed', 'true')
+    expect(page.get_by_role('button', name='Dusk', exact=True)).to_have_attribute('aria-pressed', 'false')
+    wait_js(page, '() => document.querySelector(".od-hud progress").value > 1', timeout=60_000)
     # Exercise disposal across successive mounts and finish on Miami for the checks below.
     for target in ('miami', 'ibiza', 'miami'):
         route.select_option(target)
@@ -218,6 +223,7 @@ def run(browser, server, screenshots):
         wait_js(page, '() => !!document.querySelector(".od-route:enabled") && document.querySelector(".od-hud progress").max ' + limit, timeout=90000)
         expect(canvas).to_have_count(1)
         expect(route).to_have_value(target)
+        expect(page.locator('.od-cameras button').filter(has_text='Pearl')).to_be_visible(visible=target == 'ibiza')
     wait_js(page, '() => document.querySelector(".od-hud progress").max === 125', timeout=90000)
     expect(canvas).to_have_count(1)
     physics = page.get_by_role('button', name='Vehicle physics')

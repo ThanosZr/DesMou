@@ -69,6 +69,30 @@ class Study(unittest.TestCase):
                 study.validate(last['id'], dict(last['value'], done=invalid))
         self.assertFalse(self.open(BODY + 'changed')['study']['value'].get('done'))
 
+    def test_private_attempt_is_revision_guarded_and_isolated_from_step_writes(self):
+        def save(row, text):
+            return self.api.study_attempt(dict(id=row['id'], expected=row['revision'], text=text))
+
+        first = self.open()['study']
+        before = len(self.fake.calls)
+        draft = '    1 + x  \n\n**Έλεγχος**'
+        written = save(first, draft)
+        noted = self.note(written)
+        with self.assertRaises(RevisionConflict):
+            save(written, 'stale')
+        for bad in ['x' * 12001, 'x\x00', 42, False]:
+            with self.assertRaises(ValueError):
+                save(noted, bad)
+        self.assertEqual(Library(self.root).get('study', first['id']).value['attempt'], draft)
+        self.assertEqual(self.fake.calls[before:], [])
+        newer = self.open(BODY + 'changed')['study']
+        self.assertNotIn('attempt', newer['value'])
+        self.assertEqual(self.api.study_read({'id': first['id']})['value']['attempt'], draft)
+        cleared = save(noted, '  ')
+        self.assertNotIn('attempt', cleared['value'])
+        self.assertEqual(noted['value']['notes'], cleared['value']['notes'])
+        self.assertFalse((self.root / 'community' / 'outbox').exists())
+
     def test_exact_blob_notes_history_restart_and_no_network_writes(self):
         old = self.open()['study']
         before = len(self.fake.calls)

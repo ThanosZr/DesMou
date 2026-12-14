@@ -36,7 +36,7 @@ POSTS = ('/api/github/status', '/api/github/config', '/api/github/login/start', 
          '/api/workflow/route', '/api/workflow/pulls', '/api/workflow/pull', '/api/workflow/pull/open',
          '/api/workflow/published', '/api/workflow/published/open', '/api/workflow/review', '/api/workflow/merge', '/api/workflow/key',
          '/api/workflow/verify', '/api/workflow/forum', '/api/workflow/pdf/remove', '/api/workflow/kit', '/api/workflow/qr', '/api/workflow/board', '/api/workflow/board/open',
-         '/api/workflow/study/read', '/api/workflow/study/note')
+         '/api/workflow/study/read', '/api/workflow/study/note', '/api/workflow/study/attempt')
 PDF_ROUTE = '/api/workflow/pdf'
 LIMIT = 65536
 # D393 (USER 08/12/2026 18:07-18:08: «να είναι έτοιμο και να μπορώ επίσης να κάνω sign in», «σκοπός είναι να μπαίνει κάποιος βρε και να μπορεί να κάνει
@@ -630,6 +630,26 @@ class WorkflowAPI:
             return {'id': row.entity_id, 'value': row.value, 'revision': row.revision,
                     **study.history(self.library, row.value)}
 
+    def study_attempt(self, request):
+        """One private answer per source blob, independent of source lines and the outbox."""
+        if (type(request) is not dict or set(request) != {'id', 'expected', 'text'}
+                or type(request['id']) is not str or not study.ID.fullmatch(request['id'])
+                or not study.valid_text(request['text'], 12000)):
+            raise ValueError('invalid request')
+        with self.lock:
+            row = self.library.get('study', request['id'])
+            if row is None or row.value is None:
+                raise KeyError('study')
+            if type(request['expected']) is not type(row.revision) or request['expected'] != row.revision:
+                raise RevisionConflict('study revision conflict')
+            value = dict(row.value)
+            if request['text'].strip():
+                value['attempt'] = request['text']  # leading spaces can be Markdown syntax
+            else:
+                value.pop('attempt', None)
+            saved = self.library.save('study', row.entity_id, value, row.revision)
+            return {'id': saved.entity_id, 'value': saved.value, 'revision': saved.revision}
+
     def study_note(self, request):
         progress = type(request) is dict and 'done' in request
         field = 'done' if progress else 'text'
@@ -1113,6 +1133,7 @@ def handle(handler, method):
             '/api/workflow/board': lambda: api.board_state(data),
             '/api/workflow/board/open': lambda: api.board_open(data),
             '/api/workflow/study/read': lambda: api.study_read(data),
+            '/api/workflow/study/attempt': lambda: api.study_attempt(data),
             '/api/workflow/study/note': lambda: api.study_note(data),
         }
         result = routes[path]()

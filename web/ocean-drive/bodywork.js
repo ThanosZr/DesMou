@@ -5,7 +5,7 @@ import { loft, workshop } from './coachwork.js';
 function panels(T,shop,spec,m,root) {
   const h=spec.length/2, w=spec.width/2, r=spec.wheel, arch=r+.056;
   const [back,front]=spec.axles, open=spec.driver;
-  const clearance=.165, shoulder=open ? .862 : spec.belt+.036;
+  const clearance=.165, shoulder=open ? .889 : spec.belt+.036;
   const stations=new Set([-h,-h+.024,-h+.072,-h+.135,-h+.205,
     -.91,-.80,-.74,-.71,.658,-.54,-.27,0,.32,.55,.72,.81,.94,
     h-.205,h-.135,h-.072,h-.024,h]);
@@ -21,8 +21,8 @@ function panels(T,shop,spec,m,root) {
     const bulge=Math.exp(-((d/.60)**2));
     const waist=w-(open ? .058 : venturi)*(1-bulge)-.115*rounding;
     const blend=Math.max(0,Math.min(1,(z+.74)/1.46));
-    const lift=open ? .048 : .045;
-    const belt=shoulder+lift*bulge-(open ? .028 : .02)*blend-.059*rounding-(open?.058:.115)*taper;
+    const lift=open ? .077 : .045;
+    const belt=shoulder+lift*bulge-(open ? .088 : .02)*blend-.059*rounding-(open?.058:.115)*taper;
     const cut=d<=arch?r+Math.sqrt(Math.max(0,arch*arch-d*d)):
       clearance+(r-clearance)*Math.max(0,1-(d-arch)/.038);
     const low=Math.max(cut,clearance+.102*rounding);
@@ -31,12 +31,12 @@ function panels(T,shop,spec,m,root) {
     const side=[
       [waist-.118,low+.014,z],[waist-.024+.028*flare,low,z],[waist+.005*flare,low+.019,z],
       [waist-.028+.032*flare,low+.08*(top-low),z],
-      [waist-(open?.036:.061)*(1-flare)-.007,low+.36*(top-low),z],
-      [waist-.013+.012*flare,low+.71*(top-low),z],
+      [waist-(open?.042:.061)*(1-flare)-.007,low+.34*(top-low),z],
+      [waist-(open?.031:.013)+.012*flare,low+.68*(top-low),z],
       [waist,top,z],[waist-.006,belt-.038,z],[waist-.022,belt-.015,z],
       [waist-.050,belt,z],[waist-.087,belt+.002,z],
     ];
-    const deck=open ? (z<0 ? .874 : .794) : (z<0?spec.deck+.055:spec.hood+.065);
+    const deck=open ? (z<0 ? .894 : .784) : (z<0?spec.deck+.055:spec.hood+.065);
     const mid=deck-.050*rounding-(open?.062:.124)*taper+(open?0:.046*Math.max(0,1-Math.abs(z)/1.6));
     const crown=[[waist-.147,belt-.015,z],[waist-.202,mid+.019,z],
       [waist-.230,mid+.013,z],[waist-.29,mid+.012,z],[0,mid+.025,z]];
@@ -86,7 +86,14 @@ function panels(T,shop,spec,m,root) {
     const door=new T.Group(),trim=open?workshop(T,door):shop;
     if(open){
       trim.add(m.paint,loft(T,rows.slice(doorStart,doorEnd+1).map(o=>o.side),false),0,0,0,sign);
-      trim.block(m.trim,sign*.688,.506,-.026,.056,.64,1.361);
+      // Indented side intake with a painted return and a dark inner throat.
+      const duct=[[-.672,.255,.81],[-.65,.57,.772],[-.567,.535,.76],[-.267,.253,.763]];
+      const outer=duct.map(([z,y,x])=>[sign*x,y,z]);
+      const throat=duct.map(([z,y,x])=>[sign*(x+.004),.356+(y-.356)*.84,-.54+(z+.54)*.82]);
+      const vent=loft(T,[outer,throat,throat.map(([x,y,z])=>[sign*.774,.37+(y-.37)*.01,-.54+(z+.54)*.01])]);
+      trim.add(m.well,vent);
+      trim.tube(m.paint,[outer[1],outer[2],outer[3]],.012);
+      trim.block(m.trim,sign*.682,.506,-.026,.044,.64,1.361);
       const inner=rows.slice(doorStart,doorEnd+1).map(({side})=>{
         const [x,y,z]=side.at(-1);
         return [[sign*x,y,z],[sign*.701,y-.008,z],[sign*.669,.821,z]];
@@ -197,18 +204,14 @@ function details(T,shop,spec,m,section) {
   for(const sign of [-1,1]) {
     const x=sign*(w-.323);
     if(open) {
-      for(const dx of [-.088,.088]) {
-        const lx=x+dx;
-        ring(m.rim,lx,rear,-h-.058,.075,.007);
-        shop.oval(m.rear,lx,rear,-h-.057,.069,.069,.023);
-        ring(m.rear,lx,rear,-h-.078,.053,.008);
-        shop.oval(m.trim,lx,rear,-h-.078,.037,.037,.007);
+      const tail=[[.172,.65],[.317,.684],[.563,.684],[.614,.62],[.554,.581],[.339,.581]];
+      for(let j=1;j<tail.length;j++){
+        const point=k=>[sign*tail[k][0],tail[k][1],-h-.064];
+        shop.link(m.rear,point(j-1),point(j),.012);
       }
-      ring(m.trim,x,front,h+.028,.098,.021);
-      ring(m.rim,x,front,h+.052,.09,.009);
-      shop.oval(m.front,x,front,h+.056,.081,.081,.030);
-      ring(m.front,x,front,h+.075,.069,.008);
-      shop.oval(m.rim,x,front,h+.079,.041,.041,.009);
+      const blade=[[.32,.529],[.53,.61],[.606,.581],[.617,.529]].map(([x,y])=>[x*sign,y,h+.046]);
+      shop.tube(m.well,blade,.043,18);
+      shop.tube(m.front,blade.map(([x,y,z])=>[x,y+.008,z+.042]),.012,18);
       for(let i=0;i<6;i++) {
         const z=-1.071-i*.083;
         const y=section(z).mid+.024;

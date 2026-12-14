@@ -1,4 +1,4 @@
-import { workshop, profile } from './coachwork.js';
+import { workshop, profile, loft } from './coachwork.js';
 import { buildDriver, ROADSTER_STATION } from './driver.js';
 
 // Printed dial faces. Keep the two needles separate so speed changes never
@@ -100,12 +100,12 @@ function steeringWheel(T,wheel,leather,metal,seam) {
 
 export function buildCockpit(T,body,materials,headTemplate) {
   const leather = new T.MeshStandardMaterial({color:0x171c22,roughness:.65});
-  const saddle = new T.MeshStandardMaterial({color:0x582e20,roughness:.52});
+  const saddle = new T.MeshStandardMaterial({color:0xa46035,roughness:.61});
   const seam = new T.MeshStandardMaterial({color:0xb48960,roughness:.52});
   const metal = materials.rim;
   const needlePaint=new T.MeshBasicMaterial({color:0xff6138,toneMapped:false});
   const glass = new T.MeshPhysicalMaterial({
-    transparent:true,opacity:.122,roughness:.1,metalness:.27,color:0x8acfdc,side:T.DoubleSide,depthWrite:false,
+    name:"Glazing",transparent:true,opacity:.19,roughness:.06,metalness:.36,color:0x8acfdc,side:T.DoubleSide,depthWrite:false,
   });
   const shop=workshop(T,body);
   const {block,link,oval,tube}=shop;
@@ -114,17 +114,22 @@ export function buildCockpit(T,body,materials,headTemplate) {
     const door=body.getObjectByName(side>0?'door-left':'door-right');
     const insert=new T.Mesh(new T.BoxGeometry(.03,.13,1.28),saddle);
     insert.position.set(side*.651,.752,-.035).sub(door.position);door.add(insert);
-    link(metal,[side*.77,.84,.83],[side*.67,1.53,.47],.026);
-    link(leather,[side*.743,.84,.82],[side*.647,1.53,.46],.023);
+    tube(leather,[[side*.774,.803,.94],[side*.745,1.01,.751],[side*.68,1.29,.43],[side*.64,1.43,.234]],.032);
+    tube(metal,[[side*.79,.83,.94],[side*.749,1.01,.782],[side*.692,1.29,.449],[side*.65,1.44,.245]],.009);
     tube(leather,[[side*.025,.925,.68],[side*.19,.927,.69],[side*.53,.925,.72]],.006);
   }
-  link(metal,[-.69,1.53,.47],[.69,1.53,.47],.026);
-  link(leather,[-.665,1.524,.46],[.665,1.524,.46],.022);
-  const screen=new T.Mesh(new T.PlaneGeometry(1.38,.766),glass);
-  screen.rotation.x=-.48;
-  screen.position.set(0,1.187,.65); body.add(screen);
-  block(leather,0,1.46,.42,.245,.084,.045);
-  link(leather,[0,1.53,.46],[0,1.46,.422],.011);
+  const arc=(w,y,z)=>Array.from({length:25},(_,i)=>{
+    const t=i/12-1;
+    return [w*t,y+.018*(1-t*t),z+.087*(1-t*t)];
+  });
+  const rim=arc(.64,1.43,.234);
+  for(const s of [-1,1])oval(leather,s*.64,1.43,.234,.034,.034,.034);
+  tube(leather,rim,.033,32,12);
+  tube(metal,rim.map(([x,y,z])=>[x,y+.025,z+.016]),.007,32);
+  const screen=new T.Mesh(loft(T,[arc(.774,.803,.94),arc(.745,1.01,.751),arc(.68,1.29,.43),rim],false),glass);
+  body.add(screen);
+  block(leather,0,1.36,.253,.245,.084,.045);
+  link(leather,[0,1.447,.32],[0,1.36,.253],.011);
   const mirror=new T.MeshBasicMaterial({color:0xbfcbd0});
   // One panoramic rear pass. Each mirror samples its part of that view,
   // with some overlap. The texture is flipped once by the rear camera.
@@ -141,7 +146,7 @@ export function buildCockpit(T,body,materials,headTemplate) {
       mesh.position.sub(door.position);door.add(mesh);
     }
   }
-  reflector(new T.PlaneGeometry(.22,.059),0,1.46,.395,.20,.60);
+  reflector(new T.PlaneGeometry(.22,.059),0,1.36,.227,.20,.60);
   for(const side of [-1,1]) {
     const face=new T.CircleGeometry(1,36).scale(.094,.046,1);
     reflector(face,side*.924,.915,.407,side>0?0:.69,.31);
@@ -153,7 +158,10 @@ export function buildCockpit(T,body,materials,headTemplate) {
   block(leather,0,.758,.246,.18,.16,.12);
   for(let i=0;i<5;i++) block(metal,-.012+i*.034,.778,.182,.016,.023,.022);
   oval(leather,0,.87,.646,.782,.119,.272);
-  oval(leather,.34,.982,.577,.233,.134,.166);
+  oval(leather,.34,.982,.561,.233,.134,.166);
+  for(const x of [.255,.425]){
+    shop.add(leather,new T.CylinderGeometry(.078,.08,.134,48).rotateX(Math.PI/2),x,1.012,.468);
+  }
   block(saddle,0,.875,.421,1.39,.151,.064);
   block(metal,0,.952,.384,1.38,.006,.012);
   link(seam,[-.664,.944,.387],[.664,.944,.387],.0018);

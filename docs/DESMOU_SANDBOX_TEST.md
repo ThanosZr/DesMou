@@ -44,3 +44,11 @@ What the fake cannot settle (to be read on the real sandbox): whether GitHub's "
 
 ## 5. REAL results
 None yet: the owner's steps 4–8 come first (USER D141, D164).
+
+## 6. R52 · P10 after a Markdown merge
+
+On 14 December 2026 the read-only inspection of `desmou-sandbox/desmou-solutions-sandbox` returned a main tree containing only README.md and an empty ruleset list. The [setup](DESMOU_SANDBOX_SETUP.md) still needs roles, CODEOWNERS, the pull request template and both rulesets. No write was made.
+
+After a real licensed submission and merge, run `python -m tools.sandbox_readback --pull <pull-url>` with the actual GitHub pull request URL. For a merged submission containing a solution main.md, P10 reads the complete default-branch tree without a token and reconstructs the course board using that pull request alone. It requires two independent reviewers, a coordinator stamp and matching paths and blob IDs for every submitted Markdown solution. The board also checks the representations and figures it displays. Check the actual signed-out course page separately. Missing P10 on an open pull request or PDF-only change provides no evidence of a Markdown merge.
+
+The synthetic test covers an open submission, an approved merge, an incomplete listing, an unresolved solution and a subsequent change to the published bytes. Real participant identities, rights and an in-app signed-out review remain unverified.

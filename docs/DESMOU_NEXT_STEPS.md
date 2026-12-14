@@ -1,5 +1,9 @@
 # DesMou · Ενεργό πλάνο · v0.4 · 26/11/2026
 
+**14/12/2026 · 0.49 · D479–D481.** [Pearl Drive, local timing and review](DESMOU_PEARL_049.md) on `lab-desmou-0.49.0-pearl-drive`, based on main and the 0.48 lab at `4132f5d96ec1e82a7c014d656a7060e5d1641919`. Verify the four workflows on the new lab SHA. Retain all labs and wait for separate approval before promoting this candidate. Ibiza Flight remains the default.
+
+**Next review.** Compare the ten-second Spyder Pearl and interactive camera sequences. Prioritise distinct faces, gaze, fabric, the vehicle silhouette, natural vegetation and cold start. Try a private answer on a clean device with a student before revealing the steps. Run P10 after the real licensed R52 review and merge. The live sandbox currently only has its README. Keep the independent School rollout under D462.
+
 **14/12/2026 · 0.48 · D476–D478.** The owner selected Ibiza Flight for startup and Home, superseding D473–D474 for presentation. Check the [candidate and remaining acceptance](DESMOU_FLIGHT_048.md). The lab is `lab-desmou-0.48.0-ibiza-flight`, parent `2ed231668887bd00865e2803f34f72c74bc3c4ff`. The owner requested promotion of this candidate after successful CI on its exact SHA. Retain all labs.
 
 **Previous · 13/12/2026 · D474.** See [pilot and rollback](DESMOU_INFRA_PILOT.md) and [review evidence](evidence/home_infra_20261213.json). Check live CI at the reviewed SHA before promotion. Keep the 30-second film entirely outside the app. R52, S007, PDF and the School rollout remain separate.

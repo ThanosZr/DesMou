@@ -30,7 +30,7 @@ import time
 import urllib.parse
 
 from desmou import legacy
-from desmou.workflow import github, key as keys, model, sandbox
+from desmou.workflow import board, github, key as keys, model, published, sandbox
 
 PULL_URL = re.compile(r'https://github\.com/([A-Za-z0-9](?:[A-Za-z0-9-]{0,38})/[A-Za-z0-9._-]{1,100})/pull/([0-9]{1,9})(?:/(?:files|commits|checks))?/?(?:[#?].*)?')
 MERGEABLE_OK = ('clean', 'unstable', 'has_hooks')
@@ -319,7 +319,39 @@ def check_pull(reader, client, repo, number, default, report):
         report.add('P9', 'INFO', 'confirmation key DesMou would issue now', keys.line(value, repo, number, pr['head']))
     except ValueError as e:
         report.add('P9', 'INFO', 'confirmation key DesMou would issue now', 'none: %s' % e)
+    if pr['merged']:
+        submitted = {(f['path'], f['blob']) for f in files if f['path'].endswith('/main.md') and f.get('blob')}
+        if submitted:
+            check_course_row(client, repo, default, board.entry(repo, pr, reviews, files, roles), submitted, report)
     return pr
+
+
+def check_course_row(client, repo, default, entry, submitted, report):
+    """Would this merged PR alone substantiate the signed-out Markdown row today?"""
+    title = 'signed-out default-branch Markdown matches the reviewed course submission'
+    if {(m['path'], m['sha']) for m in entry['markdowns']} != submitted:
+        report.add('P10', 'FAIL', title, 'not every submitted solution resolves to this exam')
+        return
+    if not entry['stamp'] or len(entry['reviewers']) < 2:
+        report.add('P10', 'FAIL', title, 'requires two independent reviewers and a coordinator stamp')
+        return
+    try:
+        tree = client.listing(repo, default)
+        if tree['truncated']:
+            report.add('P10', 'FAIL', title, 'incomplete tree')
+            return
+        rows = board.build(published.parse(tree['entries']), [entry])
+    except (ValueError, github.GitHubError) as error:
+        report.add('P10', 'FAIL', title, str(error)[:200])
+        return
+    seen = set()
+    for row in rows:
+        for solution in row['solutions']:
+            if solution['pull'] == entry['number'] and solution['stage'] == 'stamped' and solution['stamp']:
+                seen.update((m['path'], m['sha']) for m in published.representations(solution)
+                            if m.get('format') == 'markdown')
+    report.add('P10', 'PASS' if submitted and seen == submitted else 'FAIL', title,
+               {'tree': tree['sha'], 'matched': len(seen), 'reviewed': len(submitted), 'folder': entry['folder']})
 
 
 def run(repo=None, pull=None, key_text=None, http=None):

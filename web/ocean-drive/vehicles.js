@@ -36,10 +36,12 @@ export function vehicleFactory(THREE, coupe, headTemplate) {
   coupe.scale.setScalar(scale);
 
   const coupeWheels = splitCoupe(THREE,coupe);
-  const alloy = wheelSurface(THREE,material,true);
+  const alloy = wheelSurface(THREE,{...material,rim:new THREE.MeshStandardMaterial({
+    name:'Graphite alloy',color:0x454954,metalness:.76,roughness:.27,
+  })},true);
   const trafficWheel = wheelSurface(THREE,material,false);
   const caliper = new THREE.Mesh(new THREE.BoxGeometry(.015,.142,.046),
-    new THREE.MeshStandardMaterial({color:0xbd3924,roughness:.43}));
+    new THREE.MeshStandardMaterial({color:0xed7221,roughness:.43}));
   const effects = streetEffects(THREE);
   const templates = { coupe };
   const distant = {};
@@ -215,6 +217,8 @@ function wheelSurface(T,m,close) {
     const q=new T.Quaternion().setFromAxisAngle(axis,a);
     shop.block(m.rim,.91,.39*Math.cos(a),.39*Math.sin(a),.111,.594,close ? .062 : .134,q);
     if(close) {
+      shop.block(m.rim,.91,.46*Math.cos(a+.108),.46*Math.sin(a+.108),.099,.423,.04,
+        new T.Quaternion().setFromAxisAngle(axis,a+.225));
       shop.block(rubber,.97,.45*Math.cos(a),.45*Math.sin(a),.012,.35,.017,q);
       if (i%2===0) shop.oval(m.trim,.99,.094*Math.cos(a),.094*Math.sin(a),.024,.019,.019);
     }

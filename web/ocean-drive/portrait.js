@@ -5,13 +5,15 @@ export function portrait(T,face,group,eyes) {
   skin.color.setHex(0xe4c6b3);skin.roughness=.69;
   geo.setAttribute('restFace',pos.clone());
   skin.onBeforeCompile=shader=>{
+    shader.uniforms.stubble={value:skin.userData.stubble??1};
     shader.vertexShader='attribute vec3 restFace; varying vec3 vRest;\n'+shader.vertexShader
       .replace('#include <begin_vertex>','#include <begin_vertex>\n vRest=restFace;');
-    shader.fragmentShader='varying vec3 vRest;\n'+shader.fragmentShader
+    shader.fragmentShader='uniform float stubble; varying vec3 vRest;\n'+shader.fragmentShader
       .replace('#include <color_fragment>',`#include <color_fragment>
         vec3 p=vRest*1000.;
         vec2 st=vec2(abs(p.x),p.y);
         float grain=fract(sin(dot(floor(vec2(p.x+.34*p.z,p.y+.13*p.z)*2.5),vec2(12.99,48.73)))*1174.);
+        grain=mix(grain,.48,smoothstep(.55,2.4,length(fwidth(p))));
         float cheek=smoothstep(14.,55.,st.x)*smoothstep(-2.,30.,p.z);
         float beard=(1.-smoothstep(-28.,1.,p.y+14.-cheek*31.))*smoothstep(-8.,43.,p.z);
         beard=max(beard,(1.-smoothstep(3.,11.,abs(p.y+14.+.13*st.x)))*(1.-smoothstep(14.,27.,st.x)));
@@ -19,9 +21,11 @@ export function portrait(T,face,group,eyes) {
         float orbit=1.-smoothstep(6.,22.,length((st-vec2(30.,40.))*vec2(.65,1.3)));
         float brow=1.-smoothstep(1.7,4.6,abs(p.y-52.-3.*sin((st.x-18.)*.092)));
         brow*=smoothstep(9.,17.,st.x)*(1.-smoothstep(42.,54.,st.x))*smoothstep(55.,82.,p.z);
+        float lips=(1.-smoothstep(2.5,6.8,abs(p.y+22.+.083*st.x)))*(1.-smoothstep(14.,25.,st.x))*smoothstep(88.,107.,p.z);
+        diffuseColor.rgb*=mix(vec3(1.),vec3(.97,.62,.62),lips);
         float underHair=1.-smoothstep(75.,96.,p.y);
-        diffuseColor.rgb*=mix(vec3(1.),vec3(.39,.38,.38),beard*(.31+.35*grain));
-        diffuseColor.rgb*=1.-.13*orbit-.12*(1.-underHair)-.07*grain;
+        diffuseColor.rgb*=mix(vec3(1.),vec3(.22,.235,.25),stubble*beard*(.54+.32*grain));
+        diffuseColor.rgb*=1.-.18*orbit-.16*(1.-underHair)-.045*grain;
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.038,.019,.012),brow*(.51+.31*grain));
       `);
   };
@@ -71,10 +75,18 @@ export function eyePair(T,group,eyes) {
   const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;
   const iris=new T.MeshPhysicalMaterial({map,roughness:.18,clearcoat:1,transparent:true,alphaTest:.3});
   const sclera=new T.MeshStandardMaterial({color:0xaaa49c,roughness:.33});
+  // A shallow convex cap remains visible at grazing angles.
+  const cap=new T.RingGeometry(0,.00625,36,6);
+  const p=cap.attributes.position,uv=cap.attributes.uv;
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i),y=p.getY(i);
+    p.setZ(i,Math.sqrt(.01224**2-x*x-y*y));
+    uv.setXY(i,.5+x/.0125,.5+y/.0125);
+  }
+  cap.computeVertexNormals();
   return eyes.map(([x,y,z])=>{
     const eye=new T.Mesh(new T.SphereGeometry(.0119,32,20),sclera);
     eye.position.set(x,y,z);group.add(eye);
-    const disc=new T.Mesh(new T.CircleGeometry(.00575,36),iris);
-    disc.position.z=.01199;eye.add(disc);return eye;
+    eye.add(new T.Mesh(cap,iris));return eye;
   });
 }

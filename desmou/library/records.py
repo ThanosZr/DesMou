@@ -125,8 +125,8 @@ def encode(kind, entity_id, value):
         fields = FIELDS[kind].split()
         if kind == 'github' and type(value) is dict and 'app' not in value:
             fields.remove('app')  # written before the App's name existed
-        if kind == 'study' and type(value) is dict and 'done' in value:
-            fields.append('done')  # records predating completion tracking have no done list
+        if kind == 'study' and type(value) is dict:
+            fields.extend(k for k in ('done', 'attempt') if k in value)  # older records omit these
         p.object_fields(value, fields)
     v = value
     if kind == 'course':

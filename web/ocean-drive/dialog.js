@@ -112,13 +112,14 @@ function oceanDriveOpen(greek) {
   cameras.setAttribute('role','group');
   cameras.setAttribute('aria-label',t('Κάμερα','Camera'));
   for (const [mode,label] of [['road',t('Δρόμος','Road')],['cockpit',t('Καμπίνα','Cockpit')],['chase',t('Εξωτερική','Chase')],
-    ['driver',t('Οδηγός','Driver')],['coast',t('Ακτή','Coast')],['pass',t('Πέρασμα','Flyby')]]) {
+    ['driver',t('Οδηγός','Driver')],['coast',t('Ακτή','Coast')],['pearl',t('Περλέ','Pearl')],['pass',t('Πέρασμα','Flyby')]]) {
     const b = action(label,() => {
       for (const other of cameras.children) other.setAttribute('aria-pressed',String(other===b));
       drive?.setCamera(mode);
-      if(mode==='pass'&&drive){
+      if((mode==='pass'||mode==='pearl')&&drive){
         drive.reset();
-        if(!atDusk)twilight.click();
+        if(mode==='pearl'&&isNight)light.click();
+        if(atDusk!==(mode==='pass'))twilight.click();
         drive.ride(true);
       }
       view.focus({preventScroll:true});
@@ -262,7 +263,7 @@ function oceanDriveOpen(greek) {
     route.disabled=true;
     const island=route.value==='ibiza';
     timer.hidden=record.hidden=!island;
-    cameras.lastElementChild.hidden=!island;
+    cameras.lastElementChild.hidden=cameras.lastElementChild.previousElementSibling.hidden=!island;
     note.textContent=island?t('Βέλη ή WASD · Space για φρένο · +2 s στην άκρη · Πέρασμα για την κάμερα στη στροφή.',
       'Arrows or WASD · Space to brake · +2 s at the edge · Flyby for the roadside camera.'):
       t('Βέλη ή WASD · Space για φρένο · σύρε για να κοιτάξεις γύρω.','Arrows or WASD · Space to brake · drag to look around.');

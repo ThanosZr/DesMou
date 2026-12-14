@@ -30,3 +30,12 @@
 
 .study-dialog .md-preview{border:0;box-shadow:none}.study-dialog .md-preview p{margin:0 0 12px}.study-dialog .md-display{overflow-x:auto}
 .study-math-notice{display:flex;align-items:center;gap:12px;padding:12px 28px;background:var(--k-e8f8f6);font-size:.86rem}
+
+.study-attempt{border:1px solid var(--k-7ab8c450);border-radius:12px;padding:14px 16px;margin-bottom:22px;line-height:1.55}
+.study-attempt>summary{font-weight:650}.study-attempt summary{cursor:pointer;color:var(--k-0f766e)}
+.study-attempt label{display:block;font-size:.88rem}.study-attempt .study-private{margin:12px 0}
+.study-attempt textarea{box-sizing:border-box;display:block;width:100%;margin:7px 0 12px;padding:12px;border-radius:8px;
+  resize:vertical;min-height:110px;font:inherit;line-height:1.55;color:inherit;background:var(--k-f7fafc);border:1px solid var(--k-7aa4b34a)}
+.study-attempt details{border-top:1px solid var(--k-17344d15);padding-top:10px;margin-top:12px;font-size:.9rem}
+.study-attempt button{max-width:100%;margin:0 6px 6px 0}.study-draft-preview{overflow-wrap:anywhere;overflow:auto;max-height:42vh}
+.study-attempt .md-preview{padding:10px 0;background:transparent}.study-version li{overflow-wrap:anywhere}

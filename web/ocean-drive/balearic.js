@@ -2,6 +2,7 @@ import { foliage, limestone, coastlinePalms } from './surfaces.js';
 import { instanceModel } from './assembly.js';
 import { palmWind } from './street-light.js';
 import { center, offsetX, tangent, widthFactor } from './route.js';
+import { terrace, CAFE_NORTH } from './village.js';
 import { seaLevel } from './mediterranean.js';
 
 // Static props share one instanced draw per mesh and material. A seeded stream
@@ -28,6 +29,7 @@ export function landscape(T,root,bank,quality,palms){
   const amber=standard(0xffaf34,{emissive:0xff8421,emissiveIntensity:.35});
   const batches=new Map(), dummy=new T.Object3D();
   function add(shape,m,x,y,n,w,h,d,yaw=0,tilt=0,tint=0xffffff,rx=0){
+    if(shape==='spray'&&x<center(n)&&terrace(n,center(n)-x))return;
     const g=shapes[shape];
     if(!batches.has(m))batches.set(m,new Map());
     const set=batches.get(m);
@@ -82,22 +84,23 @@ export function landscape(T,root,bank,quality,palms){
   strip(cliff,n=>[[base(n),-.015],[base(n)+2+random(),-1-random()],[base(n)+6+random()*3,-8-random()*3],
     [center(n)+18+3*Math.sin(n*.3)+random(),-17-random()*2],[center(n)+30,-23]],3.2);
   function hill(n,d){
-    return (1-Math.exp(-d/28))*(17+8*Math.sin(.033*n)+4*Math.cos(n*.086+d*.031)+d*.154);
+    const cut=Math.min(1,Math.max(0,(Math.abs(n-CAFE_NORTH)-18)/6,(d-13)/6));
+    return cut*(1-Math.exp(-d/28))*(17+8*Math.sin(.033*n)+4*Math.cos(n*.086+d*.031)+d*.154);
   }
   strip(field,n=>Array.from({length:49},(_,i)=>{
     const d=i*3;
-    return [offsetX(n,-6.8)-d,i?hill(n,d)+random()*.7:-.015];
+    return [offsetX(n,-6.8)-d,i?hill(n,d)+random()*(terrace(n,d)?.04:.7):-.015];
   }),6);
   for(let n=first;n<last;n+=.87){
     const w=widthFactor(n),a=-tangent(n);
     const land=offsetX(n,-6.75);
     for(let i=0;i<3;i++){
       const d=random()*7,r=.41+random()*1.45;
-      add('stone',stone,land-d,hill(n,d)-.6,n,r,r*(.8+random()),r*1.27,random()*4,random(),[0xa89276,0xc0ad90,0x897864,0xd1bb97][i]);
+      if(!terrace(n,d))add('stone',stone,land-d,hill(n,d)-.6,n,r,r*(.8+random()),r*1.27,random()*4,random(),[0xa89276,0xc0ad90,0x897864,0xd1bb97][i]);
     }
     for(let k=0;k<4;k++){
       const r=.75+random()*2.05;
-      add('stone',stone,base(n)+2.2+2.86*k+Math.sin(.36*n+3*k),-3.63-k*4.25+1.23*Math.sin(n*.64+k),n,r,r*1.17,r*1.3,a,random(),0xbda381);
+      add('stone',stone,base(n)+2.2+2.86*k+Math.sin(.36*n+3*k),-5.22-k*4.25+1.23*Math.sin(n*.64+k),n,r,r*.90,r*1.3,a,random(),0xbda381);
     }
     const r=1+random()*3;
     add('stone',stone,center(n)+17+random()*4,seaLevel-.92,n,r,r*.75,r*1.3,a,random(),0x92755a);
@@ -137,21 +140,25 @@ export function landscape(T,root,bank,quality,palms){
     const n=first+random()*(last-first),d=2+random()**2*61;
     const x=offsetX(n,-6.8)-d,y=hill(n,d),h=3+random()*7;
     const lean=.08*Math.sin(i*37),fork=h*.68;
-    add('pole',wood,x-lean*h*.34,y+h*.34,n,h*.052,h*.84,h*.053,0,Math.atan(lean));
+    const clear=terrace(n,d);
+    if(!clear)add('pole',wood,x-lean*h*.34,y+h*.34,n,h*.052,h*.84,h*.053,0,Math.atan(lean));
     for(let j=0;j<6;j++){
       const f=random()*6.28,r=h*(.17+.19*random()),v=h*(.62+random()*.29);
       const dx=Math.cos(f)*r,dn=Math.sin(f)*r;
       // Connect every crown to the leaning trunk at a real fork.
       const join=Math.min(fork,v-.56*r),rise=v-join,sx=-lean*join;
       const run=Math.hypot(dx-sx,dn);
-      add('pole',wood,x+(dx+sx)*.5,y+(join+v)*.5,n+dn*.5,h*.019,Math.hypot(run,rise),h*.019,
+      if(!clear)add('pole',wood,x+(dx+sx)*.5,y+(join+v)*.5,n+dn*.5,h*.019,Math.hypot(run,rise),h*.019,
         Math.atan2(dn,dx-sx),-Math.atan2(run,rise));
-      for(let k=0;k<3;k++)add('spray',leaf,x+dx,y+v,n+dn,r*3.1,r*2.35,1,f+k*1.02,random()*.34,
-        [0x465831,0x69783c,0x58642c,0x414e24][j%4],random()*.98);
+      for(let k=0;k<3;k++){
+        const tilt=random()*.34,rx=random()*.98;
+        if(!clear)add('spray',leaf,x+dx,y+v,n+dn,r*3.1,r*2.35,1,f+k*1.02,tilt,
+          [0x465831,0x69783c,0x58642c,0x414e24][j%4],rx);
+      }
     }
   }
   for(let n=5;n<686;n+=37+random()*39){
-    const x=offsetX(n,-6.8)-21,y=hill(n,21);
+    const x=offsetX(n,-6.8)-25,y=hill(n,25);
     for(let j=0;j<3;j++){
       const dx=x-j*2.7,z=n+j*6.4,h=y+3.1+3*j;
       block(white,dx,h*.5,z,10,h,8);
@@ -198,13 +205,14 @@ export function landscape(T,root,bank,quality,palms){
   for(let i=0;i<48;i++){
     const n=i<3?[6,13,22][i]:34+random()*620;
     const side=i>=3 && i%5===0?1:-1;
+    if(terrace(n)){random();random();continue;}
     groves[i%2].push([offsetX(n,side>0?5.67:-6.55),-.15,n,7+random()*5,random()*6]);
   }
   const palmsInWind=palms.map((p,i)=>coastlinePalms(T,root,p,bank,palmWind,instanceModel,groves[i]));
   for(let i=0;i<3100;i++){
     const n=-35+random()*713,side=i%3?-1:1;
     const x=offsetX(n,side>0?5.26+random()*.72:-4.9-random()*2.9);
-    const size=.28+random()**2*(side>0 ? .94 : 2.25);
+    const size=.21+random()**2*(side>0 ? .72 : n<88?.52:1.55);
     const tint=[0xa59746,0x647325,0x718639,0x465724,0x949752,0x606226][i%6];
     for(let j=0;j<3;j++)
       add('spray',leaf,x,size*.26,n,size*1.32,size,1,j*1.071+i*.71,.26*Math.sin(i+j),tint,.39);
@@ -232,7 +240,7 @@ export function landscape(T,root,bank,quality,palms){
       const tint=[0xd5b66e,0x939445,0xa98c55,0xb7af66][i%4];
       for(let j=0;j<(quality===1?2:5);j++){
         const d=n+random()*.74,h=.13+.33*random();
-        add('tuft',straw,offsetX(d,lateral+random()*.21),-.03,d,h*.84,h,h,random()*6.28,0,tint);
+        if(side>0||!terrace(d))add('tuft',straw,offsetX(d,lateral+random()*.21),-.03,d,h*.84,h,h,random()*6.28,0,tint);
       }
     }
   }

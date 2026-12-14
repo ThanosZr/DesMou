@@ -71,8 +71,12 @@ SETUP = r'''async ({legacy,sceneMode})=>{
  }
  const floor=new T.Mesh(new T.PlaneGeometry(10,10),new T.MeshStandardMaterial({color:0x39464d,roughness:.9}));
  floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
- const {vehicleFactory}=await import('/ocean-drive/vehicles.js');const car=await new GLTFLoader().loadAsync('/ocean-drive/assets/car.glb');
- let head;if(!legacy)head=(await new GLTFLoader().loadAsync('/ocean-drive/assets/human-head.glb')).scene;
+ const {vehicleFactory}=await import('/ocean-drive/vehicles.js');
+ const loader=new GLTFLoader();
+ loader.register(parser=>({name:'TestEmbeddedImages',
+   beforeRoot(){parser.textureLoader=new T.TextureLoader(parser.options.manager);}}));
+ const car=await loader.loadAsync('/ocean-drive/assets/car.glb');
+ let head;if(!legacy)head=(await loader.loadAsync('/ocean-drive/assets/human-head.glb')).scene;
  const factory=vehicleFactory(T,car.scene,head),rig=factory.makeVehicle('roadster',0x397d7b,0);
  const body=new T.Group(),column=new T.Group(),wheel=new T.Group();body.add(column);column.add(wheel);
  column.position.set(.34,legacy?.99:1.035,legacy?.238:.218);column.rotation.x=.32;

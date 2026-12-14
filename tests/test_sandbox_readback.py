@@ -10,6 +10,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -127,6 +128,26 @@ class ReadBack(unittest.TestCase):
         forged = line.replace(value, value[:-1] + ('0' if value[-1] != '0' else '1'))
         report, _, code = rb.run(pull=(REPO, pull['number']), key_text=forged)
         self.assertEqual((code, results(report)['K1']), (1, 'FAIL'))
+
+    def test_signed_out_markdown_readback_needs_exact_published_bytes(self):
+        self.set_up()
+        path = FOLDER + 'lysi_2/main.md'
+        pull = self.submit('Solver', path=path, data=b'# Synthetic answer')
+        ident = (REPO, pull['number'])
+        self.assertNotIn('P10', results(rb.run(pull=ident)[0]))
+        for login in ('RevA', 'RevB', 'Owner'):
+            self.approve(login, pull)
+        github.Client(self.fake.token_for('Owner')).merge(*ident, github.Client().pull(*ident)['head'])
+        report, calls, code = rb.run(pull=ident)
+        self.assertEqual((code, results(report).get('P10')), (0, 'PASS'), rb.as_text(report))
+        self.assertTrue(all(c['method'] == 'GET' for c in calls))
+        with patch.object(github.Client, 'listing', return_value={'truncated': True}):
+            self.assertEqual(results(rb.run(pull=ident)[0])['P10'], 'FAIL')
+        with patch.object(rb.board, 'pull_markdowns', return_value=[]):
+            self.assertEqual(results(rb.run(pull=ident)[0])['P10'], 'FAIL')
+        self.fake.put_file(REPO, path, b'# Different answer', 'Owner')
+        report, _, code = rb.run(pull=ident)
+        self.assertEqual((code, results(report)['P10']), (1, 'FAIL'))
 
     def test_rulesets_imported_under_an_earlier_name_still_count(self):
         from desmou import legacy

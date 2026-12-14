@@ -21,7 +21,7 @@ def validate(ident, value):
     def need(ok):
         if not ok:
             raise ValueError('invalid study record')
-    need(type(value) is dict and set(value) - {'done'} == {'repo', 'path', 'sha', 'title', 'lines', 'seen', 'notes'})
+    need(type(value) is dict and set(value) - {'done', 'attempt'} == {'repo', 'path', 'sha', 'title', 'lines', 'seen', 'notes'})
     need(type(value['repo']) is str and REPO.fullmatch(value['repo']) is not None)
     need(valid_text(value['path'], 1000) and value['path'].endswith('.md')
          and all(p not in ('', '.', '..') for p in value['path'].split('/')) and '\\' not in value['path'])
@@ -31,6 +31,8 @@ def validate(ident, value):
     need(type(value['lines']) is int and 1 <= value['lines'] <= 1048577)
     need(type(value['seen']) is int and 0 <= value['seen'] < 2**40)
     need(type(value['notes']) is list and len(value['notes']) <= 100)
+    if 'attempt' in value:
+        need(valid_text(value['attempt'], 12000) and bool(value['attempt'].strip()))
     done = value.get('done', [])
     need(type(done) is list and len(done) <= min(4096, value['lines']))
     need(all(type(n) is int and 1 <= n <= value['lines'] for n in done))

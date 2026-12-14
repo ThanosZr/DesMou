@@ -25,8 +25,8 @@ const NIGHT = {
   sun: 0xa4b8dd, intensity: .16, skyIntensity: .165, environment: .98,
   fill: .245, ground: 0x8e8179, fog: 0x253049, density: .0048, exposure: 1.20,
 };
-const ISLAND_DAY={...DAY,direction:new THREE.Vector3(-.72,.9,-.35).normalize(),intensity:3.64,
-  fill:.66,environment:.83,skyIntensity:.78,exposure:.93};
+const ISLAND_DAY={...DAY,direction:new THREE.Vector3(.69,1.04,.24).normalize(),intensity:3.32,
+  fill:.85,environment:.97,skyIntensity:.82,exposure:.97};
 const ISLAND_SUNSET={...DUSK,direction:new THREE.Vector3(.89,.106,-.44).normalize(),intensity:3.64,fill:.45,skyIntensity:.84};
 const NIGHT_SUN = new THREE.Vector3(-.7,-.58,.4).normalize();
 
@@ -113,7 +113,7 @@ function sky(scene, renderer) {
         renderer.shadowMap.autoUpdate=false;
         try {
           const position=new THREE.Vector3(east,1.32,-north-(world.island?0:12));
-          street.set(isNight,pmrem.fromScene(scene,0,.25,95,{position,size:64}));
+          street.set(isNight,pmrem.fromScene(scene,0,.25,95,{position,size:world.island?128:64}));
         } finally {
           world.vehicles.visible=true;
           renderer.shadowMap.autoUpdate=auto;
@@ -445,9 +445,20 @@ export async function mountOceanDrive(view, {
     if (!redraw && !moving && (!ambient || now-lastDraw < 42)) return;
     redraw=false;
     lastDraw=now;
-    if (!(Math.abs(north-shadowOrigin)<6)) {
+    // Match the directional shadow texel size to the subjects of the two close shots.
+    const pearlView=island&&cameraMode==='pearl'&&automatic;
+    const cafeShot=pearlView&&north>=117&&north<154;
+    const span=cafeShot?4.6:pearlView&&north<86?9:48;
+    const shadow=sun.shadow.camera;
+    if(shadow.right!==span){
+      shadow.left=shadow.bottom=-span;shadow.right=shadow.top=span;
+      shadow.updateProjectionMatrix();shadowOrigin=NaN;
+      sun.shadow.normalBias=.045*span/48;sun.shadow.bias=-.00012*span/48;
+    }
+    if (!(Math.abs(north-shadowOrigin)<(span===48?6:1))) {
       shadowOrigin=north;
-      sun.target.position.set(island?x:-5,0,-north-23);
+      if(cafeShot)sun.target.position.copy(world.cafe.focus);
+      else sun.target.position.set(island?x:-5,0,-north-(span<48?0:island?10:23));
       sun.position.copy(sun.target.position).addScaledVector(skyKey().direction, 76);
     }
     const direction=heading+yaw;
@@ -456,7 +467,18 @@ export async function mountOceanDrive(view, {
     camera.up.set(Math.cos(direction)*roll,Math.cos(head.roll),Math.sin(direction)*roll);
     const point=island&&cameraMode==='pass'?passBy(x,north,heading,speed,now*.001,reducedMotion.matches):null;
     motor?.update(dt,speed,power!==0,point);
-    if(point){
+    const pearl=pearlView;
+    const portrait=pearl&&north<86;
+    const lens=portrait?31:pearl&&north<154?(north<117?44:38):island?54:57;
+    if(camera.fov!==lens){camera.fov=lens;camera.updateProjectionMatrix();}
+    if(portrait){
+      const u=clamp((north-19)/49,0,1),t=reducedMotion.matches?.36:u*u*(3-2*u);
+      const gap=(5.32-3.23*t)*Math.max(1,1.52/camera.aspect),back=1.09-1.82*t;
+      camera.position.set(x-gap*cs-back*sn,1.46,-north+back*cs-gap*sn);
+      camera.lookAt(x-.31*cs, .77+.306*t, -north-.31*sn);
+    }else if(pearl&&north>=117&&north<154){
+      world.cafe.frame(camera,reducedMotion.matches?.36:(north-117)/37);
+    }else if(point){
       camera.up.set(0,1,0);
       const lift=reducedMotion.matches?0:point.lift;
       camera.position.set(lookout.x+11.7*lift,lookout.y+5.25*lift+point.shake,-lookout.north-3*lift);
@@ -473,11 +495,12 @@ export async function mountOceanDrive(view, {
     }else if(cameraMode==='driver'){
       camera.position.set(x-1.42*cs+1.04*sn,1.61,-north-1.04*cs-1.42*sn);
       camera.lookAt(x-.34*cs,1.037,-north-.34*sn);
-    }else if (cameraMode==='chase') {
-      const orbit=island?direction+.185:direction-.62;
-      const back=(island?6.46:5.34)*Math.max(1,1.45/camera.aspect);
+    }else if (cameraMode==='chase'||cameraMode==='pearl') {
+      const orbit=pearl&&north<154?heading-.13:island?direction+.185:direction-.62;
+      const back=(pearl&&north<117?7.34:island?6.46:5.34)*Math.max(1,1.45/camera.aspect);
       camera.position.set(x-Math.sin(orbit)*back,(island?2.89:2.02)+head.heave-pitch*2.7,-north+Math.cos(orbit)*back);
-      if(island)camera.lookAt(x+sn*3,1.12,-north-cs*3);
+      if(pearl&&north<117)camera.lookAt(x+sn*2-1.6*cs,1.02,-north-cs*2-1.6*sn);
+      else if(island)camera.lookAt(x+sn*3,1.12,-north-cs*3);
       else camera.lookAt(x+sn*.5,.92,-north-cs*.5);
     } else {
       const cabin=cameraMode==='cockpit';
@@ -502,6 +525,7 @@ export async function mountOceanDrive(view, {
         atmosphere.reflectStreet(world,preset,north,island?x:-1);
         reflectedNight=preset;
       }
+      world.reflectCar?.(now,x,north,heading,cameraMode==='pearl'&&!automatic?'chase':cameraMode,preset);
       mirror(now);
       if (!island && night && now-mirrorTime >= (moving || drag ? 100 : 200)) {
         asphaltReflection.draw();

@@ -76,7 +76,7 @@ OCEAN_DRIVE_FILES = {
     **{name + '.js': 'text/javascript; charset=utf-8' for name in ('facades', 'traffic', 'vehicles', 'physics-client',
                                                                  'cockpit', 'motion', 'street-light', 'coachwork', 'driver', 'bodywork',
                                                                  'human', 'portrait', 'coast', 'hands', 'assembly',
-                                                                 'route', 'island', 'mediterranean', 'balearic', 'surfaces', 'pass')},
+                                                                 'route', 'island', 'mediterranean', 'balearic', 'pearl', 'tailor', 'village', 'surfaces', 'pass')},
     **{'assets/' + name + '.webp': 'image/webp' for name in (
         'asphalt', 'asphalt-normal', 'paving', 'sand', 'grass', 'palm', 'avalon', 'beacon',
         'beacon-wing', 'colony', 'colony-night', 'boulevard', 'neighbor', 'shop-avalon', 'shop-day', 'shop-night')},
