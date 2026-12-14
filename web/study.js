@@ -59,7 +59,7 @@ function studyLibraryButton(doc=document){
     const b=doc.createElement('button');b.type='button';b.textContent=studyWord('library');
     b.dataset.studyLibrary='1';b.onclick=()=>studyLibrary(doc);return b;
 }
-async function studyLibrary(doc=document){
+async function studyLibrary(doc=document,initial=null){
     const el=(tag,text)=>{const n=doc.createElement(tag);if(text)n.textContent=text;return n;};
     const button=(key,fn)=>{const b=el('button',studyWord(key));b.type='button';b.onclick=fn;return b;};
     const dialog=el('dialog');dialog.className='study-dialog study-library';dialog.dataset.studyLibraryDialog='1';
@@ -67,6 +67,7 @@ async function studyLibrary(doc=document){
     const head=el('header'),body=el('section'),search=el('input'),status=el('p'),results=el('div'),navigation=el('div');
     body.className='study-library-body';navigation.className='study-actions';status.setAttribute('role','status');
     search.type='search';search.maxLength=160;search.placeholder=studyWord('librarySearch');search.setAttribute('aria-label',search.placeholder);
+    search.value=initial?.query||'';
     search.autofocus=true;let alive=true,serial=0,timer=0,next=null;
     head.append(el('h2',studyWord('library')),button('close',()=>dialog.close()));
     const more=button('libraryMore',()=>load(next)),start=button('libraryStart',()=>load(null));more.hidden=true;
@@ -97,13 +98,14 @@ async function studyLibrary(doc=document){
         }catch(e){if(alive)area.replaceChildren(el('p',studyWord('failed')));}
         finally{if(alive)readButton.disabled=false;}
     }
-    async function load(before){
+    async function load(before,selected=null){
         clearTimeout(timer);const request=++serial,q=search.value;
         more.disabled=start.disabled=true;status.textContent=studyWord('loading');results.replaceChildren();
         try{
             const found=await wfApi('/api/workflow/study/search',{query:q,before});if(!alive||request!==serial)return;
             next=found.next;more.hidden=next===null;
             status.textContent=found.items.length?'':studyWord('libraryEmpty');
+            let chosen=null;
             for(const item of found.items){
                 const row=el('article');row.className='study-library-item';row.dataset.studyRecord=item.id;
                 row.append(el('h3',item.title),el('p',item.repo+' · '+item.path),el('code',item.sha),
@@ -111,13 +113,19 @@ async function studyLibrary(doc=document){
                 for(const snippet of item.snippets)row.append(el('p',studyWord('line')+' '+snippet.line+': '+snippet.text+(snippet.truncated?'…':'')));
                 const open=button('libraryRead',()=>read(row,item)),notes=el('div');open.dataset.readNotes='1';notes.className='study-library-notes';
                 row.append(open,notes);results.append(row);
+                if(item.id===selected)chosen={row,item};
             }
+            // Refresh the exact version and notes before offering a guarded copy.
+            if(chosen){
+                chosen.row.scrollIntoView({block:'nearest'});
+                await read(chosen.row,chosen.item);
+            }else if(selected)status.textContent=studyWord('libraryChanged');
         }catch(e){if(alive&&request===serial){status.textContent=studyWord('failed');more.hidden=true;}}
         finally{if(alive&&request===serial)more.disabled=start.disabled=false;}
     }
     search.oninput=()=>{serial++;clearTimeout(timer);more.disabled=true;timer=setTimeout(()=>load(null),200);};
     search.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();load(null);}};
-    doc.body.append(dialog);dialog.showModal();await load(null);
+    doc.body.append(dialog);dialog.showModal();await load(initial?.before??null,initial?.id??null);
 }
 function studySections(text){
     const lines=mdSplit(text),blocks=mdParse(text),label=b=>lines[b.line-1].replace(/^\s*#{1,6}\s*/,'').replace(/\s*#+\s*$/,'').trim();

@@ -206,7 +206,7 @@ function oceanFlightMount(host, intro, ready) {
   const still = oceanPresentation() === 'poster';
   const image = intro ? doc.createElement('img') : null;
   if (image) {
-    image.className = 'ocean-film-poster';
+    image.className = 'ocean-film-poster ibiza-panorama';
     image.alt = '';
     image.src = OCEAN_DRIVE_MEDIA + 'ibiza-home.webp';
     image.addEventListener('load', ready, events);

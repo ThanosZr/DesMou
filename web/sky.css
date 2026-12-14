@@ -161,3 +161,12 @@
   #dm-intro .flight-tools{inset:6px 6px auto;justify-content:center;gap:0}
   #dm-intro .flight-tools button{font-size:12px;padding:6px}
 }
+
+/* Keep the safe panorama when playback is disabled by the system. */
+@media(prefers-reduced-motion:reduce){
+  .hero .sky-scene.sky-ibiza.sky-wide:has(.sky-ibiza-photo):not(:has(.flight-tools:not([hidden]),.od-background)){aspect-ratio:2048/682}
+}
+@media(max-width:360px){
+  #dm-intro .flight-tools button{min-width:0;font-size:11px;padding:5px 4px}
+  #dm-intro .flight-tools button[aria-pressed]::before{display:none}
+}

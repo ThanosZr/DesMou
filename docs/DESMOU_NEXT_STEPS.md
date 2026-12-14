@@ -1,5 +1,11 @@
 # DesMou · Ενεργό πλάνο · v0.4 · 26/11/2026
 
+**14/12/2026 · 0.51.0 · D489–D491.** [Ibiza Flight and private search](DESMOU_MOTION_051.md) is the candidate on `lab-desmou-0.51.0-ibiza-motion` from certified 0.50 main `bcc569cff09d5733274180e2bf4e23106d7d4fbd`. Keep all labs. Run the four push workflows once at completion. Promotion needs separate approval.
+
+**Next review.** Play the film at normal speed and check the passing pilots, turn at 11–14 s, two sips and final landscape. The film and the owner's still take priority. Interactive driving and WebGL tuning are deferred. Try a first private attempt with a student before revealing the steps, then find a saved note in Documents and make a guarded copy. Continue the R52 setup and the actual licensed review before signed-out P10. Keep School-only deployment checks separate under D462.
+
+## Previous · 0.50
+
 **14/12/2026 · 0.50 · D485–D487.** [Ibiza Terrace](DESMOU_TERRACE_050.md) on lab-desmou-0.50.0-ibiza-terrace joins the two 0.49 branches. Verify the four workflows against the exact merge commit. Keep all labs and wait for separate approval for main.
 
 **Next review.** Play the film with music on and repeat off, then try the separate interactive Pearl camera. Check the first drive and 40 m reflection changes on the target device. Try a private answer and a guarded copy of a saved note with a student. The sandbox still needs the real roles, configuration, licensed submission and independent review before signed-out P10. School deployment remains separate under D462.

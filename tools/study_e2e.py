@@ -195,6 +195,21 @@ def run(browser, server, fake, screenshots=None):
     dialog.get_by_role('button', name='Κλείσιμο', exact=True).click()
     # S007/R52: all saved revisions remain searchable offline and copy only private notes.
     page.evaluate("workspaceOpen('docs')")
+    # The same query must work in Documents without copying the attempt to its index.
+    query = page.locator('[data-docs-find]').last
+    query.fill('δευτερου')
+    query.press('Enter')
+    hit = page.locator('[data-docs-study]')
+    expect(hit).to_have_count(1)
+    expect(hit).to_contain_text('Νεότερη σημείωση δεύτερου βήματος.')
+    hit.locator('button').click()
+    top = page.locator('[data-study-library-dialog]')
+    expect(top.get_by_role('searchbox')).to_have_value('δευτερου')
+    expect(top.locator('.study-library-notes')).to_contain_text('Νεότερη σημείωση δεύτερου βήματος.')
+    top.get_by_role('button', name='Κλείσιμο', exact=True).click()
+    expect(top).to_have_count(0)
+    query.press('Escape')
+    expect(hit).to_have_count(0)
     page.locator('[data-study-library]').last.click()
     shelf = page.locator('[data-study-library-dialog]')
     expect(shelf).to_be_visible()

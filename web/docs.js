@@ -36,7 +36,7 @@ intro:'Your private solution drafts and LaTeX projects. They stay on this comput
     courseDocs:'Your solutions',courseNone:'No solution drafts for this course yet.',courseMd:'New solution (Markdown)',courseTex:'New solution (LaTeX)',pdfName:'PDF',pdfSource:'Compiled PDF of your private document (last successful compile)',
     exitUnsaved:'A document could not be saved. Exit anyway?',thesisDefault:'Diploma thesis',
     statementOf:'📌 Statement: {n}',statementClear:'— no statement',statementGone:'The statement file is not available any more.',statementFact:'statement: {n}',
-    search:'Search your documents',searchPh:'e.g. fourier, συνέλιξη, kuklwmata',searchNone:'Nothing found in your documents.',didYouMean:'Did you mean “{n}”?',lineN:'line {n}',syncPdf:'line in the PDF',syncPreview:'line in the preview'},
+    search:'Search documents and saved study notes',documentsGroup:'Documents',notesGroup:'Study notes and progress',notesLimit:'Use up to 160 characters to search study notes too.',notesFail:'Study notes are temporarily unavailable.',searchPh:'e.g. fourier, συνέλιξη, kuklwmata',searchNone:'Nothing found in your documents.',didYouMean:'Did you mean “{n}”?',lineN:'line {n}',syncPdf:'line in the PDF',syncPreview:'line in the preview'},
 el:{title:'Έγγραφα',
     importMd:'Εισαγωγή αρχείου Markdown',importFile:'Αρχείο Markdown (.md ή .markdown)',importCreate:'Άνοιγμα ως πρόχειρο',importCancel:'Ακύρωση',
     importInvalid:'Διάλεξε ένα αρχείο Markdown σε UTF-8 με κείμενο, έως 1 MiB.',
@@ -66,7 +66,7 @@ intro:'Τα ιδιωτικά σου πρόχειρα λύσεων και έργ�
     courseDocs:'Οι λύσεις σου',courseNone:'Δεν υπάρχουν ακόμη πρόχειρα λύσεων για αυτό το μάθημα.',courseMd:'Νέα λύση (Markdown)',courseTex:'Νέα λύση (LaTeX)',pdfName:'PDF',pdfSource:'PDF του ιδιωτικού σου εγγράφου (τελευταία επιτυχής μεταγλώττιση)',
     exitUnsaved:'Κάποιο έγγραφο δεν αποθηκεύτηκε. Έξοδος παρ’ όλα αυτά;',thesisDefault:'Διπλωματική εργασία',
     statementOf:'📌 Εκφώνηση: {n}',statementClear:'— χωρίς εκφώνηση',statementGone:'Το αρχείο της εκφώνησης δεν είναι πια διαθέσιμο.',statementFact:'εκφώνηση: {n}',
-    search:'Αναζήτηση στα έγγραφά σου',searchPh:'π.χ. fourier, συνέλιξη, kuklwmata',searchNone:'Δεν βρέθηκε τίποτα στα έγγραφά σου.',didYouMean:'Μήπως εννοείς «{n}»;',lineN:'γραμμή {n}',syncPdf:'γραμμή στο PDF',syncPreview:'γραμμή στην προεπισκόπηση'}};
+    search:'Αναζήτηση σε έγγραφα και αποθηκευμένες σημειώσεις',documentsGroup:'Έγγραφα',notesGroup:'Σημειώσεις και πρόοδος μελέτης',notesLimit:'Για αναζήτηση και στις σημειώσεις γράψε έως 160 χαρακτήρες.',notesFail:'Οι σημειώσεις δεν είναι προσωρινά διαθέσιμες.',searchPh:'π.χ. fourier, συνέλιξη, kuklwmata',searchNone:'Δεν βρέθηκε τίποτα στα έγγραφά σου.',didYouMean:'Μήπως εννοείς «{n}»;',lineN:'γραμμή {n}',syncPdf:'γραμμή στο PDF',syncPreview:'γραμμή στην προεπισκόπηση'}};
 const dsw=(k,n)=>{const s=(docsWords[typeof lang==='string'&&lang==='el'?'el':'en'][k])??k;return n===undefined?s:s.replace('{n}',String(n));};
 // D395: a Markdown solution takes pictures as figures.
 Object.assign(docsWords.en,{pictureAsk:'Picture «{n}»: ',asFigure:'Put it in the solution as a figure',asEquation:'Read it as an equation',cancel:'Cancel',figureMissing:'This picture is not in the solution’s folder.'});
@@ -240,7 +240,7 @@ function docsDraw(panel){
         li.append(name,el('span',facts,'docs-facts'),row);ul.append(li);
     }
     list.append(ul);
-    if(docs.length)list.insertBefore(docsFindBox(panel),ul);
+    list.insertBefore(docsFindBox(panel),ul);
     fresh.append(list);
     fresh.append(docsTexCard(panel),docsAssetsCard(panel));
     const focused=panel.ownerDocument.activeElement?.dataset?.docsFind==='1'?panel.ownerDocument.activeElement:null,caret=focused?[focused.selectionStart,focused.selectionEnd]:null;
@@ -252,30 +252,86 @@ function docsFindBox(panel){
     const box=node('div');box.className='docs-find';
     const input=node('input');input.type='search';input.maxLength=200;input.placeholder=dsw('searchPh');input.value=docsFind.q;input.dataset.docsFind='1';input.setAttribute('aria-label',dsw('search'));
     const out=node('div');out.className='docs-find-results';out.setAttribute('aria-live','polite');
-    input.oninput=()=>{docsFind.q=input.value;clearTimeout(docsFind.timer);docsFind.timer=setTimeout(()=>docsFindRun(),250);};
-    input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();clearTimeout(docsFind.timer);docsFindRun();}else if(e.key==='Escape'){input.value=docsFind.q='';docsFind.result=null;docsFindDraw(out);}};
+    input.oninput=()=>docsFindChange(input.value,true);
+    input.onkeydown=e=>{
+        if(e.key==='Enter'||e.key==='Escape'){
+            e.preventDefault();
+            docsFindChange(e.key==='Escape'?'':input.value,false);
+        }
+    };
     const label=node('label',dsw('search'));label.append(input);box.append(label,out);docsFindDraw(out);
     return box;
 }
+// One local query. Each section keeps its own request contract and failure state.
+// Invalidate pending requests immediately, including while the debounce is running.
+function docsFindChange(value,delay){
+    clearTimeout(docsFind.timer);
+    docsFind.seq++;
+    docsFind.q=value;
+    docsFind.result=null;
+    for(const panel of docsPanels){
+        const field=panel.querySelector?.('[data-docs-find]');
+        if(field&&field.value!==value)field.value=value;
+        panel.querySelector?.('.docs-find-results')?.replaceChildren();
+    }
+    if(!value.trim())return;
+    if(delay)docsFind.timer=setTimeout(docsFindRun,250);
+    else return docsFindRun();
+}
 async function docsFindRun(){
     const q=docsFind.q.trim(),seq=++docsFind.seq;
-    if(!q){docsFind.result=null;}else{try{const r=await api('/api/search',{q,scopes:['private'],kinds:['document'],limit:20});if(seq!==docsFind.seq)return;docsFind.result=r;}catch(e){if(seq!==docsFind.seq)return;docsFind.result={error:e.status===429?'busy':'error'};}}
+    if(!q)return;
+    const searchNotes=q.length<=160;
+    const [documents,notes]=await Promise.allSettled([
+        api('/api/search',{q,scopes:['private'],kinds:['document'],limit:20}),
+        searchNotes?wfApi('/api/workflow/study/search',{query:q,before:null}):null
+    ]);
+    if(seq!==docsFind.seq)return;
+    docsFind.result={
+        q,documents:documents.status==='fulfilled'?documents.value:{error:documents.reason?.status===429?'busy':'error'},
+        notes:!searchNotes?{error:'notesLimit'}:notes.status==='fulfilled'?notes.value:{error:'notesFail'}
+    };
     for(const p of docsPanels){const out=p.querySelector?.('.docs-find-results');if(out)docsFindDraw(out);}
 }
 function docsFindDraw(out){
-    const r=docsFind.result;out.replaceChildren();if(!r)return;
-    if(r.error){out.append(node('p',dsw(r.error)));return;}
-    if(!r.results.length)out.append(node('p',dsw('searchNone')));
-    if(r.corrected){const b=button(dsw('didYouMean',r.corrected),()=>{docsFind.q=r.corrected;const input=out.parentElement?.querySelector('input');if(input)input.value=r.corrected;docsFindRun();});b.className='docs-suggest';out.append(b);}
+    const state=docsFind.result;out.replaceChildren();if(!state)return;
+    const {q,documents:r,notes}=state;
+    out.append(node('h4',dsw('documentsGroup')));
+    if(r.error)out.append(node('p',dsw(r.error)));
+    else if(!r.results.length)out.append(node('p',dsw('searchNone')));
+    if(r.corrected){
+        const b=button(dsw('didYouMean',r.corrected),()=>docsFindChange(r.corrected,false));
+        b.className='docs-suggest';out.append(b);
+    }
     const ul=node('ul');ul.className='docs-hits';
-    for(const h of r.results){
+    for(const h of r.results||[]){
         const li=node('li');li.dataset.docsHit=h.ref.id;li.dataset.line=String(h.line||'');
         const b=button(h.title,()=>docsOpenAt(h.ref.id,h.ref.path,h.line||0));b.className='docs-hit';
         li.append(b,node('small',' '+[h.ref.path,h.line?dsw('lineN',h.line):''].filter(Boolean).join(' · ')));
         if(h.snippet)li.append(docsSnippet(h.snippet,h.marks));
         ul.append(li);
     }
-    out.append(ul);
+    if(ul.childElementCount)out.append(ul);
+    out.append(node('h4',dsw('notesGroup')));
+    if(notes.error){out.append(node('p',dsw(notes.error)));return;}
+    if(!notes.items.length)out.append(node('p',studyWord('libraryEmpty')));
+    const list=node('ul');list.className='docs-hits docs-study-hits';
+    for(const item of notes.items){
+        const row=node('li');row.dataset.docsStudy=item.id;
+        const open=button(item.title,()=>studyLibrary(out.ownerDocument,{query:q,id:item.id}));
+        open.className='docs-hit';
+        const ref=node('small',item.path+' · '+item.sha.slice(0,10)+' · '+studyWord('notes',item.notes));
+        ref.title=item.repo+' · '+item.sha;
+        row.append(open,ref);
+        for(const hit of item.snippets){
+            const snippet=node('div',studyWord('line')+' '+hit.line+' · '+hit.text+(hit.truncated?'…':''));
+            snippet.className='docs-hit-snippet';row.append(snippet);
+        }
+        list.append(row);
+    }
+    if(list.childElementCount)out.append(list);
+    // A sparse page may have no matches and still carry a valid cursor.
+    if(notes.next!==null)out.append(button(studyWord('libraryMore'),()=>studyLibrary(out.ownerDocument,{query:q,before:notes.next})));
 }
 function docsSnippet(text,marks){
     const box=node('div');box.className='docs-hit-snippet';let at=0;

@@ -180,3 +180,9 @@ button.danger{border-color:var(--k-b9473a);color:var(--k-8d2a1f);background:var(
 .imgtex-preview{min-height:4.5rem;padding:8px 12px;border:1px solid var(--k-d2e0ec);border-radius:10px;background:var(--k-ffffff);font-weight:400;overflow-x:auto}
 .imgtex-status{margin:0;min-height:1.2em;color:var(--k-17344d)}
 @media (max-width:720px){.imgtex-result{grid-template-columns:1fr}}
+
+.docs-find-results h4{margin:.85rem 0 .25rem;font-size:.95rem}
+.docs-find-results .docs-study-hits li{padding:.45rem 0;border-bottom:1px solid var(--line,var(--k-cfdbe6))}
+.docs-study-hits :is(button,small,.docs-hit-snippet){max-width:100%;overflow-wrap:anywhere;white-space:normal;text-align:start}
+.docs-study-hits .docs-hit-snippet{flex:1 0 100%;white-space:pre-wrap}
+.docs-find input{width:100%;min-width:0;box-sizing:border-box}

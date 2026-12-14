@@ -15,3 +15,33 @@ assert.deepEqual(ordered.steps.map(s=>s.line),[3,4,5]);
 const statement=parse('# Question\n## Statement\nNo solution is published.');assert.equal(statement.steps.length,0);
 assert.deepEqual(parse('# Q\r\n## Εκφώνηση\r\nQ\r\n## Λύση\r\n### Βήμα 1\r\nA').steps.map(s=>s.line),[5]);
 console.log('study: statement, legacy, exact source lines and code-fence boundaries passed');
+
+// Keep an older query or one that completed after Escape from repopulating Documents.
+async function studySearchRace(){
+    const requests=[],notes=[];
+    const search=vm.createContext({clearTimeout,setTimeout,docsPanels:[],
+        api:(path,body)=>new Promise(resolve=>requests.push({path,body,resolve})),
+        wfApi:(path,body)=>new Promise((resolve,reject)=>notes.push({path,body,resolve,reject}))});
+    const docs=fs.readFileSync('web/docs.js','utf8');
+    vm.runInContext('const docsFind={q:"",result:null,timer:0,seq:0};'+
+        docs.slice(docs.indexOf('function docsFindChange('),docs.indexOf('function docsFindDraw(')),search);
+    const start=q=>search.docsFindChange(q,false),result=()=>vm.runInContext('docsFind.result',search);
+    const first=start('alpha'),second=start('beta');
+    assert.equal(requests[0].path,'/api/search');
+    assert.equal(JSON.stringify(requests[0].body.scopes),'["private"]');
+    assert.equal(notes[1].path,'/api/workflow/study/search');
+    assert.equal(notes[1].body.query,'beta');
+    notes[1].resolve({items:[],next:19});requests[1].resolve({results:[]});await second;
+    notes[0].resolve({items:[],next:null});requests[0].resolve({results:[]});await first;
+    assert.equal(result().q,'beta');assert.equal(result().notes.next,19);
+    const cancelled=start('late');start('');
+    notes[2].resolve({items:[]});requests[2].resolve({results:[]});await cancelled;
+    assert.equal(result(),null);
+    const partial=start('gamma');
+    notes[3].reject(Error('offline'));requests[3].resolve({results:[1]});await partial;
+    assert.equal(result().notes.error,'notesFail');assert.equal(result().documents.results.length,1);
+    const longer=start('a'.repeat(161));requests[4].resolve({results:[]});await longer;
+    assert.equal(notes.length,4);assert.equal(result().notes.error,'notesLimit');
+    console.log('study: private mixed search, cursor, stale responses, Escape and partial errors passed');
+}
+studySearchRace().catch(error=>{console.error(error);process.exitCode=1;});
