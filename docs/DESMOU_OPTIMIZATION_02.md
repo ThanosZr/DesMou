@@ -268,3 +268,10 @@ The study view requests no external page resource. Notes remain local, each API 
 ## OPT-076 · Coastal drive
 
 [Intervals by tier](evidence/opt076_ibiza.json) and [method, results and residual costs](DESMOU_IBIZA_046.md). High p50/p95/p99 measured 13.4/14.6/15.8 ms during the opening drive on one RTX 5060 Laptop. Its first frame took 5.97 s. The three-second startup target remains open. Single launches and different routes preclude a controlled speedup comparison.
+
+
+## OPT-077 · Pearl surfaces, seated village actors and local notebook
+
+See [0.49](DESMOU_PEARL_049.md). Fixed furniture and façade parts are batched by material. Cloth and finish detail fades below pixel size. Café actors update at 24/12 Hz, are hidden beyond 55 m and use the existing scene scheduler. Reflection probes replace one target per lighting preset at 40 m route cells, disposing the old GPU target after materials switch; Ultra uses 128 pixels and other tiers 64. Pose culling reduces distant draw work, while all authored actors still have an initialization and memory cost. Physical-GPU startup, cell-transition frame times and memory remain open. No FPS or speedup claim is made from the shared host's SwiftShader observations.
+
+The study notebook uses the existing SQLite current-record/revision store, with a 64-record keyset page, at most 25 results and three 240-character snippets. Queries are bounded to 160 characters. Empty pages retain the next cursor. There is no startup rebuild, dependency, persistent search index or network fetch. This bounds response work and resident result size, not the total number of database rows SQLite might examine. Larger real histories and representative-student time-to-result remain to be measured.

@@ -1,3 +1,5 @@
+import { workshop } from './coachwork.js';
+
 // Millimetre-scale facial details in head space. Retain the original UVs and colour map.
 export function portrait(T,face,group,eyes) {
   const geo=face.geometry, pos=geo.attributes.position;
@@ -11,7 +13,9 @@ export function portrait(T,face,group,eyes) {
       .replace('#include <color_fragment>',`#include <color_fragment>
         vec3 p=vRest*1000.;
         vec2 st=vec2(abs(p.x),p.y);
-        float grain=fract(sin(dot(floor(vec2(p.x+.34*p.z,p.y+.13*p.z)*2.5),vec2(12.99,48.73)))*1174.);
+        vec2 pore=vec2(p.x+.34*p.z,p.y+.13*p.z)*2.5;
+        float skinDetail=1.-smoothstep(.6,2.,max(length(dFdx(pore)),length(dFdy(pore))));
+        float grain=mix(.5,fract(sin(dot(floor(pore),vec2(12.99,48.73)))*1174.),skinDetail);
         float cheek=smoothstep(14.,55.,st.x)*smoothstep(-2.,30.,p.z);
         float beard=(1.-smoothstep(-28.,1.,p.y+14.-cheek*31.))*smoothstep(-8.,43.,p.z);
         beard=max(beard,(1.-smoothstep(3.,11.,abs(p.y+14.+.13*st.x)))*(1.-smoothstep(14.,27.,st.x)));
@@ -20,9 +24,12 @@ export function portrait(T,face,group,eyes) {
         float brow=1.-smoothstep(1.7,4.6,abs(p.y-52.-3.*sin((st.x-18.)*.092)));
         brow*=smoothstep(9.,17.,st.x)*(1.-smoothstep(42.,54.,st.x))*smoothstep(55.,82.,p.z);
         float underHair=1.-smoothstep(75.,96.,p.y);
-        diffuseColor.rgb*=mix(vec3(1.),vec3(.39,.38,.38),beard*(.31+.35*grain));
-        diffuseColor.rgb*=1.-.13*orbit-.12*(1.-underHair)-.07*grain;
+        diffuseColor.rgb*=mix(vec3(1.),vec3(.46,.43,.41),beard*(.29+.12*grain));
+        diffuseColor.rgb*=1.-.10*orbit-.12*(1.-underHair)-.018*grain;
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.038,.019,.012),brow*(.51+.31*grain));
+      `).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+        float tzone=exp(-pow(abs(vRest.x)/.021,2.))*smoothstep(-.018,.005,vRest.y);
+        roughnessFactor=clamp(.72-.17*tzone+.035*(grain-.5),.49,.78);
       `);
   };
   // Fitted brows follow the mesh instead of a decal on a flat billboard.
@@ -53,6 +60,30 @@ export function portrait(T,face,group,eyes) {
     blink.setXYZ(i,x,ny,Math.max(z,sphere+.00025));
   }
   geo.morphAttributes.position=[blink];
+}
+
+// A rigid accessory attached to the anatomical head, including arms behind the ears.
+export function sunglasses(T,head){
+  const root=new T.Group();root.name='sunglasses';head.add(root);
+  const frame=new T.MeshPhysicalMaterial({color:0x151b1c,roughness:.31,clearcoat:.6});
+  const lens=new T.MeshPhysicalMaterial({color:0x263936,metalness:.18,roughness:.095,
+    clearcoat:1,clearcoatRoughness:.06,side:T.DoubleSide});
+  const s=workshop(T,root);
+  for(const sign of [-1,1]){
+    const points=[];
+    for(let i=0;i<=48;i++){
+      const a=i/48*Math.PI*2,x=sign*(.033+.026*Math.cos(a)),y=.039+.017*Math.sin(a);
+      points.push([x,y,.108-Math.abs(x)*.085]);
+    }
+    s.tube(frame,points,.0023,48,8);
+    const g=new T.CircleGeometry(1,48);g.scale(.025,.016,1);
+    const glass=new T.Mesh(g,lens);glass.position.set(sign*.033,.039,.106);glass.rotation.y=sign*.085;root.add(glass);
+    s.tube(frame,[[sign*.059,.044,.103],[sign*.071,.047,.075],[sign*.075,.043,-.004],[sign*.070,.03,-.034]],.0024,18,8);
+    s.oval(frame,sign*.011,.029,.103,.003,.006,.003);
+  }
+  s.tube(frame,[[-.009,.042,.108],[0,.045,.112],[.009,.042,.108]],.002,10,8);
+  s.finish();root.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true;});
+  return root;
 }
 
 // Specular cornea, limbal ring, iris fibres and catch-light move with gaze.

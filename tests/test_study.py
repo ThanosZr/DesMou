@@ -123,6 +123,69 @@ class Study(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.note(row, text)
 
+    def test_local_search_crosses_revisions_and_does_not_fetch_source(self):
+        old = self.note(self.open()['study'], 'Έλεγξε το μέτρο. <script>private</script>')
+        newer = self.note(self.open(BODY + 'New revision')['study'], 'Δεύτερη μέθοδος')
+        before = len(self.fake.calls)
+        result = self.api.study_search({'query': 'μετρο', 'before': None})
+        self.assertEqual([x['id'] for x in result['items']], [old['id']])
+        self.assertEqual(result['items'][0]['snippets'][0]['text'], old['value']['notes'][0]['text'])
+        self.assertIsNone(result['next'])
+        rows = self.api.study_search({'query': 'σηματα', 'before': None})['items']
+        self.assertEqual([x['id'] for x in rows], [newer['id'], old['id']])
+        self.assertEqual(self.fake.calls[before:], [])
+        for request in [{'query': 'x'*161, 'before': None}, {'query': '', 'before': True},
+                        {'query': '', 'before': -1}, {'query': '', 'before': 2**63},
+                        {'query': '', 'before': None, 'repo': 'evil'}]:
+            with self.assertRaises(ValueError):
+                self.api.study_search(request)
+
+    def test_search_pages_empty_matches_tombstones_and_bounded_snippets(self):
+        library = self.api.library
+        for i in range(90):
+            row = study.snapshot(library, REPO, f'course/{i}.md', f'{i:040x}', 'Page', 'x', i)
+            self.note(row, ('unique needle' if i == 0 else 'private '+str(i))+'x'*700, 1)
+        # A page may contain no match; the continuation must still advance.
+        a = self.api.study_search({'query': 'needle', 'before': None})
+        self.assertEqual(a['items'], [])
+        self.assertIsInstance(a['next'], int)
+        b = self.api.study_search({'query': 'needle', 'before': a['next']})
+        self.assertEqual(len(b['items']), 1)
+        self.assertIsNone(b['next'])
+        self.assertEqual(len(b['items'][0]['snippets'][0]['text']), 240)
+        self.assertTrue(b['items'][0]['snippets'][0]['truncated'])
+        seen, cursor = [], None
+        while True:
+            page = self.api.study_search({'query': '', 'before': cursor})
+            self.assertLessEqual(len(page['items']), 25)
+            seen += [x['id'] for x in page['items']]
+            cursor = page['next']
+            if cursor is None:
+                break
+        self.assertEqual(len(seen), 90)
+        self.assertEqual(len(set(seen)), 90)
+        deleted = library.get('study', seen[0])
+        library.save('study', deleted.entity_id, None, deleted.revision)
+        self.assertNotIn(deleted.entity_id, [x['id'] for x in self.api.study_search({'query': '', 'before': None})['items']])
+
+    def test_copy_to_documents_is_private_literal_and_revision_guarded(self):
+        old = self.note(self.open()['study'], '```\n<script>private</script>\n```\nΣημείωση')
+        before = len(self.fake.calls)
+        request = {'id': old['id'], 'expected': old['revision'], 'lang': 'el'}
+        saved = self.api.study_document(request)
+        path = self.root / 'private' / 'documents' / saved['id'] / 'main.md'
+        text = path.read_text('utf-8')
+        self.assertIn(old['value']['sha'], text)
+        self.assertIn('````text\n```\n<script>private</script>', text)
+        self.assertNotIn('Υπολόγισε την ενέργεια', text)
+        self.assertNotIn('Άθροισμα.', text)
+        self.assertEqual(self.fake.calls[before:], [])
+        self.assertFalse((self.root / 'community' / 'outbox').exists())
+        self.note(old, 'changed')
+        with self.assertRaises(RevisionConflict):
+            self.api.study_document(request)
+        self.assertEqual(len(self.api.documents.list()['documents']), 1)
+
 
 if __name__ == '__main__':
     unittest.main()

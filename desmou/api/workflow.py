@@ -36,7 +36,7 @@ POSTS = ('/api/github/status', '/api/github/config', '/api/github/login/start', 
          '/api/workflow/route', '/api/workflow/pulls', '/api/workflow/pull', '/api/workflow/pull/open',
          '/api/workflow/published', '/api/workflow/published/open', '/api/workflow/review', '/api/workflow/merge', '/api/workflow/key',
          '/api/workflow/verify', '/api/workflow/forum', '/api/workflow/pdf/remove', '/api/workflow/kit', '/api/workflow/qr', '/api/workflow/board', '/api/workflow/board/open',
-         '/api/workflow/study/read', '/api/workflow/study/note')
+         '/api/workflow/study/read', '/api/workflow/study/note', '/api/workflow/study/search', '/api/workflow/study/document')
 PDF_ROUTE = '/api/workflow/pdf'
 LIMIT = 65536
 # D393 (USER 08/12/2026 18:07-18:08: «να είναι έτοιμο και να μπορώ επίσης να κάνω sign in», «σκοπός είναι να μπαίνει κάποιος βρε και να μπορεί να κάνει
@@ -630,6 +630,30 @@ class WorkflowAPI:
             return {'id': row.entity_id, 'value': row.value, 'revision': row.revision,
                     **study.history(self.library, row.value)}
 
+    def study_search(self, request):
+        if type(request) is not dict or set(request) != {'query', 'before'}:
+            raise ValueError('invalid request')
+        with self.lock:
+            return study.search(self.library, request['query'], request['before'])
+
+    def study_document(self, request):
+        if (type(request) is not dict or set(request) != {'id', 'expected', 'lang'}
+                or type(request['id']) is not str or not study.ID.fullmatch(request['id'])
+                or request['lang'] not in ('el', 'en')):
+            raise ValueError('invalid request')
+        with self.lock:
+            row = self.library.get('study', request['id'])
+            if row is None or row.value is None:
+                raise KeyError('study')
+            if row.revision != request['expected']:
+                raise RevisionConflict('study revision conflict')
+            if not row.value['notes']:
+                raise ValueError('no saved notes')
+            title, text = study.document_text(row.value, request['lang'])
+            return self.documents.create_from_text({'title': title, 'course_id': None, 'course_title': '',
+                'year': '', 'period': '', 'exam_label': '', 'problem': '', 'lang': request['lang']},
+                'study-notes.md', text.encode('utf-8'))
+
     def study_note(self, request):
         progress = type(request) is dict and 'done' in request
         field = 'done' if progress else 'text'
@@ -1114,6 +1138,8 @@ def handle(handler, method):
             '/api/workflow/board/open': lambda: api.board_open(data),
             '/api/workflow/study/read': lambda: api.study_read(data),
             '/api/workflow/study/note': lambda: api.study_note(data),
+            '/api/workflow/study/search': lambda: api.study_search(data),
+            '/api/workflow/study/document': lambda: api.study_document(data),
         }
         result = routes[path]()
         if type(result) is tuple:

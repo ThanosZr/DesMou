@@ -143,3 +143,12 @@ Private notes are keyed by repository, source path, blob SHA and original source
 **D477.** Use separate front steering angles and signed rolling distances on the inside and outside tyres. Anchor the island trees to their forks and add instanced verge grasses. Retain real-device comparison and human visual approval as separate gates.
 
 **D478.** S007 adds optional step text to local accent-insensitive note search, keyboard navigation, guarded save and unsaved browser exit warning. Preserve the existing revision checks and the human review requirements of R52. The owner authorised fast-forward of this candidate after successful CI on the exact lab SHA. See [0.48](DESMOU_FLIGHT_048.md).
+
+
+## 14 December 2026 · Pearl detail and saved study notebook
+
+**D479 · USER scope and renderer implementation.** Continue the interactive scene from the certified 0.48 SHA, using the existing Spyder Pearl film as a visual benchmark for driver, car finish, village and café people. Ibiza Flight remains the Entry/Home default. Implement original procedural PBR detail, rigid sunglasses, varied cloth, hollow house openings, a terrain-aligned café and articulated seated actors with planted feet and independent conversation phases. Reuse the existing human/car engine and audited assets. Capture actual rendering; retain human visual approval and real-GPU timing as open gates. The film benchmark is not imported into Git.
+
+**D480 · S007 / R52 local product slice.** Search saved notes and completion records across exact source revisions from Documents or the GitHub workflow. Ignore accents and case, cap each storage page and response, and keep notes on this device. A fresh revision-guarded action creates a new private Markdown document containing only saved notes and exact source provenance. Unsaved drafts and source solution text are not copied. No submission, approval, role or publication is implied. S007 T004, T006-A and T007 remain partial epics. A fresh read-only R52 sandbox check still reports 3 PASS, 3 INFO, 6 FAIL and 1 WARN; missing roles/protections and the real-person licensed submission gate stay open.
+
+**D481 · Verification and branch boundary.** Work on `lab-desmou-0.49.0-pearl-detail` from `4132f5d96ec1e82a7c014d656a7060e5d1641919`. Preserve all lab refs, finish local review/privacy checks before one final push, and run CI on the resulting SHA. The previous main authorization covered 0.48 only. Record exact final SHA/jobs in the handoff after verification. See [the candidate](DESMOU_PEARL_049.md).

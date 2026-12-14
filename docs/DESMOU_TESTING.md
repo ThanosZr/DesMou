@@ -182,3 +182,8 @@ The 0.46 acceptance checks also cover the study button alongside a published exa
 The LAN refusal fixture in `tests.test_pm_lan` submits the HTTP header and body together. A server that rejects the header can close before the second send on Windows, losing the status to WinError 10053. The fixture still sends the full oversized body, checks the refusal codes and fails on transport errors. The service and its limits are unchanged.
 
 [0.46 controls, reproduction and results](DESMOU_IBIZA_046.md). The route, timing, edge penalties and camera dynamics are checked by node tests/test_ocean_drive_js.js. The real Rapier vehicle check follows a dry and a wet course. The browser test checks the default island, a passing car and return to the original block with the existing camera and worker gates. The local Chromium rehearsal and GitHub workflow gate are separate.
+
+
+## 0.49 · Pearl detail and private notebook
+
+See [scope, exact base, local limitations and open gates](DESMOU_PEARL_049.md). Reproduce with `python -m unittest discover -s tests -p test_study.py -v`, `python -m tools.study_e2e`, `python -m tools.human_model_e2e --screenshots OUTPUT` and `python -m tools.ocean_drive_e2e --screenshots OUTPUT`. `--browser` selects an installed Chromium; `--core` on the human harness can reuse a validated engine cache. The existing browser CI executes these tools. Café checks add 120 conversation samples with fixed seat/ankle transforms, distance culling and no motion at zero elapsed time. The notebook checks literal hostile-looking text, exact provenance, stale revision refusal, empty result pagination and no copy of unsaved drafts or remote solution text. Preserve the final CI gate on Linux, Windows, macOS and all configured browser engines.

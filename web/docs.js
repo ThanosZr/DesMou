@@ -189,6 +189,7 @@ function docsDraw(panel){
     const fresh=panel.ownerDocument.createDocumentFragment(),el=(tag,text,cls)=>{const e=node(tag,text);if(cls)e.className=cls;return e;};
     const only=panel._course||null,docsForm=docsFormOf(only); // USER D249: this panel's form
     const head=el('div','','docs-head');head.append(el('h2',only?dsw('ofCourse',docsCourseTitle(only)||only):dsw('title')),el('p',dsw('intro'),'docs-intro'));
+    head.append(studyLibraryButton(panel.ownerDocument));
     if(only){const p=el('p',dsw('courseOnly')+' ','docs-intro');const all=button(dsw('allDocs'),()=>workspaceOpen('docs'));all.dataset.docsAll='1';p.append(all);head.append(p);}
     fresh.append(head);
     if(docsMessage)fresh.append(el('p',docsMessage,'docs-message'));
