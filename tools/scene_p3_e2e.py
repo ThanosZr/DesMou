@@ -7,7 +7,7 @@ DIR or registry.npmjs.org, the scene's files (`ocean-assets-v2`) from an install
 mount at High (TAA), a fixed moment of the drive, on the synthetic seeded snapshot. Checked, as the plan's gate for P3 asks ("each
 layer can be turned off in the debug overlay and shown to differ; AA measured on edges"), and for P4:
 1. each layer of the final image (exposure, bloom, tone mapping, grade, lens) switched off changes the picture by more than twice
-   what two pictures with everything on differ (the grain, the water), and on again it differs no more than they do; the debug
+   the median change over three all-on pairs (the grain, the water), and on again it differs no more than they do; the debug
    overlay's switches do the same; the waits count the page's frames (a software renderer's rate varies between runners);
 2. the anti-aliasing on edges: the high-frequency energy of the picture (the mean of a Laplacian) with each tier's anti-aliasing
    on below the same picture with it off: TAA at High, SMAA at Medium, FXAA at Low (a run-time step: no new program);
@@ -21,6 +21,7 @@ import argparse
 import io
 import json
 import shutil
+from statistics import median
 import tempfile
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -47,6 +48,17 @@ def diff(a, b):
     """The mean absolute difference of two pictures (0–255)."""
     from PIL import ImageChops, ImageStat
     return round(sum(ImageStat.Stat(ImageChops.difference(a, b)).mean) / 3, 2)
+
+
+def baseline(page):
+    """Use successive all-on pairs so one transient in the animated water cannot set the threshold."""
+    reference = picture(page, 24)
+    samples = []
+    for _ in range(3):
+        frame = picture(page, 8)
+        samples.append(diff(reference, frame))
+        reference = frame
+    return reference, median(samples), samples
 
 
 def edges(im):
@@ -94,19 +106,19 @@ def run(browser, server):
     for hour, names in ((22.5, ('bloom', 'tonemap', 'grade')), (13.0, ('exposure', 'grade', 'lens'))):  # the vignette shows on the day's bright corners
         page.evaluate('(h) => dmIntroOcean.setHour(h)', hour)
         # a jump of the hour is a cut (D451): the adaptation starts from the new picture, the TAA's history again; 24 frames settle both
-        base = picture(page, 24)
-        noise = diff(base, picture(page, 8))
+        base, noise, samples = baseline(page)
+        found['motion@%g' % hour] = samples
         for name in names:
             require(page.evaluate('([k]) => dmIntroOcean.setLayer(k, false)', [name]) is True, name + ' switched off')
             off = picture(page, 12)
             d = diff(base, off)
             found['%s@%g' % (name, hour)] = {'off': d, 'noise': noise}
-            require(d > max(1.0, 2 * noise), '%s off at %g h changes the picture: %.2f (two pictures on: %.2f)' % (name, hour, d, noise))
+            require(d > max(1.0, 2 * noise), '%s off at %g h changes the picture: %.2f (all-on median: %.2f)' % (name, hour, d, noise))
             page.evaluate('([k]) => dmIntroOcean.setLayer(k, true)', [name])
         again = diff(base, picture(page, 16))
         found['again@%g' % hour] = again
         # the water's waves and the grain go on between the pictures: all on again differs as two pictures on do, not as a layer off
-        require(again < max(1.0, 1.6 * noise), 'all on again at %g h: the picture as before (%.2f, two pictures on: %.2f): %r' % (hour, again, noise, found))
+        require(again < max(1.0, 1.6 * noise), 'all on again at %g h: the picture as before (%.2f, all-on median: %.2f): %r' % (hour, again, noise, found))
     out['layers'] = found
     # the debug overlay: its switches are the same layers
     require(page.evaluate('() => dmIntroOcean.debug(true)') is True, 'the debug overlay opens')

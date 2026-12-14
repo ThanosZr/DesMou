@@ -1,8 +1,8 @@
 # DesMou · Ενεργό πλάνο · v0.4 · 26/11/2026
 
-**14/12/2026 · 0.51.0 · D489–D491.** [Ibiza Flight and private search](DESMOU_MOTION_051.md) is the candidate on `lab-desmou-0.51.0-ibiza-motion` from certified 0.50 main `bcc569cff09d5733274180e2bf4e23106d7d4fbd`. Keep all labs. Run the four push workflows once at completion. Promotion needs separate approval.
+**14/12/2026 · 0.51.1 · D489–D493.** [Ibiza Flight and private search](DESMOU_MOTION_051.md) on `lab-desmou-0.51.1-terrace-cut` follows `fab987b3180a86b823f17e90cd9ff13ac5990fd1` on `lab-desmou-0.51.0-ibiza-motion` from certified 0.50 main `bcc569cff09d5733274180e2bf4e23106d7d4fbd`. Keep all labs. Run the four push workflows once at completion. Promotion needs separate approval.
 
-**Next review.** Play the film at normal speed and check the passing pilots, turn at 11–14 s, two sips and final landscape. The film and the owner's still take priority. Interactive driving and WebGL tuning are deferred. Try a first private attempt with a student before revealing the steps, then find a saved note in Documents and make a guarded copy. Continue the R52 setup and the actual licensed review before signed-out P10. Keep School-only deployment checks separate under D462.
+**Next review.** Play the film at normal speed and check the roll and sound at 1.91–3.46 s, the turn at 11–14 s, the village, the two passing cars at 25.63 and 26.55 s and the guests’ separate sips. The film and the owner's still take priority. Interactive driving and WebGL tuning are deferred. Try a first private attempt with a student before revealing the steps, then find a saved note in Documents and make a guarded copy. Continue the R52 setup and the actual licensed review before signed-out P10. Keep School-only deployment checks separate under D462.
 
 ## Previous · 0.50
 
