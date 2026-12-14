@@ -1,5 +1,6 @@
 import { workshop, profile, loft } from './coachwork.js';
 import { buildDriver, ROADSTER_STATION } from './driver.js';
+import { surfaceDetail } from './finishes.js';
 
 // Printed dial faces. Keep the two needles separate so speed changes never
 // redraw a texture. Positive local Z points down the road, +X is driver's left.
@@ -99,8 +100,8 @@ function steeringWheel(T,wheel,leather,metal,seam) {
 }
 
 export function buildCockpit(T,body,materials,headTemplate) {
-  const leather = new T.MeshStandardMaterial({color:0x171c22,roughness:.65});
-  const saddle = new T.MeshStandardMaterial({color:0xa46035,roughness:.61});
+  const leather = surfaceDetail(new T.MeshStandardMaterial({color:0x171c22,roughness:.69}),{scale:260,bump:.00012});
+  const saddle = surfaceDetail(new T.MeshStandardMaterial({color:0xa76f4a,roughness:.58}),{scale:200,bump:.00016});
   const seam = new T.MeshStandardMaterial({color:0xb48960,roughness:.52});
   const metal = materials.rim;
   const needlePaint=new T.MeshBasicMaterial({color:0xff6138,toneMapped:false});

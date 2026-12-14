@@ -1,289 +1,152 @@
 import { workshop, profile } from './coachwork.js';
+import { surfaceDetail } from './finishes.js';
 import { buildHuman } from './human.js';
-import { linen, locks } from './tailor.js';
 import { offsetX, tangent } from './route.js';
 
-// A terrace in a cut in the hill. The same transform places the people,
-// furniture and the travelling camera. +X faces the water, +Z faces south.
-export const CAFE_NORTH=121;
-export const terrace=(n,d=0)=>Math.abs(n-CAFE_NORTH)<21&&d<18;
+const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
+// The terrace is cut into the same height field used by the roadside and trees.
+export const cafeStation=69;
+export function terraceWeight(n,d){
+  return (1-smooth((Math.abs(n-cafeStation)-12)/11))*(1-smooth((d-18)/10));
+}
 
-export function village(T,terrain,template,quality){
-  const plaza=new T.Group();
-  plaza.name='Cala Clara';
-  plaza.position.set(offsetX(CAFE_NORTH,-9.4),.15,-CAFE_NORTH);
-  plaza.rotation.y=-tangent(CAFE_NORTH);
-  terrain.add(plaza);
-  const mood=new T.Group();plaza.add(mood);
-  const shop=workshop(T,mood);
-  const {block,link,oval,tube}=shop;
-  const mat=(color,roughness=.81)=>new T.MeshStandardMaterial({color,roughness});
-  const faience=mat(0xfff3d9,.25),wall=mat(0xfffaeb),ochre=mat(0xc69b71),tile=mat(0xdac6a9);
-  const cedar=mat(0x865130),cane=mat(0xc39658),blue=mat(0x307578),deep=mat(0x123339);
-  const clay=mat(0xb9613b),ash=mat(0x54301e),iron=mat(0x262227,.45),cream=mat(0xffe6af);
-  const lamp=mat(0xffedb5);lamp.emissive.setHex(0xffab49);
-  const plant=mat(0x425921),lime=mat(0x739331),petal=mat(0xcc1e56),pink=mat(0xff7897);
-  // Grain in object space stays still through a moving camera and daylight changes.
-  for(const material of [wall,clay,tile,blue,cedar,ochre,cane]){
-    material.onBeforeCompile=shader=>{
-      shader.vertexShader='varying vec3 vSurface;\n'+shader.vertexShader.replace('#include <begin_vertex>',
-        '#include <begin_vertex>\n vSurface=position;');
-      shader.fragmentShader='varying vec3 vSurface;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
-        #include <color_fragment>
-        vec3 p=vSurface;
-        float sand=fract(sin(dot(floor(p*480.),vec3(19.2,72.4,17.1)))*1476.);
-        float patina=sin(21.*p.x+sin(28.*p.z+sin(16.*p.y))+5.*p.y);
-        float shade=smoothstep(.04,.68,p.y);
-        diffuseColor.rgb*=mix(.76,1.,shade)*(.904+.091*sand+.051*patina);
-      `);
-    };
-  }
-  const round=(m,x,y,z,r,h,n=20)=>shop.add(m,new T.CylinderGeometry(r,r,h,n),x,y,z);
-  let seed=3617;
-  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
-  block(tile,-2,-.18,0,10.6,.36,31);
-  for(let i=0;i<34;i++)block(ochre,3.32,-.087,(i-16.5)*.906,.16,.17,.89);
-  // Three adjoining whitewashed houses with recessed openings, shutters
-  // and a habitable roof terrace. Leave the entrance recessed in the centre.
-  for(const [z,width,h,front] of [[0,10.1,3.76,-2.36],[9.55,9,6.58,-2.95],[-10.3,10.5,4.76,-2.72]]){
-    block(wall,front-3.79,h/2,z,7.23,h,width);
-    block(wall,front-3.67,h+.095,z,7.62,.21,width+.24);
-    block(tile,front-3.6,h+.224,z,7.7,.063,width+.29);
-    for(const side of [-1,1])block(wall,front-.24,h/2,z+side*(width/2-.23),.63,h,.46);
-    for(const j of [-1,0,1]){
-      const door=!j,mid=z+j*3.23,top=2.53,bottom=door?.01:.89;
-      const half=door?.72:.58;
-      block(deep,front-.132,(top+bottom)/2,mid,.13,top-bottom,half*2);
-      block(ochre,front+.02,top+.087,mid,.31,.149,2*half+.37);
-      block(tile,front+.025,bottom-.044,mid,.41,.098,2*half+.29);
-      for(const s of [-1,1]){
-        block(blue,front-.04,(top+bottom)/2,mid+s*half,.135,top-bottom,.096);
-        block(blue,front+.018,(top+bottom)/2,mid+s*half*1.52,.11,top-bottom,half*.89);
-        for(let l=0;l<14;l++)block(deep,front+.078,bottom+.1+(top-bottom-.2)*l/13,mid+s*half*1.52,.027,.026,half*.71);
-        for(const y of [bottom+.18,top-.18])block(iron,front+.098,y,mid+s*half*1.29,.025,.052,.21);
-      }
-      if(!door){
-        block(cedar,front-.029,1.71,mid,.066,1.62,.052);
-        block(cedar,front-.029,1.84,mid,.067,.051,1.19);
-      }
-      if(h>5){
-        block(blue,front-.06,4.66,mid,.29,1.56,1.43);
-        block(deep,front+.096,4.66,mid,.057,1.36,1.22);
-        block(wall,front+.36,3.79,mid,1.21,.2,2.4);
-        for(let k=-6;k<=6;k++)link(iron,[front+.9,3.87,mid+k*.18],[front+.9,4.72,mid+k*.18],.019);
-        link(iron,[front+.9,4.72,mid-1.11],[front+.9,4.72,mid+1.11],.036);
-      }
-    }
-  }
-  // A glazed cafe entrance with shelves and a brass rail behind the table.
-  for(const s of [-1,1]){
-    block(cedar,-2.36,1.22,.667*s,.086,2.4,.07);
-    block(ash,-2.373,1.14,.33*s,.032,2.23,.56);
-    for(const y of [.52,.97,1.43,1.9]){
-      block(iron,-2.34,y,.33*s,.038,.39,.511);
-      block(cedar,-2.286,y-.19,.33*s,.136,.035,.525);
-      for(let j=0;j<4;j++){
-        const w=s*(.14+.116*j),h=.14+rand()*.1;
-        const bottle=[blue,ash,ochre,plant,clay][Math.floor(rand()*5)];
-        round(bottle,-2.303,y-.174+h/2,w,.038,h);
-        round(bottle,-2.303,y-.143+h,w,.017,.071);
-        round(j%3?tile:cedar,-2.303,y-.106,w,.039,.072);
-      }
-    }
-  }
-  block(cedar,-2.29,.986,0,.142,.08,1.39);
-  block(iron,-2.24,2.184,0,.082,.258,1.34);
-  for(const z of [-.54,-.27,0,.27,.54])oval(lamp,-2.184,2.174,z,.054,.054,.054);
-  block(wall,-5.7,4.93,-1.62,4.85,2.41,5.75);
-  block(tile,-5.7,6.18,-1.62,5.05,.14,6.02);
-  for(const z of [-3.1,-.38])block(blue,-3.22,5.08,z,.15,1.45,1.25);
-  for(let i=-5;i<=5;i++)block(cedar,-2.49,5.97,-1.62+i*.51,2.08,.12,.099);
-  for(const z of [-4.18,.94])block(cedar,-1.54,4.94,z,.115,2.1,.125);
-  for(const z of [-2.7,2.7,-8,8]){
-    tube(iron,[[-2.4,2.6,z],[-1.95,2.76,z],[-1.81,2.64,z]],.023);
-    round(iron,-1.81,2.61,z,.158,.08,6);round(lamp,-1.81,2.447,z,.105,.27,6);
-    round(iron,-1.81,2.306,z,.123,.051,6);
-  }
-  // Pots, climbing bougainvillea, and small sprays in the windbreak.
-  const sprig=new T.IcosahedronGeometry(1,0);
-  sprig.setIndex(Array.from({length:sprig.attributes.position.count},(_,i)=>i));
-  function flowers(x,y,z,r,n){
-    for(let i=0;i<n;i++){
-      const a=rand()*6.28,b=r*Math.sqrt(rand()),u=x+b*Math.cos(a),v=y+b*Math.sin(a),w=z+(rand()-.5)*r*1.55;
-      const rot=new T.Quaternion().setFromEuler(new T.Euler(rand()*3,rand()*3,rand()*3));
-      shop.add(i%3?plant:lime,sprig,u,v,w,.095,.028,.056,rot);
-      if(i%3){
-        const shade=i%4?petal:pink;
-        for(let l=0;l<3;l++){
-          const angle=a+l*2.0944;
-          rot.setFromEuler(new T.Euler(angle,.52*Math.sin(a),.58));
-          shop.add(shade,sprig,u+.047,v+.031*Math.cos(angle),w+.031*Math.sin(angle),.027,.049,.022,rot);
-        }
-        if(!(i%5))shop.add(cream,sprig,u+.066,v,w,.011,.01,.01,rot);
-      }
-    }
-  }
-  for(const [x,z,r] of [[-1.72,-1.97,.32],[-1.76,1.84,.39],[2.6,-7.7,.33],[2.57,7.7,.35],[-1.71,5.41,.4],[-1.77,-6.17,.31]]){
-    shop.add(clay,profile(T,[[0,x,z,r*.56,r*.56],[r*.4,x,z,r*.79,r*.79],[r*1.38,x,z,r,r],
-      [r*1.9,x,z,r*.68,r*.68],[r*2,x,z,r*.75,r*.75]],24));
-    round(ash,x,r*2,z,r*.67,.02);
-    for(const y of [1.73,1.91])round(ochre,x,r*y,z,r*.82,.026);
-    const vine=Math.abs(z)<3;
-    tube(cedar,[[x,r*1.9,z],[x-.05,1.27,z+.11],[x-.29,vine?2.35:1.55,z-.05],[x-.4,vine?3.42:1.84,z+.31]],.037);
-    for(let i=0;i<(vine?12:5);i++)flowers(x-.031*i,.96+i*.212,z+Math.sin(i)*.15,.34,quality>0?32:15);
-  }
-  for(let i=0;i<32;i++)flowers(-2.01,2.96+.34*Math.sin(i*.48),-4.8+i*.31,.41,quality>0?32:14);
-  function chair(x,z,yaw){
-    const c=Math.cos(yaw),s=Math.sin(yaw),pt=(u,h,v)=>[x+u*c+v*s,h,z+v*c-u*s];
-    const q=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),yaw);
-    block(cane,x,.426,z,.463,.038,.45,q);
-    for(const a of [-1,1]){
-      link(cedar,pt(.204*a,0,.196),pt(.204*a,.43,.19),.021);
-      link(cedar,pt(.204*a,0,-.165),pt(.204*a,.914,-.25),.023);
-      link(cane,pt(.204*a,.18,.193),pt(.204*a,.18,-.184),.015);
-    }
-    for(let i=0;i<5;i++)link(cane,pt(-.21,.68+.051*i,-.229-.005*i),pt(.21,.68+.051*i,-.229-.005*i),.019);
-  }
-  function table(x,z){
-    round(iron,x,.032,z,.253,.061);
-    round(iron,x,.393,z,.046,.74);
-    round(cedar,x,.741,z,.454,.058,44);
-    round(tile,x,.77,z,.446,.013,44);
-    for(const side of [-1,1]){
-      const u=x-.056,v=z+side*.272;
-      round(faience,u,.788,v,.093,.017);
-      shop.add(faience,profile(T,[[.796,u,v,.034,.034],[.81,u,v,.043,.043],
-        [.863,u,v,.049,.049],[.868,u,v,.049,.049],[.868,u,v,.043,.043],[.846,u,v,.041,.041]],24));
-      round(ash,u,.853,v,.042,.005);
-      shop.add(faience,new T.TorusGeometry(.025,.005,6,16),u+.048,.834,v);
-      round(iron,u-.081,.802,v,.006,.02);
-      link(iron,[u-.079,.804,v],[u-.066,.803,v+.083],.003);
-    }
-    round(blue,x-.12,.85,z,.052,.149);
-    for(let i=0;i<7;i++){
-      const a=i*2.39;
-      oval(i%2?plant:ash,x+.193+.052*Math.sin(a),.812,z+.062*Math.cos(a),.021,.018,.016);
-    }
-    round(faience,x+.193,.791,z,.105,.023);
-    for(let i=0;i<9;i++){
-      const a=i*2.39,b=[x-.12+Math.sin(a)*.098,.998+rand()*.063,z+Math.cos(a)*.087];
-      link(plant,[x-.12,.94,z],b,.004);
-      for(let j=0;j<6;j++){
-        const theta=j*Math.PI/3+a;
-        const rot=new T.Quaternion().setFromEuler(new T.Euler(-.42,theta,0,'YXZ'));
-        oval(i%3?petal:pink,b[0]+.019*Math.sin(theta),b[1],b[2]+.019*Math.cos(theta),.013,.005,.024,rot);
-      }
-      oval(ochre,b[0],b[1]+.002,b[2],.013,.009,.013);
-    }
-  }
-  table(0,0);
-  for(const z of [-11.4,-5.24,4.83,10.7]){
-    const x=.56;
-    table(x,z);chair(x,z+.69,Math.PI);chair(x,z-.69,0);
-    round(cedar,x-.62,1.36,z,.034,2.72);
-    round(cane,x-.62,.048,z,.218,.088);
-    const canopy=profile(T,[[2.146,x-.62,z,1.84,1.84],[2.28,x-.62,z,1.85,1.85],
-      [2.615,x-.62,z,.61,.61],[2.79,x-.62,z,.042,.042]],12);
-    cream.side=T.DoubleSide;shop.add(cream,canopy);
-    for(let j=0;j<12;j++){
-      const a=j*Math.PI/6;
-      link(cane,[x-.62,2.733,z],[x-.62+1.85*Math.cos(a),2.27,z+1.85*Math.sin(a)],.014);
-    }
-  }
-  const guests=[];
-  for(const side of [-1,1]){
-    const yaw=side>0?Math.PI-.225:.225;
-    const person=buildHuman(T,template);
-    const scale=side>0?1:.963;
-    const {root,head,skeleton}=person;
-    linen(T,person,side>0?0x94b9d5:0xb75637,side>0?0x7394af:0x9c492c);
-    locks(T,head,side<0);
-    root.name=side>0?'speaker':'listener';
-    root.position.set(.131,0,side*(.706-.385*scale*Math.cos(.225)));
-    root.rotation.y=yaw;root.scale.setScalar(scale);
-    chair(.131-.385*scale*Math.sin(.225),side*.706,yaw);
-    plaza.add(root);person.sit(1,.445/scale);
-    const face=root.children.find(m=>m.name==='head-skin');
-    if(side<0){
-      for(const m of root.children)if(m.material?.name==='Zip tape')m.material.color.setHex(0x7d3929);
-      face.material.userData.stubble=0;
-      face.material.color.setHex(0xf9d9c6);
-      head.scale.set(.97,1,.97);
-    }
-    const skull=skeleton.getBoneByName('head'),neck=skeleton.getBoneByName('neck');
-    // Animate the jaw and lip corners on the same skin that carries the eyelids.
-    const g=face.geometry,rest=g.attributes.restFace,smile=g.attributes.position.clone();
-    for(let i=0;i<rest.count;i++){
-      const x=Math.abs(rest.getX(i)),y=rest.getY(i),z=rest.getZ(i);
-      if(z<.048||y>.006)continue;
-      const mouth=Math.exp(-((y+.022)**2)/.00042-((x-.021)**2)/.00012);
-      const jaw=Math.max(0,Math.min(1,(-y-.021)*85,(z-.05)*24));
-      smile.setY(i,smile.getY(i)+.004*mouth-.005*jaw);
-    }
-    g.morphAttributes.position.push(smile);face.updateMorphTargets();
-    const chest=skeleton.getBoneByName('chest');
-    guests.push({person,side,face,skull,neck,chest});
-  }
-  shop.finish();
-  mood.traverse(m=>{if(m.isMesh)m.castShadow=true;});
-  const wrist=new T.Quaternion(),body=new T.Quaternion(),rot=new T.Euler();
-  function gesture(person,side,amount){
-    const arm=person.arms.find(a=>a.side===side);
-    const remote=person.root.name==='speaker'?side>0:side<0;
-    const lap=remote&&side<0;
-    const x=lap?.145:remote?.324:.161-.026*amount;
-    const y=(lap?.556:.804)/person.root.scale.y;
-    person.reach(side,[side*x,y+.159*amount,lap?-.225:remote?-.012:-.053+.043*amount]);
-    // The local hand points down +Z. Counter-rotate the parent so fingertips
-    // extend over the table instead of retaining the standing wrist angle.
-    arm.lowerBone.getWorldQuaternion(wrist).invert();
-    person.root.getWorldQuaternion(body);
-    rot.set(.048-.39*amount,-side*(remote?.04:.24),side*(1.56-1.79*amount),'YXZ');
-    arm.handBone.quaternion.copy(wrist).multiply(body).multiply(wrist.setFromEuler(rot));
-    // Relax the fingers just enough to break up a flat, splayed silhouette.
-    for(const [i,chain] of arm.digits.entries()){
-      const curl=(.052+.02*i)*(1-.55*amount);
-      chain[0].joint.quaternion.identity().slerp(chain[0].rot,curl);
-    }
-  }
-  let clock=0;
-  function animate(dt){
-    clock+=dt;
-    for(const {person,side,face,skull,neck,chest} of guests){
-      const t=clock+side,beat=Math.sin(t*2.76),speak=.5+.5*side*Math.sin(clock*1.42);
-      const blink=Math.max(0,1-Math.abs((clock+side*.63+4)%3.79-2)/.115);
-      chest.rotation.x=side<0?.218+.014*beat:.145+.026*beat;
-      skull.rotation.set(.036*beat-.073,side*(-.111+.065*Math.sin(t)),.043*Math.cos(t*1.18));
-      neck.rotation.x=-.066+.026*Math.sin(t*3.1);
-      face.morphTargetInfluences[1]=.17+.77*speak*(.57+.43*Math.sin(t*14.1));
-      face.morphTargetInfluences[0]=blink;
-      for(const eye of person.head.eyes){
-        eye.scale.y=1-.96*blink;
-        eye.rotation.y=side*(.29-.047*Math.sin(t));
-        eye.rotation.x=side<0?-.098:.034;
-      }
-      const motion=Math.max(0,(speak-.34)/.66)*(.76+.22*beat);
-      gesture(person,side,0);
-      gesture(person,-side,side>0?motion:.43*motion);
-      person.root.updateMatrixWorld(true);
-    }
-  }
-  animate(0);
+export function villageMaterials(T){
+  const std=(color,roughness=.85)=>new T.MeshStandardMaterial({color,roughness});
   return {
-    focus:plaza.localToWorld(new T.Vector3(0,1.04,0)),
-    light(night,dusk){lamp.emissiveIntensity=night?3.5:dusk?1.5:.14;},
-    update(north,dt,ambient){
-      plaza.visible=Math.abs(north-CAFE_NORTH)<(quality>0?133:91);
-      const near=Math.abs(north-CAFE_NORTH)<(quality>0?50:34);
-      for(const g of guests)g.person.root.visible=near;
-      if(near&&ambient)animate(dt);
+    plaster:surfaceDetail(std(0xece7db),{scale:74,bump:.0008,variation:.11,world:true}),
+    limestone:surfaceDetail(std(0xbaa98c),{scale:37,bump:.0012,variation:.14,world:true}),
+    timber:surfaceDetail(std(0x806444,.79),{scale:110,bump:.0002,variation:.12}),
+    shutter:surfaceDetail(std(0x4e7778),{scale:160,bump:.0001}),
+    recess:std(0x292b29),iron:std(0x272c2a,.51),pot:std(0xae7657),
+    glass:new T.MeshPhysicalMaterial({color:0x344c50,roughness:.17,metalness:.28,clearcoat:1}),
+    canvas:new T.MeshPhysicalMaterial({color:0xe9dfc8,roughness:.93,sheen:.4,sheenRoughness:.85,side:T.DoubleSide}),
+    ceramic:std(0xf5eddf,.25),leaf:std(0x3c5635),flower:std(0x99526d),
+  };
+}
+
+// A hollow building shell: the windows sit behind actual wall openings and stone reveals.
+export function villageHouse(T,parent,m,{x,n,ground,yaw=0,index=0,cafe=false}){
+  const root=new T.Group();root.name=cafe?'cafe-house':'village-house';
+  root.position.set(x,ground,-n);root.rotation.y=yaw;parent.add(root);
+  const s=workshop(T,root),height=cafe?3.55:4.15+(index%3)*.31;
+  const front=3.0,back=-3.6,length=9.6;
+  s.block(m.plaster,(front+back)/2,height/2,-length/2,front-back,height,.3);
+  s.block(m.plaster,(front+back)/2,height/2,length/2,front-back,height,.3);
+  s.block(m.plaster,back,height/2,0,.3,height,length);
+  s.block(m.plaster,(front+back)/2,height+.05,0,front-back+.28,.24,length+.3);
+  s.block(m.limestone,(front+back)/2,.06,0,front-back+.4,.12,length+.35);
+  s.block(m.recess,front-.32,1.8,0,.035,3.2,length-.2);
+  for(let i=0;i<3;i++){
+    const z=(i-1)*3.2,door=cafe&&i===1,w=door?1.9:1.55,bottom=door?.12:1.0,top=2.86;
+    const sillH=bottom-.06,upperH=height-top;
+    if(sillH>0)s.block(m.plaster,front,sillH/2,z,.30,sillH,3.2);
+    s.block(m.plaster,front,top+upperH/2,z,.30,upperH,3.2);
+    for(const side of [-1,1]){
+      s.block(m.plaster,front,(top+bottom)/2,z+side*(w/2+(3.2-w)/4),.30,top-bottom,(3.2-w)/2);
+      s.block(m.limestone,front+.03,(top+bottom)/2,z+side*(w/2+.065),.37,top-bottom+.17,.13);
+      s.block(m.timber,front-.12,(top+bottom)/2,z+side*(w/2-.055),.095,top-bottom,.065);
+      if(!door){
+        const shutterZ=z+side*(w/2+.45);
+        s.block(m.shutter,front+.17,(top+bottom)/2,shutterZ,.12,top-bottom+.10,.60);
+        for(let l=0;l<14;l++)s.block(m.timber,front+.24,bottom+.08+l*(top-bottom-.1)/14,shutterZ,.022,.025,.51);
+      }
+    }
+    s.block(m.glass,front-.23,(top+bottom)/2,z,.04,top-bottom-.06,w-.14);
+    s.block(m.timber,front-.09,(top+bottom)/2,z,.07,.07,w-.08);
+    s.block(m.timber,front-.09,(top+bottom)/2,z,.07,top-bottom-.08,.065);
+    s.block(m.limestone,front+.055,top+.07,z,.43,.14,w+.26);
+    s.block(m.limestone,front+.14,bottom-.04,z,.59,.13,w+.28);
+  }
+  // Parapet, roof coping, rain pipe and warm stone stair at a real entrance.
+  for(const z of [-4.7,4.7])s.block(m.plaster,-.3,height+.34,z,6.6,.45,.16);
+  s.block(m.plaster,-3.5,height+.34,0,.16,.45,9.3);
+  s.link(m.timber,[3.19,.18,4.5],[3.19,height-.1,4.5],.035);
+  if(cafe){
+    for(let i=0;i<3;i++)s.block(m.limestone,3.3+i*.24,.09-i*.025,0,.27,.12,2.25);
+    // Pergola and fabric awning, kept above seated heads.
+    for(const z of [-4.6,4.6])s.link(m.timber,[5.8,.12,z],[5.8,3.02,z],.065);
+    for(let j=0;j<20;j++)s.block(m.timber,4.4,3.02,-4.55+j*.48,3.12,.11,.08);
+  }else{
+    s.block(m.plaster,-1.35,height+1.12,-.9,3.7,2.25,4.8);
+    s.block(m.limestone,-1.35,height+2.28,-.9,3.91,.16,5.02);
+    for(const z of [-2.2,.35])s.block(m.glass,.52,height+1.15,z,.05,1.36,1.24);
+  }
+  s.finish();root.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true;});
+  return root;
+}
+
+export function buildCafe(T,terrain,template,quality){
+  const m=villageMaterials(T),root=new T.Group();root.name='village-cafe';
+  const n=cafeStation;root.position.set(offsetX(n,-12.4),.13,-n);root.rotation.y=-tangent(n);terrain.add(root);
+  // Local furniture faces the sea (+X); all seat and foot anchors are in metres.
+  const furniture=new T.Group();root.add(furniture);const s=workshop(T,furniture);
+  s.block(m.limestone,0,-.05,0,13,.1,19);
+  villageHouse(T,root,m,{x:-5.2,n:0,ground:0,cafe:true});
+  const tiles=new T.BoxGeometry(.61,.025,.42);
+  for(let i=0;i<19;i++)for(let j=0;j<40;j++){
+    const x=-5.7+i*.64+(j%2)*.22,z=-8.75+j*.445;
+    if(x>-.9)s.add(m.plaster,tiles,x,.014,z);
+  }
+  function chair(x,z,yaw){
+    const chair=new T.Group();chair.position.set(x,0,z);chair.rotation.y=yaw;root.add(chair);
+    const c=workshop(T,chair);
+    for(const dx of [-.22,.22])for(const dz of [-.20,.20])c.link(m.timber,[dx*1.12,.02,dz*1.15],[dx,.47,dz],.024);
+    for(let j=0;j<5;j++)c.block(m.timber,0,.435,-.19+j*.095,.49,.032,.066);
+    for(const dx of [-.22,.22])c.link(m.timber,[dx,.44,-.21],[dx,.96,-.27],.023);
+    for(let j=0;j<4;j++)c.block(m.timber,0,.59+j*.10,-.23-j*.008,.48,.068,.023);
+    c.finish();return chair;
+  }
+  const people=[],placements=[];
+  for(const z of [-4.1,3.1]){
+    const x=2.05;
+    s.add(m.limestone,new T.CylinderGeometry(.66,.66,.055,40),x,.76,z);
+    s.link(m.iron,[x,.04,z],[x,.74,z],.045);
+    for(const sign of [-1,1]){
+      s.link(m.iron,[x,.08,z],[x+sign*.44,.03,z+.31],.023);
+      s.add(m.ceramic,new T.CylinderGeometry(.046,.036,.082,20),x+sign*.26,.827,z+.10);
+      s.add(m.ceramic,new T.TorusGeometry(.025,.008,6,16),x+sign*.32,.829,z+.10);
+      s.add(m.ceramic,new T.CylinderGeometry(.083,.083,.012,28),x+sign*.26,.796,z+.1);
+      const chairX=x+sign*.98,yaw=-sign*Math.PI/2;
+      chair(chairX,z,yaw);placements.push({x:chairX,z,yaw,sign});
+    }
+    // Eight sewn panels create a slightly scalloped, ivory parasol.
+    const points=[],indices=[];
+    for(let ring=0;ring<=10;ring++)for(let j=0;j<=96;j++){
+      const t=ring/10,a=j/96*Math.PI*2,r=1.77*t;
+      points.push(x+r*Math.cos(a),3.12-.63*t-.055*Math.sin(a*8)**2*t*t,z+r*Math.sin(a));
+      if(ring&&j){const k=ring*97+j;indices.push(k-98,k-97,k,k-98,k,k-1);}
+    }
+    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(points,3));g.setIndex(indices);g.computeVertexNormals();
+    s.add(m.canvas,g);s.link(m.timber,[x,.01,z],[x,3.19,z],.037);
+    for(let k=0;k<8;k++){const a=k*Math.PI/4;
+      s.link(m.timber,[x,2.91,z],[x+1.74*Math.cos(a),2.49,z+1.74*Math.sin(a)],.014);
+    }
+  }
+  for(const [x,z] of [[4.8,-7.7],[4.8,7.8],[-1.4,-5.7],[-1.4,6]]){
+    s.add(m.pot,profile(T,[[.02,0,0,.25,.25],[.52,0,0,.37,.37],[.58,0,0,.39,.39]],32),x,0,z);
+    for(let k=0;k<17;k++){
+      const a=k*2.399,r=.1+(k%4)*.08,y=.62+(k%6)*.075;
+      s.link(m.timber,[x,.56,z],[x+Math.cos(a)*r,y+.21,z+Math.sin(a)*r],.009);
+      s.oval(m.leaf,x+Math.cos(a)*r,y+.23,z+Math.sin(a)*r,.15,.095,.13);
+      if(k%3===0)s.oval(m.flower,x+Math.cos(a)*r,y+.32,z+Math.sin(a)*r,.065,.037,.057);
+    }
+  }
+  s.finish();root.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true;});
+  const palette=[0xc4b89d,0x446769,0xa47765,0x48526d];
+  for(const [i,p] of placements.slice(0,[2,3,4,4][quality]).entries()){
+    const h=buildHuman(T,template,{jacket:palette[i],pants:i%2?0x716951:0x30363c,glasses:i===2});
+    // sit() moves the pelvis 0.385 m backwards; locate it over the chair centre.
+    h.root.rotation.y=p.yaw;h.root.position.set(p.x+Math.sin(p.yaw)*.385,0,p.z+Math.cos(p.yaw)*.385);
+    root.add(h.root);h.sit(1,.445,0,i*1.71);h.root.visible=false;people.push(h);
+  }
+  let time=0,last=-Infinity;
+  return {root,people,station:n,
+    update(dt,north){
+      time+=Math.max(0,dt);const visible=Math.abs(north-n)<55;
+      for(const h of people)h.root.visible=visible;
+      if(!visible||time-last<1/(Math.abs(north-n)<25?24:12))return;
+      last=time;people.forEach((h,i)=>h.sit(1,.445,time,i*1.71));
     },
-    frame(camera,t){
-      const wide=Math.max(1,1.52/camera.aspect);
-      const eye=new T.Vector3((2.02-.52*t)*wide,1.24+.055*t,.27-.49*t);
-      const aim=new T.Vector3(0,1.005,0);
-      camera.position.copy(plaza.localToWorld(eye));
-      camera.lookAt(plaza.localToWorld(aim));
-    },
+    reset(){time=0;last=-Infinity;people.forEach((h,i)=>h.sit(1,.445,0,i*1.71));},
   };
 }

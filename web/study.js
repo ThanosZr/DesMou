@@ -7,6 +7,10 @@ const studyWords={
         attemptRetry:'Αντικατάσταση με το δικό μου κείμενο',emptyAttempt:'Δεν υπάρχει αποθηκευμένο πρόχειρο.',
         hint:'Δοκίμασε τη λύση σου σε Markdown. Το πρόχειρο μένει στη συσκευή σου, μόνο για αυτή την έκδοση.',
         syntax:'Σύντομος οδηγός',examples:'Χρησιμοποίησε ## για τίτλο και **έντονα** για έμφαση. Γράψε $x^2$ μέσα στο κείμενο ή $$x^2$$ σε χωριστή γραμμή. Η αποθήκευση εδώ δεν υποβάλλει λύση στο GitHub.',
+        library:'Μελέτες και σημειώσεις',librarySearch:'Αναζήτηση σε όλα τα θέματα και τις εκδόσεις',libraryEmpty:'Δεν βρέθηκαν σημειώσεις ή πρόοδος σε αυτά τα αποτελέσματα.',
+        libraryMore:'Επόμενα αποτελέσματα',libraryStart:'Από την αρχή',libraryRead:'Ανάγνωση σημειώσεων',libraryCopy:'Αντίγραφο στα Έγγραφα',
+        libraryPrivate:'Αναζήτηση μόνο στη συσκευή σου. Το αντίγραφο περιλαμβάνει τις αποθηκευμένες σημειώσεις και την πηγή τους. Τα μη αποθηκευμένα πρόχειρα μένουν στο παράθυρο μελέτης.',
+        libraryChanged:'Οι σημειώσεις άλλαξαν. Διάβασέ τες ξανά πριν δημιουργήσεις αντίγραφο.',librarySaved:'Το ιδιωτικό αντίγραφο αποθηκεύτηκε.',
         pending:'Υπάρχουν μη αποθηκευμένες αλλαγές.',findStep:'Αναζήτηση και στα βήματα',done:'Το ολοκλήρωσα',resume:'Πρώτο εκκρεμές βήμα',count:(a,b)=>a+' από '+b+' ολοκληρωμένα',
         search:'Εύρεση στις σημειώσεις μου',discard:'Να κλείσει η μελέτη και να χαθούν οι μη αποθηκευμένες αλλαγές;',
         changed:'Η πρόοδος άλλαξε σε άλλο παράθυρο. Ελέγξτε την ενημερωμένη έκδοση και δοκιμάστε ξανά.',open:'Μελέτη θέματος',statement:'Εκφώνηση',solution:'Λύση',reveal:'Εμφάνιση λύσης',hide:'Απόκρυψη λύσης',
@@ -28,6 +32,10 @@ const studyWords={
         attemptRetry:'Replace with my text',emptyAttempt:'No draft saved.',
         hint:'Try your own answer in Markdown. The draft stays on this device for this revision only.',
         syntax:'Quick guide',examples:'Use ## for a heading and **bold** for emphasis. Write $x^2$ inline or $$x^2$$ on its own line. Saving here does not submit a solution to GitHub.',
+        library:'Studies and notes',librarySearch:'Search all problems and revisions',libraryEmpty:'No saved notes or progress in these results.',
+        libraryMore:'Next results',libraryStart:'Start again',libraryRead:'Read notes',libraryCopy:'Copy to Documents',
+        libraryPrivate:'Search stays on this device. The copy contains saved notes and their source. Unsaved drafts remain in the study window.',
+        libraryChanged:'Notes changed. Read them again before making a copy.',librarySaved:'The private copy was saved.',
         pending:'There are unsaved changes.',findStep:'Include solution steps',done:'Completed',resume:'First incomplete step',count:(a,b)=>a+' of '+b+' complete',
         search:'Find in my notes',discard:'Close this problem and discard unsaved changes?',
         changed:'Progress changed in another window. Check the updated state and try again.',open:'Study problem',statement:'Statement',solution:'Solution',reveal:'Reveal solution',hide:'Hide solution',
@@ -46,6 +54,71 @@ const studyWords={
         progress:(a,b)=>`${a} of ${b} steps open`,notes:n=>`${n} notes`}
 };
 const studyWord=(key,...args)=>{const v=studyWords[lang==='el'?'el':'en'][key];return typeof v==='function'?v(...args):v;};
+
+function studyLibraryButton(doc=document){
+    const b=doc.createElement('button');b.type='button';b.textContent=studyWord('library');
+    b.dataset.studyLibrary='1';b.onclick=()=>studyLibrary(doc);return b;
+}
+async function studyLibrary(doc=document){
+    const el=(tag,text)=>{const n=doc.createElement(tag);if(text)n.textContent=text;return n;};
+    const button=(key,fn)=>{const b=el('button',studyWord(key));b.type='button';b.onclick=fn;return b;};
+    const dialog=el('dialog');dialog.className='study-dialog study-library';dialog.dataset.studyLibraryDialog='1';
+    dialog.setAttribute('aria-label',studyWord('library'));
+    const head=el('header'),body=el('section'),search=el('input'),status=el('p'),results=el('div'),navigation=el('div');
+    body.className='study-library-body';navigation.className='study-actions';status.setAttribute('role','status');
+    search.type='search';search.maxLength=160;search.placeholder=studyWord('librarySearch');search.setAttribute('aria-label',search.placeholder);
+    search.autofocus=true;let alive=true,serial=0,timer=0,next=null;
+    head.append(el('h2',studyWord('library')),button('close',()=>dialog.close()));
+    const more=button('libraryMore',()=>load(next)),start=button('libraryStart',()=>load(null));more.hidden=true;
+    navigation.append(start,more);body.append(el('p',studyWord('libraryPrivate')),search,status,results,navigation);dialog.append(head,body);
+    dialog.addEventListener('close',()=>{alive=false;serial++;clearTimeout(timer);dialog.remove();},{once:true});
+    async function read(row,item){
+        const area=row.querySelector('.study-library-notes'),readButton=row.querySelector('[data-read-notes]');
+        readButton.disabled=true;
+        try{
+            const snapshot=await wfApi('/api/workflow/study/read',{id:item.id});if(!alive)return;
+            area.replaceChildren();
+            if(!snapshot.value.notes.length)area.append(el('p',studyWord('none')));
+            for(const note of [...snapshot.value.notes].sort((a,b)=>a.line-b.line)){
+                area.append(el('h4',studyWord('line')+' '+note.line),el('pre',note.text));
+            }
+            const noteStatus=el('p');noteStatus.setAttribute('role','status');
+            let created=null;
+            const copy=button('libraryCopy',async()=>{
+                copy.disabled=true;
+                try{
+                    created??=await wfApi('/api/workflow/study/document',{id:item.id,expected:snapshot.revision,lang:lang==='el'?'el':'en'});
+                    if(!alive)return;noteStatus.textContent=studyWord('librarySaved');
+                    await docsRefresh();if(!alive)return;dialog.close();docsOpenEditor(created.id);
+                }catch(e){if(alive)noteStatus.textContent=studyWord(e.status===409?'libraryChanged':'failed');}
+                finally{if(alive)copy.disabled=false;}
+            });
+            copy.disabled=!snapshot.value.notes.length;area.append(copy,noteStatus);
+        }catch(e){if(alive)area.replaceChildren(el('p',studyWord('failed')));}
+        finally{if(alive)readButton.disabled=false;}
+    }
+    async function load(before){
+        clearTimeout(timer);const request=++serial,q=search.value;
+        more.disabled=start.disabled=true;status.textContent=studyWord('loading');results.replaceChildren();
+        try{
+            const found=await wfApi('/api/workflow/study/search',{query:q,before});if(!alive||request!==serial)return;
+            next=found.next;more.hidden=next===null;
+            status.textContent=found.items.length?'':studyWord('libraryEmpty');
+            for(const item of found.items){
+                const row=el('article');row.className='study-library-item';row.dataset.studyRecord=item.id;
+                row.append(el('h3',item.title),el('p',item.repo+' · '+item.path),el('code',item.sha),
+                    el('p',studyWord('notes',item.notes)+' · '+studyWord('done')+': '+item.done));
+                for(const snippet of item.snippets)row.append(el('p',studyWord('line')+' '+snippet.line+': '+snippet.text+(snippet.truncated?'…':'')));
+                const open=button('libraryRead',()=>read(row,item)),notes=el('div');open.dataset.readNotes='1';notes.className='study-library-notes';
+                row.append(open,notes);results.append(row);
+            }
+        }catch(e){if(alive&&request===serial){status.textContent=studyWord('failed');more.hidden=true;}}
+        finally{if(alive&&request===serial)more.disabled=start.disabled=false;}
+    }
+    search.oninput=()=>{serial++;clearTimeout(timer);more.disabled=true;timer=setTimeout(()=>load(null),200);};
+    search.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();load(null);}};
+    doc.body.append(dialog);dialog.showModal();await load(null);
+}
 function studySections(text){
     const lines=mdSplit(text),blocks=mdParse(text),label=b=>lines[b.line-1].replace(/^\s*#{1,6}\s*/,'').replace(/\s*#+\s*$/,'').trim();
     const heading=(b,re)=>b.t==='h'&&re.test(wfNorm(label(b)));

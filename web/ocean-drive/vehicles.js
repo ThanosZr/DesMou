@@ -5,6 +5,7 @@ import { animateAxles, suspension } from './motion.js';
 import { buildCockpit } from './cockpit.js';
 import { streetEffects } from './street-light.js';
 import { farVehicle } from './assembly.js';
+import { coachFinish } from './finishes.js';
 
 const VEHICLES = {
   coupe: { length:4.53, width:1.96, axles:[-1.61,1.30] },
@@ -61,9 +62,7 @@ export function vehicleFactory(THREE, coupe, headTemplate) {
     const low=distant[type]?.clone(true);
     if(low){low.visible=false;body.add(low);}
     root.add(body);
-    const paint = new THREE.MeshPhysicalMaterial({
-      name:"Coach finish", color, roughness:.22, metalness:.62, clearcoat:.99, clearcoatRoughness:.095,
-    });
+    const paint = coachFinish(THREE,color,type==='roadster');
     let tail, front, reverse;
     const lamps = (source,emission) => {
       const lens = source.clone();

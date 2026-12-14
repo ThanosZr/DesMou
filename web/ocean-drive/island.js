@@ -4,8 +4,9 @@ import { bounds } from './route.js';
 import { mediterranean } from './mediterranean.js';
 import { pearlFinish, PEARL } from './pearl.js';
 import { linen, locks, sunglasses } from './tailor.js';
-import { village } from './village.js';
+import { village } from './plaza.js';
 import { landscape } from './balearic.js';
+import { buildCafe } from './village.js';
 
 export async function buildIsland(T,Loader,scene,renderer,onAsset,quality){
   const {bank,car,humanHead,palmStraight,palmBend}=await loadModels(T,Loader,renderer,onAsset,true);
@@ -26,9 +27,10 @@ export async function buildIsland(T,Loader,scene,renderer,onAsset,quality){
   const sea=mediterranean(T,terrain,quality,renderer,scene);
   const shore=landscape(T,terrain,bank,quality,[palmStraight.scene,palmBend.scene]);
   const cafe=village(T,terrain,humanHead.scene,quality);
+  const harbour=buildCafe(T,terrain,humanHead.scene,quality);
   let dark=false;
   return {
-    terrain,vehicles,player,paintwork,island:true,cafe,
+    terrain,vehicles,player,paintwork,island:true,cafe,harbour,
     light(night,dusk,direction){
       dark=night;shades.visible=!night;
       sea.light(night,dusk,direction);
@@ -36,11 +38,12 @@ export async function buildIsland(T,Loader,scene,renderer,onAsset,quality){
     },
     reflect:sea.reflect, reflectCar:pearl.draw, dispose(){pearl.dispose();sea.dispose();},
     advanceTraffic(){},
-    resetTraffic(){player.reset();sea.reset();},
+    resetTraffic(){player.reset();sea.reset();cafe.reset();harbour.reset();},
     limitDriver(_,goal){return {x:bounds(goal.north,goal.x),north:goal.north};},
     updateView(north,dt,pose,view,ambient){
       cafe.update(north,dt,ambient);
       if(ambient){sea.update(dt);shore.advance(dt);}
+      harbour.update(ambient?dt:0,north);
       player.root.position.set(pose.x,0,-north);
       player.root.rotation.y=Math.PI-pose.heading;
       player.body.visible=view!=='road';

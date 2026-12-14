@@ -16,8 +16,11 @@ export function pearlFinish(T,paint,scene,renderer,vehicles,quality){
   }):null;
   const probe=new T.PerspectiveCamera(91,2,.26,115);
   const local=new T.Matrix3(),gain={value:0};
-  paint.customProgramCacheKey=()=>high?'pearl-side':'pearl';
-  paint.onBeforeCompile=shader=>{
+  // Compose the filtered clearcoat grain and side view on the same material.
+  const surface=paint.onBeforeCompile,key=paint.customProgramCacheKey();
+  paint.customProgramCacheKey=()=>key+(high?'-pearl-side':'-pearl');
+  paint.onBeforeCompile=(shader,activeRenderer)=>{
+    surface.call(paint,shader,activeRenderer);
     if(high)Object.assign(shader.uniforms,{
       streetView:{value:target.texture},streetRotation:{value:local},streetGain:gain,
     });

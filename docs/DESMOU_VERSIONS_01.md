@@ -130,3 +130,12 @@ Branch `lab-desmou-0.44.0-human-model` from 0.43.0 at `c6bf810116604bd37c902b932
 ## 0.46.0 · 12/12/2026 · candidate
 
 lab-desmou-0.46.0-ibiza-coast on c6bf810116604bd37c902b9326b929a95f58ab85. D468–470, OPT-076. [Ibiza](DESMOU_IBIZA_046.md) adds a coastal drive, route selection and timed runs, water reflections, a moving roadside camera and optional engine audio. Incorporates the unshipped model, dynamics and study work of 0.45. Visual acceptance, CI on this candidate and main promotion remain open.
+
+
+## 0.49.0 · 14/12/2026 · Pearl detail and private study notebook
+
+Branch `lab-desmou-0.49.0-pearl-detail`, parent `4132f5d96ec1e82a7c014d656a7060e5d1641919`. Base CI independently verified 21/21 at that SHA. [Candidate scope and acceptance](DESMOU_PEARL_DETAIL_049.md), decisions D482–D484 in the joined ledger, optimization OPT-077. New renderer finishes and a reusable populated café; bounded cross-revision private note search and guarded copy to Documents. No main promotion authorization for this version. Final lab SHA, remote ref verification and CI run IDs are recorded in the verified handoff, after this commit exists. No claim of closed photorealism, physical-GPU qualification, S007 epics or live R52 acceptance.
+
+## 0.50.0 · 14/12/2026 · Ibiza Terrace
+
+[Film and integration](DESMOU_TERRACE_050.md) on lab-desmou-0.50.0-ibiza-terrace combines both 0.49 candidates. Pearl Drive (D479–481) adds the camera, private attempts and P10. Pearl detail (D482–484) adds finishes, a second café, notebook search and guarded Documents copy. D485–487 cover integration, new media and the shared revision boundary. Package numbering is independent.

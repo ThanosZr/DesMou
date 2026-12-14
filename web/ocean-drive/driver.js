@@ -6,7 +6,7 @@ export const ROADSTER_STATION=Object.freeze({
 });
 
 export function buildDriver(T,body,column,wheel,headTemplate,station=ROADSTER_STATION) {
-  const human=buildHuman(T,headTemplate);
+  const human=buildHuman(T,headTemplate,{jacket:0xc9c1ae,trim:0x9b927f,pants:0x303945});
   body.add(human.root);
   const update=(steer,night,dt=0,pose={})=>human.drive(column,wheel,steer,night,dt,pose,station);
   update(0,false);

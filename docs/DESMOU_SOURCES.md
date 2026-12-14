@@ -216,3 +216,8 @@ MakeHuman system graphical assets under CC0 1.0, separately licensed from applic
 ## D468 · Ibiza
 
 Original parametric route, landscape, maritime geometry, vegetation clusters, material shaders, procedural audio and camera movement. All third-party assets reuse the sources, hashes and licences already recorded for the street, driver and scene libraries. The island requests asphalt and normals, pavers, sand, grass, palm texture and two palm models, car and clothed human. The standalone preview carries source credits and MIT notices. No new external asset, recording or owner reference image has been incorporated.
+
+
+## 0.49 · Original surfaces and village café
+
+`web/ocean-drive/finishes.js` and `village.js` are original DesMou code: metre-scale filtered surface fields, hollow near-house shells, furniture, parasols and placement of the existing articulated human. No new mesh, texture, external image service or runtime package is imported. Driver/car changes reuse the existing audited assets and pinned scene engine. The owner-provided Spyder Pearl film is a private visual reference, not a shipped asset. Browser-only local verification used npm `@sparticuz/chromium@158.0.1` because this host's system Chromium binary was absent; it is not an application dependency or CI dependency. Its observed npm integrity was `sha512-Dke+49EVhHZTFiaNV65V7+U0WCQMvQp1cDSs14zy5lSPu5hQgkv0Z13L9JOCfTKMGImHEhN9R/BlOugLE+G5Vw==`. No permissions or web-security flags from that package's recommended launch arguments were adopted.

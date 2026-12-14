@@ -31,7 +31,7 @@ const ISLAND_SUNSET={...DUSK,direction:new THREE.Vector3(.89,.106,-.44).normaliz
 const NIGHT_SUN = new THREE.Vector3(-.7,-.58,.4).normalize();
 
 // Render the same atmosphere into the background and the PBR environment.
-function sky(scene, renderer) {
+function sky(scene, renderer, quality) {
   const night = { value: 0 };
   const material = new THREE.ShaderMaterial({
     side: THREE.BackSide,
@@ -105,28 +105,36 @@ function sky(scene, renderer) {
       scene.environmentIntensity = key.environment;
     },
     reflectStreet(world,isNight,north,east) {
-      // One filtered street probe per lighting preset. Exclude the cars
-      // themselves and reuse the map for all bodywork and windows.
-      if (!street.has(isNight)) {
+      // Refresh by 40 m route cells. Retain at most one probe for each light preset.
+      // The old GPU target is released only after all consumers use the replacement.
+      const zone=world.island?Math.floor(north/40):0,previous=street.get(isNight);
+      if (!previous||previous.zone!==zone) {
         const auto=renderer.shadowMap.autoUpdate;
+        const visible=world.vehicles.visible;
         world.vehicles.visible=false;
         renderer.shadowMap.autoUpdate=false;
         try {
           const position=new THREE.Vector3(east,1.32,-north-(world.island?0:12));
-          street.set(isNight,pmrem.fromScene(scene,0,.25,95,{position,size:world.island?128:64}));
+          const target=pmrem.fromScene(scene,0,.25,95,{position,size:world.island&&quality>=2?128:64});
+          street.set(isNight,{zone,target});
         } finally {
-          world.vehicles.visible=true;
+          world.vehicles.visible=visible;
           renderer.shadowMap.autoUpdate=auto;
         }
-      }
-      for (const paint of world.paintwork) {
-        paint.envMap=street.get(isNight).texture;
-        paint.envMapIntensity=isNight===true ? 1.55 : .86;
-        paint.needsUpdate=true;
+        for (const paint of world.paintwork) {
+          const first=!paint.envMap;
+          paint.envMap=street.get(isNight).target.texture;
+          paint.envMapIntensity=isNight===true ? 1.55 : .98;
+          if(first)paint.needsUpdate=true;
+        }
+        previous?.target.dispose();
+      }else for(const paint of world.paintwork){
+        paint.envMap=previous.target.texture;
+        paint.envMapIntensity=isNight===true?1.55:.98;
       }
     },
     dispose() {
-      for (const map of street.values()) map.dispose();
+      for (const map of street.values()) map.target.dispose();
       for (const map of maps.values()) map.dispose();
       pmrem.dispose();
     },
@@ -273,7 +281,7 @@ export async function mountOceanDrive(view, {
     const build=island?(await import('./island.js')).buildIsland:buildOceanWorld;
     world = await build(THREE,GLTFLoader,scene,renderer,onAsset,quality);
     if (signal.aborted) { release(); return null; }
-    atmosphere = sky(scene, renderer);
+    atmosphere = sky(scene, renderer, quality);
 
     if(!island)asphaltReflection = roadReflection(renderer,scene,camera,world);
   } catch (error) {
@@ -521,9 +529,10 @@ export async function mountOceanDrive(view, {
     }
     try {
       const preset=dusk?"dusk":night;
-      if (reflectedNight!==preset) {
+      const probeKey=String(preset)+':'+(island?Math.floor(north/40):0);
+      if (reflectedNight!==probeKey) {
         atmosphere.reflectStreet(world,preset,north,island?x:-1);
-        reflectedNight=preset;
+        reflectedNight=probeKey;
       }
       world.reflectCar?.(now,x,north,heading,cameraMode==='pearl'&&!automatic?'chase':cameraMode,preset);
       mirror(now);

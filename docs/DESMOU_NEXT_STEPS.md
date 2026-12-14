@@ -1,8 +1,18 @@
 # DesMou · Ενεργό πλάνο · v0.4 · 26/11/2026
 
+**14/12/2026 · 0.50 · D485–D487.** [Ibiza Terrace](DESMOU_TERRACE_050.md) on lab-desmou-0.50.0-ibiza-terrace joins the two 0.49 branches. Verify the four workflows against the exact merge commit. Keep all labs and wait for separate approval for main.
+
+**Next review.** Play the film with music on and repeat off, then try the separate interactive Pearl camera. Check the first drive and 40 m reflection changes on the target device. Try a private answer and a guarded copy of a saved note with a student. The sandbox still needs the real roles, configuration, licensed submission and independent review before signed-out P10. School deployment remains separate under D462.
+
+## Previous candidates
+
 **14/12/2026 · 0.49 · D479–D481.** [Pearl Drive, local timing and review](DESMOU_PEARL_049.md) on `lab-desmou-0.49.0-pearl-drive`, based on main and the 0.48 lab at `4132f5d96ec1e82a7c014d656a7060e5d1641919`. Verify the four workflows on the new lab SHA. Retain all labs and wait for separate approval before promoting this candidate. Ibiza Flight remains the default.
 
 **Next review.** Compare the ten-second Spyder Pearl and interactive camera sequences. Prioritise distinct faces, gaze, fabric, the vehicle silhouette, natural vegetation and cold start. Try a private answer on a clean device with a student before revealing the steps. Run P10 after the real licensed R52 review and merge. The live sandbox currently only has its README. Keep the independent School rollout under D462.
+
+**14/12/2026 · 0.49 · D482–D484.** Continue from certified 0.48 main `4132f5d96ec1e82a7c014d656a7060e5d1641919` on `lab-desmou-0.49.0-pearl-detail`. The [Pearl detail and private study notebook](DESMOU_PEARL_DETAIL_049.md) keeps Ibiza Flight as the Entry/Home default, with Miami 3D and poster alternatives. It adds reusable surface finishes, a seated village café and cross-revision private notes → Documents. Preserve every lab ref. Run all four CI workflows on the final lab SHA; main promotion needs its own authorization.
+
+**Next acceptance.** Review the actual 0.48/0.49 renderer comparison against Spyder Pearl, then measure the first frame and moving village on a physical GPU before adding more geometry. The interactive scene remains visibly below the film's photorealism. S007's notebook slice is implemented; representative-student usability and unified discovery remain open. R52 needs owner setup of the live sandbox and a real licensed submission through two independent reviewers and a coordinator. The 14 December read-only check still reports 3 PASS, 3 INFO, 6 FAIL and 1 WARN.
 
 **14/12/2026 · 0.48 · D476–D478.** The owner selected Ibiza Flight for startup and Home, superseding D473–D474 for presentation. Check the [candidate and remaining acceptance](DESMOU_FLIGHT_048.md). The lab is `lab-desmou-0.48.0-ibiza-flight`, parent `2ed231668887bd00865e2803f34f72c74bc3c4ff`. The owner requested promotion of this candidate after successful CI on its exact SHA. Retain all labs.
 

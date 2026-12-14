@@ -151,3 +151,22 @@ Private notes are keyed by repository, source path, blob SHA and original source
 **D480 · S007.** A student may attempt a solution privately before revealing the worked answer. Bind Markdown to the exact source version in the existing local study record. Require separate conflict review for a changed draft and preserve older attempts in history. This does not submit a solution.
 
 **D481 · R52.** For merged course Markdown submissions add a read-only check of the stamped row on the default branch. Require matching reviewed content and independent review. An incomplete tree fails the check. Keep real participant, licence and signed-out UI verification open until demonstrated on the configured sandbox.
+
+
+## 14 December 2026 · Pearl detail and saved study notebook
+
+The detail branch used D479–D481 independently. The integrated ledger maps those entries to D482–D484 and retains the original IDs in its parent commit.
+
+**D482 · USER scope and renderer implementation.** Continue the interactive scene from the certified 0.48 SHA, using the existing Spyder Pearl film as a visual benchmark for driver, car finish, village and café people. Ibiza Flight remains the Entry/Home default. Implement original procedural PBR detail, rigid sunglasses, varied cloth, hollow house openings, a terrain-aligned café and articulated seated actors with planted feet and independent conversation phases. Reuse the existing human/car engine and audited assets. Capture actual rendering; retain human visual approval and real-GPU timing as open gates. The film benchmark is not imported into Git.
+
+**D483 · S007 / R52 local product slice.** Search saved notes and completion records across exact source revisions from Documents or the GitHub workflow. Ignore accents and case, cap each storage page and response, and keep notes on this device. A fresh revision-guarded action creates a new private Markdown document containing only saved notes and exact source provenance. Unsaved drafts and source solution text are not copied. No submission, approval, role or publication is implied. S007 T004, T006-A and T007 remain partial epics. A fresh read-only R52 sandbox check still reports 3 PASS, 3 INFO, 6 FAIL and 1 WARN; missing roles/protections and the real-person licensed submission gate stay open.
+
+**D484 · Verification and branch boundary.** Work on `lab-desmou-0.49.0-pearl-detail` from `4132f5d96ec1e82a7c014d656a7060e5d1641919`. Preserve all lab refs, finish local review/privacy checks before one final push, and run CI on the resulting SHA. The previous main authorization covered 0.48 only. Record exact final SHA/jobs in the handoff after verification. See [the candidate](DESMOU_PEARL_DETAIL_049.md).
+
+## 14 December 2026 · Ibiza Terrace 0.50
+
+**D485 · Integration.** The owner requested both 0.49 lines in a new lab with CI. Merge Pearl Drive and Pearl Detail with both parents, retaining all labs. Keep two distinct terraces at stations 69 and 121. Compose the filtered surface shader with Pearl lighting and one daytime pair of glasses. The two cafés reset together. Separate approval is required for main.
+
+**D486 · Entry and Home.** Replace both local encodes of Ibiza Flight and the separate score. The final dive ends at a seafront café with two adults drinking beer and the DesMou mark over visible water. Preserve independent music, effects, replay, reduced motion and the explicit poster and Miami choices. See [production and acceptance](DESMOU_TERRACE_050.md).
+
+**D487 · Private study.** The notes index and guarded Documents copy coexist with attempts stored against the exact source revision. Saving an attempt invalidates a stale copy request. Attempt text remains outside the notes index, copied Markdown and community submissions. R52 P10 still requires an actual reviewed submission.

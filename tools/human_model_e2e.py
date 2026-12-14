@@ -87,7 +87,7 @@ SETUP = r'''async ({legacy,sceneMode})=>{
  const vehicles={},vehicleModels={};for(const type of ['coupe','sedan','crossover']){
   vehicleModels[type]=factory.makeVehicle(type,0x397d7b,0);vehicles[type]=modelStats(vehicleModels[type].root);
  }
- Object.assign(review,{rig,body,column,wheel,human,legacy,vehicleModels});
+ Object.assign(review,{rig,body,column,wheel,human,legacy,vehicleModels,head});
  const bounds=new T.Box3().setFromObject(body,true),dimensions=bounds.getSize(new T.Vector3()).toArray();
  return {human:{...modelStats(body),dimensions_m:dimensions},roadster:modelStats(rig.root),vehicles};
 }'''
@@ -208,6 +208,35 @@ def run(browser, server, output, legacy=False, whole_scene=False):
             r.scene.add(model.root);r.render([2.5,2.2,2.6],[.2,.9,0]);result[name]=await r.time();r.scene.remove(model.root);
         }return result;
     }''')
+    if not legacy:
+        report['cafe'] = page.evaluate('''async()=>{
+            const r=review,{T}=r,{buildCafe}=await import('/ocean-drive/village.js');
+            const cafe=buildCafe(T,r.scene,r.head,2),fail=(ok,why)=>{if(!ok)throw Error(why);};
+            fail(cafe.people.length===4,'High quality cafe population');
+            cafe.update(0,cafe.station);cafe.root.updateMatrixWorld(true);
+            const anchors=cafe.people.map(h=>h.skeleton.bones.filter(b=>/ankle|pelvis/.test(b.name)).map(b=>b.matrixWorld.clone()));
+            const heads=cafe.people.map(h=>h.skeleton.bones.find(b=>b.name==='head').quaternion.clone());
+            let drift=0;
+            for(let frame=0;frame<120;frame++){
+                cafe.update(1/24,cafe.station);cafe.root.updateMatrixWorld(true);
+                cafe.people.forEach((h,i)=>h.skeleton.bones.filter(b=>/ankle|pelvis/.test(b.name)).forEach((b,j)=>{
+                    b.matrixWorld.elements.forEach((v,k)=>{drift=Math.max(drift,Math.abs(v-anchors[i][j].elements[k]));});
+                }));
+            }
+            fail(drift<1e-8,'cafe feet and seat anchors drift');
+            fail(cafe.people.every((h,i)=>!h.skeleton.bones.find(b=>b.name==='head').quaternion.equals(heads[i])),'conversation motion');
+            cafe.update(0,cafe.station+150);fail(cafe.people.every(h=>!h.root.visible),'distant actors retained');
+            const paused=cafe.people.map(h=>h.skeleton.bones.map(b=>b.quaternion.clone()));
+            for(let j=0;j<20;j++)cafe.update(0,cafe.station);
+            fail(cafe.people.every((h,i)=>h.skeleton.bones.every((b,j)=>b.quaternion.equals(paused[i][j]))),'reduced motion moves actors');
+            const c=cafe.root.position;
+            const sun=r.scene.children.find(o=>o.isDirectionalLight&&o.castShadow);
+            sun.target.position.copy(c);sun.position.copy(c).add(new T.Vector3(7,12,8));
+            Object.assign(sun.shadow.camera,{left:-14,right:14,top:14,bottom:-14});sun.shadow.camera.updateProjectionMatrix();
+            r.render([c.x+11,3.8,c.z+11],[c.x-1,1.3,c.z]);
+            return {actors:cafe.people.length,conversation_samples:120,anchor_drift_m:drift,distant_culling:true,reduced_motion:true};
+        }''')
+        shot('cafe-seated')
     page.close()
     if whole_scene:
         page = page_for(browser, server)

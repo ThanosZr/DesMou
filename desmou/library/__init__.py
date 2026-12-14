@@ -199,6 +199,18 @@ class Library:
         with closing(connect(self.paths.database)) as db:
             return [record(r) for r in db.execute('SELECT r.* FROM heads h JOIN revisions r USING(revision) WHERE h.kind=? AND r.data IS NOT NULL ORDER BY h.entity_id', (kind,))]
 
+    def page(self, kind, before=None, limit=64):
+        """Recent current records, with a bounded keyset page; no schema or startup index."""
+        if kind not in FIELDS or type(limit) is not int or not 1 <= limit <= 64:
+            raise ValueError('invalid library page')
+        if before is not None and (type(before) is not int or not 0 < before < 2**63):
+            raise ValueError('invalid library cursor')
+        with closing(connect(self.paths.database, readonly=True)) as db:
+            rows = db.execute('SELECT r.* FROM revisions r JOIN heads h USING(revision) '
+                              'WHERE h.kind=? AND r.data IS NOT NULL AND r.seq<? '
+                              'ORDER BY r.seq DESC LIMIT ?', (kind, before or 2**63-1, limit+1)).fetchall()
+            return [(r['seq'], record(r)) for r in rows[:limit]], len(rows) > limit
+
     def history(self, kind, entity_id):
         with closing(connect(self.paths.database)) as db:
             return [record(r) for r in db.execute('SELECT * FROM revisions WHERE kind=? AND entity_id=? ORDER BY seq', (kind, entity_id))]

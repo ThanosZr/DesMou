@@ -1,6 +1,7 @@
-import { portrait, eyePair } from './portrait.js';
+import { portrait, eyePair, sunglasses } from './portrait.js';
 import { profile, workshop } from './coachwork.js';
 import { fitGrip, drivingHand, WRIST } from './hands.js';
+import { surfaceDetail } from './finishes.js';
 
 // Metre-scale rig with a reviewed CC0 anatomical head. Clothing shares one skeleton; palms and
 // shoes attach to its wrists and ankles. Geometry is compiled only at init.
@@ -50,7 +51,7 @@ function headModel(T,template,m) {
   return root;
 }
 
-export function buildHuman(T,headTemplate) {
+export function buildHuman(T,headTemplate,appearance={}) {
   const root=new T.Group();root.name='articulated-driver';
   const mat=(name,color,roughness=.8)=>new T.MeshStandardMaterial({name,color,roughness});
   const m={skin:mat('Skin',0xcda58f,.68),
@@ -59,12 +60,17 @@ export function buildHuman(T,headTemplate) {
     hide:mat('Leather glove',0x442f25,.57),edge:mat('Leather seams',0x201916,.7),lining:mat('Glove lining',0x211c1b,.8),
     piping:mat('Stitch',0xb58a5b,.78),metal:mat('Zip and buttons',0x8d959b,.35),shoe:mat('Shoes',0x352c28,.68),sole:mat('Rubber soles',0x181b1e,.95)};
   m.metal.metalness=.65;
+  m.cloth=new T.MeshPhysicalMaterial({name:'Cotton jacket',color:appearance.jacket??0x283739,
+    roughness:.91,sheen:.5,sheenRoughness:.85,sheenColor:0xd9d3c3});
+  surfaceDetail(m.cloth,{scale:350,bump:.00009,variation:.08});
+  m.pants.color.setHex(appearance.pants??0x303338);
+  if(appearance.trim!==undefined)m.cuff.color.setHex(appearance.trim);
   const grain=new Uint8Array(128*128);
   for(let i=0;i<grain.length;i++)grain[i]=118+((i*17713^(i>>3)*7919)%43)+((i+(i>>7))%4===0?37:0);
   const weave=new T.DataTexture(grain,128,128,T.RedFormat);
   weave.wrapS=weave.wrapT=T.RepeatWrapping;weave.generateMipmaps=true;
   weave.minFilter=T.LinearMipmapLinearFilter;weave.magFilter=T.LinearFilter;weave.needsUpdate=true;
-  for(const mat of [m.cloth,m.pants]){mat.bumpMap=weave;mat.bumpScale=.000001;mat.side=T.DoubleSide;mat.vertexColors=true;}
+  for(const mat of [m.cloth,m.pants]){mat.bumpMap=weave;mat.bumpScale=.00007;mat.side=T.DoubleSide;mat.vertexColors=true;}
 
   const bones=[],ids={},bone=(name,parent,position,rotation=0)=>{
     const b=new T.Bone();b.name=name;b.position.set(...position);b.rotation.z=rotation;
@@ -141,6 +147,7 @@ export function buildHuman(T,headTemplate) {
     }
   },torsoWeight);
   const headGroup=headModel(T,headTemplate,m);head.add(headGroup);
+  if(appearance.glasses)sunglasses(T,headGroup);
   const surface=headGroup.getObjectByName('anatomical-head');
   const headSource=new T.Group();headSource.name='head-skin';surface.removeFromParent();
   surface.geometry.morphAttributes.position[0].applyMatrix4(head.matrixWorld);
@@ -282,7 +289,7 @@ export function buildHuman(T,headTemplate) {
     finish();
   }
   // Generic chair, separate from the driver. Keep both soles planted throughout.
-  function sit(fraction=1,height=.445){
+  function sit(fraction=1,height=.445,time=0,phase=0){
     resetPose();const t=smooth(fraction),lean=.36*Math.sin(Math.PI*t);
     hips.position.set(0,.927+(clamp(height,.37,.52)+.102-.927)*t,-.385*t);
     spine.rotation.x=lean;neck.rotation.x=-.64*lean;
@@ -290,6 +297,14 @@ export function buildHuman(T,headTemplate) {
     finish();
     for(const l of legs)targetLeg(l,l.side*.107,.066,.005);
     for(const a of arms)reach(a.side,[a.side*(.251-.105*t),1.005-.286*t,-.048+.036*t]);
+    // Restrained seated conversation: anchored soles/hips, separate head and wrist targets.
+    if(t===1){
+      chest.rotation.x=.014*Math.sin(time*1.35+phase);
+      head.rotation.y=.12*Math.sin(time*.49+phase);head.rotation.x=.025*Math.sin(time*.81+phase);
+      clock=time+phase;expression(0);
+      const gesture=.5+.5*Math.sin(time*.64+phase);
+      reach(1,[.19,.73+.075*gesture,.014+.075*gesture]);
+    }
     finish();
   }
   function reach(side,target){

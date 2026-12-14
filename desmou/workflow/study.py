@@ -1,6 +1,7 @@
 """Private revision-specific study notes. Never a publication/review record."""
 import hashlib
 import re
+import unicodedata
 
 from desmou.workflow.github import REPO
 
@@ -63,3 +64,57 @@ def history(library, value):
     ordered = sorted(rows, key=lambda r: r.value['seen'], reverse=True)
     return {'versions': [{'id': r.entity_id, 'sha': r.value['sha'], 'seen': r.value['seen'],
                           'notes': len(r.value['notes'])} for r in ordered[:24]], 'more': len(ordered) > 24}
+
+
+def normalized(text):
+    return ''.join(c for c in unicodedata.normalize('NFD', text.casefold()) if unicodedata.category(c) != 'Mn')
+
+
+def search(library, query, before=None):
+    """Local notes/progress across problems and exact source revisions. No source fetch."""
+    if not valid_text(query, 160):
+        raise ValueError('invalid study query')
+    terms = normalized(query).split()
+    rows, more = library.page('study', before)
+    result, cursor = [], None
+    for i, (seq, row) in enumerate(rows):
+        value = row.value
+        if not value['notes'] and not value.get('done'):
+            continue
+        metadata = normalized(' '.join(value[k] for k in ('title', 'path', 'repo', 'sha')))
+        missing = [term for term in terms if term not in metadata]
+        matches = []
+        for note in value['notes']:
+            text = normalized(note['text']) if missing else ''
+            if all(term in text for term in missing):
+                matches.append(note)
+                if len(matches) == 3:
+                    break
+        if matches or not missing:
+            result.append({'id': row.entity_id, 'revision': row.revision, 'title': value['title'],
+                           'repo': value['repo'], 'path': value['path'], 'sha': value['sha'],
+                           'notes': len(value['notes']), 'done': len(value.get('done', [])),
+                           'snippets': [{'line': note['line'], 'text': note['text'][:240],
+                                         'truncated': len(note['text']) > 240} for note in matches[:3]]})
+            if len(result) == 25:
+                cursor = seq if more or i < len(rows)-1 else None
+                break
+    else:
+        cursor = rows[-1][0] if more and rows else None
+    return {'items': result, 'next': cursor}
+
+
+def document_text(value, lang):
+    """Copy only the person's saved notes, with literal text and immutable provenance."""
+    el = lang == 'el'
+    title = 'Προσωπικές σημειώσεις μελέτης' if el else 'Private study notes'
+    def literal(text):
+        fence = '`' * max(3, 1 + max((len(x) for x in re.findall(r'`+', text)), default=0))
+        return fence + 'text\n' + text + '\n' + fence
+    parts = ['# ' + title, ('Ιδιωτικό αντίγραφο αποθηκευμένων σημειώσεων. Δεν αποτελεί ελεγμένη λύση.' if el else
+                            'Private copy of saved notes. This is not a reviewed solution.'),
+             '## ' + ('Πηγή και έκδοση' if el else 'Source and revision'),
+             literal('\n'.join(value[k] for k in ('title', 'repo', 'path', 'sha')))]
+    for note in sorted(value['notes'], key=lambda n: n['line']):
+        parts += ['## ' + ('Γραμμή πηγής ' if el else 'Source line ') + str(note['line']), literal(note['text'])]
+    return title, '\n\n'.join(parts) + '\n'

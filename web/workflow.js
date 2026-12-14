@@ -128,6 +128,7 @@ Object.assign(wfWords.el,{chooseOptionalPdf:'Επισύναψη PDF (προαι�
 const wfw=(k,n,m)=>{const s=(wfWords[typeof lang==='string'&&lang==='el'?'el':'en'][k])??wfWords.en[k]??k;return s.replace('{n}',n===undefined?'':String(n)).replace('{a}',n===undefined?'':String(n)).replace('{b}',m===undefined?'':String(m));};
 // The backend's reasons are English (logs, tests); in Greek they are shown with these renderings.
 const WF_EL=[
+    [/^no saved notes$/,'Δεν υπάρχουν αποθηκευμένες σημειώσεις'],
     [/^only Markdown solutions can remove their PDF$/,'Η αφαίρεση του PDF γίνεται στις λύσεις Markdown'],
     [/^the figure is not a PNG or JPEG$/,'Το σχήμα δεν είναι PNG ή JPEG'],
     [/^the submission must have exactly one solution$/,'Η υποβολή πρέπει να περιέχει ακριβώς μία λύση'],
@@ -236,6 +237,7 @@ function wfCopy(text){try{navigator.clipboard.writeText(text);wf.message=wfw('co
 function wfRender(panel){
     const root=node('div');root.className='wf-root';root.dataset.wfRoot='1';
     const head=node('div');head.className='planner-head';head.append(node('h2',wfw('title')),node('p',wfw('intro')));root.append(head);
+    head.append(studyLibraryButton(panel.ownerDocument));
     const status=node('p',wf.message);status.className='planner-status';status.setAttribute('role','status');status.dataset.wfMessage='1';root.append(status);  // moved under the bar once the status is known
     const s=wf.status;
     if(!s){root.append(node('p',wfw('busy')));panel.replaceChildren(root);return;}

@@ -192,6 +192,33 @@ def run(browser, server, fake, screenshots=None):
     assert dialog.evaluate('(d) => d.scrollWidth <= d.clientWidth + 1')
     if screenshots:
         dialog.screenshot(path=screenshots / 'study-mobile.png')
+    dialog.get_by_role('button', name='Κλείσιμο', exact=True).click()
+    # S007/R52: all saved revisions remain searchable offline and copy only private notes.
+    page.evaluate("workspaceOpen('docs')")
+    page.locator('[data-study-library]').last.click()
+    shelf = page.locator('[data-study-library-dialog]')
+    expect(shelf).to_be_visible()
+    shelf.get_by_role('searchbox').fill('δευτερου')
+    shelf.get_by_role('searchbox').press('Enter')
+    expect(shelf.locator('[data-study-record]')).to_have_count(1)
+    shelf.get_by_role('button', name='Ανάγνωση σημειώσεων', exact=True).click()
+    expect(shelf.locator('.study-library-notes')).to_contain_text('Νεότερη σημείωση δεύτερου βήματος.')
+    expect(shelf.locator('.study-library-notes')).to_contain_text('<script>alert(1)</script>')
+    expect(shelf.locator('script')).to_have_count(0)
+    assert shelf.evaluate('(d) => d.scrollWidth <= d.clientWidth + 1')
+    if screenshots:
+        shelf.screenshot(path=screenshots / 'study-library-mobile.png')
+    before_copy = len(fake.calls)
+    shelf.get_by_role('button', name='Αντίγραφο στα Έγγραφα', exact=True).click()
+    expect(shelf).to_have_count(0)
+    notes_doc = next(d for d in server.documents.list()['documents'] if d['title'] == 'Προσωπικές σημειώσεις μελέτης')
+    copied = server.documents.read({'id': notes_doc['id'], 'path': 'main.md'})['content']
+    assert 'Νεότερη σημείωση δεύτερου βήματος.' in copied
+    assert 'Το δικό μου μη αποθηκευμένο κείμενο <script>alert(1)</script>' in copied
+    assert 'Το δικό μου πρόχειρο δεύτερου βήματος.' not in copied
+    assert 'Στόχος είναι να υπολογίσουμε' not in copied
+    assert 'Το δικό μου πρόχειρο' not in copied and 'Δεύτερη προσπάθεια' not in copied
+    assert fake.calls[before_copy:] == [], fake.calls[before_copy:]
     assert not errors, errors
     assert not foreign, foreign
     writes = [c for c in fake.calls if c[0] != 'GET' and c[1].startswith('/repos/')]
@@ -199,7 +226,7 @@ def run(browser, server, fake, screenshots=None):
     context.close()
     return {'steps': 3, 'source_line': line, 'revision_history': 2, 'conflict_draft_preserved': True,
             'foreign_requests': 0, 'repository_writes': 0, 'mobile_width': 390, 'inline_pdf_pages': 2,
-            'independent_step_conflicts': True}
+            'independent_step_conflicts': True, 'local_revision_search': True, 'private_notes_to_editor': True}
 
 
 def main():
