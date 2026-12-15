@@ -14,6 +14,21 @@ SUFFIX = {'.py', '.md', '.html', '.css', '.js', '.json', '.toml', '.txt', '.yml'
 BRAND_DIR, BRAND_SUFFIX, RASTER_SUFFIX = 'web/brand/', {'.svg'}, {'.gif'}
 # Reviewed public media only. See web/ocean-drive/credits.html for each source and licence.
 OCEAN_MEDIA_PINS = {
+    'web/ocean-drive/media/sirtaki-effects.m4a': (487848, 'd4e323ee033397ef05a9c4c029fc76501847e76a1872664abfeaf06276f9ffbe'),
+    'web/ocean-drive/media/sirtaki-effects.ogg': (325189, '00681ce338f1c05464147ba7fa160c44910be91206d91550e2a57cb0031363c3'),
+    'web/ocean-drive/media/sirtaki-final.mp4.part01': (2400000, '4a1072540eb14fb038451873508a6a0cbaf5ec48772f3a1c59b20dccf1b394fb'),
+    'web/ocean-drive/media/sirtaki-final.mp4.part02': (2400000, 'f31d6b8b136c76e2458a31fb74e3766fca4f02cf8e27f7e020c250fffe9b9d55'),
+    'web/ocean-drive/media/sirtaki-final.mp4.part03': (2400000, '67921ff548739186ff393637d66c3f4061a2c6b9fd3eacbb490a85039476d4d5'),
+    'web/ocean-drive/media/sirtaki-final.mp4.part04': (2400000, '8bc17c0c812f5183a3ba977cd860007544869a932fca22ee8064ff192b107f44'),
+    'web/ocean-drive/media/sirtaki-final.mp4.part05': (2400000, 'e26725987acd3898cbea8a5d17659a321bebac13280d0a850c630e697b4943e4'),
+    'web/ocean-drive/media/sirtaki-final.mp4.part06': (711982, 'b475d5ff3bb66d8bce89084b5573842261c2b0ee3c2645a526068f82d2c874f6'),
+    'web/ocean-drive/media/sirtaki-final.webm.part01': (2400000, '536223e407305f0e28c33212fd7dbd5e074196ac12b539461d1e6706bf77ee4d'),
+    'web/ocean-drive/media/sirtaki-final.webm.part02': (2400000, '601f39ff4ee1ba4a2e283f7a2e94d149cf79c9312777e160005903a6525f9c7e'),
+    'web/ocean-drive/media/sirtaki-final.webm.part03': (2400000, '8bee766cb2c511c8c36511d665b209a90cd2e4d3a591c0df02fe0a54993b676f'),
+    'web/ocean-drive/media/sirtaki-final.webm.part04': (500226, 'e21325a63ca46c25d4760165440bb54abd3cb5345f5833d7342541e6d3b77c37'),
+    'web/ocean-drive/media/sirtaki-frame-0719.webp': (300392, 'e24872b1d22b8e1754e666bc8151e516aeb0ef716cba94758079b335d4737098'),
+    'web/ocean-drive/media/sirtaki-music.m4a': (491080, '9a2871ae3a1b932c916d933f8dd145d1c6bdf61625e7719b185abf807a940921'),
+    'web/ocean-drive/media/sirtaki-music.ogg': (412064, 'd3cc5f3c1ddb7fc3f7088d4407702bd26e738089140572520f8daff3c8fe27dd'),
     'web/ocean-drive/media/ibiza-flight.webm': (7382800, 'a189ca1b39842d8dd1857e23184b0ed38e181ff0cf11352651c893004337fc58'),
     'web/ocean-drive/media/ibiza-score.ogg': (550394, 'ab625b47758abc09d01eb6d47b70535048c9ae4561d49eb58a89206f61be4c64'),
     'web/ocean-drive/media/ibiza-flight.mp4': (11134929, 'a22554d7b87cd66df7266584647fa1291dd30a713cfeb88d51640d09e9a4f5be'),

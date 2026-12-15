@@ -32,6 +32,9 @@ function oceanApplyPresentation(workspace) {
   delete root.dataset.sceneQuality;
   root.dataset.flightLoop = workspace.flight_loop === false ? 'off' : 'on';
   root.dataset.flightMusic = workspace.flight_music ? 'on' : 'off';
+  root.dataset.flightSound = workspace.flight_sound ? 'on' : 'off';
+  root.dataset.flightEffects = workspace.flight_effects === false ? 'off' : 'on';
+  root.dataset.flightPhoto = workspace.home_photo === 'toast' ? 'toast' : 'panorama';
   if (choice === 'miami-3d') root.dataset.sceneEngine = 'miami';
   if (choice === 'ibiza-poster') root.dataset.sceneEngine = 'poster';
   if (choice === 'classic-scene') root.dataset.sceneEngine = 'classic';
@@ -43,6 +46,7 @@ function oceanApplyPresentation(workspace) {
     if (workspace.scene_quality !== 'auto') root.dataset.sceneQuality = workspace.scene_quality;
   }
   if (previous !== oceanPresentation()) document.dispatchEvent(new Event('dm-ocean-settings'));
+  document.dispatchEvent(new Event('dm-sirtaki-preferences'));
 }
 
 function oceanStreetMount(host, { statusHost = host, onReady, onFallback } = {}) {

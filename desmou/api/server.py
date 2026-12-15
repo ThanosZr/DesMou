@@ -63,6 +63,7 @@ from desmou.core.infra import Infra
 from desmou.portable import pairs, reject
 from desmou.sync import SyncService, public_handlers, valid_path
 from desmou.workers.scheduler import Busy, Scheduler, demo
+from desmou.core.media_parts import MediaParts
 
 PAGE_POLICY = ("default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; img-src 'self' blob:; media-src 'self'; "
                "frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
@@ -161,6 +162,7 @@ ASSETS = {'/': ('index.html', 'text/html; charset=utf-8'), '/app.js': ('app.js',
           '/findbar.js': ('findbar.js', 'text/javascript; charset=utf-8'), '/mdtex.js': ('mdtex.js', 'text/javascript; charset=utf-8'),
           '/srcsync.js': ('srcsync.js', 'text/javascript; charset=utf-8'),
           '/sky.js': ('sky.js', 'text/javascript; charset=utf-8'), '/sky.css': ('sky.css', 'text/css; charset=utf-8'),
+          '/sirtaki.js': ('sirtaki.js', 'text/javascript; charset=utf-8'), '/sirtaki.css': ('sirtaki.css', 'text/css; charset=utf-8'),
           '/pdf-viewer.js': ('pdf_viewer.js', 'text/javascript; charset=utf-8'),
           '/pdf-viewer.css': ('pdf_viewer.css', 'text/css; charset=utf-8'),
           '/file-viewer.js': ('file_viewer.js', 'text/javascript; charset=utf-8'),
@@ -174,7 +176,11 @@ OCEAN_MEDIA = {f'/ocean-drive/media/{name}': (ROOT / 'ocean-drive' / 'media' / n
                                   'day.webp': 'image/webp', 'night.webp': 'image/webp',
                                   'ibiza-flight.mp4': 'video/mp4', 'ibiza-score.m4a': 'audio/mp4',
                                   'ibiza-flight.webm': 'video/webm', 'ibiza-score.ogg': 'audio/ogg',
-                                  'ibiza-home.webp': 'image/webp'}.items()}
+                                  'ibiza-home.webp': 'image/webp',
+                                  'sirtaki-final.mp4': 'video/mp4', 'sirtaki-final.webm': 'video/webm',
+                                  'sirtaki-frame-0719.webp': 'image/webp',
+                                  'sirtaki-music.m4a': 'audio/mp4', 'sirtaki-music.ogg': 'audio/ogg',
+                                  'sirtaki-effects.m4a': 'audio/mp4', 'sirtaki-effects.ogg': 'audio/ogg'}.items()}
 OCEAN_MEDIA.update({f'/ocean-drive/{name}': (ROOT / 'ocean-drive' / name, mime)
                     for name, mime in OCEAN_DRIVE_FILES.items() if name.startswith('assets/')})
 
@@ -327,6 +333,12 @@ class Server(ThreadingHTTPServer):
             extra += b' data-flight-loop="off"'
         if w.get('flight_music') is True:
             extra += b' data-flight-music="on"'
+        if w.get('flight_sound') is True:
+            extra += b' data-flight-sound="on"'
+        if w.get('flight_effects') is False:
+            extra += b' data-flight-effects="off"'
+        if w.get('home_photo') == 'toast':
+            extra += b' data-flight-photo="toast"'
         page = data.replace(*self.INTRO_OFF, 1) if off else data
         if extra:
             head = self.INTRO_OFF[1] if off else self.INTRO_OFF[0]
@@ -522,23 +534,23 @@ class Handler(BaseHTTPRequestHandler):
         return {'ready': True, 'profile_startup': s.startup_profile is not None, 'native_windows': s.native_windows.launch is not None, 'host': s.app_host}
 
     def ocean_media(self):
+        """The selected local film is a standard seekable resource, even when stored as Git-sized parts."""
         path, mime = OCEAN_MEDIA[self.path]
         try:
-            with path.open('rb') as stream:
-                size = path.stat().st_size
-                header = self.one('Range') if mime.startswith(('video/', 'audio/')) else None
-                if header is None:
-                    return self.reply(200, stream.read(), mime)
-                match = re.fullmatch(r'bytes=([0-9]{0,12})-([0-9]{0,12})', header)
-                if match is None or not any(match.groups()):
-                    return self.reply(416, b'', mime, headers={'Content-Range': f'bytes */{size}'})
-                first, last = match.groups()
-                start = int(first) if first else max(0, size - int(last))
-                end = min(int(last), size - 1) if first and last else size - 1
-                if start > end:
-                    return self.reply(416, b'', mime, headers={'Content-Range': f'bytes */{size}'})
-                stream.seek(start)
-                data = stream.read(end - start + 1)
+            media = MediaParts(path)
+            size = media.size
+            header = self.one('Range') if mime.startswith(('video/', 'audio/')) else None
+            if header is None:
+                return self.reply(200, media.read(), mime, headers={'Accept-Ranges': 'bytes'} if mime.startswith(('video/', 'audio/')) else None)
+            match = re.fullmatch(r'bytes=([0-9]{0,12})-([0-9]{0,12})', header)
+            if match is None or not any(match.groups()):
+                return self.reply(416, b'', mime, headers={'Content-Range': f'bytes */{size}'})
+            first, last = match.groups()
+            start = int(first) if first else max(0, size - int(last))
+            end = min(int(last), size - 1) if first and last else size - 1
+            if start > end:
+                return self.reply(416, b'', mime, headers={'Content-Range': f'bytes */{size}'})
+            data = media.read(start, end)
         except FileNotFoundError:
             return self.deny(404)
         return self.reply(206, data, mime, headers={'Content-Range': f'bytes {start}-{end}/{size}',

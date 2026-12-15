@@ -76,7 +76,7 @@ class SettingsContract(unittest.TestCase):
         self.assertEqual(value['forum'], {'url': 'https://shmmy.ntua.gr/forum/', 'search': '', 'courses': {}, 'window': 'app', 'keep_signin': False, 'topics': {}})  # USER 28/11/2026; R56 iteration 11; the window by default: USER D249
         self.assertEqual(value['workspace'], {'grouping': 'course', 'collapse_others': True, 'font': 'system', 'menu': [], 'menu_hidden': [], 'menu_only': False,
                                               'theme': 'system', 'text_size': 'normal', 'intro': True, 'rail': 'color', 'rail_chosen': False, 'rail_place': 'left',
-                                          'courses_panel': 'popup', 'space': 'all', 'hide': [], 'scene': True, 'globe': 'off', 'scene_engine': 'street', 'scene_quality': 'auto', 'flight_music': False, 'flight_loop': True})  # D426: courses_panel, hide; S2b: space. USER D247/D249; D2: the system's theme by default (USER D285 (2)); D346: no layout setting any more; S2 (D414 (b), D420): the coloured rail, at the left
+                                          'courses_panel': 'popup', 'space': 'all', 'hide': [], 'scene': True, 'globe': 'off', 'scene_engine': 'street', 'scene_quality': 'auto', 'flight_music': True, 'flight_loop': True, 'flight_sound': False, 'flight_effects': True, 'home_photo': 'panorama'})  # D426: courses_panel, hide; S2b: space. USER D247/D249; D2: the system's theme by default (USER D285 (2)); D346: no layout setting any more; S2 (D414 (b), D420): the coloured rail, at the left
 
     def test_a_value_saved_before_d249_moves_to_the_forum_window_once(self):
         from desmou.core.settings import upgrade
@@ -86,7 +86,7 @@ class SettingsContract(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate(old)
         new = validate(upgrade(old))
-        self.assertEqual((new['forum']['window'], new['workspace']), ('app', {'grouping': 'course', 'collapse_others': True, 'font': 'system', 'menu': [], 'menu_hidden': [], 'menu_only': False, 'theme': 'system', 'text_size': 'normal', 'intro': True, 'rail': 'color', 'rail_chosen': False, 'rail_place': 'left', 'courses_panel': 'popup', 'space': 'all', 'hide': [], 'scene': True, 'globe': 'off', 'scene_engine': 'street', 'scene_quality': 'auto', 'flight_music': False, 'flight_loop': True}))
+        self.assertEqual((new['forum']['window'], new['workspace']), ('app', {'grouping': 'course', 'collapse_others': True, 'font': 'system', 'menu': [], 'menu_hidden': [], 'menu_only': False, 'theme': 'system', 'text_size': 'normal', 'intro': True, 'rail': 'color', 'rail_chosen': False, 'rail_place': 'left', 'courses_panel': 'popup', 'space': 'all', 'hide': [], 'scene': True, 'globe': 'off', 'scene_engine': 'street', 'scene_quality': 'auto', 'flight_music': True, 'flight_loop': True, 'flight_sound': False, 'flight_effects': True, 'home_photo': 'panorama'}))
         self.assertEqual(old['forum']['window'], 'browser')  # upgrade works on a copy
         # Saved after D249 (it has `workspace`), the person's choice of the browser stays.
         chosen = changed(forum__window='browser', workspace__grouping='manual')
@@ -202,7 +202,8 @@ class SettingsContract(unittest.TestCase):
                changed(workspace__globe='on'), changed(workspace__globe=True), changed(workspace__globe=''), changed(workspace__globe=None), changed(workspace__globe='Beside'),
                # D446: the scene's engine and tier, only their words
                changed(workspace__scene_engine='three'), changed(workspace__scene_engine=True), changed(workspace__scene_quality='epic'), changed(workspace__scene_quality=3),
-               changed(workspace__flight_loop=1), changed(workspace__flight_music='on')]
+               changed(workspace__flight_loop=1), changed(workspace__flight_music='on'),
+                changed(workspace__flight_sound='yes'), changed(workspace__flight_effects=1), changed(workspace__home_photo='unknown')]
         for url in ('http://relay.example.org', 'https://user:pw' + AT + 'relay.example.org', 'https://user' + AT + 'relay.example.org', 'https://relay.example.org/?q=1',
                     'https://relay.example.org/#x', 'https://localhost', 'https://relay.example.org:0',
                     'https://relay.example.org:99999', 'javascript:alert(1)', 'https://' + 'a' * 300 + '.org'):
@@ -227,6 +228,17 @@ class SettingsContract(unittest.TestCase):
         for value in bad:
             with self.assertRaises(ValueError, msg=json.dumps(value)[:200]):
                 validate(value)
+
+    def test_sirtaki_saved_photo_sound_and_legacy_upgrade(self):
+        old = default_settings()
+        for key in ('flight_sound', 'flight_effects', 'home_photo'):
+            del old['workspace'][key]
+        self.assertEqual(validate(settings.upgrade(old))['workspace']['home_photo'], 'panorama')
+        self.assertEqual(settings.upgrade(old)['workspace']['flight_music'], True)
+        chosen = changed(workspace__scene_engine='ibiza-poster', workspace__home_photo='toast',
+                         workspace__flight_sound=True, workspace__flight_music=False, workspace__flight_effects=False,
+                         workspace__flight_loop=False)
+        self.assertEqual(validate(settings.upgrade(chosen)), chosen)  # preserve explicit choices
 
     def test_web_defaults_are_the_same(self):
         source = (Path(__file__).resolve().parents[1] / 'web' / 'settings.js').read_text(encoding='utf-8')

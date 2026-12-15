@@ -1,5 +1,7 @@
 # DesMou · Ενεργό πλάνο · v0.4 · 26/11/2026
 
+**15/12/2026 · 0.53.0 candidate:** Approved Sirtaki Entry/Home selector (video/photo, two photos, saved sound/music/effects/loop and left-opening menu) plus seekable derived media and focused tests. See [DESMOU_SIRTAKI_053.md](DESMOU_SIRTAKI_053.md). Original Master/WAV not in Git. S007, R52 real participant/licence/protection gate, PDF browser flakes and D462 School hosting remain explicit independent roadmap items; 3D deferred. CI at this candidate HEAD is a separate verification, and main is unchanged without new approval.
+
 **14/12/2026 · 0.52.0 · D494–D495.** [Brisa and S007](DESMOU_BRISA_052.md) on `lab-desmou-0.52.0-brisa` follows 0.51.1 at `ae1cdf1c27589ef77219b21380dd4020b04e1209`. Check the final lab workflows once under D450. Keep all labs. Owner review of the toast, steering and village is separate from main approval.
 
 **Next.** Observe a student's first attempt, saved note retrieval and revision-guarded copy. Complete R52 with the real team before signed-out P10. Keep the School pilot separate under D462. Interactive driving remains deferred.

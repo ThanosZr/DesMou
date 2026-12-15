@@ -47,13 +47,13 @@ def run(browser, server):
     expect(enter).to_have_text('Enter', timeout=20000)
     require(page.evaluate("!!document.getElementById('dm-intro')"), 'still playing after the load')
     require(page.evaluate("oceanPresentation() === 'street'"), 'Ibiza is the startup default')
-    require(page.locator('#dm-intro .dm-scene').count() == 1 and page.locator('#dm-intro .ocean-film-poster').count() == 1,
+    require(page.locator('#dm-intro .dm-scene').count() == 1 and page.locator('#dm-intro .sirtaki-image').count() == 1,
             'the supplied Ibiza panorama backs the flight')
-    report['scene'] = 'Ibiza film with local fallback'
+    report['scene'] = 'approved Sirtaki film with a local panorama fallback and presentation menu'
     page.keyboard.press('Enter')
     wait_js(page, "() => !document.getElementById('dm-intro')")
     expect(page.locator('.hero .sky-still')).to_have_count(1)
-    expect(page.locator('.hero .ocean-film-poster')).to_have_count(0)
+    expect(page.locator('.hero .sirtaki-image')).to_have_count(1)
     report['default'] = 'picture shown, kept after the load, «Enter» lets in; no data-intro on <html>'
     # 2. The box in Settings ▸ Open views: checked; unchecked and saved.
     tool(page, '#settings-open').click()

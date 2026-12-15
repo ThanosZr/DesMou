@@ -106,13 +106,13 @@ DEFAULTS = {
     # whether only the chosen ones are shown (False: all, the selection kept for later).
     'workspace': {'grouping': 'course', 'collapse_others': True, 'font': 'system', 'menu': [], 'menu_hidden': [], 'menu_only': False,
                   'theme': 'system', 'text_size': 'normal', 'intro': True, 'rail': 'color', 'rail_chosen': False, 'rail_place': 'left',
-                  'courses_panel': 'popup', 'space': 'all', 'hide': [], 'scene': True, 'globe': 'off', 'scene_engine': 'street', 'scene_quality': 'auto', 'flight_music': False, 'flight_loop': True},  # D457: 7th Street background; D446: scene_engine, scene_quality; D443: globe; D426: courses_panel, hide; S2b: space  # font, menu: USER D250; theme: D2; text_size: D365; intro: D384; rail: D385; rail_chosen, rail_place: S2 (D420)
+                  'courses_panel': 'popup', 'space': 'all', 'hide': [], 'scene': True, 'globe': 'off', 'scene_engine': 'street', 'scene_quality': 'auto', 'flight_music': True, 'flight_loop': True, 'flight_sound': False, 'flight_effects': True, 'home_photo': 'panorama'},  # D496: saved Sirtaki choices; D457: 7th Street background; D446: scene_engine, scene_quality; D443: globe; D426: courses_panel, hide; S2b: space  # font, menu: USER D250; theme: D2; text_size: D365; intro: D384; rail: D385; rail_chosen, rail_place: S2 (D420)
     'infra': {'url': ''},  # track G (USER D322): DesMou's infrastructure; '' = none (or DESMOU_INFRA_URL)
     'imgtex': {'place': 'float', 'after': 'show'},  # D396 (I4, D307, D370 §3.2): the box «Εικόνα → εξίσωση»: floating beside the page by default; a reading is shown, never inserted by itself
 }
 # Keys added to v1 after a value could have been saved (iteration 10 -> 11): filled with
 # their defaults when read, so a saved iteration 10 value stays valid instead of unsupported.
-ADDED = {'forum': ('window', 'keep_signin', 'topics'), 'course_list': ('view',), 'workspace': ('menu_hidden', 'menu_only', 'theme', 'text_size', 'intro', 'rail', 'rail_chosen', 'rail_place', 'courses_panel', 'space', 'hide', 'scene', 'globe', 'scene_engine', 'scene_quality', 'flight_music', 'flight_loop')}  # D446; D443: globe; D436: scene; D426: topics, courses_panel, space, hide  # view: slice 4; workspace: U2 (D272), D2, D365, D384, D385, S2 (D420)
+ADDED = {'forum': ('window', 'keep_signin', 'topics'), 'course_list': ('view',), 'workspace': ('menu_hidden', 'menu_only', 'theme', 'text_size', 'intro', 'rail', 'rail_chosen', 'rail_place', 'courses_panel', 'space', 'hide', 'scene', 'globe', 'scene_engine', 'scene_quality', 'flight_music', 'flight_loop', 'flight_sound', 'flight_effects', 'home_photo')}  # D496; D446; D443: globe; D436: scene; D426: topics, courses_panel, space, hide  # view: slice 4; workspace: U2 (D272), D2, D365, D384, D385, S2 (D420)
 # Sections added to v1 after a value could have been saved (USER D249): filled with their
 # defaults when read. Their absence also marks a value saved before D249 (see upgrade).
 ADDED_SECTIONS = ('workspace', 'infra', 'imgtex')  # infra: track G (D322); imgtex: D396
@@ -206,8 +206,9 @@ def validate(value):
             require(type(row) is list and len(row) == 2 and type(row[0]) is str and 1 <= len(row[0].strip()) <= 200 and row[0] == row[0].strip()
                     and type(row[1]) is str and len(row[1]) <= 500 and forum_host(row[1]) == host)
     w = value['workspace']
-    fields(w, 'grouping collapse_others font menu menu_hidden menu_only theme text_size intro rail rail_chosen rail_place courses_panel space hide scene globe scene_engine scene_quality flight_music flight_loop')
-    require(type(w['flight_music']) is bool and type(w['flight_loop']) is bool)
+    fields(w, 'grouping collapse_others font menu menu_hidden menu_only theme text_size intro rail rail_chosen rail_place courses_panel space hide scene globe scene_engine scene_quality flight_music flight_loop flight_sound flight_effects home_photo')
+    require(type(w['flight_music']) is bool and type(w['flight_loop']) is bool and type(w['flight_sound']) is bool
+            and type(w['flight_effects']) is bool and w['home_photo'] in ('panorama', 'toast'))
     require(w['grouping'] in GROUPINGS and type(w['collapse_others']) is bool and w['font'] in FONTS and w['text_size'] in TEXT_SIZES)
     menu = w['menu']
     require(type(menu) is list and len(menu) <= len(MENU_IDS) and all(type(x) is str and x in MENU_IDS for x in menu) and len(set(menu)) == len(menu))

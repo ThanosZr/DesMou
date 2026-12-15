@@ -43,41 +43,37 @@ def main():
             page = default.new_page()
             watch(page)
             page.goto(server.origin + '/#' + server.secret + ':el')
-            expect(page.locator('.hero.sky-live .sky-ibiza-photo')).to_be_visible(timeout=12000)
+            expect(page.locator('.hero.sky-live .sirtaki-image')).to_be_visible(timeout=12000)
             expect(page.locator('.hero.sky-live .sky-wide')).to_have_count(1)
+            expect(page.locator('.hero .sirtaki-controls .sirtaki-mode')).to_have_count(2)
             media = page.evaluate("""() => {
                 const v = document.createElement('video');
-                return v.canPlayType('video/mp4; codecs="avc1.64001f, mp4a.40.2"') ||
-                       v.canPlayType('video/webm; codecs="vp9, opus"');
+                return v.canPlayType('video/mp4; codecs="avc1.64001f"') ||
+                       v.canPlayType('video/webm; codecs="vp9"');
             }""")
             if media:
-                player = page.locator('.hero video.flight-video')
+                # Automation does not show the Entry overlay; Home starts independently.
+                player = page.locator('.hero video.sirtaki-video')
                 expect(player).to_have_count(1, timeout=15000)
-                assert player.evaluate("v=>v.muted && v.loop && /ibiza-flight[.](mp4|webm)$/.test(v.src)")
-                music = page.locator('.hero .flight-music')
-                expect(music).to_have_attribute('aria-pressed', 'false')
-                music.hover()
-                expect(music).to_have_css('background-color', 'rgb(37, 65, 87)')
-                expect(music).to_have_css('color', 'rgb(255, 255, 255)')
-                expect(page.locator('.hero .flight-loop')).to_have_attribute('aria-pressed', 'true')
-                # Rapidly returning to Home must not start a decoder per redraw.
-                # Keep the actual element and its choice of controls.
+                assert player.evaluate("v=>v.muted && v.loop && /sirtaki-final[.](mp4|webm)$/.test(v.src)")
+                expect(page.locator('.hero .sirtaki-mode').first).to_have_attribute('aria-pressed', 'true')
+                assert page.locator('.hero .sirtaki-controls').count() == 1
                 kept = player.evaluate("""v => {
                     const home = dockTabs().find(t => t.kind === 'home');
                     for (let i = 0; i < 5; ++i) {
                         dockUnmount(home.id);
                         render();
-                        if (document.querySelector('.hero video.flight-video') !== v || !v.paused) return false;
+                        if (document.querySelector('.hero video.sirtaki-video') !== v) return false;
                     }
-                    return v.loop && v.muted && document.querySelectorAll('.hero .flight-tools').length === 1;
+                    return v.loop && v.muted && document.querySelectorAll('.hero .sirtaki-controls').length === 1;
                 }""")
-                assert kept, 'One paused flight and one set of controls across immediate reattachments'
+                assert kept, 'One Sirtaki element and one menu across immediate reattachments'
             choose(server, scene=False, scene_engine='ibiza-poster')
             page.close()
             page = default.new_page()
             watch(page)
             page.goto(server.origin + '/#' + server.secret + ':el')
-            photo = page.locator('.hero.sky-live .sky-ibiza-photo')
+            photo = page.locator('.hero.sky-live .sirtaki-image.sirtaki-panorama')
             expect(photo).to_be_visible(timeout=12000)
             expect(photo).to_have_attribute('src', '/ocean-drive/media/ibiza-home.webp')
             page.wait_for_timeout(1200)

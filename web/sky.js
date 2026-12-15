@@ -66,7 +66,8 @@ function mountSky(heroNow, isStaticNow, isUsableNow = () => true) {
     scene.style.removeProperty('--px'); scene.style.removeProperty('--py');
   }
   function go() {  // the layers: only while someone can see them
-    if (disposed || detached || presentation === null || presentation === 'poster') return;
+    if (disposed || detached || presentation === null) return;
+    if (presentation === 'poster') { film?.pause(true); return; } // static photograph retains the choices menu
     if (quiet() || document.hidden || !visible || document.querySelector('.od-dialog[open]')) { stop(); return; }
     if (flightResume) return;
     if (presentation === 'miami' && !film && !document.getElementById('dm-intro')) {
@@ -141,7 +142,7 @@ function mountSky(heroNow, isStaticNow, isUsableNow = () => true) {
       });
     } else {
       show();
-      if (mode === 'street') film = oceanFlightMount(scene, false, () => hero.classList.add('sky-live'));
+      if (mode === 'street' || mode === 'poster') film = oceanSirtakiMount(scene, false, () => hero.classList.add('sky-live'));
     }
     go();
   }

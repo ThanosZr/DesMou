@@ -44,6 +44,7 @@ jobs:
           node --check web/docking.js
           node --check web/discovery.js
           node --check web/sky.js
+          node --check web/sirtaki.js
           node --check web/viewhost.js
           node --check web/settings.js
           node --check web/planner.js
@@ -114,6 +115,7 @@ jobs:
           node tests/test_threads_js.js
           node tests/test_spaces_js.js
           node tests/test_ocean_js.js
+          node tests/test_sirtaki_js.js
           node tests/test_scene_rb_js.js
           node tests/test_scene_globe_js.js
           node tests/test_scene_p1_js.js

@@ -1,0 +1,51 @@
+/* The two main presentation choices (video/photo) share this accessible, saved menu.
+   The closed top-right rail remains visible; the expanded panel grows LEFT. */
+.sirtaki-image,.sirtaki-video{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;object-fit:contain;background:rgb(8 22 37)}
+.sirtaki-video{z-index:2;opacity:0}
+.sirtaki-video.is-playing{opacity:1}
+.sirtaki-controls{position:absolute;top:12px;right:12px;z-index:12;display:flex;align-items:flex-start;gap:6px;max-width:calc(100% - 24px);pointer-events:auto;font:500 13px/1.3 system-ui,-apple-system,'Segoe UI',sans-serif;color:rgb(246 250 255)}
+.sirtaki-quick{display:flex;gap:3px;align-items:center;padding:4px;border:1px solid rgb(255 255 255 / 27%);border-radius:24px;background:rgb(5 26 44 / 64%);backdrop-filter:blur(12px);box-shadow:0 3px 20px rgb(3 14 29 / 24%)}
+.sirtaki-controls button{display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;border:1px solid transparent;color:inherit;background:transparent;border-radius:12px;min-height:36px;padding:7px 10px;font:inherit;white-space:normal;text-align:center}
+.sirtaki-controls button:hover{background:rgb(255 255 255 / 19%)}
+.sirtaki-controls button:focus-visible{outline:2px solid rgb(255 221 132);outline-offset:2px}
+.sirtaki-quick .sirtaki-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.sirtaki-controls [aria-pressed=true]{background:rgb(164 232 221 / 88%);color:rgb(10 40 56)}
+.sirtaki-controls .sirtaki-arrow{font-size:20px;line-height:1;min-width:40px}
+.sirtaki-symbol{font-size:17px;font-weight:700;line-height:1}
+.sirtaki-panel{order:-1;width:min(338px,calc(100vw - 176px));max-height:min(74vh,570px);overflow:auto;padding:14px;border:1px solid rgb(255 255 255 / 27%);border-radius:18px;background:rgb(6 28 46 / 93%);box-shadow:0 10px 38px rgb(0 11 22 / 42%);backdrop-filter:blur(18px)}
+.sirtaki-panel[hidden],.sirtaki-options[hidden]{display:none!important}
+.sirtaki-panel .sirtaki-title{margin:0 0 11px;font-weight:750;color:rgb(250 251 254)}
+.sirtaki-panel .sirtaki-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.sirtaki-panel .sirtaki-option{justify-content:flex-start;min-height:42px;padding:8px;white-space:normal;text-align:left;background:rgb(255 255 255 / 8%);font-size:12px}
+.sirtaki-panel .sirtaki-option[aria-pressed=true]{background:rgb(164 232 221 / 91%);color:rgb(8 37 52)}
+.sirtaki-panel .sirtaki-label{overflow-wrap:anywhere;line-height:1.2}
+.sirtaki-panel hr{border:0;border-top:1px solid rgb(255 255 255 / 18%);margin:12px 0}
+.sirtaki-status{margin:9px 0 0;font-size:12px;color:rgb(251 227 177)}
+.sirtaki-status:empty{display:none}
+/* The hero has an uncropped 2048×682 panoramic layout or a full 16:9 film/photo. */
+.hero .sky-scene.sky-ibiza:has(.sirtaki-image){aspect-ratio:2048/682}
+.hero .sky-scene.sky-ibiza[data-sirtaki-mode=video],
+.hero .sky-scene.sky-ibiza[data-sirtaki-photo=toast]{aspect-ratio:16/9}
+.hero .sky-scene.sky-ibiza:has(.sirtaki-image)>.sky-ibiza-photo{display:none}
+.hero .sky-scene.sky-ibiza .sirtaki-image{object-fit:contain;background:rgb(9 26 39)}
+.hero .sky-scene.sky-ibiza .sirtaki-video{object-fit:contain;background:rgb(9 26 39)}
+/* The original logo is NEVER added a second time to the approved closing photo. */
+#dm-intro .sirtaki-image,#dm-intro .sirtaki-video{z-index:1;object-fit:contain;background:rgb(7 20 34)}
+#dm-intro .sirtaki-image.sirtaki-panorama{object-fit:contain}
+#dm-intro:has(.sirtaki-image) .dm-scene{display:none}
+#dm-intro .dm-stack,#dm-intro .dm-enter{z-index:3}
+#dm-intro.sirtaki-toast .dm-stack,#dm-intro.flight-finale .dm-stack{display:none}
+#dm-intro .sirtaki-controls{z-index:9}
+#dm-intro.dm-ready .sirtaki-controls{pointer-events:auto}
+#dm-intro:not(.dm-ready) .sirtaki-controls{visibility:hidden}
+@media (max-width:560px){
+ .sirtaki-controls{top:7px;right:7px;max-width:calc(100% - 14px)}
+ .sirtaki-controls button{min-height:40px;padding:7px}
+ .sirtaki-panel{width:min(238px,calc(100vw - 154px));max-height:62vh;padding:8px}
+ .sirtaki-panel .sirtaki-options{grid-template-columns:1fr}
+ .sirtaki-panel .sirtaki-title{font-size:12px}
+ .sirtaki-panel .sirtaki-option{min-height:34px}
+ #dm-intro .sirtaki-video{top:50%;height:auto;aspect-ratio:16/9;transform:translateY(-50%)}
+}
+@media (max-width:390px){.sirtaki-quick{padding:2px;gap:1px}.sirtaki-quick button{padding:6px;min-width:34px}.sirtaki-panel{width:calc(100vw - 129px)}}
+@media (prefers-reduced-motion:reduce){.sirtaki-controls,.sirtaki-panel{transition:none!important}}
