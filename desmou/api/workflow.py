@@ -13,6 +13,7 @@ counts (``model.evaluate``); a review from DesMou is pinned to the head commit t
 import hashlib
 import json
 import os
+import re
 import secrets
 import sqlite3
 import threading
@@ -36,6 +37,7 @@ POSTS = ('/api/github/status', '/api/github/config', '/api/github/login/start', 
          '/api/workflow/route', '/api/workflow/pulls', '/api/workflow/pull', '/api/workflow/pull/open',
          '/api/workflow/published', '/api/workflow/published/open', '/api/workflow/review', '/api/workflow/merge', '/api/workflow/key',
          '/api/workflow/verify', '/api/workflow/forum', '/api/workflow/pdf/remove', '/api/workflow/kit', '/api/workflow/qr', '/api/workflow/board', '/api/workflow/board/open',
+         '/api/workflow/study/open', '/api/workflow/study/page',
          '/api/workflow/study/read', '/api/workflow/study/note', '/api/workflow/study/attempt',
          '/api/workflow/study/search', '/api/workflow/study/document', '/api/workflow/study/notes')
 PDF_ROUTE = '/api/workflow/pdf'
@@ -579,7 +581,7 @@ class WorkflowAPI:
                 raise Problem(413, too_large)
             raise
 
-    def _open_file(self, repo, item, request):
+    def _open_file(self, repo, item, request, *, study_source=False):
         """Read a listed blob by identity, from the published tree or the reviewed head."""
         markdown = item.get('format') == 'markdown'
         if 'figure' in request:
@@ -601,11 +603,17 @@ class WorkflowAPI:
         if 'number' in request:
             title += ' · #%d' % request['number']
         if markdown:
-            data = self._read_blob(repo, item, package.MAX_MARKDOWN, 'the Markdown solution is larger than 1 MiB')
+            cache = self.community if study_source else None
+            data = cache.listed_source(item['sha'], item['size']) if cache else None
+            hit = data is not None
+            if not hit:
+                data = self._read_blob(repo, item, package.MAX_MARKDOWN, 'the Markdown solution is larger than 1 MiB')
             try:
                 text = package.markdown_text(data)
             except ValueError as e:
                 raise Problem(409, str(e))
+            if cache and not hit and len(data) == item['size']:
+                cache.keep_source(item['sha'], data)
             root = path.rsplit('/', 1)[0] + '/'
             with self.lock:
                 kept = study.snapshot(self.library, repo, path, item['sha'], title[:255], text, int(time.time()))
@@ -624,6 +632,31 @@ class WorkflowAPI:
         except ValueError:
             raise Problem(409, 'the file is not a PDF')
         return {'file': sha256, 'name': title[:255]}
+
+    def study_page(self, request):
+        """Read or set one local bookmark without advancing the study or granting file access."""
+        if (type(request) is not dict or set(request) not in ({'id', 'file'}, {'id', 'file', 'expected', 'value'})
+                or type(request['id']) is not str or not study.ID.fullmatch(request['id'])
+                or type(request['file']) is not str or not re.fullmatch(r'[0-9a-f]{64}', request['file'])):
+            raise ValueError('invalid request')
+        key = hashlib.sha256((request['id'] + ':' + request['file']).encode()).hexdigest()
+        with self.lock:
+            source = self.library.get('study', request['id'])
+            if source is None or source.value is None:
+                raise KeyError('study')
+            row = self.library.get('study_page', key)
+            if 'value' in request:
+                current = row.revision if row else None
+                if request['expected'] != current:
+                    raise RevisionConflict('bookmark changed')
+                value = request['value']
+                if value is not None and (type(value) is not dict or set(value) != {'page', 'zoom'}
+                        or type(value['page']) is not int or not 1 <= value['page'] <= 100000
+                        or type(value['zoom']) is not int or not 10 <= value['zoom'] <= 1000):
+                    raise ValueError('invalid bookmark')
+                if value != (row.value if row else None):
+                    row = self.library.save('study_page', key, value, current)
+            return {'revision': row.revision if row else None, 'value': row.value if row else None}
 
     def study_read(self, request):
         if type(request) is not dict or set(request) != {'id'} or type(request['id']) is not str or not study.ID.fullmatch(request['id']):
@@ -717,9 +750,11 @@ class WorkflowAPI:
             saved = self.library.save('study', row.entity_id, {**row.value, 'notes': notes}, row.revision)
             return {'id': saved.entity_id, 'value': saved.value, 'revision': saved.revision}
 
-    def published_open(self, request):
+    def published_open(self, request, *, study_source=False):
         """Open a file from the last listing of the default branch."""
-        self._open_request(request, {'path'})
+        self._open_request(request, {'path', 'sha'} if study_source else {'path'})
+        if study_source and 'figure' in request:
+            raise ValueError('invalid study source')
         repo = self._repo()
         last = self._last_listing(repo)
         if not last or request['path'] not in last['files']:
@@ -729,7 +764,9 @@ class WorkflowAPI:
         item = last['files'].get(request['path']) if last and last['repo'] == repo else None
         if item is None:
             raise Problem(404, 'that file is not in the repository any more')
-        return self._open_file(repo, item, request)
+        if study_source and item.get('format') != 'markdown':
+            raise Problem(409, 'expected a Markdown solution')
+        return self._open_file(repo, item, request, study_source=study_source)
 
     # ------------------------------------------------------------ the board: the repository on the course pages (D407)
     def _board_path(self):
@@ -1172,6 +1209,8 @@ def handle(handler, method):
             '/api/workflow/qr': lambda: api.qr(data),
             '/api/workflow/board': lambda: api.board_state(data),
             '/api/workflow/board/open': lambda: api.board_open(data),
+            '/api/workflow/study/open': lambda: api.published_open(data, study_source=True),
+            '/api/workflow/study/page': lambda: api.study_page(data),
             '/api/workflow/study/notes': lambda: api.study_notes(data),
             '/api/workflow/study/read': lambda: api.study_read(data),
             '/api/workflow/study/attempt': lambda: api.study_attempt(data),

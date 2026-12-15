@@ -2,7 +2,13 @@
 // D464: one problem, its pinned statement/solution and private notes on that exact blob.
 // Reuse the safe Markdown tree: a heading inside code/math never splits a study step.
 const studyWords={
-    el:{attempt:'Δική μου λύση',attemptSave:'Αποθήκευση προχείρου',preview:'Προεπισκόπηση',attemptReview:'Ανάγνωση αποθηκευμένου προχείρου',
+    el:{tryFirst:'Δοκίμασε πρώτα μόνος σου',autosave:'Αυτόματη αποθήκευση σε αυτή τη συνεδρία',saving:'Αποθήκευση…',
+        saveFailed:'Η αυτόματη αποθήκευση σταμάτησε. Το κείμενο μένει εδώ. Δοκίμασε ξανά με το κουμπί αποθήκευσης.',
+        autoHint:'Μετά από παύση στην πληκτρολόγηση αποθηκεύεται μόνο η δική σου λύση σε αυτή τη συσκευή. Για διαγραφή χρησιμοποίησε το κουμπί αποθήκευσης.',
+        continueDraft:'Συνέχεια της λύσης μου',bookmark:'Αποθήκευση σελίδας',forget:'Αφαίρεση σελιδοδείκτη',
+        place:(p,z)=>'Σελιδοδείκτης στη σελίδα '+p+' · '+z+'%',noPlace:'Δεν υπάρχει σελιδοδείκτης.',
+        moved:'Ο σελιδοδείκτης άλλαξε σε άλλο παράθυρο. Έλεγξε τη νέα θέση πριν την αλλάξεις.',
+        bookmarkError:'Ο σελιδοδείκτης δεν είναι διαθέσιμος.',attempt:'Δική μου λύση',attemptSave:'Αποθήκευση προχείρου',preview:'Προεπισκόπηση',attemptReview:'Ανάγνωση αποθηκευμένου προχείρου',
         attemptConflict:'Το πρόχειρο άλλαξε σε άλλο παράθυρο. Διάβασε το αποθηκευμένο κείμενο πριν το αντικαταστήσεις.',
         attemptRetry:'Αντικατάσταση με το δικό μου κείμενο',emptyAttempt:'Δεν υπάρχει αποθηκευμένο πρόχειρο.',
         hint:'Δοκίμασε τη λύση σου σε Markdown. Το πρόχειρο μένει στη συσκευή σου, μόνο για αυτή την έκδοση.',
@@ -27,7 +33,13 @@ const studyWords={
         pdfFailed:'Δεν ήταν δυνατή η φόρτωση της εκφώνησης PDF.',mathMissing:'Οι τύποι εμφανίζονται προσωρινά ως TeX.',mathInstall:'Ενεργοποίηση μαθηματικών τύπων',
         installing:'Εγκατάσταση μαθηματικών τύπων…',mathFailed:'Η εγκατάσταση δεν ολοκληρώθηκε. Δοκίμασε ξανά.',
         progress:(a,b)=>`${a} από ${b} βήματα ανοιχτά`,notes:n=>`${n} σημειώσεις`},
-    en:{attempt:'My solution',attemptSave:'Save draft',preview:'Preview',attemptReview:'Read saved draft',
+    en:{tryFirst:'Try the problem first',autosave:'Autosave during this session',saving:'Saving…',
+        saveFailed:'Autosave stopped. Your text is still here. Use Save draft to try again.',
+        autoHint:'After a pause in typing, only your own answer is saved on this device. Use Save draft to confirm an empty answer.',
+        continueDraft:'Continue my solution',bookmark:'Bookmark page',forget:'Remove bookmark',
+        place:(p,z)=>'Bookmark on page '+p+' · '+z+'%',noPlace:'No bookmark.',
+        moved:'Another window changed the bookmark. Check the new position before changing it.',
+        bookmarkError:'Bookmark unavailable.',attempt:'My solution',attemptSave:'Save draft',preview:'Preview',attemptReview:'Read saved draft',
         attemptConflict:'The draft changed in another window. Read the saved text before replacing it.',
         attemptRetry:'Replace with my text',emptyAttempt:'No draft saved.',
         hint:'Try your own answer in Markdown. The draft stays on this device for this revision only.',
@@ -173,7 +185,7 @@ function studyButton(item,exam,review={},number){
 async function studyOpen(doc,item,exam,review={},number){
     const route=number?'/api/workflow/board/open':'/api/workflow/published/open';
     const request={path:item.path,sha:item.sha,...(number?{number}:{})};
-    const ref=await wfApi(route,request);
+    const ref=await wfApi(number?route:'/api/workflow/study/open',request);
     if(ref.format!=='markdown')throw Error('Markdown expected');
     const parsed=studySections(ref.text),dialog=doc.createElement('dialog');
     dialog.className='study-dialog';dialog.dataset.study='1';dialog.setAttribute('aria-label',parsed.title||ref.name);
@@ -208,7 +220,12 @@ async function studyOpen(doc,item,exam,review={},number){
         if(pending.hidden)doc.defaultView.removeEventListener('beforeunload',warnExit);
         else doc.defaultView.addEventListener('beforeunload',warnExit);
     }
-    const requestClose=()=>{if(!dirty()||doc.defaultView.confirm(studyWord('discard')))dialog.close();};
+    const requestClose=()=>{
+        if(saving){draftStatus.textContent=studyWord('saving');return;}
+        if(!dirty()||doc.defaultView.confirm(studyWord('discard'))){
+            clearTimeout(autoTimer);dialog.close();
+        }
+    };
     dialog.addEventListener('cancel',e=>{e.preventDefault();requestClose();});
     const close=act(studyWord('close'),requestClose);close.autofocus=true;head.append(names,close);
     const meta=el('details',null,'study-source');meta.append(el('summary',studyWord('source')),
@@ -229,9 +246,51 @@ async function studyOpen(doc,item,exam,review={},number){
                 const statementRoute=exam.statementNumber?'/api/workflow/board/open':'/api/workflow/published/open';
                 if(exam.statementNumber)req.number=exam.statementNumber;else delete req.number;
                 const pinned=await wfApi(statementRoute,req);if(!alive)return;
-                pdf=el('section',null,'study-pdf');statement.append(pdf);
-                pdfPanel(pdf,{id:'study-'+crypto.randomUUID(),kind:'document',ref:pinned,page:1,zoom:90});
-                load.remove();
+                // Bookmarks are independent of note revisions and never grant access to a file.
+                const key={id:snapshot.id,file:pinned.file};
+                const read=()=>wfApi('/api/workflow/study/page',key);
+                let mark=await read().catch(()=>null);
+                if(!alive)return;
+                const view={id:'study-'+crypto.randomUUID(),kind:'document',ref:pinned,
+                    page:mark?.value?.page??1,zoom:mark?.value?.zoom??90};
+                const bar=el('div',null,'study-actions'),info=el('p');
+                info.setAttribute('role','status');
+                const label=()=>mark?.value?studyWord('place',mark.value.page,mark.value.zoom):studyWord('noPlace');
+                const set=act(studyWord('bookmark'),()=>change({page:view.page,zoom:view.zoom}));
+                const clear=act(studyWord('forget'),()=>change(null));
+                let busy=false;
+                function controls(){
+                    set.disabled=busy||!mark||pdf.dataset.pdfReady!==view.page+':'+view.zoom;
+                    clear.hidden=!mark?.value;
+                    clear.disabled=busy;
+                }
+                async function change(value){
+                    if(!alive||busy||!mark)return;
+                    busy=true;controls();
+                    try{
+                        mark=await wfApi('/api/workflow/study/page',{...key,expected:mark.revision,value});
+                        info.textContent=label();
+                    }catch(error){
+                        if(error.status===409){
+                            mark=await read().catch(()=>null);
+                            info.textContent=mark?studyWord('moved')+' '+label():studyWord('bookmarkError');
+                        }else info.textContent=studyWord('bookmarkError');
+                    }finally{busy=false;controls();}
+                }
+                info.textContent=mark?label():studyWord('bookmarkError');
+                bar.append(set,clear,info);
+                pdf=el('section',null,'study-pdf');statement.append(bar,pdf);
+                pdfPanel(pdf,view,controls);
+                // Compact controls still expose the full translated names to assistive technology.
+                for(const [key,symbol] of Object.entries({prev:'←',next:'→',out:'−',in:'+'})){
+                    const control=pdf.querySelector('[data-pdf='+key+']');
+                    control.title=control.textContent;control.setAttribute('aria-label',control.title);
+                    control.textContent=symbol;
+                }
+                const zoom=pdf.querySelector('[data-pdf=zoom]');
+                zoom.after(el('span','%','study-percent'));
+                controls();load.remove();
+                pdf.querySelector('[data-pdf=page]')?.focus({preventScroll:true});
             }catch{if(alive){load.disabled=false;load.textContent=studyWord('pdfFailed')+' '+studyWord('pdf');}}
         },'study-pdf-open');statement.append(load);
     }
@@ -242,7 +301,20 @@ async function studyOpen(doc,item,exam,review={},number){
     labelDraft.append(draft);
     const draftStatus=el('p',null,'study-note-status'),draftPreview=el('div',null,'study-draft-preview');
     draftStatus.setAttribute('role','status');
-    let previewTimer=0,saving=false;
+    let previewTimer=0,saving=false,autoTimer=0;
+    const auto=el('input'),autoLabel=el('label',null,'study-autosave');
+    auto.type='checkbox';auto.dataset.studyAutosave='1';
+    autoLabel.append(auto,studyWord('autosave'));
+    const autoHint=el('small',studyWord('autoHint'),'study-muted');
+    autoHint.hidden=true;
+    function scheduleDraft(){
+        clearTimeout(autoTimer);
+        autoHint.hidden=!auto.checked;
+        // Never autosave an empty answer or authorize a replacement after a conflict.
+        if(!alive||saving||!auto.checked||!readDraft.hidden||!draft.value.trim()||draft.value===attempt.baseline)return;
+        autoTimer=setTimeout(()=>{if(alive&&auto.checked&&!saveDraft.disabled)saveDraft.click();},1200);
+    }
+    auto.onchange=scheduleDraft;
     function previewDraft(){
         clearTimeout(previewTimer);
         draftPreview.replaceChildren();
@@ -255,7 +327,9 @@ async function studyOpen(doc,item,exam,review={},number){
     preview.ontoggle=previewDraft;
     const saveDraft=act(studyWord('attemptSave'),async()=>{
         const text=draft.value;
+        clearTimeout(autoTimer);
         saving=true;saveDraft.disabled=true;
+        draftStatus.textContent=studyWord('saving');
         try{
             const next=await wfApi('/api/workflow/study/attempt',{id:snapshot.id,expected:attempt.expected,text});
             if(!alive)return;
@@ -264,12 +338,23 @@ async function studyOpen(doc,item,exam,review={},number){
             if(draft.value===text)draft.value=attempt.baseline;
             guardDraft();historyLoaded=false;
             saveDraft.textContent=studyWord('attemptSave');
+            auto.disabled=false;
+            tryFirst.textContent=studyWord(attempt.baseline?'continueDraft':'tryFirst');
             draftStatus.textContent=studyWord(attempt.baseline===draft.value?'saved':'pending');
         }catch(e){
             if(!alive)return;
-            if(e.status===409){readDraft.hidden=false;draftStatus.textContent=studyWord('attemptConflict');}
-            else draftStatus.textContent=wfTr(e.message);
-        }finally{saving=false;if(alive)saveDraft.disabled=!readDraft.hidden||draft.value===attempt.baseline;}
+            const automatic=auto.checked;
+            auto.checked=false;
+            if(e.status===409){
+                auto.disabled=true;readDraft.hidden=false;draftStatus.textContent=studyWord('attemptConflict');
+            }else draftStatus.textContent=automatic?studyWord('saveFailed'):wfTr(e.message);
+        }finally{
+            saving=false;
+            if(alive){
+                saveDraft.disabled=!readDraft.hidden||draft.value===attempt.baseline;
+                scheduleDraft();
+            }
+        }
     });
     const readDraft=act(studyWord('attemptReview'),async()=>{
         readDraft.disabled=true;
@@ -285,7 +370,7 @@ async function studyOpen(doc,item,exam,review={},number){
     });
     readDraft.hidden=true;saveDraft.disabled=true;
     draft.oninput=()=>{
-        guardDraft();
+        guardDraft();scheduleDraft();
         if(readDraft.hidden&&!saving){
             saveDraft.disabled=draft.value===attempt.baseline;
             if(saveDraft.textContent===studyWord('attemptSave'))draftStatus.textContent='';
@@ -300,10 +385,10 @@ async function studyOpen(doc,item,exam,review={},number){
         }
     };
     scratch.append(el('summary',studyWord('attempt')),el('p',studyWord('hint'),'study-private'),labelDraft,
-        saveDraft,readDraft,draftStatus,preview,guide);
+        saveDraft,readDraft,autoLabel,autoHint,draftStatus,preview,guide);
     // Give the student a direct keyboard path into a private attempt,
     // with an explicit choice to reveal the published answer independently.
-    const tryFirst=act(lang==='el'?'Δοκίμασε πρώτα μόνος σου':'Try the problem first',()=>{
+    const tryFirst=act(studyWord(attempt.baseline?'continueDraft':'tryFirst'),()=>{
         scratch.open=true;
         draft.focus();
         draft.scrollIntoView({block:'nearest'});
@@ -435,7 +520,7 @@ async function studyOpen(doc,item,exam,review={},number){
     content.append(statement,solution);
     dialog.append(head,meta,content,history);
     if(review.comments?.length){const feedback=el('section',null,'study-feedback');feedback.append(el('h3',studyWord('feedback')),wfBoardComments(review.comments,'study:'+ref.sha));dialog.append(feedback);}
-    dialog.addEventListener('close',()=>{alive=false;doc.defaultView.removeEventListener('beforeunload',warnExit);clearTimeout(mathTimer);clearTimeout(previewTimer);controller.abort();pdf?.cleanup?.();for(const url of urls.values())URL.revokeObjectURL(url);dialog.remove();},{once:true});
+    dialog.addEventListener('close',()=>{alive=false;doc.defaultView.removeEventListener('beforeunload',warnExit);clearTimeout(autoTimer);clearTimeout(mathTimer);clearTimeout(previewTimer);controller.abort();pdf?.cleanup?.();for(const url of urls.values())URL.revokeObjectURL(url);dialog.remove();},{once:true});
     doc.body.append(dialog);dialog.showModal();update();
     mdMath(dialog).then(result=>{
         if(!alive||result.katex||!result.math)return;

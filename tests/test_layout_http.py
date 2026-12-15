@@ -10,6 +10,31 @@ from desmou.core.docking import CURRENT_ID, default_layout
 
 
 class LayoutHTTP(unittest.TestCase):
+    def test_denial_arrives_before_the_request_body(self):
+        # A stale session must get a rejection even if its POST body hasn't arrived.
+        with tempfile.TemporaryDirectory() as root:
+            server = Server(root)
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            try:
+                conn = http.client.HTTPConnection('127.0.0.1', server.server_port, timeout=2)
+                try:
+                    conn.putrequest('POST', '/api/workflow/study/page')
+                    conn.putheader('Origin', server.origin)
+                    conn.putheader('Content-Type', 'application/json')
+                    conn.putheader('Content-Length', '65536')
+                    conn.endheaders()
+                    response = conn.getresponse()
+                    self.assertEqual(response.status, 403)
+                    self.assertEqual(json.loads(response.read()), {'error': 'request rejected'})
+                finally:
+                    conn.close()
+            finally:
+                server.shutdown()
+                thread.join()
+                server.server_close()
+                server.scheduler.close()
+
     def test_session_origin_validation_and_restart(self):
         with tempfile.TemporaryDirectory() as root:
             def run(first):

@@ -771,3 +771,12 @@ html[data-hide~="status.bar"] main>footer{display:none!important}
 .settings-display label{display:flex;align-items:center;gap:6px;font-size:.86rem}
 html[data-space=community] .k-community{flex:1 0 auto;align-content:start}
 html[data-space=community] .layout>aside>.k-community>.k-comm-title{display:flex!important;margin:6px 2px 2px}
+
+/* D506. Reserve a legible tab row even inside a narrow split or detached panel.
+   Keep every placement action available in the second row when space runs out. */
+html[data-shell=new] .dock-head{flex-wrap:wrap;row-gap:0}
+html[data-shell=new] .dock-head>.tabs:not(.dock-actions){flex:1 1 11rem}
+html[data-shell=new] .dock-head>.dock-actions{max-width:100%;margin-left:auto;box-sizing:border-box}
+html[data-shell=new] .dock-head>.tabs>.dock-grip{flex-shrink:0}
+html[data-shell=new] .dock-head>.dock-actions>.dock-tool{flex:0 1 34px;min-width:28px}
+html[data-shell=new] .dock-head>.tabs>button:focus-visible{outline:2px solid var(--k-1f86c7);outline-offset:-3px}

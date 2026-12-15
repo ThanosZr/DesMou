@@ -789,3 +789,33 @@ def check(page, pixel, zoom=100):
 if __name__ == '__main__':
     import sys
     sys.stdout.buffer.write(fixture())
+
+
+def long_scan(pages=768):
+    """A near-limit exam packet. Independent A4 G4 streams and a distinct footer on every page."""
+    if type(pages) is not int or not 1 <= pages <= 800:
+        raise ValueError('invalid page count')
+    scan = _raw_stream(ccitt_page(), b'/Type /XObject /Subtype /Image /Width 2480 /Height 3508 '
+                       b'/ColorSpace /DeviceGray /BitsPerComponent 1 /Filter /CCITTFaxDecode '
+                       b'/DecodeParms << /K -1 /Columns 2480 /Rows 3508 >>')
+    data = bytearray(b'%PDF-1.7\n')
+    offsets = []
+
+    def put(body):
+        offsets.append(len(data))
+        data.extend(b'%d 0 obj\n' % len(offsets) + body + b'\nendobj\n')
+
+    put(b'<< /Type /Catalog /Pages 2 0 R >>')
+    kids = b' '.join(b'%d 0 R' % (3 + 3*i) for i in range(pages))
+    put(b'<< /Type /Pages /Count %d /Kids [%s] >>' % (pages, kids))
+    for i in range(pages):
+        put(b'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents %d 0 R '
+            b'/Resources << /XObject << /Im %d 0 R >> >> >>' % (4 + 3*i, 5 + 3*i))
+        put(_stream(b'q 595 0 0 842 0 0 cm /Im Do Q 0 g 10 2 %.2f 6 re f' % (10 + i / 2)))
+        put(scan)
+    xref = len(data)
+    data.extend(b'xref\n0 %d\n0000000000 65535 f \n' % (len(offsets) + 1))
+    for offset in offsets:
+        data.extend(b'%010d 00000 n \n' % offset)
+    data.extend(b'trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n' % (len(offsets) + 1, xref))
+    return bytes(data)

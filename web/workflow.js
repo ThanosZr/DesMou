@@ -134,6 +134,7 @@ const WF_EL=[
     [/^the submission must have exactly one solution$/,'Η υποβολή πρέπει να περιέχει ακριβώς μία λύση'],
     [/^the solution is too large: open it on GitHub$/,'Η λύση υπερβαίνει το όριο μεγέθους. Άνοιξέ την στο GitHub.'],
     [/^the Markdown solution must be nonempty UTF-8 text$/,'Η λύση Markdown πρέπει να περιέχει κείμενο UTF-8'],
+    [/^expected a Markdown solution$/,'Επίλεξε μια λύση σε Markdown.'],
     [/^the Markdown solution is larger than 1 MiB$/,'Η λύση Markdown είναι μεγαλύτερη από 1 MiB'],
     [/^a Markdown solution needs a folder with semester, course, year and period$/,'Η λύση Markdown χρειάζεται φάκελο με εξάμηνο, μάθημα, έτος και περίοδο'],
     [/^the file changed; update the list and open it again$/,'Το αρχείο άλλαξε. Ενημέρωσε τη λίστα και άνοιξέ το ξανά.'],

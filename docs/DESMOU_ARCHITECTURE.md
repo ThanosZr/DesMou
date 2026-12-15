@@ -146,3 +146,9 @@ Entry and Home consume workspace settings through `oceanFlightMount`. The persis
 The Documents view combines two local queries client-side. It pages the note group using its own cursor. The session-protected study notes route returns only ID, revision and notes. The write lock guards compare-and-save and compare-and-copy. Optional TeX detection has its own bounded slot. A slow compiler probe cannot reserve the document list slot.
 
 The published PDF cache uses the current listing as authority and checks both Git blob identity and local content digest. A pull request still follows its original review path. The cached board rejects inconsistent independent-review records. Only a public read after a real merge can confirm P10. See [0.54](DESMOU_STUDY_054.md).
+
+## 0.55 · Resuming a study session
+
+The signed-in state is irrelevant to local study records. The browser asks the session-protected study/open route for the exact published path and Git blob. WorkflowAPI selects the current listing or the checked persisted board. CommunityFiles caches up to 32 Markdown sources in a separate directory. A hit requires the listed length, stored SHA-256 and Git blob digest. Markdown decoding still runs on a hit. Review heads, direct publication checks and figures keep their existing readers. Changes to path or source SHA create a different study identity.
+
+Autosave uses study/attempt and the same expected revision as manual saves. A second private record kind, study_page, has a key derived from the study identity and the SHA-256 of the statement. Only page and zoom are stored. No method on the bookmark route opens a file. Setting and removing use a separate revision, including the tombstone after removal. The PDF panel reports readiness after decoding a current raster and clears it on a new request or unmount. See [0.55](DESMOU_RESUME_055.md).

@@ -46,3 +46,29 @@
 .study-library-notes pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;border-radius:8px;background:var(--k-f7fafc);font:inherit;max-height:300px;overflow:auto}
 .study-library-notes h4{margin:18px 0 6px}.study-library-notes [role=status]{color:var(--k-536d81)}
 @media(max-width:780px){.study-library-body{padding:18px}}
+
+.study-attempt .study-autosave{display:flex;align-items:center;gap:8px;cursor:pointer;min-height:36px}
+.study-autosave input{flex:none;width:18px;height:18px;margin:0;accent-color:var(--k-0f766e)}
+.study-dialog>header>*{min-width:0;overflow-wrap:anywhere}
+.study-dialog>header button{flex:none}
+.study-dialog .study-actions,.study-dialog .study-step,.study-dialog .md-preview{overflow-wrap:anywhere}
+.study-dialog .study-math-notice{flex-wrap:wrap}
+.study-dialog button{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.study-dialog :is(input,textarea):focus-visible{outline:2px solid var(--k-1f86c7);outline-offset:2px}
+@media(max-width:780px),(max-height:520px){
+    .study-dialog>header{position:static;gap:10px}
+    .study-dialog h2{font-size:1.08rem}
+    .study-dialog>header,.study-math-notice,.study-source,.study-statement,.study-solution,.study-feedback,.study-history{padding:14px}
+    .study-dialog .study-solution{padding-top:0}
+    .study-dialog :is(button,summary){min-height:40px;box-sizing:border-box}
+    .study-dialog summary{padding-block:8px}
+    .study-dialog textarea,.study-dialog input[type=search]{font-size:1rem}
+    .study-dialog .study-pdf{max-width:100%;overflow-x:auto}
+}
+
+.study-pdf .pdf-controls{display:grid;grid-template-columns:42px minmax(4rem,1fr) minmax(3rem,auto) 42px;gap:6px;max-width:22rem}
+.study-pdf .pdf-controls input{font-size:1rem;width:100%;min-width:0;box-sizing:border-box;text-align:center;padding:6px}
+.study-pdf .pdf-controls :is([data-pdf=prev],[data-pdf=next],[data-pdf=out],[data-pdf=in]){font-size:1.15rem;min-height:42px;padding:4px}
+.study-pdf .pdf-controls :is([data-pdf=retry],[data-pdf=install],[data-pdf=external]){grid-column:1/-1}
+.study-pdf .pdf-counter,.study-percent{text-align:center}
+.study-pdf .pdf-controls .study-percent{justify-self:start}

@@ -1,12 +1,14 @@
-"""PDFs that the person opened from other people's published solutions (USER 08/12/2026).
+"""PDFs and published study sources that the person opened from other people's published solutions (USER 08/12/2026).
 
 They are public data from GitHub, not the person's: they never go into the private store
 (``<root>/private/files``), never into a record, and the cache is bounded, so nothing piles up out of sight.
 ``<root>/community/files/<sha256>`` holds at most MAX_FILES files and MAX_TOTAL bytes, the least recently
 opened going first. The viewer names such a file like a private one (``{file: sha256, name}``); the backend
-looks it up by hash, never by a path.
+looks it up by hash, never by a path. Study Markdown has its own limit of 32 sources
+(1 MiB each plus a 32-byte digest) under community/sources, keyed by Git blob.
 """
 import hashlib
+from contextlib import suppress
 import os
 from pathlib import Path
 import re
@@ -14,11 +16,14 @@ from threading import RLock
 from uuid import uuid4
 
 from desmou.library import default_root, directory
+from desmou.workflow.package import MAX_MARKDOWN
 from desmou.workflow.key import git_blob_sha
 
 SHA = re.compile(r'[0-9a-f]{64}')
 MAX_PDF = 32 * 1024 * 1024
 MAX_FILES = 24
+MAX_SOURCES = 32
+BLOB = re.compile(r"[0-9a-f]{40}")
 MAX_TOTAL = 256 * 1024 * 1024
 
 
@@ -55,13 +60,74 @@ class CommunityFiles:
                     if not path.is_file() or path.stat().st_size != size:
                         continue
                     budget -= size
-                    data = self._verified(path, path.name, size)
-                    if len(data) == size and git_blob_sha(data) == blob:
+                    if self._matches(path, blob, size):
                         os.utime(path)
                         return path.name
                 except (ValueError, OSError):
                     continue
         return None
+
+    @staticmethod
+    def _matches(path, blob, size):
+        # A cache lookup only needs the identity. Avoid materialising a scan
+        # and a second copy for Git's length-prefixed digest.
+        digest = hashlib.sha256()
+        git = hashlib.sha1(b'blob %d\0' % size)
+        left = size
+        with path.open('rb') as stream:
+            while left:
+                chunk = stream.read(min(left, 128 * 1024))
+                if not chunk or (left == size and not re.match(br'%PDF-[12]\.[0-9]', chunk)):
+                    return False
+                left -= len(chunk)
+                digest.update(chunk)
+                git.update(chunk)
+            return not stream.read(1) and digest.hexdigest() == path.name and git.hexdigest() == blob
+
+    def listed_source(self, blob, size):
+        """Only for a pinned, published study. Recheck bytes before parsing."""
+        if (not BLOB.fullmatch(blob) or type(size) is not int or not 0 < size <= MAX_MARKDOWN):
+            return None
+        folder = self.folder.parent / 'sources'
+        path = folder / blob
+        with self.lock, suppress(OSError):
+            if (folder.parent.is_symlink() or folder.is_symlink() or path.is_symlink()
+                    or not path.is_file() or path.stat().st_size != size + 32):
+                return None
+            with path.open('rb') as stream:
+                digest, data = stream.read(32), stream.read(size + 1)
+            if (len(data) == size and hashlib.sha256(data).digest() == digest
+                    and git_blob_sha(data) == blob):
+                os.utime(path)
+                return data
+        return None
+
+    def keep_source(self, blob, data):
+        """Best effort. Only verified source bytes, never notes or drafts."""
+        if (not BLOB.fullmatch(blob) or not 0 < len(data) <= MAX_MARKDOWN
+                or git_blob_sha(data) != blob):
+            raise ValueError('invalid source')
+        folder = self.folder.parent / 'sources'
+        with self.lock, suppress(OSError, ValueError):
+            directory(folder.parent)
+            directory(folder)
+            path = folder / blob
+            part = folder / ('.' + uuid4().hex + '.part')
+            fd = os.open(part, os.O_CREAT | os.O_EXCL | os.O_WRONLY | getattr(os, 'O_BINARY', 0), 0o600)
+            try:
+                with os.fdopen(fd, 'wb') as out:
+                    out.write(hashlib.sha256(data).digest())
+                    out.write(data)
+                    out.flush()
+                    os.fsync(out.fileno())
+                os.replace(part, path)
+            finally:
+                part.unlink(missing_ok=True)
+            older = sorted((p for p in folder.iterdir() if BLOB.fullmatch(p.name)
+                            and p != path and not p.is_symlink() and p.is_file()),
+                           key=lambda p: p.stat().st_mtime_ns, reverse=True)
+            for entry in older[MAX_SOURCES - 1:]:
+                entry.unlink(missing_ok=True)
 
     @staticmethod
     def _verified(path, sha, limit):

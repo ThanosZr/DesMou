@@ -45,6 +45,7 @@ FIELDS = {
     'github': 'repo client_id app window keep_signin',  # app (D387): the GitHub App's name, '' in a record kept before it existed
     'outbox': 'doc_id repo folder base branch license title fingerprint files created state pull sent_at previous',
     'study': 'repo path sha title lines seen notes',
+    'study_page': 'page zoom',  # manual bookmark per exact study and PDF, outside note revisions
 }
 DOCUMENT_FORMATS = ('markdown', 'latex')
 DOCUMENT_TEMPLATES = ('solution', 'thesis', 'blank')
@@ -184,6 +185,8 @@ def encode(kind, entity_id, value):
         validate_github(entity_id, v)
     elif kind == 'outbox':
         validate_outbox(entity_id, v)
+    elif kind == 'study_page':
+        p.require(p.match(SHA256, entity_id) and p.integer(v['page'], 1, 100000) and p.integer(v['zoom'], 10, 1000))
     elif kind == 'study':
         validate_study(entity_id, v)
     elif kind == 'attachment':

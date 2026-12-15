@@ -299,3 +299,16 @@ Two callbacks estimate an opportunity for display. A separate delayed-document c
 A second window could hit HTTP 429 for Documents while a cold compiler probe occupied its slot. Reproduce the contention with `tests.test_documents.HTTP.test_listing_while_probing_tex`. The probe now has a separate bounded slot. The result list can render and preserve focus without waiting for optional tools.
 
 Run `python -m tools.study_paint` with local Chrome 159, Node and Playwright. Under the OPT-079 fixture, 5 warmups and 30 samples, p50/p95 in ms were 15.6/17.4 for first DOM hit, 32.3/37.6 for two callbacks and 52.7/58.8 for both groups. Focus remained on the note when the other group arrived. This is a local observation with run-to-run variance. Use `python -m tools.study_windows` for conflicting drafts, stale copy rejection and private content checks. Repeat with a larger corpus and an independent operator.
+
+## OPT-082 · Local PDF identity check for a large scan
+
+CommunityFiles.listed_pdf previously read an entire matching file, then copied it with the Git header to check the blob. CommunityFiles._matches now updates SHA-256 and Git SHA-1 in the same 128 KiB loop, checks the PDF header, requires every expected byte and rejects a trailing byte. The renderer still validates the full cached content. No size, access or identity check was relaxed.
+
+Local Windows x64, Python 3.12.14. One public cache entry, tools.pdf_scan_fixture.long_scan(), 768 pages and 10,096,245 bytes. For each implementation use a fresh temporary directory, keep the same generated document once and call listed_pdf with its Git blob, exact size and 10 MiB limit. After 5 warmups, time 30 verified hits with perf_counter, sort and take the median and 29th sample. Measure one more lookup under tracemalloc for the Python peak. Run the synthetic integrity check with python -m unittest tests.test_study.Study.test_large_scan_cache_and_limit.
+
+| Implementation | Median ms | p95 ms | Peak traced bytes |
+| --- | ---: | ---: | ---: |
+| 0.54.0 | 17.76 | 20.01 | 20,193,637 |
+| 0.55.0 | 14.09 | 17.32 | 272,354 |
+
+The measurements cover just the local lookup. They exclude the download, rendering, browser and operating system buffers. Recheck timing on a physical low-memory device.

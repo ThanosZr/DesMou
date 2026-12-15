@@ -7,6 +7,7 @@ import sys
 import tarfile
 import tempfile
 import unittest
+from unittest.mock import patch
 import zipfile
 
 from tools import build_app as b
@@ -180,6 +181,27 @@ class Spec(unittest.TestCase):
 
 
 class Archive(unittest.TestCase):
+    def test_check_archive_guards_contents_and_requires_a_fresh_package_check(self):
+        with tempfile.TemporaryDirectory() as dist:
+            target = Path(dist) / 'DesMou'
+            tree(target, {'DesMou.exe': ELF, '_internal/web/study.js': b'study', 'README.txt': b'r'})
+            info = b.archive(target, Path(dist), 'windows')
+            path = Path(dist) / info['name']
+            args = (target, path, info['sha256'], 'windows')
+            with patch.object(b, 'package_check', return_value=dict(ok=True, packaged=True, exit=0, wall_ms=2)) as probe:
+                self.assertEqual(b.check_archive(*args)['files_verified'], 3)
+                self.assertTrue(probe.call_args.kwargs['clean'])
+                self.assertNotEqual(probe.call_args.args[0].parent, target)
+                probe.return_value['packaged'] = False
+                with self.assertRaisesRegex(b.BuildError, 'extracted package'):
+                    b.check_archive(*args)
+                (target / 'README.txt').write_bytes(b'x')
+                with self.assertRaisesRegex(b.BuildError, 'contents differ'):
+                    b.check_archive(*args)
+                with self.assertRaisesRegex(b.BuildError, 'digest changed'):
+                    b.check_archive(target, path, '0' * 64, 'windows')
+                self.assertEqual(probe.call_count, 2)
+
     def test_tar_and_zip_keep_the_folder(self):
         with tempfile.TemporaryDirectory() as dist:
             target = Path(dist) / 'DesMou'

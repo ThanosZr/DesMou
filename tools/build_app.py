@@ -511,10 +511,16 @@ def measure_start(exe, samples, scratch):
             'warmup_ms': warmup.get('ready_ms')}
 
 
-def package_check(exe, scratch):
+def package_check(exe, scratch, *, clean=False):
     scratch.mkdir(parents=True, exist_ok=True)
     report = scratch / 'package-check.json'
     env = dict(os.environ, DESMOU_REPORT_FILE=str(report))
+    if clean:
+        for name in list(env):
+            if name.startswith(('PYTHON', 'VIRTUAL_ENV', 'CONDA_', '_PYI_')):
+                del env[name]
+        env.update(HOME=str(scratch), USERPROFILE=str(scratch), PATH=str(scratch),
+                   APPDATA=str(scratch), LOCALAPPDATA=str(scratch), XDG_DATA_HOME=str(scratch))
     start = time.perf_counter()
     code = subprocess.run([str(exe), '--package-check'], cwd=str(scratch), env=env, stdin=subprocess.DEVNULL,
                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=120).returncode
@@ -525,6 +531,45 @@ def package_check(exe, scratch):
         raise BuildError('the package check wrote no report (exit %s)' % code)
     result['exit'], result['wall_ms'] = code, elapsed
     return result
+
+
+def check_archive(target, archive_path, digest, os_name):
+    """Check only a freshly built archive, moved away from the build and source trees."""
+    with archive_path.open('rb') as stream:
+        if hashlib.file_digest(stream, 'sha256').hexdigest() != digest:
+            raise BuildError('archive digest changed')
+    with tempfile.TemporaryDirectory(prefix='dm-check-') as tmp:
+        root = Path(tmp).resolve()
+        dest = root / 'New install'
+        dest.mkdir()
+        if os_name == 'linux':
+            with tarfile.open(archive_path) as tar:
+                tar.extractall(dest, filter='data')
+        elif os_name == 'macos':
+            if subprocess.run(['ditto', '-x', '-k', str(archive_path), str(dest)], timeout=120).returncode:
+                raise BuildError('ditto extraction failed')
+        else:
+            with zipfile.ZipFile(archive_path) as zipped:
+                zipped.extractall(dest)
+        installed = dest / NAME
+        # Compare actual file contents, including media, notices and transitive libraries.
+        def manifest(folder):
+            entries = {}
+            for name, path in files(folder):
+                if path.is_symlink():
+                    entries[name] = ('link', os.readlink(path))
+                else:
+                    with path.open('rb') as stream:
+                        entries[name] = ('file', hashlib.file_digest(stream, 'sha256').digest())
+            return entries
+
+        original = manifest(target)
+        if not original or original != manifest(installed):
+            raise BuildError('archive contents differ from the build')
+        result = package_check(executable(installed, os_name), root / 'profile', clean=True)
+        if not (result.get('ok') and result.get('packaged') and result.get('exit') == 0):
+            raise BuildError('extracted package check failed')
+        return {'files_verified': len(original), 'clean_profile': True, 'check_ms': result['wall_ms']}
 
 
 def codesign(target):
@@ -682,6 +727,8 @@ def build(dist, measure=False, do_archive=False, samples=5):
     info['app'] = size(target)  # with the files written above
     if do_archive:
         info['archive'] = archive(target, dist, os_name)
+        bundle = info['archive']
+        bundle['extracted'] = check_archive(target, dist / bundle['name'], bundle['sha256'], os_name)
     (dist / 'build-report.json').write_text(json.dumps(info, indent=1, sort_keys=True) + '\n', encoding='utf-8')
     return info
 

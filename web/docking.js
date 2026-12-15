@@ -1184,8 +1184,10 @@ function dockHead(g, t) {
       const open = tabs.querySelector(".dock-tab[aria-pressed=true]");
       if (!open || !tabs.isConnected || tabs.scrollWidth <= tabs.clientWidth) return;
       const r = open.getBoundingClientRect(), box = tabs.getBoundingClientRect();
-      if (r.left < box.left) tabs.scrollLeft -= box.left - r.left + 24;
-      else if (r.right > box.right) tabs.scrollLeft += r.right - box.right + 24;
+      // Never scroll the start of the active label off a very narrow strip.
+      const margin = Math.min(24, Math.max(0, box.width - r.width));
+      if (r.left < box.left || r.width > box.width) tabs.scrollLeft += r.left - box.left - margin;
+      else if (r.right > box.right) tabs.scrollLeft += r.right - box.right + margin;
     });
   if (g.place === "float")
     head.addEventListener("pointerdown", (e) => {

@@ -347,6 +347,16 @@ class DecoderSideLibtiff(unittest.TestCase):
 @unittest.skipUnless(sys.platform.startswith('linux') and importlib.util.find_spec('pypdfium2') and importlib.util.find_spec('PIL'),
                      'Linux native renderer test (pypdfium2, Pillow)')
 class ScanNativeFidelity(unittest.TestCase):
+    def test_seek_across_long_scan(self):
+        from desmou.api.pdf_preview import render
+        data = fx.long_scan()
+        first, last = (render(data, page, 100) for page in (1, 768))
+        self.assertEqual((first['page'], last['page'], last['pages']), (1, 768, 768))
+        self.assertNotEqual(first['png'], last['png'])
+        for result in (first, last):
+            raster = fx.Raster.from_png(result['png'])
+            self.assertEqual((raster.width, raster.height), fx.size(1))
+
     def test_all_pages_through_sandboxed_native_renderer(self):
         from desmou.api.pdf_preview import render
         data = fx.fixture()

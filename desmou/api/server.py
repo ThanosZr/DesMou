@@ -4,7 +4,9 @@ from collections import OrderedDict
 import json
 import re
 import secrets
+import socket
 import socketserver
+import sys
 import sqlite3
 import threading
 import time
@@ -494,6 +496,26 @@ class Handler(BaseHTTPRequestHandler):
 
     def deny(self, status=403):
         self.reply(status, {'error': 'request rejected'})
+        if sys.platform == 'win32' and self.command == 'POST':
+            # Windows may reset the connection before the client sees a rejection
+            # when the request body arrives in a separate packet. Send the denial
+            # first, then discard a bounded tail. Never parse it or wait for a
+            # declared length. The server always closes after one request.
+            try:
+                self.connection.shutdown(socket.SHUT_WR)
+                end = time.monotonic() + 0.05
+                left = 65536
+                while left:
+                    remaining = end - time.monotonic()
+                    if remaining <= 0:
+                        break
+                    self.connection.settimeout(remaining)
+                    block = self.connection.recv(min(left, 8192))
+                    if not block:
+                        break
+                    left -= len(block)
+            except OSError:
+                pass
 
     def allowed(self, api=False, post=False):
         s = self.server

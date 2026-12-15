@@ -126,11 +126,19 @@ def run(browser, server, fake, screenshots=None):
     expect(pdf.locator('.pdf-viewport img')).to_be_visible()
     pdf.locator('[data-pdf=next]').click()
     expect(pdf).to_have_attribute('data-pdf-ready', '2:90', timeout=35000)
+    # Store only a successfully decoded page. The bookmark does not advance note revisions.
+    bookmark = dialog.get_by_role('button', name='Αποθήκευση σελίδας', exact=True)
+    expect(bookmark).to_be_enabled()
+    bookmark.click()
+    expect(dialog.get_by_text('Σελιδοδείκτης στη σελίδα 2 · 90%', exact=True)).to_be_visible()
     # A second dialog is another editor of the same stored revision. Preserve a stale draft.
     listing = server.workflow.published()
     item = listing['exams'][0]['solutions'][0]
     page.evaluate('([item,exam]) => studyOpen(document,item,exam)', [item, listing['exams'][0]])
     other = page.locator('dialog[data-study]').last
+    other.locator('.study-pdf-open').click()
+    expect(other.locator('.study-pdf')).to_have_attribute('data-pdf-ready', '2:90', timeout=35000)
+    expect(other.locator('[data-study-steps]')).to_be_hidden()
     other.locator('.study-attempt > summary').click()
     alternate = other.locator('[data-study-attempt]')
     expect(alternate).to_have_value('**Δοκιμή** <script>alert(1)</script>')

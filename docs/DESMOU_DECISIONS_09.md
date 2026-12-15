@@ -200,3 +200,13 @@ The detail branch used D479–D481 independently. The integrated ledger maps tho
 **D502 · S007 and PDF.** Let each private result group render independently. Documents reads only notes for the selected study record. Require the exact revision to copy, keep a conflicting draft and require a fresh read on conflict. Reopen a listed public PDF locally only when size, format, SHA-256 and Git blob identity agree. Keep the existing size and access limits.
 
 **D503 · R52 and D462.** A stored review stamp must meet the same separation of people as a live review. After a real merge, P10 also fetches and parses the exact published Markdown anonymously. A synthetic pass establishes test coverage only. Report hosting, School data and production access checks separately. See [0.54 verification](DESMOU_STUDY_054.md).
+
+## 0.55.0 · 15 December 2026
+
+**D504 · Owner and verified lineage.** The owner confirmed the approved promotion of 0.54.0. Both main and its study lab resolve to fd89e5abaf73fd9139b50afc31db9cde39f4ddb3. Start the new lab there. Keep all earlier branches. D450 applies and each promotion needs its own approval after CI.
+
+**D505 · Study recovery.** Offer opt-in autosave during a single study opening. Use the existing private draft and its revision checks. Never auto-clear, resume automatic writes through a conflict, or include the draft in shared data, search or note copies. Reuse verified, published Markdown only when the listing matches. Keep PR, figure and publication verification reads independent.
+
+**D506 · Page position and narrow windows.** Store an explicit local bookmark per study and statement digest only after the viewer decodes the page. A conflict requires another choice. Keep tab labels readable and placement actions available on narrow screens. The existing public PDF limit remains 10 MiB.
+
+**D507 · Reliability and distribution.** Deliver an HTTP rejection before discarding a bounded unread POST tail on Windows. Recheck each freshly built archive from a separate location with a clean profile and no developer programs on PATH. The [acceptance notes](DESMOU_RESUME_055.md) distinguish automated checks, actual installations and D462 dependencies.

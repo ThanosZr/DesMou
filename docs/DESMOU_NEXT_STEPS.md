@@ -1,6 +1,8 @@
 # DesMou · Ενεργό πλάνο · v0.4 · 26/11/2026
 
-**15/12/2026 · 0.54.0 · D501–D503.** [Study, presentation and review gates](DESMOU_STUDY_054.md) on `lab-desmou-0.54.0-study` starts directly at `c54ee4292a2fb5ba35acc79af219035238f97c42`. The 0.53 experiment remains separate. The approved film is final. Defer interactive driving and further visual work. Read the [earlier status notes](DESMOU_NEXT_STEPS_02.md) as history. The priorities below take precedence over older sequencing.
+**15/12/2026 · 0.55.0 · D504–D507.** [Resume study after interruption](DESMOU_RESUME_055.md) on `lab-desmou-0.55.0-resume` starts from the approved 0.54.0 now on main at `fd89e5abaf73fd9139b50afc31db9cde39f4ddb3`. Preserve all lab branches. Check the four workflows on the final lab SHA before a separate owner decision about main. Start with the [student and operator walkthrough](DESMOU_RESUME_055.md). Keep real devices, real sandbox approvals and actual clean machines open until observed. D462 still applies.
+
+**Previous milestone · 15/12/2026 · 0.54.0 · D501–D503.** [Study, presentation and review gates](DESMOU_STUDY_054.md) on `lab-desmou-0.54.0-study` starts directly at `c54ee4292a2fb5ba35acc79af219035238f97c42`. The 0.53 experiment remains separate. The approved film is final. Defer interactive driving and further visual work. Read the [earlier status notes](DESMOU_NEXT_STEPS_02.md) as history. The priorities below take precedence over older sequencing.
 
 1. Match the four lab workflow results to one final SHA under D450. Keep all lab branches. Promotion requires a green run and separate owner approval.
 2. S007. Observe a student attempting before reveal, reopening a note in Documents and recovering from a stale copy. Exercise long sessions with a large private collection. Keep attempts outside results and copies.

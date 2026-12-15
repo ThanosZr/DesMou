@@ -44,6 +44,103 @@ class Study(unittest.TestCase):
     def note(self, row, text='Έλεγξε το άθροισμα', line=7):
         return self.api.study_note({'id': row['id'], 'expected': row['revision'], 'line': line, 'text': text})
 
+    def test_resume_from_board_after_restart_repairs_only_matching_published_source(self):
+        self.open()
+        self.api.board_state({'refresh': True})
+        request = dict(path=PATH, sha=blob_id(BODY.encode()))
+        pinned = self.api.published_open(request, study_source=True)
+        record = pinned['study']
+        self.api.study_attempt(dict(id=record['id'], expected=record['revision'], text='only-in-private-store'))
+        cache = self.root / 'community' / 'sources' / request['sha']
+        self.assertEqual(cache.read_bytes()[32:], BODY.encode())
+        restarted = WorkflowAPI(self.root, Documents(self.root), credentials=Credentials(MemoryStore()))
+        restarted.community = CommunityFiles(self.root)
+        before = len(self.fake.calls)
+        reopened = restarted.published_open(request, study_source=True)
+        self.assertEqual(reopened['study']['value']['attempt'], 'only-in-private-store')
+        self.assertEqual(reopened['text'], BODY)
+        self.assertEqual(len(self.fake.calls), before)
+        with self.assertRaises(ValueError):
+            restarted.published_open(dict(path=PATH), study_source=True)
+        with self.assertRaises(Problem):
+            restarted.published_open(dict(request, sha='f'*40), study_source=True)
+        cache.write_bytes(cache.read_bytes()[:-1] + b'!')
+        self.assertEqual(restarted.published_open(request, study_source=True)['text'], BODY)
+        self.assertEqual(cache.read_bytes()[32:], BODY.encode())
+        self.assertGreater(len(self.fake.calls), before)
+        before = len(self.fake.calls)
+        restarted.published_open(request)  # direct reader and P10 still fetch
+        self.assertGreater(len(self.fake.calls), before)
+
+    def test_bookmark_scoped_to_pdf_and_source_with_independent_conflicts(self):
+        row = self.open()['study']
+        key = dict(id=row['id'], file='b'*64)
+        read = self.api.study_page
+        empty = dict(revision=None, value=None)
+        self.assertEqual(read(key), empty)
+        change = dict(key, expected=None, value=dict(page=768, zoom=135))
+        first = read(change)
+        self.assertEqual(first['value'], change['value'])
+        self.assertEqual(read(dict(key, file='a'*64)), empty)
+        self.assertEqual(self.api.study_read({'id': row['id']})['revision'], row['revision'])
+        self.note(row)
+        self.assertEqual(read(key), first)
+        other = self.open(BODY + 'changed')['study']
+        self.assertEqual(read(dict(key, id=other['id'])), empty)
+        with self.assertRaises(RevisionConflict):
+            read(dict(change, value=None))
+        for value in (True, {}, dict(page=1, zoom=True), dict(page=-2, zoom=90), dict(page=1, zoom=1001),
+                      dict(page=100001, zoom=100), dict(page=2, zoom=80, text='excluded')):
+            with self.assertRaises(ValueError):
+                read(dict(change, expected=first['revision'], value=value))
+        for bad in (dict(key, file='../file'), dict(key, id=False), dict(key, value=None)):
+            with self.assertRaises(ValueError):
+                read(bad)
+        cleared = read(dict(key, expected=first['revision'], value=None))
+        self.assertIsNone(cleared['value'])
+        self.assertEqual(read(key), cleared)
+        with self.assertRaises(RevisionConflict):
+            read(change)
+
+    def test_large_scan_cache_and_limit(self):
+        from tools.pdf_scan_fixture import long_scan
+        from desmou.workflow.published import MAX_PDF
+        from desmou.workflow.key import git_blob_sha
+        data = long_scan()
+        self.assertTrue(9 * 1024**2 < len(data) < MAX_PDF)
+        cache = self.api.community
+        digest = cache.keep(data)
+        blob = git_blob_sha(data)
+        self.assertEqual(cache.listed_pdf(blob, len(data), MAX_PDF), digest)
+        self.assertIsNone(cache.listed_pdf(blob, len(data), len(data)-1))
+        self.assertIsNone(cache.listed_pdf('a'*40, len(data), MAX_PDF))
+        with (cache.folder / digest).open('r+b') as out:
+            out.seek(-1, 2)
+            out.write(b'X')
+        self.assertIsNone(cache.listed_pdf(blob, len(data), MAX_PDF))
+        self.assertEqual(cache.keep(data), digest)
+        self.assertEqual(cache.pdf(digest), data)
+
+    def test_source_cache_is_bounded_and_checks_both_digests(self):
+        from desmou.api.community import MAX_SOURCES
+        from hashlib import sha256
+        cache = self.api.community
+        for i in range(MAX_SOURCES + 2):
+            data = str(i).encode()
+            blob = blob_id(data)
+            cache.keep_source(blob, data)
+        folder = self.root / 'community' / 'sources'
+        self.assertEqual(len(list(folder.iterdir())), MAX_SOURCES)
+        self.assertEqual(cache.listed_source(blob, len(data)), data)
+        self.assertIsNone(cache.listed_source(blob, 0))
+        other = b'x'*len(data)
+        (folder / blob).write_bytes(sha256(other).digest() + other)
+        self.assertIsNone(cache.listed_source(blob, len(data)))
+        (folder / blob).write_bytes(sha256(other).digest() + data)
+        self.assertIsNone(cache.listed_source(blob, len(data)))
+        with self.assertRaises(ValueError):
+            cache.keep_source(blob, other)
+
     def test_progress_preserves_notes_and_revision_guards(self):
         old = self.note(self.open()['study'])
 
