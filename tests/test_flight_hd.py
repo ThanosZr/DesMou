@@ -73,12 +73,15 @@ class Master(unittest.TestCase):
             fetch.return_value = io.BytesIO(self.data)
             self.assertEqual(call(url, b'{}')[0], 200)
             fetch.assert_called_once_with()
+            self.assertEqual(server.hd_flight.path.read_bytes(), self.data)
+            # A range response may reach the client before its handler closes the file.
+            # Exercise deletion and local import before any concurrent media readers.
+            server.hd_flight.path.unlink()
+            self.assertEqual(call(upload, self.data, **{'Content-Type': 'video/mp4'})[0], 200)
             self.assertEqual(call(hd.MEDIA, auth=False)[:2], (200, self.data))
             self.assertEqual(call(hd.MEDIA, Range='bytes=20-49'),
                              (206, self.data[20:50], f'bytes 20-49/{len(self.data)}'))
             self.assertEqual(call(hd.MEDIA, Range='bytes=-7')[1], self.data[-7:])
             self.assertEqual(call(hd.MEDIA, Range='bytes=99-2')[0], 416)
-            server.hd_flight.path.unlink()
-            self.assertEqual(call(upload, self.data, **{'Content-Type': 'video/mp4'})[0], 200)
             self.assertEqual(call(hd.MEDIA)[1], self.data)
             fetch.assert_called_once_with()
