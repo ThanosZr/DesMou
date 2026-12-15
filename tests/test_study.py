@@ -72,6 +72,143 @@ class Study(unittest.TestCase):
         restarted.published_open(request)  # direct reader and P10 still fetch
         self.assertGreater(len(self.fake.calls), before)
 
+    def test_private_draft_pages_and_stale_or_cleared_rows(self):
+        row = self.open()['study']
+        calls = len(self.fake.calls)
+
+        def save(row, text):
+            return self.api.study_attempt(dict(id=row['id'], expected=row['revision'], text=text))
+
+        text = '   <script>private-answer</script>'
+        saved = save(row, text)
+        for i in range(16):
+            study.snapshot(self.api.library, REPO, f'course/{i}.md', f'{i:040x}', 'Page', 'x', i)
+        first = self.api.study_drafts({'before': None})
+        self.assertEqual(first['items'], [])
+        self.assertIsInstance(first['next'], int)
+        last = self.api.study_drafts({'before': first['next']})
+        self.assertIsNone(last['next'])
+        item, = last['items']
+        self.assertEqual(set(item), {'id', 'revision', 'repo', 'path', 'title', 'sha', 'updated'})
+        self.assertEqual(item['id'], saved['id'])
+        self.assertNotIn(text, str(last))
+        for query in ('', 'private-answer'):
+            self.assertEqual(self.api.study_search({'query': query, 'before': None})['items'], [])
+        self.assertNotIn(text, str(self.api.study_notes({'id': saved['id']})))
+        req = dict(id=item['id'], expected=item['revision'])
+        self.assertEqual(self.api.study_draft(req), {'text': text})
+        update = save(saved, 'changed')
+        with self.assertRaises(RevisionConflict):
+            self.api.study_draft(req)
+        save(update, '')
+        with self.assertRaises(KeyError):
+            self.api.study_draft(dict(req, expected=update['revision']))
+        self.assertEqual(self.api.study_drafts({'before': None})['items'], [])
+        for bad in [{}, {'before': False}, {'before': -1}, {'before': 2**63}, {'before': None, 'query': ''}]:
+            with self.assertRaises(ValueError):
+                self.api.study_drafts(bad)
+        for bad in [dict(req, id='../x'), dict(req, expected=True), dict(req, path=PATH), {'id': req['id']}]:
+            with self.assertRaises(ValueError):
+                self.api.study_draft(bad)
+        self.assertEqual(len(self.fake.calls), calls)
+
+    def test_restored_study_with_replaced_deleted_then_returning_source(self):
+        from tools.library_recovery import backup, restore
+        self.open()
+        self.api.board_state({'refresh': True})
+        pin = dict(path=PATH, sha=blob_id(BODY.encode()))
+
+        def opening(api, request=pin):
+            return api.published_open(request, study_source=True)
+
+        old = self.note(opening(self.api)['study'])
+        old = self.api.study_note(dict(id=old['id'], expected=old['revision'], line=7, done=True))
+        req = dict(id=old['id'], expected=old['revision'])
+        saved = self.api.study_attempt(dict(req, text='private marker'))
+        page = dict(id=old['id'], file='b'*64)
+        mark = self.api.study_page(dict(page, expected=None, value=dict(page=768, zoom=115)))
+        snapshot, sha = backup(self.root)
+        current = self.api.study_attempt(dict(req, text='later', expected=saved['revision']))
+        destination = self.root / 'recovered'
+        restored = restore(snapshot, sha, destination)
+        self.assertEqual(restored.history('study', old['id'])[-1].revision, saved['revision'])
+        self.assertEqual(self.api.library.get('study', old['id']).revision, current['revision'])
+        api = WorkflowAPI(destination, Documents(destination), credentials=Credentials(MemoryStore()))
+        api.community = CommunityFiles(destination)
+        calls = len(self.fake.calls)
+        self.assertIsNone(api._last_listing(REPO))
+        self.assertEqual(api.study_read({'id': old['id']})['value'], saved['value'])
+        self.assertEqual(api.study_draft(dict(req, expected=saved['revision'])), {'text': 'private marker'})
+        self.assertEqual(api.study_page(page), mark)
+        self.assertIsNone(api.study_page(dict(page, file='c'*64))['value'])
+        self.assertFalse(restored.paths.public_cache.exists())
+        self.assertFalse(restored.paths.community.exists())
+        self.assertEqual(len(self.fake.calls), calls)
+        with self.assertRaises(RevisionConflict):
+            api.study_attempt(dict(req, text='overwritten'))
+        # Even a same-size replacement at the same path has a separate identity.
+        new = BODY.replace('Άθροισμα', 'Γινόμενο').encode()
+        self.assertEqual(len(new), len(BODY.encode()))
+        self.fake.put_file(REPO, PATH, new, 'Owner')
+        api.board_state({'refresh': True})
+        with self.assertRaises(Problem) as changed:
+            opening(api)
+        self.assertEqual(changed.exception.status, 409)
+        other = opening(api, dict(pin, sha=blob_id(new)))['study']
+        self.assertNotEqual(other['id'], saved['id'])
+        self.assertFalse(other['value'].get('attempt') or other['value']['notes'] or other['value'].get('done'))
+        self.assertIsNone(api.study_page(dict(page, id=other['id']))['value'])
+        self.assertEqual(opening(self.api)['study']['revision'], current['revision'])
+        repo = self.fake.repos[REPO.lower()]
+        repo.refs['main'] = repo.put_commit(repo.put_tree({}), [repo.refs['main']], 'remove', 'Owner')
+        for client in (api, self.api):
+            client.board_state({'refresh': True})
+            with self.assertRaises(Problem) as missing:
+                opening(client)
+            self.assertEqual(missing.exception.status, 404)
+        self.assertEqual(api.study_draft(dict(req, expected=saved['revision']))['text'], 'private marker')
+        self.fake.put_file(REPO, PATH, BODY.encode(), 'Owner')
+        api.board_state({'refresh': True})
+        self.assertEqual(opening(api)['study'], saved)
+        self.assertEqual(api.study_page(page), mark)
+        self.assertTrue(all(call[0] == 'GET' for call in self.fake.calls))
+
+    def test_cache_loss_and_wrong_listing_size_do_not_replace_a_draft(self):
+        from unittest.mock import patch
+        self.open()
+        request = dict(path=PATH, sha=blob_id(BODY.encode()))
+
+        def open_study():
+            return self.api.published_open(request, study_source=True)
+
+        row = open_study()['study']
+        saved = self.api.study_attempt(dict(id=row['id'], expected=row['revision'], text='on device'))
+        source = self.root / 'community' / 'sources' / request['sha']
+        source.unlink()
+        with patch.object(self.api, '_read_blob', side_effect=Problem(502, 'offline')):
+            with self.assertRaises(Problem):
+                open_study()
+        item = self.api._published['files'][PATH]
+        with patch.dict(item, size=item['size'] + 1):
+            with self.assertRaises(Problem) as mismatch:
+                open_study()
+            self.assertEqual(mismatch.exception.status, 409)
+        self.assertFalse(source.exists())
+        self.assertEqual(self.api.study_draft(dict(id=row['id'], expected=saved['revision'])), {'text': 'on device'})
+        self.assertEqual(open_study()['study'], saved)
+
+    def test_board_keeps_the_listing_its_own_refresh_read(self):
+        from unittest.mock import patch
+        self.open()
+        initial = self.api.published()
+        self.fake.put_file(REPO, PATH, (BODY + 'second').encode(), 'Owner')
+        self.api.published()
+        with patch.object(self.api, 'published', return_value=initial):
+            self.api.board_state({'refresh': True})
+        cached = self.api._board_load(REPO)
+        self.assertEqual(cached['tree'], initial['tree'])
+        self.assertEqual(cached['exams'], initial['exams'])
+
     def test_bookmark_scoped_to_pdf_and_source_with_independent_conflicts(self):
         row = self.open()['study']
         key = dict(id=row['id'], file='b'*64)

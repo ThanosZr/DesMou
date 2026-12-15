@@ -162,6 +162,84 @@ class LibraryTests(unittest.TestCase):
         self.assertEqual(self.lib.get('task','a'),a)
         self.assertIsNone(self.lib.get('draft','huge'))
 
+    def test_snapshot_operator_and_digest_before_restore(self):
+        from contextlib import redirect_stdout, redirect_stderr
+        import io
+        from tools.library_recovery import main
+        marker = self.lib.save('note', 'n', {'course_id': None, 'text': 'synthetic-only'})
+        out, errors = io.StringIO(), io.StringIO()
+        folder = self.root.parent / 'new library'
+        with redirect_stdout(out), redirect_stderr(errors):
+            self.assertEqual(main(['backup', str(folder)]), 1)
+            self.assertFalse(folder.exists())
+            self.assertEqual(main(['backup', str(self.root)]), 0)
+            path, digest = out.getvalue().splitlines()
+            self.assertEqual(Path(path).parent, self.root / 'private' / 'backups')
+            self.assertEqual(len(digest), 64)
+            with closing(connect(Path(path), True)) as db:
+                self.assertEqual(db.execute('PRAGMA journal_mode').fetchone()[0], 'delete')
+            for invalid in ('not-a-digest', '0'*64):
+                self.assertEqual(main(['restore', path, invalid, str(folder)]), 1)
+                self.assertFalse(folder.exists())
+            args = ['restore', path, digest, str(folder)]
+            self.assertEqual(main(args), 0)
+            self.assertEqual(main(args), 2)
+            self.assertEqual(Library(folder).get('note', 'n'), marker)
+            with Path(path).open('ab') as stream:
+                stream.write(b'x')
+            self.assertEqual(main(['restore', path, digest, str(folder / 'other')]), 1)
+            self.assertFalse((folder / 'other').exists())
+        self.assertNotIn('synthetic-only', out.getvalue() + errors.getvalue())
+
+    def test_snapshot_rejects_rewound_heads_and_invalid_study_records(self):
+        bookmark = self.lib.save('study_page', 'a'*64, {'page': 4, 'zoom': 90})
+        self.lib.save('study_page', 'a'*64, None, bookmark.revision)
+        self.lib.save('study_page', 'b'*64, {'page': 3, 'zoom': 90})
+        for sql, args in [
+                ("UPDATE heads SET revision=? WHERE entity_id=?", (bookmark.revision, 'a'*64)),
+                ("UPDATE heads SET revision=? WHERE entity_id=?", (bookmark.revision, 'b'*64)),
+                ("DELETE FROM heads WHERE entity_id=?", ('a'*64,)),
+                ("UPDATE revisions SET data=? WHERE entity_id=?", ('{"page":0,"zoom":90}', 'b'*64))]:
+            snapshot = self.lib.backup()
+            with closing(connect(snapshot)) as db:
+                db.execute(sql, args)
+                self.assertEqual(db.execute('PRAGMA integrity_check').fetchone()[0], 'ok')
+            destination = self.root.parent / 'invalid'
+            with self.assertRaises(ValueError):
+                Library.restore(snapshot, destination)
+            self.assertFalse(destination.exists())
+
+    def test_failed_migration_and_late_destination_leave_no_partial_profile(self):
+        snapshot = self.lib.backup()
+        target = self.root.parent / 'restore'
+        with patch('desmou.library.migrate', side_effect=sqlite3.OperationalError('full')):
+            with self.assertRaises(sqlite3.OperationalError):
+                Library.restore(snapshot, target)
+        self.assertFalse(target.exists())
+
+        def rival(db):
+            migrate(db)
+            target.mkdir()
+            (target / 'keep').write_bytes(b'intact')
+
+        with patch('desmou.library.migrate', side_effect=rival):
+            with self.assertRaises(FileExistsError):
+                Library.restore(snapshot, target)
+        self.assertEqual((target / 'keep').read_bytes(), b'intact')
+        self.assertFalse((target / 'private').exists())
+        self.assertEqual(list(target.parent.glob('.desmou-restore-*')), [])
+
+    def test_live_snapshot_includes_committed_wal_only(self):
+        first = self.lib.save('note', 'n', {'course_id': None, 'text': 'first'})
+        with closing(connect(self.lib.paths.database)) as writer:
+            committed = self.lib.save('note', 'n', {'course_id': None, 'text': 'second'}, first.revision)
+            writer.execute('BEGIN IMMEDIATE')
+            writer.execute('UPDATE revisions SET data=NULL WHERE revision=?', (committed.revision,))
+            snapshot = self.lib.backup()
+            writer.rollback()
+        recovered = Library.restore(snapshot, self.root.parent / 'new')
+        self.assertEqual(recovered.get('note', 'n'), committed)
+
     def test_backup_rejects_unexpected_schema_objects(self):
         backup = self.lib.backup()
         with closing(connect(backup)) as db:

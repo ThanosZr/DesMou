@@ -312,3 +312,14 @@ Local Windows x64, Python 3.12.14. One public cache entry, tools.pdf_scan_fixtur
 | 0.55.0 | 14.09 | 17.32 | 272,354 |
 
 The measurements cover just the local lookup. They exclude the download, rendering, browser and operating system buffers. Recheck timing on a physical low-memory device.
+
+## OPT-083 · Reading the draft list without retaining note bodies
+
+Run `python -m tools.study_drafts_bench` on a source checkout. Windows x64, Python 3.12.14, 32 synthetic studies, each with a 12,000-character answer and 32 notes of 4,000 characters. The first page contains 16 current records. Compare full records mapped to metadata with the equivalent projection in Library.page. Both sort only sequence numbers before loading the selected rows. Five warmups, 30 reads, median and 29th sample in milliseconds. One extra read per method under tracemalloc.
+
+| Read | Median ms | p95 ms | Peak traced bytes |
+| --- | ---: | ---: | ---: |
+| Full page then metadata | 12.21 | 20.42 | 2,655,086 |
+| Project one row at a time | 12.78 | 14.78 | 441,072 |
+
+Metadata, ordering and cursor matched. The projection reduced peak Python allocations, with a slightly higher median in this run. SQLite buffers, OS file caches and browser memory are outside the measurement. One 4,648,960-byte backup and verified restore took 977.8 and 2,224.5 ms respectively. All restored study heads matched. See [recovery checks](DESMOU_RECOVERY_056.md).

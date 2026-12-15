@@ -14,7 +14,7 @@ async function run(){
             p.setDefaultTimeout(12000);
             p.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});
             await p.goto(origin+'/#'+secret+':el');
-            await p.waitForFunction(()=>settingsLoaded&&connected&&!!data?.snapshot);
+            await p.waitForFunction(recovered=>settingsLoaded&&connected&&(recovered||!!data?.snapshot),phase==='recovered');
             return p;
         }
         const snap=async(p,name)=>{
@@ -36,6 +36,64 @@ async function run(){
             console.log(width,layout);
             assert(layout.left>=-1&&layout.right>=-1&&layout.clipped<=1&&layout.actions<=1);
             if(width===390)await snap(p,'home');
+        }
+        if(phase==='recovered'){
+            const routes=[];
+            p.on('request',r=>{if(r.url().includes('/study/'))routes.push(r.url().split('/').pop());});
+            await p.evaluate(()=>workspaceOpen('docs'));
+            await p.locator('[data-study-library]').last().click();
+            const parent=p.locator('[data-study-library-dialog]');
+            await parent.locator('[data-study-drafts]').click();
+            const box=p.locator('dialog.study-drafts'),row=box.locator('article');
+            await row.waitFor();
+            assert.equal(await row.locator('code').textContent(),exam.solutions[0].sha);
+            const saved='Ενέργεια = 4/3';
+            assert(!(await parent.textContent()).includes(saved));
+            assert(!(await box.textContent()).includes(saved));
+            assert.deepEqual(routes,['search','drafts']);
+            await row.getByRole('button',{name:'Ανάγνωση αποθηκευμένου προχείρου'}).click();
+            await row.locator('pre').waitFor();
+            assert.equal(await row.locator('pre').textContent(),saved);
+            assert(await row.locator('pre').evaluate(n=>n===document.activeElement));
+            assert.equal(await box.locator('input,textarea,a').count(),0);
+            for(const width of [320,390,768,1440]){
+                await p.setViewportSize({width,height:844});
+                assert(await box.evaluate(n=>n.scrollWidth<=n.clientWidth+1));
+                if(width===390)await snap(p,'recovered');
+            }
+            await row.getByRole('button',{name:'Απόκρυψη προχείρου'}).click();
+            assert(!(await box.textContent()).includes(saved));
+            await p.keyboard.press('Escape');
+            await box.waitFor({state:'detached'});
+            assert(await parent.isVisible());
+            assert.deepEqual(routes,['search','drafts','draft']);
+            assert.deepEqual(errors,[]);
+            await p.keyboard.press('Escape');
+            await parent.waitFor({state:'detached'});
+            // Force a missing published source through the ordinary study button.
+            await p.route('**/study/open',r=>r.fulfill({status:404,json:{error:'missing'}}));
+            await p.evaluate(e=>studyButton(e.solutions[0],e).click(),exam);
+            await box.waitFor();
+            assert.equal(await box.locator('article').count(),0);
+            assert.deepEqual(routes,['search','drafts','draft','open']);
+            await box.getByRole('button',{name:'Τα πρόχειρά μου',exact:true}).click();
+            await row.waitFor();
+            assert(!(await box.textContent()).includes(saved));
+            let finish;
+            const hold=new Promise(resolve=>{finish=resolve;});
+            await p.route('**/study/draft',async r=>{await hold;await r.continue();});
+            const pending=p.waitForRequest('**/study/draft');
+            await row.getByRole('button',{name:'Ανάγνωση αποθηκευμένου προχείρου'}).click();
+            await pending;
+            await row.getByRole('button',{name:'Απόκρυψη προχείρου'}).click();
+            const late=p.waitForResponse('**/study/draft');
+            finish();
+            await (await late).finished();
+            await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+            assert(!(await box.textContent()).includes(saved));
+            assert.deepEqual(errors,[]);
+            console.log('Restored private library without board, cache or source. Draft revealed only on request.');
+            return;
         }
         const study=q=>q.evaluate(e=>studyOpen(document,e.solutions[0],e),exam);
         await study(p);

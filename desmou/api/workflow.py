@@ -38,6 +38,7 @@ POSTS = ('/api/github/status', '/api/github/config', '/api/github/login/start', 
          '/api/workflow/published', '/api/workflow/published/open', '/api/workflow/review', '/api/workflow/merge', '/api/workflow/key',
          '/api/workflow/verify', '/api/workflow/forum', '/api/workflow/pdf/remove', '/api/workflow/kit', '/api/workflow/qr', '/api/workflow/board', '/api/workflow/board/open',
          '/api/workflow/study/open', '/api/workflow/study/page',
+         '/api/workflow/study/drafts', '/api/workflow/study/draft',
          '/api/workflow/study/read', '/api/workflow/study/note', '/api/workflow/study/attempt',
          '/api/workflow/study/search', '/api/workflow/study/document', '/api/workflow/study/notes')
 PDF_ROUTE = '/api/workflow/pdf'
@@ -608,11 +609,13 @@ class WorkflowAPI:
             hit = data is not None
             if not hit:
                 data = self._read_blob(repo, item, package.MAX_MARKDOWN, 'the Markdown solution is larger than 1 MiB')
+            if study_source and len(data) != item['size']:
+                raise Problem(409, 'the file changed; update the list and open it again')
             try:
                 text = package.markdown_text(data)
             except ValueError as e:
                 raise Problem(409, str(e))
-            if cache and not hit and len(data) == item['size']:
+            if cache and not hit:
                 cache.keep_source(item['sha'], data)
             root = path.rsplit('/', 1)[0] + '/'
             with self.lock:
@@ -687,6 +690,27 @@ class WorkflowAPI:
                 value.pop('attempt', None)
             saved = self.library.save('study', row.entity_id, value, row.revision)
             return {'id': saved.entity_id, 'value': saved.value, 'revision': saved.revision}
+
+    def study_drafts(self, request):
+        """Local metadata only, independent of the current repository and board."""
+        if type(request) is not dict or set(request) != {'before'}:
+            raise ValueError('invalid request')
+        with self.lock:
+            return study.drafts(self.library, request['before'])
+
+    def study_draft(self, request):
+        """Reveal only the selected current answer. Never retrieve a superseded revision."""
+        if (type(request) is not dict or set(request) != {'id', 'expected'}
+                or type(request['id']) is not str or not study.ID.fullmatch(request['id'])
+                or type(request['expected']) is not str):
+            raise ValueError('invalid request')
+        with self.lock:
+            row = self.library.get('study', request['id'])
+            if row is None or not row.value or 'attempt' not in row.value:
+                raise KeyError('draft')
+            if row.revision != request['expected']:
+                raise RevisionConflict('study revision conflict')
+            return {'text': row.value['attempt']}
 
     def study_notes(self, request):
         """The Documents reader never receives attempts or historical drafts."""
@@ -928,11 +952,10 @@ class WorkflowAPI:
                     continue  # no valid roles file at that commit: no stage can be computed, the submission is left out
                 read += 1
                 entries.append(board.entry(repo, pr, reviews, files, roles[pr['base_sha']]))
-            last = self._published
             keep_roles = dict(list(roles.items())[-BOARD_ROLES:])
             kept = {'schema': BOARD_SCHEMA, 'repo': repo, 'branch': listing['branch'], 'tree': listing['tree'], 'truncated': listing['truncated'],
                     'read_at': int(time.time()), 'pending': pending,
-                    'exams': last['exams'] if last and last['repo'] == repo else [], 'pulls': entries, 'roles': keep_roles}
+                    'exams': listing['exams'], 'pulls': entries, 'roles': keep_roles}
             with self.lock:
                 self._board = kept
             self._board_done = time.monotonic()
@@ -1211,6 +1234,8 @@ def handle(handler, method):
             '/api/workflow/board/open': lambda: api.board_open(data),
             '/api/workflow/study/open': lambda: api.published_open(data, study_source=True),
             '/api/workflow/study/page': lambda: api.study_page(data),
+            '/api/workflow/study/drafts': lambda: api.study_drafts(data),
+            '/api/workflow/study/draft': lambda: api.study_draft(data),
             '/api/workflow/study/notes': lambda: api.study_notes(data),
             '/api/workflow/study/read': lambda: api.study_read(data),
             '/api/workflow/study/attempt': lambda: api.study_attempt(data),

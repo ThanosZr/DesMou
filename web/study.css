@@ -39,6 +39,10 @@
 .study-attempt details{border-top:1px solid var(--k-17344d15);padding-top:10px;margin-top:12px;font-size:.9rem}
 .study-attempt button{max-width:100%;margin:0 6px 6px 0}.study-draft-preview{overflow-wrap:anywhere;overflow:auto;max-height:42vh}
 .study-attempt .md-preview{padding:10px 0;background:transparent}.study-version li{overflow-wrap:anywhere}
+.study-drafts{width:min(720px,94vw)}
+.study-drafts .study-library-item>code{overflow-wrap:anywhere}
+.study-drafts .study-library-notes pre:focus-visible{outline:2px solid var(--k-1f86c7);outline-offset:2px}
+.study-drafts .study-library-notes:not(:empty){margin-top:12px}
 .study-library-body{padding:22px 28px}.study-library-body>p{color:var(--k-536d81);line-height:1.6}
 .study-library input[type=search]{box-sizing:border-box;width:100%;padding:12px;font:inherit;color:inherit;background:var(--k-f7fafc);border:1px solid var(--k-7aa4b34a);border-radius:8px}
 .study-library-item{padding:20px 0;border-bottom:1px solid var(--k-17344d20);overflow-wrap:anywhere}

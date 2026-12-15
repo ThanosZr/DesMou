@@ -210,3 +210,9 @@ The detail branch used D479–D481 independently. The integrated ledger maps tho
 **D506 · Page position and narrow windows.** Store an explicit local bookmark per study and statement digest only after the viewer decodes the page. A conflict requires another choice. Keep tab labels readable and placement actions available on narrow screens. The existing public PDF limit remains 10 MiB.
 
 **D507 · Reliability and distribution.** Deliver an HTTP rejection before discarding a bounded unread POST tail on Windows. Recheck each freshly built archive from a separate location with a clean profile and no developer programs on PATH. The [acceptance notes](DESMOU_RESUME_055.md) distinguish automated checks, actual installations and D462 dependencies.
+
+**D508 · Verified base.** Main and the retained 0.55 lab resolved to 890898a8050f56360865a174f7d71e4df846f538. The four push workflows had 21 successful jobs with matching checkout logs. Start lab-desmou-0.56.0-recovery here. Keep prior labs. One final lab push under D450 and separate approval for main. See the [recovery walkthrough](DESMOU_RECOVERY_056.md).
+
+**D509 · Private draft access.** A student can read an answer after losing access to its source. Provide a separate, local metadata page and an explicit, revision-checked read of the current draft. Keep text out of search, note copies, submissions and automatic previews. A replacement source starts a separate study. A board refresh saves the file list from the same tree it read. Reject a study source whose downloaded length disagrees with that listing.
+
+**D510 · Operator recovery.** Keep trusted SQLite snapshots local. Verify the digest against the exact copy, check current heads and study data, stage the migration, then reserve a new destination. Keep the active workspace and separate files intact. Document the database-only scope and its private revision history. Real installation and independent operator checks remain open.

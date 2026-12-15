@@ -15,6 +15,7 @@ from unittest.mock import patch
 from desmou.workflow.auth import Credentials, MemoryStore
 from tools.browser_e2e import running_server
 from tools.fake_github import FakeGitHub
+from tools.library_recovery import backup, restore
 from tools.pdf_scan_fixture import long_scan
 from tools.scene_p1_e2e import choose
 from tools.study_e2e import REPO, PATH, BODY
@@ -60,10 +61,14 @@ def run():
         fake.put_file(REPO, PATH.rsplit('/', 2)[0] + '/thema.pdf', data, 'Owner')
         with tempfile.TemporaryDirectory() as root, offline_public_sources(), patch.dict(
                 os.environ, DESMOU_GITHUB_TEST_BASE=fake.base), patch('desmou.api.pdf_http.render', test_render):
-            for phase in ('first', 'restart'):
+            restored = Path(root) / 'recovered profile'
+            for phase in ('first', 'restart', 'recovered'):
                 if phase == 'first':
                     seed(root, courses_panel='popup')
-                with running_server(root) as server:
+                if phase == 'recovered':
+                    restore(snapshot, fingerprint, restored)
+                    assert not (restored / 'community').exists() and not (restored / 'cache').exists()
+                with running_server(restored if phase == 'recovered' else root) as server:
                     server.workflow.credentials = Credentials(MemoryStore())
                     if phase == 'first':
                         choose(server, intro=False)
@@ -71,17 +76,21 @@ def run():
                                                     'app': '', 'window': 'browser', 'keep_signin': False}, 'expected': None})
                         server.workflow.board_state({'refresh': True})
                         exam = server.workflow.published()['exams'][0]
-                    else:
+                    elif phase == 'restart':
                         exam = server.workflow._last_listing(REPO)['exams'][0]
+                    else:
+                        assert server.workflow._last_listing(REPO) is None
                     before = len(fake.calls)
                     offline = patch.object(server.workflow, 'client', side_effect=AssertionError('unexpected network'))
-                    with offline if phase == 'restart' else nullcontext():
+                    with offline if phase != 'first' else nullcontext():
                         subprocess.run(['node', str(Path(__file__).with_suffix('.js'))],
                                        input=json.dumps(dict(origin=server.origin, secret=server.secret, exam=exam, phase=phase)),
                                        text=True, timeout=110, check=True)
-                    if phase == 'restart':
+                    if phase != 'first':
                         assert len(fake.calls) == before
-                    assert all(method == 'GET' for method, *_ in fake.calls)
+                if phase == 'first':
+                    snapshot, fingerprint = backup(Path(root))
+                assert all(method == 'GET' for method, *_ in fake.calls)
             print('Offline resume verified. Generated scan bytes:', len(data))
     finally:
         fake.stop()

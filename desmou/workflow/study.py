@@ -66,6 +66,17 @@ def history(library, value):
                           'notes': len(r.value['notes'])} for r in ordered[:24]], 'more': len(ordered) > 24}
 
 
+def drafts(library, before=None):
+    """Page current studies, including attempts with no notes. Never inspect historical text."""
+    def metadata(row):
+        if 'attempt' in row.value:
+            return {'id': row.entity_id, 'revision': row.revision, 'updated': row.created_at,
+                    **{name: row.value[name] for name in ('repo', 'path', 'title', 'sha')}}
+    rows, more = library.page('study', before, limit=16, project=metadata)
+    items = [item for _, item in rows if item is not None]
+    return {'items': items, 'next': rows[-1][0] if more else None}
+
+
 def normalized(text):
     return ''.join(c for c in unicodedata.normalize('NFD', text.casefold()) if unicodedata.category(c) != 'Mn')
 

@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import sqlite3
 import sys
+from tempfile import TemporaryDirectory
 from uuid import uuid4
 
 from desmou import legacy, portable
@@ -138,6 +139,19 @@ def check(db):
     actual = {(r['type'], r['name']) for r in db.execute("SELECT type,name FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'")}
     if actual != expected:
         raise ValueError('unexpected backup schema objects')
+    # Foreign keys alone cannot tell whether a head points to a different
+    # problem, or whether a cleared answer has become current again.
+    if db.execute('SELECT 1 FROM heads h JOIN revisions r USING(revision) '
+                  'WHERE h.kind != r.kind OR h.entity_id != r.entity_id LIMIT 1').fetchone():
+        raise ValueError('inconsistent backup head')
+    if db.execute('SELECT 1 FROM (SELECT kind,entity_id,MAX(seq) AS latest FROM revisions '
+                  'GROUP BY kind,entity_id) AS v LEFT JOIN heads h USING(kind,entity_id) '
+                  'LEFT JOIN revisions r ON r.revision=h.revision '
+                  'WHERE r.seq IS NULL OR r.seq != v.latest LIMIT 1').fetchone():
+        raise ValueError('missing or superseded backup head')
+    for row in db.execute("SELECT h.kind,h.entity_id,r.data FROM heads h JOIN revisions r USING(revision) "
+                          "WHERE h.kind IN ('study','study_page') AND r.data IS NOT NULL"):
+        encode(row['kind'], row['entity_id'], json.loads(row['data']))
 
 
 @dataclass(frozen=True)
@@ -199,17 +213,27 @@ class Library:
         with closing(connect(self.paths.database)) as db:
             return [record(r) for r in db.execute('SELECT r.* FROM heads h JOIN revisions r USING(revision) WHERE h.kind=? AND r.data IS NOT NULL ORDER BY h.entity_id', (kind,))]
 
-    def page(self, kind, before=None, limit=64):
+    def page(self, kind, before=None, limit=64, *, project=None):
         """Recent current records, with a bounded keyset page; no schema or startup index."""
         if kind not in FIELDS or type(limit) is not int or not 1 <= limit <= 64:
             raise ValueError('invalid library page')
         if before is not None and (type(before) is not int or not 0 < before < 2**63):
             raise ValueError('invalid library cursor')
         with closing(connect(self.paths.database, readonly=True)) as db:
-            rows = db.execute('SELECT r.* FROM revisions r JOIN heads h USING(revision) '
+            # Sort just sequence numbers. Carrying large note bodies through
+            # the temporary sort can spill to disk before we know the page.
+            rows = db.execute('SELECT * FROM revisions WHERE seq IN ('
+                              'SELECT r.seq FROM revisions r JOIN heads h USING(revision) '
                               'WHERE h.kind=? AND r.data IS NOT NULL AND r.seq<? '
-                              'ORDER BY r.seq DESC LIMIT ?', (kind, before or 2**63-1, limit+1)).fetchall()
-            return [(r['seq'], record(r)) for r in rows[:limit]], len(rows) > limit
+                              'ORDER BY r.seq DESC LIMIT ?) ORDER BY seq DESC',
+                              (kind, before or 2**63-1, limit+1))
+            out = []
+            for row in rows:
+                if len(out) == limit:
+                    return out, True
+                item = record(row)
+                out.append((row['seq'], item if project is None else project(item)))
+            return out, False
 
     def history(self, kind, entity_id):
         with closing(connect(self.paths.database)) as db:
@@ -298,12 +322,24 @@ class Library:
             return row[0] if row else None
 
     def backup(self):
-        folder = self.paths.private / 'backups'; directory(folder)
+        return self.backup_existing(self.paths.root)
+
+    @staticmethod
+    def backup_existing(root):
+        """Open an existing workspace read-only, without initialization or migration."""
+        paths = WorkspacePaths(Path(root).absolute())
+        if paths.root.is_symlink() or paths.private.is_symlink():
+            raise ValueError('unsafe workspace')
+        regular(paths.database)
+        folder = paths.private / 'backups'; directory(folder)
         final = folder / (str(uuid4()) + '.sqlite3'); temp = final.with_suffix('.tmp')
         new_file(temp)
         try:
-            with closing(connect(self.paths.database, True)) as source, closing(connect(temp)) as dest:
-                source.backup(dest, pages=256, sleep=0.01); check(dest)
+            with closing(connect(paths.database, True)) as source, closing(connect(temp)) as dest:
+                source.backup(dest, pages=256, sleep=0.01)
+                # A standalone snapshot must not depend on writable WAL sidecars.
+                dest.execute('PRAGMA journal_mode=DELETE')
+                check(dest)
             os.replace(temp, final)
             return final
         finally:
@@ -315,9 +351,25 @@ class Library:
         source_path = Path(backup).absolute(); root = Path(root).absolute()
         with closing(connect(source_path, True)) as source:
             check(source)
-            root.mkdir(mode=0o700, parents=True, exist_ok=False)
-            paths = WorkspacePaths(root); directory(paths.private)
-            new_file(paths.database)
-            with closing(connect(paths.database)) as dest:
-                source.backup(dest, pages=256, sleep=0.01); check(dest)
+            if root.exists() or root.is_symlink():
+                raise FileExistsError(root)
+            root.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+            with TemporaryDirectory(prefix='.desmou-restore-', dir=root.parent) as stage:
+                staged = WorkspacePaths(Path(stage))
+                directory(staged.private)
+                new_file(staged.database)
+                with closing(connect(staged.database)) as dest:
+                    source.backup(dest, pages=256, sleep=0.01)
+                    check(dest)
+                    migrate(dest)
+                    dest.execute('PRAGMA journal_mode=DELETE')
+                # Reserve the destination only after a successful copy and migration.
+                # Never replace an existing workspace, even if it appeared mid-copy.
+                root.mkdir(mode=0o700, exist_ok=False)
+                try:
+                    staged.private.rename(WorkspacePaths(root).private)
+                except OSError:
+                    if not any(root.iterdir()):
+                        root.rmdir()
+                    raise
         return cls(root)

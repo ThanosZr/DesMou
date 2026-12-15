@@ -13,6 +13,11 @@ const studyWords={
         attemptRetry:'Αντικατάσταση με το δικό μου κείμενο',emptyAttempt:'Δεν υπάρχει αποθηκευμένο πρόχειρο.',
         hint:'Δοκίμασε τη λύση σου σε Markdown. Το πρόχειρο μένει στη συσκευή σου, μόνο για αυτή την έκδοση.',
         syntax:'Σύντομος οδηγός',examples:'Χρησιμοποίησε ## για τίτλο και **έντονα** για έμφαση. Γράψε $x^2$ μέσα στο κείμενο ή $$x^2$$ σε χωριστή γραμμή. Η αποθήκευση εδώ δεν υποβάλλει λύση στο GitHub.',
+        drafts:'Τα πρόχειρά μου',draftHint:'Διάβασε τη δική σου λύση ακόμη κι αν άλλαξε ή λείπει η πηγή. Το κείμενο μένει στη συσκευή σου, έξω από την αναζήτηση και τα αντίγραφα σημειώσεων.',
+        draftChanged:'Το πρόχειρο άλλαξε ή αφαιρέθηκε. Ανανέωσε τη λίστα για να δεις τι έχει αποθηκευτεί.',
+        draftBlank:'Δεν υπάρχουν αποθηκευμένα πρόχειρα σε αυτή την ομάδα μελετών.',draftLatest:'Πιο πρόσφατα',draftOlder:'Παλαιότερες μελέτες',
+        draftRefresh:'Ανανέωση λίστας',draftHide:'Απόκρυψη προχείρου',draftLoading:'Φόρτωση…',draftUpdated:'Τελευταία αλλαγή μελέτης',
+        sourceGone:'Η συγκεκριμένη έκδοση δεν άνοιξε. Ανανέωσε τον πίνακα ή διάβασε τα αποθηκευμένα πρόχειρα στη συσκευή σου.',
         library:'Μελέτες και σημειώσεις',librarySearch:'Αναζήτηση σε όλα τα θέματα και τις εκδόσεις',libraryEmpty:'Δεν βρέθηκαν σημειώσεις ή πρόοδος σε αυτά τα αποτελέσματα.',
         libraryMore:'Επόμενα αποτελέσματα',libraryStart:'Από την αρχή',libraryRead:'Ανάγνωση σημειώσεων',libraryCopy:'Αντίγραφο στα Έγγραφα',
         libraryPrivate:'Αναζήτηση μόνο στη συσκευή σου. Το αντίγραφο περιλαμβάνει τις αποθηκευμένες σημειώσεις και την πηγή τους. Τα μη αποθηκευμένα πρόχειρα μένουν στο παράθυρο μελέτης.',
@@ -44,6 +49,11 @@ const studyWords={
         attemptRetry:'Replace with my text',emptyAttempt:'No draft saved.',
         hint:'Try your own answer in Markdown. The draft stays on this device for this revision only.',
         syntax:'Quick guide',examples:'Use ## for a heading and **bold** for emphasis. Write $x^2$ inline or $$x^2$$ on its own line. Saving here does not submit a solution to GitHub.',
+        drafts:'My saved drafts',draftHint:'Read your answer even if the source changed or disappeared. Drafts stay on this device and are excluded from search and note copies.',
+        draftChanged:'This draft changed or was removed. Refresh the list to see what is saved.',
+        draftBlank:'No saved drafts in this group of studies.',draftLatest:'Most recent',draftOlder:'Older studies',
+        draftRefresh:'Refresh list',draftHide:'Hide draft',draftLoading:'Loading…',draftUpdated:'Study last changed',
+        sourceGone:'This revision could not be opened. Refresh the board or read your saved drafts on this device.',
         library:'Studies and notes',librarySearch:'Search all problems and revisions',libraryEmpty:'No saved notes or progress in these results.',
         libraryMore:'Next results',libraryStart:'Start again',libraryRead:'Read notes',libraryCopy:'Copy to Documents',
         libraryPrivate:'Search stays on this device. The copy contains saved notes and their source. Unsaved drafts remain in the study window.',
@@ -83,7 +93,9 @@ async function studyLibrary(doc=document,initial=null){
     search.autofocus=true;let alive=true,serial=0,timer=0,next=null;
     head.append(el('h2',studyWord('library')),button('close',()=>dialog.close()));
     const more=button('libraryMore',()=>load(next)),start=button('libraryStart',()=>load(null));more.hidden=true;
-    navigation.append(start,more);body.append(el('p',studyWord('libraryPrivate')),search,status,results,navigation);dialog.append(head,body);
+    const drafts=button('drafts',()=>studyDrafts(doc));
+    drafts.dataset.studyDrafts='1';
+    navigation.append(start,more);body.append(drafts,el('p',studyWord('libraryPrivate')),search,status,results,navigation);dialog.append(head,body);
     dialog.addEventListener('close',()=>{alive=false;serial++;clearTimeout(timer);dialog.remove();},{once:true});
     async function read(row,item){
         const area=row.querySelector('.study-library-notes'),readButton=row.querySelector('[data-read-notes]');
@@ -147,6 +159,73 @@ async function studyLibrary(doc=document,initial=null){
     search.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();load(null);}};
     doc.body.append(dialog);dialog.showModal();await load(initial?.before??null,initial?.id??null);
 }
+// A separate dialog keeps answers outside the notes and Documents results.
+// Opening the list or reporting a missing source never fetches an answer.
+function studyDrafts(doc,missing=false){
+    const el=(tag,text)=>{const n=doc.createElement(tag);if(text)n.textContent=text;return n;};
+    const button=(key,fn)=>{const b=el('button',studyWord(key));b.type='button';b.onclick=fn;return b;};
+    const dialog=el('dialog'),head=el('header'),body=el('section'),status=el('p'),rows=el('div'),nav=el('div');
+    dialog.className='study-dialog study-drafts';dialog.setAttribute('aria-label',studyWord('drafts'));
+    head.append(el('h2',studyWord('drafts')),button('close',()=>dialog.close()));
+    body.className='study-library-body';nav.className='study-actions';status.setAttribute('role','status');
+    body.append(el('p',studyWord(missing?'sourceGone':'draftHint')));
+    let serial=0,active=null;
+    const start=button(missing?'drafts':'draftRefresh',()=>load(null)),older=button('draftOlder',()=>load(next));
+    let next=null;
+    older.hidden=true;nav.append(start,older);body.append(nav,status,rows);dialog.append(head,body);
+    function hide(){
+        serial++;
+        if(!active)return;
+        active.area.replaceChildren();
+        active.trigger.textContent=studyWord('attemptReview');
+        active.trigger.setAttribute('aria-expanded','false');
+        active=null;
+    }
+    async function reveal(item,trigger,area){
+        const same=active?.trigger===trigger;
+        hide();
+        if(same)return;
+        const request=serial;
+        active={area,trigger};
+        trigger.setAttribute('aria-expanded','true');trigger.textContent=studyWord('draftHide');
+        area.textContent=studyWord('draftLoading');
+        try{
+            const answer=await wfApi('/api/workflow/study/draft',{id:item.id,expected:item.revision});
+            if(!dialog.open||request!==serial)return;
+            const text=el('pre',answer.text);text.tabIndex=0;
+            text.setAttribute('aria-label',studyWord('attempt'));
+            area.replaceChildren(text);text.focus();
+        }catch(e){
+            if(dialog.open&&request===serial)area.textContent=studyWord([404,409].includes(e.status)?'draftChanged':'failed');
+        }
+    }
+    async function load(before){
+        hide();const request=serial;
+        rows.replaceChildren();status.textContent=studyWord('draftLoading');older.disabled=true;
+        start.textContent=studyWord(before===null?'draftRefresh':'draftLatest');
+        try{
+            const page=await wfApi('/api/workflow/study/drafts',{before});
+            if(!dialog.open||request!==serial)return;
+            next=page.next;older.hidden=next===null;older.disabled=false;
+            status.textContent=page.items.length?'':studyWord('draftBlank');
+            for(const item of page.items){
+                const row=el('article'),area=el('div'),read=button('attemptReview',()=>reveal(item,read,area));
+                row.className='study-library-item';area.className='study-library-notes';
+                area.setAttribute('role','status');read.setAttribute('aria-expanded','false');
+                const time=new Date(item.updated).toLocaleString(lang==='el'?'el-GR':'en-GB');
+                row.append(el('h3',item.title),el('p',item.repo+' · '+item.path),el('code',item.sha),
+                    el('p',studyWord('draftUpdated')+' · '+time),read,area);
+                rows.append(row);
+            }
+            if(before!==null)(rows.querySelector('button')||start).focus();
+        }catch(e){
+            if(dialog.open&&request===serial){older.hidden=true;status.textContent=studyWord('failed');}
+        }
+    }
+    dialog.addEventListener('close',()=>{hide();dialog.remove();},{once:true});
+    doc.body.append(dialog);dialog.showModal();
+    if(!missing)load(null);
+}
 function studySections(text){
     const lines=mdSplit(text),blocks=mdParse(text),label=b=>lines[b.line-1].replace(/^\s*#{1,6}\s*/,'').replace(/\s*#+\s*$/,'').trim();
     const heading=(b,re)=>b.t==='h'&&re.test(wfNorm(label(b)));
@@ -177,7 +256,16 @@ function studySections(text){
     return {title,statement,steps};
 }
 function studyButton(item,exam,review={},number){
-    const b=button(studyWord('open'),e=>wfRun(()=>studyOpen(e.currentTarget.ownerDocument,item,exam,review,number)));
+    const b=button(studyWord('open'),e=>{
+        const doc=e.currentTarget.ownerDocument;
+        return wfRun(async()=>{
+            try{await studyOpen(doc,item,exam,review,number);}
+            catch(e){
+                if(!number&&[404,409,502,503].includes(e.status))studyDrafts(doc,true);
+                throw e;
+            }
+        });
+    });
     b.className='wf-file study-open';b.dataset.studyOpen=item.path;
     if(item.problem)b.append(' · '+wfw('pubProblem',item.problem));
     return b;

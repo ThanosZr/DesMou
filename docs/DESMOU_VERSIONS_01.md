@@ -155,3 +155,7 @@ Branch `lab-desmou-0.49.0-pearl-detail`, parent `4132f5d96ec1e82a7c014d656a7060e
 ## 0.55.0 · 15/12/2026 · Resume
 
 [Resume a study session](DESMOU_RESUME_055.md) on lab-desmou-0.55.0-resume. Parent 0.54.0 is on main. D504–D507 and OPT-082. The lab version remains independent of the package version.
+
+## 0.56.0 · 15/12/2026 · Recovery
+
+[Private study recovery](DESMOU_RECOVERY_056.md) on lab-desmou-0.56.0-recovery from the verified main at 0.55.0. D508–D510 and OPT-083. Lab numbering is independent of the package version.
