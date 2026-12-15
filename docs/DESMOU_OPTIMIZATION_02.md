@@ -338,3 +338,14 @@ Peak Python allocations fell by 91%. Timing varied. An earlier run with a mode=r
 ## OPT-085 · Video responses
 
 desmou.api.server.Handler.ocean_media and reply_headers now send at most 256 KiB per write from the selected range. The earlier handler allocated the whole response. python -m tools.flight_memory on Windows x64 with Python 3.12.14 requested bytes=0- of the same 9,087,113-byte bundled MP4. The client read 64 KiB blocks and checked HTTP 206, Content-Range and SHA-256. After one warm-up, peak traced Python allocations including the client were 9,184,894 / 9,183,195 / 9,248,760 bytes on 0.57 and 694,004 / 693,892 / 694,332 bytes on 0.58. The median fell by about 92%. This is a local allocation measurement. It excludes OS and browser memory. No speed claim. Full, partial, suffix and invalid ranges are covered by tests/test_flight_hd.py.
+
+## OPT-086 · First page of study history
+
+Run `python -m tools.study_drafts_bench` with the OPT-083 data. Compare the former study/read response and the new study/history projection in desmou.workflow.study.history. Both include the same 24 study IDs in the same order. Measurements include local reading and compact JSON serialization in Python 3.12.14 on Windows x64, five warmups, 30 timed reads and one additional traced read.
+
+| Response | JSON bytes | Median ms | p95 ms | Peak traced bytes |
+| --- | ---: | ---: | ---: | ---: |
+| Full current study with history | 144,997 | 11.23 | 12.16 | 590,397 |
+| Metadata with continuation | 5,436 | 11.41 | 13.84 | 593,929 |
+
+The serialized body shrank by 96.3% on this fixture. Timing and allocation figures do not establish an improvement. The server still decodes every current study per page. Python tracing excludes SQLite, HTTP, browser and OS buffers. Future review should measure real large collections before considering an index. Preserve exact scope, stable ties, deletion handling and separate disclosure in any alternative.

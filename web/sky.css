@@ -188,6 +188,13 @@
 @container(max-width:325px){
  .hero .flight-title{display:none}
 }
+@container(max-width:220px){
+ .hero .flight-tools{grid-template-columns:minmax(0,1fr)}
+ .hero .flight-bar{gap:4px;flex-wrap:wrap;justify-content:flex-end}
+ .hero .flight-bar .flight-toggle{padding-inline:6px;gap:4px}
+ .hero .flight-toggle svg:not(.selected){display:none}
+ .hero .flight-arrow{padding-right:4px}
+}
 @media(max-width:350px){
  #dm-intro .flight-title{display:none}
 }

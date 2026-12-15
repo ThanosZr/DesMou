@@ -7,6 +7,7 @@ import tempfile
 from unittest.mock import patch
 
 from desmou.workflow.auth import Credentials, MemoryStore
+from desmou.workflow import study
 from tools.browser_e2e import running_server
 from tools.doctools_e2e import seed_documents
 from tools.fake_github import FakeGitHub
@@ -29,6 +30,14 @@ def run():
                                             'expected': None})
                 _, _, tex = seed_documents(server)
                 exam = server.workflow.published()['exams'][0]
+                # The oldest study cannot be reached through the first two history pages.
+                for i in range(50):
+                    old = study.snapshot(server.workflow.library, REPO, PATH, f'{i:040x}', 'Example', BODY, i)
+                    if not i:
+                        prior = server.workflow.study_note(dict(id=old['id'], expected=old['revision'],
+                                                               line=1, text='old note <script>'))
+                        server.workflow.study_attempt(dict(id=old['id'], expected=prior['revision'],
+                                                           text='old answer ' + 'x'*9000))
                 subprocess.run(['node', str(Path(__file__).with_suffix('.js'))],
                                input=json.dumps(dict(origin=server.origin, secret=server.secret, exam=exam, tex=tex['id'])),
                                text=True, timeout=100, check=True)
