@@ -166,3 +166,9 @@ The draft list consumes the existing 16-head metadata endpoint. A navigation act
 Library.current streams current heads in entity ID order with SQLite query_only enabled on the normal connection. History retains up to 25 summaries for the requested path and repository, returns 24 and reports whether there is another. Equal timestamps preserve entity ID order. Note search projects each record inside the existing keyset page. No schema or remote endpoints change.
 
 The operator verify command uses the same trusted-copy and migration path as restore, in a disposable local workspace. It counts current studies, drafts, saved notes, completed steps and bookmarks. The source workspace, launcher and OS credential store are untouched. See [the walkthrough](DESMOU_ACCESS_057.md).
+
+## 0.58 · Playback
+
+Entry and Home use a shared position and the existing serial workspace preference writer. A direct channel gesture resumes Web Audio and selects just that channel from mute. The master keeps the mix on mute. Both decoders stay muted, including the optional file with an embedded stereo track. Loop toggles only the media loop property. Stop and natural completion show the frame-719 still until Play. Pause retains the current frame. The settings upgrade adds a boolean flight_hd defaulting to false.
+
+GET /api/flight-hd checks the local cache. Main-session POST /api/flight-hd/install accepts an empty JSON object. Only this action fetches the fixed HTTPS GitHub asset. POST /api/flight-hd/import accepts a fixed-length MP4. A per-server lock admits one installation at a time. A temporary file must match the byte count and SHA-256 before replacement. The media route serves only this fixed public file and verifies the opened descriptor on first use and after metadata changes. Clearing the public cache removes it. The Content Security Policy still restricts media to the local origin. See [playback](DESMOU_PLAYBACK_058.md).

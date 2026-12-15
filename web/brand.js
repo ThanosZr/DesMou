@@ -109,9 +109,9 @@ function dmIntroKey(e) {
   if (!dmIntro || dmIntro.classList.contains('dm-out')) return;
   if (!dmIntro.classList.contains('dm-ready')) return;
   if (e.key === 'Escape' && dmIntroFilm?.collapse?.()) { e.preventDefault(); e.stopPropagation(); return; }
-  if (e.target?.closest?.('.flight-tools') && e.key !== 'Escape' && e.key !== 'Tab') return;
+  if (e.target?.closest?.('.flight-tools, .flight-stop') && e.key !== 'Escape' && e.key !== 'Tab') return;
   if (e.key === 'Tab') {
-    const buttons = [...dmIntro.querySelectorAll('button')].filter(b => !b.disabled && b.getClientRects().length);
+    const buttons = [...dmIntro.querySelectorAll('button, a[href]')].filter(b => !b.disabled && b.getClientRects().length);
     const at = buttons.indexOf(document.activeElement);
     e.preventDefault();
     buttons[(at + (e.shiftKey ? -1 : 1) + buttons.length) % buttons.length]?.focus();

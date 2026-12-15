@@ -163,3 +163,7 @@ Branch `lab-desmou-0.49.0-pearl-detail`, parent `4132f5d96ec1e82a7c014d656a7060e
 ## 0.57.0 · 15/12/2026 · Study access
 
 [Study access and recovery rehearsal](DESMOU_ACCESS_057.md) on lab-desmou-0.57.0-access, based on the approved 0.56.0 main. D511–D513 and OPT-084. Lab numbering remains separate from the package version.
+
+## 0.58.0 · 15/12/2026 · Playback
+
+[Playback and optional Full HD](DESMOU_PLAYBACK_058.md) on lab-desmou-0.58.0-playback from the retained 0.57 lab. D514–D516 and OPT-085. Media release sirtaki-video-v1 is independent of application promotion.

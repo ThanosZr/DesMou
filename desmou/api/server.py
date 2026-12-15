@@ -34,7 +34,7 @@ from desmou.api.forum_window import DiscordWindow, ForumWindow, GitHubWindow
 from desmou.api.pdf_preview import renderer_missing
 from desmou.api.features import state as features_state
 from desmou.api import navigator_model_http
-from desmou.api import scene_assets_http
+from desmou.api import scene_assets_http, flight_http
 from desmou.api import scene_engine_http
 from desmou.api import scene_world_http
 from desmou.scene_assets import SceneAssets
@@ -231,6 +231,7 @@ class Server(ThreadingHTTPServer):
         self.documents_slot = threading.BoundedSemaphore(1)
         self.tex_probe_slot = threading.BoundedSemaphore(1)
         self.doc_assets = Assets(workspace_root)
+        self.hd_flight = flight_http.FlightCache(workspace_root)
         self.scene_assets = SceneAssets(workspace_root)  # D432: the Ocean Drive scene's CC0 assets, installed on a press
         self.scene_engine = SceneEngine(workspace_root)  # D440: the scene engine's libraries (three.js, postprocessing, Rapier), installed on a press
         self.scene_worlds = Worlds(ROOT / 'scene' / 'worlds')  # D442: the worlds, checked by the backend, served at /scene-world/<id>
@@ -337,6 +338,8 @@ class Server(ThreadingHTTPServer):
             extra += b' data-flight-effects="off"'
         if w.get('flight_photo') == 'toast':
             extra += b' data-flight-photo="toast"'
+        if w.get('flight_hd'):
+            extra += b' data-flight-hd="on"'
         page = data.replace(*self.INTRO_OFF, 1) if off else data
         if extra:
             head = self.INTRO_OFF[1] if off else self.INTRO_OFF[0]
@@ -477,11 +480,9 @@ class Handler(BaseHTTPRequestHandler):
         values = self.headers.get_all(name, [])
         return values[0] if len(values) == 1 else None
 
-    def reply(self, status, data, mime='application/json; charset=utf-8', pdf_meta=None, cache='no-store', headers=None, policy=None):
-        if not isinstance(data, bytes):
-            data = json.dumps(data, ensure_ascii=False).encode('utf-8')
+    def reply_headers(self, status, length, mime, pdf_meta=None, cache='no-store', headers=None, policy=None):
         self.send_response(status)
-        for k, v in {'Content-Type': mime, 'Content-Length': str(len(data)), 'Cache-Control': cache,
+        for k, v in {'Content-Type': mime, 'Content-Length': str(length), 'Cache-Control': cache,
                      'Content-Security-Policy': policy or PAGE_POLICY,
                      'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer',
                      'X-Frame-Options': 'DENY', 'Cross-Origin-Resource-Policy': 'same-origin', 'Connection': 'close'}.items():
@@ -492,6 +493,11 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header('X-DesMou-Page', str(pdf_meta[0]))
             self.send_header('X-DesMou-Pages', str(pdf_meta[1]))
         self.end_headers()
+
+    def reply(self, status, data, mime='application/json; charset=utf-8', pdf_meta=None, cache='no-store', headers=None, policy=None):
+        if not isinstance(data, bytes):
+            data = json.dumps(data, ensure_ascii=False).encode('utf-8')
+        self.reply_headers(status, len(data), mime, pdf_meta, cache, headers, policy)
         self.wfile.write(data)
 
     def deny(self, status=403):
@@ -552,13 +558,20 @@ class Handler(BaseHTTPRequestHandler):
         return {'ready': True, 'profile_startup': s.startup_profile is not None, 'native_windows': s.native_windows.launch is not None, 'host': s.app_host}
 
     def ocean_media(self):
-        path, mime = OCEAN_MEDIA[self.path]
         try:
-            with path.open('rb') as stream:
-                size = path.stat().st_size
-                header = self.one('Range') if mime.startswith(('video/', 'audio/')) or mime == 'image/png' else None
-                if header is None:
-                    return self.reply(200, stream.read(), mime)
+            if self.path == flight_http.MEDIA:
+                stream, mime = self.server.hd_flight.open_verified(), 'video/mp4'
+            else:
+                path, mime = OCEAN_MEDIA[self.path]
+                stream = path.open('rb')
+        except OSError:
+            return self.deny(404)
+        with stream:
+            size = stream.seek(0, 2)
+            header = self.one('Range') if mime.startswith(('video/', 'audio/')) or mime == 'image/png' else None
+            start, end = 0, size - 1
+            headers = {'Accept-Ranges': 'bytes'}
+            if header is not None:
                 match = re.fullmatch(r'bytes=([0-9]{0,12})-([0-9]{0,12})', header)
                 if match is None or not any(match.groups()):
                     return self.reply(416, b'', mime, headers={'Content-Range': f'bytes */{size}'})
@@ -567,12 +580,16 @@ class Handler(BaseHTTPRequestHandler):
                 end = min(int(last), size - 1) if first and last else size - 1
                 if start > end:
                     return self.reply(416, b'', mime, headers={'Content-Range': f'bytes */{size}'})
-                stream.seek(start)
-                data = stream.read(end - start + 1)
-        except FileNotFoundError:
-            return self.deny(404)
-        return self.reply(206, data, mime, headers={'Content-Range': f'bytes {start}-{end}/{size}',
-                                                  'Accept-Ranges': 'bytes'})
+                headers['Content-Range'] = f'bytes {start}-{end}/{size}'
+            stream.seek(start)
+            remaining = end - start + 1
+            self.reply_headers(206 if header is not None else 200, remaining, mime, headers=headers)
+            while remaining:
+                chunk = stream.read(min(remaining, 256 * 1024))
+                if not chunk:
+                    break
+                self.wfile.write(chunk)
+                remaining -= len(chunk)
 
     def do_GET(self):
         if not self.allowed():
@@ -593,7 +610,7 @@ class Handler(BaseHTTPRequestHandler):
             return scene_assets_http.serve(self)
         if self.path.startswith('/scene-lib/'):
             return scene_engine_http.serve(self)
-        if self.path in OCEAN_MEDIA:
+        if self.path == flight_http.MEDIA or self.path in OCEAN_MEDIA:
             return self.ocean_media()
         if self.path.startswith('/scene-world/'):
             return scene_world_http.serve(self)
@@ -610,6 +627,8 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == '/api/status':
             return self.reply(200, {'version': __version__, 'offline': True})
         if scene_engine_http.handle(self, 'GET'):
+            return
+        if flight_http.handle(self, 'GET'):
             return
         if scene_assets_http.handle(self, 'GET'):
             return
@@ -787,6 +806,8 @@ class Handler(BaseHTTPRequestHandler):
         if posts_http.handle(self, 'POST'):  # D413 (S1): profiles and posts, the same private API and slot as the conversations
             return
         if scene_engine_http.handle(self, 'POST'):
+            return
+        if flight_http.handle(self, 'POST'):
             return
         if scene_assets_http.handle(self, 'POST'):
             return

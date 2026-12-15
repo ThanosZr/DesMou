@@ -31,6 +31,7 @@ function oceanApplyPresentation(workspace) {
   delete root.dataset.scene;
   delete root.dataset.sceneEngine;
   delete root.dataset.sceneQuality;
+  root.dataset.flightHd = workspace.flight_hd ? 'on' : 'off';
   root.dataset.flightLoop = workspace.flight_loop === false ? 'off' : 'on';
   root.dataset.flightMusic = workspace.flight_music === false ? 'off' : 'on';
   root.dataset.flightSound = workspace.flight_sound ? 'on' : 'off';
@@ -228,7 +229,7 @@ async function flightSave(patch) {
   } finally { flightSaving = false; }
 }
 
-// The video has no audio stream. Start both lossless buffers at one sample
+// Mute the decoder even for the HD master. Start both FLAC buffers at one sample
 // offset on one clock. Channel switches only change gain. A seek, stall,
 // loop boundary or drift reanchors both channels to the visible frame.
 function flightMixer(signal, report) {
@@ -284,6 +285,40 @@ function flightMixer(signal, report) {
   return { prepare, sync, silence };
 }
 
+const FLIGHT_HD = OCEAN_DRIVE_MEDIA + 'sirtaki-1080.mp4';
+// Entry and Home share one transfer. A later choice of 720p wins over a late download.
+const flightHD = {installed:false, busy:false, select:false, error:'', revision:0};
+function flightNotify() { document.dispatchEvent(new Event('dm-flight-hd')); }
+async function flightCheckHD() {
+  const revision = flightHD.revision;
+  if (flightHD.busy) return;
+  try {
+    const {installed} = await api('/api/flight-hd');
+    if (revision !== flightHD.revision) return;
+    flightHD.installed = installed;
+    flightNotify();
+  } catch { /* Bundled playback also works without the install API. */ }
+}
+async function flightInstall(file) {
+  if (flightHD.busy) return;
+  flightHD.revision++;
+  flightHD.busy = flightHD.select = true;
+  flightHD.error = '';
+  flightNotify();
+  try {
+    if (file) {
+      if (file.size !== 71241984) throw Error('size');
+      const r = await fetch('/api/flight-hd/import', {method:'POST', credentials:'omit',
+        headers:{'X-DesMou-Session':session,'Content-Type':'video/mp4'},body:file});
+      if (!r.ok) throw Error('video');
+    } else await api('/api/flight-hd/install',{});
+    flightHD.installed = true;
+    if (flightHD.select) flightSave({flight_hd:true});
+  } catch {
+    flightHD.error = file ? 'file' : 'network';
+  } finally { flightHD.busy = false; flightNotify(); }
+}
+
 function oceanFlightMount(host, intro, ready) {
   const doc = host.ownerDocument, root = doc.documentElement, prefs = root.dataset;
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -306,45 +341,98 @@ function oceanFlightMount(host, intro, ready) {
     b.addEventListener('click',click,events);
     return b;
   };
-  const toggle = button(tools,'toggle',() => expand(panel.hidden));
+  function finish() {
+    flightPosition.ended = true;
+    restore = flightPosition.seconds = 0;
+    pauseMedia();
+    frame();
+  }
+  const stop = button(host,'stop',() => {
+    const focus = doc.activeElement === stop;
+    finish();
+    if (focus) toggle.focus({preventScroll:true});
+  });
+  stop.hidden = true;
+  const bar = create('div','flight-bar',tools);
+  const toggle = button(bar,'toggle',() => expand(panel.hidden));
   const arrow = create('span','flight-arrow',toggle);
-  const icon = path => {
+  const icon = (path,parent=toggle) => {
     const svg = doc.createElementNS('http://www.w3.org/2000/svg','svg');
     svg.setAttribute('viewBox','0 0 24 24');
     svg.setAttribute('aria-hidden','true');
     const n = doc.createElementNS(svg.namespaceURI,'path');
     n.setAttribute('d',path);
     svg.append(n);
-    toggle.append(svg);
+    parent.append(svg);
     return svg;
   };
   const movieIcon = icon('M3 5h12v14H3z M15 10l6-4v12l-6-4z');
   const photoIcon = icon('M3 4h18v16H3z M3 17l6-6 4 4 3-3 5 5 M15 8h1');
   const title = create('span','flight-title',toggle);
+  const sound = button(bar,'sound',() => {
+    if (outputOn()) return flightSave({flight_sound:false});
+    unlock();
+    const empty = prefs.flightMusic === 'off' && prefs.flightEffects === 'off';
+    flightSave(empty ? {flight_sound:true,flight_music:true,flight_effects:true} : {flight_sound:true});
+  });
+  const speaker = icon('M3 9h4l5-4v14l-5-4H3z',sound).firstChild;
+  const loop = button(bar,'loop',() => flightSave({flight_loop:prefs.flightLoop === 'off'}));
+  icon('M17 2l4 4-4 4 M3 11V9a3 3 0 0 1 3-3h15 M7 22l-4-4 4-4 M21 13v2a3 3 0 0 1-3 3H3',loop);
+  const noRepeat = doc.createElementNS('http://www.w3.org/2000/svg','path');
+  noRepeat.setAttribute('d','M3 3l18 18');
+  loop.querySelector('svg').append(noRepeat);
   const panel = create('div','flight-panel',tools);
   panel.id = intro ? 'entry-presentation' : 'home-presentation';
   toggle.setAttribute('aria-controls',panel.id);
   const choices = create('div','flight-row',panel);
-  const film = button(choices,'film',() => flightSave({scene:true,scene_engine:'street'}));
+  const film = button(choices,'film',() => { flightSave({scene:true,scene_engine:'street'}); flightCheckHD(); });
   const photo = button(choices,'photo',() => flightSave({scene:false,scene_engine:'ibiza-poster'}));
   const photos = create('div','flight-row',panel);
   const panorama = button(photos,'panorama',() => flightSave({flight_photo:'panorama'}));
   const toast = button(photos,'toast',() => flightSave({flight_photo:'toast'}));
   const controls = create('div','flight-controls',panel);
-  const sound = button(controls,'sound',() => {
-    if (audioState === 'blocked' && prefs.flightSound === 'on') { unlock(); return; }
-    const on = prefs.flightSound !== 'on';
-    if (on) unlock();
-    flightSave({flight_sound:on});
-  });
-  const music = button(controls,'music',() => flightSave({flight_music:prefs.flightMusic === 'off'}));
-  const effects = button(controls,'effects',() => flightSave({flight_effects:prefs.flightEffects === 'off'}));
+  function outputOn() {
+    return prefs.flightSound === 'on' && audioState !== 'blocked' &&
+      (prefs.flightMusic !== 'off' || prefs.flightEffects !== 'off');
+  }
+  function channel(key) {
+    const enabled = outputOn();
+    const patch = {flight_music:enabled && prefs.flightMusic !== 'off',
+                   flight_effects:enabled && prefs.flightEffects !== 'off'};
+    patch[key] = !patch[key];
+    if (patch[key]) unlock();
+    flightSave({...patch,flight_sound:patch.flight_music || patch.flight_effects});
+  }
+  const music = button(controls,'music',() => channel('flight_music'));
+  const effects = button(controls,'effects',() => channel('flight_effects'));
   const play = button(controls,'play',() => {
-    if (!video || video.paused || flightPosition.ended) start(flightPosition.ended);
+    if (!video || video.paused || flightPosition.ended) start();
     else { flightPosition.hold = true; pauseMedia(); }
   });
-  const replay = button(controls,'replay',() => start(true));
-  const loop = button(controls,'loop',() => flightSave({flight_loop:prefs.flightLoop === 'off'}));
+  const quality = create('div','flight-row flight-quality',panel);
+  const standard = button(quality,'standard',() => {
+    flightHD.select = false;
+    flightHD.error = '';
+    flightSave({flight_hd:false});
+  });
+  const hd = button(quality,'hd',() => {
+    if (!flightHD.installed) return flightInstall();
+    flightHD.error = '';
+    flightSave({flight_hd:true});
+  });
+  const fromFile = button(quality,'import',() => picker.click());
+  const picker = create('input','flight-file',quality);
+  picker.type = 'file';
+  picker.accept = 'video/mp4,.mp4';
+  picker.hidden = true;
+  picker.addEventListener('change',() => {
+    const file = picker.files[0];
+    picker.value = '';
+    if (file) flightInstall(file);
+  },events);
+  const save = create('a','flight-download',quality);
+  save.href = FLIGHT_HD;
+  save.download = 'DesMou-Sirtaki-Final.mp4';
   const status = create('span','flight-status',panel);
   status.setAttribute('role','status');
 
@@ -361,6 +449,7 @@ function oceanFlightMount(host, intro, ready) {
   function unlock() { mixer.prepare(true,sync); }
   function expand(open) {
     panel.hidden = !open;
+    if (open && !picture()) flightCheckHD();
     toggle.setAttribute('aria-expanded',String(open));
     arrow.textContent = open ? '→' : '←';
   }
@@ -385,6 +474,7 @@ function oceanFlightMount(host, intro, ready) {
     const photoMode = picture(), final = prefs.flightPhoto === 'toast';
     const name = text('Προβολή','Presentation');
     tools.setAttribute('aria-label',name);
+    stop.setAttribute('aria-label',text('Διακοπή και προβολή τελευταίας εικόνας','Stop and show final frame'));
     label(film,text('Βίντεο','Video'),!photoMode);
     label(photo,text('Φωτογραφία','Photo'),photoMode);
     label(panorama,text('Πανόραμα Ίμπιζας','Ibiza panorama'),!final);
@@ -396,23 +486,48 @@ function oceanFlightMount(host, intro, ready) {
     photoIcon.classList.toggle('selected',photoMode);
     photos.hidden = !photoMode;
     controls.hidden = photoMode;
-    const pending = prefs.flightSound === 'on' && audioState === 'blocked';
-    label(sound,pending ? text('Ενεργοποίηση ήχου','Enable sound') : text('Ήχος','Sound'),prefs.flightSound === 'on' && !pending);
-    label(music,text('Μουσική','Music'),prefs.flightMusic !== 'off');
-    label(effects,text('Εφέ','Effects'),prefs.flightEffects !== 'off');
-    label(loop,text('Επανάληψη','Loop'),prefs.flightLoop !== 'off');
+    sound.hidden = loop.hidden = quality.hidden = photoMode;
+    const on = outputOn(), repeat = prefs.flightLoop !== 'off', high = prefs.flightHd === 'on';
+    function quick(b,name,pressed,hint) {
+      b.setAttribute('aria-label',name);
+      b.setAttribute('aria-pressed',String(pressed));
+      b.title = hint;
+    }
+    quick(sound,text('Ήχος','Sound'),on,on ? text('Σίγαση','Mute') : text('Ενεργοποίηση ήχου','Enable sound'));
+    speaker.setAttribute('d','M3 9h4l5-4v14l-5-4H3z ' + (on ?
+      'M15.5 8a6 6 0 0 1 0 8 M18 5a10 10 0 0 1 0 14' : 'M16 9l6 6 M22 9l-6 6'));
+    noRepeat.setAttribute('visibility',repeat ? 'hidden' : 'visible');
+    quick(loop,text('Αυτόματη επανάληψη','Auto replay'),repeat,
+      repeat ? text('Διακοπή στο τέλος','Stop at the end') : text('Αυτόματη επανάληψη','Repeat automatically'));
+    label(music,text('Μουσική','Music'),on && prefs.flightMusic !== 'off');
+    label(effects,text('Εφέ','Effects'),on && prefs.flightEffects !== 'off');
+    label(standard,'720p',!high);
+    label(hd,flightHD.busy ? '1080p…' : flightHD.installed || high ? '1080p' : text('Λήψη 1080p','Get 1080p'),high);
+    hd.disabled = fromFile.disabled = flightHD.busy;
+    label(fromFile,text('Από αρχείο…','Open file…'));
+    label(save,text('Αποθήκευση MP4','Save MP4'));
+    save.hidden = !flightHD.installed;
+    fromFile.hidden = flightHD.installed;
     label(play,video && !video.paused && !flightPosition.ended ? text('Παύση','Pause') : text('Έναρξη','Play'));
-    label(replay,text('Ξανά','Replay'));
+
     status.textContent = unsaved ? text('Η επιλογή δεν αποθηκεύτηκε.','Could not save this choice.') :
       photoMode ? '' : failed ? text('Αδυναμία φόρτωσης βίντεο.','Video unavailable.') :
-      playBlocked || reduced() ? text('Πατήστε Έναρξη για προβολή.','Press Play to watch.') :
-      prefs.flightSound === 'on' && audioState === 'error' ? text('Ο ήχος δεν φορτώθηκε.','Audio unavailable.') : '';
+      flightHD.busy ? text('Λήψη και έλεγχος 1080p…','Loading and verifying 1080p…') :
+      flightHD.error === 'file' ? text('Επιλέξτε το αυθεντικό DesMou-Sirtaki-Final.mp4.','Select the original DesMou-Sirtaki-Final.mp4.') :
+      flightHD.error ? text('Τα 1080p δεν είναι διαθέσιμα. Παραμένουν τα 720p.','1080p unavailable. Using 720p.') :
+      prefs.flightSound === 'on' && audioState === 'error' ? text('Ο ήχος δεν φορτώθηκε.','Audio unavailable.') :
+      playBlocked || reduced() ? text('Πατήστε Έναρξη για προβολή.','Press Play to watch.') : '';
+    hd.title = text('1080p από GitHub Releases · 71,2 MB','1080p from GitHub Releases · 71.2 MB');
+    if (!photoMode && !flightHD.installed && !high && !flightHD.busy && !flightHD.error) {
+      status.textContent += (status.textContent ? ' ' : '') + hd.title;
+    }
   }
   function frame() {
     const frozen = picture() || reduced() || failed || flightPosition.ended || playBlocked;
     const final = picture() ? prefs.flightPhoto === 'toast' : flightPosition.ended;
     const src = final ? FLIGHT_TOAST : OCEAN_DRIVE_MEDIA + 'ibiza-home.webp';
     if (still.getAttribute('src') !== src) still.src = src;
+    stop.hidden = frozen || !active || !video || video.readyState < 2;
     host.classList.toggle('flight-finale',final || (!frozen && video?.currentTime >= 26.1));
     host.classList.toggle('flight-toast',final);
     host.classList.toggle('flight-still',frozen);
@@ -450,27 +565,40 @@ function oceanFlightMount(host, intro, ready) {
       labels();
     },events);
     v.addEventListener('seeked',() => { waiting = false; sync(); frame(); },events);
-    v.addEventListener('ended',() => {
-      flightPosition.ended = true;
-      flightPosition.seconds = 0;
-      mixer.silence(); frame(); labels();
-    },events);
+    v.addEventListener('ended',finish,events);
     v.addEventListener('timeupdate',() => { sync(); frame(); },events);
     v.addEventListener('error',() => {
+      if (v.getAttribute('src') === FLIGHT_HD) {
+        if (!restore && v.currentTime > 0) flightPosition.seconds = restore = v.currentTime;
+        flightHD.revision++;
+        flightHD.installed = false;
+        flightHD.error = 'decode';
+        flightSave({flight_hd:false});
+        return;
+      }
       if (v.src.endsWith('.mp4') && v.canPlayType('video/webm; codecs="vp9"')) {
         v.src = base + 'webm'; update(); return;
       }
       failed = true; pauseMedia(); frame();
     },events);
-    v.src = base + (v.canPlayType('video/mp4; codecs="avc1.64001f"') ? 'mp4' : 'webm');
+    chooseSource();
   }
-  function start(rewind) {
+  function chooseSource() {
+    const high = prefs.flightHd === 'on';
+    if (video.hasAttribute('src') && (video.getAttribute('src') === FLIGHT_HD) === high) return;
+    pauseMedia();
+    restore = flightPosition.seconds;
+    waiting = true;
+    video.src = high ? FLIGHT_HD : OCEAN_DRIVE_MEDIA + 'ibiza-flight.' +
+      (video.canPlayType('video/mp4; codecs="avc1.64001f"') ? 'mp4' : 'webm');
+  }
+  function start() {
     explicit = true;
     if (failed && video) {
       video.src = OCEAN_DRIVE_MEDIA + 'ibiza-flight.' + (video.canPlayType('video/mp4') ? 'mp4' : 'webm');
     }
     failed = playBlocked = flightPosition.hold = false;
-    if (rewind) {
+    if (flightPosition.ended) {
       flightPosition.ended = false;
       restore = flightPosition.seconds = 0;
       if (video) video.currentTime = 0;
@@ -484,6 +612,7 @@ function oceanFlightMount(host, intro, ready) {
     frame(); labels();
     if (!active || reduced() || picture() || failed || flightPosition.ended) return pauseMedia();
     if (!video) mount();
+    else chooseSource();
     video.loop = prefs.flightLoop !== 'off';
     if (flightPosition.hold) return pauseMedia();
     if (audible()) mixer.prepare(false,sync);
@@ -495,6 +624,7 @@ function oceanFlightMount(host, intro, ready) {
   }
   function pause(on) { active = !on && !doc.hidden; update(); }
   doc.addEventListener('dm-flight-options',update,events);
+  doc.addEventListener('dm-flight-hd',labels,events);
   motion.addEventListener('change',() => { explicit = false; update(); },events);
   if (intro) doc.addEventListener('visibilitychange',() => pause(host.classList.contains('dm-out')),events);
   update();
@@ -504,6 +634,7 @@ function oceanFlightMount(host, intro, ready) {
     scope.abort();
     if (video) { video.removeAttribute('src'); video.load(); video.remove(); }
     if (intro) still.remove();
+    stop.remove();
     tools.remove();
     host.classList.remove('flight-finale','flight-still','flight-toast');
   }};

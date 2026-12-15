@@ -142,10 +142,14 @@
 .flight-tools [hidden]{display:none!important}
 .flight-tools button{border:0;background:transparent;color:rgb(242 247 252);font:600 13px/1.26 system-ui;
   min-height:40px;padding:8px 10px;border-radius:11px;cursor:pointer;white-space:normal;overflow-wrap:anywhere;letter-spacing:normal}
-.flight-tools .flight-toggle,.flight-panel{background:rgb(7 23 40 / 88%);backdrop-filter:blur(16px);border:1px solid rgb(224 242 255 / 27%);
+.flight-bar{display:flex;align-items:center;gap:6px;max-width:100%}
+.flight-bar :is(.flight-sound,.flight-loop){display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:50%}
+.flight-tools .flight-bar button,.flight-panel{background:rgb(7 23 40 / 88%);backdrop-filter:blur(16px);border:1px solid rgb(224 242 255 / 27%);
   box-shadow:0 4px 18px rgb(1 15 31 / 19%)}
 .flight-tools .flight-toggle{display:flex;align-items:center;gap:9px;border-radius:24px;padding:6px 15px 6px 12px;font-size:12px}
-.flight-toggle svg{fill:none;stroke:currentColor;stroke-width:1.75;stroke-linejoin:round;stroke-linecap:round;width:18px;height:18px;opacity:.6}
+.flight-tools .flight-bar button[aria-pressed=true]{color:rgb(163 235 220);background:rgb(7 40 51 / 94%);border-color:rgb(163 235 220 / 70%)}
+.flight-bar svg{fill:none;stroke:currentColor;stroke-width:1.75;stroke-linejoin:round;stroke-linecap:round;width:18px;height:18px;opacity:.6}
+.flight-bar :is(.flight-sound,.flight-loop) svg{width:21px;height:21px;opacity:1}
 .flight-toggle .selected{color:rgb(157 242 222);opacity:1}
 .flight-arrow{font:500 19px/1 system-ui;padding-right:9px;border-right:1px solid rgb(255 255 255 / 30%)}
 .flight-panel{border-radius:18px;padding:9px;width: min(327px,100%);box-sizing:border-box;overflow:auto;max-height:calc(100dvh - 92px)}
@@ -153,11 +157,14 @@
 .flight-row,.flight-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
 .flight-controls{grid-template-columns:repeat(3,minmax(0,1fr))}
 .flight-panel>:is(.flight-row,.flight-controls) + :is(.flight-row,.flight-controls){margin-top:7px;border-top:1px solid rgb(221 240 255 / 19%);padding-top:7px}
+.flight-tools .flight-download,.flight-tools .flight-import{grid-column:1/-1}
+.flight-tools .flight-download{display:grid;place-items:center;min-height:40px;color:rgb(163 235 220);font:600 13px/1.26 system-ui;text-decoration:underline}
+.flight-tools button:disabled{opacity:.6;cursor:progress}
 .flight-panel button{background:rgb(245 250 255 / 7%)}
 .flight-panel button[aria-pressed=true]{color:rgb(18 42 57);background:rgb(163 235 220)}
-.flight-tools button:hover:not(:disabled){background:rgb(37 65 87);color:rgb(255 255 255);box-shadow:inset 0 0 0 1px currentColor}
-.flight-tools button[aria-pressed=true]:hover:not(:disabled){background:rgb(192 249 237);color:rgb(18 42 57)}
-.flight-tools button:focus-visible{outline:2px solid rgb(255 217 141);outline-offset:1px}
+.flight-tools .flight-bar button:hover:not(:disabled),.flight-tools button:hover:not(:disabled){background:rgb(37 65 87);color:rgb(255 255 255);box-shadow:inset 0 0 0 1px currentColor}
+.flight-tools .flight-bar button[aria-pressed=true]:hover:not(:disabled),.flight-tools button[aria-pressed=true]:hover:not(:disabled){background:rgb(192 249 237);color:rgb(18 42 57)}
+.flight-tools :is(button,a):focus-visible{outline:2px solid rgb(255 217 141);outline-offset:1px}
 .flight-status:not(:empty){display:block;font:500 12px/1.4 system-ui;margin:9px 5px 2px}
 @media(prefers-reduced-motion:no-preference){
  .flight-panel{animation:flight-expand .16s ease-out}
@@ -177,4 +184,20 @@
 }
 @container(max-width:365px){
  .hero .flight-controls{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@container(max-width:325px){
+ .hero .flight-title{display:none}
+}
+@media(max-width:350px){
+ #dm-intro .flight-title{display:none}
+}
+/* Stop only on the picture. The toolbar and the entry action have their own targets. */
+#dm-intro .flight-stop,.hero .sky-ibiza .flight-stop{
+ position:absolute;inset:0;z-index:0;pointer-events:auto;cursor:pointer;appearance:none;
+ width:100%;height:100%;padding:0;border:0;background:transparent;box-shadow:none}
+.flight-stop[hidden]{display:none!important}
+.flight-stop:focus-visible{outline:3px solid rgb(255 217 141);outline-offset:-5px}
+#dm-intro:has(.flight-stop:not([hidden])) .dm-stack{pointer-events:none}
+@container(max-width:580px){
+ .hero .sky-ibiza .flight-stop{grid-area:2/1}
 }

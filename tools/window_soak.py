@@ -504,6 +504,8 @@ def run_cell(pw, server, refs, mode, windows, views, cycles, extra_args=(), casc
             back.append(r)
             methods[method] += 1
             if n in sample_at:
+                if cycles >= 500:
+                    print(json.dumps({'cell_progress': '%dx%d' % (windows, views), 'cycle': n}), flush=True)
                 samples.append(settled_snapshot(s, ids, 'cycle %d' % n))
                 if on_sample:
                     on_sample(samples)

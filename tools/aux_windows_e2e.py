@@ -373,8 +373,15 @@ def main():
                         aux5.locator('[data-pdf="next"]').click()
                         assert paused.spawned.wait(15), 'second raster child not started'
                         t1 = time.perf_counter()
-                        click_closing(aux5.locator('[data-dock-action="close"]'))
-                        wait(lambda: paused.children[0].poll() is not None, 5, 'closed view reaps its raster child')
+                        with patch.object(server.pdf_requests, 'cancel', wraps=server.pdf_requests.cancel) as cancel:
+                            click_closing(aux5.locator('[data-dock-action="close"]'))
+                            try:
+                                wait(lambda: paused.children[0].poll() is not None, 5, 'closed view reaps its raster child')
+                            finally:
+                                # Keep the original assertion and deadline. Never log request IDs or document references.
+                                print(json.dumps({'aux_pdf_close': {'window_closed': aux5.is_closed(),
+                                      'cancel_calls': cancel.call_count, 'reaped': paused.children[0].poll() is not None,
+                                      'elapsed_ms': round((time.perf_counter() - t1) * 1000)}}), flush=True)
                         reap_ms = round((time.perf_counter() - t1) * 1000, 2)
                         wait(lambda: slots_free(server), 5, 'PDF slots reclaimed')
                         wait(lambda: aux5.is_closed(), 10, 'empty window closes')
