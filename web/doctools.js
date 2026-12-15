@@ -715,7 +715,15 @@ function dtCoverPanel(st,box){
   for(const p of box.querySelectorAll(':scope > p'))p.className='dt-foot';
   const status=node('p');status.className='dt-status';status.setAttribute('role','status');status.dataset.dtCoverStatus='1';
   const mark=()=>{status.textContent=dtCoverSame(dtCoverValue(f),meta.cover)?d.status:dtw('cvUnsaved');};
-  const save=button(latex?dtw('cvApply',meta.main):dtw('cvSave'),()=>dtCoverSave(st,dtCoverValue(f),status));save.className='primary';save.dataset.dtCoverSave='1';
+  // WebKit can deliver a programmatic fill's final input/change after another panel
+  // refresh. Read the actual visible fields at the Save gesture, rather than relying
+  // exclusively on earlier input events (D497, PDF titlepage author regression).
+  const coverAtClick=()=>{
+    for(const input of grid.querySelectorAll('input[data-dt-cover]'))
+      f[input.dataset.dtCover]=input.value;
+    return dtCoverValue(f);
+  };
+  const save=button(latex?dtw('cvApply',meta.main):dtw('cvSave'),()=>dtCoverSave(st,coverAtClick(),status));save.className='primary';save.dataset.dtCoverSave='1';
   const remove=button(dtw('cvRemove'),()=>dtCoverSave(st,null,status));remove.dataset.dtCoverRemove='1';remove.disabled=!meta.cover&&!(latex&&new RegExp('% '+DT_COVER_MARK+' begin').test(st.content));
   save.disabled=d.busy||!connected;
   const row=node('div');row.className='dt-row';row.append(save,remove);box.append(row,status);

@@ -163,6 +163,8 @@ jobs:
         run: xvfb-run -a python -m tools.native_window_smoke
       - name: Offline sky rendering and reduced-motion acceptance
         run: python -m tools.sky_e2e
+      - name: Sirtaki video/photo, saved controls and full-HD toast frame (D496; offline, Chromium)
+        run: python -m tools.sirtaki_e2e
       - name: The Ocean Drive engine's HDR light, accumulation, bloom and motion blur on SwiftShader (D429), offline
         run: python -m tools.ocean_e2e
       - name: The scene engine's libraries (D440), fetched from registry.npmjs.org and checked against their pins; three.js and postprocessing in DesMou's page under its policy as it is

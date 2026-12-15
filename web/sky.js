@@ -147,7 +147,18 @@ function mountSky(heroNow, isStaticNow, isUsableNow = () => true) {
     go();
   }
   function changePresentation() {
-    if (disposed || detached || presentation === oceanPresentation()) return;
+    const next = oceanPresentation();
+    if (disposed || detached || presentation === next) return;
+    // D496: the two primary choices are one surface; no teardown, lost focus, remount
+    // or lost playback position while the user is adjusting the open menu.
+    if (film && (presentation === 'street' || presentation === 'poster') &&
+        (next === 'street' || next === 'poster')) {
+      presentation = next;
+      scene.classList.toggle('sky-wide', next === 'street');
+      film.refresh();
+      go();
+      return;
+    }
     clearTimeout(timer); timer = 0; leave();
     stop(); film?.stop(); film = null;
     ocean?.stop(); ocean = null; oceanTried = false; presentation = null;
