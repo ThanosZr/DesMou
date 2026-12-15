@@ -209,9 +209,20 @@ class Library:
         with closing(connect(self.paths.database)) as db:
             return record(head(db, kind, entity_id))
 
-    def list(self, kind):
+    @contextmanager
+    def current(self, kind):
+        '''Stream current values in stable ID order under one SQLite read snapshot.'''
+        # mode=ro on a WAL database can leave -wal and -shm files after the
+        # last reader closes. Keep the normal connection lifecycle of list().
         with closing(connect(self.paths.database)) as db:
-            return [record(r) for r in db.execute('SELECT r.* FROM heads h JOIN revisions r USING(revision) WHERE h.kind=? AND r.data IS NOT NULL ORDER BY h.entity_id', (kind,))]
+            db.execute('PRAGMA query_only=ON')
+            rows = db.execute('SELECT r.* FROM heads h JOIN revisions r USING(revision) '
+                              'WHERE h.kind=? AND r.data IS NOT NULL ORDER BY h.entity_id', (kind,))
+            yield (record(row) for row in rows)
+
+    def list(self, kind):
+        with self.current(kind) as rows:
+            return list(rows)
 
     def page(self, kind, before=None, limit=64, *, project=None):
         """Recent current records, with a bounded keyset page; no schema or startup index."""

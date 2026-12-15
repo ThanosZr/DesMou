@@ -55,3 +55,30 @@ async function studySearchRace(){
     console.log('study: private mixed search, cursor, stale responses, Escape and partial errors passed');
 }
 studySearchRace().catch(error=>{console.error(error);process.exitCode=1;});
+
+// Navigating the recovery list reads only metadata, including across sparse groups.
+async function draftGroups(){
+    const calls=[];
+    let active=true;
+    context.wfApi=async(path,{before})=>{
+        assert.equal(path,'/api/workflow/study/drafts');
+        calls.push(before);
+        return {items:before===10?[{id:'one'}]:[],next:before===1?null:(before??20)-1};
+    };
+    const load=(before,skip=true)=>context.studyDraftGroup(before,skip,()=>active);
+    const first=await load(null);
+    assert.equal(first.page.items.length,0);
+    assert.equal(first.page.next,12);
+    assert.equal(calls.length,8);
+    const second=await load(first.page.next);
+    assert.equal(second.before,10);
+    assert.equal(second.page.items.length,1);
+    assert.equal(calls.length,11);
+    assert.equal((await load(12,false)).before,12);
+    assert.equal((await load(2)).page.next,null);
+    active=false;
+    assert.equal(await load(null),null);
+    assert.equal(calls.length,15);
+    console.log('study: bounded draft navigation, back, end and cancellation passed');
+}
+draftGroups().catch(error=>{console.error(error);process.exitCode=1;});

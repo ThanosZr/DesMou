@@ -323,3 +323,14 @@ Run `python -m tools.study_drafts_bench` on a source checkout. Windows x64, Pyth
 | Project one row at a time | 12.78 | 14.78 | 441,072 |
 
 Metadata, ordering and cursor matched. The projection reduced peak Python allocations, with a slightly higher median in this run. SQLite buffers, OS file caches and browser memory are outside the measurement. One 4,648,960-byte backup and verified restore took 977.8 and 2,224.5 ms respectively. All restored study heads matched. See [recovery checks](DESMOU_RECOVERY_056.md).
+
+## OPT-084 · Study revision history
+
+Run python -m tools.study_drafts_bench. Windows x64, Python 3.12.14, the same synthetic load and sampling method as OPT-083. All 32 studies share one path and differ in source SHA. Both methods return identical summaries for the first 24 revisions and an overflow flag.
+
+| History method | Median ms | p95 ms | Peak traced bytes |
+| --- | ---: | ---: | ---: |
+| Full list and stable sort | 32.72 | 47.50 | 4,899,738 |
+| Stream and keep 25 summaries | 27.41 | 41.09 | 441,000 |
+
+Peak Python allocations fell by 91%. Timing varied. An earlier run with a mode=ro connection measured 35.57/78.55 ms for the full list and 37.39/90.06 ms for streaming. The final implementation uses query_only on a normal connection. This preserves WAL cleanup after the last reader closes, checked by tests.test_search.Index.test_bounds_validation_and_memory_only. No consistent speedup is claimed. Both implementations still decode every current study. The memory figures exclude SQLite, browser and OS buffers. Search also projects a page into bounded snippets as it reads. Its timing was not measured here. [Reproduction and limitations](DESMOU_ACCESS_057.md).

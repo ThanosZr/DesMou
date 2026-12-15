@@ -161,5 +161,29 @@ class PageJobTest(unittest.TestCase):
             page_job(page, '/api/jobs/abc', 'a job')
 
 
+class RouteTransitions(unittest.TestCase):
+    def test_route_bounds_apply_to_dom_events_even_when_the_poll_was_delayed(self):
+        from tools.ocean_drive_e2e import check_route_time
+        label = 'route 3 -> miami'
+        check_route_time(dict(enabledMs=85000, hudMs=98000, ms=155000), label)
+        for enabled, hud, now, phase in [(None, None, 90000, 'selector'), (91000, 92000, 93000, 'selector'),
+                                         (4100, None, 49100, 'first position'), (5000, 51000, 52000, 'first position')]:
+            with self.assertRaisesRegex(TimeoutError, label + ' ' + phase):
+                check_route_time(dict(enabledMs=enabled, hudMs=hud, ms=now), label)
+
+    def test_require_the_new_canvas_and_first_position_for_this_route(self):
+        from tools.ocean_drive_e2e import route_stage
+        ready = dict(route='miami', enabled=True, hudVisible=True, canvases=1, replaced=True,
+                     maximum=125, enabledMs=13700, hudMs=16000)
+        for key, value, expected in (
+                ('route', 'ibiza', 'wrong selection'), ('enabled', False, 'mount pending'),
+                ('replaced', False, 'mount failed'), ('canvases', 2, 'mount failed'),
+                ('hudVisible', False, 'mount failed'), ('hudMs', None, 'first position pending'),
+                ('maximum', 638, 'wrong maximum'), ('maximum', 125, 'ready')):
+            self.assertEqual(route_stage(dict(ready, **{key: value}), 'miami'), expected)
+        for maximum, expected in ((125, 'wrong maximum'), (600, 'wrong maximum'), (638, 'ready')):
+            self.assertEqual(route_stage(dict(ready, route='ibiza', maximum=maximum), 'ibiza'), expected)
+
+
 if __name__ == '__main__':
     unittest.main()

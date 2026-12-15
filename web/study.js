@@ -16,6 +16,9 @@ const studyWords={
         drafts:'Τα πρόχειρά μου',draftHint:'Διάβασε τη δική σου λύση ακόμη κι αν άλλαξε ή λείπει η πηγή. Το κείμενο μένει στη συσκευή σου, έξω από την αναζήτηση και τα αντίγραφα σημειώσεων.',
         draftChanged:'Το πρόχειρο άλλαξε ή αφαιρέθηκε. Ανανέωσε τη λίστα για να δεις τι έχει αποθηκευτεί.',
         draftBlank:'Δεν υπάρχουν αποθηκευμένα πρόχειρα σε αυτή την ομάδα μελετών.',draftLatest:'Πιο πρόσφατα',draftOlder:'Παλαιότερες μελέτες',
+        draftBack:'Νεότερη ομάδα',draftRetry:'Νέα προσπάθεια',draftGroup:(i,n)=>`Ομάδα ${i} · ${n} ${n===1?'πρόχειρο':'πρόχειρα'}`,
+        draftEnd:'Δεν υπάρχουν άλλα πρόχειρα.',draftContinue:'Συνέχισε στις παλαιότερες μελέτες.',
+        draftNone:'Δεν έχεις αποθηκευμένα πρόχειρα.',draftReady:'Το πρόχειρο είναι ανοιχτό για ανάγνωση.',
         draftRefresh:'Ανανέωση λίστας',draftHide:'Απόκρυψη προχείρου',draftLoading:'Φόρτωση…',draftUpdated:'Τελευταία αλλαγή μελέτης',
         sourceGone:'Η συγκεκριμένη έκδοση δεν άνοιξε. Ανανέωσε τον πίνακα ή διάβασε τα αποθηκευμένα πρόχειρα στη συσκευή σου.',
         library:'Μελέτες και σημειώσεις',librarySearch:'Αναζήτηση σε όλα τα θέματα και τις εκδόσεις',libraryEmpty:'Δεν βρέθηκαν σημειώσεις ή πρόοδος σε αυτά τα αποτελέσματα.',
@@ -52,6 +55,9 @@ const studyWords={
         drafts:'My saved drafts',draftHint:'Read your answer even if the source changed or disappeared. Drafts stay on this device and are excluded from search and note copies.',
         draftChanged:'This draft changed or was removed. Refresh the list to see what is saved.',
         draftBlank:'No saved drafts in this group of studies.',draftLatest:'Most recent',draftOlder:'Older studies',
+        draftBack:'Newer group',draftRetry:'Try again',draftGroup:(i,n)=>`Group ${i} · ${n} ${n===1?'draft':'drafts'}`,
+        draftEnd:'No more drafts.',draftContinue:'Continue to older studies.',
+        draftNone:'You have no saved drafts.',draftReady:'Draft open for reading.',
         draftRefresh:'Refresh list',draftHide:'Hide draft',draftLoading:'Loading…',draftUpdated:'Study last changed',
         sourceGone:'This revision could not be opened. Refresh the board or read your saved drafts on this device.',
         library:'Studies and notes',librarySearch:'Search all problems and revisions',libraryEmpty:'No saved notes or progress in these results.',
@@ -144,6 +150,11 @@ async function studyLibrary(doc=document,initial=null){
                     el('p',studyWord('notes',item.notes)+' · '+studyWord('done')+': '+item.done));
                 for(const snippet of item.snippets)row.append(el('p',studyWord('line')+' '+snippet.line+': '+snippet.text+(snippet.truncated?'…':'')));
                 const open=button('libraryRead',()=>read(row,item)),notes=el('div');open.dataset.readNotes='1';notes.className='study-library-notes';
+                const context='notes-'+crypto.randomUUID();
+                row.querySelector('h3').id=context;
+                row.querySelector('p').id=context+'-source';
+                row.querySelector('code').id=context+'-sha';
+                open.setAttribute('aria-describedby',context+' '+context+'-source '+context+'-sha');
                 row.append(open,notes);results.append(row);
                 if(item.id===selected)chosen={row,item};
             }
@@ -159,6 +170,17 @@ async function studyLibrary(doc=document,initial=null){
     search.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();load(null);}};
     doc.body.append(dialog);dialog.showModal();await load(initial?.before??null,initial?.id??null);
 }
+// Up to 128 current heads per action, one request in flight. Back and refresh
+// re-read an exact group, even after someone has cleared its last answer.
+async function studyDraftGroup(before,skipEmpty,current){
+    for(let i=0;i<8;i++){
+        const page=await wfApi('/api/workflow/study/drafts',{before});
+        if(!current())return null;
+        if(page.items.length||page.next===null||!skipEmpty||i===7)return {page,before};
+        before=page.next;
+    }
+}
+
 // A separate dialog keeps answers outside the notes and Documents results.
 // Opening the list or reporting a missing source never fetches an answer.
 function studyDrafts(doc,missing=false){
@@ -169,12 +191,20 @@ function studyDrafts(doc,missing=false){
     head.append(el('h2',studyWord('drafts')),button('close',()=>dialog.close()));
     body.className='study-library-body';nav.className='study-actions';status.setAttribute('role','status');
     body.append(el('p',studyWord(missing?'sourceGone':'draftHint')));
-    let serial=0,active=null;
-    const start=button(missing?'drafts':'draftRefresh',()=>load(null)),older=button('draftOlder',()=>load(next));
-    let next=null;
-    older.hidden=true;nav.append(start,older);body.append(nav,status,rows);dialog.append(head,body);
+    // Keep only cursors, never answers or previous pages. Re-read even on Back.
+    const cursors=[null];
+    let serial=0,active=null,next=null,failed=null;
+    const start=button(missing?'drafts':'draftRefresh',()=>load('start'));
+    const refresh=button('draftRefresh',()=>load('refresh'));
+    const back=button('draftBack',()=>load('back')),older=button('draftOlder',()=>load('older'));
+    const retry=button('draftRetry',()=>load(failed));
+    const announcement=el('span');
+    announcement.setAttribute('role','status');
+    refresh.hidden=back.hidden=older.hidden=retry.hidden=true;
+    nav.append(start,back,refresh,retry);body.append(nav,status,announcement,rows,older);dialog.append(head,body);
     function hide(){
         serial++;
+        announcement.textContent='';
         if(!active)return;
         active.area.replaceChildren();
         active.trigger.textContent=studyWord('attemptReview');
@@ -188,43 +218,80 @@ function studyDrafts(doc,missing=false){
         const request=serial;
         active={area,trigger};
         trigger.setAttribute('aria-expanded','true');trigger.textContent=studyWord('draftHide');
-        area.textContent=studyWord('draftLoading');
+        announcement.textContent=studyWord('draftLoading');
         try{
             const answer=await wfApi('/api/workflow/study/draft',{id:item.id,expected:item.revision});
             if(!dialog.open||request!==serial)return;
+            // Keep the private text outside live regions. Don't steal focus after the reader moves on.
             const text=el('pre',answer.text);text.tabIndex=0;
-            text.setAttribute('aria-label',studyWord('attempt'));
-            area.replaceChildren(text);text.focus();
+            text.setAttribute('role','region');text.setAttribute('aria-label',studyWord('attempt'));
+            text.setAttribute('aria-describedby',trigger.getAttribute('aria-describedby'));
+            area.replaceChildren(text);
+            if(doc.activeElement===trigger){announcement.textContent='';text.focus();}
+            else announcement.textContent=studyWord('draftReady');
         }catch(e){
-            if(dialog.open&&request===serial)area.textContent=studyWord([404,409].includes(e.status)?'draftChanged':'failed');
+            if(dialog.open&&request===serial){
+                const message=studyWord([404,409].includes(e.status)?'draftChanged':'failed');
+                announcement.textContent='';
+                const error=el('p',message);error.setAttribute('role','alert');area.replaceChildren(error);
+            }
         }
     }
-    async function load(before){
+    function render(item){
+        const row=el('article'),area=el('div'),read=button('attemptReview',()=>reveal(item,read,area));
+        const title=el('h3',item.title),source=el('p',item.repo+' · '+item.path),sha=el('code',item.sha);
+        const id='study-'+crypto.randomUUID();
+        title.id=id;source.id=id+'-source';sha.id=id+'-sha';area.id=id+'-answer';
+        row.className='study-library-item';area.className='study-library-notes';
+        row.setAttribute('aria-labelledby',id);
+        read.setAttribute('aria-expanded','false');read.setAttribute('aria-controls',area.id);
+        read.setAttribute('aria-describedby',[id,source.id,sha.id].join(' '));
+        const time=new Date(item.updated).toLocaleString(lang==='el'?'el-GR':'en-GB');
+        row.append(title,source,sha,el('p',studyWord('draftUpdated')+' · '+time),read,area);
+        rows.append(row);
+    }
+    async function load(action){
         hide();const request=serial;
-        rows.replaceChildren();status.textContent=studyWord('draftLoading');older.disabled=true;
-        start.textContent=studyWord(before===null?'draftRefresh':'draftLatest');
+        const index=cursors.length-1;
+        let before=action==='older'?next:action==='back'?cursors[index-1]:action==='refresh'?cursors[index]:null;
+        const focus=doc.activeElement;
+        rows.replaceChildren();rows.setAttribute('aria-busy','true');
+        status.textContent=studyWord('draftLoading');
+        refresh.hidden=older.hidden=back.hidden=retry.hidden=true;
+        start.textContent=studyWord('draftRefresh');
         try{
-            const page=await wfApi('/api/workflow/study/drafts',{before});
-            if(!dialog.open||request!==serial)return;
-            next=page.next;older.hidden=next===null;older.disabled=false;
-            status.textContent=page.items.length?'':studyWord('draftBlank');
-            for(const item of page.items){
-                const row=el('article'),area=el('div'),read=button('attemptReview',()=>reveal(item,read,area));
-                row.className='study-library-item';area.className='study-library-notes';
-                area.setAttribute('role','status');read.setAttribute('aria-expanded','false');
-                const time=new Date(item.updated).toLocaleString(lang==='el'?'el-GR':'en-GB');
-                row.append(el('h3',item.title),el('p',item.repo+' · '+item.path),el('code',item.sha),
-                    el('p',studyWord('draftUpdated')+' · '+time),read,area);
-                rows.append(row);
+            const current=()=>dialog.open&&request===serial;
+            const group=await studyDraftGroup(before,action==='start'||action==='older',current);
+            if(!group||!current())return;
+            const {page}=group;
+            before=group.before;
+            if(action==='start')cursors.length=0;
+            if(action==='back')cursors.pop();
+            else if(action!=='refresh')cursors.push(before);
+            next=page.next;
+            back.hidden=cursors.length===1;older.hidden=next===null;
+            if(cursors.length>1){
+                start.textContent=studyWord('draftLatest');refresh.hidden=false;
             }
-            if(before!==null)(rows.querySelector('button')||start).focus();
+            status.textContent=page.items.length?studyWord('draftGroup',cursors.length,page.items.length):
+                next!==null?studyWord('draftBlank')+' '+studyWord('draftContinue'):
+                cursors.length===1?studyWord('draftNone'):studyWord('draftEnd');
+            for(const item of page.items)render(item);
+            if(action!=='start'&&(doc.activeElement===focus||doc.activeElement===doc.body||doc.activeElement===dialog)){
+                (rows.querySelector('button')||(!older.hidden?older:!back.hidden?back:start)).focus();
+            }
         }catch(e){
-            if(dialog.open&&request===serial){older.hidden=true;status.textContent=studyWord('failed');}
+            if(dialog.open&&request===serial){
+                failed=action;retry.hidden=false;status.textContent=studyWord('failed');
+                if(doc.activeElement===focus||doc.activeElement===doc.body)retry.focus();
+            }
+        }finally{
+            if(dialog.open&&request===serial)rows.removeAttribute('aria-busy');
         }
     }
     dialog.addEventListener('close',()=>{hide();dialog.remove();},{once:true});
     doc.body.append(dialog);dialog.showModal();
-    if(!missing)load(null);
+    if(!missing)load('start');
 }
 function studySections(text){
     const lines=mdSplit(text),blocks=mdParse(text),label=b=>lines[b.line-1].replace(/^\s*#{1,6}\s*/,'').replace(/\s*#+\s*$/,'').trim();

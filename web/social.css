@@ -248,7 +248,7 @@ html[data-shell=new] .dock-tab.keyed{box-shadow:inset 0 -2px 0 var(--tg)}
 /* D385: with many views open a tab kept shrinking to one letter and an ellipsis; it now stops at a width that still reads (about ten letters) and the strip
    scrolls sideways instead, with a thin scrollbar; the open tab is brought into view (web/docking.js) */
 html[data-shell=new] .dock-head>.tabs{overflow-x:auto;overflow-y:hidden;scrollbar-width:thin}
-html[data-shell=new] .dock-head>.tabs>.dock-tab{flex:0 1 auto;min-width:7.5rem}
+html[data-shell=new] .dock-head>.tabs>.dock-tab{flex:0 0 auto;min-width:min(7.5rem,100%);max-width:min(220px,100%)}
 html[data-shell=new] .dock-chip{border-radius:999px!important;height:22px;align-self:center}
 html[data-shell=new] .dock-tool{width:34px;height:34px;min-width:0;padding:0;border:0;border-radius:50%;background:transparent;color:var(--k-536d81);font-size:.95rem}
 html[data-shell=new] .dock-tool:hover{background:var(--k-e0edf8);color:var(--k-17344d)}

@@ -14,7 +14,7 @@ async function run(){
             p.setDefaultTimeout(12000);
             p.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});
             await p.goto(origin+'/#'+secret+':el');
-            await p.waitForFunction(recovered=>settingsLoaded&&connected&&(recovered||!!data?.snapshot),phase==='recovered');
+            await p.waitForFunction(recovered=>settingsLoaded&&connected&&(recovered||!!data?.snapshot),phase==='recovered'||phase==='sparse');
             return p;
         }
         const snap=async(p,name)=>{
@@ -36,6 +36,64 @@ async function run(){
             console.log(width,layout);
             assert(layout.left>=-1&&layout.right>=-1&&layout.clipped<=1&&layout.actions<=1);
             if(width===390)await snap(p,'home');
+        }
+        if(phase==='sparse'){
+            const routes=[];
+            p.on('request',r=>{if(r.url().includes('/study/'))routes.push(r.url().split('/').pop());});
+            await p.setViewportSize({width:320,height:345});
+            await p.evaluate(()=>studyDrafts(document));
+            const dialog=p.locator('.study-drafts');
+            const button=name=>dialog.getByRole('button',{name,exact:true});
+            const older=button('Παλαιότερες μελέτες'),back=button('Νεότερη ομάδα');
+            const read=button('Ανάγνωση αποθηκευμένου προχείρου');
+            const at=async n=>{
+                await dialog.getByText('Org/Sandbox · course/'+n+'.md',{exact:true}).waitFor();
+                assert((await read.getAttribute('aria-describedby')).split(' ').length===3);
+                assert(!(await dialog.textContent()).includes('private-'));
+            };
+            await at(160);
+            await older.press('Enter');
+            await dialog.getByText('Συνέχισε στις παλαιότερες μελέτες.',{exact:false}).waitFor();
+            assert.equal(routes.length,9);
+            assert(await older.evaluate(b=>b===document.activeElement));
+            await p.route('**/study/drafts',r=>r.fulfill({status:503,json:{error:'offline'}}),{times:1});
+            await older.press('Enter');
+            await button('Νέα προσπάθεια').press('Enter');
+            await at(12);
+            assert(routes.every(r=>r==='drafts'));
+            await read.press('Enter');
+            const region=dialog.getByRole('region',{name:'Δική μου λύση'});
+            await region.waitFor();
+            assert((await region.textContent()).startsWith('private-12'));
+            assert(!await region.evaluate(n=>!!n.closest('[aria-live],[role=status],[role=alert]')));
+            assert(!await dialog.getByText('Φόρτωση…',{exact:true}).count());
+            await region.press('End');
+            await snap(p,'sparse');
+            assert(await dialog.evaluate(d=>{
+                const r=d.querySelector('header button').getBoundingClientRect();
+                return r.top>=0&&r.bottom<=innerHeight&&d.scrollWidth<=d.clientWidth+1;
+            }));
+            await button('Ανανέωση λίστας').press('Enter');
+            await at(12);
+            await back.press('Enter');
+            await dialog.getByText('Συνέχισε στις παλαιότερες μελέτες.',{exact:false}).waitFor();
+            await back.press('Enter');
+            await at(160);
+            // A late reply cannot pull the reader back from Close.
+            let release;
+            const hold=new Promise(r=>{release=r;});
+            await p.route('**/study/draft',async r=>{await hold;await r.continue();});
+            const request=p.waitForRequest('**/study/draft');
+            await read.press('Enter');await request;
+            const close=button('Κλείσιμο');
+            await close.focus();release();
+            await region.waitFor();
+            assert(await close.evaluate(b=>b===document.activeElement));
+            await p.keyboard.press('Escape');
+            await dialog.waitFor({state:'detached'});
+            assert.deepEqual(errors,[]);
+            console.log('Sparse draft navigation, retry, keyboard, refresh and delayed focus passed.');
+            return;
         }
         if(phase==='recovered'){
             const routes=[];

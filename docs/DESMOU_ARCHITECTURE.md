@@ -158,3 +158,11 @@ Autosave uses study/attempt and the same expected revision as manual saves. A se
 The authenticated study/drafts route projects metadata from at most 16 current study heads in descending sequence order. A page may be empty and still have a continuation. The separate study/draft route requires the selected study ID and expected revision. It reads one current head, checks for a saved answer and returns its plain text only. Neither route resolves a file, uses GitHub or changes the head. The dialog discards late replies on hide, refresh and close.
 
 The [operator tool](DESMOU_RECOVERY_056.md) uses the SQLite backup API. It snapshots an existing database via a read-only connection and converts the destination to a standalone rollback-journal database. Recovery checks the SHA-256 while copying to a private temporary directory, validates the library, stages migration beside the destination, reserves the unused workspace and installs the private folder. The browser has no endpoint for selecting filesystem paths or importing databases. Separately managed files remain outside this snapshot.
+
+## 0.57 · Study access and rehearsal
+
+The draft list consumes the existing 16-head metadata endpoint. A navigation action reads at most eight consecutive groups and stops at the first nonempty one. Only the cursors of visited groups survive navigation. Back and refresh re-read current metadata, so this is a live list. Revision checks still govern disclosure. A superseded response cannot extend the scan or put an answer back on screen. Assistive descriptions use the visible source identity. The private answer sits in a separate, focusable region.
+
+Library.current streams current heads in entity ID order with SQLite query_only enabled on the normal connection. History retains up to 25 summaries for the requested path and repository, returns 24 and reports whether there is another. Equal timestamps preserve entity ID order. Note search projects each record inside the existing keyset page. No schema or remote endpoints change.
+
+The operator verify command uses the same trusted-copy and migration path as restore, in a disposable local workspace. It counts current studies, drafts, saved notes, completed steps and bookmarks. The source workspace, launcher and OS credential store are untouched. See [the walkthrough](DESMOU_ACCESS_057.md).

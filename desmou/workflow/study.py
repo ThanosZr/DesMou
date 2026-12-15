@@ -1,5 +1,6 @@
 """Private revision-specific study notes. Never a publication/review record."""
 import hashlib
+import heapq
 import re
 import unicodedata
 
@@ -59,11 +60,14 @@ def snapshot(library, repo, path, sha, title, text, now):
 
 
 def history(library, value):
-    rows = [r for r in library.list('study') if r.value and r.value['repo'].lower() == value['repo'].lower()
-            and r.value['path'] == value['path']]
-    ordered = sorted(rows, key=lambda r: r.value['seen'], reverse=True)
-    return {'versions': [{'id': r.entity_id, 'sha': r.value['sha'], 'seen': r.value['seen'],
-                          'notes': len(r.value['notes'])} for r in ordered[:24]], 'more': len(ordered) > 24}
+    # Bound retained metadata, including when many revisions have the same timestamp.
+    repo = value['repo'].lower()
+    with library.current('study') as rows:
+        versions = ({'id': r.entity_id, 'sha': r.value['sha'], 'seen': r.value['seen'],
+                     'notes': len(r.value['notes'])} for r in rows
+                    if r.value['repo'].lower() == repo and r.value['path'] == value['path'])
+        recent = heapq.nlargest(25, versions, key=lambda version: version['seen'])
+    return {'versions': recent[:24], 'more': len(recent) > 24}
 
 
 def drafts(library, before=None):
@@ -86,12 +90,13 @@ def search(library, query, before=None):
     if not valid_text(query, 160):
         raise ValueError('invalid study query')
     terms = normalized(query).split()
-    rows, more = library.page('study', before)
-    result, cursor = [], None
-    for i, (seq, row) in enumerate(rows):
+    result = []
+
+    def collect(row):
+        # Keep only the first 25 result summaries. No answer or full note survives the page.
         value = row.value
-        if not value['notes'] and not value.get('done'):
-            continue
+        if len(result) == 25 or not (value['notes'] or value.get('done')):
+            return
         metadata = normalized(' '.join(value[k] for k in ('title', 'path', 'repo', 'sha')))
         missing = [term for term in terms if term not in metadata]
         matches = []
@@ -107,11 +112,14 @@ def search(library, query, before=None):
                            'notes': len(value['notes']), 'done': len(value.get('done', [])),
                            'snippets': [{'line': note['line'], 'text': note['text'][:240],
                                          'truncated': len(note['text']) > 240} for note in matches[:3]]})
-            if len(result) == 25:
-                cursor = seq if more or i < len(rows)-1 else None
-                break
-    else:
-        cursor = rows[-1][0] if more and rows else None
+            return len(result) == 25
+
+    rows, more = library.page('study', before, project=collect)
+    cursor = rows[-1][0] if more else None
+    for seq, full in rows[:-1]:
+        if full:
+            cursor = seq
+            break
     return {'items': result, 'next': cursor}
 
 

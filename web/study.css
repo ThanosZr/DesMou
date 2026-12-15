@@ -76,3 +76,20 @@
 .study-pdf .pdf-controls :is([data-pdf=retry],[data-pdf=install],[data-pdf=external]){grid-column:1/-1}
 .study-pdf .pdf-counter,.study-percent{text-align:center}
 .study-pdf .pdf-controls .study-percent{justify-self:start}
+
+/* Keep Close reachable while the reader scrolls a long answer or a list of notes. */
+.study-dialog[open]:is(.study-library,.study-drafts){
+    display:grid;grid-template-rows:auto minmax(0,1fr);overflow:hidden;
+    width:min(760px,94vw);max-height:92dvh;
+}
+.study-library-body{min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain;scroll-padding-block:12px}
+.study-drafts .study-library-body>p[role=status]{font-size:.9rem;font-weight:600;margin:12px 0}
+.study-drafts .study-library-item:first-child{border-top:1px solid var(--k-17344d20)}
+.study-drafts .study-library-body>button{margin-top:16px}
+.study-drafts [aria-expanded=true]{background:var(--k-6eaebb28)}
+.study-drafts .study-library-notes pre{max-height:min(300px,38dvh);margin-block:8px;tab-size:4}
+.study-drafts [role=alert]{overflow-wrap:anywhere;line-height:1.55}
+@media(max-height:460px){
+    .study-dialog:is(.study-library,.study-drafts)>header{padding:6px 12px}
+    .study-library-body{padding:12px}
+}

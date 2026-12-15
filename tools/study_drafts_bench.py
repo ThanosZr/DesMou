@@ -1,4 +1,4 @@
-"""OPT-083. Synthetic private study pages and a verified local round trip."""
+"""OPT-083 and OPT-084. Synthetic private study pages and a verified local round trip."""
 from pathlib import Path
 from statistics import median
 from tempfile import TemporaryDirectory
@@ -36,6 +36,18 @@ def measure(fn, library):
           'peak traced bytes', peak)
 
 
+def full_history(library):
+    rows = [row for row in library.list('study') if row.value['repo'].lower() == 'org/sandbox'
+            and row.value['path'] == 'course/test.md']
+    recent = sorted(rows, key=lambda row: row.value['seen'], reverse=True)
+    return {'versions': [dict(id=r.entity_id, sha=r.value['sha'], seen=r.value['seen'],
+                              notes=len(r.value['notes'])) for r in recent[:24]], 'more': len(rows) > 24}
+
+
+def bounded_history(library):
+    return study.history(library, dict(repo='Org/Sandbox', path='course/test.md'))
+
+
 def run():
     with TemporaryDirectory() as tmp:
         root = Path(tmp) / 'fixture'
@@ -47,7 +59,8 @@ def run():
             value['notes'] = [dict(line=j+1, updated=1, text='s'*4000) for j in range(32)]
             library.save('study', row['id'], value, row['revision'])
         assert study.drafts(library) == materialized(library)
-        for fn in (materialized, study.drafts):
+        assert full_history(library) == bounded_history(library)
+        for fn in (materialized, study.drafts, full_history, bounded_history):
             measure(fn, library)
         start = perf_counter()
         snapshot, sha = backup(root)

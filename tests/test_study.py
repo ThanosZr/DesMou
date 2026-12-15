@@ -72,6 +72,55 @@ class Study(unittest.TestCase):
         restarted.published_open(request)  # direct reader and P10 still fetch
         self.assertGreater(len(self.fake.calls), before)
 
+    def test_streamed_history_stable_ties_limit_and_exact_path(self):
+        from unittest.mock import patch
+        library = self.api.library
+        for i in range(28):
+            row = study.snapshot(library, REPO.swapcase() if i % 2 else REPO, PATH, f'{i:040x}', 'Page', 'x', i//7)
+            saved = self.note(row, 'sensitive', 1)
+        library.save('study', row['id'], None, saved['revision'])
+        study.snapshot(library, REPO, PATH.upper()[:-2]+'md', 'f'*40, 'Other', 'x', 500)
+        study.snapshot(library, 'Other/Repo', PATH, 'e'*40, 'Other', 'x', 501)
+        target = {'repo': REPO, 'path': PATH}
+        rows = [r for r in library.list('study') if r.value['repo'].lower() == REPO.lower() and r.value['path'] == PATH]
+        ordered = sorted(rows, key=lambda r: r.value['seen'], reverse=True)
+        with patch.object(library, 'list', side_effect=AssertionError('unbounded list')):
+            result = study.history(library, target)
+            self.assertTrue(result['more'])
+            self.assertEqual([x['id'] for x in result['versions']], [r.entity_id for r in ordered[:24]])
+            self.assertNotIn('sensitive', str(result))
+            for r in ordered[24:]:
+                library.save('study', r.entity_id, None, r.revision)
+            self.assertEqual(study.history(library, target), dict(result, more=False))
+
+    def test_rehearsal_private_counts_after_clear_and_no_install(self):
+        import io
+        import json
+        from contextlib import redirect_stdout, redirect_stderr
+        from tools.library_recovery import backup, main
+        row = self.note(self.open()['study'], 'sensitive-note')
+        row = self.api.study_note(dict(id=row['id'], expected=row['revision'], line=7, done=True))
+        saved = self.api.study_attempt(dict(id=row['id'], expected=row['revision'], text='sensitive-answer'))
+        self.api.study_page(dict(id=row['id'], file='b'*64, expected=None, value=dict(page=768, zoom=115)))
+        first, sha = backup(self.root)
+        current = self.api.study_attempt(dict(id=row['id'], expected=saved['revision'], text=''))
+        second, sha2 = backup(self.root)
+        before = set(self.root.rglob('*'))
+        for source, digest, drafts in ((first, sha, 1), (second, sha2, 0), (second, sha, None)):
+            output, error = io.StringIO(), io.StringIO()
+            with redirect_stdout(output), redirect_stderr(error):
+                rc = main(['verify', str(source), digest])
+            if drafts is None:
+                self.assertEqual(rc, 1)
+                self.assertEqual(output.getvalue(), '')
+                self.assertNotIn('sensitive', error.getvalue())
+            else:
+                self.assertEqual(rc, 0)
+                self.assertEqual(json.loads(output.getvalue()), dict(studies=1, drafts=drafts, notes=1,
+                                                                    completed_steps=1, bookmarks=1))
+        self.assertEqual(set(self.root.rglob('*')), before)
+        self.assertEqual(self.api.library.get('study', row['id']).revision, current['revision'])
+
     def test_private_draft_pages_and_stale_or_cleared_rows(self):
         row = self.open()['study']
         calls = len(self.fake.calls)

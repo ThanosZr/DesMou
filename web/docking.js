@@ -1124,6 +1124,14 @@ function dockTool(action, symbol, label, fn, t) {
   b.className = "dock-tool";
   return b;
 }
+// A restored tab can be outside the strip after a viewport resize without a render.
+function dockRevealTab(tabs, open) {
+  if (!open || !tabs.isConnected || tabs.scrollWidth <= tabs.clientWidth) return;
+  const r = open.getBoundingClientRect(), box = tabs.getBoundingClientRect();
+  const margin = Math.min(24, Math.max(0, box.width - r.width));
+  if (r.left < box.left || r.width > box.width) tabs.scrollLeft += r.left - box.left - margin;
+  else if (r.right > box.right) tabs.scrollLeft += r.right - box.right + margin;
+}
 function dockHead(g, t) {
   const head = node("div");
   head.className = "dock-head";
@@ -1179,16 +1187,9 @@ function dockHead(g, t) {
   for (const [action, symbol, label, fn] of tools) actions.append(dockTool(action, symbol, label, fn, t));
   head.append(tabs, actions);
   // D385: tabs keep a width that reads and the strip scrolls sideways (web/social.css); the open tab is brought into view, only the strip scrolls.
+  tabs.addEventListener("focusin", (event) => dockRevealTab(tabs, event.target));
   if (typeof requestAnimationFrame === "function")
-    requestAnimationFrame(() => {
-      const open = tabs.querySelector(".dock-tab[aria-pressed=true]");
-      if (!open || !tabs.isConnected || tabs.scrollWidth <= tabs.clientWidth) return;
-      const r = open.getBoundingClientRect(), box = tabs.getBoundingClientRect();
-      // Never scroll the start of the active label off a very narrow strip.
-      const margin = Math.min(24, Math.max(0, box.width - r.width));
-      if (r.left < box.left || r.width > box.width) tabs.scrollLeft += r.left - box.left - margin;
-      else if (r.right > box.right) tabs.scrollLeft += r.right - box.right + margin;
-    });
+    requestAnimationFrame(() => dockRevealTab(tabs, tabs.querySelector(".dock-tab[aria-pressed=true]")));
   if (g.place === "float")
     head.addEventListener("pointerdown", (e) => {
       if (e.target === head || e.target === tabs) dockDragBegin(e, head, t.id, g.id, true);
@@ -2695,6 +2696,8 @@ function dockBoot() {
   }
   window.addEventListener("resize", () => {
     for (const g of groups) if (dockFrames.has(g.id)) dockFrameApply(g);
+    for (const tabs of document.querySelectorAll(".dock-head>.tabs:not(.dock-actions)"))
+      dockRevealTab(tabs, tabs.querySelector(":focus") || tabs.querySelector(".dock-tab[aria-pressed=true]"));
   });
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape" || e.defaultPrevented || dockDrag || dockMenuState || maximized === null) return;

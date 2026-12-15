@@ -161,6 +161,89 @@ def check_wheels(page):
     }""")
 
 
+# Observe the real DOM events, including changes between two Playwright polls.
+# The old progress maximum survives the remount until drive.js sends onPosition.
+WATCH_ROUTE = r"""() => {
+    const route = document.querySelector('.od-route'), dialog = route.closest('dialog');
+    const hud = dialog.querySelector('.od-hud'), bar = hud.querySelector('progress');
+    const message = dialog.querySelector('.od-message');
+    route.addEventListener('change', () => {
+        const started = performance.now(), old = dialog.querySelector('canvas.od-live');
+        const times = {enabledMs:null, hudMs:null};
+        const observer = new MutationObserver(changes => {
+            const ms = Math.round(performance.now()-started);
+            if (!route.disabled && times.enabledMs === null) times.enabledMs = ms;
+            if (times.hudMs === null && changes.some(c => c.target===bar && c.attributeName==='max'))
+                times.hudMs = ms;
+        });
+        observer.observe(route, {attributes:true, attributeFilter:['disabled']});
+        observer.observe(bar, {attributes:true, attributeFilter:['max']});
+        route.transitionReport = () => {
+            const canvases = dialog.querySelectorAll('canvas.od-live');
+            return {...times, ms:Math.round(performance.now()-started), route:route.value,
+                enabled:!route.disabled, maximum:bar.max, hudVisible:!hud.hidden,
+                canvases:canvases.length, replaced:!old.isConnected,
+                status:message.hidden ? null : dialog.querySelector('.od-status').textContent};
+        };
+        route.endReport = () => {
+            observer.disconnect();
+            delete route.transitionReport;
+            delete route.endReport;
+        };
+    }, {capture:true, once:true});
+}"""
+
+
+def route_stage(state, target):
+    """Distinguish a pending mount, failed mount and the first actual HUD update."""
+    if state['route'] != target:
+        return 'wrong selection'
+    if not state['enabled']:
+        return 'mount pending'
+    if not state['hudVisible'] or state['canvases'] != 1 or not state['replaced']:
+        return 'mount failed'
+    if state['hudMs'] is None:
+        return 'first position pending'
+    correct = state['maximum'] == 125 if target == 'miami' else state['maximum'] > 600
+    return 'ready' if correct else 'wrong maximum'
+
+
+def check_route_time(state, label):
+    # The browser can block the next poll. Apply the bounds to the recorded
+    # DOM event times even when both events happened between samples.
+    enabled, hud = state['enabledMs'], state['hudMs']
+    mount = state['ms'] if enabled is None else enabled
+    if mount >= 90000:
+        raise TimeoutError(f'{label} selector after {mount} ms: {state}')
+    if enabled is not None:
+        delay = (state['ms'] if hud is None else hud) - enabled
+        if delay >= 45000:
+            raise TimeoutError(f'{label} first position after {delay} ms: {state}')
+
+
+def switch_route(page, route, target, index):
+    label = f'route {index} -> {target}'
+    print(label, 'selecting', flush=True)
+    page.evaluate(WATCH_ROUTE)
+    route.select_option(target)
+    last = None
+    try:
+        while True:
+            state = page.evaluate("() => document.querySelector('.od-route').transitionReport()")
+            stage = route_stage(state, target)
+            if stage != last:
+                print(label, stage, json.dumps(state), flush=True)
+                last = stage
+            if stage not in ('ready', 'mount pending', 'first position pending'):
+                raise AssertionError(f'{label} {stage}: {state}')
+            check_route_time(state, label)
+            if stage == 'ready':
+                return
+            page.wait_for_timeout(100)
+    finally:
+        page.evaluate("() => document.querySelector('.od-route')?.endReport?.()")
+
+
 def run(browser, server, screenshots):
     from PIL import Image, ImageChops, ImageStat
     from playwright.sync_api import expect
@@ -217,10 +300,8 @@ def run(browser, server, screenshots):
     expect(page.get_by_role('button', name='Dusk', exact=True)).to_have_attribute('aria-pressed', 'false')
     wait_js(page, '() => document.querySelector(".od-hud progress").value > 1', timeout=60_000)
     # Exercise disposal across successive mounts and finish on Miami for the checks below.
-    for target in ('miami', 'ibiza', 'miami'):
-        route.select_option(target)
-        limit = '=== 125' if target == 'miami' else '> 600'
-        wait_js(page, '() => !!document.querySelector(".od-route:enabled") && document.querySelector(".od-hud progress").max ' + limit, timeout=90000)
+    for index, target in enumerate(('miami', 'ibiza', 'miami'), 1):
+        switch_route(page, route, target, index)
         expect(canvas).to_have_count(1)
         expect(route).to_have_value(target)
         expect(page.locator('.od-cameras button').filter(has_text='Pearl')).to_be_visible(visible=target == 'ibiza')

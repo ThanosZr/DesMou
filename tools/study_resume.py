@@ -15,7 +15,8 @@ from unittest.mock import patch
 from desmou.workflow.auth import Credentials, MemoryStore
 from tools.browser_e2e import running_server
 from tools.fake_github import FakeGitHub
-from tools.library_recovery import backup, restore
+from tools.library_recovery import backup, restore, verify
+from desmou.workflow import study
 from tools.pdf_scan_fixture import long_scan
 from tools.scene_p1_e2e import choose
 from tools.study_e2e import REPO, PATH, BODY
@@ -62,13 +63,22 @@ def run():
         with tempfile.TemporaryDirectory() as root, offline_public_sources(), patch.dict(
                 os.environ, DESMOU_GITHUB_TEST_BASE=fake.base), patch('desmou.api.pdf_http.render', test_render):
             restored = Path(root) / 'recovered profile'
-            for phase in ('first', 'restart', 'recovered'):
+            for phase in ('first', 'restart', 'recovered', 'sparse'):
                 if phase == 'first':
                     seed(root, courses_panel='popup')
                 if phase == 'recovered':
+                    totals = verify(snapshot, fingerprint)
+                    assert totals['drafts'] == totals['bookmarks'] == 1
                     restore(snapshot, fingerprint, restored)
                     assert not (restored / 'community').exists() and not (restored / 'cache').exists()
-                with running_server(restored if phase == 'recovered' else root) as server:
+                with running_server(restored if phase in ('recovered', 'sparse') else root) as server:
+                    if phase == 'sparse':
+                        for i in range(1, 161):
+                            row = study.snapshot(server.workflow.library, REPO, f'course/{i}.md',
+                                                 f'{i:040x}', 'Δοκιμή', 'x', i)
+                            if i in (12, 160):
+                                server.workflow.study_attempt(dict(id=row['id'], expected=row['revision'],
+                                                                   text='private-' + str(i) + 'x'*11000))
                     server.workflow.credentials = Credentials(MemoryStore())
                     if phase == 'first':
                         choose(server, intro=False)
