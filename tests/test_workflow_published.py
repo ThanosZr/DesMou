@@ -170,6 +170,31 @@ class Api(unittest.TestCase):
         with self.assertRaises(KeyError):
             inbox.pdf(ref['file'])
 
+    def test_reopen_pinned_pdf_without_network_and_recover_corrupt_bytes(self):
+        item = self.api.published()['exams'][0]['solutions'][0]
+        request = {'path': item['path'], 'sha': item['sha']}
+        ref = self.api.published_open(request)
+        calls = len(self.calls())
+        self.api.community = CommunityFiles(self.root)
+        self.assertEqual(self.api.published_open(request), ref)
+        self.assertEqual(len(self.calls()), calls)
+        with self.assertRaises(Problem):
+            self.api.published_open(dict(request, sha='0' * 40))
+        cache = self.api.community
+        (cache.folder / ref['file']).write_bytes(PDF[:-2] + b'XX')
+        self.assertEqual(self.api.published_open(request), ref)
+        self.assertEqual(len(self.calls()), calls + 1)
+        self.assertEqual(cache.pdf(ref['file']), PDF)
+        changed = PDF[:-2] + b'YY'
+        self.put(item['path'], changed)
+        self.api.published()
+        with self.assertRaises(Problem):
+            self.api.published_open(request)
+        new = self.api.published_open(dict(request, sha=blob_id(changed)))
+        self.assertNotEqual(ref['file'], new['file'])
+        self.assertEqual(cache.pdf(new['file']), changed)
+        self.assertFalse((self.root / 'private' / 'files').exists())
+
     def test_markdown_and_its_figures_use_the_listed_blobs(self):
         body = '# Λύση\n\n![R](figures/R.png)\n'.encode()
         image = b'\x89PNG\r\n\x1a\n'

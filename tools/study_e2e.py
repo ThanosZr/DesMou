@@ -72,6 +72,10 @@ def run(browser, server, fake, screenshots=None):
     if screenshots:
         dialog.screenshot(path=screenshots / 'study-question.png')
     attempt = dialog.locator('[data-study-attempt]')
+    dialog.locator('.study-try').click()
+    expect(attempt).to_be_focused()
+    expect(dialog.locator('[data-study-steps]')).to_be_hidden()
+    dialog.locator('.study-attempt > summary').click()
     dialog.locator('.study-attempt > summary').click()
     attempt.fill('**Δοκιμή** <script>alert(1)</script>')
     dialog.locator('.study-attempt details > summary').first.click()

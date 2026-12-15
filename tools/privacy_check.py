@@ -14,10 +14,11 @@ SUFFIX = {'.py', '.md', '.html', '.css', '.js', '.json', '.toml', '.txt', '.yml'
 BRAND_DIR, BRAND_SUFFIX, RASTER_SUFFIX = 'web/brand/', {'.svg'}, {'.gif'}
 # Reviewed public media only. See web/ocean-drive/credits.html for each source and licence.
 OCEAN_MEDIA_PINS = {
-    'web/ocean-drive/media/ibiza-flight.webm': (7382800, 'a189ca1b39842d8dd1857e23184b0ed38e181ff0cf11352651c893004337fc58'),
-    'web/ocean-drive/media/ibiza-score.ogg': (550394, 'ab625b47758abc09d01eb6d47b70535048c9ae4561d49eb58a89206f61be4c64'),
-    'web/ocean-drive/media/ibiza-flight.mp4': (11134929, 'a22554d7b87cd66df7266584647fa1291dd30a713cfeb88d51640d09e9a4f5be'),
-    'web/ocean-drive/media/ibiza-score.m4a': (594021, '46e0c87524d1a7c47d45958dde359934bd16b02d3d33c51996ac5c9f672ae71a'),
+    'web/ocean-drive/media/ibiza-flight.webm': (8290658, 'fc54057e7e622f3de950e41feb0882de8ffda5509bc524e84117f20b96273084'),
+    'web/ocean-drive/media/ibiza-flight.mp4': (9087113, '1f99b0348366210f2ef77d3eca083c74d0a3fb05631b16c680f16a7e84e2c810'),
+    'web/ocean-drive/media/music.flac': (3049797, '7ef2a6c50b3e58951aed7773bb2f8e321f33fe92feb337df0f9442549b3e1248'),
+    'web/ocean-drive/media/effects.flac': (2147706, '7b5f07e57dd1d26859ace0e65115116b09eca07e008315f5908bfd42b48ed496'),
+    'web/ocean-drive/media/toast.png': (2752844, '97c6fe5080e2f33f07fd6f71046fb1c21e78fde1657814c083961bd475fe3b3d'),
     'web/ocean-drive/media/ibiza-home.webp': (146010, '6d5ee20e87c35d7d4018728f3d5d497b658020f7af53aa89a877626382f9d57f'),
     'web/ocean-drive/assets/asphalt-normal.webp': (270944, '7f3420c66098851fd31214f4d0042efc44f3042e4660972fb03bba6a48da0f82'),
     'web/ocean-drive/assets/asphalt.webp': (282480, '437c5ffea4dfbbf623313a2cb3ce8778a8be1bd6b47498a37c560b00472297bc'),

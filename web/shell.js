@@ -537,14 +537,28 @@ function shellMoreMenu() {
 // D353: below 900 px the courses are a drawer beside the rail (web/social.css). The ☰ of the header opens it; a choice in it, Esc or a
 // click elsewhere closes it. Above 900 px the button is not shown and the class does nothing.
 // D426: the same drawer is the courses list at every width unless the person pins it (Settings ▸ workspace.courses_panel).
+let shellSideGeneration = 0;
 function shellSideToggle(open) {
+  const opening = ++shellSideGeneration;
   const layout = document.querySelector('.layout'), btn = $('k-side'), aside = layout?.querySelector(':scope>aside');
   if (!layout || !btn || !aside || aside.hidden) return;
   const on = open === undefined ? !layout.classList.contains('k-side-open') : !!open;
   layout.classList.toggle('k-side-open', on);
   btn.setAttribute('aria-expanded', String(on));
   $('k-courses-tab')?.setAttribute('aria-expanded', String(on));
-  if (on && open !== undefined) requestAnimationFrame(() => (aside.querySelector('#query') || aside).focus?.({ preventScroll: true }));
+  // Do not leave a focus callback queued after Escape or an outside click.
+  // It can consume the next Enter intended for the courses tab.
+  if (on && open !== undefined) {
+    const field = aside.querySelector('#query') || aside;
+    field.focus?.({ preventScroll: true });
+    // The visibility transition can still hide the field during the click.
+    // Retry only for this opening, and never take focus from another control.
+    const trigger = document.activeElement;
+    if (trigger !== field) requestAnimationFrame(() => {
+      if (opening === shellSideGeneration && layout.classList.contains('k-side-open') && (document.activeElement === trigger || document.activeElement === document.body))
+        field.focus?.({ preventScroll: true });
+    });
+  }
 }
 // ---------------------------------------------------------------- D426: the courses list, hidden, with its «Εμφάνιση» tab
 // USER 10/12/2026 14:35: «το μενού των μαθημάτων να είναι αναδυόμενο και να κρύβεται. όταν πας εκεί να εμφανίζει ένα πολύ ωραίο …

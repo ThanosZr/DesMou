@@ -141,6 +141,23 @@ def kept_entry(value):
         return None
     if (stamp is not None) != (value['stage'] == 'stamped'):
         return None
+    if stamp is not None:
+        # Cached display records cannot relax the independent-person rule.
+        if stamp['solver'] != value['author']:
+            # GitHub can reattribute a deleted account or an app. Retain the
+            # published row but never display someone else's approval stamp.
+            if value['author'] == 'ghost' or value['author'].endswith('[bot]'):
+                return kept_entry({**value, 'stage': 'published', 'stamp': None})
+            return None
+        reviewers, required = stamp['reviewers'], value.get('required')
+        if (value.get('merged') is not True or value.get('open') is not False
+                or type(required) is not int or not 2 <= required <= 5 or len(reviewers) < required
+                or stamp['coordinator'] != value.get('coordinator')
+                or reviewers != value.get('reviewers') or value.get('blocking') != []):
+            return None
+        people = [stamp['solver'], stamp['coordinator'], *reviewers]
+        if not all(model.valid_login(n) for n in people) or len({n.lower() for n in people}) != len(people):
+            return None
     markdowns = value.get('markdowns')
     if type(markdowns) is list:
         files = [f for m in markdowns if type(m) is dict for f in [m, *published.figure_files(m)]]

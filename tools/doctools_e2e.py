@@ -305,6 +305,7 @@ def run(browser, server, root):
         led.locator('[data-dt-open="cover"]').click()
         lc = led.locator('.dt-panel[data-dt-panel="cover"]')
         lc.locator('[data-dt-cover="author"]').fill('Α. Φοιτητής & Σία')
+        expect(lc.locator('[data-dt-cover="author"]')).to_have_value('Α. Φοιτητής & Σία')
         lc.locator('[data-dt-cover-save]').click()
         expect(lc.locator('[data-dt-cover-status]')).to_contain_text('between the “desmou:cover” comments')
         expect(led.locator('.docs-source')).to_have_value(re.compile(r'% desmou:cover begin'))  # written before it is read (WebKit read it first once, D345)

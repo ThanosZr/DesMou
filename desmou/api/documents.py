@@ -55,7 +55,10 @@ def handle(handler, method):
     s, path = handler.server, handler.path
     if method == 'GET' and path not in GETS or method == 'POST' and path not in POSTS:
         return False
-    if not s.documents_slot.acquire(timeout=2):
+    # A cold TeX installation check can take seconds. It reads no document
+    # state, so do not let it block private reads and writes in another window.
+    slot = s.tex_probe_slot if path in ('/api/tex', '/api/tex/detect') else s.documents_slot
+    if not slot.acquire(timeout=2):
         handler.deny(429)
         return True
     try:
@@ -131,7 +134,7 @@ def handle(handler, method):
     except (OSError, sqlite3.Error):
         handler.deny(503)
     finally:
-        s.documents_slot.release()
+        slot.release()
     return True
 
 

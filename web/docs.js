@@ -75,7 +75,7 @@ const DOCS_SAVE={debounce:700,maxWait:4000,retry:3000};
 const DOCS_LINUX=[['Debian / Ubuntu','sudo apt install texlive-xetex texlive-lang-greek texlive-latex-extra texlive-fonts-extra texlive-science texlive-pictures latexmk'],
     ['Fedora','sudo dnf install texlive-scheme-full'],['Arch','sudo pacman -S texlive texlive-langgreek']];
 const docsPanels=new Set(),docsCourseBoxes=new Set(),docsEditors=new Map();
-let docsList=null,docsTex=null,docsLoading=null,docsMessage='',docsConfirm=null,docsInstallTimer=0;
+let docsList=null,docsTex=null,docsProbing=null,docsLoading=null,docsMessage='',docsConfirm=null,docsInstallTimer=0;
 const docsForm={title:'',course:'',exam:'',problem:''};
 // USER D249: Documents · Editor of one course has its own form and lists that course's
 // documents, so using it for course B never changes what course A's shows.
@@ -101,7 +101,14 @@ async function docsRefresh(){
     if(!connected)return;
     if(docsLoading)return docsLoading;
     docsLoading=(async()=>{
-        try{const [list,tex]=await Promise.all([api('/api/documents'),api('/api/tex')]);docsList=list;docsTex=tex;}
+        // An optional TeX probe must never suppress the local document list.
+        if(!docsProbing){
+            docsProbing=bootstrapAPI('/api/tex').then(tex=>{
+                docsTex=tex;
+                if(!docsLoading)docsDrawAll();
+            }).catch(()=>{}).finally(()=>{docsProbing=null;});
+        }
+        try{docsList=await bootstrapAPI('/api/documents');}
         catch(e){docsSay(e.status===429?'busy':'error');}
         finally{docsLoading=null;}
         docsDrawAll();
@@ -244,7 +251,14 @@ function docsDraw(panel){
     fresh.append(list);
     fresh.append(docsTexCard(panel),docsAssetsCard(panel));
     const focused=panel.ownerDocument.activeElement?.dataset?.docsFind==='1'?panel.ownerDocument.activeElement:null,caret=focused?[focused.selectionStart,focused.selectionEnd]:null;
+    // Keep an active private search in place when optional tools or the
+    // document list finish loading. Do not lose focus in a result group.
+    const live=panel.querySelector('.docs-find'),replacement=fresh.querySelector('.docs-find');
+    const active=panel.ownerDocument.activeElement;
+    const restore=live?.contains(active)?active:null;
+    if(live&&replacement&&docsFind.q)replacement.replaceWith(live);
     panel.replaceChildren(fresh);
+    if(restore?.isConnected)restore.focus({preventScroll:true});
     if(caret){const input=panel.querySelector('[data-docs-find="1"]');if(input){input.focus({preventScroll:true});try{input.setSelectionRange(caret[0],caret[1]);}catch{}}}
 }
 // The search box of the Documents view and its results (each opens the document at the line).
@@ -347,11 +361,11 @@ function docsFindDocuments(out,r){
 function docsFindNotes(out,q,notes){
     out.append(node('h4',dsw('notesGroup')));
     if(notes.error){out.append(node('p',dsw(notes.error)));return;}
-    if(!notes.items.length)out.append(node('p',studyWord('libraryEmpty')));
+    if(!notes.items.length&&notes.next===null)out.append(node('p',studyWord('libraryEmpty')));
     const list=node('ul');list.className='docs-hits docs-study-hits';
     for(const item of notes.items){
         const row=node('li');row.dataset.docsStudy=item.id;
-        const open=button(item.title,()=>studyLibrary(out.ownerDocument,{query:q,id:item.id}));
+        const open=button(item.title,()=>studyLibrary(out.ownerDocument,{query:q,id:item.id,before:notes.before}));
         open.className='docs-hit';
         const ref=node('small',item.path+' · '+item.sha.slice(0,10)+' · '+studyWord('notes',item.notes));
         ref.title=item.repo+' · '+item.sha;
@@ -364,7 +378,32 @@ function docsFindNotes(out,q,notes){
     }
     if(list.childElementCount)out.append(list);
     // A sparse page may have no matches and still carry a valid cursor.
-    if(notes.next!==null)out.append(button(studyWord('libraryMore'),()=>studyLibrary(out.ownerDocument,{query:q,before:notes.next})));
+    const state=docsFind.result;
+    const nav=node('div');
+    async function page(before){
+        if(state!==docsFind.result||notes!==state.notes||state.paging)return;
+        state.paging=true;
+        out.setAttribute('aria-busy','true');
+        try{
+            const value=await wfApi('/api/workflow/study/search',{query:q,before});
+            if(state!==docsFind.result)return;
+            state.notes={...value,before};
+            for(const p of docsPanels){
+                const results=p.querySelector?.('.docs-find-results');
+                if(results)docsFindDraw(results,'notes');
+            }
+            if(out.isConnected)out.querySelector('button')?.focus();
+        }catch{
+            if(state===docsFind.result){
+                out.setAttribute('aria-busy','false');
+                message.textContent=dsw('notesFail');
+            }
+        }finally{state.paging=false;}
+    }
+    const message=node('span');message.setAttribute('role','status');
+    if(notes.before!=null)nav.append(button(studyWord('libraryStart'),()=>page(null)));
+    if(notes.next!=null)nav.append(button(studyWord('libraryMore'),()=>page(notes.next)));
+    nav.append(message);out.append(nav);
 }
 function docsSnippet(text,marks){
     const box=node('div');box.className='docs-hit-snippet';let at=0;

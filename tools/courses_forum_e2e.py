@@ -35,8 +35,7 @@ def wait_opened(page, opened, count, timeout=10):
 def press_tab(page):
     """The tab pressed from the keyboard (focus, Enter): a person's path too, and the same in every engine (the pointer's path, near the
     edge and then a click on a tab that unfolds under it, is checked once above in Chromium only, where its geometry is measured)."""
-    page.locator('#k-courses-tab').focus()
-    page.keyboard.press('Enter')
+    page.locator('#k-courses-tab').press('Enter')
 
 
 def open_page(browser, server, scheme='light', width=1440):

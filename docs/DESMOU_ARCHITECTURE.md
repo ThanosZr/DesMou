@@ -138,3 +138,11 @@ The existing Three.js/Rapier scene remains the execution engine. `ocean-drive/co
 ## 0.45 · D465–D467
 
 The scene supplies the renderer, shared asset lifecycle and integration clock. The Ocean Drive assembly adapter creates rigged humans and vehicle components with independent controls. Driver bindings connect station coordinates to human IK. The street uses the worker state when enabled and a common wave function for the rendered coast and fixed-step floating markers. Quality changes unmount the prior view. Use DOM image decoding for local GLB textures under the existing CSP. Private study state stores completion with each guarded note. Resume and search run inside the current problem dialog. See [0.45 review and measurements](DESMOU_STREET_045.md).
+
+## 0.54 · Local state and trust boundaries
+
+Entry and Home consume workspace settings through `oceanFlightMount`. The persistent choice and independent channel flags live in settings. The clock, end state and manual pause live in memory. An active view owns the decoder and audio sources. Visibility and view changes suspend playback. The two lossless channels share an AudioContext clock and the video element is always muted.
+
+The Documents view combines two local queries client-side. It pages the note group using its own cursor. The session-protected study notes route returns only ID, revision and notes. The write lock guards compare-and-save and compare-and-copy. Optional TeX detection has its own bounded slot. A slow compiler probe cannot reserve the document list slot.
+
+The published PDF cache uses the current listing as authority and checks both Git blob identity and local content digest. A pull request still follows its original review path. The cached board rejects inconsistent independent-review records. Only a public read after a real merge can confirm P10. See [0.54](DESMOU_STUDY_054.md).

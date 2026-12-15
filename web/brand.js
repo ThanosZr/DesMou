@@ -70,7 +70,7 @@ function dmIntroPlay(force) {
   }
   if (mode === 'street' || mode === 'poster') {
     dmIntroFilm = oceanFlightMount(box, true, () => box.classList.add('dm-film-ready'));
-    if (!still && mode === 'street') dmIntroFilm.pause(false);
+    dmIntroFilm.pause(false);
   }
   if (!still && mode === 'miami') {
     dmIntroOcean = oceanStreetMount(box, {
@@ -108,7 +108,15 @@ function dmIntroReady() {
 function dmIntroKey(e) {
   if (!dmIntro || dmIntro.classList.contains('dm-out')) return;
   if (!dmIntro.classList.contains('dm-ready')) return;
-  if (e.target?.closest?.('.flight-tools') && e.key !== 'Escape') return;
+  if (e.key === 'Escape' && dmIntroFilm?.collapse?.()) { e.preventDefault(); e.stopPropagation(); return; }
+  if (e.target?.closest?.('.flight-tools') && e.key !== 'Escape' && e.key !== 'Tab') return;
+  if (e.key === 'Tab') {
+    const buttons = [...dmIntro.querySelectorAll('button')].filter(b => !b.disabled && b.getClientRects().length);
+    const at = buttons.indexOf(document.activeElement);
+    e.preventDefault();
+    buttons[(at + (e.shiftKey ? -1 : 1) + buttons.length) % buttons.length]?.focus();
+    return;
+  }
   if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); dmIntroEnd(); }
 }
 // The name as the pictures of the identity: the dark one is shown in a dark theme (web/brand.css). `alt` is read once, from the light one.

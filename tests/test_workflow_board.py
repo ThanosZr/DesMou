@@ -85,6 +85,17 @@ class Pure(unittest.TestCase):
         only = board.entry(REPO, pr(merged=True, state='closed'), [rv('RevA', 'APPROVED'), rv('RevB', 'APPROVED')], fs, r)
         self.assertEqual((only['stage'], only['stamp']), ('published', None))  # no coordinator: no stamp
 
+    def test_local_stamp_requires_distinct_people_and_merge(self):
+        ok = [rv(user, 'APPROVED') for user in ('RevA', 'RevB', 'Coord')]
+        row = board.entry(REPO, pr(merged=True, state='closed'), ok, files(A + '/lysi_1/main.md'), roles())
+        self.assertIsNotNone(board.kept_entry(row))
+        self.assertIsNone(board.kept_entry(dict(row, author='helper[bot]'))['stamp'])
+        for reviewers in (['RevA'], ['RevA', 'reva'], ['RevA', 'coord'], ['solver', 'RevB'], [None, 'RevB']):
+            forged = dict(row, reviewers=reviewers, stamp=dict(row['stamp'], reviewers=reviewers))
+            self.assertIsNone(board.kept_entry(forged))
+        for patch in (dict(merged=False), dict(required=1), dict(open=True), dict(blocking=['RevA'])):
+            self.assertIsNone(board.kept_entry({**row, **patch}))
+
     def test_comments_are_bounded_text(self):
         long = 'x' * (board.MAX_BODY + 50)
         many = [rv('RevA', 'COMMENTED', body='%d' % i, rid=i) for i in range(board.MAX_COMMENTS + 5)]

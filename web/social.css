@@ -314,7 +314,7 @@ html[data-courses=pinned] .k-courses-edge,html[data-courses=pinned] .k-courses-t
 .k-courses-pin .k-ico{width:16px;height:16px}
 .k-courses-pin:hover,.k-courses-pin:focus-visible{background:var(--k-e0edf8);color:var(--k-17344d)}
 @media (max-width:900px){.k-courses-edge,.k-courses-tab{display:none}}
-@media (prefers-reduced-motion:reduce){.k-courses-tab,.k-courses-tab *{transition:none!important}html[data-shell=new] .layout>aside{transition:none!important}}
+@media (prefers-reduced-motion:reduce){.layout>aside #query{transition:none!important}.k-courses-tab,.k-courses-tab *{transition:none!important}html[data-shell=new] .layout>aside{transition:none!important}}
 @media (prefers-reduced-motion:reduce){html[data-shell=new] .layout>aside:not([hidden]){transition:none!important}}
 @media (prefers-reduced-motion:reduce){
   html[data-shell=new] #courses .course-row[data-story]:hover .cm-badge::after{animation:none}

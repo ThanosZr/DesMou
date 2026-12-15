@@ -1225,7 +1225,18 @@ function dockSection(g) {
   return frame;
 }
 function dockRender() {
-  if (dockDrag) dockDragEnd(dockDrag, null, true);
+  // Replacing a captured tab during a background redraw cancels its release
+  // (and with it the user gesture needed by window.open). Coalesce redraws
+  // until release, but cancel immediately if the underlying view went away.
+  if (dockDrag) {
+    const d = dockDrag;
+    if (d.el.isConnected && dockTabs().includes(d.t) && dockGroup(d.g.id) === d.g &&
+        d.g.tabs.includes(d.t) && d.t.visible !== false && !d.t.detached && connected) {
+      d.repaint = true;
+      return;
+    }
+    dockDragEnd(d, null, true);
+  }
   dockMenuClose();
   dockNormalize();
   const focus = windowsDocs().map((doc) => {
@@ -1728,6 +1739,7 @@ function dockDragEnd(d, ev, cancelled) {
   d.ghost?.remove();
   document.body.classList.remove("dock-dragging");
   dockPreview(null);
+  if (d.repaint) queueMicrotask(() => { if (!dockDrag) render(); });
   if (!d.live) return;
   if (cancelled || !ev) {
     if (d.frame) dockFrameApply(d.g, d.frame);

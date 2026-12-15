@@ -76,7 +76,20 @@ class SettingsContract(unittest.TestCase):
         self.assertEqual(value['forum'], {'url': 'https://shmmy.ntua.gr/forum/', 'search': '', 'courses': {}, 'window': 'app', 'keep_signin': False, 'topics': {}})  # USER 28/11/2026; R56 iteration 11; the window by default: USER D249
         self.assertEqual(value['workspace'], {'grouping': 'course', 'collapse_others': True, 'font': 'system', 'menu': [], 'menu_hidden': [], 'menu_only': False,
                                               'theme': 'system', 'text_size': 'normal', 'intro': True, 'rail': 'color', 'rail_chosen': False, 'rail_place': 'left',
-                                          'courses_panel': 'popup', 'space': 'all', 'hide': [], 'scene': True, 'globe': 'off', 'scene_engine': 'street', 'scene_quality': 'auto', 'flight_music': False, 'flight_loop': True})  # D426: courses_panel, hide; S2b: space. USER D247/D249; D2: the system's theme by default (USER D285 (2)); D346: no layout setting any more; S2 (D414 (b), D420): the coloured rail, at the left
+                                          'courses_panel': 'popup', 'space': 'all', 'hide': [], 'scene': True, 'globe': 'off', 'scene_engine': 'street', 'scene_quality': 'auto', 'flight_music': True, 'flight_loop': True, 'flight_sound': False, 'flight_effects': True, 'flight_photo': 'panorama'})  # D426: courses_panel, hide; S2b: space. USER D247/D249; D2: the system's theme by default (USER D285 (2)); D346: no layout setting any more; S2 (D414 (b), D420): the coloured rail, at the left
+
+    def test_legacy_score_becomes_master_sound_without_changing_loop(self):
+        from desmou.core.settings import upgrade
+        for enabled in (False, True):
+            old = default_settings()
+            for field in ('flight_sound', 'flight_effects', 'flight_photo'):
+                del old['workspace'][field]
+            old['workspace'].update(flight_music=enabled, flight_loop=False)
+            new = validate(upgrade(old))
+            w = new['workspace']
+            self.assertEqual((w['flight_sound'], w['flight_music'], w['flight_effects'], w['flight_loop'],
+                              w['flight_photo']), (enabled, True, True, False, 'panorama'))
+            self.assertEqual(upgrade(new), new)
 
     def test_a_value_saved_before_d249_moves_to_the_forum_window_once(self):
         from desmou.core.settings import upgrade
@@ -86,7 +99,7 @@ class SettingsContract(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate(old)
         new = validate(upgrade(old))
-        self.assertEqual((new['forum']['window'], new['workspace']), ('app', {'grouping': 'course', 'collapse_others': True, 'font': 'system', 'menu': [], 'menu_hidden': [], 'menu_only': False, 'theme': 'system', 'text_size': 'normal', 'intro': True, 'rail': 'color', 'rail_chosen': False, 'rail_place': 'left', 'courses_panel': 'popup', 'space': 'all', 'hide': [], 'scene': True, 'globe': 'off', 'scene_engine': 'street', 'scene_quality': 'auto', 'flight_music': False, 'flight_loop': True}))
+        self.assertEqual((new['forum']['window'], new['workspace']), ('app', {'grouping': 'course', 'collapse_others': True, 'font': 'system', 'menu': [], 'menu_hidden': [], 'menu_only': False, 'theme': 'system', 'text_size': 'normal', 'intro': True, 'rail': 'color', 'rail_chosen': False, 'rail_place': 'left', 'courses_panel': 'popup', 'space': 'all', 'hide': [], 'scene': True, 'globe': 'off', 'scene_engine': 'street', 'scene_quality': 'auto', 'flight_music': True, 'flight_loop': True, 'flight_sound': False, 'flight_effects': True, 'flight_photo': 'panorama'}))
         self.assertEqual(old['forum']['window'], 'browser')  # upgrade works on a copy
         # Saved after D249 (it has `workspace`), the person's choice of the browser stays.
         chosen = changed(forum__window='browser', workspace__grouping='manual')
@@ -202,7 +215,8 @@ class SettingsContract(unittest.TestCase):
                changed(workspace__globe='on'), changed(workspace__globe=True), changed(workspace__globe=''), changed(workspace__globe=None), changed(workspace__globe='Beside'),
                # D446: the scene's engine and tier, only their words
                changed(workspace__scene_engine='three'), changed(workspace__scene_engine=True), changed(workspace__scene_quality='epic'), changed(workspace__scene_quality=3),
-               changed(workspace__flight_loop=1), changed(workspace__flight_music='on')]
+               changed(workspace__flight_photo='other'), changed(workspace__flight_sound=1),
+               changed(workspace__flight_effects=0), changed(workspace__flight_loop=1), changed(workspace__flight_music='on')]
         for url in ('http://relay.example.org', 'https://user:pw' + AT + 'relay.example.org', 'https://user' + AT + 'relay.example.org', 'https://relay.example.org/?q=1',
                     'https://relay.example.org/#x', 'https://localhost', 'https://relay.example.org:0',
                     'https://relay.example.org:99999', 'javascript:alert(1)', 'https://' + 'a' * 300 + '.org'):
@@ -493,15 +507,21 @@ class SettingsHTTP(unittest.TestCase):
                 for choice, marker in [('miami-3d', b'miami'), ('ibiza-poster', b'poster')]:
                     revision = server.settings.read()['revision']
                     server.settings.write({'expected': revision, 'value': changed(workspace__scene_engine=choice,
-                                           workspace__flight_music=True, workspace__flight_loop=False)})
-                    self.assertIn(b'data-scene-engine="' + marker + b'" data-flight-loop="off" data-flight-music="on"', get('/')[2])
-                for name, kind in [('ibiza-flight.mp4', 'video/mp4'), ('ibiza-score.m4a', 'audio/mp4')]:
+                                           workspace__flight_music=False, workspace__flight_loop=False, workspace__flight_sound=True,
+                                           workspace__flight_effects=False, workspace__flight_photo='toast')})
+                    self.assertIn(b'data-scene-engine="' + marker + b'" data-flight-loop="off" data-flight-music="off" data-flight-sound="on" data-flight-effects="off" data-flight-photo="toast"', get('/')[2])
+                for name, kind, header in [('ibiza-flight.mp4', 'video/mp4', b'ftyp'),
+                                          ('ibiza-flight.webm', 'video/webm', b'\x1aE\xdf\xa3'),
+                                          ('toast.png', 'image/png', b'\x89PNG'),
+                                          ('music.flac', 'audio/flac', b'fLaC'), ('effects.flac', 'audio/flac', b'fLaC')]:
+                    start = 4 if name.endswith('.mp4') else 0
+                    span = f'{start}-{start + 3}'
                     conn = http.client.HTTPConnection('127.0.0.1', server.server_port, timeout=5)
                     try:
-                        conn.request('GET', '/ocean-drive/media/' + name, headers={'Range': 'bytes=4-7'})
+                        conn.request('GET', '/ocean-drive/media/' + name, headers={'Range': 'bytes=' + span})
                         part = conn.getresponse()
-                        self.assertEqual((part.status, part.getheader('Content-Type'), part.read()), (206, kind, b'ftyp'))
-                        self.assertTrue(part.getheader('Content-Range').startswith('bytes 4-7/'))
+                        self.assertEqual((part.status, part.getheader('Content-Type'), part.read()), (206, kind, header))
+                        self.assertTrue(part.getheader('Content-Range').startswith('bytes ' + span + '/'))
                     finally:
                         conn.close()
                 # The earlier Classic setting follows the new default.

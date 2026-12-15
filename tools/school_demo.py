@@ -1,5 +1,6 @@
 """Local-only synthetic School pilot. Run python -m tools.school_demo --open or --check."""
 import argparse
+import hashlib
 import http.client
 import json
 import tempfile
@@ -54,6 +55,30 @@ def check(root, data):
         client = infra.Infra(lambda: url, root / 'cache', env={})
         conn = http.client.HTTPConnection(url.split('//')[1], timeout=5)
         try:
+            def probe(method, path, status):
+                conn.request(method, path, body=b'{}' if method == 'POST' else None)
+                response = conn.getresponse()
+                body = response.read()
+                if response.status != status or response.getheader('Set-Cookie'):
+                    raise RuntimeError('unexpected pilot response')
+                return response, body
+
+            discovery = json.loads(probe('GET', infra.WELL_KNOWN, 200)[1])
+            infra.parse_well_known(discovery)
+            index = json.loads(probe('GET', '/grades/v1/index.json', 200)[1])
+            if set(index['courses']) != {'3173', '3069', '1234', '4321'}:
+                raise RuntimeError('course index changed')
+            for code, record in index['courses'].items():
+                path = '/grades/v1/courses/' + code + '.json'
+                response, body = probe('GET', path, 200)
+                digest = hashlib.sha256(body).hexdigest()
+                head, empty = probe('HEAD', path, 200)
+                if (digest != record['sha256'] or len(body) != record['bytes'] or empty
+                        or head.getheader('ETag') != response.getheader('ETag')
+                        or head.getheader('Content-Length') != str(len(body))):
+                    raise RuntimeError('pilot manifest or HEAD mismatch')
+            probe('GET', '/grades/v1/courses/9999.json', 404)
+            probe('POST', path, 501)
             path = '/grades/v1/courses/3173.json'
             conn.request('GET', path)
             res = conn.getresponse()
@@ -71,7 +96,12 @@ def check(root, data):
     cold = infra.Infra(lambda: url, root / 'cache', env={}).grades('ntua-ece:course:3173')
     if not cold['offline'] or cold['exams'] != rows[0]:
         raise RuntimeError('offline cache failed')
-    print(json.dumps(dict(courses=4, exams=84, suppressed=28, conditional=304, offline=True)))
+    with service(data) as recovered:
+        fresh = infra.Infra(lambda: recovered, root / 'cache', env={}).grades('ntua-ece:course:3173')
+        if fresh.get('offline') or fresh['exams'] != rows[0]:
+            raise RuntimeError('pilot reconnect failed')
+    print(json.dumps(dict(courses=4, exams=84, suppressed=28, conditional=304, offline=True,
+                          checked_hashes=4, head=True, missing=404, rejected_post=501, reconnect=True)))
 
 
 @contextmanager

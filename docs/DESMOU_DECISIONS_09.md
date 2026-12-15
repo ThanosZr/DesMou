@@ -192,3 +192,11 @@ The detail branch used D479–D481 independently. The integrated ledger maps tho
 **D494 · Owner direction.** Replace the final sip with a mutual toast. Keep the slimmer guest, a natural right-hand grip and the woman's reference styling. Review facial contours and expressions, smooth the transition, speed up the cars with synchronized sound, check steering and rolling in each shot, and add grounded detail to the village. [Brisa](DESMOU_BRISA_052.md) records the film and limits. Retain the other Home choices and independent controls.
 
 **D495 · S007.** Expose each private search group when it arrives. Preserve order and keyboard focus after first interaction, ignore superseded work, and measure first result and settled results separately. Backend access and review policies remain unchanged. Preserve all labs and follow D450. Main needs separate approval.
+
+## 15 December 2026 · 0.54.0
+
+**D501 · Owner direction and lineage.** Start directly at 0.52.0. Preserve the separate 0.53 branch and its numbering. Use only the approved Sirtaki master, two sound channels, original panorama and master still. Entry and Home share the choice, remember the last photo and start new profiles muted with repeat on. Freeze visual development, including the interactive alternatives.
+
+**D502 · S007 and PDF.** Let each private result group render independently. Documents reads only notes for the selected study record. Require the exact revision to copy, keep a conflicting draft and require a fresh read on conflict. Reopen a listed public PDF locally only when size, format, SHA-256 and Git blob identity agree. Keep the existing size and access limits.
+
+**D503 · R52 and D462.** A stored review stamp must meet the same separation of people as a live review. After a real merge, P10 also fetches and parses the exact published Markdown anonymously. A synthetic pass establishes test coverage only. Report hosting, School data and production access checks separately. See [0.54 verification](DESMOU_STUDY_054.md).

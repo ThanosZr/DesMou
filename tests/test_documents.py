@@ -678,6 +678,10 @@ class HTTP(unittest.TestCase):
     def post(self, path, body):
         return self.req(path, 'POST', json.dumps(body, ensure_ascii=False).encode('utf-8'), self.write)
 
+    def test_listing_while_probing_tex(self):
+        with self.server.tex_probe_slot:
+            self.assertEqual(self.req('/api/documents', headers=self.auth)[0], 200)
+
     def test_document_routes(self):
         self.assertEqual(self.req('/api/documents')[0], 403)  # no session
         create_body = {'title': 'Λύση', 'format': 'markdown', 'template': 'solution', 'course_id': COURSE, 'course_title': 'Κυκλώματα',

@@ -75,26 +75,34 @@ async function studyLibrary(doc=document,initial=null){
     dialog.addEventListener('close',()=>{alive=false;serial++;clearTimeout(timer);dialog.remove();},{once:true});
     async function read(row,item){
         const area=row.querySelector('.study-library-notes'),readButton=row.querySelector('[data-read-notes]');
+        const generation=serial;
+        const current=()=>alive&&generation===serial&&row.isConnected;
         readButton.disabled=true;
+        area.replaceChildren(el('p',studyWord('loading')));
         try{
-            const snapshot=await wfApi('/api/workflow/study/read',{id:item.id});if(!alive)return;
+            const snapshot=await wfApi('/api/workflow/study/notes',{id:item.id});if(!current())return;
             area.replaceChildren();
-            if(!snapshot.value.notes.length)area.append(el('p',studyWord('none')));
-            for(const note of [...snapshot.value.notes].sort((a,b)=>a.line-b.line)){
+            if(!snapshot.notes.length)area.append(el('p',studyWord('none')));
+            for(const note of [...snapshot.notes].sort((a,b)=>a.line-b.line)){
                 area.append(el('h4',studyWord('line')+' '+note.line),el('pre',note.text));
             }
             const noteStatus=el('p');noteStatus.setAttribute('role','status');
-            let created=null;
+            let created=null,stale=false;
             const copy=button('libraryCopy',async()=>{
+                if(!current())return;
                 copy.disabled=true;
                 try{
                     created??=await wfApi('/api/workflow/study/document',{id:item.id,expected:snapshot.revision,lang:lang==='el'?'el':'en'});
-                    if(!alive)return;noteStatus.textContent=studyWord('librarySaved');
-                    await docsRefresh();if(!alive)return;dialog.close();docsOpenEditor(created.id);
-                }catch(e){if(alive)noteStatus.textContent=studyWord(e.status===409?'libraryChanged':'failed');}
-                finally{if(alive)copy.disabled=false;}
+                    if(!current())return;noteStatus.textContent=studyWord('librarySaved');
+                    await docsRefresh();if(!current())return;dialog.close();docsOpenEditor(created.id);
+                }catch(e){if(current()){
+                    stale=e.status===409;
+                    noteStatus.textContent=studyWord(stale?'libraryChanged':'failed');
+                    if(stale)readButton.focus();
+                }}
+                finally{if(current()&&!created&&!stale)copy.disabled=false;}
             });
-            copy.disabled=!snapshot.value.notes.length;area.append(copy,noteStatus);
+            copy.disabled=!snapshot.notes.length;area.append(copy,noteStatus);
         }catch(e){if(alive)area.replaceChildren(el('p',studyWord('failed')));}
         finally{if(alive)readButton.disabled=false;}
     }
@@ -123,7 +131,7 @@ async function studyLibrary(doc=document,initial=null){
         }catch(e){if(alive&&request===serial){status.textContent=studyWord('failed');more.hidden=true;}}
         finally{if(alive&&request===serial)more.disabled=start.disabled=false;}
     }
-    search.oninput=()=>{serial++;clearTimeout(timer);more.disabled=true;timer=setTimeout(()=>load(null),200);};
+    search.oninput=()=>{serial++;clearTimeout(timer);results.replaceChildren();more.disabled=true;timer=setTimeout(()=>load(null),200);};
     search.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();load(null);}};
     doc.body.append(dialog);dialog.showModal();await load(initial?.before??null,initial?.id??null);
 }
@@ -293,6 +301,14 @@ async function studyOpen(doc,item,exam,review={},number){
     };
     scratch.append(el('summary',studyWord('attempt')),el('p',studyWord('hint'),'study-private'),labelDraft,
         saveDraft,readDraft,draftStatus,preview,guide);
+    // Give the student a direct keyboard path into a private attempt,
+    // with an explicit choice to reveal the published answer independently.
+    const tryFirst=act(lang==='el'?'Δοκίμασε πρώτα μόνος σου':'Try the problem first',()=>{
+        scratch.open=true;
+        draft.focus();
+        draft.scrollIntoView({block:'nearest'});
+    },'study-try');
+    statement.append(tryFirst);
     const solution=el('section',null,'study-solution');solution.append(scratch,el('h3',studyWord('solution')));
     const area=el('div');area.dataset.studySteps='1';area.hidden=true;
     const progress=el('p',null,'study-muted');progress.setAttribute('aria-live','polite');

@@ -293,3 +293,9 @@ Run `python -m tools.study_paint` with local Chrome, Node and Playwright. A temp
 | Brisa | 15.9 / 18.0 | 30.5 / 36.9 | 53.9 / 60.3 |
 
 Two callbacks estimate an opportunity for display. A separate delayed-document check confirmed that keyboard focus stayed on the note with under 2 px movement. Under load another run measured 36.1 / 76.8 ms to first hit and 147.9 / 249.9 to both. The gain concerns initial availability. Both groups still depend on the slower store and system load. No telemetry or persistent index was added. Real student timing remains open.
+
+## OPT-081 · S007 · Search during TeX detection
+
+A second window could hit HTTP 429 for Documents while a cold compiler probe occupied its slot. Reproduce the contention with `tests.test_documents.HTTP.test_listing_while_probing_tex`. The probe now has a separate bounded slot. The result list can render and preserve focus without waiting for optional tools.
+
+Run `python -m tools.study_paint` with local Chrome 159, Node and Playwright. Under the OPT-079 fixture, 5 warmups and 30 samples, p50/p95 in ms were 15.6/17.4 for first DOM hit, 32.3/37.6 for two callbacks and 52.7/58.8 for both groups. Focus remained on the note when the other group arrived. This is a local observation with run-to-run variance. Use `python -m tools.study_windows` for conflicting drafts, stale copy rejection and private content checks. Repeat with a larger corpus and an independent operator.

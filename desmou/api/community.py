@@ -14,6 +14,7 @@ from threading import RLock
 from uuid import uuid4
 
 from desmou.library import default_root, directory
+from desmou.workflow.key import git_blob_sha
 
 SHA = re.compile(r'[0-9a-f]{64}')
 MAX_PDF = 32 * 1024 * 1024
@@ -30,6 +31,46 @@ class CommunityFiles:
         path = self.folder / sha
         return path if path.is_file() and not path.is_symlink() else None
 
+    def listed_pdf(self, blob, size, limit):
+        """Reopen only a byte-for-byte match from the public cache, even offline.
+
+        The caller has already checked the listed path and revision. Narrow
+        candidates by length before paying to verify both digests. A corrupt
+        file or absent listing size cannot produce a cache hit.
+        """
+        if type(size) is not int or not 0 < size <= min(MAX_PDF, limit):
+            return None
+        with self.lock:
+            if not self.folder.is_dir() or self.folder.is_symlink():
+                return None
+            budget = MAX_TOTAL
+            checked = 0
+            for path in self.folder.iterdir():
+                if not SHA.fullmatch(path.name) or path.is_symlink():
+                    continue
+                checked += 1
+                if checked > MAX_FILES or budget < size:
+                    break
+                try:
+                    if not path.is_file() or path.stat().st_size != size:
+                        continue
+                    budget -= size
+                    data = self._verified(path, path.name, size)
+                    if len(data) == size and git_blob_sha(data) == blob:
+                        os.utime(path)
+                        return path.name
+                except (ValueError, OSError):
+                    continue
+        return None
+
+    @staticmethod
+    def _verified(path, sha, limit):
+        with path.open('rb') as stream:
+            data = stream.read(limit + 1)
+        if len(data) > limit or hashlib.sha256(data).hexdigest() != sha or not re.match(br'%PDF-[12]\.[0-9]', data):
+            raise ValueError('community file changed')
+        return data
+
     def keep(self, data):
         """Store the bytes of a PDF under their SHA-256 and return it."""
         if type(data) is not bytes or not re.match(br'%PDF-[12]\.[0-9]', data) or len(data) > MAX_PDF:
@@ -38,7 +79,13 @@ class CommunityFiles:
         with self.lock:
             directory(self.folder.parent)
             directory(self.folder)
-            if self._path(sha) is None:
+            existing = self._path(sha)
+            if existing is not None:
+                try:
+                    self._verified(existing, sha, len(data))
+                except ValueError:
+                    existing = None  # atomically repair a damaged cache entry
+            if existing is None:
                 part = self.folder / ('.' + sha + '.' + uuid4().hex + '.part')
                 fd = os.open(part, os.O_CREAT | os.O_EXCL | os.O_WRONLY | getattr(os, 'O_BINARY', 0), 0o600)
                 try:
@@ -63,10 +110,7 @@ class CommunityFiles:
             path = self._path(sha)
             if path is None:
                 raise KeyError('community file not found')
-            with open(path, 'rb') as stream:
-                data = stream.read(MAX_PDF + 1)
-            if len(data) > MAX_PDF or hashlib.sha256(data).hexdigest() != sha or not re.match(br'%PDF-[12]\.[0-9]', data):
-                raise ValueError('community file changed')
+            data = self._verified(path, sha, MAX_PDF)
             os.utime(path)
             return data
 

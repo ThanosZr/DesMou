@@ -143,6 +143,8 @@ class ReadBack(unittest.TestCase):
         self.assertTrue(all(c['method'] == 'GET' for c in calls))
         with patch.object(github.Client, 'listing', return_value={'truncated': True}):
             self.assertEqual(results(rb.run(pull=ident)[0])['P10'], 'FAIL')
+        with patch.object(github.Client, 'blob_bytes', return_value=b'\xff'):
+            self.assertEqual(results(rb.run(pull=ident)[0])['P10'], 'FAIL')
         with patch.object(rb.board, 'pull_markdowns', return_value=[]):
             self.assertEqual(results(rb.run(pull=ident)[0])['P10'], 'FAIL')
         self.fake.put_file(REPO, path, b'# Different answer', 'Owner')

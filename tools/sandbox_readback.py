@@ -30,7 +30,7 @@ import time
 import urllib.parse
 
 from desmou import legacy
-from desmou.workflow import board, github, key as keys, model, published, sandbox
+from desmou.workflow import board, github, key as keys, model, package, published, sandbox
 
 PULL_URL = re.compile(r'https://github\.com/([A-Za-z0-9](?:[A-Za-z0-9-]{0,38})/[A-Za-z0-9._-]{1,100})/pull/([0-9]{1,9})(?:/(?:files|commits|checks))?/?(?:[#?].*)?')
 MERGEABLE_OK = ('clean', 'unstable', 'has_hooks')
@@ -332,7 +332,7 @@ def check_course_row(client, repo, default, entry, submitted, report):
     if {(m['path'], m['sha']) for m in entry['markdowns']} != submitted:
         report.add('P10', 'FAIL', title, 'not every submitted solution resolves to this exam')
         return
-    if not entry['stamp'] or len(entry['reviewers']) < 2:
+    if not entry['stamp'] or board.kept_entry(entry) is None:
         report.add('P10', 'FAIL', title, 'requires two independent reviewers and a coordinator stamp')
         return
     try:
@@ -350,6 +350,15 @@ def check_course_row(client, repo, default, entry, submitted, report):
             if solution['pull'] == entry['number'] and solution['stage'] == 'stamped' and solution['stamp']:
                 seen.update((m['path'], m['sha']) for m in published.representations(solution)
                             if m.get('format') == 'markdown')
+    # A matching tree alone does not establish that the signed-out reader
+    # can fetch and open the Markdown on this revision.
+    if submitted and seen == submitted:
+        try:
+            for _, blob in sorted(seen):
+                package.markdown_text(client.blob_bytes(repo, blob, package.MAX_MARKDOWN))
+        except (ValueError, github.GitHubError) as error:
+            report.add('P10', 'FAIL', title, str(error)[:200])
+            return
     report.add('P10', 'PASS' if submitted and seen == submitted else 'FAIL', title,
                {'tree': tree['sha'], 'matched': len(seen), 'reviewed': len(submitted), 'folder': entry['folder']})
 

@@ -213,6 +213,32 @@ class Study(unittest.TestCase):
         self.assertEqual(self.fake.calls[before:], [])
         self.assertFalse((self.root / 'community' / 'outbox').exists())
 
+    def test_notes_reader_and_concurrent_windows(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+        saved = self.note(self.open()['study'])
+        req = {'id': saved['id'], 'expected': saved['revision']}
+        barrier = Barrier(2)
+
+        def write(text):
+            barrier.wait(timeout=5)
+            try:
+                return self.api.study_attempt(dict(req, text=text))
+            except RevisionConflict:
+                return None
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            winners = [r for r in pool.map(write, ('private A', 'private B')) if r]
+        self.assertEqual(len(winners), 1)
+        notes = self.api.study_notes({'id': saved['id']})
+        self.assertEqual(notes, dict(id=saved['id'], revision=winners[0]['revision'], notes=saved['value']['notes']))
+        with self.assertRaises(RevisionConflict):
+            self.api.study_document(dict(req, lang='el'))
+        with self.assertRaises(RevisionConflict):
+            self.api.study_note(dict(req, expected=True, text='bad', line=1))
+        with self.assertRaises(ValueError):
+            self.api.study_notes({'id': saved['id'], 'attempt': True})
+
     def test_copy_to_documents_is_private_literal_and_revision_guarded(self):
         old = self.note(self.open()['study'], '```\n<script>private</script>\n```\nΣημείωση')
         before = len(self.fake.calls)

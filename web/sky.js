@@ -66,8 +66,8 @@ function mountSky(heroNow, isStaticNow, isUsableNow = () => true) {
     scene.style.removeProperty('--px'); scene.style.removeProperty('--py');
   }
   function go() {  // the layers: only while someone can see them
-    if (disposed || detached || presentation === null || presentation === 'poster') return;
-    if (quiet() || document.hidden || !visible || document.querySelector('.od-dialog[open]')) { stop(); return; }
+    if (disposed || detached || presentation === null) return;
+    if (isStatic() || (motion.matches && !film?.flight) || document.hidden || !visible || document.querySelector('.od-dialog[open]')) { stop(); return; }
     if (flightResume) return;
     if (presentation === 'miami' && !film && !document.getElementById('dm-intro')) {
       film = oceanStreetMount(scene);
@@ -141,17 +141,23 @@ function mountSky(heroNow, isStaticNow, isUsableNow = () => true) {
       });
     } else {
       show();
-      if (mode === 'street') film = oceanFlightMount(scene, false, () => hero.classList.add('sky-live'));
+      if (mode === 'street' || mode === 'poster') film = oceanFlightMount(scene, false, () => hero.classList.add('sky-live'));
     }
     go();
   }
   function changePresentation() {
     if (disposed || detached || presentation === oceanPresentation()) return;
+    if (film?.flight && ['street', 'poster'].includes(oceanPresentation())) {
+      presentation = oceanPresentation();
+      film.update();
+      go();
+      return;
+    }
     clearTimeout(timer); timer = 0; leave();
     stop(); film?.stop(); film = null;
     ocean?.stop(); ocean = null; oceanTried = false; presentation = null;
     scene.replaceChildren();
-    scene.classList.remove('sky-ocean');
+    scene.classList.remove('sky-ocean', 'flight-still', 'flight-toast');
     hero.classList.remove('sky-live');
     hero.querySelector('.ocean-film-credit')?.remove();
     if (['film','still'].includes(oceanPresentation())) hero.append(oceanFilmCredit(document));

@@ -25,13 +25,17 @@ function oceanSceneSelection(workspace) {
 
 function oceanApplyPresentation(workspace) {
   const root = document.documentElement;
+  workspace = {...workspace, ...flightChanges};
   const previous = oceanPresentation();
   const choice = oceanSceneSelection(workspace);
   delete root.dataset.scene;
   delete root.dataset.sceneEngine;
   delete root.dataset.sceneQuality;
   root.dataset.flightLoop = workspace.flight_loop === false ? 'off' : 'on';
-  root.dataset.flightMusic = workspace.flight_music ? 'on' : 'off';
+  root.dataset.flightMusic = workspace.flight_music === false ? 'off' : 'on';
+  root.dataset.flightSound = workspace.flight_sound ? 'on' : 'off';
+  root.dataset.flightEffects = workspace.flight_effects === false ? 'off' : 'on';
+  root.dataset.flightPhoto = workspace.flight_photo === 'toast' ? 'toast' : 'panorama';
   if (choice === 'miami-3d') root.dataset.sceneEngine = 'miami';
   if (choice === 'ibiza-poster') root.dataset.sceneEngine = 'poster';
   if (choice === 'classic-scene') root.dataset.sceneEngine = 'classic';
@@ -43,6 +47,7 @@ function oceanApplyPresentation(workspace) {
     if (workspace.scene_quality !== 'auto') root.dataset.sceneQuality = workspace.scene_quality;
   }
   if (previous !== oceanPresentation()) document.dispatchEvent(new Event('dm-ocean-settings'));
+  document.dispatchEvent?.(new Event('dm-flight-options'));
 }
 
 function oceanStreetMount(host, { statusHost = host, onReady, onFallback } = {}) {
@@ -195,190 +200,311 @@ function oceanFilmCredit(doc = document) {
   return link;
 }
 
-// D476. The film and its score are local media. Only the visible player owns audio.
-// Start silently. Browser autoplay policy may require a gesture for the saved score.
-function oceanFlightMount(host, intro, ready) {
-  const doc = host.ownerDocument;
-  const root = doc.documentElement;
-  const motion = matchMedia('(prefers-reduced-motion: reduce)');
-  const scope = new AbortController();
-  const events = { signal: scope.signal };
-  const still = oceanPresentation() === 'poster';
-  const image = intro ? doc.createElement('img') : null;
-  if (image) {
-    image.className = 'ocean-film-poster ibiza-panorama';
-    image.alt = '';
-    image.src = OCEAN_DRIVE_MEDIA + 'ibiza-home.webp';
-    image.addEventListener('load', ready, events);
-    host.prepend(image);
-  }
-  let video = null, score = null, tools = null, hold = false, blocked = false;
-  let active = false, failed = false, music = false, effects = false;
-  let playButton, musicButton, loopButton, effectsButton;
-  const greek = () => root.lang === 'el' || (intro && (location.hash.endsWith(':el') || (typeof lang === 'string' && lang === 'el')));
-  const text = (el, en) => greek() ? el : en;
-  function refresh() {
-    if (!tools || !video) return;
-    const play = video.ended ? text('Ξανά', 'Replay') : hold || video.paused ? text('Έναρξη', 'Play') : text('Παύση', 'Pause');
-    tools.setAttribute('aria-label', text('Πτήση στην Ίμπιζα','Ibiza flight'));
-    playButton.textContent = play;
-    playButton.setAttribute('aria-label', play);
-    playButton.title = play;
-    playButton.dataset.symbol = video.ended ? '\u21ba' : hold || video.paused ? '\u25b6' : '\u2016';
-    for (const [b, label, on] of [[musicButton, text('Μουσική','Music'), music],
-      [effectsButton, text('Εφέ','Effects'), effects], [loopButton, text('Επανάληψη','Loop'), video.loop]]) {
-      b.setAttribute('aria-pressed', String(on));
-      b.textContent = label;
-      b.setAttribute('aria-label',label);
-      b.title = label + ' · ' + (on ? text('Ενεργό','On') : text('Ανενεργό','Off'));
-    }
-    host.classList.toggle('flight-finale', video.currentTime >= 26.1);
-  }
-  function save(key, value) {
-    if (typeof settingsWorkspaceSave === 'function') settingsWorkspaceSave({[key]:value});
-  }
-  function sync(force) {
-    if (!score || !music || !video || !active || video.paused || video.ended || video.seeking || video.readyState < 3) return;
-    if (force || Math.abs(score.currentTime - video.currentTime) > .16) score.currentTime = video.currentTime;
-    if (score.paused) score.play().catch(error => {
-      if (error.name === 'AbortError' || !score || !music) return;
-      blocked = true;
-      music = false;
-      refresh();
-    });
-  }
-  function soundtrack(enabled) {
-    music = enabled;
-    if (music) {
-      if (!score) {
-        score = doc.createElement('audio');
-        const ext = score.canPlayType('audio/mp4; codecs="mp4a.40.2"') ? 'm4a' : 'ogg';
-        score.src = OCEAN_DRIVE_MEDIA + 'ibiza-score.' + ext;
-        score.addEventListener('loadedmetadata', () => sync(true), events);
-        score.addEventListener('error', () => { music = false; musicButton.disabled = true; refresh(); }, events);
+// The last frame belongs to the master. Never sample the video decoder for it.
+const FLIGHT_TOAST = OCEAN_DRIVE_MEDIA + 'toast.png';
+const flightPosition = { seconds: 0, ended: false, hold: false };
+let flightChanges = {}, flightSaving = false;
+
+// Serialize fast gestures so an earlier response cannot repaint stale settings.
+async function flightSave(patch) {
+  Object.assign(flightChanges, patch);
+  oceanApplyPresentation(settingsValue.workspace);
+  if (flightSaving) return;
+  flightSaving = true;
+  try {
+    while (Object.keys(flightChanges).length) {
+      if (!settingsLoaded || settingsBusy || settingsMenuSaving) {
+        await new Promise(resolve => setTimeout(resolve, 50));
+        continue;
       }
-      sync(true);
-    } else score?.pause();
-    refresh();
+      const sent = {...flightChanges};
+      const saved = await settingsWorkspaceSave(sent);
+      for (const [k,v] of Object.entries(sent)) if (flightChanges[k] === v) delete flightChanges[k];
+      if (!saved) {
+        oceanApplyPresentation(settingsValue.workspace);
+        document.dispatchEvent(new Event('dm-flight-unsaved'));
+      }
+    }
+  } finally { flightSaving = false; }
+}
+
+// The video has no audio stream. Start both lossless buffers at one sample
+// offset on one clock. Channel switches only change gain. A seek, stall,
+// loop boundary or drift reanchors both channels to the visible frame.
+function flightMixer(signal, report) {
+  let context, loading, buffers, sources = [], gains = [], origin = 0, speed = 1;
+  function silence() {
+    for (const source of sources) { source.stop(); source.disconnect(); }
+    sources = [];
   }
-  function resume() {
-    if (!active || hold || !video || video.ended || !video.paused) return;
-    video.play().catch(error => {
-      if (error.name !== 'AbortError' && video && video.paused) refresh();
+  signal.addEventListener('abort', () => { silence(); context?.close(); }, { once:true });
+  function prepare(gesture, done) {
+    if (!window.AudioContext) { report('error'); return; }
+    if (!context) {
+      context = new AudioContext({sampleRate:48000});
+      gains = [context.createGain(), context.createGain()];
+      for (const gain of gains) gain.connect(context.destination);
+      context.addEventListener('statechange', () => {
+        if (context.state === 'running') { report(''); done(); }
+        else if (!signal.aborted) { silence(); report('blocked'); }
+      }, {signal});
+    }
+    if (context.state !== 'running') {
+      report('blocked');
+      if (gesture) context.resume().then(done).catch(() => report('blocked'));
+    }
+    if (!loading) loading = Promise.all(['music','effects'].map(async name => {
+      const r = await fetch(OCEAN_DRIVE_MEDIA + name + '.flac', {signal});
+      if (!r.ok) throw Error('Missing local audio channel');
+      return context.decodeAudioData(await r.arrayBuffer());
+    })).then(data => {
+      buffers = data;
+      if (!signal.aborted) done();
+    }).catch(() => { if (!signal.aborted) { loading = null; report('error'); } });
+  }
+  function sync(v, music, effects) {
+    if (!buffers || context.state !== 'running' || !v || v.paused || v.seeking ||
+        v.ended || v.readyState < 3 || !(music || effects)) return silence();
+    gains[0].gain.value = Number(music);
+    gains[1].gain.value = Number(effects);
+    const now = context.currentTime, t = v.currentTime;
+    if (sources.length && speed === v.playbackRate && Math.abs((now - origin) * speed - t) < .065) return;
+    silence();
+    speed = v.playbackRate;
+    origin = now - t / speed;
+    sources = buffers.map((buffer,i) => {
+      const source = context.createBufferSource();
+      source.buffer = buffer;
+      source.playbackRate.value = speed;
+      source.connect(gains[i]);
+      source.start(now, Math.min(t,buffer.duration));
+      return source;
     });
   }
-  function button(id, fn) {
-    const b = doc.createElement('button');
+  return { prepare, sync, silence };
+}
+
+function oceanFlightMount(host, intro, ready) {
+  const doc = host.ownerDocument, root = doc.documentElement, prefs = root.dataset;
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  const scope = new AbortController(), events = {signal:scope.signal};
+  const text = (el,en) => root.lang === 'el' || (intro && location.hash.endsWith(':el')) ? el : en;
+  const create = (tag, cls, parent) => {
+    const n = doc.createElement(tag);
+    n.className = cls;
+    parent?.append(n);
+    return n;
+  };
+  const still = intro ? create('img','ocean-film-poster ibiza-panorama',host) : host.querySelector('.sky-ibiza-photo');
+  still.alt = '';
+  still.addEventListener('load', ready, events);
+  const tools = create('div','flight-tools',host);
+  tools.setAttribute('role','group');
+  const button = (parent, name, click) => {
+    const b = create('button','flight-' + name,parent);
     b.type = 'button';
-    b.dataset.symbol = {music:'\u266b', effects:'\u224b', loop:'\u21bb'}[id] || '';
-    b.className = 'flight-' + id;
-    b.addEventListener('click', fn, events);
-    tools.append(b);
+    b.addEventListener('click',click,events);
     return b;
+  };
+  const toggle = button(tools,'toggle',() => expand(panel.hidden));
+  const arrow = create('span','flight-arrow',toggle);
+  const icon = path => {
+    const svg = doc.createElementNS('http://www.w3.org/2000/svg','svg');
+    svg.setAttribute('viewBox','0 0 24 24');
+    svg.setAttribute('aria-hidden','true');
+    const n = doc.createElementNS(svg.namespaceURI,'path');
+    n.setAttribute('d',path);
+    svg.append(n);
+    toggle.append(svg);
+    return svg;
+  };
+  const movieIcon = icon('M3 5h12v14H3z M15 10l6-4v12l-6-4z');
+  const photoIcon = icon('M3 4h18v16H3z M3 17l6-6 4 4 3-3 5 5 M15 8h1');
+  const title = create('span','flight-title',toggle);
+  const panel = create('div','flight-panel',tools);
+  panel.id = intro ? 'entry-presentation' : 'home-presentation';
+  toggle.setAttribute('aria-controls',panel.id);
+  const choices = create('div','flight-row',panel);
+  const film = button(choices,'film',() => flightSave({scene:true,scene_engine:'street'}));
+  const photo = button(choices,'photo',() => flightSave({scene:false,scene_engine:'ibiza-poster'}));
+  const photos = create('div','flight-row',panel);
+  const panorama = button(photos,'panorama',() => flightSave({flight_photo:'panorama'}));
+  const toast = button(photos,'toast',() => flightSave({flight_photo:'toast'}));
+  const controls = create('div','flight-controls',panel);
+  const sound = button(controls,'sound',() => {
+    if (audioState === 'blocked' && prefs.flightSound === 'on') { unlock(); return; }
+    const on = prefs.flightSound !== 'on';
+    if (on) unlock();
+    flightSave({flight_sound:on});
+  });
+  const music = button(controls,'music',() => flightSave({flight_music:prefs.flightMusic === 'off'}));
+  const effects = button(controls,'effects',() => flightSave({flight_effects:prefs.flightEffects === 'off'}));
+  const play = button(controls,'play',() => {
+    if (!video || video.paused || flightPosition.ended) start(flightPosition.ended);
+    else { flightPosition.hold = true; pauseMedia(); }
+  });
+  const replay = button(controls,'replay',() => start(true));
+  const loop = button(controls,'loop',() => flightSave({flight_loop:prefs.flightLoop === 'off'}));
+  const status = create('span','flight-status',panel);
+  status.setAttribute('role','status');
+
+  let video = null, active = false, explicit = false, failed = false, waiting = false;
+  let audioState = '', playBlocked = false, restore = 0, unsaved = false;
+  const mixer = flightMixer(scope.signal, state => { audioState = state; labels(); });
+  const picture = () => oceanPresentation(doc) === 'poster';
+  const reduced = () => motion.matches && !explicit;
+  const audible = () => active && !picture() && !reduced() && prefs.flightSound === 'on';
+  function sync() {
+    if (!audible() || waiting) return mixer.silence();
+    mixer.sync(video,prefs.flightMusic !== 'off',prefs.flightEffects !== 'off');
+  }
+  function unlock() { mixer.prepare(true,sync); }
+  function expand(open) {
+    panel.hidden = !open;
+    toggle.setAttribute('aria-expanded',String(open));
+    arrow.textContent = open ? '→' : '←';
+  }
+  function collapse() {
+    if (panel.hidden) return false;
+    expand(false);
+    toggle.focus({preventScroll:true});
+    return true;
+  }
+  expand(false);
+  tools.addEventListener('keydown',e => {
+    if (e.key === 'Escape' && collapse()) { e.stopPropagation(); e.preventDefault(); }
+  },events);
+  doc.addEventListener('pointerdown', e => { if (!tools.contains(e.target)) expand(false); },events);
+  doc.addEventListener('focusin', e => { if (!tools.contains(e.target)) expand(false); },events);
+  doc.addEventListener('dm-flight-unsaved',() => { unsaved = true; labels(); },events);
+  function label(b,value,on) {
+    if (b.textContent !== value) b.textContent = value;
+    if (on !== undefined) b.setAttribute('aria-pressed',String(on));
+  }
+  function labels() {
+    const photoMode = picture(), final = prefs.flightPhoto === 'toast';
+    const name = text('Προβολή','Presentation');
+    tools.setAttribute('aria-label',name);
+    label(film,text('Βίντεο','Video'),!photoMode);
+    label(photo,text('Φωτογραφία','Photo'),photoMode);
+    label(panorama,text('Πανόραμα Ίμπιζας','Ibiza panorama'),!final);
+    label(toast,text('Πρόποση','Toast'),final);
+    const selectedTitle = !photoMode ? film.textContent : final ? toast.textContent : text('Πανόραμα','Panorama');
+    label(title,selectedTitle);
+    toggle.setAttribute('aria-label', name + ' · ' + title.textContent);
+    movieIcon.classList.toggle('selected',!photoMode);
+    photoIcon.classList.toggle('selected',photoMode);
+    photos.hidden = !photoMode;
+    controls.hidden = photoMode;
+    const pending = prefs.flightSound === 'on' && audioState === 'blocked';
+    label(sound,pending ? text('Ενεργοποίηση ήχου','Enable sound') : text('Ήχος','Sound'),prefs.flightSound === 'on' && !pending);
+    label(music,text('Μουσική','Music'),prefs.flightMusic !== 'off');
+    label(effects,text('Εφέ','Effects'),prefs.flightEffects !== 'off');
+    label(loop,text('Επανάληψη','Loop'),prefs.flightLoop !== 'off');
+    label(play,video && !video.paused && !flightPosition.ended ? text('Παύση','Pause') : text('Έναρξη','Play'));
+    label(replay,text('Ξανά','Replay'));
+    status.textContent = unsaved ? text('Η επιλογή δεν αποθηκεύτηκε.','Could not save this choice.') :
+      photoMode ? '' : failed ? text('Αδυναμία φόρτωσης βίντεο.','Video unavailable.') :
+      playBlocked || reduced() ? text('Πατήστε Έναρξη για προβολή.','Press Play to watch.') :
+      prefs.flightSound === 'on' && audioState === 'error' ? text('Ο ήχος δεν φορτώθηκε.','Audio unavailable.') : '';
+  }
+  function frame() {
+    const frozen = picture() || reduced() || failed || flightPosition.ended || playBlocked;
+    const final = picture() ? prefs.flightPhoto === 'toast' : flightPosition.ended;
+    const src = final ? FLIGHT_TOAST : OCEAN_DRIVE_MEDIA + 'ibiza-home.webp';
+    if (still.getAttribute('src') !== src) still.src = src;
+    host.classList.toggle('flight-finale',final || (!frozen && video?.currentTime >= 26.1));
+    host.classList.toggle('flight-toast',final);
+    host.classList.toggle('flight-still',frozen);
+    if (!intro) host.classList.toggle('sky-wide',!frozen);
+    video?.classList.toggle('is-playing',!frozen && video.readyState >= 2);
+  }
+  function pauseMedia() {
+    mixer.silence();
+    if (video) {
+      if (!restore && video.readyState && !flightPosition.ended) flightPosition.seconds = video.currentTime;
+      video.pause();
+    }
+    labels();
   }
   function mount() {
-    video = doc.createElement('video');
-    video.className = 'ocean-film-video flight-video';
-    video.muted = video.defaultMuted = video.playsInline = true;
-    video.loop = root.dataset.flightLoop !== 'off';
-    video.setAttribute('aria-hidden','true');
-    video.preload = 'none';
-    tools = doc.createElement('div');
-    tools.className = 'flight-tools';
-    tools.setAttribute('role','group');
-    playButton = button('play', () => {
-      hold = !video.paused && !video.ended;
-      if (hold) video.pause();
-      else {
-        if (video.ended) video.currentTime = 0;
-        resume();
-      }
-      refresh();
-    });
-    musicButton = button('music', () => {
-      blocked = false;
-      root.dataset.flightMusic = music ? 'off' : 'on';
-      soundtrack(!music);
-      save('flight_music', music);
-    });
-    effectsButton = button('effects', () => {
-      effects = !effects;
-      video.muted = !effects;
-      refresh();
-    });
-    loopButton = button('loop', () => {
-      video.loop = !video.loop;
-      root.dataset.flightLoop = video.loop ? 'on' : 'off';
-      save('flight_loop', video.loop);
-      refresh();
-    });
-    video.addEventListener('playing', () => {
-      if (!active || hold) { video.pause(); return; }
-      video.classList.add('is-playing');
-      ready();
-      if (!music && !blocked && root.dataset.flightMusic === 'on') soundtrack(true);
-      else sync(true);
-      refresh();
-    }, events);
-    for (const name of ['pause','waiting','seeking','ended']) {
-      video.addEventListener(name, () => { score?.pause(); refresh(); }, events);
-    }
-    video.addEventListener('timeupdate', () => { sync(false); refresh(); }, events);
-    const mp4 = video.canPlayType('video/mp4; codecs="avc1.64001f, mp4a.40.2"');
+    const v = video = create('video','ocean-film-video flight-video',host);
+    v.muted = v.defaultMuted = v.playsInline = true;
+    v.preload = 'metadata';
+    v.setAttribute('aria-hidden','true');
+    restore = flightPosition.seconds;
     const base = OCEAN_DRIVE_MEDIA + 'ibiza-flight.';
-    video.addEventListener('error', () => {
-      if (video.src.endsWith('.mp4') && video.canPlayType('video/webm; codecs="vp9, opus"')) {
-        video.src = base + 'webm';
-        resume();
-        return;
+    v.addEventListener('loadedmetadata',() => {
+      if (restore && restore < v.duration) v.currentTime = restore;
+      restore = 0;
+    },events);
+    v.addEventListener('loadeddata',frame,events);
+    v.addEventListener('playing',() => {
+      if (!active || picture() || reduced() || flightPosition.hold) return pauseMedia();
+      waiting = playBlocked = false;
+      frame(); ready(); sync(); labels();
+    },events);
+    for (const name of ['seeking','waiting','pause']) v.addEventListener(name,() => {
+      waiting = true;
+      mixer.silence();
+      labels();
+    },events);
+    v.addEventListener('seeked',() => { waiting = false; sync(); frame(); },events);
+    v.addEventListener('ended',() => {
+      flightPosition.ended = true;
+      flightPosition.seconds = 0;
+      mixer.silence(); frame(); labels();
+    },events);
+    v.addEventListener('timeupdate',() => { sync(); frame(); },events);
+    v.addEventListener('error',() => {
+      if (v.src.endsWith('.mp4') && v.canPlayType('video/webm; codecs="vp9"')) {
+        v.src = base + 'webm'; update(); return;
       }
-      failed = true;
-      score?.pause();
-      tools.remove();
-      video.remove();
-      host.classList.remove('flight-finale');
-    }, events);
-    video.src = base + (mp4 ? 'mp4' : 'webm');
-    host.append(video, tools);
-    refresh();
+      failed = true; pauseMedia(); frame();
+    },events);
+    v.src = base + (v.canPlayType('video/mp4; codecs="avc1.64001f"') ? 'mp4' : 'webm');
   }
-  function pause(on) {
-    active = !on && !doc.hidden && !motion.matches && !still && !failed && !scope.signal.aborted;
-    if (tools) tools.hidden = motion.matches;
-    if (!active) {
-      score?.pause();
-      video?.pause();
-      if (motion.matches) {
-        video?.classList.remove('is-playing');
-        host.classList.remove('flight-finale');
-      }
-      return;
+  function start(rewind) {
+    explicit = true;
+    if (failed && video) {
+      video.src = OCEAN_DRIVE_MEDIA + 'ibiza-flight.' + (video.canPlayType('video/mp4') ? 'mp4' : 'webm');
     }
+    failed = playBlocked = flightPosition.hold = false;
+    if (rewind) {
+      flightPosition.ended = false;
+      restore = flightPosition.seconds = 0;
+      if (video) video.currentTime = 0;
+    }
+    if (prefs.flightSound === 'on') unlock();
+    update();
+  }
+  function update() {
+    if (scope.signal.aborted) return;
+    if (video) video.loop = prefs.flightLoop !== 'off';
+    frame(); labels();
+    if (!active || reduced() || picture() || failed || flightPosition.ended) return pauseMedia();
     if (!video) mount();
-    video.loop = root.dataset.flightLoop !== 'off';
-    if (video.readyState >= 2 && (video.ended || hold)) video.classList.add('is-playing');
-    refresh();
-    resume();
+    video.loop = prefs.flightLoop !== 'off';
+    if (flightPosition.hold) return pauseMedia();
+    if (audible()) mixer.prepare(false,sync);
+    sync();
+    if (video.paused && !playBlocked) video.play().catch(e => {
+      if (scope.signal.aborted || e.name === 'AbortError') return;
+      playBlocked = true; frame(); labels();
+    });
   }
-  doc.addEventListener('dm-ocean-settings', refresh, events);
-  if (intro) {
-    const update = () => pause(!!host.classList.contains('dm-out'));
-    doc.addEventListener('visibilitychange', update, events);
-    motion.addEventListener('change', update, events);
-  }
-  return { pause, stop() {
-    scope.abort();
+  function pause(on) { active = !on && !doc.hidden; update(); }
+  doc.addEventListener('dm-flight-options',update,events);
+  motion.addEventListener('change',() => { explicit = false; update(); },events);
+  if (intro) doc.addEventListener('visibilitychange',() => pause(host.classList.contains('dm-out')),events);
+  update();
+  return {flight:true, update, pause, collapse, stop() {
     active = false;
-    for (const media of [score, video]) {
-      if (!media) continue;
-      media.pause();
-      media.removeAttribute('src');
-      media.load();
-      media.remove();
-    }
-    score = video = null;
-    tools?.remove();
-    image?.remove();
-    host.classList.remove('flight-finale');
-  } };
+    pauseMedia();
+    scope.abort();
+    if (video) { video.removeAttribute('src'); video.load(); video.remove(); }
+    if (intro) still.remove();
+    tools.remove();
+    host.classList.remove('flight-finale','flight-still','flight-toast');
+  }};
 }

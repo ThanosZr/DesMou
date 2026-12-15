@@ -466,7 +466,9 @@ function dtToggle(st,kind){
         else{d.tb.target=null;d.tb.note='';if(fmt==='markdown'&&d.tb.format==='tabular')d.tb.format='markdown';if(fmt==='latex'&&d.tb.format==='markdown')d.tb.format='tabular';}}}
     if(kind==='cover')d.cv.form=null;}
   dtRefresh(st);
-  requestAnimationFrame(()=>{const first=st.panel?.querySelector('.dt-panel [data-dt-focus]');if(first&&d.open)first.focus({preventScroll:true});});
+  // Focus the newly mounted tool now. A delayed frame can take focus
+  // back from a field the user already started editing (notably WebKit).
+  if(d.open)st.panel?.querySelector('.dt-panel [data-dt-focus]')?.focus({preventScroll:true});
 }
 // Redraws the tools of an editor view (toolbar state and the open panel) without touching
 // its textarea, so the browser's undo history of the source stays (Ctrl+Z after an insert).

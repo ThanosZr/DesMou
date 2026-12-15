@@ -130,43 +130,51 @@
 .hero .sky-scene.sky-ibiza.sky-wide{aspect-ratio:16/9}
 .hero .sky-wide .sky-ibiza-photo{position:absolute;inset:0;height:100%;object-fit:cover}
 .hero .sky-wide .flight-video{object-fit:contain}
-.flight-tools{display:flex;align-items:center;gap:4px;position:absolute;right:12px;bottom:12px;z-index:3;pointer-events:auto;
-  padding:4px;border-radius:20px;background:rgb(8 22 40 / 78%);backdrop-filter:blur(8px)}
-.flight-tools[hidden]{display:none}
-.flight-tools button{border:0;background:transparent;color:rgb(242 247 252);font:600 13px/1.25 system-ui;
-  min-height:34px;padding:7px 11px;border-radius:16px;cursor:pointer}
-.flight-tools button[aria-pressed]::before{display:inline-block;content:"";width:6px;height:6px;border-radius:50%;
-  border:1px solid currentColor;margin-inline-end:6px;vertical-align:1px}
-.flight-tools button[aria-pressed=true]{color:rgb(18 42 57);background:rgb(163 235 220)}
-.flight-tools button[aria-pressed=true]::before{background:currentColor}
+.hero .sky-ibiza:has(.flight-tools){overflow:visible;z-index:2}
+.hero .sky-ibiza :is(.flight-video,.sky-ibiza-photo){border-radius:19px 19px 0 0}
+.hero .sky-ibiza.flight-toast{aspect-ratio:16/9}
+#dm-intro .flight-video,#dm-intro.flight-toast .ibiza-panorama{object-fit:contain;background:rgb(8 20 34)}
+#dm-intro.flight-finale .dm-stack,#dm-intro:not(.dm-ready) .flight-tools{visibility:hidden}
+#dm-intro.flight-finale .dm-enter{bottom:3%}
+.flight-still .flight-video{visibility:hidden}
+.flight-tools{position:absolute;inset:12px 12px auto auto;z-index:5;pointer-events:auto;
+  display:grid;justify-items:end;gap:7px;max-width:calc(100% - 24px);color:rgb(244 251 255);text-align:left}
+.flight-tools [hidden]{display:none!important}
+.flight-tools button{border:0;background:transparent;color:rgb(242 247 252);font:600 13px/1.26 system-ui;
+  min-height:40px;padding:8px 10px;border-radius:11px;cursor:pointer;white-space:normal;overflow-wrap:anywhere;letter-spacing:normal}
+.flight-tools .flight-toggle,.flight-panel{background:rgb(7 23 40 / 88%);backdrop-filter:blur(16px);border:1px solid rgb(224 242 255 / 27%);
+  box-shadow:0 4px 18px rgb(1 15 31 / 19%)}
+.flight-tools .flight-toggle{display:flex;align-items:center;gap:9px;border-radius:24px;padding:6px 15px 6px 12px;font-size:12px}
+.flight-toggle svg{fill:none;stroke:currentColor;stroke-width:1.75;stroke-linejoin:round;stroke-linecap:round;width:18px;height:18px;opacity:.6}
+.flight-toggle .selected{color:rgb(157 242 222);opacity:1}
+.flight-arrow{font:500 19px/1 system-ui;padding-right:9px;border-right:1px solid rgb(255 255 255 / 30%)}
+.flight-panel{border-radius:18px;padding:9px;width: min(327px,100%);box-sizing:border-box;overflow:auto;max-height:calc(100dvh - 92px)}
+.flight-tools:has(.flight-toggle[aria-expanded=true]){width:327px}
+.flight-row,.flight-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+.flight-controls{grid-template-columns:repeat(3,minmax(0,1fr))}
+.flight-panel>:is(.flight-row,.flight-controls) + :is(.flight-row,.flight-controls){margin-top:7px;border-top:1px solid rgb(221 240 255 / 19%);padding-top:7px}
+.flight-panel button{background:rgb(245 250 255 / 7%)}
+.flight-panel button[aria-pressed=true]{color:rgb(18 42 57);background:rgb(163 235 220)}
 .flight-tools button:hover:not(:disabled){background:rgb(37 65 87);color:rgb(255 255 255);box-shadow:inset 0 0 0 1px currentColor}
 .flight-tools button[aria-pressed=true]:hover:not(:disabled){background:rgb(192 249 237);color:rgb(18 42 57)}
 .flight-tools button:focus-visible{outline:2px solid rgb(255 217 141);outline-offset:1px}
-#dm-intro .dm-stack{transition:opacity .32s ease}
-#dm-intro.flight-finale .dm-stack{opacity:0}
-#dm-intro.flight-finale video{object-fit:contain;background:rgb(11 22 35)}
-#dm-intro:not(.dm-ready) .flight-tools{visibility:hidden}
-#dm-intro .flight-tools{top:12px;bottom:auto}
-@container (max-width:455px){
-  .hero .sky-wide:has(.flight-tools:not([hidden])){margin-bottom:44px;overflow:visible}
-  .hero .flight-tools{inset:calc(100% + 3px) 2px auto;gap:0;justify-content:space-evenly;padding:2px}
-  .hero .flight-tools button{font-size:11px;padding:4px 3px}
-  .hero .flight-tools button[aria-pressed]::before{display:none}
+.flight-status:not(:empty){display:block;font:500 12px/1.4 system-ui;margin:9px 5px 2px}
+@media(prefers-reduced-motion:no-preference){
+ .flight-panel{animation:flight-expand .16s ease-out}
+ @keyframes flight-expand{from{opacity:0;transform:translateX(15px)}}
 }
-@container (max-width:270px){
-  .hero .flight-tools button{font-size:0;flex:1;min-width:0}
-  .hero .flight-tools button::after{content:attr(data-symbol);font:700 19px/1 system-ui}
+@media(pointer:coarse){.flight-tools button{min-height:44px}}
+/* In a narrow dock put controls above the image, so they cannot cover the
+   panorama, obscure the embedded title, or intercept any action below. */
+@container(max-width:580px){
+ .hero .sky-ibiza:has(.flight-tools){display:grid;grid-template-columns:100%;aspect-ratio:auto!important;background:rgb(8 22 40)}
+ .hero .sky-ibiza:has(.flight-tools) .flight-tools{position:relative;inset:auto;grid-area:1/1;justify-self:end;margin:6px;max-width:calc(100% - 12px)}
+ .hero .sky-ibiza:has(.flight-tools) :is(.sky-ibiza-photo,.flight-video){position:static;grid-area:2/1;border-radius:0;height:auto}
+ .hero .sky-wide:has(.flight-tools) :is(.sky-ibiza-photo,.flight-video){aspect-ratio:16/9;width:100%;height:auto}
+ .hero .sky-wide:has(.flight-tools) .sky-ibiza-photo{object-fit:cover}
+ .hero .flight-still .flight-video{display:none}
+ .hero .flight-tools button{font-size:12px;padding:6px 9px}
 }
-@media (max-width:500px){
-  #dm-intro .flight-tools{inset:6px 6px auto;justify-content:center;gap:0}
-  #dm-intro .flight-tools button{font-size:12px;padding:6px}
-}
-
-/* Keep the safe panorama when playback is disabled by the system. */
-@media(prefers-reduced-motion:reduce){
-  .hero .sky-scene.sky-ibiza.sky-wide:has(.sky-ibiza-photo):not(:has(.flight-tools:not([hidden]),.od-background)){aspect-ratio:2048/682}
-}
-@media(max-width:360px){
-  #dm-intro .flight-tools button{min-width:0;font-size:11px;padding:5px 4px}
-  #dm-intro .flight-tools button[aria-pressed]::before{display:none}
+@container(max-width:365px){
+ .hero .flight-controls{grid-template-columns:repeat(2,minmax(0,1fr))}
 }

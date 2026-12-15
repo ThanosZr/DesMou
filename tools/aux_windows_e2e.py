@@ -110,7 +110,7 @@ def set_bounds(context, page, left, top, width, height):
     wait(lambda: page.evaluate('[screenX, screenY, outerWidth, outerHeight]') == [left, top, width, height], 5, 'window bounds')
 
 
-def drag(page, start, end_screen, steps=12, escape_before_release=False, source_closes=False):
+def drag(page, start, end_screen, steps=12, escape_before_release=False, source_closes=False, redraw=False):
     """Trusted press on a client point, moves in screen space, release (pointer captured).
 
     source_closes: the drop empties and closes the source window, which may close before
@@ -120,6 +120,13 @@ def drag(page, start, end_screen, steps=12, escape_before_release=False, source_
     o = origin(page)
     page.mouse.move(*start)
     page.mouse.down()
+    if redraw:
+        assert page.evaluate('''() => {
+            const held = dockDrag;
+            if (!held) return false;
+            render();
+            return held === dockDrag && held.el.isConnected && held.el.hasPointerCapture(held.pointer);
+        }'''), 'background redraw must preserve pointer capture'
     ex, ey = end_screen[0] - o['x'], end_screen[1] - o['y']
     for i in range(1, steps + 1):
         page.mouse.move(start[0] + (ex - start[0]) * i / steps, start[1] + (ey - start[1]) * i / steps)
@@ -244,7 +251,7 @@ def main():
                     start = centre(main.locator(f'#left [data-view="{doc}"]'))
                     with context.expect_page() as info:
                         t0 = time.perf_counter()
-                        drag(main, start, (1500, 260))
+                        drag(main, start, (1500, 260), redraw=True)
                     aux1 = info.value
                     watch(aux1)
                     aux1.set_default_timeout(20000)

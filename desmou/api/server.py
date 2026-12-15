@@ -172,8 +172,9 @@ OCEAN_MEDIA = {f'/ocean-drive/media/{name}': (ROOT / 'ocean-drive' / 'media' / n
                for name, mime in {'day.mp4': 'video/mp4', 'night.mp4': 'video/mp4',
                                   'day.webm': 'video/webm', 'night.webm': 'video/webm',
                                   'day.webp': 'image/webp', 'night.webp': 'image/webp',
-                                  'ibiza-flight.mp4': 'video/mp4', 'ibiza-score.m4a': 'audio/mp4',
-                                  'ibiza-flight.webm': 'video/webm', 'ibiza-score.ogg': 'audio/ogg',
+                                  'ibiza-flight.mp4': 'video/mp4', 'music.flac': 'audio/flac',
+                                  'ibiza-flight.webm': 'video/webm', 'effects.flac': 'audio/flac',
+                                  'toast.png': 'image/png',
                                   'ibiza-home.webp': 'image/webp'}.items()}
 OCEAN_MEDIA.update({f'/ocean-drive/{name}': (ROOT / 'ocean-drive' / name, mime)
                     for name, mime in OCEAN_DRIVE_FILES.items() if name.startswith('assets/')})
@@ -226,6 +227,7 @@ class Server(ThreadingHTTPServer):
         self.app_host = 'app'  # USER D257: 'app' (a Chromium app window), 'window' (DesMou's own, embedded.py) or 'tab'
         # T007 slice 1 (D099): private study documents, the LaTeX adapter and pinned assets.
         self.documents_slot = threading.BoundedSemaphore(1)
+        self.tex_probe_slot = threading.BoundedSemaphore(1)
         self.doc_assets = Assets(workspace_root)
         self.scene_assets = SceneAssets(workspace_root)  # D432: the Ocean Drive scene's CC0 assets, installed on a press
         self.scene_engine = SceneEngine(workspace_root)  # D440: the scene engine's libraries (three.js, postprocessing, Rapier), installed on a press
@@ -325,8 +327,14 @@ class Server(ThreadingHTTPServer):
             extra += {t: b' data-scene-quality="' + t.encode() + b'"' for t in ('low', 'medium', 'high', 'ultra')}.get(w.get('scene_quality'), b'')
         if w.get('flight_loop') is False:
             extra += b' data-flight-loop="off"'
-        if w.get('flight_music') is True:
-            extra += b' data-flight-music="on"'
+        if w.get('flight_music') is False:
+            extra += b' data-flight-music="off"'
+        if w.get('flight_sound'):
+            extra += b' data-flight-sound="on"'
+        if w.get('flight_effects') is False:
+            extra += b' data-flight-effects="off"'
+        if w.get('flight_photo') == 'toast':
+            extra += b' data-flight-photo="toast"'
         page = data.replace(*self.INTRO_OFF, 1) if off else data
         if extra:
             head = self.INTRO_OFF[1] if off else self.INTRO_OFF[0]
@@ -526,7 +534,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             with path.open('rb') as stream:
                 size = path.stat().st_size
-                header = self.one('Range') if mime.startswith(('video/', 'audio/')) else None
+                header = self.one('Range') if mime.startswith(('video/', 'audio/')) or mime == 'image/png' else None
                 if header is None:
                     return self.reply(200, stream.read(), mime)
                 match = re.fullmatch(r'bytes=([0-9]{0,12})-([0-9]{0,12})', header)

@@ -147,3 +147,7 @@ Branch `lab-desmou-0.49.0-pearl-detail`, parent `4132f5d96ec1e82a7c014d656a7060e
 ## 0.52.0 · 14/12/2026 · Brisa
 
 [Brisa and earlier private results](DESMOU_BRISA_052.md), lab `lab-desmou-0.52.0-brisa`. See D494–D495 and OPT-078–079. App package numbering is independent.
+
+## 0.54.0 · 15/12/2026 · Study
+
+[Study, media and review gates](DESMOU_STUDY_054.md), lab `lab-desmou-0.54.0-study` from 0.52.0. D501–D503 and OPT-081. Lab numbering is independent of the package version. Preserve all earlier branches.
