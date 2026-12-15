@@ -108,8 +108,121 @@ async function run(){
     await b.keyboard.press('Escape');
     await b.mouse.up();
     assert(await b.evaluate(()=>!dockDrag));
+    await inspectHistory(a,b);
+    await resources(context,errors);
     assert.deepEqual(errors,[]);
     console.log('Chrome passed two windows, attempt first, conflict, private query, guarded copy, 8 drawer cycles, cover and drag capture.');
   }finally{await browser.close()}
+}
+async function resources(context,errors){
+  const p=await context.newPage();
+  p.setDefaultTimeout(10000);
+  p.on('pageerror',e=>errors.push(e.message));
+  await p.goto(origin+'/#'+secret+':el');
+  await p.waitForFunction(()=>settingsLoaded&&connected&&!!data?.snapshot);
+  await p.evaluate(()=>workspaceOpen('home'));
+  const entry=p.locator('.study-home-entry'),library=p.locator('[data-study-library-dialog]');
+  const brand=async root=>{
+    const mark=root.locator('.study-resource');
+    await mark.waitFor();
+    assert.equal(await mark.locator('strong').textContent(),'MegaKAR');
+    assert.equal(await mark.locator('span').textContent(),'Knowledge & Academic Resources');
+  };
+  await brand(entry);
+  assert.equal(await p.locator('.hero .study-resource,#dm-intro .study-resource').count(),0);
+  const bar=p.locator('.hero .flight-bar');
+  await bar.waitFor();
+  for(const width of [1440,768,390,320]){
+    await p.setViewportSize({width,height:844});
+    await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+    assert(await entry.evaluate(n=>n.nextElementSibling.matches('.hero')&&
+      n.getBoundingClientRect().bottom<=n.nextElementSibling.getBoundingClientRect().top+1&&n.scrollWidth<=n.clientWidth+1));
+    assert(await bar.evaluate(n=>{
+      const bounds=n.closest('.hero').getBoundingClientRect();
+      return [...n.querySelectorAll('button')].every(b=>{
+        const r=b.getBoundingClientRect();
+        return r.left>=bounds.left&&r.right<=bounds.right;
+      });
+    }));
+    if(process.env.DESMOU_SHOTS)await p.screenshot({path:process.env.DESMOU_SHOTS+'/home-'+width+'.png'});
+  }
+  await entry.press('Enter');
+  await brand(library);
+  assert(!(await library.textContent()).includes('old answer'));
+  await p.keyboard.press('Escape');
+  await library.waitFor({state:'detached'});
+  assert(await entry.evaluate(n=>document.activeElement===n));
+  await p.evaluate(()=>navigatorAnswer('MegaKAR').answer.actions[0].run());
+  await brand(library);
+  await p.keyboard.press('Escape');
+  await library.waitFor({state:'detached'});
+  await p.setViewportSize({width:1280,height:850});
+  await p.evaluate(()=>shellOpenCourse(data.courses[0].id,'exams'));
+  const course=p.locator('.k-course').last();
+  await brand(course);
+  await course.locator('[role=tab][data-tab=solutions]').click();
+  await brand(course.locator('[data-wf-board]'));
+  await p.evaluate(()=>workspaceOpen('github'));
+  await brand(p.locator('[data-wf-published]').last());
+  await p.close();
+  console.log('MegaKAR passed Home, Navigator, studies, exams and both solution views.');
+}
+async function inspectHistory(a,b){
+  const history=a.locator('.study-history'),rows=history.locator('.study-version');
+  const key=name=>history.getByRole('button',{name,exact:true});
+  const turn=async(name,n)=>{
+    await key(name).press('Enter');
+    await history.getByText('Page '+n+' · ',{exact:false}).waitFor();
+    assert.equal(await rows.count(),n===3?3:24);
+  };
+  const requests=[];
+  a.on('request',r=>{if(r.url().includes('/study/'))requests.push(r.url().split('/').pop());});
+  await a.setViewportSize({width:320,height:345});
+  await history.locator('summary').press('Enter');
+  await rows.first().waitFor();
+  await a.route('**/study/history',r=>r.fulfill({status:503,json:{error:'offline'}}),{times:1});
+  await key('Older revisions').press('Enter');
+  await turn('Try again',2);
+  await turn('Newer revisions',1);
+  await turn('Older revisions',2);
+  await turn('Older revisions',3);
+  assert(requests.every(x=>x==='history'));
+  assert.equal(await rows.last().locator('code').textContent(),'0'.repeat(40));
+  assert(!(await history.textContent()).includes('old answer'));
+  const notes=a.waitForResponse('**/study/notes');
+  await key('Read notes').press('Enter');
+  const saved=await (await notes).json();
+  assert.deepEqual(Object.keys(saved).sort(),['id','notes','revision']);
+  await history.getByText('old note <script>',{exact:true}).waitFor();
+  assert.equal(await history.locator('script').count(),0);
+  assert(!requests.includes('draft'));
+  await b.evaluate(r=>wfApi('/api/workflow/study/note',
+    {id:r.id,expected:r.revision,line:1,text:'updated elsewhere'}),saved);
+  const stale=a.waitForResponse('**/study/draft');
+  await key('Read saved draft').press('Enter');
+  assert.equal((await stale).status(),409);
+  await history.getByRole('alert').waitFor();
+  await turn('Refresh list',3);
+  await key('Read saved draft').press('Enter');
+  await history.locator('pre').filter({hasText:'old answer'}).waitFor();
+  assert(!await history.locator('[role=status]').evaluate(n=>n.textContent.includes('old answer')));
+  assert(await a.locator('dialog[data-study]').evaluate(d=>d.scrollWidth<=d.clientWidth+1));
+  await key('Hide draft').press('Enter');
+  let release;
+  const hold=new Promise(resolve=>{release=resolve;});
+  await a.route('**/study/draft',async r=>{await hold;await r.continue();},{times:1});
+  const pending=a.waitForRequest('**/study/draft');
+  await key('Read saved draft').press('Enter');
+  await pending;
+  await history.locator('summary').press('Enter');
+  await rows.first().waitFor({state:'detached'});
+  const response=a.waitForResponse('**/study/draft');
+  release();
+  assert.equal((await response).status(),200);
+  await history.locator('summary').press('Enter');
+  await rows.first().waitFor();
+  assert(!(await history.textContent()).includes('old answer'));
+  assert.equal(await a.locator('[data-study-attempt]').inputValue(),'secret-answer-a');
+  console.log('History passed 51 revisions, keyboard, 503, 409, delayed collapse and independent draft.');
 }
 run().catch(e=>{console.error(e.stack);process.exitCode=1});

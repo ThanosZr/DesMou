@@ -38,7 +38,7 @@ POSTS = ('/api/github/status', '/api/github/config', '/api/github/login/start', 
          '/api/workflow/published', '/api/workflow/published/open', '/api/workflow/review', '/api/workflow/merge', '/api/workflow/key',
          '/api/workflow/verify', '/api/workflow/forum', '/api/workflow/pdf/remove', '/api/workflow/kit', '/api/workflow/qr', '/api/workflow/board', '/api/workflow/board/open',
          '/api/workflow/study/open', '/api/workflow/study/page',
-         '/api/workflow/study/drafts', '/api/workflow/study/draft',
+         '/api/workflow/study/drafts', '/api/workflow/study/draft', '/api/workflow/study/history',
          '/api/workflow/study/read', '/api/workflow/study/note', '/api/workflow/study/attempt',
          '/api/workflow/study/search', '/api/workflow/study/document', '/api/workflow/study/notes')
 PDF_ROUTE = '/api/workflow/pdf'
@@ -671,6 +671,17 @@ class WorkflowAPI:
             return {'id': row.entity_id, 'value': row.value, 'revision': row.revision,
                     **study.history(self.library, row.value)}
 
+    def study_history(self, request):
+        """Page by source identity from the local record, without returning any private text."""
+        if (type(request) is not dict or set(request) != {'id', 'before'}
+                or type(request['id']) is not str or not study.ID.fullmatch(request['id'])):
+            raise ValueError('invalid request')
+        with self.lock:
+            row = self.library.get('study', request['id'])
+            if row is None or row.value is None:
+                raise KeyError('study')
+            return study.history(self.library, row.value, before=request['before'], details=True)
+
     def study_attempt(self, request):
         """One private answer per source blob, independent of source lines and the outbox."""
         if (type(request) is not dict or set(request) != {'id', 'expected', 'text'}
@@ -714,13 +725,16 @@ class WorkflowAPI:
 
     def study_notes(self, request):
         """The Documents reader never receives attempts or historical drafts."""
-        if (type(request) is not dict or set(request) != {'id'} or type(request['id']) is not str
-                or not study.ID.fullmatch(request['id'])):
+        if (type(request) is not dict or set(request) not in ({'id'}, {'id', 'expected'})
+                or type(request['id']) is not str or not study.ID.fullmatch(request['id'])
+                or ('expected' in request and type(request['expected']) is not str)):
             raise ValueError('invalid request')
         with self.lock:
             row = self.library.get('study', request['id'])
             if row is None or row.value is None:
                 raise KeyError('study')
+            if 'expected' in request and row.revision != request['expected']:
+                raise RevisionConflict('study revision conflict')
             return {'id': row.entity_id, 'revision': row.revision, 'notes': row.value['notes']}
 
     def study_search(self, request):
@@ -1235,6 +1249,7 @@ def handle(handler, method):
             '/api/workflow/study/open': lambda: api.published_open(data, study_source=True),
             '/api/workflow/study/page': lambda: api.study_page(data),
             '/api/workflow/study/drafts': lambda: api.study_drafts(data),
+            '/api/workflow/study/history': lambda: api.study_history(data),
             '/api/workflow/study/draft': lambda: api.study_draft(data),
             '/api/workflow/study/notes': lambda: api.study_notes(data),
             '/api/workflow/study/read': lambda: api.study_read(data),

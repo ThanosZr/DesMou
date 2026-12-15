@@ -23,7 +23,17 @@
 .study-notes small{display:block;color:var(--k-536d81);margin-bottom:8px}.study-note-status{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 0}
 .study-note-status pre{white-space:pre-wrap;max-height:220px;overflow:auto}.study-private{font-size:.82rem;line-height:1.6;margin-top:18px}
 .study-history,.study-feedback{padding:18px 28px;border-top:1px solid var(--k-17344d20);font-size:.9rem}.study-history>summary{cursor:pointer}
-.study-version{padding:14px 0;border-bottom:1px solid var(--k-17344d16);display:flex;gap:10px;flex-wrap:wrap;align-items:center}.study-version code{font-size:.78rem;overflow-wrap:anywhere}.study-version ul{flex-basis:100%;white-space:pre-wrap}
+.study-history .study-actions[hidden]{display:none}
+.study-version{padding:16px 0;border-bottom:1px solid var(--k-17344d16);display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.study-version-meta{display:flex;gap:6px 16px;flex-wrap:wrap;align-items:center;flex-basis:100%}
+.study-version-meta span,.study-version code{color:var(--k-536d81)}
+.study-version code{font-size:.8rem;overflow-wrap:anywhere;flex-basis:100%;min-width:0}
+.study-current{color:var(--k-0f766e)}
+.study-version [aria-expanded=true]{background:var(--k-6eaebb28)}
+.study-version .study-library-notes{order:1;flex-basis:100%;min-width:0;max-height:42dvh;overflow:auto;overscroll-behavior:contain}
+.study-version .study-library-notes:empty{display:none}
+.study-version .study-library-notes:focus-visible{outline:2px solid var(--k-1f86c7);outline-offset:2px}
+.study-version .study-library-notes pre{max-height:none;overflow:visible;margin:6px 0}
 .study-pdf{margin-top:16px}.study-pdf>h2,.study-pdf>p:first-of-type{display:none}.study-pdf .pdf-body{display:block}.study-pdf .pdf-viewport{max-height:62vh}.study-pdf .ann-sidebar{display:none}
 .study-open{color:var(--k-0f766e)!important;border-color:var(--k-0f766e5c)!important}
 @media(max-width:780px){.study-content{display:block}.study-statement{border-right:0;border-bottom:1px solid var(--k-17344d20)}.study-dialog>header,.study-source,.study-statement,.study-solution,.study-history,.study-feedback{padding:18px}.study-dialog{width:96vw;max-height:96vh}}
@@ -38,7 +48,7 @@
   resize:vertical;min-height:110px;font:inherit;line-height:1.55;color:inherit;background:var(--k-f7fafc);border:1px solid var(--k-7aa4b34a)}
 .study-attempt details{border-top:1px solid var(--k-17344d15);padding-top:10px;margin-top:12px;font-size:.9rem}
 .study-attempt button{max-width:100%;margin:0 6px 6px 0}.study-draft-preview{overflow-wrap:anywhere;overflow:auto;max-height:42vh}
-.study-attempt .md-preview{padding:10px 0;background:transparent}.study-version li{overflow-wrap:anywhere}
+.study-attempt .md-preview{padding:10px 0;background:transparent}
 .study-drafts{width:min(720px,94vw)}
 .study-drafts .study-library-item>code{overflow-wrap:anywhere}
 .study-drafts .study-library-notes pre:focus-visible{outline:2px solid var(--k-1f86c7);outline-offset:2px}
@@ -93,3 +103,20 @@
     .study-dialog:is(.study-library,.study-drafts)>header{padding:6px 12px}
     .study-library-body{padding:12px}
 }
+.study-resource{display:flex;align-items:baseline;gap:3px 12px;flex-wrap:wrap;min-width:0;margin:0 0 12px;line-height:1.35;text-align:left;overflow-wrap:anywhere}
+.study-resource strong{font-size:1.06rem;letter-spacing:-.03em;color:var(--k-0f766e);font-weight:750}
+.study-resource>span{font-size:.84rem;font-weight:500;letter-spacing:normal;color:var(--k-536d81)}
+button.study-home-entry{display:flex;width:100%;box-sizing:border-box;align-items:center;gap:6px 12px;flex-wrap:wrap;padding:10px 16px;
+    background:var(--k-ffffff);color:var(--k-17344d);border:1px solid var(--k-d2e0ec);border-radius:14px;margin:0 0 10px;cursor:pointer}
+.study-home-entry .study-resource{margin:0 auto 0 0}
+.study-home-entry .study-resource strong{font-size:1.22rem}
+.study-home-entry .study-home-action{display:flex;align-items:center;gap:8px;font-size:.9rem;font-weight:600;white-space:normal;overflow-wrap:anywhere;text-align:left}
+.study-home-action>span{font-size:1.15rem;color:var(--k-0f766e)}
+@media(max-width:480px){
+    button.study-home-entry{padding:9px 10px}
+    .study-home-entry .study-home-action{font-size:.83rem}
+    .study-home-entry .study-resource>span{font-size:.78rem}
+}
+button.study-home-entry:hover{border-color:var(--k-0f766e);background:var(--k-f7fafc)}
+button.study-home-entry:focus-visible{outline:2px solid var(--k-1f86c7);outline-offset:2px}
+.study-home-entry+.hero{margin-top:0}

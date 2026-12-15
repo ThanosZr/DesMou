@@ -35,7 +35,10 @@ const studyWords={
         conflict:'Η σημείωση άλλαξε σε άλλο παράθυρο. Το κείμενό σου διατηρήθηκε. Διάβασε πρώτα την αποθηκευμένη σημείωση.',
         latest:'Ανάγνωση αποθηκευμένης σημείωσης',review:'Αποθηκευμένη σημείωση',retry:'Διάβασα τη σημείωση — αποθήκευση του δικού μου κειμένου',
         history:'Εκδόσεις που άνοιξες σε αυτή τη συσκευή',none:'Δεν υπάρχουν σημειώσεις σε αυτή την έκδοση.',
-        more:'Εμφανίζονται οι 24 πιο πρόσφατες εκδόσεις που άνοιξες.',current:'Τρέχουσα προβολή',raw:'Ολόκληρο το αρχείο',
+        olderVersions:'Παλαιότερες εκδόσεις',newerVersions:'Νεότερες εκδόσεις',hideNotes:'Απόκρυψη σημειώσεων',
+        versionChanged:'Η μελέτη άλλαξε ή αφαιρέθηκε. Ανανέωσε τη λίστα και επίλεξε ξανά την έκδοση.',
+        versionPage:(p,n)=>'Σελίδα '+p+' · '+n+(n===1?' έκδοση':' εκδόσεις')+' κατά ημερομηνία πρώτου ανοίγματος',
+        historyDone:n=>'Ολοκληρωμένα βήματα · '+n,current:'Τρέχουσα προβολή',raw:'Ολόκληρο το αρχείο',
         line:'Γραμμή πηγής',unreviewed:'Χωρίς επιβεβαιωμένη σφραγίδα ελέγχου',feedback:'Σχόλια ελέγχου',
         empty:'Δεν υπάρχει χωριστή λύση σε αυτό το αρχείο.',failed:'Δεν ήταν δυνατή η φόρτωση. Δοκίμασε ξανά.',
         pdfFailed:'Δεν ήταν δυνατή η φόρτωση της εκφώνησης PDF.',mathMissing:'Οι τύποι εμφανίζονται προσωρινά ως TeX.',mathInstall:'Ενεργοποίηση μαθηματικών τύπων',
@@ -74,7 +77,10 @@ const studyWords={
         conflict:'The note changed in another window. Your text was kept. Read the saved note first.',
         latest:'Read saved note',review:'Saved note',retry:'I read the note — save my text',
         history:'Revisions opened on this device',none:'There are no notes on this revision.',
-        more:'Showing the 24 most recently opened revisions.',current:'Current view',raw:'Whole file',
+        olderVersions:'Older revisions',newerVersions:'Newer revisions',hideNotes:'Hide notes',
+        versionChanged:'The study changed or was removed. Refresh the list and choose the revision again.',
+        versionPage:(p,n)=>'Page '+p+' · '+n+(n===1?' revision':' revisions')+' by date first opened',
+        historyDone:n=>'Completed steps · '+n,current:'Current view',raw:'Whole file',
         line:'Source line',unreviewed:'No verified review stamp',feedback:'Review comments',
         empty:'There is no separate solution in this file.',failed:'Could not load. Try again.',
         pdfFailed:'Could not load the PDF statement.',mathMissing:'Formulas are temporarily shown as TeX.',mathInstall:'Enable mathematical formulas',
@@ -83,6 +89,23 @@ const studyWords={
 };
 const studyWord=(key,...args)=>{const v=studyWords[lang==='el'?'el':'en'][key];return typeof v==='function'?v(...args):v;};
 
+function studyResourceMark(doc){
+    const mark=doc.createElement('span'),name=doc.createElement('strong'),subtitle=doc.createElement('span');
+    mark.className='study-resource';mark.lang='en';
+    name.textContent='MegaKAR';subtitle.textContent='Knowledge & Academic Resources';
+    mark.append(name,subtitle);
+    return mark;
+}
+function studyHomeEntry(doc){
+    const entry=doc.createElement('button'),action=doc.createElement('span'),arrow=doc.createElement('span');
+    entry.type='button';entry.className='study-home-entry';entry.setAttribute('aria-haspopup','dialog');
+    action.textContent=studyWord('library');action.className='study-home-action';
+    arrow.textContent='→';arrow.setAttribute('aria-hidden','true');
+    action.append(arrow);
+    entry.append(studyResourceMark(doc),action);
+    entry.onclick=()=>studyLibrary(doc);
+    return entry;
+}
 function studyLibraryButton(doc=document){
     const b=doc.createElement('button');b.type='button';b.textContent=studyWord('library');
     b.dataset.studyLibrary='1';b.onclick=()=>studyLibrary(doc);return b;
@@ -101,7 +124,7 @@ async function studyLibrary(doc=document,initial=null){
     const more=button('libraryMore',()=>load(next)),start=button('libraryStart',()=>load(null));more.hidden=true;
     const drafts=button('drafts',()=>studyDrafts(doc));
     drafts.dataset.studyDrafts='1';
-    navigation.append(start,more);body.append(drafts,el('p',studyWord('libraryPrivate')),search,status,results,navigation);dialog.append(head,body);
+    navigation.append(start,more);body.append(studyResourceMark(doc),drafts,el('p',studyWord('libraryPrivate')),search,status,results,navigation);dialog.append(head,body);
     dialog.addEventListener('close',()=>{alive=false;serial++;clearTimeout(timer);dialog.remove();},{once:true});
     async function read(row,item){
         const area=row.querySelector('.study-library-notes'),readButton=row.querySelector('[data-read-notes]');
@@ -337,6 +360,116 @@ function studyButton(item,exam,review={},number){
     if(item.problem)b.append(' · '+wfw('pubProblem',item.problem));
     return b;
 }
+// Reading the list, a set of notes or a draft are three distinct actions.
+// Only one selection is retained. Navigation and collapse discard even pending reads.
+function studyHistory(doc,dialog,id,el,act){
+    const history=el('details',null,'study-history'),summary=el('summary',studyWord('history'));
+    const controls=el('div',null,'study-actions'),rows=el('div'),status=el('p',null,'study-muted');
+    controls.hidden=true;
+    const latest=act(studyWord('draftLatest'),()=>load([null]));
+    const back=act(studyWord('newerVersions'),()=>load(cursors.slice(0,-1)));
+    const refresh=act(studyWord('draftRefresh'),()=>load(cursors));
+    const older=act(studyWord('olderVersions'),()=>load([...cursors,next]));
+    const retry=act(studyWord('draftRetry'),()=>load(failed));
+    let cursors=[null],next=null,failed=null,generation=0,selection=null;
+    const valid=token=>token===generation&&history.open&&dialog.open;
+    status.setAttribute('role','status');
+    controls.append(back,latest,refresh,older,retry);
+    history.append(summary,controls,status,rows);
+    function hide(){
+        if(!selection)return;
+        const {button,area,label}=selection;
+        button.textContent=label;
+        button.setAttribute('aria-expanded','false');
+        area.replaceChildren();
+        selection=null;
+    }
+    function disclosure(row,version,source,draft){
+        const label=studyWord(draft?'attemptReview':'libraryRead');
+        const area=el('div',null,'study-library-notes'),button=act(label,async()=>{
+            const same=selection?.button===button;
+            hide();
+            if(same)return;
+            const token=generation,request={button,area,label};
+            selection=request;
+            button.textContent=studyWord(draft?'draftHide':'hideNotes');
+            button.setAttribute('aria-expanded','true');
+            area.append(el('span',studyWord('draftLoading')));
+            try{
+                const data=await wfApi('/api/workflow/study/'+(draft?'draft':'notes'),
+                    {id:version.id,expected:version.revision});
+                if(!valid(token)||selection!==request)return;
+                area.replaceChildren();
+                if(draft)area.append(el('pre',data.text));
+                else{
+                    for(const note of [...data.notes].sort((a,b)=>a.line-b.line)){
+                        area.append(el('h4',studyWord('line')+' '+note.line),el('pre',note.text));
+                    }
+                }
+                if(doc.activeElement===button)area.focus();
+            }catch(e){
+                if(!valid(token)||selection!==request)return;
+                const error=el('p',studyWord([404,409].includes(e.status)?'versionChanged':'failed'));
+                error.setAttribute('role','alert');area.replaceChildren(error);
+            }
+        });
+        area.id=source.id+(draft?'-draft':'-notes');
+        area.tabIndex=-1;area.setAttribute('role','region');area.setAttribute('aria-label',label);
+        area.setAttribute('aria-describedby',source.id);
+        button.setAttribute('aria-controls',area.id);button.setAttribute('aria-expanded','false');
+        button.setAttribute('aria-describedby',source.id);
+        row.append(button,area);
+    }
+    function render(version){
+        const row=el('article',null,'study-version'),sha=el('code',version.sha);
+        const date=new Date(version.seen*1000).toLocaleString(lang==='el'?'el-GR':'en-GB');
+        sha.id='version-'+crypto.randomUUID();
+        const meta=el('div',null,'study-version-meta');
+        meta.append(el('strong',date),el('span',studyWord('notes',version.notes)),
+            el('span',studyWord('historyDone',version.done)));
+        if(version.id===id)meta.append(el('strong',studyWord('current'),'study-current'));
+        row.append(meta,sha);
+        if(version.id!==id){
+            if(version.notes)disclosure(row,version,sha,false);
+            if(version.draft)disclosure(row,version,sha,true);
+        }
+        rows.append(row);
+    }
+    async function load(target){
+        if(controls.getAttribute('aria-busy')==='true')return;
+        const token=++generation;
+        hide();rows.replaceChildren();
+        status.textContent=studyWord('draftLoading');
+        controls.setAttribute('aria-busy','true');
+        for(const button of controls.children)button.setAttribute('aria-disabled','true');
+        try{
+            const page=await wfApi('/api/workflow/study/history',{id,before:target.at(-1)});
+            if(!valid(token))return;
+            cursors=target;next=page.next;failed=null;
+            for(const version of page.versions)render(version);
+            status.textContent=studyWord('versionPage',cursors.length,page.versions.length);
+        }catch{
+            if(!valid(token))return;
+            failed=target;status.textContent=studyWord('failed');
+        }
+        if(!valid(token))return;
+        const focused=doc.activeElement;
+        controls.removeAttribute('aria-busy');
+        for(const button of controls.children)button.removeAttribute('aria-disabled');
+        latest.hidden=back.hidden=cursors.length===1;
+        older.hidden=next===null||!!failed;
+        retry.hidden=!failed;
+        controls.hidden=false;
+        if(controls.contains(focused)&&focused.hidden)(failed?retry:refresh).focus();
+    }
+    history.ontoggle=()=>{
+        ++generation;hide();rows.replaceChildren();controls.hidden=true;controls.removeAttribute('aria-busy');
+        cursors=[null];next=null;
+        if(history.open)load(cursors);
+    };
+    return history;
+}
+
 async function studyOpen(doc,item,exam,review={},number){
     const route=number?'/api/workflow/board/open':'/api/workflow/published/open';
     const request={path:item.path,sha:item.sha,...(number?{number}:{})};
@@ -491,7 +624,7 @@ async function studyOpen(doc,item,exam,review={},number){
             acceptSnapshot(next,'attempt');
             attempt.baseline=next.value.attempt||'';
             if(draft.value===text)draft.value=attempt.baseline;
-            guardDraft();historyLoaded=false;
+            guardDraft();
             saveDraft.textContent=studyWord('attemptSave');
             auto.disabled=false;
             tryFirst.textContent=studyWord(attempt.baseline?'continueDraft':'tryFirst');
@@ -634,7 +767,7 @@ async function studyOpen(doc,item,exam,review={},number){
         const save=act(studyWord('save'),async()=>{
             save.disabled=true;
             try{const text=input.value;const saved=await wfApi('/api/workflow/study/note',{id:snapshot.id,expected:editor.expected,line:step.line,text});
-                if(!alive)return;acceptSnapshot(saved,step.line);editor.baseline=text;guardDraft();status.textContent=studyWord(input.value===text?'saved':'pending');refresh.hidden=true;historyLoaded=false;
+                if(!alive)return;acceptSnapshot(saved,step.line);editor.baseline=text;guardDraft();status.textContent=studyWord(input.value===text?'saved':'pending');refresh.hidden=true;
             }catch(e){if(!alive)return;status.textContent=e.status===409?studyWord('conflict'):wfTr(e.message);
                 if(e.status===409){refresh.hidden=false;save.disabled=true;}}
             finally{if(alive&&refresh.hidden)save.disabled=false;}
@@ -653,25 +786,7 @@ async function studyOpen(doc,item,exam,review={},number){
     const reveal=act(studyWord('reveal'),()=>{area.hidden=!area.hidden;reveal.textContent=studyWord(area.hidden?'reveal':'hide');
         reveal.setAttribute('aria-expanded',String(!area.hidden));if(!area.hidden&&!details.some(d=>d.open)&&details[0])details[0].open=true;update();},'study-reveal');
     reveal.setAttribute('aria-expanded','false');reveal.dataset.studyReveal='1';solution.append(reveal,area,el('p',studyWord('private'),'study-private'));
-    const history=el('details',null,'study-history'),historyBody=el('div');let historyLoaded=false;
-    history.append(el('summary',studyWord('history')),historyBody);
-    history.ontoggle=async()=>{
-        if(!history.open||historyLoaded)return;
-        try{const h=await wfApi('/api/workflow/study/read',{id:snapshot.id});if(!alive)return;historyBody.replaceChildren();
-            for(const version of h.versions){const row=el('div',null,'study-version');
-                row.append(el('code',version.sha),el('span',studyWord('notes',version.notes)));
-                if(version.id===snapshot.id)row.append(el('small',studyWord('current')));
-                else row.append(act(studyWord('review'),async()=>{
-                    try{const old=await wfApi('/api/workflow/study/read',{id:version.id});if(!alive)return;
-                        let list=row.querySelector('ul');if(!list){list=el('ul');row.append(list);}list.replaceChildren();
-                        if(old.value.attempt)list.append(el('li',studyWord('attempt')+' · '+old.value.attempt));
-                        if(!old.value.notes.length&&!old.value.attempt)list.append(el('li',studyWord('none')));
-                        for(const note of old.value.notes)list.append(el('li',studyWord('line')+' '+note.line+': '+note.text));
-                    }catch(e){if(alive)row.append(el('p',wfTr(e.message)));}
-                }));historyBody.append(row);}
-            if(h.more)historyBody.append(el('p',studyWord('more')));historyLoaded=true;
-        }catch(e){if(alive)historyBody.replaceChildren(el('p',wfTr(e.message)));}
-    };
+    const history=studyHistory(doc,dialog,snapshot.id,el,act);
     content.append(statement,solution);
     dialog.append(head,meta,content,history);
     if(review.comments?.length){const feedback=el('section',null,'study-feedback');feedback.append(el('h3',studyWord('feedback')),wfBoardComments(review.comments,'study:'+ref.sha));dialog.append(feedback);}

@@ -167,3 +167,7 @@ Branch `lab-desmou-0.49.0-pearl-detail`, parent `4132f5d96ec1e82a7c014d656a7060e
 ## 0.58.0 · 15/12/2026 · Playback
 
 [Playback and optional Full HD](DESMOU_PLAYBACK_058.md) on lab-desmou-0.58.0-playback from the retained 0.57 lab. D514–D516 and OPT-085. Media release sirtaki-video-v1 is independent of application promotion.
+
+## 0.59.0 · 16/12/2026 · MegaKAR and study history
+
+[Academic resources and private history](DESMOU_MEGAKAR_059.md) on lab-desmou-0.59.0-history from 0.58.0. D517–D520 and OPT-086. No package version change or new media release.

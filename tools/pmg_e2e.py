@@ -199,6 +199,12 @@ def run(browser, root, out):
             zoe_id = zoe.keys()[1].hex()
             page.locator('[data-pmg-make-admin="%s"]' % zoe_id).click()
             expect(page.locator('.chat-dialog')).to_have_count(0)
+            # The dialog closes before pmDo receives and renders the new group.
+            # Wait for the selected group and the exact member, not the closed dialog.
+            page.wait_for_function(
+                """([id, member]) => pmState.group === id &&
+                    pmgGroup(id)?.members.some(m => m.id === member && m.admin)""",
+                arg=[made[0]['id'], zoe_id], timeout=5000)
             chat.locator('[data-pm-menu]').click()
             chat.locator('[data-pm-action="leave"]').click()
             expect(chat.locator('[data-pmg-forget]')).to_be_visible()

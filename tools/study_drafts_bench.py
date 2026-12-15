@@ -1,4 +1,5 @@
-"""OPT-083 and OPT-084. Synthetic private study pages and a verified local round trip."""
+"""OPT-083, OPT-084 and OPT-086. Synthetic private study pages and a verified local round trip."""
+import json
 from pathlib import Path
 from statistics import median
 from tempfile import TemporaryDirectory
@@ -62,6 +63,21 @@ def run():
         assert full_history(library) == bounded_history(library)
         for fn in (materialized, study.drafts, full_history, bounded_history):
             measure(fn, library)
+        # Compare what the old history UI transferred with the metadata-only route.
+        def old_read(db):
+            current = db.get('study', row['id'])
+            return dict(id=current.entity_id, revision=current.revision, value=current.value,
+                        **study.history(db, current.value))
+
+        def metadata_read(db):
+            return study.history(db, db.get('study', row['id']).value, details=True)
+
+        page = metadata_read(library)
+        assert [v['id'] for v in page['versions']] == [v['id'] for v in old_read(library)['versions']]
+        assert len(study.history(library, value, before=page['next'], details=True)['versions']) == 8
+        for fn in (old_read, metadata_read):
+            print(fn.__name__, 'JSON bytes', len(json.dumps(fn(library), separators=(',', ':')).encode()))
+            measure(lambda db: json.dumps(fn(db), separators=(',', ':')), library)
         start = perf_counter()
         snapshot, sha = backup(root)
         copied = perf_counter()

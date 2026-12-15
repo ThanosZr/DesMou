@@ -45,6 +45,7 @@ function home(panel){
     const actions=node('div');actions.className='hero-actions';actions.append(button(el?'Αναζήτηση χώρου εργασίας':'Search workspace',discoveryOpen),button(tr('planner'),()=>workspaceOpen('planner')),button(tr('help'),()=>workspaceOpen('help')),
         button(el?'Οδήγηση στο Ocean Drive':'Drive Ocean Drive',()=>oceanDriveOpen(el)));card.append(actions);hero.append(card);
     if (['film','still'].includes(oceanPresentation())) hero.append(oceanFilmCredit(document));
+    if(!childNonce)panel.append(studyHomeEntry(panel.ownerDocument));
     panel.append(hero);if(!childNonce)panel.append(homeStories());
     const workflow=node('section');workflow.className='hero-workflow';workflow.append(node('h3',el?'Συνεργατική επίλυση θεμάτων μέσω Git':'Solve exam problems together through Git'),node('p',el?'Ο στόχος του DesMou είναι η οργανωμένη, ελέγξιμη συνεισφορά στη συλλογή θεμάτων και λύσεων της κοινότητας.':'DesMou is built around traceable contributions to the community’s collection of exam problems and solutions.'));
     const steps=node('div');steps.className='work-steps';for(const label of (el?['Επιλογή θέματος','Σύνταξη λύσης','Git branch / PR','Δύο έλεγχοι','Έγκριση']:['Choose problem','Write solution','Git branch / PR','Two reviews','Approval']))steps.append(node('span',label));workflow.append(steps);

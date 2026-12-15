@@ -232,3 +232,13 @@ The detail branch used D479–D481 independently. The integrated ledger maps tho
 **D515 · Playback.** The owner requested independent music, visible sound and automatic replay controls, selectable quality, and a click on the film to stop on the final image. Preserve pause as a separate action. Use the approved public master without a second audible soundtrack. Download on demand or accept the exact file locally. Keep 720p bundled. [Controls and verification](DESMOU_PLAYBACK_058.md).
 
 **D516 · Evidence.** Verify the pinned release in the browser workflow. The 0.57 browser run 49645206565 passed both scene jobs on the first attempt. Ubuntu long-session and macOS window passed on the second. The Linux reaping assertion repeated at tools/aux_windows_e2e.py on both attempts (D391 and D399). Report window closure, cancellation count and child exit, plus checkpoints during 500 cycles. Keep all original assertions and deadlines. No renderer, driving, or PDF engine changes.
+
+## 16 December 2026 · MegaKAR and study history
+
+**D517 · Observed base and scope.** Main and the 0.58.0 playback lab already pointed to 59355b23e4d4366a9a84c3b9a07d4e3e543b2883, tree 40b7bb34dd0c7e11aeb3ebf2dfa110e3842bd99c. The previous handoff described an earlier state of main. The 0.57.0 and 0.58.0 lab runs each passed 22 jobs, including checkout verification. The owner requested one 0.59.0 lab for study and MegaKAR. Retain all branches, publish once under D450 and keep promotion separate.
+
+**D518 · Owner direction.** DesMou remains the product. Use MegaKAR with the subtitle Knowledge & Academic Resources for academic material. The Home action sits above the presentation and opens local studies. Keep identity files, data formats, access scopes, media bytes and the completed sirtaki-video-v1 release unchanged. Notify the owner before any future upload or replacement of the Full HD file.
+
+**D519 · Local history.** Show every matching source version in pages of 24. Separate the notes and draft controls. Match the displayed revision on each disclosure, discard superseded reads and keep the current editor intact. The date describes the first opening of the source. Never restore deleted database history through this view. See [usage and checks](DESMOU_MEGAKAR_059.md).
+
+**D520 · Group acceptance.** The member dialog closes before the update completes. Wait for the selected group and the promoted member's admin flag before exercising Leave. An intentionally delayed local response reproduced the old last-admin warning. The historical CI failure alone cannot identify its cause. Keep the existing leave, retention and deletion assertions.

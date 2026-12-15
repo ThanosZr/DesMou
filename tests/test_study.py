@@ -93,6 +93,63 @@ class Study(unittest.TestCase):
                 library.save('study', r.entity_id, None, r.revision)
             self.assertEqual(study.history(library, target), dict(result, more=False))
 
+    def test_history_pages_ties_deleted_boundary_and_separate_disclosure(self):
+        library = self.api.library
+        rows = []
+        for i in range(52):
+            row = study.snapshot(library, REPO.swapcase() if i % 2 else REPO, PATH, f'{i:040x}', 'Page', 'x', i//35)
+            saved = self.note(row, 'private-note', 1)
+            rows.append(self.api.study_attempt(dict(id=row['id'], expected=saved['revision'], text='private-answer')))
+        study.snapshot(library, REPO, 'other.md', '0'*40, 'Elsewhere', 'x', 500)
+        study.snapshot(library, 'Other/Repo', PATH, '0'*40, 'Elsewhere', 'x', 501)
+        ordered = sorted(rows, key=lambda x: (-x['value']['seen'], x['id']))
+        anchor = ordered[0]['id']
+        calls = len(self.fake.calls)
+
+        def page(before):
+            result = self.api.study_history(dict(id=anchor, before=before))
+            self.assertNotIn('private-', repr(result))
+            for item in result['versions']:
+                self.assertEqual(set(item), {'id', 'revision', 'sha', 'seen', 'notes', 'draft', 'done'})
+                self.assertEqual((item['notes'], item['draft'], item['done']), (1, True, 0))
+            return result
+
+        first = page(None)
+        boundary = ordered[23]
+        library.save('study', boundary['id'], None, boundary['revision'])
+        study.snapshot(library, REPO, PATH, 'f'*40, 'Newer', 'x', 999)
+        second = page(first['next'])
+        last = page(second['next'])
+        pages = [first, second, last]
+        self.assertEqual([len(p['versions']) for p in pages], [24, 24, 4])
+        self.assertIsNone(last['next'])
+        self.assertEqual([v['id'] for p in pages for v in p['versions']], [r['id'] for r in ordered])
+        item = last['versions'][-1]
+        req = dict(id=item['id'], expected=item['revision'])
+        self.assertNotIn('private-answer', repr(self.api.study_notes(req)))
+        self.assertEqual(self.api.study_draft(req), {'text': 'private-answer'})
+        self.note(ordered[-1], 'changed', 1)
+        for read in (self.api.study_notes, self.api.study_draft):
+            with self.assertRaises(RevisionConflict):
+                read(req)
+        self.assertEqual(len(self.fake.calls), calls)
+
+    def test_history_rejects_bad_cursors_and_unknown_heads(self):
+        row = self.open()['study']
+        ident = row['id']
+        for before in (False, 1, [], {}, dict(id='bad', seen=3), dict(id=ident, seen=False),
+                       dict(id=ident, seen=-1), dict(id=ident, seen=2**40), dict(id=ident, seen=0, text='x')):
+            with self.assertRaises(ValueError):
+                self.api.study_history(dict(id=ident, before=before))
+        for request in (None, {}, dict(id=ident), dict(id=[], before=None), dict(id=ident, before=None, path=PATH)):
+            with self.assertRaises(ValueError):
+                self.api.study_history(request)
+        with self.assertRaises(ValueError):
+            self.api.study_notes(dict(id=ident, expected=None))
+        self.api.library.save('study', ident, None, row['revision'])
+        with self.assertRaises(KeyError):
+            self.api.study_history(dict(id=ident, before=None))
+
     def test_rehearsal_private_counts_after_clear_and_no_install(self):
         import io
         import json

@@ -59,14 +59,34 @@ def snapshot(library, repo, path, sha, title, text, now):
     return {'id': ident, 'revision': row.revision, 'value': row.value}
 
 
-def history(library, value):
-    # Bound retained metadata, including when many revisions have the same timestamp.
+def history(library, value, *, before=None, details=False):
+    """Current heads of the same solution, ordered by first opening then stable ID."""
+    cursor = None
+    if before is not None:
+        if (type(before) is not dict or set(before) != {'seen', 'id'}
+                or type(before['seen']) is not int or not 0 <= before['seen'] < 2**40
+                or type(before['id']) is not str or not ID.fullmatch(before['id'])):
+            raise ValueError('invalid history cursor')
+        cursor = (-before['seen'], before['id'])
     repo = value['repo'].lower()
+
+    def summaries(rows):
+        for row in rows:
+            data = row.value
+            if data['repo'].lower() != repo or data['path'] != value['path']:
+                continue
+            if cursor is not None and (-data['seen'], row.entity_id) <= cursor:
+                continue
+            item = dict(id=row.entity_id, sha=data['sha'], seen=data['seen'], notes=len(data['notes']))
+            if details:
+                item.update(revision=row.revision, draft='attempt' in data, done=len(data.get('done', [])))
+            yield item
+
     with library.current('study') as rows:
-        versions = ({'id': r.entity_id, 'sha': r.value['sha'], 'seen': r.value['seen'],
-                     'notes': len(r.value['notes'])} for r in rows
-                    if r.value['repo'].lower() == repo and r.value['path'] == value['path'])
-        recent = heapq.nlargest(25, versions, key=lambda version: version['seen'])
+        recent = heapq.nsmallest(25, summaries(rows), key=lambda v: (-v['seen'], v['id']))
+    if details:
+        next_page = {k: recent[23][k] for k in ('seen', 'id')} if len(recent) > 24 else None
+        return {'versions': recent[:24], 'next': next_page}
     return {'versions': recent[:24], 'more': len(recent) > 24}
 
 

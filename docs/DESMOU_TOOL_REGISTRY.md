@@ -36,3 +36,7 @@ E03/E04 supply course/exam metadata and published schedule revisions to core T00
 
 ## S007 extension — Discovery and guidance (T006/T007/T011 staged)
 M04 illustrative sources are now the two user-provided Discord search ZIPs (static inspection, no deployment or code import; see DESMOU_SOURCES.md). Adapt their lexical/optional semantic ideas to app-native Navigator and approved community adapters at T011. Add internal capabilities named Unified Search, Guided Study, Docs/Tools Help and Navigator (PLANNED, staged through T006–T011; not installed or verified). Optional external AI consultation remains a later user-initiated external integration/fallback, not a core dependency. All routes link actual available resources; no unauthorized source access or invented tool availability. See DESMOU_UX_SEARCH_GUIDANCE.md.
+
+## S007 · MegaKAR · 0.59.0
+
+Internal access to [studies and notes](DESMOU_MEGAKAR_059.md), available locally from Home, Documents and Navigator. Course exams and shared solutions retain their existing catalogue, GitHub and cache requirements. The entry does not publish private material. Independent review and live R52 verification remain separate.

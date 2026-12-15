@@ -99,3 +99,11 @@ The picture of Miami Beach at dusk (D378, D385) is the identity's scene: the sta
 ### Suggested prompt to Claude
 
 > Review branch `design/desmou-branding` of `ThanosZr/DesMou`, especially `docs/DESMOU_BRAND_GUIDE.md` and `web/brand/desmou/preview.html`. Adopt DesMou — Connect. Study. Create. as the user-facing brand (original SVG icon, logo and animation supplied). Propose a separate, carefully scoped integration branch based on the latest `main`; preserve all functionality (the identifiers: see item 3 above, D378). Start with a read-only audit of current branding touchpoints and provide the proposed edits before merging anything. Favor a clean, social-first UI with the provided mint/teal/navy identity, without pink. Do not delay startup for the splash or repeat animation during ordinary navigation; respect reduced motion. Verify both themes, mobile and desktop, accessibility and existing tests.
+
+## Academic resources · D518
+
+**MegaKAR**
+
+Knowledge & Academic Resources
+
+Use this secondary name for exam papers, shared solutions and private study tools inside DesMou. Keep the same English subtitle in both languages. Place it above the Home presentation with a localized action, in the study library, alongside course exams and solutions, and in the published solutions view. Navigator can open the same library. Keep DesMou as the application title, primary mark, entry identity and package name.

@@ -89,6 +89,11 @@ const FEATURES = [
     tour: [FS('#inbox', null, 'Open the Inbox.', 'Άνοιξε τα Εισερχόμενα.'),
       FS('.inbox-attach', 'inbox', '“Attach…”: choose the course, the exam and the problem.', '«Επισύναψη…»: διάλεξε μάθημα, εξέταση και θέμα.')] },
   // ---------------------------------------------------------------- documents
+  { id: 'megakar', section: 'docs', icon: '📚', title: { en: 'MegaKAR', el: 'MegaKAR' },
+    text: { en: 'Knowledge & Academic Resources. Open studies and notes from Home. Choose a course for past papers, shared solutions and discussion with other students. Your own notes and drafts stay on this device.',
+      el: 'Knowledge & Academic Resources. Άνοιξε τις μελέτες και τις σημειώσεις σου από την Αρχική. Σε κάθε μάθημα θα βρεις παλιά θέματα, λύσεις της κοινότητας και συζητήσεις με συμφοιτητές. Οι σημειώσεις και τα πρόχειρά σου μένουν στη συσκευή σου.' },
+    open: { call: 'studyLibrary' }, cues: ['megakar'], keys: ['megakar', 'knowledge academic resources'],
+    ask: { en: 'what is MegaKAR?', el: 'τι είναι το MegaKAR;' }, next: ['exams', 'editor', 'github'] },
   { id: 'editor', section: 'docs', icon: '✍️', title: { en: 'Solutions in Markdown and LaTeX', el: 'Λύσεις σε Markdown και LaTeX' },
     text: { en: 'The editor is in “Documents · Editor” on the left: a new Markdown or LaTeX solution, saved as you type, with a preview of the formulas (KaTeX). From a PDF: “✍️ New solution beside”.', el: 'Ο editor είναι στα «Έγγραφα · Editor» αριστερά: νέα λύση Markdown ή LaTeX, με αυτόματη αποθήκευση και προεπισκόπηση των τύπων (KaTeX). Από ένα PDF: «✍️ Νέα λύση δίπλα».' },
     open: { view: 'docs' }, need: 'katex', cues: ['γραψ', 'γραφ', 'λυσ', 'write', 'markdown', 'latex', 'editor'], /* not 'solution': “upload a solution” is the upload guide */

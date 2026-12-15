@@ -869,6 +869,7 @@ function shellThreadsDraw() {
   }
 }
 function shellGrid(body, c, exams, folders, artifacts) {
+  body.append(studyResourceMark(body.ownerDocument));
   if (typeof chatThreadsLoad === 'function') chatThreadsLoad(); // D340: the threads' counts, without opening the chat
   const rows = [...exams, ...folders, ...artifacts];
   const years = [...new Set(rows.map((r) => String(r.year ?? '?')))].sort().reverse();

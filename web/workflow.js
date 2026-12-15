@@ -440,6 +440,7 @@ function wfPubFile(item,label,kind,max){
 }
 function wfPublishedCard(root,s){
     const card=plannerCard(root,wfw('published'));card.dataset.wfPublished='1';card.classList.add('wf-pub-card');
+    card.prepend(studyResourceMark(root.ownerDocument));
     if(!s.config.repo)return;
     card.append(node('p',wfw('pubHint')));
     const filter=wfInput(wf.pubFilter,60,x=>{wf.pubFilter=x;wf.pubLimit=60;wfDraw();},'search');filter.placeholder=wfw('pubFilter');filter.setAttribute('aria-label',wfw('pubFilter'));filter.dataset.wfPubFilter='1';
@@ -756,7 +757,7 @@ function wfBoardRow(row,item,max){
 function wfBoardDraw(el,c){
     const b=wf.board,items=wfBoardItems(b,c.id),max=b?.max_pdf||10485760;
     const head=node('div');head.className='wf-bhead';
-    const titles=node('div');titles.append(node('h3',wfw('bTitle')),node('p',wfw('bIntro',b?.repo||'GitHub')));
+    const titles=node('div');titles.append(studyResourceMark(el.ownerDocument),node('h3',wfw('bTitle')),node('p',wfw('bIntro',b?.repo||'GitHub')));
     const when=node('p',wf.boardLoading?wfw('bReading'):b?.read_at?wfw('bRead',wfWhen(b.read_at)):wfw('bNever'));when.className='wf-muted';when.dataset.wfRead=b?.read_at?'1':'';titles.append(when);
     const refresh=wfIco(button(wfw('bRefresh'),()=>wfBoardRefresh()),'refresh');refresh.className='wf-refresh';refresh.dataset.wfBoardRefresh='1';refresh.disabled=wf.boardLoading;
     head.append(titles,refresh);

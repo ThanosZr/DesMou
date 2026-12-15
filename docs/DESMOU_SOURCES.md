@@ -225,3 +225,7 @@ Original parametric route, landscape, maritime geometry, vegetation clusters, ma
 ## 0.58 · Brisa – Sirtaki
 
 The owner approved public distribution of the finished DesMou film with its original music and stereo effects. [sirtaki-video-v1](https://github.com/ThanosZr/DesMou/releases/tag/sirtaki-video-v1) points to the existing main commit 11591bd612e3d531ec57980af6ca08701ba686f9. Its only uploaded asset is DesMou-Sirtaki-Final.mp4, 1920 × 1080, 720 frames at 24 fps, 71,241,984 bytes. Both the reviewed file and GitHub report SHA-256 dce252cb955e8856dc6dbaf1f13caeccc9c19cd1ceb85371634d9ecd52320445. The container metadata identifies the title, encoder and original score. No source project, alternate take or private reference accompanies the release.
+
+## 0.59.0 · Academic resources
+
+The secondary name and English subtitle are owner-provided. The interface uses existing text and theme styles. Tests use synthetic records and the existing offline fixtures. No new asset, runtime dependency, public data source or redistribution. The previously verified 1080p release remains unchanged.
