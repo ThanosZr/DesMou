@@ -20,7 +20,9 @@ Chromium's spare renderer disabled (test-only switch, never the production comma
 
 OPT-030 attribution options (test-only, nothing changes in the product):
 `--views courses|documents` opens only course views or only PDF views instead of the
-alternating mix, so the two kinds of moved content can be compared;
+alternating mix, so the two kinds of moved content can be compared.
+The independent 0x8 cell cycles the same eight tabs inside a single group, with
+no popups. It is never included in the original all-cells matrix.
 `--memory-infra` adds to every closed-state sample a Chromium memory dump per process role
 (allocators and private footprint, tools.memory_infra) and, on Linux, PSS by mapping
 class, and reports their trend per 100 cycles; `--idle-probe S` samples the process roles
@@ -353,6 +355,46 @@ RENDERED_JS = '''()=>{const t=dockTabs().find(v=>v.kind==="document"), p=t && do
     return !t || !p || !!p.dataset.pdfReady}'''
 
 
+# OPT-093. No additional windows. Return to the reference tab after eight
+# ordinary tab switches, checking actual teardown, remount and page decoding.
+TAB_SETUP_JS = '''ids=>{
+    for(const id of ids)if(dockGroupOf(id).id!=="left" && !dockPlace(id,"tab",{group:"left"}))
+        throw Error("cannot group tabs");
+    dockActivate("left",ids[0]);
+}'''
+TAB_LAP_JS = '''async ids=>{
+    if (dockGroupOf(ids[0])?.active!==ids[0] || !ids.every(id=>dockGroupOf(id).id==="left"))
+        throw Error("expected a single active tab group");
+    let previous=ids[0], mounts=0, rasters=0;
+    for (const id of [...ids.slice(1),ids[0]]) {
+        if (dockMounts.has(id)) throw Error("target was already mounted");
+        dockActivate("left",id);
+        const panel=dockMounts.get(id)?.panel;
+        if (!panel?.isConnected || panel.ownerDocument!==document || dockMounts.has(previous) || auxHosts.size)
+            throw Error("tab lifecycle changed");
+        mounts++;
+        if (dockTabs().find(v=>v.id===id).kind==="document") {
+            const start=performance.now();
+            while (!panel.dataset.pdfReady) {
+                if (panel.dataset.pdfError || performance.now()-start>30000) throw Error("PDF not ready");
+                await new Promise(resolve=>setTimeout(resolve,10));
+            }
+            rasters++;
+        }
+        previous=id;
+    }
+    return [mounts,rasters];
+}'''
+
+
+def tab_lap(s, ids, kinds):
+    start = time.perf_counter()
+    counts = s.page.evaluate(TAB_LAP_JS, ids)
+    if counts != [8, 8 if kinds == 'documents' else 0] or len(s.context.pages) != 1:
+        raise Failure('unexpected tab or page count')
+    return (time.perf_counter() - start) * 1000
+
+
 def cycle(s, ids, windows, method, base_windows, while_open=None, n=0, stats=None, cascade=False):
     """Detach all views into `windows` separate windows, verify, return them by `method`.
 
@@ -507,6 +549,8 @@ def run_cell(pw, server, refs, mode, windows, views, cycles, extra_args=(), casc
     s, failed_start = start_session(pw, server, mode, extra_args, memory_infra)
     try:
         ids = open_views(s, refs, views, kinds)
+        if not windows:
+            s.page.evaluate(TAB_SETUP_JS, ids)
         s.poll(RENDERED_JS, None, 30, 'first view rendered')
         visible = os_windows()
         base_windows = None if visible is None else len(visible)
@@ -538,7 +582,14 @@ def run_cell(pw, server, refs, mode, windows, views, cycles, extra_args=(), casc
         checkpoint(0)
         stats = {'main_hidden_at_click': 0, 'main_unfocused_at_click': 0, 'aux_ready_ms': []}
         sample_at = sample_points(cycles)
+        laps = []
         for n in range(1, cycles + 1):
+            if not windows:
+                laps.append(tab_lap(s, ids, kinds))
+                if n in sample_at:
+                    samples.append(settled_snapshot(s, ids, 'cycle %d' % n))
+                    checkpoint(n)
+                continue
             method = RETURNS[(n - 1) % len(RETURNS)]
             # One sample while the separate windows are open, in the first and last cycle.
             hook = open_sampler(samples, n, windows) if n in (1, cycles) else None
@@ -559,7 +610,10 @@ def run_cell(pw, server, refs, mode, windows, views, cycles, extra_args=(), casc
         return {
             'cell': '%dx%d' % (windows, views), 'windows': windows, 'views': views, 'cycles': cycles,
             'view_kinds': kinds, 'browser_version': s.browser.version,
-            'return_methods': methods, 'detach_all_ms': distribution(detach), 'return_all_ms': distribution(back),
+            'return_methods': methods,
+            **({'tab_lap_ms': distribution(laps), 'remounts': len(laps)*views,
+                'decoded': len(laps)*views if kinds == 'documents' else 0} if not windows else
+               {'detach_all_ms': distribution(detach), 'return_all_ms': distribution(back)}),
             'samples': samples,
             # One-time growth of the first cycle (registry, caches, first window) is reported
             # apart from the steady state after it, which is what a leak would show.
@@ -572,7 +626,7 @@ def run_cell(pw, server, refs, mode, windows, views, cycles, extra_args=(), casc
             'pdf_slots_free': slots_free(server), 'long_tasks': last['app']['long_tasks'],
             'session_launch_to_ready_ms': s.ready_ms, 'failed_session_start': failed_start,
             'main_hidden_at_click': stats['main_hidden_at_click'], 'main_unfocused_at_click': stats['main_unfocused_at_click'],
-            'aux_open_to_ready_ms': distribution([x for x in stats['aux_ready_ms'] if x is not None]),
+            'aux_open_to_ready_ms': distribution([x for x in stats['aux_ready_ms'] if x is not None]) if windows else None,
             'aux_failures': s.page.evaluate('()=>auxFailures'), 'shed_connections': server.shed_connections,
             'pdf_failures': dict(server.pdf_failures),
             'switches': list(extra_args), 'layout': 'cascade' if cascade else 'stacked',
@@ -710,7 +764,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('--mode', choices=('headed', 'headless'), default='headed')
     parser.add_argument('--cycles', type=int, default=100)
-    parser.add_argument('--cells', default='all', help='comma list WxV, e.g. 1x1,4x8')
+    parser.add_argument('--cells', default='all', help='comma list WxV, e.g. 1x1,4x8 or 0x8 for the separate tab control')
     parser.add_argument('--probe', action='store_true', help='also run the process-role / spare-renderer probe')
     parser.add_argument('--arm', choices=sorted(ARMS), default='default',
                         help='test-only Chromium switches for an experiment (never the production command)')
@@ -732,6 +786,8 @@ def main(argv=None):
         parser.error('cycles out of range')
     cells = CELLS if args.cells == 'all' else [tuple(int(x) for x in c.split('x')) for c in args.cells.split(',')]
     for c in cells:
+        if cells == [(0, 8)] and args.views != 'mixed' and args.layout == 'stacked' and not args.probe:
+            continue
         if c not in CELLS:
             parser.error('unsupported cell %dx%d' % c)
     from playwright.sync_api import sync_playwright
@@ -778,7 +834,7 @@ def main(argv=None):
                 write_report(args.out, report)
             print(json.dumps({'cell_done': cell['cell'], 'arm': args.arm, 'layout': args.layout, 'views': args.views,
                               'browser_version': cell['browser_version'], 'wall_s': cell['wall_s'], 'warmup': cell['warmup_cycle0_to_1'],
-                              'steady_growth': cell['growth_cycle1_to_last'], 'detach_ms': cell['detach_all_ms'],
+                              'steady_growth': cell['growth_cycle1_to_last'], **({'tab_lap_ms': cell['tab_lap_ms']} if not windows else {'detach_ms': cell['detach_all_ms']}),
                               'launch_to_ready_ms': cell['session_launch_to_ready_ms'], 'failed_start': cell['failed_session_start'],
                               'orphans': cell['orphans_after_last_cycle'], 'aux_open_to_ready_ms': cell['aux_open_to_ready_ms'],
                               'long_trend': cell['long_trend'],

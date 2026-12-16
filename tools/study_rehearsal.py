@@ -1,5 +1,6 @@
 """Prepare or open a dedicated, synthetic S007 recovery exercise."""
 import argparse
+import hashlib
 from contextlib import closing, contextmanager
 from pathlib import Path
 import sqlite3
@@ -29,7 +30,7 @@ def sources():
         yield n, text, git_blob_sha(text.encode('utf-8'))
 
 
-def prepare(folder):
+def prepare(folder, *, statement=False):
     """Make only new files. No user database or credentials are consulted."""
     folder.mkdir(mode=0o700)
     with tempfile.TemporaryDirectory() as tmp:
@@ -42,6 +43,13 @@ def prepare(folder):
                 value = dict(entry['value'], done=[line], attempt='1 + 1/4' if n == 1 else '1 + 1/4 + 1/16',
                              notes=[dict(line=line, text='Έλεγξε τον λόγο της σειράς.', updated=1796000100+n)])
                 library.save('study', entry['id'], value, entry['revision'])
+                if n == 1 and statement:
+                    from tests.test_pdf_preview import fixture
+                    pdf = fixture()
+                    with (folder / 'statement.pdf').open('xb') as out:
+                        out.write(pdf)
+                    digest_pdf = hashlib.sha256(pdf).hexdigest()
+                    library.save('study_page', study.bookmark_key(entry['id'], digest_pdf), dict(page=2, zoom=115))
                 with (folder / ('first.md' if n == 1 else 'current.md')).open('xb') as out:
                     out.write(text.encode('utf-8'))
         source, sha256 = backup(root)
@@ -73,13 +81,16 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action', choices=('prepare', 'open'))
     parser.add_argument('folder', type=Path)
+    parser.add_argument('--statement', action='store_true', help='prepare a two-page PDF bookmarked in revision 1')
     parser.add_argument('--lang', choices=('el', 'en'), default='el')
     args = parser.parse_args(argv)
     try:
         folder = args.folder.absolute()
         if args.action == 'prepare':
-            print(prepare(folder))
+            print(prepare(folder, statement=args.statement))
         else:
+            if args.statement:
+                parser.error('--statement applies only to prepare')
             with exercise(folder, args.lang) as url:
                 if not webbrowser.open(url):
                     raise OSError('browser unavailable')

@@ -623,8 +623,19 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-  # OPT-092. Both sessions use one runner and display, independent of the existing mixed soak.
+  # OPT-093. Reverse the paired order. Keep the mixed soak and add a separate single-window control.
   window-content:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - workload: window-content
+            flags: --reverse
+            reports: soak-content-*.json
+          - workload: window-tabs
+            flags: --reverse --tabs-only
+            reports: soak-tabs-*.json
+    name: ${{ matrix.workload }}
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     env:
@@ -642,13 +653,13 @@ jobs:
         run: |
           python -m pip install playwright==1.51.0 psutil==7.0.0 pypdfium2==5.8.0 Pillow==12.3.0
           sudo apt-get update -q && sudo apt-get install -y --no-install-recommends x11-utils xvfb
-      - name: Compare eight course views with eight PDF views across four windows
-        run: xvfb-run -a -s "-screen 0 1920x1200x24" python -m tools.window_content
+      - name: Compare eight PDF views with eight course views
+        run: xvfb-run -a -s "-screen 0 1920x1200x24" python -m tools.window_content ${{ matrix.flags }}
       - name: Keep both synthetic reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: window-content
-          path: soak-content-*.json
+          name: ${{ matrix.workload }}
+          path: ${{ matrix.reports }}
           if-no-files-found: ignore
           retention-days: 14

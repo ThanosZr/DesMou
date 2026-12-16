@@ -1,7 +1,7 @@
 'use strict';
 const fs=require('node:fs'),assert=require('node:assert/strict');
 const {chromium}=require('playwright');
-const {origin,secret,exam,phase,target,expected,source}=JSON.parse(fs.readFileSync(0,'utf8'));
+const {origin,secret,exam,phase,target,expected,source,statement}=JSON.parse(fs.readFileSync(0,'utf8'));
 
 async function run(){
     const browser=await chromium.launch({channel:'chrome',headless:true});
@@ -284,6 +284,35 @@ async function run(){
                 assert(await full.evaluate(d=>d.scrollWidth<=d.clientWidth+1));
             }
             await snap(p,'local-study');
+            const localPdf=full.locator('.study-statement-picker');
+            await localPdf.locator('summary').press('Enter');
+            await localPdf.locator('.study-pdf-cache').tap();
+            await localPdf.getByText('Δεν βρέθηκε μοναδικό',{exact:false}).waitFor();
+            const upload=localPdf.locator('input[type=file]');
+            const bytes=Buffer.from(statement,'base64');
+            await upload.setInputFiles({name:'thema.pdf',mimeType:'application/pdf',buffer:Buffer.concat([bytes,Buffer.from(' ')])});
+            await localPdf.getByText('Αυτό το PDF δεν έχει',{exact:false}).waitFor();
+            assert.equal(await full.locator('.study-pdf').count(),0);
+            assert.deepEqual(routes.slice(before),['reconnect','reconnect','statement','page']);
+            await p.setViewportSize({width:320,height:345});
+            assert(await localPdf.evaluate(d=>d.scrollWidth<=d.clientWidth+1));
+            await p.setViewportSize({width:390,height:844});
+            await snap(p,'pdf-choice');
+            const uploadRequest=p.waitForRequest('**/study/statement/file');
+            const rendered=p.waitForResponse('**/api/pdf-preview');
+            const pdfPicker=p.waitForEvent('filechooser');
+            await localPdf.getByRole('button',{name:'Επιλογή PDF'}).press('Enter');
+            await (await pdfPicker).setFiles({name:'renamed-local.pdf',mimeType:'application/pdf',buffer:bytes});
+            const request=await uploadRequest;
+            assert.equal(request.headers()['content-type'],'application/pdf');
+            assert(!JSON.stringify(request.headers()).includes('renamed-local'));
+            assert.equal(require('node:crypto').createHash('sha256').update(await (await rendered).body()).digest('hex'),expected);
+            const view=full.locator('.study-pdf[data-pdf-ready="'+target+':115"]');
+            await view.waitFor();
+            assert(await full.locator('[data-study-steps]').isHidden());
+            assert.equal(await localPdf.count(),0);
+            await view.locator('.pdf-viewport').scrollIntoViewIfNeeded();
+            await snap(p,'restored-statement');
             await full.locator('.study-try').tap();
             const local=full.locator('[data-study-attempt]');
             assert.equal(await local.inputValue(),'Ενέργεια = 4/3 + 0');
@@ -294,11 +323,14 @@ async function run(){
             assert((await wrote).ok());
             await full.locator('.study-attempt [role=status]').filter({hasText:'Αποθηκεύτηκε'}).waitFor();
             const refresh=p.waitForResponse('**/study/recent');
+            const released=p.waitForResponse('**/study/release');
             await local.press('Escape');
+            assert((await released).ok());
             await refresh;
             await full.waitFor({state:'detached'});
             await toggle.waitFor();
-            assert.deepEqual(routes.slice(before),['reconnect','reconnect','attempt','recent']);
+            assert.deepEqual(routes.slice(before).filter(r=>r!=='release'),
+                ['reconnect','reconnect','statement','page','page','file','attempt','recent']);
             assert.deepEqual(errors,[]);
             console.log('Restored and edited draft and note. Reopened only an exact local Markdown file offline.');
             return;
@@ -314,6 +346,10 @@ async function run(){
             assert.equal(await full.locator('[data-study-attempt]').inputValue(),'Ενέργεια = 4/3');
             assert(await full.locator('[data-study-steps]').isHidden());
             assert.equal(await full.locator('.study-pdf-open').count(),0);
+            await full.locator('.study-statement-picker summary').tap();
+            await full.locator('.study-pdf-cache').tap();
+            await full.locator('.study-pdf[data-pdf-ready="'+target+':115"]').waitFor();
+            assert(await full.locator('[data-study-steps]').isHidden());
             await full.locator('header button').first().click();
             await full.waitFor({state:'detached'});
             assert(await cached.evaluate(b=>document.activeElement===b));

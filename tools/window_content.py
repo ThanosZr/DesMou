@@ -1,4 +1,5 @@
-"""OPT-092. Matched 4x8 course and PDF sessions on the same Linux display."""
+"""OPT-092/093. Paired PDF and course sessions on one Linux display with or without popups."""
+import argparse
 import json
 from pathlib import Path
 import subprocess
@@ -12,15 +13,20 @@ POINTS = list(range(100, CYCLES + 1, 100))
 KINDS = ('courses', 'documents')
 
 
-def check(report, kind):
+def check(report, kind, tabs_only=False):
     """Reject incomplete runs and mismatched sampling before comparing any slopes."""
     if (report['window_soak'] != 'passed' or report['failed_cells'] or len(report['cells']) != 1
             or report['mode'] != 'headed' or report['os_window_identity'] != 'xwininfo'
             or report['memory_infra'] or report['arm'] != 'default' or report['layout'] != 'stacked'):
         raise ValueError('incompatible soak')
     cell = report['cells'][0]
-    if (cell['view_kinds'] != kind or (cell['windows'], cell['views'], cell['cycles']) != (4, 8, CYCLES)
-            or cell['return_methods'] != {'default': 167, 'reset': 167, 'os_close': 166}
+    if tabs_only:
+        if (cell.get('remounts') != 8*CYCLES or cell.get('decoded') != (8*CYCLES if kind == 'documents' else 0)
+                or len(cell['samples']) != 11):
+            raise ValueError('incomplete viewer control')
+    returns = dict(default=167, reset=167, os_close=166) if not tabs_only else dict(default=0, reset=0, os_close=0)
+    if (cell['view_kinds'] != kind or (cell['windows'], cell['views'], cell['cycles']) != (0 if tabs_only else 4, 8, CYCLES)
+            or cell['return_methods'] != returns
             or not cell['pdf_slots_free'] or any(n != 0 for n in cell['orphans_after_last_cycle'].values())):
         raise ValueError('unexpected workload or incomplete cleanup')
     closed = [s for s in cell['samples'] if 'windows open' not in s['label']]
@@ -35,8 +41,8 @@ def check(report, kind):
     return cell
 
 
-def compare(courses, documents):
-    a, b = [check(report, kind) for report, kind in zip((courses, documents), KINDS)]
+def compare(courses, documents, *, tabs_only=False):
+    a, b = [check(report, kind, tabs_only) for report, kind in zip((courses, documents), KINDS)]
     if (a['browser_version'] != b['browser_version'] or courses['platform'] != documents['platform']
             or courses['python'] != documents['python']):
         raise ValueError('different hosts or browsers')
@@ -52,10 +58,12 @@ def compare(courses, documents):
             values['browser'] = trend['browser_kib']
             if 'renderer' in trend['by_role_kib_per_100_cycles']:
                 values['renderer'] = trend['by_role_kib']['renderer']
+            if 'browser' in trend['by_role_kib_per_100_cycles']:
+                values['main'] = trend['by_role_kib']['browser']
         mappings = trend['renderer_pss_classes']
         if mappings and not mappings['missing'] and mappings['cycles'] == POINTS:
             values['anonymous'] = mappings['series_kib']['anonymous']
-    for name in ('browser', 'renderer', 'anonymous'):
+    for name in ('browser', 'renderer', 'anonymous', 'main'):
         left, right = (series[k].get(name) for k in KINDS)
         if not left or not right or len(left) != len(POINTS) or len(right) != len(POINTS):
             result['unavailable'].append(name)
@@ -67,14 +75,21 @@ def compare(courses, documents):
     return result
 
 
-def main():
-    reports = []
-    for kind in KINDS:
-        path = Path('soak-content-' + kind + '.json')
-        subprocess.run([sys.executable, '-m', 'tools.window_soak', '--cells', '4x8', '--cycles', str(CYCLES),
-                        '--views', kind, '--out', str(path)], check=True)
-        reports.append(json.loads(path.read_text(encoding='utf-8')))
-    print(json.dumps({'content_comparison': compare(*reports)}))
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--reverse', action='store_true', help='measure documents before courses')
+    parser.add_argument('--tabs-only', action='store_true', help='remount the eight tabs without auxiliary windows')
+    args = parser.parse_args(argv)
+    reports = {}
+    order = KINDS[::-1] if args.reverse else KINDS
+    for kind in order:
+        path = Path(('soak-tabs-' if args.tabs_only else 'soak-content-') + kind + '.json')
+        print(json.dumps({'starting': kind, 'tabs_only': args.tabs_only}), flush=True)
+        subprocess.run([sys.executable, '-m', 'tools.window_soak', '--cells', '0x8' if args.tabs_only else '4x8',
+                        '--cycles', str(CYCLES), '--views', kind, '--out', str(path)], check=True)
+        reports[kind] = json.loads(path.read_text(encoding='utf-8'))
+    result = compare(**reports, tabs_only=args.tabs_only)
+    print(json.dumps({'content_comparison': result, 'order': order, 'tabs_only': args.tabs_only}))
 
 
 if __name__ == '__main__':

@@ -14,6 +14,10 @@ def key(repo, path, sha):
     return 'study-' + hashlib.sha256((repo.lower() + '\0' + path + '\0' + sha).encode()).hexdigest()
 
 
+def bookmark_key(ident, digest):
+    return hashlib.sha256((ident + ':' + digest).encode()).hexdigest()
+
+
 def valid_text(text, limit):
     return (type(text) is str and len(text) <= limit
             and all(c in '\n\t' or (ord(c) >= 32 and ord(c) != 127 and not 0xD800 <= ord(c) <= 0xDFFF) for c in text))

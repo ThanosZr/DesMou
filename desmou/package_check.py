@@ -4,6 +4,7 @@ No window, no network and no user workspace: it reads the bundled interface file
 SQLite (FTS5 for search), OpenSSL's certificate authorities and the fallback of desmou.tls, the
 PDF renderer's state, and the DesMou modules present. tools/build_app.py runs it inside every
 build; the report is redacted (counts, versions and booleans, no paths of the person)."""
+import hashlib
 import importlib
 import json
 from pathlib import Path
@@ -37,7 +38,10 @@ def study_roundtrip():
         value = dict(row['value'], attempt='example', done=[1],
                      notes=[dict(line=1, text='example note', updated=2)])
         saved = db.save('study', row['id'], value, row['revision'])
-        mark = db.save('study_page', 'b'*64, dict(page=768, zoom=115))
+        # Header-only sample for the identity check. No renderer is required or invoked here.
+        sample = b'%PDF-1.4\n%%EOF'
+        digest = hashlib.sha256(sample).hexdigest()
+        mark = db.save('study_page', study.bookmark_key(row['id'], digest), dict(page=768, zoom=115))
         # Keep a cleared draft and a removed bookmark in the shipped rehearsal.
         other = study.snapshot(db, value['repo'], value['path'], 'c'*40, 'Earlier', 'x', 0)
         first = db.save('study', other['id'], dict(other['value'], attempt='cleared'), other['revision'])
@@ -57,7 +61,11 @@ def study_roundtrip():
         page = reopened.recent_studies()
         api = WorkflowAPI(reopened.paths.root, credentials=Credentials(MemoryStore()))
         local = api.study_reconnect(dict(id=row['id'], expected=edited.revision, sha=value['sha'], mode='file'))
-        return (local['study']['value'] == edited.value and local['text'] is None and local['figures'] == {}
+        pinned = api.study_statement(dict(id=row['id'], expected=edited.revision), sample, mark.revision)
+        if pinned['mark']['value'] != mark.value or pinned['file'] != digest or api.statement_bytes(digest) != sample:
+            return False
+        api.study_release({'lease': pinned['lease']})
+        return (api.statement_bytes(digest) is None and local['study']['value'] == edited.value and local['text'] is None and local['figures'] == {}
                 and reopened.get('study', row['id']) == edited and db.get('study', row['id']) == saved
                 and page['next'] is None and [r['id'] for r in page['items']] == [row['id'], other['id']]
                 and page['items'][0]['revision'] == edited.revision and not page['items'][1]['draft'])

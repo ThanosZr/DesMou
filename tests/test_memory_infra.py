@@ -258,8 +258,8 @@ class WindowContent(unittest.TestCase):
             points = [100, 200, 300, 400, 500]
             series = [2000 + slope*n//100 for n in points]
             trend = dict(cycles=points, metric='pss', browser_kib=series, processes=[12]*5,
-                         heap_bytes_per_100_cycles=50, by_role_kib={'renderer': series},
-                         by_role_kib_per_100_cycles={'renderer': slope},
+                         heap_bytes_per_100_cycles=50, by_role_kib={'renderer': series, 'browser': series},
+                         by_role_kib_per_100_cycles={'renderer': slope, 'browser': slope},
                          renderer_pss_classes=dict(cycles=points, missing=[], series_kib={'anonymous': series}))
             cell = dict(samples=samples, long_trend=trend, browser_version='test', view_kinds=kind,
                         windows=4, views=8, cycles=500, pdf_slots_free=True,
@@ -274,7 +274,7 @@ class WindowContent(unittest.TestCase):
         a, b = self.pair()
         result = compare(a, b)
         self.assertEqual(result['unavailable'], [])
-        for name in ('renderer', 'anonymous', 'browser'):
+        for name in ('renderer', 'anonymous', 'browser', 'main'):
             self.assertEqual(result['kib_per_100_cycles'][name],
                              dict(courses=17, documents=12, documents_minus_courses=-5))
         b['cells'][0]['long_trend']['renderer_pss_classes']['missing'] = [300]
@@ -283,6 +283,26 @@ class WindowContent(unittest.TestCase):
         self.assertNotIn('anonymous', partial['kib_per_100_cycles'])
         a['cells'][0]['long_trend']['metric'] = 'rss'
         self.assertEqual(compare(a, b)['kib_per_100_cycles'], {})
+
+    def test_tab_control_requires_all_decodes_and_no_popups(self):
+        from tools.window_content import compare
+        courses, documents = self.pair()
+        for report in (documents, courses):
+            cell = report['cells'][0]
+            cell['samples'].pop(1)
+            cell.update(windows=0, remounts=4000, decoded=4000 if report is documents else 0,
+                        return_methods=dict(default=0, reset=0, os_close=0))
+        result = compare(documents=documents, courses=courses, tabs_only=True)
+        self.assertEqual(result['kib_per_100_cycles']['browser']['documents_minus_courses'], -5)
+        with self.assertRaises(ValueError):
+            compare(courses, documents)
+        for changes in (dict(decoded=3999), dict(remounts=3999), dict(windows=1)):
+            cell = documents['cells'][0]
+            before = cell.copy()
+            cell.update(changes)
+            with self.assertRaises(ValueError):
+                compare(courses, documents, tabs_only=True)
+            cell.update(before)
 
     def test_reject_incomplete_or_unmatched_runs(self):
         from tools.window_content import compare

@@ -38,11 +38,13 @@ POSTS = ('/api/github/status', '/api/github/config', '/api/github/login/start', 
          '/api/workflow/published', '/api/workflow/published/open', '/api/workflow/review', '/api/workflow/merge', '/api/workflow/key',
          '/api/workflow/verify', '/api/workflow/forum', '/api/workflow/pdf/remove', '/api/workflow/kit', '/api/workflow/qr', '/api/workflow/board', '/api/workflow/board/open',
          '/api/workflow/study/open', '/api/workflow/study/page',
+         '/api/workflow/study/statement', '/api/workflow/study/release',
          '/api/workflow/study/recent', '/api/workflow/study/reconnect',
          '/api/workflow/study/drafts', '/api/workflow/study/draft', '/api/workflow/study/history',
          '/api/workflow/study/read', '/api/workflow/study/edit', '/api/workflow/study/note', '/api/workflow/study/attempt',
          '/api/workflow/study/search', '/api/workflow/study/document', '/api/workflow/study/notes')
 PDF_ROUTE = '/api/workflow/pdf'
+STATEMENT_ROUTE = '/api/workflow/study/statement/file'
 LIMIT = 65536
 # D393 (USER 08/12/2026 18:07-18:08: «να είναι έτοιμο και να μπορώ επίσης να κάνω sign in», «σκοπός είναι να μπαίνει κάποιος βρε και να μπορεί να κάνει
 # τη δουλειά του»): the sandbox, its GitHub App and the App's public name ship with DesMou, so that a person opens the screen and signs in without
@@ -135,6 +137,8 @@ class WorkflowAPI:
         self.open_window = None    # set by the server: (url, keep) -> opens the GitHub window, or None
         self.revealer = None       # set by the server: opens a folder in the file manager
         self.community = None      # set by the server: the bounded cache of PDFs opened from other people's solutions
+        self._statement_lock = threading.Lock()
+        self._statements = {}    # at most four temporary, verified PDFs. No paths or original file names.
         self._published = None     # the last listing: {repo, branch, tree, truncated, exams, files}
         self._branches = {}        # D404: a repository's default branch, read once per session (one call less per press)
         self._board = None         # D407: the last board (also kept in <root>/community/board.json)
@@ -643,7 +647,7 @@ class WorkflowAPI:
                 or type(request['id']) is not str or not study.ID.fullmatch(request['id'])
                 or type(request['file']) is not str or not re.fullmatch(r'[0-9a-f]{64}', request['file'])):
             raise ValueError('invalid request')
-        key = hashlib.sha256((request['id'] + ':' + request['file']).encode()).hexdigest()
+        key = study.bookmark_key(request['id'], request['file'])
         with self.lock:
             source = self.library.get('study', request['id'])
             if source is None or source.value is None:
@@ -788,6 +792,75 @@ class WorkflowAPI:
             row = current()  # another editor may have saved during disk I/O
         return {'name': value['title'], 'repo': value['repo'], 'path': value['path'], 'sha': value['sha'],
                 'text': text, 'figures': {}, 'study': {'id': row.entity_id, 'revision': row.revision, 'value': row.value}}
+
+    def study_statement(self, request, data=None, bookmark=None):
+        """Reconnect only a PDF with a live bookmark for this exact study revision."""
+        if (type(request) is not dict or set(request) != {'id', 'expected'}
+                or type(request['id']) is not str or not study.ID.fullmatch(request['id'])
+                or type(request['expected']) is not str):
+            raise ValueError('invalid study reference')
+        ident = request['id']
+
+        def check_study():
+            row = self.library.get('study', ident)
+            if row is None or row.value is None:
+                raise KeyError('study')
+            if row.revision != request['expected']:
+                raise RevisionConflict('study revision conflict')
+
+        def live(digest):
+            row = self.library.get('study_page', study.bookmark_key(ident, digest))
+            return row if row and row.value is not None else None
+
+        supplied = data is not None
+        if supplied:
+            if (type(data) is not bytes or not 0 < len(data) <= published.MAX_PDF
+                    or not re.match(br'%PDF-[12]\.[0-9]', data) or type(bookmark) is not str):
+                raise ValueError('invalid statement')
+            digest = hashlib.sha256(data).hexdigest()
+        else:
+            candidates = self.community.pdf_candidates(published.MAX_PDF) if self.community else []
+            with self.lock:
+                check_study()
+                matches = [(sha, row.revision) for sha in candidates if (row := live(sha))]
+            if len(matches) != 1:
+                raise Problem(422, 'choose the original file')
+            digest, bookmark = matches[0]
+            try:
+                cached = self.community.pdf(digest)
+                if len(cached) > published.MAX_PDF:
+                    raise Problem(422, 'choose the original file')
+            except (KeyError, ValueError):
+                raise Problem(422, 'choose the original file') from None
+        with self.lock:
+            check_study()
+            row = live(digest)
+            if not row or row.revision != bookmark:
+                raise RevisionConflict('bookmark changed')
+            result = {'file': digest, 'name': 'statement.pdf',
+                      'mark': {'revision': row.revision, 'value': row.value}}
+            if supplied:
+                # A crashed browser can miss close. Bound retention even with lost replies.
+                with self._statement_lock:
+                    if len(self._statements) >= 4:
+                        del self._statements[next(iter(self._statements))]
+                    lease = secrets.token_hex(16)
+                    self._statements[lease] = (digest, data)
+                    result['lease'] = lease
+            return result
+
+    def statement_bytes(self, digest):
+        # Bytes are immutable. Releasing another dialog's copy must not affect this one.
+        with self._statement_lock:
+            return next((raw for sha, raw in self._statements.values() if sha == digest), None)
+
+    def study_release(self, request):
+        if (type(request) is not dict or set(request) != {'lease'} or type(request['lease']) is not str
+                or not re.fullmatch(r'[0-9a-f]{32}', request['lease'])):
+            raise ValueError('invalid lease')
+        with self._statement_lock:
+            self._statements.pop(request['lease'], None)
+        return {}
 
     def study_recent(self, request):
         if type(request) is not dict or set(request) != {'before'}:
@@ -1296,6 +1369,20 @@ def _upload(handler, api):
     return api.upload_pdf(doc, data)
 
 
+def _statement_file(handler, api):
+    length = handler.one('Content-Length')
+    if (handler.headers.get_all('Transfer-Encoding') or not length or not length.isascii() or not length.isdecimal()
+            or len(length) > 9 or not 1 <= int(length) <= published.MAX_PDF
+            or handler.one('Content-Type') != 'application/pdf'):
+        raise ValueError('invalid statement')
+    request = {'id': handler.one('X-DesMou-Study'), 'expected': handler.one('X-DesMou-Revision')}
+    bookmark = handler.one('X-DesMou-Bookmark')
+    raw = handler.rfile.read(int(length))
+    if len(raw) != int(length):
+        raise ValueError('short body')
+    return api.study_statement(request, raw, bookmark)
+
+
 def _problem(e):
     """The page's answer to a refused or failed GitHub call (D404: GitHub's rate limit is a 429 of its own)."""
     status = (502 if e.status == 0 else 404 if e.status == 404 else 429 if e.status == 429 else 403 if e.status in (401, 403)
@@ -1306,13 +1393,15 @@ def _problem(e):
 def handle(handler, method):
     """Serve one workflow route; True if the path was one of them."""
     s, path = handler.server, handler.path
-    if method != 'POST' or (path not in POSTS and path != PDF_ROUTE):
+    if method != 'POST' or (path not in POSTS and path not in (PDF_ROUTE, STATEMENT_ROUTE)):
         return False
     if not s.workflow_slot.acquire(timeout=2):
         handler.deny(429)
         return True
     api = s.workflow
     try:
+        if path == STATEMENT_ROUTE:
+            return handler.reply(200, _statement_file(handler, api)) or True
         if path == PDF_ROUTE:
             return handler.reply(200, _upload(handler, api)) or True
         data = _body(handler)
@@ -1348,6 +1437,8 @@ def handle(handler, method):
             '/api/workflow/board/open': lambda: api.board_open(data),
             '/api/workflow/study/open': lambda: api.published_open(data, study_source=True),
             '/api/workflow/study/page': lambda: api.study_page(data),
+            '/api/workflow/study/statement': lambda: api.study_statement(data),
+            '/api/workflow/study/release': lambda: api.study_release(data),
             '/api/workflow/study/recent': lambda: api.study_recent(data),
             '/api/workflow/study/reconnect': lambda: api.study_reconnect(data),
             '/api/workflow/study/drafts': lambda: api.study_drafts(data),

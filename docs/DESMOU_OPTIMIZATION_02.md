@@ -420,3 +420,25 @@ The [0.63 Linux 4×8 mixed run](https://github.com/ThanosZr/DesMou/actions/runs/
 Run `xvfb-run -a -s "-screen 0 1920x1200x24" python -m tools.window_content` on Linux. A separate Browser job runs the same command without altering the existing mixed sessions. Open eight course views, then eight PDF views, four windows per session. Use fresh processes and profiles with the same installed Chrome, data, display, 500 cycles, three return paths, closed-state reference activation, GC, memory pressure and settling. Verify actual view kinds, lifecycle and the closed schedule. Keep the two incremental reports. A run with missing measurements omits the corresponding comparison.
 
 The paired report uses closed samples at cycles 100, 200, 300, 400 and 500. Positive documents_minus_courses means faster growth with PDFs. The slope uses paired differences in KiB per 100 cycles. Both layouts exercise window creation, tab adoption, layout and rendering. Content also changes the active reference view. Order, time and host load can affect results. A single pair cannot prove causality, a leak, an allocator or a fix.
+
+## OPT-093 · Reversed order and viewer lifecycle
+
+At [0.64 Linux](https://github.com/ThanosZr/DesMou/actions/runs/49846042724/job/153592201533), OPT-092 completed both 500-cycle sessions in Chrome 158.0.8127.88. Courses took 533.1 s and documents 601.6 s. The closed samples at cycles 100, 200, 300, 400 and 500 had 12 processes throughout.
+
+| PSS slope in KiB per 100 cycles | Courses first | PDFs second | PDFs minus courses |
+| --- | ---: | ---: | ---: |
+| All Chrome processes | 44289.3 | 72936.3 | 28647.0 |
+| Page renderers | 38072.6 | 58727.4 | 20654.8 |
+| Anonymous mappings within those renderers | 37706.0 | 58438.0 | 20732.0 |
+| Browser main process | 2602.0 | 11976.0 | 9374.0 |
+
+The JS heap slopes were 61732 and 68066 bytes per 100 cycles respectively. Anonymous memory overlaps renderer totals and includes JS. No increase in documents or listeners from cycle 1 to 500. No residual windows, hosts, pages or workers. The [separate mixed run](https://github.com/ThanosZr/DesMou/actions/runs/49846042724/job/153592201213) gained 234124 KiB with a slope of 39048.9 KiB per 100 cycles. This is not a controlled comparison with the previous release.
+
+Run both commands on Linux X11. Each pair uses one host, display and browser version, with fresh profiles for its two sessions.
+
+```text
+xvfb-run -a -s "-screen 0 1920x1200x24" python -m tools.window_content --reverse
+xvfb-run -a -s "-screen 0 1920x1200x24" python -m tools.window_content --reverse --tabs-only
+```
+
+The first job preserves the four-window 4×8 lifecycle and all three return paths. In the second job `tools.window_soak.tab_lap` activates eight tabs in one group without creating auxiliary windows. Each lap ends on the initial tab. Require 4000 remounts per session, including 4000 decoded pages for documents. Use the same closed schedule, settling, GC, pressure and trend calculation. Keep missing PSS unavailable. The signed difference always subtracts courses from documents. The controls differ in the number and order of mount operations and run on separate workers. They test whether growth occurs without auxiliary windows. Subtracting their slopes does not estimate an isolated allocator or popup cost.

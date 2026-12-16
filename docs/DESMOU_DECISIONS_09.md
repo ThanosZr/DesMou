@@ -284,3 +284,13 @@ The detail branch used D479–D481 independently. The integrated ledger maps tho
 **D543 · Independent rehearsal.** Provide a new synthetic exercise with 26 versions and two matching originals for the existing verify, restore and compare commands. Keep the trial separate from personal data. Use the same restored study read in package checks. Automated exercises leave participant and hardware acceptance open.
 
 **D544 · Memory attribution.** Retain all mixed soak and cross-engine tests. Add an independent Linux job for two 500-cycle sessions on one runner with the same four windows, eight views, three return methods and closed samples. Treat missing PSS as unavailable and record differences without attributing them to a particular allocator. See [OPT-092](DESMOU_OPTIMIZATION_02.md).
+
+## 16 December 2026 · Restored statements
+
+**D545 · Verified lineage.** Start 0.65 from 0.64 at `92ba82eb6a05eee3118e132d312416bc9688c1d4`. All 23 successful checkout logs matched. Main and the 0.63 lab still resolve to `857c13f6e1ebe6c69bd9433efe592dfb1149660f`. Preserve the 64 branches and keep 0.59 separate. D450, D462, separate owner approval for main and the media freeze continue. [Evidence](DESMOU_STUDY_ATTACHMENTS_065.md).
+
+**D546 · Explicit return to the same statement.** The stored bookmark key binds the study ID and the PDF digest. A live bookmark permits testing candidate content after an explicit selection. It grants no access to a file by itself. Require a unique verified match in the existing public PDF cache or a matching original chosen by the reader. A study without a bookmark and a figure without a saved digest remain unlinked. Never infer identity from a name, fetch automatically, repair a cache entry or infer review status.
+
+**D547 · Temporary viewing.** Check a selected PDF in the browser first. Give only matching bytes to the local main session, recheck both revisions and the digest and reuse the normal isolated viewer. Bound temporary storage and release on close. Keep draft and bookmark conflicts independent. Extend the synthetic exercise and package identity check. Keep student, operator, device and renderer acceptance open.
+
+**D548 · Measurement.** Repeat the matched workload on this new lab with PDFs before courses. Add a separate single-window remount control. Keep the existing interactive checks, WebKit regression, mixed sessions, deadlines and closed samples. See [OPT-093](DESMOU_OPTIMIZATION_02.md).

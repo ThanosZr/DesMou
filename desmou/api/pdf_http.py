@@ -30,11 +30,15 @@ def scoped_key(handler, key):
     return sha256((record['drag']+key).encode()).hexdigest()[:32]
 
 
-def pdf_bytes(server, ref):
+def pdf_bytes(server, ref, *, main_session=False):
     """The checked bytes of a PDF view's ref (KeyError: unknown, ValueError: invalid)."""
     if type(ref) is dict and 'file' in ref:
         # R56: a private file (attached or in the Inbox), looked up by its SHA-256.
         document_ref(ref)
+        if main_session:
+            temporary = server.workflow.statement_bytes(ref['file'])
+            if temporary is not None:
+                return temporary
         # D401: a PDF opened from other people's published solutions is in a public, bounded cache. D404: that cache is asked
         # first, because a miss in the private store lists the whole Inbox; both are addressed by SHA-256 and check it on every
         # read, so whichever holds the file gives the same bytes.
@@ -61,7 +65,7 @@ def external_pdf(handler, payload):
     if renderer_missing() is None:
         return handler.deny(409)
     try:
-        data = pdf_bytes(handler.server, payload['ref'])
+        data = pdf_bytes(handler.server, payload['ref'], main_session=record is None)
     except KeyError:
         return handler.deny(404)
     except (ValueError, TypeError):
@@ -104,7 +108,7 @@ def serve_text(handler, payload):
     if not server.pdf_slot.acquire(blocking=False):
         return handler.deny(429)
     try:
-        data = pdf_bytes(server, payload['ref'])
+        data = pdf_bytes(server, payload['ref'], main_session=record is None)
         key = (sha256(data).hexdigest(), *numbers)
         with server.pdf_text_lock:
             hit = server.pdf_texts.get(key)
@@ -161,7 +165,7 @@ def serve_pdf(handler, payload):
                 return handler.deny(409)
         def cancelled():
             return (event is not None and event.is_set()) or server.stop.is_set() or (record is not None and not server.native_windows.active(record)) or disconnected(handler.connection)
-        data = pdf_bytes(server, payload['ref'])
+        data = pdf_bytes(server, payload['ref'], main_session=record is None)
         renderer = partial(render, compiled_cache=server.pdf_compiler)
         result = server.pdf_rasters.get_or_render(data, payload['page'], payload['zoom'], renderer, cancelled)
         if cancelled():

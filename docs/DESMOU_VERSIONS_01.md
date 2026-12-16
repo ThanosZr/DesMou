@@ -191,3 +191,7 @@ Guard Escape in study editors, release closed course and annotation views, move 
 ## 0.64.0 · 16/12/2026 · Reopen a restored study
 
 [Use a matching original or verified cached source](DESMOU_STUDY_RECONNECT_064.md) on `lab-desmou-0.64.0-study-reconnect` from the approved 0.63.0 main. D541–D544 and OPT-092. Includes the independent recovery exercise, package check and paired browser measurement. Package identifier remains 0.5.0.
+
+## 0.65.0 · 16/12/2026 · Reconnect a bookmarked statement
+
+[Local statement and recovery exercise](DESMOU_STUDY_ATTACHMENTS_065.md) on `lab-desmou-0.65.0-study-attachments` from the 0.64 lab. D545–D548, OPT-093. Includes a bookmark check in the packaged recovery test, reversed window sessions and an independent tab control. Package identifier remains 0.5.0.

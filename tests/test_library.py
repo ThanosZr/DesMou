@@ -254,6 +254,26 @@ class LibraryTests(unittest.TestCase):
         with self.assertRaises(ValueError): Library(target)
 
 class StudyExercise(unittest.TestCase):
+    def test_statement_exercise_matches_only_first_version(self):
+        import hashlib
+        from tools.study_rehearsal import prepare, sources, REPO, PATH
+        from tools.library_recovery import restore, verify
+        from desmou.workflow import study
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            kit = root / 'kit'
+            sha = prepare(kit, statement=True)
+            file = kit / 'exercise.sqlite3'
+            self.assertEqual(verify(file, sha)['bookmarks'], 1)
+            db = restore(file, sha, root / 'new')
+            digest = hashlib.sha256((kit / 'statement.pdf').read_bytes()).hexdigest()
+            for n, _, blob in sources():
+                mark = db.get('study_page', study.bookmark_key(study.key(REPO, PATH, blob), digest))
+                if n == 1:
+                    self.assertEqual(mark.value, dict(page=2, zoom=115))
+                else:
+                    self.assertIsNone(mark)
+
     def test_operator_and_student_can_use_the_same_two_revisions(self):
         from tools.study_rehearsal import prepare, exercise, sources
         from tools.library_recovery import restore, compare, verify

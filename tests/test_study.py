@@ -576,6 +576,117 @@ class Study(unittest.TestCase):
         self.assertEqual(cached['tree'], initial['tree'])
         self.assertEqual(cached['exams'], initial['exams'])
 
+    def test_statement_transport_rejects_bad_framing_before_registration(self):
+        from email.message import Message
+        from io import BytesIO
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+        from desmou.api.workflow import _statement_file
+        api = Mock()
+        for length, mime, transfer in [('0', 'application/pdf', False), ('-1', 'application/pdf', False),
+                                       ('10485761', 'application/pdf', False), ('2', 'text/plain', False),
+                                       ('1', 'application/pdf', True), ('22', 'application/pdf', False)]:
+            headers = Message()
+            headers['Content-Length'] = length
+            headers['Content-Type'] = mime
+            if transfer:
+                headers['Transfer-Encoding'] = 'chunked'
+            handler = SimpleNamespace(headers=headers, one=headers.get, rfile=BytesIO(b'x'))
+            with self.assertRaises(ValueError):
+                _statement_file(handler, api)
+        api.study_statement.assert_not_called()
+
+    def test_local_statement_requires_current_study_digest_and_bookmark(self):
+        import hashlib
+        from types import SimpleNamespace
+        from desmou.api.pdf_http import pdf_bytes
+        from tests.test_pdf_preview import fixture
+        data = fixture()
+        digest = hashlib.sha256(data).hexdigest()
+        row = self.open()['study']
+        req = dict(id=row['id'], expected=row['revision'])
+        action = self.api.study_statement
+        page = dict(id=row['id'], file=digest)
+        with self.assertRaises(RevisionConflict):
+            action(req, data, 'absent')
+        mark = self.api.study_page(dict(page, expected=None, value=dict(page=2, zoom=115)))
+        other = self.open(BODY+'!')['study']
+        before = len(self.fake.calls)
+        for bad in (dict(req, path='statement.pdf'), dict(req, expected=5), dict(req, id='other')):
+            with self.assertRaises(ValueError):
+                action(bad)
+        for bad in (b'', b'not PDF', b'%PDF-1.4'+b' '*(10*1024*1024)):
+            with self.assertRaises(ValueError):
+                action(req, bad, mark['revision'])
+        for wrong in (dict(req, expected='old'), dict(id=other['id'], expected=other['revision'])):
+            with self.assertRaises(RevisionConflict):
+                action(wrong, data, mark['revision'])
+        with self.assertRaises(RevisionConflict):
+            action(req, data+b' ', mark['revision'])
+        self.assertFalse(self.api._statements)
+        first = action(req, data, mark['revision'])
+        second = action(req, data, mark['revision'])
+        self.assertEqual(first['mark'], mark)
+        self.assertNotEqual(first['lease'], second['lease'])
+        ref = dict(file=digest, name='statement.pdf')
+        self.assertEqual(pdf_bytes(SimpleNamespace(workflow=self.api), ref, main_session=True), data)
+        self.api.study_release({'lease': first['lease']})
+        self.assertEqual(self.api.statement_bytes(digest), data)
+        self.api.study_release({'lease': second['lease']})
+        self.assertIsNone(self.api.statement_bytes(digest))
+        self.assertFalse(self.api.community.folder.exists())
+        for _ in range(6):
+            action(req, data, mark['revision'])
+        self.assertEqual(len(self.api._statements), 4)
+        self.api.study_page(dict(page, expected=mark['revision'], value=None))
+        with self.assertRaises(RevisionConflict):
+            action(req, data, mark['revision'])
+        self.assertEqual(len(self.fake.calls), before)
+        self.assertEqual(self.api.library.get('study', row['id']).revision, row['revision'])
+
+    def test_cached_statement_unique_verified_and_rechecked_after_io(self):
+        from unittest.mock import patch
+        from tests.test_pdf_preview import fixture
+        data = fixture()
+        store, action = self.api.community, self.api.study_statement
+        row = self.open()['study']
+        req = dict(id=row['id'], expected=row['revision'])
+        before = len(self.fake.calls)
+        digest = store.keep(data)
+        key = dict(id=row['id'], file=digest)
+
+        def missing():
+            with self.assertRaises(Problem) as e:
+                action(req)
+            self.assertEqual(e.exception.status, 422)
+
+        missing()
+        place = dict(page=2, zoom=90)
+        mark = self.api.study_page(dict(key, expected=None, value=place))
+        self.assertEqual(action(req), dict(file=digest, name='statement.pdf', mark=mark))
+        bad = store.folder / digest
+        bad.write_bytes(data+b' ')
+        missing()
+        self.assertEqual(bad.read_bytes(), data+b' ')
+        bad.write_bytes(data)
+        second = dict(key, file=store.keep(data+b' '))
+        another = self.api.study_page(dict(second, expected=None, value=place))
+        missing()
+        self.api.study_page(dict(second, expected=another['revision'], value=None))
+        original = store.pdf
+
+        def intervening_save(sha):
+            self.api.study_page(dict(key, expected=mark['revision'], value=None))
+            return original(sha)
+
+        with patch.object(store, 'pdf', side_effect=intervening_save), self.assertRaises(RevisionConflict):
+            action(req)
+        missing()
+        self.api.library.save('study', row['id'], None, row['revision'])
+        with self.assertRaises(KeyError):
+            action(req)
+        self.assertEqual(len(self.fake.calls), before)
+
     def test_bookmark_scoped_to_pdf_and_source_with_independent_conflicts(self):
         row = self.open()['study']
         key = dict(id=row['id'], file='b'*64)

@@ -8,7 +8,12 @@ const studyWords={
         noCache:'Δεν βρέθηκε επαληθευμένο αντίγραφο. Διάλεξε το αρχικό αρχείο .md.',
         sourceMismatch:'Το αρχείο διαφέρει από αυτή την έκδοση. Έλεγξε και τις αλλαγές γραμμής ή διάλεξε άλλη έκδοση.',
         sourceSize:'Διάλεξε μη κενό αρχείο Markdown έως 1 MiB.',sourceInvalid:'Χρειάζεται έγκυρο κείμενο Markdown σε UTF-8.',
-        localSource:'Τοπική μελέτη · Μόνο το κείμενο της συγκεκριμένης έκδοσης. Οι χωριστές εικόνες και το PDF δεν φορτώνονται.',
+        localSource:'Τοπική μελέτη · Οι χωριστές εικόνες δεν είναι διαθέσιμες.',
+        savedPdf:'Επιστροφή σε PDF με σελιδοδείκτη',cachedPdf:'Έλεγχος αντιγράφων',pickPdf:'Επιλογή PDF',
+        localPdfHelp:'Χρειάζεται σελιδοδείκτης αυτής της έκδοσης. Αναζήτησε το PDF στα αποθηκευμένα αντίγραφα ή διάλεξε το αρχικό αρχείο έως 10 MiB. Μόνο αν ταιριάζει θα διαβαστεί στη μνήμη του τοπικού DesMou.',
+        noCachedPdf:'Δεν βρέθηκε μοναδικό αντίγραφο με σελιδοδείκτη. Διάλεξε το αρχικό PDF.',
+        noPdfMark:'Αυτό το PDF δεν έχει σελιδοδείκτη στην επιλεγμένη έκδοση. Έλεγξε το αρχείο και την έκδοση.',
+        pdfSize:'Διάλεξε έγκυρο PDF έως 10 MiB.',pdfStale:'Η μελέτη ή ο σελιδοδείκτης άλλαξε. Έλεγξε την έκδοση και άνοιξέ την ξανά.',
         recentHelp:'Με σειρά τελευταίας αλλαγής σε αυτή τη συσκευή. Διάλεξε τι θέλεις να διαβάσεις, ακόμη και χωρίς την πηγή.',
         recentPage:(p,n)=>'Σελίδα '+p+' · '+n+(n===1?' μελέτη':' μελέτες'),
         readDone:'Ολοκληρωμένα βήματα',hideDone:'Απόκρυψη βημάτων',pdfForward:'Μετάβαση στην επόμενη θέση',
@@ -78,7 +83,12 @@ const studyWords={
         noCache:'No verified copy found. Choose the original .md file.',
         sourceMismatch:'This file does not match this revision. Check the line endings or choose another revision.',
         sourceSize:'Choose a nonempty Markdown file up to 1 MiB.',sourceInvalid:'Choose valid UTF-8 Markdown text.',
-        localSource:'Local study · Text from this revision only. Separate images and the PDF are unavailable.',
+        localSource:'Local study · Separate images are unavailable.',
+        savedPdf:'Return to a bookmarked PDF',cachedPdf:'Use cached PDF',pickPdf:'Choose PDF',
+        localPdfHelp:'A bookmark for this revision is required. Check cached copies or choose the original file up to 10 MiB. Only a matching file will be read into memory by DesMou on this device.',
+        noCachedPdf:'No unique bookmarked copy found. Choose the original PDF.',
+        noPdfMark:'This PDF has no bookmark for the selected revision. Check the file and revision.',
+        pdfSize:'Choose a valid PDF up to 10 MiB.',pdfStale:'The study or bookmark changed. Check the revision and reopen it.',
         recentHelp:'Ordered by last change on this device. Choose what to read, even without the source.',
         recentPage:(p,n)=>'Page '+p+' · '+n+(n===1?' study':' studies'),
         readDone:'Completed steps',hideDone:'Hide completed steps',pdfForward:'Go to next position',
@@ -567,6 +577,33 @@ async function studyLocalSource(file,sha){
     return text;
 }
 
+async function studyPdfBytes(file){
+    if(!file.size||file.size>10*1024*1024)throw Error('pdfSize');
+    const raw=await file.arrayBuffer();
+    const header=String.fromCharCode(...new Uint8Array(raw.slice(0,8)));
+    if(raw.byteLength!==file.size||!/^%PDF-[12]\.[0-9]/.test(header))
+        throw Error('pdfSize');
+    const hash=new Uint8Array(await crypto.subtle.digest('SHA-256',raw));
+    return {raw,digest:Array.from(hash,b=>b.toString(16).padStart(2,'0')).join('')};
+}
+
+// Only matching bytes cross the loopback boundary, without the file name. The
+// server rechecks the digest and both revisions before letting the viewer read.
+async function studyStatementFile(file,request,current){
+    const {raw,digest}=await studyPdfBytes(file);
+    if(!current())return;
+    const mark=await wfApi('/api/workflow/study/page',{id:request.id,file:digest});
+    if(!current())return;
+    if(!mark.value)throw Error('noPdfMark');
+    const response=await fetch('/api/workflow/study/statement/file',{
+        method:'POST',cache:'no-store',credentials:'omit',body:raw,
+        headers:{'X-DesMou-Session':session,'Content-Type':'application/pdf',
+            'X-DesMou-Study':request.id,'X-DesMou-Revision':request.expected,'X-DesMou-Bookmark':mark.revision}
+    });
+    if(!response.ok)throw Error(response.status===409?'pdfStale':'pdfFailed');
+    return response.json();
+}
+
 function studyHistory(doc,dialog,id,el,act,sourceRef,options={}){
     const recent=!id;
     const history=el(options.shelf?'section':'details',null,'study-history');
@@ -886,26 +923,59 @@ function presentStudy(doc,ref,exam,review,route,request,onReturn){
     statement.append(el('h3',studyWord('statement')));
     if(parsed.statement.length)render(statement,parsed.statement);
     else statement.append(el('p',studyWord('missing'),'study-muted'));
-    if(exam?.statement){
+    if(exam?.statement||onReturn){
         // Keep only an element reference while the dialog is alive. Never reveal
         // a hidden solution to get back to a note. The draft is always reachable.
         let writing=draft;
         dialog.addEventListener('focusin',e=>{
             if(e.target===draft||e.target.matches('[data-study-note]'))writing=e.target;
         });
-        const load=act(studyWord('pdf'),async()=>{
-            load.disabled=true;load.textContent=studyWord('loading');
+        const chooser=el('details',null,'study-statement-picker'),status=el('p');
+        status.setAttribute('role','status');
+        const file=el('input');file.type='file';file.accept='.pdf,application/pdf';file.hidden=true;
+        const pick=act(studyWord('pickPdf'),()=>file.click());
+        const load=act(studyWord(onReturn?'cachedPdf':'pdf'),()=>openPdf(),onReturn?'study-pdf-cache':'study-pdf-open');
+        if(onReturn){
+            chooser.append(el('summary',studyWord('savedPdf')),el('p',studyWord('localPdfHelp')),load,pick,file,status);
+            file.onchange=()=>{
+                const chosen=file.files[0];file.value='';
+                if(chosen)openPdf(chosen);
+            };
+            statement.append(chooser);
+        }else statement.append(load);
+
+        async function openPdf(chosen){
+            if(load.disabled||pdf||!alive)return;
+            load.disabled=pick.disabled=true;
+            if(onReturn)status.textContent=studyWord('loading');
+            else load.textContent=studyWord('loading');
+            const current=()=>alive&&dialog.open;
             try{
-                const s=exam.statement,req={path:s.path,sha:s.sha};
-                // A submission may use the published statement: only request a PR path when the statement belongs to it.
-                const statementRoute=exam.statementNumber?'/api/workflow/board/open':'/api/workflow/published/open';
-                if(exam.statementNumber)req.number=exam.statementNumber;
-                const pinned=await wfApi(statementRoute,req);if(!alive)return;
-                // Bookmarks are independent of note revisions and never grant access to a file.
+                let pinned,mark;
+                if(onReturn){
+                    const request={id:snapshot.id,expected:snapshot.revision};
+                    const result=chosen?await studyStatementFile(chosen,request,current):
+                        await wfApi('/api/workflow/study/statement',request);
+                    if(result?.lease){
+                        const release=()=>wfApi('/api/workflow/study/release',{lease:result.lease}).catch(()=>{});
+                        if(!current()){release();return;}
+                        dialog.addEventListener('close',release,{once:true});
+                    }
+                    if(!current())return;
+                    pinned={file:result.file,name:result.name};
+                    mark=result.mark;
+                }else{
+                    const s=exam.statement,req={path:s.path,sha:s.sha};
+                    // A submission may use a published statement.
+                    const statementRoute=exam.statementNumber?'/api/workflow/board/open':'/api/workflow/published/open';
+                    if(exam.statementNumber)req.number=exam.statementNumber;
+                    pinned=await wfApi(statementRoute,req);
+                    if(!current())return;
+                }
                 const key={id:snapshot.id,file:pinned.file};
                 const read=()=>wfApi('/api/workflow/study/page',key);
-                let mark=await read().catch(()=>null);
-                if(!alive)return;
+                if(!onReturn)mark=await read().catch(()=>null);
+                if(!current())return;
                 const view={id:'study-'+crypto.randomUUID(),kind:'document',ref:pinned,
                     page:mark?.value?.page??1,zoom:mark?.value?.zoom??90};
                 const bar=el('div',null,'study-actions'),info=el('p');
@@ -992,10 +1062,18 @@ function presentStudy(doc,ref,exam,review,route,request,onReturn){
                 }
                 const zoom=pdf.querySelector('[data-pdf=zoom]');
                 zoom.after(el('span','%','study-percent'));
-                controls();load.remove();
+                controls();load.remove();chooser.remove();
                 pdf.querySelector('[data-pdf=page]')?.focus({preventScroll:true});
-            }catch{if(alive){load.disabled=false;load.textContent=studyWord('pdfFailed')+' '+studyWord('pdf');}}
-        },'study-pdf-open');statement.append(load);
+            }catch(error){
+                if(!current())return;
+                load.disabled=pick.disabled=false;
+                if(!onReturn){load.textContent=studyWord('pdfFailed')+' '+studyWord('pdf');return;}
+                const reason=error.status===422?'noCachedPdf':error.status===409?'pdfStale':
+                    ['pdfSize','noPdfMark','pdfStale'].includes(error.message)?error.message:'pdfFailed';
+                status.textContent=studyWord(reason);
+                (chosen?pick:load).focus({preventScroll:true});
+            }
+        }
     }
     // Keep an independent expected revision. Reading another step cannot silently
     // authorize replacement of a draft that changed in a different window.

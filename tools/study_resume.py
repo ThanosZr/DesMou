@@ -4,6 +4,7 @@ The only PDF decoder here is a test adapter for the exact generated files. It ne
 loads arbitrary input. Production worker fidelity is checked separately by the PDF suites.
 """
 from contextlib import nullcontext
+import base64
 import hashlib
 import io
 import json
@@ -105,10 +106,14 @@ def run_case(data, count, target, phases):
                     with offline if phase != 'first' else nullcontext():
                         expected = hashlib.sha256(pages[target, 115]['png']).hexdigest()
                         payload = dict(origin=server.origin, secret=server.secret, exam=exam,
-                                       phase=phase, target=target, expected=expected, source=BODY)
+                                       phase=phase, target=target, expected=expected, source=BODY,
+                                       statement=base64.b64encode(data).decode('ascii') if phase == 'recovered' else None)
                         subprocess.run(['node', str(Path(__file__).with_suffix('.js'))],
                                        input=json.dumps(payload),
                                        text=True, timeout=110, check=True)
+                    if phase == 'recovered':
+                        assert not server.workflow._statements
+                        assert not any((restored / 'community' / 'files').glob('*'))
                     if phase != 'first':
                         assert len(fake.calls) == before
                 if phase == 'first':

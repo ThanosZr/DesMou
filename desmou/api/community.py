@@ -36,6 +36,20 @@ class CommunityFiles:
         path = self.folder / sha
         return path if path.is_file() and not path.is_symlink() else None
 
+    def pdf_candidates(self, limit):
+        """Only opaque keys in the bounded public store. Verify bytes separately on selection."""
+        with self.lock:
+            if self.folder.parent.is_symlink() or self.folder.is_symlink() or not self.folder.is_dir():
+                return []
+            result = []
+            for path in self.folder.iterdir():
+                if SHA.fullmatch(path.name) and not path.is_symlink() and path.is_file():
+                    if 0 < path.stat().st_size <= limit:
+                        result.append(path.name)
+                        if len(result) > MAX_FILES:
+                            return []  # never select from a partial list
+            return result
+
     def listed_pdf(self, blob, size, limit):
         """Reopen only a byte-for-byte match from the public cache, even offline.
 

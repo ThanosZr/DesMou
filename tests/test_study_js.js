@@ -124,3 +124,18 @@ async function studyOriginalBytes(){
     console.log('Local study: exact Git bytes, BOM, CRLF, UTF-8 and size boundaries passed.');
 }
 studyOriginalBytes().catch(error=>{console.error(error);process.exitCode=1;});
+
+async function studyPdfMatch(){
+    const crypto=require('node:crypto');
+    const pdf=Buffer.from('%PDF-1.4\n');
+    const file=bytes=>({size:bytes.length,arrayBuffer:async()=>Uint8Array.from(bytes).buffer});
+    const max=Buffer.alloc(10*1024*1024);pdf.copy(max);
+    const match=await context.studyPdfBytes(file(max));
+    assert.equal(match.digest,crypto.createHash('sha256').update(max).digest('hex'));
+    await assert.rejects(context.studyPdfBytes({size:max.length+1}),/pdfSize/);
+    await assert.rejects(context.studyPdfBytes(file(Buffer.alloc(0))),/pdfSize/);
+    await assert.rejects(context.studyPdfBytes(file(Buffer.from('not pdf'))),/pdfSize/);
+    await assert.rejects(context.studyPdfBytes({...file(pdf),size:41}),/pdfSize/);
+    console.log('Study statement: exact SHA-256, header and 10 MiB boundary passed.');
+}
+studyPdfMatch().catch(error=>{console.error(error);process.exitCode=1;});

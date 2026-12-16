@@ -330,6 +330,16 @@ def run(browser, server, fake, screenshots=None):
     expect(opened.locator('.study-statement')).to_contain_text('Υπολόγισε τη συνολική ενέργεια')
     expect(opened.locator('[data-study-steps]')).to_be_hidden()
     expect(opened.locator('.study-pdf-open')).to_have_count(0)
+    picker = opened.locator('.study-statement-picker')
+    picker.locator('summary').click()
+    original = runpy.run_path(str(Path(__file__).resolve().parents[1] / 'tests/test_pdf_preview.py'))['fixture']()
+    local_pdf = picker.locator('input[type=file]')
+    local_pdf.set_input_files({'name': 'thema.pdf', 'mimeType': 'application/pdf', 'buffer': original+b' '})
+    expect(picker.locator('[role=status]')).to_contain_text('Αυτό το PDF δεν έχει')
+    expect(opened.locator('.study-pdf')).to_have_count(0)
+    local_pdf.set_input_files({'name': 'copy.pdf', 'mimeType': 'application/pdf', 'buffer': original})
+    expect(opened.locator('.study-pdf')).to_have_attribute('data-pdf-ready', '2:90', timeout=35000)
+    expect(opened.locator('[data-study-steps]')).to_be_hidden()
     opened.locator('.study-try').click()
     expect(opened.locator('[data-study-attempt]')).to_have_value('Δεύτερη προσπάθεια')
     opened.locator('header button').first.click()
@@ -373,7 +383,7 @@ def run(browser, server, fake, screenshots=None):
     context.close()
     return {'steps': 3, 'source_line': line, 'revision_history': 2, 'conflict_draft_preserved': True,
             'foreign_requests': 0, 'repository_writes': 0, 'mobile_width': 390, 'inline_pdf_pages': 2,
-            'local_source': True, 'private_shelf_edit': True, 'independent_step_conflicts': True, 'local_revision_search': True, 'private_notes_to_editor': True}
+            'local_source': True, 'local_statement': True, 'private_shelf_edit': True, 'independent_step_conflicts': True, 'local_revision_search': True, 'private_notes_to_editor': True}
 
 
 def main():
