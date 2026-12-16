@@ -276,6 +276,39 @@ def attribute(dump, browser_pids, smaps=True):
     return dict(sorted(roles.items()))
 
 
+def renderer_classes(processes, classify, expected):
+    """Linux page renderers only. Never persist mapping names, paths or PIDs."""
+    from collections import Counter
+    totals = Counter()
+    seen = 0
+    for process in processes:
+        if classify(process) != 'renderer':
+            continue
+        classes = smaps_classes(process.pid)
+        if not classes:
+            return None
+        seen += 1
+        for key, kib in classes.items():
+            bucket = ('anonymous' if key in ('anon', 'heap', 'stack') or key.startswith('anon:')
+                      else 'shared' if key in ('shm', 'memfd') else 'code' if key in ('lib', 'code')
+                      else 'other')
+            totals[bucket] += kib
+    return dict(totals) if seen and seen == expected else None
+
+
+def renderer_trend(points):
+    """Keep missing samples explicit. PSS includes the JavaScript heap."""
+    good = [(n, x['renderer_classes_kib']) for n, x in points if x.get('renderer_classes_kib')]
+    if not good:
+        return None
+    groups = sorted(set().union(*(set(row) for _, row in good)))
+    return {'cycles': [n for n, _ in good],
+            'missing': [n for n, x in points if not x.get('renderer_classes_kib')],
+            'series_kib': {k: [row.get(k, 0) for _, row in good] for k in groups},
+            'kib_per_100_cycles': {k: slope_per_100([(n, row.get(k, 0)) for n, row in good])
+                                   for k in groups} if len(good) >= 3 else None}
+
+
 def slope_per_100(points):
     """Least-squares slope of (cycle, value) points, per 100 cycles."""
     n = len(points)

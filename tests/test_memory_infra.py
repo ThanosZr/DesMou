@@ -154,6 +154,27 @@ def sample(cycle, pss_by_role, renderer_heaps=None, renderer_footprint=None):
 
 
 class Trend(unittest.TestCase):
+    def test_renderer_only_classes_and_incomplete_samples(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        procs = [SimpleNamespace(pid=i, role=k) for i, k in enumerate(('renderer', 'gpu', 'renderer'))]
+        classes = [{'anon': 30, 'memfd': 10, 'lib': 1}, {'anon:synthetic': 12, 'shm': 5, 'file': 2}]
+        with patch.object(mi, 'smaps_classes', side_effect=classes):
+            sample = mi.renderer_classes(procs, lambda p: p.role, 2)
+        self.assertEqual(sample, dict(anonymous=42, shared=15, code=1, other=2))
+        with patch.object(mi, 'smaps_classes', return_value=classes[0]):
+            self.assertIsNone(mi.renderer_classes(procs, lambda p: p.role, 3))
+        with patch.object(mi, 'smaps_classes', return_value=None):
+            self.assertIsNone(mi.renderer_classes(procs, lambda p: p.role, 2))
+        points = [(n, {'renderer_classes_kib': dict(sample, anonymous=n)}) for n in (100, 200, 300, 400)]
+        points[1] = (200, {})
+        trend = mi.renderer_trend(points)
+        self.assertEqual(trend['missing'], [200])
+        self.assertEqual(trend['series_kib']['shared'], [15]*3)
+        self.assertEqual(trend['kib_per_100_cycles']['anonymous'], 100)
+        self.assertIsNone(mi.renderer_trend(points[:2])['kib_per_100_cycles'])
+        self.assertIsNone(mi.renderer_trend([(100, {})]))
+
     @unittest.skipUnless(importlib.util.find_spec('psutil'), 'window soak needs psutil (browser CI jobs)')
     def test_entering_roles_are_attributed(self):
         from tools.window_soak import long_trend

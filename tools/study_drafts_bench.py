@@ -21,6 +21,16 @@ def materialized(library):
     return {'items': items, 'next': rows[-1][0] if more else None}
 
 
+def streamed_drafts(library):
+    """0.62 used Library.page with one decoded body per projection."""
+    def metadata(row):
+        if 'attempt' in row.value:
+            return dict(id=row.entity_id, revision=row.revision, updated=row.created_at,
+                        **{k: row.value[k] for k in ('repo', 'path', 'title', 'sha')})
+    rows, more = library.page('study', None, 16, project=metadata)
+    return dict(items=[x for _, x in rows if x], next=rows[-1][0] if more else None)
+
+
 def measure(fn, library):
     for _ in range(5):
         fn(library)
@@ -61,9 +71,9 @@ def run():
             value['attempt'] = 'a'*12000
             value['notes'] = [dict(line=j+1, updated=1, text='s'*4000) for j in range(32)]
             library.save('study', row['id'], value, row['revision'])
-        assert study.drafts(library) == materialized(library)
+        assert study.drafts(library) == streamed_drafts(library) == materialized(library)
         assert full_history(library) == bounded_history(library)
-        for fn in (materialized, study.drafts, full_history, bounded_history):
+        for fn in (materialized, streamed_drafts, study.drafts, full_history, bounded_history):
             measure(fn, library)
         # Compare what the old history UI transferred with the metadata-only route.
         def old_read(db):

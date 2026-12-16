@@ -38,6 +38,7 @@ POSTS = ('/api/github/status', '/api/github/config', '/api/github/login/start', 
          '/api/workflow/published', '/api/workflow/published/open', '/api/workflow/review', '/api/workflow/merge', '/api/workflow/key',
          '/api/workflow/verify', '/api/workflow/forum', '/api/workflow/pdf/remove', '/api/workflow/kit', '/api/workflow/qr', '/api/workflow/board', '/api/workflow/board/open',
          '/api/workflow/study/open', '/api/workflow/study/page',
+         '/api/workflow/study/recent',
          '/api/workflow/study/drafts', '/api/workflow/study/draft', '/api/workflow/study/history',
          '/api/workflow/study/read', '/api/workflow/study/edit', '/api/workflow/study/note', '/api/workflow/study/attempt',
          '/api/workflow/study/search', '/api/workflow/study/document', '/api/workflow/study/notes')
@@ -750,6 +751,12 @@ class WorkflowAPI:
             saved = self.library.save('study', row.entity_id, value, row.revision)
             return {'id': saved.entity_id, 'value': saved.value, 'revision': saved.revision}
 
+    def study_recent(self, request):
+        if type(request) is not dict or set(request) != {'before'}:
+            raise ValueError('invalid request')
+        with self.lock:
+            return self.library.recent_studies(request['before'])
+
     def study_drafts(self, request):
         """Local metadata only, independent of the current repository and board."""
         if type(request) is not dict or set(request) != {'before'}:
@@ -1303,6 +1310,7 @@ def handle(handler, method):
             '/api/workflow/board/open': lambda: api.board_open(data),
             '/api/workflow/study/open': lambda: api.published_open(data, study_source=True),
             '/api/workflow/study/page': lambda: api.study_page(data),
+            '/api/workflow/study/recent': lambda: api.study_recent(data),
             '/api/workflow/study/drafts': lambda: api.study_drafts(data),
             '/api/workflow/study/history': lambda: api.study_history(data),
             '/api/workflow/study/draft': lambda: api.study_draft(data),

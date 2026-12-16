@@ -283,6 +283,33 @@ class Study(unittest.TestCase):
         for word in ('sensitive-marker', 'unrelated', 'same number', row['id'], PATH, digest):
             self.assertNotIn(word, output.getvalue())
 
+    def test_revision_audit_distinguishes_revivals_and_missing_records(self):
+        import io
+        import json
+        from contextlib import redirect_stdout
+        from tools.library_recovery import backup, main, restore, differences
+        db = self.api.library
+        row = self.note(self.open()['study'], 'private-marker')
+        live = db.save('study_page', 'a'*64, dict(page=8, zoom=105))
+        removed = db.save('study_page', live.entity_id, None, live.revision)
+        path, digest = backup(self.root)
+        target = self.root / 'fresh'
+        other = restore(path, digest, target)
+        other.save('study_page', live.entity_id, live.value, removed.revision)
+        other.save('study_page', 'b'*64, live.value)
+        other.save('study', row['id'], None, row['revision'])
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(main(['compare', str(path), digest, str(target), '--counts']), 3)
+        counts = json.loads(out.getvalue())
+        self.assertEqual(counts, dict(study=dict(missing=0, extra=0, changed=0, cleared=1, revived=0),
+                                      study_page=dict(missing=0, extra=1, changed=0, cleared=0, revived=1)))
+        a = [('study', 'a', 1), ('study', 'b', 2), ('study_page', 'a', None)]
+        b = [('study', 'b', 3), ('study', 'c', 1)]
+        diff = differences(iter(a), iter(b))
+        self.assertEqual(diff['study'], dict(missing=1, extra=1, changed=1, cleared=0, revived=0))
+        self.assertEqual(diff['study_page']['missing'], 1)
+
     def test_rehearsal_private_counts_after_clear_and_no_install(self):
         import io
         import json
@@ -311,6 +338,44 @@ class Study(unittest.TestCase):
         self.assertEqual(set(self.root.rglob('*')), before)
         self.assertEqual(self.api.library.get('study', row['id']).revision, current['revision'])
 
+    def test_recent_after_restore_bounded_metadata_only_and_deleted_boundary(self):
+        from unittest.mock import patch
+        row = self.note(self.open()['study'], 'hidden-note')
+        saved = self.api.study_attempt(dict(id=row['id'], expected=row['revision'], text='hidden-answer'))
+        for i in range(32):
+            study.snapshot(self.api.library, REPO, PATH, f'{i:040x}', 'Example', BODY, i)
+        db = Library.restore(self.api.library.backup(), self.root / 'recovered')
+        api = WorkflowAPI(db.paths.root)
+        results = []
+        calls = len(self.fake.calls)
+        for before in (False, 0, '5', -1, 2**63):
+            with self.assertRaises(ValueError):
+                api.study_recent(dict(before=before))
+        for bad in (None, {}, dict(before=None, query='hidden'), dict(id=row['id'])):
+            with self.assertRaises(ValueError):
+                api.study_recent(bad)
+        before = None
+        for size in (16, 16, 1):
+            req = dict(before=before)
+            page = api.study_recent(req)
+            with patch('desmou.library._has_json', return_value=False):
+                self.assertEqual(api.study_recent(req), page)
+            self.assertEqual(len(page['items']), size)
+            self.assertNotIn('hidden-', str(page))
+            results.extend(page['items'])
+            before = page['next']
+            if size == 16:
+                last = results[-1]
+                db.save('study', last['id'], None, last['revision'])
+                self.assertIsInstance(before, int)
+        self.assertIsNone(before)
+        self.assertEqual(len({v['id'] for v in results}), 33)
+        self.assertEqual([v['sha'] for v in results[:-1]], [f'{i:040x}' for i in reversed(range(32))])
+        item = results[-1]
+        self.assertEqual(set(item), {'id', 'revision', 'updated', 'repo', 'path', 'sha', 'title', 'notes', 'draft', 'done'})
+        self.assertEqual((item['id'], item['draft'], item['notes'], item['done']), (saved['id'], True, 1, 0))
+        self.assertEqual(len(self.fake.calls), calls)
+
     def test_private_draft_pages_and_stale_or_cleared_rows(self):
         row = self.open()['study']
         calls = len(self.fake.calls)
@@ -322,10 +387,14 @@ class Study(unittest.TestCase):
         saved = save(row, text)
         for i in range(16):
             study.snapshot(self.api.library, REPO, f'course/{i}.md', f'{i:040x}', 'Page', 'x', i)
+        from unittest.mock import patch
         first = self.api.study_drafts({'before': None})
         self.assertEqual(first['items'], [])
         self.assertIsInstance(first['next'], int)
         last = self.api.study_drafts({'before': first['next']})
+        with patch('desmou.library._has_json', return_value=False):
+            self.assertEqual(self.api.study_drafts({'before': None}), first)
+            self.assertEqual(self.api.study_drafts({'before': first['next']}), last)
         self.assertIsNone(last['next'])
         item, = last['items']
         self.assertEqual(set(item), {'id', 'revision', 'repo', 'path', 'title', 'sha', 'updated'})

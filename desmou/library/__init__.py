@@ -203,6 +203,23 @@ def link_favorite(db, entity_id, value):
                 db.execute('INSERT INTO favorite_links VALUES (?,?,?)', (entity_id, kind, target))
 
 
+_STUDY_COLUMNS = """
+    r.entity_id, r.revision, json_extract(r.data,'$.repo') AS repo,
+    json_extract(r.data,'$.path') AS path, json_extract(r.data,'$.sha') AS sha,
+    json_extract(r.data,'$.seen') AS seen, json_array_length(r.data,'$.notes') AS notes,
+    json_type(r.data,'$.attempt') IS NOT NULL AS draft,
+    coalesce(json_array_length(r.data,'$.done'),0) AS done
+"""
+
+
+def _study_metadata(row):
+    """Equivalent projection for SQLite builds without JSON support."""
+    data = json.loads(row['data'])
+    return dict(entity_id=row['entity_id'], revision=row['revision'], repo=data['repo'], path=data['path'],
+                sha=data['sha'], title=data['title'], seen=data['seen'], notes=len(data['notes']),
+                draft='attempt' in data, done=len(data.get('done', [])))
+
+
 class Library:
     def __init__(self, root=None):
         self.paths = WorkspacePaths(Path(root if root is not None else default_root()).absolute())
@@ -249,18 +266,36 @@ class Library:
             if not projected:
                 # System SQLite without the optional JSON functions.
                 rows = db.execute('SELECT r.*' + heads + ' ORDER BY h.entity_id')
-                yield source, (dict(entity_id=r.entity_id, revision=r.revision, repo=r.value['repo'],
-                                    path=r.value['path'], sha=r.value['sha'], seen=r.value['seen'],
-                                    notes=len(r.value['notes']), draft='attempt' in r.value,
-                                    done=len(r.value.get('done', []))) for r in map(record, rows))
+                yield source, map(_study_metadata, rows)
                 return
-            yield source, db.execute("""
-                SELECT h.entity_id, h.revision, json_extract(r.data,'$.repo') AS repo,
-                       json_extract(r.data,'$.path') AS path, json_extract(r.data,'$.sha') AS sha,
-                       json_extract(r.data,'$.seen') AS seen, json_array_length(r.data,'$.notes') AS notes,
-                       json_type(r.data,'$.attempt') IS NOT NULL AS draft,
-                       coalesce(json_array_length(r.data,'$.done'),0) AS done
-            """ + heads + ' ORDER BY h.entity_id')
+            yield source, db.execute("SELECT " + _STUDY_COLUMNS + heads + ' ORDER BY h.entity_id')
+
+    def recent_studies(self, before=None):
+        """One metadata-only page ordered by local revision sequence, including untouched studies."""
+        if before is not None and (type(before) is not int or not 0 < before < 2**63):
+            raise ValueError('invalid library cursor')
+        with closing(connect(self.paths.database, readonly=True)) as db:
+            projected = _has_json(db)
+            columns = (_STUDY_COLUMNS + ", json_extract(r.data,'$.title') AS title"
+                       if projected else 'r.entity_id, r.revision, r.data')
+            # Keep bodies out of the sort. The extra row is only a continuation signal.
+            rows = db.execute("SELECT r.seq, r.created_at, " + columns + """
+                FROM revisions r WHERE r.seq IN (
+                    SELECT r.seq FROM revisions r JOIN heads h USING(revision)
+                    WHERE h.kind='study' AND r.data IS NOT NULL AND r.seq<?
+                    ORDER BY r.seq DESC LIMIT 17)
+                ORDER BY r.seq DESC""", (before or 2**63-1,))
+            items = []
+            cursor = None
+            for row in rows:
+                if len(items) == 16:
+                    return {'items': items, 'next': cursor}
+                meta = row if projected else _study_metadata(row)
+                fields = ('repo', 'path', 'sha', 'title', 'notes', 'done')
+                items.append(dict(id=row['entity_id'], revision=row['revision'], updated=row['created_at'],
+                                  draft=bool(meta['draft']), **{k: meta[k] for k in fields}))
+                cursor = row['seq']
+            return {'items': items, 'next': None}
 
     def list(self, kind):
         with self.current(kind) as rows:

@@ -91,13 +91,10 @@ def history(library, value, *, before=None, details=False):
 
 def drafts(library, before=None):
     """Page current studies, including attempts with no notes. Never inspect historical text."""
-    def metadata(row):
-        if 'attempt' in row.value:
-            return {'id': row.entity_id, 'revision': row.revision, 'updated': row.created_at,
-                    **{name: row.value[name] for name in ('repo', 'path', 'title', 'sha')}}
-    rows, more = library.page('study', before, limit=16, project=metadata)
-    items = [item for _, item in rows if item is not None]
-    return {'items': items, 'next': rows[-1][0] if more else None}
+    page = library.recent_studies(before)
+    fields = ('id', 'revision', 'updated', 'repo', 'path', 'title', 'sha')
+    return {'items': [{k: item[k] for k in fields} for item in page['items'] if item['draft']],
+            'next': page['next']}
 
 
 def normalized(text):

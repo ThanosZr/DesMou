@@ -49,7 +49,7 @@ from urllib.parse import urlsplit
 from desmou.api.launcher import command, find_browser
 from tools.browser_e2e import running_server
 from tools.docking_e2e import distribution
-from tools.memory_infra import failed_dumps, memory_trend, slope_per_100
+from tools.memory_infra import failed_dumps, memory_trend, renderer_classes, renderer_trend, slope_per_100
 from tools.process_tree import NON_BROWSER, browser_subtotal, delta, sample, subtotal
 from tools.synthetic_cache import offline_public_sources, seed
 
@@ -508,6 +508,17 @@ def run_cell(pw, server, refs, mode, windows, views, cycles, extra_args=(), casc
         samples, detach, back, methods = [settled_snapshot(s, ids, 'cycle 0')], [], [], {m: 0 for m in RETURNS}
 
         def checkpoint(n):
+            # Attribute the existing long-run trend without changing the app,
+            # forcing allocator dumps, or sampling the open popup interval.
+            if sys.platform.startswith('linux') and cycles >= 500 and n >= 100:
+                import psutil
+                from tools.process_tree import role
+                shot = samples[-1]
+                try:
+                    children = psutil.Process(os.getpid()).children(recursive=True)
+                    shot['renderer_classes_kib'] = renderer_classes(children, role, shot['by_role'].get('renderer', 0))
+                except (psutil.Error, OSError):
+                    shot['renderer_classes_kib'] = None
             if on_sample:
                 on_sample(samples)
             shot = samples[-1]
@@ -595,6 +606,7 @@ def long_trend(samples, start=100):
         'by_role_kib': {r: [(x['browser_kib_by_role'].get(metric) or {}).get(r, 0) for _, x in points]
                         for r in sorted(every)},
         'roles_entering': sorted(every - roles),
+        'renderer_pss_classes': renderer_trend(points),
         'memory_infra': memory_trend(points),
         'memory_infra_failed_samples': failed_dumps(points),
     }

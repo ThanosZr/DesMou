@@ -190,3 +190,9 @@ The authenticated `study/read` route keeps the original ID-only contract. A requ
 `Library.study_summaries` reads the anchor and streams projected current heads in a single transaction. SQLite JSON functions extract metadata and counts. System builds without those functions decode one row at a time. Ordering and pagination are unchanged. No schema migration. The PDF position stack lives only in the open dialog.
 
 `POST /api/workflow/kit` with `check=true` validates the supplied roles and returns only panel counts and the hypothetical flag. This path neither writes the kit nor opens a folder. [Operator and study procedures](DESMOU_STUDY_CONTINUITY_062.md).
+
+## 0.63 · Source-independent recent studies
+
+The main session posts exactly `{before}` to `/api/workflow/study/recent`. A null cursor starts with the latest local revision. The query selects up to 17 live study head sequence numbers, returns 16 metadata records and uses the last visible sequence for continuation when more exist. The response carries identifiers, source metadata, timestamps, counts and draft presence. SQLite builds without JSON functions project one decoded body at a time. No schema change. A new read sees changes, including edits that move an item to an earlier page. A refresh at the beginning shows such edits.
+
+The [shelf](DESMOU_STUDY_RESTORE_063.md) and the open study share revision-pinned field reads and cancel stale disclosures. A transfer validates the source and destination sequentially. There is no cross-record transaction. The new text is a local copy of the validated source, and the final save still compares the destination revision. Resolving a PDF history operation requires a decoded page and zoom. Closing the study discards navigation state.

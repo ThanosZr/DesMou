@@ -265,7 +265,9 @@ async function chatMarkRead(){
     // Read up to its last message: nothing is unread there now, without waiting for the next poll (the sidebar's badge, a thread's chip).
     const n=chat.state;
     if(n){const st=n.stats[ch];if(st&&st.last_seq<=last)st.unread=0;const t=(n.threads||[]).find(x=>x.id===ch);if(t&&t.last_seq<=last)t.unread=0;}
-    chatDrawAll();
+    // A read receipt changes badges, not messages. Keep the actual author
+    // element alive through the hover delay, along with focus and selection.
+    chatDrawAll(false,true);
   }
 }
 async function chatSelect(ch){
@@ -353,7 +355,21 @@ function chatPanel(panel,t){
   chatBuild(panel);
   if(!chat.state&&!chat.loading)chatLoad();else chatDraw(panel,true);
 }
-function chatDrawAll(scrollEnd=false){for(const p of [...chatPanels]){if(!p.isConnected&&!dockMounts.has(p.dataset.panelView)){chatPanels.delete(p);continue;}chatDraw(p,scrollEnd);}chatThreadsChanged();if(typeof shellStoriesDraw==='function')shellStoriesDraw();if(typeof feedChanged==='function')feedChanged();}
+function chatDrawAll(scrollEnd=false,receipt=false){
+  for(const p of [...chatPanels]){
+    if(!p.isConnected&&!dockMounts.has(p.dataset.panelView)){chatPanels.delete(p);continue;}
+    if(!receipt){chatDraw(p,scrollEnd);continue;}
+    const v=p._chat;
+    if(v&&chat.mode!=='pm'){
+      const key=chatFocusKey(p);
+      chatDrawSide(v);
+      if(key)chatRestoreFocus(p,key);
+    }
+  }
+  chatThreadsChanged();
+  if(typeof shellStoriesDraw==='function')shellStoriesDraw();
+  if(typeof feedChanged==='function')feedChanged();
+}
 function chatRefocus(selector){requestAnimationFrame(()=>{for(const p of chatPanels){const e=p.querySelector(selector);if(e){e.focus();return;}}});}
 function chatFocusComposer(){requestAnimationFrame(()=>{for(const p of chatPanels){const e=p.querySelector('.chat-input');if(e&&p.isConnected){e.focus();return;}}});}
 function chatBuild(panel){

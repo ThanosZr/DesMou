@@ -309,6 +309,15 @@ def check_pull(reader, client, repo, number, default, report):
     required = roles['required_reviews']
     reviews = client.reviews(repo, number)
     files = client.files(repo, number)
+    # A force-updated head or moving base can otherwise combine reviews,
+    # roles and submitted files that never belonged to the same revision.
+    again = client.pull(repo, number)
+    bound = ('head', 'base_sha', 'author', 'head_repo', 'head_ref', 'base', 'state', 'merged', 'draft', 'merge_commit')
+    changed = [key for key in bound if pr[key] != again[key]]
+    report.add('P5a', 'FAIL' if changed else 'PASS', 'same submission before and after the reviews and files',
+               changed or pr['head'])
+    if changed:
+        return pr
     paths = [f['path'] for f in files]
     touched = [p for p in paths if p.startswith(('.github/', '.desmou/', legacy.PREV_HIDDEN + '/', legacy.HIDDEN + '/'))]
     report.add('P4', 'PASS' if not touched else 'FAIL', 'the submission changes no rule or role file', touched or '%d files' % len(paths))
@@ -316,6 +325,15 @@ def check_pull(reader, client, repo, number, default, report):
     state = model.evaluate(pr, reviews, roles)
     report.add('P6', 'INFO', 'reviews (GitHub\'s records, in order)', [{'user': r['user'], 'state': r['state'], 'commit': (r['commit_id'] or '')[:7]} for r in reviews])
     report.add('P7', 'INFO', 'DesMou\'s state from these records', {k: state[k] for k in ('state', 'reviewers', 'coordinator', 'missing', 'stale', 'blocking', 'objections', 'ignored')})
+    # F5 covers capacity, possibly for a hypothetical author. Re-evaluate the
+    # actual author here, independently of the raw GitHub approval count.
+    capacity = sandbox.panel_capacity(dict(roles, solvers=[pr['author']]))
+    panel = dict(head=pr['head'], possible=bool(capacity['possible']), required=required,
+                 counted=len(state['reviewers']), coordinator=bool(state['coordinator']),
+                 stale=len(state['stale']), blocking=len(state['blocking']))
+    result = ('PASS' if state['ready'] else 'FAIL' if pr['merged'] else
+              'WARN' if not panel['possible'] else 'INFO')
+    report.add('P7a', result, 'independent approvals on this head, excluding the actual author', panel)
     at_head = {r['user'].lower() for r in model.latest_decisive(reviews).values()
                if r['state'] == 'APPROVED' and r['commit_id'] == pr['head'] and r['user'].lower() != pr['author'].lower()}
     merge_state = raw.get('mergeable_state')
@@ -327,7 +345,9 @@ def check_pull(reader, client, repo, number, default, report):
     elif len(at_head) < required + 1:
         report.add('P8', 'PASS' if merge_state == 'blocked' else ('FAIL' if merge_state in MERGEABLE_OK else 'WARN'), title, merge_state, 'blocked')
     else:
-        result = 'PASS' if (merge_state in MERGEABLE_OK) == state['ready'] else 'WARN'
+        # A mergeable but scientifically unapproved head is a failed gate.
+        result = ('FAIL' if merge_state in MERGEABLE_OK and not state['ready'] else
+                  'PASS' if (merge_state in MERGEABLE_OK) == state['ready'] else 'WARN')
         report.add('P8', result, title + '; DesMou ready: %s' % state['ready'], merge_state)
     try:
         value, _ = keys.issue(repo, pr, reviews, files, roles)

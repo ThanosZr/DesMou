@@ -112,6 +112,46 @@ class ReadBack(unittest.TestCase):
         self.assertTrue(calls and all(c['method'] == 'GET' for c in calls))
         self.assertFalse(any(c['url'].startswith(github.API) for c in calls))
 
+    def test_hypothetical_panel_does_not_cover_a_coordinator_as_author(self):
+        self.set_up()
+        pull = self.submit('Owner')
+        report, _, code = rb.run(pull=(REPO, pull['number']))
+        self.assertEqual((code, results(report)['F5'], results(report)['P7a']), (0, 'PASS', 'WARN'))
+        panel = next(row['observed'] for row in report.rows if row['check'] == 'P7a')
+        self.assertFalse(panel['possible'])
+        self.assertNotIn('Owner', str(panel))
+
+    def test_submission_moved_between_reads(self):
+        self.set_up()
+        pull = self.submit('Solver')
+        ident = (REPO, pull['number'])
+        actual = github.Client().pull(*ident)
+        for key in ('head', 'base_sha', 'merged'):
+            other = dict(actual, **{key: True if key == 'merged' else 'b'*40})
+            with patch.object(github.Client, 'pull', return_value=other):
+                report, calls, code = rb.run(pull=ident)
+            self.assertEqual((code, results(report)['P5a']), (1, 'FAIL'))
+            self.assertFalse({'P7a', 'P8', 'P9', 'P10'} & set(results(report)))
+            self.assertTrue(all(c['method'] == 'GET' for c in calls))
+
+    def test_stale_review_on_merged_head_fails_panel(self):
+        self.set_up()
+        ident = REPO, self.submit('Solver')['number']
+        for who in ('Owner', 'RevA', 'RevB'):
+            self.approve(who, {'number': ident[1]})
+        client = github.Client(self.fake.token_for('Owner'))
+        pr = client.pull(*ident)
+        reviews = client.reviews(*ident)
+        reviews[-1]['commit_id'] = 'f'*40
+        with patch.object(github.Client, 'reviews', return_value=reviews):
+            report, _, code = rb.run(pull=ident)
+            self.assertEqual((code, results(report)['P8']), (1, 'FAIL'))
+            client.merge(*ident, pr['head'])
+            report, _, code = rb.run(pull=ident)
+        self.assertEqual((code, results(report)['P7a']), (1, 'FAIL'))
+        panel = next(row['observed'] for row in report.rows if row['check'] == 'P7a')
+        self.assertEqual((panel['counted'], panel['coordinator'], panel['stale']), (1, True, 1))
+
     def test_command_line_and_files(self):
         self.set_up()
         pull = self.submit('Owner')
@@ -141,6 +181,7 @@ class ReadBack(unittest.TestCase):
         got = results(report)
         self.assertEqual(code, 0, rb.as_text(report))
         self.assertEqual(got['P8'], 'PASS')
+        self.assertEqual((got['P5a'], got['P7a']), ('PASS', 'PASS'))
         p7 = next(r for r in report.rows if r['check'] == 'P7')['observed']
         self.assertEqual((p7['state'], p7['coordinator'], sorted(p7['reviewers'])), ('READY_FOR_PUBLICATION', 'Owner', ['RevA', 'RevB']))
         line = next(r for r in report.rows if r['check'] == 'P9')['observed']

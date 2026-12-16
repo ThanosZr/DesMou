@@ -94,6 +94,19 @@ class EntryPoint(unittest.TestCase):
         self.assertEqual(code, 0 if result['ok'] else 1)
         self.assertNotIn(str(Path.home()), out.getvalue())
 
+    def test_reopening_the_package_must_not_revive_a_cleared_draft(self):
+        from desmou import package_check
+        from desmou.library import Library
+        recent = Library.recent_studies
+
+        def faulty(library, before=None):
+            data = recent(library, before)
+            data['items'][1]['draft'] = True
+            return data
+
+        with patch.object(Library, 'recent_studies', faulty):
+            self.assertFalse(package_check.study_roundtrip())
+
     def test_recovery_failure_blocks_package_without_disclosing_paths(self):
         from desmou import package_check
         with patch.object(package_check, 'study_roundtrip', side_effect=OSError('private-marker')):

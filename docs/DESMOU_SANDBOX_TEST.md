@@ -56,3 +56,9 @@ The synthetic test covers an open submission, an approved merge, an incomplete l
 ## 7. R52 · F5 before the first submission
 
 Run `python -m tools.sandbox_readback --repo desmou-sandbox/desmou-solutions-sandbox` after step 4. F5 considers each listed solver as the author. It excludes the author from both groups and checks that one coordinator can be reserved while keeping the required number of distinct reviewers. With an open solver list it checks only a hypothetical author outside the panel. Login comparisons ignore case. F5 reports FAIL if no assignment works, WARN if only some authors have a panel and UNKNOWN without valid roles. A PASS only describes the roles file. Verify real identities, access, rules, denied actions and approvals independently. Keep P10 for the actual merged submission.
+
+## 8. R52 · P5a and P7a
+
+P5a compares the pull request before and after collecting evidence. A changed head, base SHA, author, branch, repository or lifecycle state invalidates that read. Start again on the stable submission. These separate GETs are not atomic.
+
+P7a checks the actual author's panel on the reported head. INFO means approvals are incomplete, WARN means the actual author leaves no independent panel, PASS means the required distinct reviewers and a separate coordinator approved that head without a team block. A merge without the panel fails. A clean merge state with sufficient raw approvals but without the independent panel also fails P8. None of these checks can establish the real identity behind an account. Retain the denied-action tests and signed-out P10 after an authorized merge.

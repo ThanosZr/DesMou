@@ -82,3 +82,24 @@ async function draftGroups(){
     console.log('study: bounded draft navigation, back, end and cancellation passed');
 }
 draftGroups().catch(error=>{console.error(error);process.exitCode=1;});
+
+const positions=context.studyPositions();
+assert.equal(positions.request(-1),null);
+for(let n=1;n<=20;n++)positions.displayed(n+':90');
+for(let n=19;n>=4;n--){
+    assert.deepEqual([...positions.request(-1)],[n,90]);
+    positions.displayed(n+':90');
+}
+assert(!positions.can(-1)&&positions.can(1));
+assert.deepEqual([...positions.request(1)],[5,90]);
+assert(!positions.can(-1)); // no image yet
+positions.displayed('5:90');
+assert(positions.can(-1)&&positions.can(1));
+positions.request(1);
+positions.displayed('5:115'); // superseded by a zoom
+assert(!positions.can(1));
+assert.deepEqual([...positions.request(-1)],[5,90]);
+positions.displayed('5:90');
+positions.displayed('5:90');
+assert.deepEqual([...positions.request(1)],[5,115]);
+console.log('Study PDF: bounded Back and Forward, duplicate, superseded and pending renders passed.');

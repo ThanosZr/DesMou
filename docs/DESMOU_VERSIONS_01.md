@@ -183,3 +183,7 @@ Guard Escape in study editors, release closed course and annotation views, move 
 ## 0.62.0 · 16/12/2026 · Study continuity
 
 [Continue private work after recovery](DESMOU_STUDY_CONTINUITY_062.md) on `lab-desmou-0.62.0-study-continuity` from the approved 0.61.0 main. D530–D534 and OPT-089. Retain the established 0.5.0 package version and existing media.
+
+## 0.63.0 · 16/12/2026 · Recent studies and recovery
+
+[Local timeline, problem revisions, draft transfer and PDF navigation](DESMOU_STUDY_RESTORE_063.md) on `lab-desmou-0.63.0-study-restore` from the 0.62 lab. D535–D540, OPT-090 and OPT-091. Extend package recovery checks, sandbox readback, read receipt handling and Linux memory observations. Retain the package identifier 0.5.0.

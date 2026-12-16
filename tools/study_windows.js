@@ -242,6 +242,8 @@ async function run(){
     await b.mouse.up();
     assert(await b.evaluate(()=>!dockDrag));
     await inspectHistory(a,b);
+    const fresh=await open();
+    await carryDraft(fresh);
     await checkHome(context,errors);
     await checkPanel(context,errors);
     assert.deepEqual(errors,[]);
@@ -299,6 +301,49 @@ async function checkHome(context,errors){
   await p.close();
   console.log('Home controls fit all four widths.');
 }
+async function carryDraft(p){
+  const area=p.locator('.study-history'),input=p.locator('[data-study-attempt]');
+  const check=p.locator('[data-study-autosave]');
+  const key=name=>area.getByRole('button',{name,exact:true});
+  await area.locator('summary').press('Enter');
+  for(const n of [2,3]){
+    await key('Older revisions').press('Enter');
+    await area.getByText('Page '+n+' · ',{exact:false}).waitFor();
+  }
+  await key('Read saved draft').press('Enter');
+  const use=key('Use in open study');
+  await use.waitFor();
+  const original=await input.inputValue();
+  const writes=[];
+  p.on('request',r=>{if(r.url().endsWith('/study/attempt'))writes.push(r.method());});
+  p.once('dialog',d=>d.dismiss());
+  await use.press('Enter');
+  assert.equal(await input.inputValue(),original);
+  let release;
+  const delay=new Promise(r=>{release=r;});
+  await p.route('**/study/draft',async r=>{await delay;await r.continue();},{times:1});
+  p.once('dialog',d=>d.accept());
+  const pending=p.waitForRequest('**/study/draft');
+  await use.press('Enter');await pending;
+  await input.fill('typing while waiting');release();
+  await area.getByText('Save the open draft',{exact:false}).waitFor();
+  assert.equal(await input.inputValue(),'typing while waiting');
+  await input.fill(original);
+  await check.check();
+  p.once('dialog',d=>d.accept());
+  await use.press('Enter');
+  await p.getByText('This copy is unsaved.',{exact:false}).waitFor();
+  assert(!(await check.isChecked()));
+  assert(await input.evaluate(n=>n===document.activeElement));
+  assert((await input.inputValue()).startsWith('old answer'));
+  assert(await p.locator('[data-study-steps]').isHidden());
+  assert.deepEqual(writes,[]);
+  await input.press('Control+s');
+  await p.locator('.study-attempt').getByText('Saved on this revision.',{exact:true}).waitFor();
+  assert.deepEqual(writes,['POST']);
+  await p.close();
+  console.log('History transfer: stale destination, cancel, delayed typing, manual save and hidden solution passed.');
+}
 async function inspectHistory(a,b){
   const history=a.locator('.study-history'),rows=history.locator('.study-version');
   const key=name=>history.getByRole('button',{name,exact:true});
@@ -337,8 +382,16 @@ async function inspectHistory(a,b){
   await turn('Refresh list',3);
   await key('Read saved draft').press('Enter');
   await history.locator('pre').filter({hasText:'old answer'}).waitFor();
-  assert(!await history.locator('[role=status]').evaluate(n=>n.textContent.includes('old answer')));
+  const status=history.locator('[role=status]');
+  assert.equal(await status.count(),2);
+  assert(await status.evaluateAll(nodes=>nodes.every(n=>!n.textContent.includes('old answer'))));
   assert(await a.locator('dialog[data-study]').evaluate(d=>d.scrollWidth<=d.clientWidth+1));
+  // A stale destination from another window must not be overwritten or
+  // silently treated as up to date. The source remains available to edit.
+  a.once('dialog',d=>d.accept());
+  await key('Use in open study').press('Enter');
+  await history.getByText('The study changed or was removed.',{exact:false}).waitFor();
+  assert.equal(await a.locator('[data-study-attempt]').inputValue(),'secret-answer-a');
   await key('Hide draft').press('Enter');
   // Continue just the old note. A concurrent change must be shown before replacement.
   await key('Read notes').press('Enter');

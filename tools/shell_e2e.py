@@ -555,11 +555,31 @@ def run_cards(browser, server, out):
     with server.chat.lock:
         server.chat._append('profile.set', {'name': 'Test Author', 'color': '#1f9d74'}, other)  # D366: not a name of chat.NAMES, from which the person's own pseudonym is drawn: with «Shannon» for both, the first «Shannon» was the person's own message and its card said «you» (CI 47697844840, WebKit)
         server.chat._append('msg.post', {'ch': current, 'text': 'Και από εμένα', 'reply': None}, other)
+    # Resolve the real receipt during the hover, even on a very fast server.
+    # Keep a single hover and the original card deadline for this assertion.
+    page.evaluate("""() => {
+        const original = chatPrefs;
+        let release;
+        const gate = new Promise(resolve => { release = resolve; });
+        window.releaseReceipt = release;
+        chatPrefs = async changes => {
+            if (!changes.read) return original(changes);
+            chatPrefs = original;
+            const saved = await original(changes);
+            await gate;
+            return saved;
+        };
+    }""")
     page.evaluate('() => chatLoad()')
     expect(chat.locator('.chat-msg')).to_have_count(2)
     mine = chat.locator('.chat-msg .chat-author').first
+    anchor = mine.element_handle()
     mine.hover()
+    page.evaluate('() => { window.releaseReceipt(); delete window.releaseReceipt; }')
     p = card('person')
+    wait_js(page, '() => chat.state.stats[chat.current].unread === 0 && chat.state.prefs.read[chat.current] >= chat.state.stats[chat.current].last_seq')
+    require(anchor.evaluate('el => el.isConnected'), 'read receipt replaced the hovered author')
+    expect(ch.locator('.chat-badge')).to_have_count(0)
     require(p['line'].endswith('· Εσύ') and p['links'] == ['↪ Τελευταίο μήνυμα εδώ'] and p['facts'] == ['✉ φορτωμένα μηνύματα: 1'], 'the card of oneself: %r' % p)
     away()
     gone()
@@ -570,10 +590,23 @@ def run_cards(browser, server, out):
     page.locator('#k-card .k-card-go').click()
     gone()
     away()
+    # Separate diagnostic after all assertions. Replay the former full
+    # redraw on a real hover and observe engine-specific pointer retargeting.
+    mine.hover()
+    out['full_redraw_probe'] = mine.evaluate('''async el => {
+        let retargeted = false;
+        const over = e => { if (e.target.closest?.('.chat-author')) retargeted = true; };
+        document.addEventListener('pointerover',over);
+        chatDrawAll();
+        await new Promise(resolve => setTimeout(resolve, 2 * SHELL_CARD_DELAY));
+        document.removeEventListener('pointerover',over);
+        const box = document.getElementById('k-card');
+        return {detached:!el.isConnected, retargeted, card:!!box && !box.hidden && box.dataset.kind==='person'};
+    }''')
     context.close()
     require(not errors, 'page errors: %r' % errors)
     require(not foreign, 'requests outside DesMou: %r' % foreign)
-    out['cards'] = 'exam, solution, channel, person: hover, →, ←, Escape'
+    out['cards'] = 'exam, solution, channel, person: hover, receipt kept author, →, ←, Escape'
 
 
 def run_map(browser, server, out):

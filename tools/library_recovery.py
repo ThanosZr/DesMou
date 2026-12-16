@@ -6,7 +6,6 @@ Files in Documents, attachments, public caches and OS credentials are separate.
 import argparse
 from contextlib import closing
 import hashlib
-from itertools import zip_longest
 import json
 from pathlib import Path
 import re
@@ -65,8 +64,29 @@ def verify(snapshot, expected):
         return totals
 
 
-def compare(snapshot, expected, root):
-    """Match current study and bookmark heads after installation, without printing private values."""
+def differences(left, right):
+    """Merge two ordered streams. Never return identifiers, hashes or stored values."""
+    counts = {kind: dict(missing=0, extra=0, changed=0, cleared=0, revived=0)
+              for kind in ('study', 'study_page')}
+    a, b = next(left, None), next(right, None)
+    while a is not None or b is not None:
+        if b is None or (a is not None and a[:2] < b[:2]):
+            counts[a[0]]['missing'] += 1
+            a = next(left, None)
+        elif a is None or b[:2] < a[:2]:
+            counts[b[0]]['extra'] += 1
+            b = next(right, None)
+        else:
+            if a != b:
+                change = ('cleared' if a[-1] is not None and b[-1] is None else
+                          'revived' if a[-1] is None and b[-1] is not None else 'changed')
+                counts[a[0]][change] += 1
+            a, b = next(left, None), next(right, None)
+    return counts
+
+
+def audit(snapshot, expected, root):
+    """Compare installed heads, including deletions, in a consistent read transaction."""
     paths = WorkspacePaths(root)
     if paths.root.is_symlink() or paths.private.is_symlink():
         raise ValueError('unsafe workspace')
@@ -83,7 +103,15 @@ def compare(snapshot, expected, root):
         with closing(connect(reference.paths.database, True)) as left, closing(connect(paths.database, True)) as right:
             right.execute('BEGIN')
             check(right)
-            return all(a == b for a, b in zip_longest(left.execute(query), right.execute(query)))
+            return differences(left.execute(query), right.execute(query))
+
+
+def matches(counts):
+    return not any(sum(values.values()) for values in counts.values())
+
+
+def compare(snapshot, expected, root):
+    return matches(audit(snapshot, expected, root))
 
 
 def main(argv=None):
@@ -99,6 +127,7 @@ def main(argv=None):
         command.add_argument('sha256', help='digest recorded at backup time')
     recover.add_argument('destination', type=Path)
     match.add_argument('workspace', type=Path)
+    match.add_argument('--counts', action='store_true', help='print aggregate differences as JSON only')
     args = parser.parse_args(argv)
     try:
         if args.operation == 'backup':
@@ -106,7 +135,11 @@ def main(argv=None):
             print(path)
             print(sha)
         elif args.operation == 'compare':
-            if not compare(args.snapshot.absolute(), args.sha256, args.workspace.absolute()):
+            counts = audit(args.snapshot.absolute(), args.sha256, args.workspace.absolute())
+            if args.counts:
+                print(json.dumps(counts, sort_keys=True))
+                return 0 if matches(counts) else 3
+            if not matches(counts):
                 print('Current study or bookmark records differ.', file=sys.stderr)
                 return 3
             print('Current study and bookmark records match.')

@@ -393,3 +393,22 @@ Measured with `python -m tools.study_drafts_bench` on Windows x64, Python 3.12.1
 Peak traced Python allocations fell by 96.4% on this fixture. This excludes native SQLite buffers, HTTP, renderer and OS allocations. Every current study is still scanned. Do not extrapolate these timings to other machines or to popup memory. Tests cover a concurrent writer, stable ties, deleted boundaries and the fallback.
 
 The corrected 0.61 [Ubuntu soak](https://github.com/ThanosZr/DesMou/actions/runs/49721415959/job/153165647460) completed both 500-cycle layouts. In 4×8, cycle 1 to 500 changes were zero documents, zero listeners, 1,144,584 JS heap bytes and 297,502 KiB browser PSS. Investigate native memory separately. No changes to the soak budget or thresholds.
+
+## OPT-090 · Draft metadata in the recent study reader
+
+Run `python -m tools.study_drafts_bench` on Windows x64, Python 3.12.14 and SQLite 3.53.1. Same synthetic dataset as OPT-089, 32 studies each with 32 long notes and a 12,000-character answer. The first 16 entries and continuation compare equal. Five warmups, 30 reads and one additional traced read.
+
+| Draft page | Median ms | p95 ms | Peak traced Python bytes |
+| --- | ---: | ---: | ---: |
+| 0.62 streamed projection | 7.31 | 10.07 | 441,776 |
+| 0.63 SQLite metadata | 9.50 | 11.80 | 16,531 |
+
+Peak Python allocations fell 96.3% on this fixture. Median time rose 2.19 ms. The projection trades CPU time for lower Python allocation and a shared reader. It excludes HTTP, SQLite native buffers, renderer and OS memory. Review sparse collections and CPU cost before indexing. Keep the JSON-free fallback and privacy checks.
+
+## OPT-091 · Linux renderer growth and the chat redraw
+
+At [0.62 Ubuntu](https://github.com/ThanosZr/DesMou/actions/runs/49727615287/job/153196800485), the 4×8 run completed 500 cycles. Closed renderer PSS at cycles 100, 200, 300, 400 and 500 was 187419, 229636, 280990, 321962 and 387475 KiB. The renderer slope was 49243.8 KiB per 100 cycles, about 84% of the browser slope of 58588.7 KiB. JS heap rose 85071.6 bytes per 100 cycles with a flat listener count and 12 browser processes throughout. PSS includes the JS heap. This does not isolate a native allocator.
+
+Use the unchanged OPT-088 long command. At closed Linux samples from cycle 100, `tools.window_soak` additionally groups page renderer PSS from smaps into anonymous, shared mappings, code and other. The sampler excludes extensions, omits incomplete counts and records missing points. Slopes require three usable samples. Mapping categories do not identify an allocator. No raw names, paths, command lines or PIDs are emitted.
+
+The [0.62 WebKit timeout](https://github.com/ThanosZr/DesMou/actions/runs/49727615287/job/153185815407) followed the hover in run_cards. A local Chrome test released the actual read response over the hovered author. The author was detached 5/5 before and 0/5 after the change. The card appeared in both cases. In a separate replay Chrome retargeted the pointer 5/5. Check full_redraw_probe in each engine and keep the original assertions. A replay cannot determine the sequence in the historical run.

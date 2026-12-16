@@ -35,14 +35,26 @@ def study_roundtrip():
                      notes=[dict(line=1, text='example note', updated=2)])
         saved = db.save('study', row['id'], value, row['revision'])
         mark = db.save('study_page', 'b'*64, dict(page=768, zoom=115))
+        # Keep a cleared draft and a removed bookmark in the shipped rehearsal.
+        other = study.snapshot(db, value['repo'], value['path'], 'c'*40, 'Earlier', 'x', 0)
+        first = db.save('study', other['id'], dict(other['value'], attempt='cleared'), other['revision'])
+        db.save('study', other['id'], other['value'], first.revision)
+        old = db.save('study_page', 'd'*64, dict(page=2, zoom=90))
+        removed = db.save('study_page', old.entity_id, None, old.revision)
         restored = Library.restore(db.backup(), Path(tmp) / 'new profile')
         recent = study.history(restored, value, details=True)
         if (restored.get('study', row['id']) != saved or restored.get('study_page', mark.entity_id) != mark
-                or len(recent['versions']) != 1 or not recent['versions'][0]['draft']
+                or restored.get('study_page', old.entity_id) != removed
+                or len(recent['versions']) != 2 or not recent['versions'][0]['draft']
+                or recent['versions'][1]['draft'] or len(study.drafts(restored)['items']) != 1
                 or recent['versions'][0]['notes'] != 1 or recent['versions'][0]['done'] != 1):
             return False
         edited = restored.save('study', row['id'], dict(value, attempt='after'), saved.revision)
-        return (restored.get('study', row['id']) == edited and db.get('study', row['id']) == saved)
+        reopened = Library(restored.paths.root)
+        page = reopened.recent_studies()
+        return (reopened.get('study', row['id']) == edited and db.get('study', row['id']) == saved
+                and page['next'] is None and [r['id'] for r in page['items']] == [row['id'], other['id']]
+                and page['items'][0]['revision'] == edited.revision and not page['items'][1]['draft'])
 
 
 def sqlite_state():
