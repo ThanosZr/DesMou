@@ -8,7 +8,15 @@ const studyWords={
         noCache:'Δεν βρέθηκε επαληθευμένο αντίγραφο. Διάλεξε το αρχικό αρχείο .md.',
         sourceMismatch:'Το αρχείο διαφέρει από αυτή την έκδοση. Έλεγξε και τις αλλαγές γραμμής ή διάλεξε άλλη έκδοση.',
         sourceSize:'Διάλεξε μη κενό αρχείο Markdown έως 1 MiB.',sourceInvalid:'Χρειάζεται έγκυρο κείμενο Markdown σε UTF-8.',
-        localSource:'Τοπική μελέτη · Οι χωριστές εικόνες δεν είναι διαθέσιμες.',
+        localSource:'Τοπική μελέτη · Τα αρχεία που επιλέγεις δεν δημοσιεύονται.',
+        localImages:'Εικόνες εκφώνησης',pickImages:'Επιλογή εικόνων',
+        imageHelp:'Διάλεξε τα αρχικά PNG ή JPEG, ακόμη κι αν άλλαξε το όνομά τους. Ελέγχονται μόνο στον browser και εμφανίζονται μέχρι να κλείσεις τη μελέτη.',
+        imageLimit:'Επίλεξε έως 60 εικόνες, έως 10 MiB η καθεμία και 25 MiB συνολικά.',
+        noImages:'Δεν έχουν αποθηκευτεί αποτυπώματα για αυτές τις εικόνες. Δες την εκφώνηση από το μάθημα.',
+        changedImages:'Ορισμένες εικόνες διαφέρουν από την πρώτη προβολή. Για τις αρχικές εικόνες άνοιξε τη μελέτη με πηγή από τα Έγγραφα.',
+        imageChecking:'Έλεγχος εικόνων…',imageCount:(n,m)=>'Εικόνες στην εκφώνηση · '+n+' από '+m+'.',
+        imageSkipped:n=>'Αρχεία που δεν ταίριαξαν ή δεν άνοιξαν · '+n+'.',
+        imagePartial:'Για ορισμένες εικόνες λείπει το αρχικό αποτύπωμα.',
         savedPdf:'Επιστροφή σε PDF με σελιδοδείκτη',cachedPdf:'Έλεγχος αντιγράφων',pickPdf:'Επιλογή PDF',
         localPdfHelp:'Χρειάζεται σελιδοδείκτης αυτής της έκδοσης. Αναζήτησε το PDF στα αποθηκευμένα αντίγραφα ή διάλεξε το αρχικό αρχείο έως 10 MiB. Μόνο αν ταιριάζει θα διαβαστεί στη μνήμη του τοπικού DesMou.',
         noCachedPdf:'Δεν βρέθηκε μοναδικό αντίγραφο με σελιδοδείκτη. Διάλεξε το αρχικό PDF.',
@@ -83,7 +91,15 @@ const studyWords={
         noCache:'No verified copy found. Choose the original .md file.',
         sourceMismatch:'This file does not match this revision. Check the line endings or choose another revision.',
         sourceSize:'Choose a nonempty Markdown file up to 1 MiB.',sourceInvalid:'Choose valid UTF-8 Markdown text.',
-        localSource:'Local study · Separate images are unavailable.',
+        localSource:'Local study · Selected files stay private.',
+        localImages:'Statement images',pickImages:'Choose images',
+        imageHelp:'Choose the original PNG or JPEG files, even if renamed. They are checked only in this browser and shown until you close the study.',
+        imageLimit:'Choose up to 60 images, up to 10 MiB each and 25 MiB in total.',
+        noImages:'No original fingerprints were saved for these images. Open the problem from the course to view them.',
+        changedImages:'Some images differ from the first view. To use the originals, open this study with its source from Documents.',
+        imageChecking:'Checking images…',imageCount:(n,m)=>'Statement images · '+n+' of '+m+'.',
+        imageSkipped:n=>'Files that did not match or could not open · '+n+'.',
+        imagePartial:'Some images have no saved fingerprint.',
         savedPdf:'Return to a bookmarked PDF',cachedPdf:'Use cached PDF',pickPdf:'Choose PDF',
         localPdfHelp:'A bookmark for this revision is required. Check cached copies or choose the original file up to 10 MiB. Only a matching file will be read into memory by DesMou on this device.',
         noCachedPdf:'No unique bookmarked copy found. Choose the original PDF.',
@@ -558,23 +574,120 @@ function studyShelf(doc,source,onChange){
     doc.body.append(dialog);dialog.showModal();history.start();
 }
 
+async function studyDigest(algorithm,bytes){
+    const digest=new Uint8Array(await crypto.subtle.digest(algorithm,bytes));
+    return Array.from(digest,b=>b.toString(16).padStart(2,'0')).join('');
+}
+
+async function studyBlob(raw){
+    const header=new TextEncoder().encode('blob '+raw.byteLength+'\0');
+    const bytes=new Uint8Array(header.length+raw.byteLength);
+    bytes.set(header);bytes.set(new Uint8Array(raw),header.length);
+    return studyDigest('SHA-1',bytes);
+}
+
 // Hash the original file, including its BOM and line endings, before decoding.
 // The file and its name stay in this document. The server sees only a pinned read.
 async function studyLocalSource(file,sha){
     if(!file.size||file.size>1048576)throw Error('sourceSize');
-    const header=new TextEncoder().encode('blob '+file.size+'\0');
-    const bytes=new Uint8Array(header.length+file.size);
-    bytes.set(header);
     const raw=await file.arrayBuffer();
-    if(raw.byteLength!==file.size)throw Error('sourceMismatch');
-    bytes.set(new Uint8Array(raw),header.length);
-    const digest=new Uint8Array(await crypto.subtle.digest('SHA-1',bytes));
-    const actual=Array.from(digest,b=>b.toString(16).padStart(2,'0')).join('');
-    if(actual!==sha)throw Error('sourceMismatch');
+    if(raw.byteLength!==file.size||await studyBlob(raw)!==sha)throw Error('sourceMismatch');
     let text;
     try{text=new TextDecoder('utf-8',{fatal:true}).decode(raw);}catch{throw Error('sourceInvalid');}
     if(!text.trim()||text.includes('\0'))throw Error('sourceInvalid');
     return text;
+}
+
+// No fetch or filename lookup. Only decode bytes verified against a target in
+// this statement. Reuse one object URL for repeated references to the same blob.
+async function studyImageBytes(file,expected){
+    if(!file.size||file.size>10*1024*1024)throw Error('imageLimit');
+    const raw=await file.arrayBuffer();
+    if(raw.byteLength!==file.size)throw Error('imageMismatch');
+    const head=new Uint8Array(raw,0,Math.min(8,raw.byteLength));
+    const type=[137,80,78,71,13,10,26,10].every((v,i)=>head[i]===v)?'image/png':
+        head[0]===255&&head[1]===216&&head[2]===255?'image/jpeg':null;
+    if(!type)throw Error('imageMismatch');
+    const sha=await studyBlob(raw);
+    if(!expected.has(sha))throw Error('imageMismatch');
+    return {sha,raw,type};
+}
+
+async function studyImagePicker(dialog,statement,ref,el,act,signal,urls){
+    const source=statement.querySelector(':scope > .md-preview');
+    if(!source)return;
+    const spans=[...source.querySelectorAll('[data-figure]')];
+    if(!spans.length)return;
+    const pins=ref.figurePins||{},paths=new Set(spans.map(span=>span.dataset.figure));
+    const limit=25*1024*1024,targets=new Map();
+    const active=()=>dialog.open&&!signal.aborted;
+    const missing=()=>el('p',studyWord('noImages'),'study-muted');
+    if(!Object.keys(pins).length){source.after(missing());return;}
+    if(paths.size>60){source.after(el('p',studyWord('imageLimit'),'study-muted'));return;}
+    const picker=el('details',null,'study-image-picker');
+    const summary=el('summary',studyWord('localImages')),status=el('p');
+    status.setAttribute('role','status');
+    picker.append(summary);source.after(picker);
+    let known=0,shown=0,retained=0,busy=false;
+    try{
+        for(const path of paths){
+            const slot=await studyDigest('SHA-256',new TextEncoder().encode(ref.study.id+'\0'+path));
+            const sha=pins[slot];
+            if(!sha)continue;
+            if(!targets.has(sha))targets.set(sha,new Set());
+            targets.get(sha).add(path);known++;
+        }
+    }catch{picker.replaceWith(el('p',studyWord('failed')));return;}
+    if(!active())return;
+    if(!known){picker.replaceWith(missing());return;}
+    const input=el('input');input.type='file';input.multiple=true;input.hidden=true;
+    input.accept='.png,.jpg,.jpeg,image/png,image/jpeg';
+    const pick=act(studyWord('pickImages'),()=>{if(!busy)input.click();});
+    const count=()=>studyWord('imageCount',shown,paths.size);
+    status.textContent=count();
+    picker.append(el('p',studyWord('imageHelp')),el('p',studyWord('imageLimit')));
+    if(known<paths.size)picker.append(el('p',studyWord('imagePartial')));
+    picker.append(pick,input,status);
+    // A closing dialog must release even a pending decode that never settles.
+    const closed=new Promise(resolve=>signal.addEventListener('abort',()=>resolve(),{once:true}));
+    input.onchange=async()=>{
+        const files=Array.from(input.files);input.value='';
+        if(busy||!active()||!files.length)return;
+        if(files.length>60||files.some(f=>f.size>10*1024*1024)||files.reduce((s,f)=>s+f.size,0)>limit){
+            status.textContent=studyWord('imageLimit');return;
+        }
+        busy=true;pick.setAttribute('aria-disabled','true');
+        status.textContent=studyWord('imageChecking');
+        let skipped=0,over=false;
+        try{
+            for(const file of files){
+                let pending;
+                try{
+                    const {sha,raw,type}=await studyImageBytes(file,targets);
+                    if(!active())return;
+                    if(urls.has(sha))continue;
+                    if(retained+raw.byteLength>limit){over=true;continue;}
+                    pending=URL.createObjectURL(new Blob([raw],{type}));
+                    const first=el('img',null,'md-figure');first.src=pending;
+                    await Promise.race([first.decode(),closed]);
+                    if(!active())return;
+                    const matches=targets.get(sha);
+                    for(const span of spans){
+                        if(!matches.has(span.dataset.figure))continue;
+                        const img=first.isConnected?first.cloneNode(false):first;
+                        img.alt=span.textContent;span.replaceWith(img);
+                    }
+                    shown+=matches.size;retained+=raw.byteLength;
+                    urls.set(sha,pending);pending=null;
+                }catch{skipped++;}
+                finally{if(pending)URL.revokeObjectURL(pending);}
+                if(!active())return;
+            }
+            status.textContent=[count(),skipped?studyWord('imageSkipped',skipped):'',over?studyWord('imageLimit'):''].filter(Boolean).join(' ');
+        }finally{
+            busy=false;pick.removeAttribute('aria-disabled');
+        }
+    };
 }
 
 async function studyPdfBytes(file){
@@ -918,11 +1031,14 @@ function presentStudy(doc,ref,exam,review,route,request,onReturn){
         el('p',ref.repo+' · '+ref.path),el('code',ref.sha));
     if(review.stamp)meta.append(el('p',wfStampText(review.stamp)),el('code',review.stamp.line));
     else meta.append(el('p',studyWord('unreviewed')));
-    meta.append(act(studyWord('raw'),()=>wfMarkdownReader(doc,ref,route,request)));
+    const studyRef=ref.studyFigures?{...ref,figures:ref.studyFigures}:ref;
+    meta.append(act(studyWord('raw'),()=>wfMarkdownReader(doc,studyRef,route,request)));
     const content=el('div',null,'study-content'),statement=el('section',null,'study-statement');
     statement.append(el('h3',studyWord('statement')));
     if(parsed.statement.length)render(statement,parsed.statement);
     else statement.append(el('p',studyWord('missing'),'study-muted'));
+    if(!onReturn&&ref.imagesChanged)
+        statement.append(el('p',studyWord('changedImages'),'study-muted'));
     if(exam?.statement||onReturn){
         // Keep only an element reference while the dialog is alive. Never reveal
         // a hidden solution to get back to a note. The draft is always reachable.
@@ -1382,5 +1498,6 @@ function presentStudy(doc,ref,exam,review,route,request,onReturn){
             try{await api('/api/assets/install',{});if(alive)poll();}catch{if(alive){install.disabled=false;message.textContent=studyWord('mathFailed');}}
         });notice.append(message,install);meta.after(notice);
     });
-    wfMarkdownFigures(dialog,ref.figures,route,request,controller.signal,urls);
+    if(onReturn)studyImagePicker(dialog,statement,ref,el,act,controller.signal,urls);
+    else wfMarkdownFigures(dialog,studyRef.figures,route,request,controller.signal,urls);
 }

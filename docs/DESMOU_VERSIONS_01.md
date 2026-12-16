@@ -195,3 +195,7 @@ Guard Escape in study editors, release closed course and annotation views, move 
 ## 0.65.0 · 16/12/2026 · Reconnect a bookmarked statement
 
 [Local statement and recovery exercise](DESMOU_STUDY_ATTACHMENTS_065.md) on `lab-desmou-0.65.0-study-attachments` from the 0.64 lab. D545–D548, OPT-093. Includes a bookmark check in the packaged recovery test, reversed window sessions and an independent tab control. Package identifier remains 0.5.0.
+
+## 0.66.0 · 17/12/2026 · Statement images after restore
+
+[Local image selection and recovery exercise](DESMOU_STUDY_IMAGES_066.md) on `lab-desmou-0.66.0-study-images` from the 0.65.0 lab. D549–D552, OPT-094. The private library can retain bounded Git identities for new studies. Include figure records in trusted snapshot checks, the recovery comparison and the package exercise. No SQL migration. Package identifier remains 0.5.0.

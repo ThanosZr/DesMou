@@ -294,3 +294,13 @@ The detail branch used D479–D481 independently. The integrated ledger maps tho
 **D547 · Temporary viewing.** Check a selected PDF in the browser first. Give only matching bytes to the local main session, recheck both revisions and the digest and reuse the normal isolated viewer. Bound temporary storage and release on close. Keep draft and bookmark conflicts independent. Extend the synthetic exercise and package identity check. Keep student, operator, device and renderer acceptance open.
 
 **D548 · Measurement.** Repeat the matched workload on this new lab with PDFs before courses. Add a separate single-window remount control. Keep the existing interactive checks, WebKit regression, mixed sessions, deadlines and closed samples. See [OPT-093](DESMOU_OPTIMIZATION_02.md).
+
+## 17 December 2026 · Statement images
+
+**D549 · Verified base.** Start 0.66 from 0.65 at `81df375cb1055856841f2fcc7a1fe024d6d86e47`, tree `5139d9e318db87a6aeef6fb9b4c1e5c55129d65e`, parent `92ba82eb6a05eee3118e132d312416bc9688c1d4`. All 24 successful checkout logs matched the base. Main remains at `857c13f6e1ebe6c69bd9433efe592dfb1149660f`. Preserve the 65 existing branches, including the separate 0.59. Keep D450, D462, separate approval for main and the media freeze. [Checks and next steps](DESMOU_STUDY_IMAGES_066.md).
+
+**D550 · First opening.** A Git blob identifies the Markdown but a picture can change independently. Save a single bounded set of expected figure blobs alongside a newly created study, in the same transaction. Use one parsed listing and only supported relative paths. Reopening or editing never extends or replaces the set. Do not populate missing identities from a later listing, a bookmark, a local filename or the history of the database. Keep existing private fields and bookmark revisions independent.
+
+**D551 · Explicit display.** A reader who has reopened the original Markdown may select PNG and JPEG files for the statement. Derive each slot from the study ID and exact Markdown target, verify Git bytes in the browser, then decode. No automatic download, transfer to the local API, permanent storage of selected images or solution reveal. Keep the existing authenticated local API and the independent review checks. Add the paired image exercise and preserve earlier exercises.
+
+**D552 · Evidence.** Record the reversed 4×8 and single-window measurements at 0.65. Separate a local repeated request, a replay of the same PNG and a viewer remount. Keep all CI jobs, deadlines and acceptance assertions. No production caching change or memory improvement claim. [OPT-094](DESMOU_OPTIMIZATION_02.md).

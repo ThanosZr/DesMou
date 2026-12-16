@@ -3,6 +3,8 @@ import argparse
 import json
 import os
 import runpy
+import struct
+import zlib
 import tempfile
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -38,6 +40,28 @@ $$E=\frac{1}{1-1/4}=\frac{4}{3}$$
 '''
 
 
+FIGURE = 'figures/signal.png'
+ILLUSTRATED = BODY.replace('## Εκφώνηση\n', '## Εκφώνηση\n![Πρώτα πέντε δείγματα του σήματος](figures/signal.png)\n\n')
+
+
+def signal_png(*, current=False):
+    """Deterministic stem plot of the first five samples. No external font or asset."""
+    def chunk(tag, data):
+        return struct.pack('>I', len(data)) + tag + data + struct.pack('>I', zlib.crc32(tag + data))
+    width, height = 300, 112
+    ink = b'\x0e\x74\x69' if current else b'\x26\x5f\xb7'
+    rows = bytearray()
+    for y in range(height):
+        rows.append(0)
+        for x in range(width):
+            k = min(4, x // 60)
+            dx, top = x - (30 + k * 60), 96 - (80 >> k)
+            stem = (abs(dx) <= 1 and top <= y <= 96) or dx*dx + (y-top)**2 <= 16
+            rows.extend(ink if stem else b'\x91\xa4\xb7' if y == 96 else b'\xf5\xf9\xfc')
+    return (b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', width, height, 8, 2, 0, 0, 0))
+            + chunk(b'IDAT', zlib.compress(bytes(rows))) + chunk(b'IEND', b''))
+
+
 def run(browser, server, fake, screenshots=None):
     from playwright.sync_api import expect
     context = browser.new_context(viewport={'width': 1280, 'height': 940}, reduced_motion='reduce')
@@ -54,6 +78,10 @@ def run(browser, server, fake, screenshots=None):
     dialog = page.locator('dialog[data-study]')
     expect(dialog.locator('.study-statement')).to_contain_text('Υπολόγισε τη συνολική ενέργεια')
     expect(dialog.locator('[data-study-steps]')).to_be_hidden()
+    published_image = dialog.locator('.study-statement img.md-figure')
+    expect(published_image).to_be_visible()
+    published_image.evaluate('img => img.decode()')
+    assert published_image.evaluate('img => img.naturalWidth === 300')
     # Missing optional math assets must offer a deliberate install and preserve a retry.
     # This failure injection tests the request method/UI; it never downloads an asset.
     if not server.doc_assets.katex_installed():
@@ -225,7 +253,8 @@ def run(browser, server, fake, screenshots=None):
         page.remove_listener('dialog', discard)
     assert prompts == ['confirm'], ('expected one discard confirmation from the focused draft', prompts)
     # Updating the source changes the identity. Previous notes remain readable in local history.
-    fake.put_file(REPO, PATH, BODY.replace('κοντά στο', 'και πλησιάζουν το').encode(), 'Owner')
+    fake.put_file(REPO, PATH.rsplit('/', 1)[0] + '/' + FIGURE, signal_png(current=True), 'Owner')
+    fake.put_file(REPO, PATH, ILLUSTRATED.replace('κοντά στο', 'και πλησιάζουν το').encode(), 'Owner')
     listing = server.workflow.published()
     page.evaluate('([item,exam]) => studyOpen(document,item,exam)', [listing['exams'][0]['solutions'][0], listing['exams'][0]])
     dialog = page.locator('dialog[data-study]')
@@ -322,14 +351,30 @@ def run(browser, server, fake, screenshots=None):
     version = recent.locator('.study-version').filter(has=page.locator('code', has_text=item['sha']))
     version.get_by_role('button', name='Άνοιγμα με πηγή', exact=True).click()
     local = version.locator('input[type=file]')
-    local.set_input_files({'name': 'main.md', 'mimeType': 'text/markdown', 'buffer': BODY.encode()+b' '})
+    local.set_input_files({'name': 'main.md', 'mimeType': 'text/markdown', 'buffer': ILLUSTRATED.encode()+b' '})
     expect(version.locator('[role=status]')).to_contain_text('Το αρχείο διαφέρει')
     opened = page.locator('dialog[data-study]')
     expect(opened).to_have_count(0)
-    local.set_input_files({'name': 'main.md', 'mimeType': 'text/markdown', 'buffer': BODY.encode()})
+    local.set_input_files({'name': 'main.md', 'mimeType': 'text/markdown', 'buffer': ILLUSTRATED.encode()})
     expect(opened.locator('.study-statement')).to_contain_text('Υπολόγισε τη συνολική ενέργεια')
     expect(opened.locator('[data-study-steps]')).to_be_hidden()
     expect(opened.locator('.study-pdf-open')).to_have_count(0)
+    images = opened.locator('.study-image-picker')
+    # A local recovery must never route through the live figure reader.
+    expect(opened.locator('.study-statement img.md-figure')).to_have_count(0)
+    images.locator('summary').press('Enter')
+    image_file = images.locator('input')
+    image_file.set_input_files({'name': 'signal.png', 'mimeType': 'image/png', 'buffer': signal_png(current=True)})
+    expect(images.locator('[role=status]')).to_contain_text('0 από 1')
+    expect(images.locator('[role=status]')).to_contain_text('δεν ταίριαξαν')
+    image = opened.locator('.study-statement img.md-figure')
+    expect(image).to_have_count(0)
+    image_file.set_input_files({'name': 'renamed.png', 'mimeType': 'image/png', 'buffer': signal_png()})
+    expect(images.locator('[role=status]')).to_contain_text('1 από 1')
+    expect(image).to_be_visible()
+    assert image.evaluate('img => img.naturalWidth === 300 && img.src.startsWith("blob:")')
+    expect(opened.locator('[data-study-steps]')).to_be_hidden()
+    assert images.evaluate('(d) => d.scrollWidth <= d.clientWidth + 1')
     picker = opened.locator('.study-statement-picker')
     picker.locator('summary').click()
     original = runpy.run_path(str(Path(__file__).resolve().parents[1] / 'tests/test_pdf_preview.py'))['fixture']()
@@ -383,7 +428,7 @@ def run(browser, server, fake, screenshots=None):
     context.close()
     return {'steps': 3, 'source_line': line, 'revision_history': 2, 'conflict_draft_preserved': True,
             'foreign_requests': 0, 'repository_writes': 0, 'mobile_width': 390, 'inline_pdf_pages': 2,
-            'local_source': True, 'local_statement': True, 'private_shelf_edit': True, 'independent_step_conflicts': True, 'local_revision_search': True, 'private_notes_to_editor': True}
+            'local_source': True, 'local_statement': True, 'local_image': True, 'private_shelf_edit': True, 'independent_step_conflicts': True, 'local_revision_search': True, 'private_notes_to_editor': True}
 
 
 def main():
@@ -398,7 +443,8 @@ def main():
     fake = FakeGitHub().start()
     os.environ['DESMOU_GITHUB_TEST_BASE'] = fake.base
     fake.add_repo(REPO, 'Owner')
-    fake.put_file(REPO, PATH, BODY.encode(), 'Owner')
+    fake.put_file(REPO, PATH, ILLUSTRATED.encode(), 'Owner')
+    fake.put_file(REPO, PATH.rsplit('/', 1)[0] + '/' + FIGURE, signal_png(), 'Owner')
     fixture = runpy.run_path(str(Path(__file__).resolve().parents[1] / 'tests/test_pdf_preview.py'))['fixture']
     fake.put_file(REPO, PATH.rsplit('/', 2)[0] + '/thema.pdf', fixture(), 'Owner')
     try:

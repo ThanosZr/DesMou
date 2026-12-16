@@ -150,7 +150,7 @@ def check(db):
                   'WHERE r.seq IS NULL OR r.seq != v.latest LIMIT 1').fetchone():
         raise ValueError('missing or superseded backup head')
     for row in db.execute("SELECT h.kind,h.entity_id,r.data FROM heads h JOIN revisions r USING(revision) "
-                          "WHERE h.kind IN ('study','study_page') AND r.data IS NOT NULL"):
+                          "WHERE h.kind IN ('study','study_page','study_figures') AND r.data IS NOT NULL"):
         encode(row['kind'], row['entity_id'], json.loads(row['data']))
 
 

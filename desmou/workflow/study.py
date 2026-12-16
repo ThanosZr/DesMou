@@ -5,6 +5,7 @@ import re
 import unicodedata
 
 from desmou.workflow.github import REPO
+from desmou.workflow.package import MAX_FILES, valid_file_part
 
 SHA = re.compile(r'[0-9a-f]{40}')
 ID = re.compile(r'study-[0-9a-f]{64}')
@@ -53,13 +54,49 @@ def validate(ident, value):
     return value
 
 
-def snapshot(library, repo, path, sha, title, text, now):
+def figure_slot(ident, relative):
+    """The browser derives this same key from an exact, case-sensitive Markdown target."""
+    return hashlib.sha256((ident + '\0' + relative).encode()).hexdigest()
+
+
+def validate_figures(ident, items):
+    if (not ID.fullmatch(ident) or type(items) is not dict or not 1 <= len(items) <= MAX_FILES
+            or any(type(slot) is not str or not re.fullmatch('[0-9a-f]{64}', slot)
+                   or type(blob) is not str or not SHA.fullmatch(blob) for slot, blob in items.items())):
+        raise ValueError('invalid study figures')
+
+
+def figure_manifest(ident, files):
+    """Take a bounded set from one listing. Ambiguity disables recovery, never guess."""
+    items = {}
+    for relative, blob in files:
+        name = relative.removeprefix('figures/')
+        if (len(items) >= MAX_FILES or not relative.startswith('figures/') or not valid_file_part(name)
+                or not name.lower().endswith(('.png', '.jpeg', '.jpg'))
+                or type(blob) is not str or not SHA.fullmatch(blob)):
+            return {}
+        slot = figure_slot(ident, relative)
+        if slot in items:
+            return {}
+        items[slot] = blob
+    return items
+
+
+def snapshot(library, repo, path, sha, title, text, now, *, figures=()):
     ident = key(repo, path, sha)
     row = library.get('study', ident)
     if row is None or row.value is None:
         value = {'repo': repo, 'path': path, 'sha': sha, 'title': title[:255],
                  'lines': text.replace('\r\n', '\n').replace('\r', '\n').count('\n') + 1, 'seen': now, 'notes': []}
-        row = library.save('study', ident, value, row.revision if row else None)
+        # Markdown may stay byte-identical across a figure-only update. No
+        # backfill on reopen, on legacy snapshots or after a deletion.
+        items = figure_manifest(ident, figures) if row is None else {}
+        if items:
+            from desmou.library import Change
+            row, _ = library.apply([Change('study', ident, value),
+                                    Change('study_figures', ident, {'items': items})])
+        else:
+            row = library.save('study', ident, value, row.revision if row else None)
     return {'id': ident, 'revision': row.revision, 'value': row.value}
 
 

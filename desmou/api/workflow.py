@@ -623,11 +623,25 @@ class WorkflowAPI:
             if cache and not hit:
                 cache.keep_source(item['sha'], data)
             root = path.rsplit('/', 1)[0] + '/'
+            # Keep the association from the same parsed tree as the verified Markdown.
+            # Do not request images here. The selected bytes are verified at display time.
+            files = [(f['path'][len(root):], f['sha']) for f in published.figure_files(item)
+                     if f['path'].startswith(root)]
             with self.lock:
-                kept = study.snapshot(self.library, repo, path, item['sha'], title[:255], text, int(time.time()))
-            return {'format': 'markdown', 'text': text, 'name': title[:255],
-                    'repo': repo, 'path': path, 'sha': item['sha'], 'study': kept,
-                    'figures': {f['path'][len(root):]: f['sha'] for f in published.figure_files(item)}}
+                kept = study.snapshot(self.library, repo, path, item['sha'], title[:255], text,
+                                      int(time.time()), figures=files)
+                saved = self.library.get('study_figures', kept['id']) if files or 'figures/' in text else None
+            result = {'format': 'markdown', 'text': text, 'name': title[:255],
+                      'repo': repo, 'path': path, 'sha': item['sha'], 'study': kept, 'figures': dict(files)}
+            if saved and saved.value:
+                # The ordinary Markdown reader describes the current listing.
+                # A study must not silently substitute changed artwork.
+                allowed = saved.value['items']
+                result['studyFigures'] = {name: blob for name, blob in files
+                                          if allowed.get(study.figure_slot(kept['id'], name)) == blob}
+                result['imagesChanged'] = (len(result['studyFigures']) != len(allowed)
+                                           or len(result['studyFigures']) != len(files))
+            return result
         if self.community is not None and 'number' not in request:
             cached = self.community.listed_pdf(item['sha'], item['size'], published.MAX_PDF)
             if cached:
@@ -789,8 +803,10 @@ class WorkflowAPI:
             if data is None:
                 raise Problem(422, 'no matching local source')
             text = package.markdown_text(data)
-            row = current()  # another editor may have saved during disk I/O
+        manifest = self.library.get('study_figures', row.entity_id)
+        row = current()  # another editor may have saved during disk I/O
         return {'name': value['title'], 'repo': value['repo'], 'path': value['path'], 'sha': value['sha'],
+                'figurePins': manifest.value['items'] if manifest and manifest.value else {},
                 'text': text, 'figures': {}, 'study': {'id': row.entity_id, 'revision': row.revision, 'value': row.value}}
 
     def study_statement(self, request, data=None, bookmark=None):

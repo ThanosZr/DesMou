@@ -72,6 +72,98 @@ class Study(unittest.TestCase):
         restarted.published_open(request)  # direct reader and P10 still fetch
         self.assertGreater(len(self.fake.calls), before)
 
+    def test_figure_only_change_never_rebinds_original_even_on_cache_hit(self):
+        from tools.study_e2e import ILLUSTRATED, FIGURE, signal_png
+        from tools.library_recovery import backup, restore, compare, audit, verify
+        from unittest.mock import patch
+        figure = PATH.rsplit('/', 1)[0] + '/' + FIGURE
+        image = signal_png()
+        self.fake.put_file(REPO, figure, image, 'Owner')
+        ref = self.open(ILLUSTRATED)
+        row = ref['study']
+        ident = row['id']
+        slot = study.figure_slot(ident, FIGURE)
+        self.assertEqual(ref['studyFigures'], {FIGURE: blob_id(image)})
+        self.assertEqual(self.api.published_open(dict(path=PATH, figure=FIGURE, sha=blob_id(image))),
+                         ('image/png', image))
+        saved = self.note(row)
+        request = dict(id=ident, expected=saved['revision'], sha=ref['sha'], mode='file')
+        self.assertEqual(self.api.study_reconnect(request)['figurePins'], {slot: blob_id(image)})
+        pins = self.api.library.get('study_figures', ident)
+        self.assertEqual(pins.value, {'items': {slot: blob_id(image)}})
+        self.assertNotIn(FIGURE, str(pins.value))
+        self.assertNotIn('figurePins', str(self.api.library.recent_studies()))
+        updated = signal_png(current=True)
+        self.fake.put_file(REPO, figure, updated, 'Owner')
+        self.api.published()
+        current = self.api.published_open(dict(path=PATH, sha=ref['sha']), study_source=True)
+        self.assertEqual(current['figures'], {FIGURE: blob_id(updated)})
+        self.assertEqual(current['studyFigures'], {})
+        self.assertTrue(current['imagesChanged'])
+        self.assertEqual(current['study']['revision'], saved['revision'])
+        with patch.object(self.api, 'client', side_effect=AssertionError('network')):
+            cached = self.api.study_reconnect(dict(request, mode='cache'))
+            self.assertEqual(cached['figurePins'], pins.value['items'])
+            self.assertEqual(cached['figures'], {})
+            with self.assertRaises(RevisionConflict):
+                self.api.study_reconnect(dict(request, expected=row['revision']))
+        new = self.open(ILLUSTRATED + '\n')['study']
+        self.assertNotEqual(new['id'], ident)
+        self.assertEqual(self.api.library.get('study_figures', new['id']).value['items'],
+                         {study.figure_slot(new['id'], FIGURE): blob_id(updated)})
+        self.assertEqual(self.api.library.get('study_figures', ident), pins)
+        snapshot, digest = backup(self.root)
+        self.assertEqual(verify(snapshot, digest)['figure_slots'], 2)
+        dest = self.root / 'recovered'
+        restored = restore(snapshot, digest, dest)
+        self.assertTrue(compare(snapshot, digest, dest))
+        api = WorkflowAPI(dest, credentials=Credentials(MemoryStore()))
+        self.assertEqual(api.study_reconnect(request)['figurePins'], {slot: blob_id(image)})
+        self.assertFalse((dest / 'community').exists())
+        restored.save('study_figures', ident, None, pins.revision)
+        self.assertEqual(api.study_reconnect(request)['figurePins'], {})
+        changes = audit(snapshot, digest, dest)
+        self.assertEqual(changes['study_figures']['cleared'], 1)
+        self.assertEqual(sum(sum(row.values()) for row in changes.values()), 1)
+
+    def test_unpinned_study_remains_unpinned_after_restore_and_new_listing(self):
+        from tools.study_e2e import ILLUSTRATED, FIGURE, signal_png
+        original = self.open(ILLUSTRATED)
+        row = original['study']
+        self.fake.put_file(REPO, PATH.rsplit('/', 1)[0] + '/' + FIGURE, signal_png(), 'Owner')
+        restored = Library.restore(self.api.library.backup(), self.root / 'legacy')
+        self.api = WorkflowAPI(restored.paths.root, credentials=Credentials(MemoryStore()))
+        again = self.open(ILLUSTRATED)
+        self.assertEqual(again['study'], row)
+        self.assertIn(FIGURE, again['figures'])
+        self.assertIsNone(self.api.library.get('study_figures', row['id']))
+        req = dict(id=row['id'], expected=row['revision'], sha=original['sha'], mode='file')
+        self.assertEqual(self.api.study_reconnect(req)['figurePins'], {})
+        with self.assertRaises(ValueError):
+            self.api.study_reconnect(dict(req, figurePins={FIGURE: blob_id(signal_png())}))
+
+    def test_figure_manifest_bounds_and_atomic_private_creation(self):
+        from tools.study_e2e import FIGURE
+        from desmou.workflow.package import MAX_FILES
+        ident = study.key(REPO, PATH, 'a'*40)
+        blob = 'b'*40
+        manifest = lambda files: study.figure_manifest(ident, files)
+        files = [('figures/%d.jpeg' % i, blob) for i in range(MAX_FILES)]
+        self.assertEqual(len(manifest(files)), MAX_FILES)
+        for bad in (files+[(FIGURE, blob)], [(FIGURE, blob), (FIGURE, 'e'*40)],
+                    [('figures/../a.png', blob)], [('a.png', blob)], [('figures/x.svg', blob)],
+                    [(FIGURE, blob.upper())], [('figures/a.png/other.jpg', blob)]):
+            self.assertEqual(manifest(bad), {})
+        db = self.api.library
+        for items in ({}, {'../x': blob}, {'a'*64: 'x'*40}, {'a'*64: None},
+                      {f'{i:064x}': blob for i in range(MAX_FILES+1)}):
+            with self.assertRaises(ValueError):
+                db.save('study_figures', ident, dict(items=items))
+        db.save('study_figures', ident, dict(items=manifest([(FIGURE, blob)])))
+        with self.assertRaises(RevisionConflict):
+            study.snapshot(db, REPO, PATH, 'a'*40, 'Title', 'x', 1, figures=[(FIGURE, blob)])
+        self.assertIsNone(db.get('study', ident))
+
     def test_explicit_source_read_requires_current_identity_and_never_fetches(self):
         from unittest.mock import patch
         row = self.open()

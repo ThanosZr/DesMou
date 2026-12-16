@@ -254,6 +254,34 @@ class LibraryTests(unittest.TestCase):
         with self.assertRaises(ValueError): Library(target)
 
 class StudyExercise(unittest.TestCase):
+    def test_image_exercise_uses_one_path_and_distinct_blobs(self):
+        from tools.study_rehearsal import prepare, exercise, sources, REPO, PATH, FIGURE
+        from tools.library_recovery import restore, verify, compare
+        from desmou.workflow import study
+        from desmou.workflow.key import git_blob_sha
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            kit, dest = root / 'kit', root / 'new'
+            sha = prepare(kit, statement=True, images=True)
+            file = kit / 'exercise.sqlite3'
+            self.assertEqual(verify(file, sha), dict(studies=26, notes=2, drafts=2,
+                                                     completed_steps=2, bookmarks=1, figure_slots=2))
+            db = restore(file, sha, dest)
+            images = {1: git_blob_sha((kit / 'original.png').read_bytes()),
+                      26: git_blob_sha((kit / 'signal.png').read_bytes())}
+            self.assertNotEqual(images[1], images[26])
+            for n, text, blob in sources(True):
+                ident = study.key(REPO, PATH, blob)
+                manifest = db.get('study_figures', ident)
+                if n in images:
+                    self.assertIn(FIGURE, text)
+                    self.assertEqual(manifest.value['items'], {study.figure_slot(ident, FIGURE): images[n]})
+                else:
+                    self.assertIsNone(manifest)
+            with exercise(dest, 'el') as url:
+                self.assertTrue(url.endswith(':el'))
+            self.assertTrue(compare(file, sha, dest))
+
     def test_statement_exercise_matches_only_first_version(self):
         import hashlib
         from tools.study_rehearsal import prepare, sources, REPO, PATH

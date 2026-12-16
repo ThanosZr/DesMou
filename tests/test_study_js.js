@@ -139,3 +139,23 @@ async function studyPdfMatch(){
     console.log('Study statement: exact SHA-256, header and 10 MiB boundary passed.');
 }
 studyPdfMatch().catch(error=>{console.error(error);process.exitCode=1;});
+
+async function studyImageMatch(){
+    const crypto=require('node:crypto');
+    const file=bytes=>({size:bytes.length,name:'same.png',type:'text/plain',arrayBuffer:async()=>Uint8Array.from(bytes).buffer});
+    const git=b=>crypto.createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex');
+    const png=Buffer.from('89504e470d0a1a0a','hex'),jpeg=Buffer.from('ffd8ff','hex');
+    const pins=new Set([git(png),git(jpeg)]);
+    assert.equal((await context.studyImageBytes(file(png),pins)).type,'image/png');
+    assert.equal((await context.studyImageBytes(file(jpeg),pins)).type,'image/jpeg');
+    const svg=Buffer.from('<svg/>');
+    await assert.rejects(context.studyImageBytes(file(svg),new Set([git(svg)])),/imageMismatch/);
+    await assert.rejects(context.studyImageBytes(file(Buffer.concat([png,Buffer.from('x')])),pins),/imageMismatch/);
+    await assert.rejects(context.studyImageBytes({...file(png),size:7},pins),/imageMismatch/);
+    await assert.rejects(context.studyImageBytes({size:0},pins),/imageLimit/);
+    const max=Buffer.alloc(10*1024*1024);png.copy(max);
+    assert.equal((await context.studyImageBytes(file(max),new Set([git(max)]))).sha,git(max));
+    await assert.rejects(context.studyImageBytes({size:max.length+1},pins),/imageLimit/);
+    console.log('Study images: Git identity, PNG/JPEG signatures and 10 MiB boundary passed.');
+}
+studyImageMatch().catch(error=>{console.error(error);process.exitCode=1;});

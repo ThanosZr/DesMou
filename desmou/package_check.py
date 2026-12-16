@@ -34,7 +34,10 @@ def study_roundtrip():
     from desmou.workflow.key import git_blob_sha
     with tempfile.TemporaryDirectory(prefix='desmou-study-') as tmp:
         db = Library(Path(tmp) / 'first profile')
-        row = study.snapshot(db, 'Org/Sandbox', 'course/θέμα.md', git_blob_sha(b'x'), 'Example', 'x', 1)
+        target = 'figures/plot.png'
+        image = git_blob_sha(b'synthetic identity')
+        row = study.snapshot(db, 'Org/Sandbox', 'course/θέμα.md', git_blob_sha(b'x'), 'Example', 'x', 1,
+                             figures=[(target, image)])
         value = dict(row['value'], attempt='example', done=[1],
                      notes=[dict(line=1, text='example note', updated=2)])
         saved = db.save('study', row['id'], value, row['revision'])
@@ -61,6 +64,8 @@ def study_roundtrip():
         page = reopened.recent_studies()
         api = WorkflowAPI(reopened.paths.root, credentials=Credentials(MemoryStore()))
         local = api.study_reconnect(dict(id=row['id'], expected=edited.revision, sha=value['sha'], mode='file'))
+        if local['figurePins'] != {study.figure_slot(row['id'], target): image}:
+            return False
         pinned = api.study_statement(dict(id=row['id'], expected=edited.revision), sample, mark.revision)
         if pinned['mark']['value'] != mark.value or pinned['file'] != digest or api.statement_bytes(digest) != sample:
             return False

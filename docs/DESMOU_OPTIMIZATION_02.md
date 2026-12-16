@@ -442,3 +442,50 @@ xvfb-run -a -s "-screen 0 1920x1200x24" python -m tools.window_content --reverse
 ```
 
 The first job preserves the four-window 4×8 lifecycle and all three return paths. In the second job `tools.window_soak.tab_lap` activates eight tabs in one group without creating auxiliary windows. Each lap ends on the initial tab. Require 4000 remounts per session, including 4000 decoded pages for documents. Use the same closed schedule, settling, GC, pressure and trend calculation. Keep missing PSS unavailable. The signed difference always subtracts courses from documents. The controls differ in the number and order of mount operations and run on separate workers. They test whether growth occurs without auxiliary windows. Subtracting their slopes does not estimate an isolated allocator or popup cost.
+
+## OPT-094 · Repeated raster requests and viewer lifetime
+
+### Parent evidence from OPT-093
+
+On 0.65.0 at `81df375cb1055856841f2fcc7a1fe024d6d86e47`, Chrome 158.0.8127.88 on Ubuntu X11 ran documents before courses. Each arm ran 500 cycles. Fit a line to the closed samples at cycles 100, 200, 300, 400 and 500. There were 12 browser processes at each point. Values below are PSS slopes in KiB per 100 cycles.
+
+| Session | Scope | PDF | Courses | PDF minus courses |
+| --- | --- | ---: | ---: | ---: |
+| [4×8](https://github.com/ThanosZr/DesMou/actions/runs/49910661843/job/153822656869) | Whole tree | 73876.5 | 32063.6 | 41812.9 |
+| 4×8 | Renderers | 59363.5 | 26786.1 | 32577.4 |
+| 4×8 | Anonymous renderer mappings | 59260.0 | 26561.6 | 32698.4 |
+| 4×8 | Main browser process | 12017.9 | 2609.5 | 9408.4 |
+| [8 tabs](https://github.com/ThanosZr/DesMou/actions/runs/49910661843/job/153822656726) | Whole tree | 21898.7 | 1928.8 | 19969.9 |
+| 8 tabs | Renderers | 6137.0 | 2025.7 | 4111.3 |
+| 8 tabs | Anonymous renderer mappings | 9622.1 | 2116.4 | 7505.7 |
+| 8 tabs | Main browser process | 14973.4 | 5.7 | 14967.7 |
+
+4×8 took 608.8 and 518.5 s respectively. The single window took 77.7 and 24.0 s. JS heap slopes in bytes per 100 cycles were 72487.2 and 60143.6 for 4×8, 20847.2 and 25514.4 for tabs. Anonymous mappings overlap renderer PSS, which already includes JS. The positive 4×8 difference persisted in the reverse order. A positive gap also occurred without secondary windows. The two jobs ran on different machines and performed different work. Do not interpret the difference between their slopes as a window cost.
+
+The [mixed 4×8 session](https://github.com/ThanosZr/DesMou/actions/runs/49910661843/job/153822656508) took 572.4 s. The browser tree gained 317401 KiB from cycle 1 to 500, JS heap 1171544 bytes, DOM nodes 61, documents and listeners zero. Slopes were 60751.9 KiB for the tree and 50020.0 for renderers. All five sessions ended without orphaned windows, hosts, pages or PDF workers. Functional acceptance leaves the memory trend unresolved.
+
+A separate earlier Windows experiment with two synthetic rasters used fresh and reused object URLs in A, B, B, A order with hash checks on all 4001 responses per run. Private bytes in KiB per 100 cycles rose in all four runs. Main process slopes were 10416.8, 9140.8, 9180.8 and 9968.8. Renderer slopes were 42285.6, 39490.4, 36042.0 and 42812.4. URL reuse alone did not remove the trend.
+
+### Local controls for 0.66
+
+Use a fresh headless Chrome 159.0.8154.59 process on Windows per session. In a disposable profile seed the synthetic cache and open eight manual tabs on the **same** PDF. Restrict the local raster adapter to the generated fixture. Keep one page and one zoom. Start after the initial ready image. For each of 500 laps perform eight operations, then check the attached registries and browser page count. At sample points perform GC, send critical memory pressure, wait 500 ms and collect again. Use the same five-point slope on PrivateMemorySize64 in KiB for the main process and the sum of three renderers. These numbers measure a different quantity from Linux PSS.
+
+- In the remount case use `tools.window_soak.TAB_LAP_JS` to replace the active tab and wait for each decode. In the retry case keep the viewer and invoke its Retry control eight times, waiting for the same ready state each time.
+- For HTTP use the normal local preview request. For replay, return a fresh Response over the first PNG with its headers in the test browser. Hash all returned PNGs and require identical SHA-256. In the warm case share one URL for that raster, still awaiting image.decode(). This measures URL reuse. The browser may reuse pixels internally.
+- For separate image controls leave the active viewer alone after setup. Read the same response, verify its hash, create a URL and revoke it each time. Compare skipping image creation with assigning the URL to a detached image and awaiting decode, at a target minimum of 12 ms per operation. The latter includes image element handling and work performed by the browser. The probes run outside the shipping app and CI.
+
+| One run per control | Main KiB/100 | Renderer KiB/100 | Seconds | Final DOM nodes |
+| --- | ---: | ---: | ---: | ---: |
+| Remount, HTTP | 9174.0 | 40775.6 | 134.2 | 2205 |
+| Retry, HTTP | 8027.2 | 40540.4 | 164.8 | 2205 |
+| Remount, replay | 3863.6 | 46192.8 | 70.7 | 2205 |
+| Retry, replay | 2477.6 | 40517.6 | 62.8 | 2205 |
+| Remount, replay, warm URL | 3154.8 | 39120.4 | 68.9 | 2205 |
+| Retry, replay, warm URL | 2191.2 | 33611.6 | 66.5 | 2205 |
+| Detached control, bytes and URL only | −315.2 | −348.0 | 70.0 | 2205 |
+| Detached control, new image per decode | −322.0 | 5080.0 | 73.9 | 26205 |
+| Detached control, reuse the image | −396.0 | 901.2 | 76.5 | 2211 |
+
+Each completed run read 4001 identical PNG blobs including setup. The normal viewer completed 4001 decodes. Exactly one URL remained for display at the last sample. New URLs incurred 4000 revocations. The two HTTP arms encountered 18 and 79 rate-limit responses respectively, handled by the existing viewer. Two incomplete retry sessions stopped after cycles 460 and 140 had started. The second reported a network error. Exclude both from fits. All completed arms ended with three documents and 368 listeners. No page errors or external HTTP requests were observed.
+
+Replay lowered main-process slopes in these runs. Renderer growth persisted even in a single mounted viewer reusing a URL. The separate detached test accumulated 4800 nodes per 100 cycles when creating fresh images. With one reused detached image the count stayed at 2211 throughout the five samples. The normal viewer did not exhibit that growth. Dynamic pacing, throttling, system load and single observations limit inference. These results identify neither a specific leak nor a production fix. Next compare a single in-document image with the same detached control and then add the normal annotations, text tools and redraw calls in isolation. Keep cancellation, real decode, exact content, window adoption, keyboard and cleanup checks in the normal viewer. No change to production PDF behavior or any CI deadline.
