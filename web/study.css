@@ -160,3 +160,10 @@
 .study-shelf-id code{display:block;user-select:all;line-height:1.55}
 .study-shelf .study-version button[aria-expanded=true]{border-color:var(--k-0f766e)}
 .study-bookmark>button:last-child{grid-column:1/-1}
+
+.study-reconnect:not(:empty){flex-basis:100%;padding:12px;border-radius:12px;background:var(--k-f7fafc);font-size:.92rem}
+.study-reconnect p{line-height:1.55}
+.study-reconnect button{margin:10px 8px 6px 0}
+.study-reconnect button[aria-disabled=true]{opacity:.65}
+.study-reconnect p[role=status]{color:var(--k-17344d)}
+.study-local-source{margin:0;padding:10px clamp(14px,3vw,28px);font-size:.875rem;line-height:1.5;color:var(--k-536d81);background:var(--k-f7fafc)}

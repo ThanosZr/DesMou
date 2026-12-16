@@ -1,7 +1,7 @@
 'use strict';
 const fs=require('node:fs'),assert=require('node:assert/strict');
 const {chromium}=require('playwright');
-const {origin,secret,exam,phase,target,expected}=JSON.parse(fs.readFileSync(0,'utf8'));
+const {origin,secret,exam,phase,target,expected,source}=JSON.parse(fs.readFileSync(0,'utf8'));
 
 async function run(){
     const browser=await chromium.launch({channel:'chrome',headless:true});
@@ -238,8 +238,87 @@ async function run(){
             await offline.waitFor({state:'detached'});
             assert.deepEqual(routes.slice(start),['recent','history','notes','draft']);
             assert.deepEqual(errors,[]);
-            console.log('Restored and edited draft and note without board, cache or source.');
+            const toggle=version.getByRole('button',{name:'Άνοιγμα με πηγή'});
+            await toggle.press('Enter');
+            const panel=version.locator('.study-reconnect');
+            await panel.getByRole('button',{name:'Τοπικό αντίγραφο'}).tap();
+            await panel.getByText('Δεν βρέθηκε επαληθευμένο αντίγραφο.',{exact:false}).waitFor();
+            const file=panel.locator('input[type=file]');
+            const supply=text=>file.setInputFiles({name:'local-copy.md',mimeType:'text/markdown',buffer:Buffer.from(text)});
+            const full=p.locator('dialog[data-study]');
+            const before=routes.length;
+            await supply(source.replace(/\n/g,'\r\n'));
+            await panel.getByText('Το αρχείο διαφέρει',{exact:false}).waitFor();
+            await supply('x'.repeat(1048577));
+            await panel.getByText('1 MiB',{exact:false}).waitFor();
+            assert.equal(routes.length,before);
+            assert.equal(await full.count(),0);
+            await snap(p,'reconnect');
+            // A late match cannot reopen the full study after a different choice.
+            let release;
+            const held=new Promise(resolve=>{release=resolve;});
+            await p.route('**/study/reconnect',async route=>{
+                const response=await route.fetch();
+                await held;await route.fulfill({response});
+            },{times:1});
+            const waiting=p.waitForRequest('**/study/reconnect');
+            await supply(source);
+            const payload=(await waiting).postDataJSON();
+            assert.deepEqual(Object.keys(payload).sort(),['expected','id','mode','sha']);
+            assert.equal(payload.mode,'file');
+            assert.equal(payload.sha,exam.solutions[0].sha);
+            await toggle.press('Enter');
+            const returned=p.waitForResponse('**/study/reconnect');
+            release();await (await returned).finished();
+            await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+            assert.equal(await full.count(),0);
+            await toggle.press('Enter');
+            const picker=p.waitForEvent('filechooser');
+            await panel.getByRole('button',{name:'Επιλογή αρχείου .md'}).press('Enter');
+            await (await picker).setFiles({name:'copy.md',mimeType:'text/plain',buffer:Buffer.from(source)});
+            await full.waitFor();
+            assert(await full.locator('[data-study-steps]').isHidden());
+            assert.equal(await full.locator('.study-pdf-open').count(),0);
+            for(const width of [320,360,768,1440,390]){
+                await p.setViewportSize({width,height:width===320?345:844});
+                assert(await full.evaluate(d=>d.scrollWidth<=d.clientWidth+1));
+            }
+            await snap(p,'local-study');
+            await full.locator('.study-try').tap();
+            const local=full.locator('[data-study-attempt]');
+            assert.equal(await local.inputValue(),'Ενέργεια = 4/3 + 0');
+            assert((await full.locator('[data-study-note]').evaluateAll(ns=>ns.map(n=>n.value))).includes('Μετά την επαναφορά'));
+            await local.fill('Ενέργεια = 4/3 + 0 + 0');
+            const wrote=p.waitForResponse('**/study/attempt');
+            await local.press('Control+s');
+            assert((await wrote).ok());
+            await full.locator('.study-attempt [role=status]').filter({hasText:'Αποθηκεύτηκε'}).waitFor();
+            const refresh=p.waitForResponse('**/study/recent');
+            await local.press('Escape');
+            await refresh;
+            await full.waitFor({state:'detached'});
+            await toggle.waitFor();
+            assert.deepEqual(routes.slice(before),['reconnect','reconnect','attempt','recent']);
+            assert.deepEqual(errors,[]);
+            console.log('Restored and edited draft and note. Reopened only an exact local Markdown file offline.');
             return;
+        }
+        if(phase==='restart'){
+            await p.evaluate(()=>studyShelf(document,null,()=>{}));
+            const shelf=p.locator('dialog.study-shelf');
+            await shelf.getByRole('button',{name:'Άνοιγμα με πηγή'}).tap();
+            const cached=shelf.getByRole('button',{name:'Τοπικό αντίγραφο'});
+            await cached.tap();
+            const full=p.locator('dialog[data-study]');
+            await full.waitFor();
+            assert.equal(await full.locator('[data-study-attempt]').inputValue(),'Ενέργεια = 4/3');
+            assert(await full.locator('[data-study-steps]').isHidden());
+            assert.equal(await full.locator('.study-pdf-open').count(),0);
+            await full.locator('header button').first().click();
+            await full.waitFor({state:'detached'});
+            assert(await cached.evaluate(b=>document.activeElement===b));
+            await p.keyboard.press('Escape');
+            await shelf.waitFor({state:'detached'});
         }
         const study=q=>q.evaluate(e=>studyOpen(document,e.solutions[0],e),exam);
         await study(p);

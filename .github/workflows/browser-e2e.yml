@@ -622,3 +622,33 @@ jobs:
           path: soak-*.json
           if-no-files-found: ignore
           retention-days: 14
+
+  # OPT-092. Both sessions use one runner and display, independent of the existing mixed soak.
+  window-content:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Privacy gate
+        run: python tools/privacy_check.py --tracked
+      - name: Install soak dependencies
+        run: |
+          python -m pip install playwright==1.51.0 psutil==7.0.0 pypdfium2==5.8.0 Pillow==12.3.0
+          sudo apt-get update -q && sudo apt-get install -y --no-install-recommends x11-utils xvfb
+      - name: Compare eight course views with eight PDF views across four windows
+        run: xvfb-run -a -s "-screen 0 1920x1200x24" python -m tools.window_content
+      - name: Keep both synthetic reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: window-content
+          path: soak-content-*.json
+          if-no-files-found: ignore
+          retention-days: 14

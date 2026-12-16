@@ -330,7 +330,12 @@ def open_views(s, refs, count, kinds='mixed'):
           if (doc) workspaceOpen("document", {snapshot: data.snapshot, path: a.path, blob: a.blob});
           else workspaceOpen("course", courses[kinds === "courses" ? i % courses.length : i].id);
         }
-        return dockTabs().filter(t=>t.kind!=="home").map(t=>t.id);
+        const opened = dockTabs().filter(t=>t.kind!=="home");
+        const pdfs = opened.filter(t=>t.kind==="document").length;
+        const expected = kinds==="courses" ? 0 : kinds==="documents" ? n : Math.ceil(n/2);
+        if (pdfs!==expected || opened.filter(t=>t.kind==="course").length!==n-expected)
+            throw Error("unexpected course/PDF split");
+        return opened.map(t=>t.id);
     }''', [count, [r['path'] for r in refs], kinds])
     if len(ids) != count:
         raise Failure('views not opened: %r' % ids)

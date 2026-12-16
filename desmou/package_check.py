@@ -28,9 +28,12 @@ def study_roundtrip():
     """Exercise the shipped SQLite and study modules in a disposable profile only."""
     from desmou.library import Library
     from desmou.workflow import study
+    from desmou.api.workflow import WorkflowAPI
+    from desmou.workflow.auth import Credentials, MemoryStore
+    from desmou.workflow.key import git_blob_sha
     with tempfile.TemporaryDirectory(prefix='desmou-study-') as tmp:
         db = Library(Path(tmp) / 'first profile')
-        row = study.snapshot(db, 'Org/Sandbox', 'course/θέμα.md', 'a'*40, 'Example', 'x', 1)
+        row = study.snapshot(db, 'Org/Sandbox', 'course/θέμα.md', git_blob_sha(b'x'), 'Example', 'x', 1)
         value = dict(row['value'], attempt='example', done=[1],
                      notes=[dict(line=1, text='example note', updated=2)])
         saved = db.save('study', row['id'], value, row['revision'])
@@ -52,7 +55,10 @@ def study_roundtrip():
         edited = restored.save('study', row['id'], dict(value, attempt='after'), saved.revision)
         reopened = Library(restored.paths.root)
         page = reopened.recent_studies()
-        return (reopened.get('study', row['id']) == edited and db.get('study', row['id']) == saved
+        api = WorkflowAPI(reopened.paths.root, credentials=Credentials(MemoryStore()))
+        local = api.study_reconnect(dict(id=row['id'], expected=edited.revision, sha=value['sha'], mode='file'))
+        return (local['study']['value'] == edited.value and local['text'] is None and local['figures'] == {}
+                and reopened.get('study', row['id']) == edited and db.get('study', row['id']) == saved
                 and page['next'] is None and [r['id'] for r in page['items']] == [row['id'], other['id']]
                 and page['items'][0]['revision'] == edited.revision and not page['items'][1]['draft'])
 

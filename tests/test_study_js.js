@@ -103,3 +103,24 @@ positions.displayed('5:90');
 positions.displayed('5:90');
 assert.deepEqual([...positions.request(1)],[5,115]);
 console.log('Study PDF: bounded Back and Forward, duplicate, superseded and pending renders passed.');
+
+async function studyOriginalBytes(){
+    const crypto=require('node:crypto');
+    Object.assign(context,{crypto:crypto.webcrypto,TextEncoder,TextDecoder,Uint8Array});
+    async function read(data,sha){
+        const bytes=Buffer.from(data);
+        const blob=crypto.createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex');
+        const file={size:bytes.length,arrayBuffer:async()=>Uint8Array.from(bytes).buffer};
+        return context.studyLocalSource(file,sha||blob);
+    }
+    const original='\ufeff# Πρόβλημα\r\nΠρώτο βήμα\r\n';
+    assert.equal(await read(original),original.slice(1));
+    assert.equal((await read('X'.repeat(1048576))).length,1048576);
+    await assert.rejects(read('X'.repeat(1048577)),/sourceSize/);
+    await assert.rejects(read(''),/sourceSize/);
+    await assert.rejects(read('same name','a'.repeat(40)),/sourceMismatch/);
+    for(const bad of ['\ufeff \r\n','a\0b',Buffer.from([0xff,0xff])])
+        await assert.rejects(read(bad),/sourceInvalid/);
+    console.log('Local study: exact Git bytes, BOM, CRLF, UTF-8 and size boundaries passed.');
+}
+studyOriginalBytes().catch(error=>{console.error(error);process.exitCode=1;});

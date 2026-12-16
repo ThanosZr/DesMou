@@ -253,5 +253,34 @@ class LibraryTests(unittest.TestCase):
         except (OSError,NotImplementedError): self.skipTest('OS denies symlink creation')
         with self.assertRaises(ValueError): Library(target)
 
+class StudyExercise(unittest.TestCase):
+    def test_operator_and_student_can_use_the_same_two_revisions(self):
+        from tools.study_rehearsal import prepare, exercise, sources
+        from tools.library_recovery import restore, compare, verify
+        from desmou.workflow import study
+        from desmou.workflow.key import git_blob_sha
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            kit, dest = root / 'exercise', root / 'student'
+            sha = prepare(kit)
+            with self.assertRaises(FileExistsError):
+                prepare(kit)
+            file = kit / 'exercise.sqlite3'
+            self.assertEqual(verify(file, sha), dict(studies=26, notes=2, drafts=2, completed_steps=2, bookmarks=0))
+            restored = restore(file, sha, dest)
+            self.assertTrue(compare(file, sha, dest))
+            latest = restored.recent_studies()['items'][0]
+            self.assertEqual(latest['sha'], git_blob_sha((kit / 'current.md').read_bytes()))
+            page = study.history(restored, latest['id'], details=True)
+            older = study.history(restored, latest['id'], details=True, before=page['next'])
+            self.assertEqual(len(older['versions']), 2)
+            self.assertEqual(older['versions'][-1]['sha'], git_blob_sha((kit / 'first.md').read_bytes()))
+            with exercise(dest, 'en') as url:
+                self.assertTrue(url.endswith(':en') and '#boot:' in url)
+            self.assertTrue(compare(file, sha, dest))
+            other = Library(root / 'unrelated')
+            with self.assertRaises(ValueError), exercise(other.paths.root, 'el'):
+                self.fail('unexpected profile')
+
 
 if __name__ == '__main__': unittest.main()

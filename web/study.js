@@ -3,6 +3,12 @@
 // Reuse the safe Markdown tree: a heading inside code/math never splits a study step.
 const studyWords={
     el:{recent:'Πρόσφατες μελέτες',sameProblem:'Εκδόσεις θέματος',recentEmpty:'Δεν έχεις ανοίξει ακόμη κάποια μελέτη.',
+        withSource:'Άνοιγμα με πηγή',pickSource:'Επιλογή αρχείου .md',useCache:'Τοπικό αντίγραφο',
+        sourceHelp:'Άνοιξε τη μελέτη μαζί με τις σημειώσεις και το πρόχειρό σου. Χρησιμοποίησε το αντίγραφο της συσκευής ή διάλεξε το αρχικό αρχείο Markdown. Το αρχείο μένει στο πρόγραμμα περιήγησης.',
+        noCache:'Δεν βρέθηκε επαληθευμένο αντίγραφο. Διάλεξε το αρχικό αρχείο .md.',
+        sourceMismatch:'Το αρχείο διαφέρει από αυτή την έκδοση. Έλεγξε και τις αλλαγές γραμμής ή διάλεξε άλλη έκδοση.',
+        sourceSize:'Διάλεξε μη κενό αρχείο Markdown έως 1 MiB.',sourceInvalid:'Χρειάζεται έγκυρο κείμενο Markdown σε UTF-8.',
+        localSource:'Τοπική μελέτη · Μόνο το κείμενο της συγκεκριμένης έκδοσης. Οι χωριστές εικόνες και το PDF δεν φορτώνονται.',
         recentHelp:'Με σειρά τελευταίας αλλαγής σε αυτή τη συσκευή. Διάλεξε τι θέλεις να διαβάσεις, ακόμη και χωρίς την πηγή.',
         recentPage:(p,n)=>'Σελίδα '+p+' · '+n+(n===1?' μελέτη':' μελέτες'),
         readDone:'Ολοκληρωμένα βήματα',hideDone:'Απόκρυψη βημάτων',pdfForward:'Μετάβαση στην επόμενη θέση',
@@ -67,6 +73,12 @@ const studyWords={
         installing:'Εγκατάσταση μαθηματικών τύπων…',mathFailed:'Η εγκατάσταση δεν ολοκληρώθηκε. Δοκίμασε ξανά.',
         progress:(a,b)=>`${a} από ${b} βήματα ανοιχτά`,notes:n=>n+(n===1?' σημείωση':' σημειώσεις')},
     en:{recent:'Recent studies',sameProblem:'Problem revisions',recentEmpty:'You have not opened a study yet.',
+        withSource:'Open with source',pickSource:'Choose .md file',useCache:'Use cached copy',
+        sourceHelp:'Open the study with your notes and draft. Use the cached copy or choose the original Markdown file. The file stays in your browser.',
+        noCache:'No verified copy found. Choose the original .md file.',
+        sourceMismatch:'This file does not match this revision. Check the line endings or choose another revision.',
+        sourceSize:'Choose a nonempty Markdown file up to 1 MiB.',sourceInvalid:'Choose valid UTF-8 Markdown text.',
+        localSource:'Local study · Text from this revision only. Separate images and the PDF are unavailable.',
         recentHelp:'Ordered by last change on this device. Choose what to read, even without the source.',
         recentPage:(p,n)=>'Page '+p+' · '+n+(n===1?' study':' studies'),
         readDone:'Completed steps',hideDone:'Hide completed steps',pdfForward:'Go to next position',
@@ -536,6 +548,25 @@ function studyShelf(doc,source,onChange){
     doc.body.append(dialog);dialog.showModal();history.start();
 }
 
+// Hash the original file, including its BOM and line endings, before decoding.
+// The file and its name stay in this document. The server sees only a pinned read.
+async function studyLocalSource(file,sha){
+    if(!file.size||file.size>1048576)throw Error('sourceSize');
+    const header=new TextEncoder().encode('blob '+file.size+'\0');
+    const bytes=new Uint8Array(header.length+file.size);
+    bytes.set(header);
+    const raw=await file.arrayBuffer();
+    if(raw.byteLength!==file.size)throw Error('sourceMismatch');
+    bytes.set(new Uint8Array(raw),header.length);
+    const digest=new Uint8Array(await crypto.subtle.digest('SHA-1',bytes));
+    const actual=Array.from(digest,b=>b.toString(16).padStart(2,'0')).join('');
+    if(actual!==sha)throw Error('sourceMismatch');
+    let text;
+    try{text=new TextDecoder('utf-8',{fatal:true}).decode(raw);}catch{throw Error('sourceInvalid');}
+    if(!text.trim()||text.includes('\0'))throw Error('sourceInvalid');
+    return text;
+}
+
 function studyHistory(doc,dialog,id,el,act,sourceRef,options={}){
     const recent=!id;
     const history=el(options.shelf?'section':'details',null,'study-history');
@@ -625,6 +656,71 @@ function studyHistory(doc,dialog,id,el,act,sourceRef,options={}){
         button.setAttribute('aria-describedby',source.id);
         row.append(button,area);
     }
+    function reconnect(row,version,source){
+        const label=studyWord('withSource'),area=el('div',null,'study-reconnect');
+        const button=act(label,()=>{
+            const same=selection?.button===button;
+            hide();
+            if(same)return;
+            const token=generation,request={button,area,label};
+            selection=request;
+            const current=()=>valid(token)&&selection===request;
+            button.setAttribute('aria-expanded','true');
+            const help=el('p',studyWord('sourceHelp'),'study-muted');
+            const status=el('p');status.setAttribute('role','status');
+            const file=el('input');file.type='file';file.accept='.md,.markdown,text/markdown';file.hidden=true;
+            const pick=act(studyWord('pickSource'),()=>{if(!area.hasAttribute('aria-busy'))file.click();});
+            const cache=act(studyWord('useCache'),()=>resume(null,cache));
+            file.onchange=()=>{
+                const chosen=file.files[0];file.value='';
+                if(chosen)resume(chosen,pick);
+            };
+            async function resume(chosen,trigger){
+                if(!current()||area.hasAttribute('aria-busy'))return;
+                area.setAttribute('aria-busy','true');
+                for(const b of [pick,cache])b.setAttribute('aria-disabled','true');
+                status.textContent=studyWord('draftLoading');
+                try{
+                    const text=chosen?await studyLocalSource(chosen,version.sha):null;
+                    if(!current())return;
+                    const ref=await wfApi('/api/workflow/study/reconnect',{
+                        id:version.id,expected:version.revision,sha:version.sha,mode:chosen?'file':'cache'
+                    });
+                    if(!current())return;
+                    if(ref.sha!==version.sha||ref.study.id!==version.id||ref.study.revision!==version.revision)
+                        throw Error('versionChanged');
+                    if(chosen)ref.text=text;
+                    let lines=1;
+                    for(let i=0;i<ref.text.length;i++){
+                        if(ref.text[i]==='\n'||(ref.text[i]==='\r'&&ref.text[i+1]!=='\n'))lines++;
+                    }
+                    if(lines!==ref.study.value.lines)
+                        throw Error('sourceMismatch');
+                    status.textContent='';
+                    presentStudy(doc,ref,null,{},null,null,changed=>{
+                        if(!current())return;
+                        if(changed)reload();
+                        else trigger.focus();
+                    });
+                }catch(e){
+                    if(!current())return;
+                    const key=[404,409].includes(e.status)?'versionChanged':e.status===422?'noCache':
+                        ['sourceSize','sourceInvalid','sourceMismatch','versionChanged'].includes(e.message)?e.message:'failed';
+                    status.textContent=studyWord(key);
+                    if(area.contains(doc.activeElement))status.scrollIntoView({block:'nearest'});
+                }finally{
+                    area.removeAttribute('aria-busy');
+                    for(const b of [pick,cache])b.removeAttribute('aria-disabled');
+                }
+            }
+            area.append(help,cache,pick,file,status);
+            area.scrollIntoView({block:'nearest'});
+        });
+        area.id=source.id+'-reconnect';
+        button.setAttribute('aria-controls',area.id);button.setAttribute('aria-expanded','false');
+        button.setAttribute('aria-describedby',source.id);
+        row.append(button,area);
+    }
     function render(version){
         const row=el('article',null,'study-version'),sha=el('code',version.sha);
         const date=new Date(recent?version.updated:version.seen*1000).toLocaleString(lang==='el'?'el-GR':'en-GB');
@@ -642,6 +738,7 @@ function studyHistory(doc,dialog,id,el,act,sourceRef,options={}){
             const identity=el('details',null,'study-shelf-id');
             identity.append(el('summary',studyWord('source')+' · '+version.sha.slice(0,10)),sha);
             row.append(meta,identity);
+            reconnect(row,version,sha);
         }else row.append(meta,sha);
         if(recent){
             const versions=act(studyWord('sameProblem'),()=>{hide();studyShelf(doc,version,reload);});
@@ -726,6 +823,10 @@ async function studyOpen(doc,item,exam,review={},number){
     const request={path:item.path,sha:item.sha,...(number?{number}:{})};
     const ref=await wfApi(number?route:'/api/workflow/study/open',request);
     if(ref.format!=='markdown')throw Error('Markdown expected');
+    presentStudy(doc,ref,exam,review,route,request);
+}
+
+function presentStudy(doc,ref,exam,review,route,request,onReturn){
     const parsed=studySections(ref.text),dialog=doc.createElement('dialog');
     dialog.className='study-dialog';dialog.dataset.study='1';dialog.setAttribute('aria-label',parsed.title||ref.name);
     const el=(tag,text,cls)=>{const n=doc.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n;};
@@ -795,10 +896,10 @@ async function studyOpen(doc,item,exam,review={},number){
         const load=act(studyWord('pdf'),async()=>{
             load.disabled=true;load.textContent=studyWord('loading');
             try{
-                const s=exam.statement,req={path:s.path,sha:s.sha,...(number?{number}:{})};
+                const s=exam.statement,req={path:s.path,sha:s.sha};
                 // A submission may use the published statement: only request a PR path when the statement belongs to it.
                 const statementRoute=exam.statementNumber?'/api/workflow/board/open':'/api/workflow/published/open';
-                if(exam.statementNumber)req.number=exam.statementNumber;else delete req.number;
+                if(exam.statementNumber)req.number=exam.statementNumber;
                 const pinned=await wfApi(statementRoute,req);if(!alive)return;
                 // Bookmarks are independent of note revisions and never grant access to a file.
                 const key={id:snapshot.id,file:pinned.file};
@@ -1179,7 +1280,12 @@ async function studyOpen(doc,item,exam,review={},number){
     }
     const history=studyHistory(doc,dialog,snapshot.id,el,act,{repo:ref.repo,path:ref.path},{bring});
     content.append(statement,solution);
-    dialog.append(head,meta,content,history);
+    dialog.append(head,meta);
+    if(onReturn){
+        dialog.append(el('p',studyWord('localSource'),'study-local-source'));
+        dialog.addEventListener('close',()=>onReturn(snapshot.revision!==ref.study.revision),{once:true});
+    }
+    dialog.append(content,history);
     if(review.comments?.length){const feedback=el('section',null,'study-feedback');feedback.append(el('h3',studyWord('feedback')),wfBoardComments(review.comments,'study:'+ref.sha));dialog.append(feedback);}
     dialog.addEventListener('close',()=>{alive=false;doc.defaultView.removeEventListener('beforeunload',warnExit);clearTimeout(autoTimer);clearTimeout(mathTimer);clearTimeout(previewTimer);controller.abort();pdf?.cleanup?.();for(const url of urls.values())URL.revokeObjectURL(url);dialog.remove();},{once:true});
     doc.body.append(dialog);dialog.showModal();update();

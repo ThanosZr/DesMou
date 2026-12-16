@@ -91,6 +91,7 @@ class NativeWindowHTTP(unittest.TestCase):
                            '/api/workflow/study/read': {'id': 'study-' + 'a'*64, 'field': 'attempt'},
                            '/api/workflow/study/edit': {'id': 'study-' + 'a'*64, 'field': 'attempt',
                                                         'expected': 'stale', 'text': 'example'},
+                           '/api/workflow/study/reconnect': {},
                            '/api/workflow/study/recent': {'before': None},
                            '/api/workflow/study/history': {'id': 'study-' + 'a'*64, 'before': None},
                            '/api/planner': {}, '/api/ready': {}, '/api/bootstrap-ready': {},

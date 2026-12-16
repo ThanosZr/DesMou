@@ -318,6 +318,23 @@ def run(browser, server, fake, screenshots=None):
     recent.get_by_role('button', name='Ολοκληρωμένα βήματα', exact=True).click()
     expect(recent.locator('.study-library-notes p')).to_contain_text('Γραμμή πηγής')
     expect(recent).not_to_contain_text('Δεύτερη προσπάθεια')
+    # Use the old revision even though the board now lists different bytes.
+    version = recent.locator('.study-version').filter(has=page.locator('code', has_text=item['sha']))
+    version.get_by_role('button', name='Άνοιγμα με πηγή', exact=True).click()
+    local = version.locator('input[type=file]')
+    local.set_input_files({'name': 'main.md', 'mimeType': 'text/markdown', 'buffer': BODY.encode()+b' '})
+    expect(version.locator('[role=status]')).to_contain_text('Το αρχείο διαφέρει')
+    opened = page.locator('dialog[data-study]')
+    expect(opened).to_have_count(0)
+    local.set_input_files({'name': 'main.md', 'mimeType': 'text/markdown', 'buffer': BODY.encode()})
+    expect(opened.locator('.study-statement')).to_contain_text('Υπολόγισε τη συνολική ενέργεια')
+    expect(opened.locator('[data-study-steps]')).to_be_hidden()
+    expect(opened.locator('.study-pdf-open')).to_have_count(0)
+    opened.locator('.study-try').click()
+    expect(opened.locator('[data-study-attempt]')).to_have_value('Δεύτερη προσπάθεια')
+    opened.locator('header button').first.click()
+    expect(opened).to_have_count(0)
+    expect(version.get_by_role('button', name='Επιλογή αρχείου .md')).to_be_focused()
     recent.get_by_role('button', name='Κλείσιμο', exact=True).click()
     expect(recent).to_have_count(0)
     expect(shelf).not_to_contain_text('Δεύτερη προσπάθεια')
@@ -356,7 +373,7 @@ def run(browser, server, fake, screenshots=None):
     context.close()
     return {'steps': 3, 'source_line': line, 'revision_history': 2, 'conflict_draft_preserved': True,
             'foreign_requests': 0, 'repository_writes': 0, 'mobile_width': 390, 'inline_pdf_pages': 2,
-            'private_shelf_edit': True, 'independent_step_conflicts': True, 'local_revision_search': True, 'private_notes_to_editor': True}
+            'local_source': True, 'private_shelf_edit': True, 'independent_step_conflicts': True, 'local_revision_search': True, 'private_notes_to_editor': True}
 
 
 def main():

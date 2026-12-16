@@ -249,6 +249,52 @@ class Trend(unittest.TestCase):
         self.assertFalse(arm_effective('no_spare', [{'by_role': {'renderer': 2}}]))
         self.assertIsNone(arm_effective('default', with_top))
 
+class WindowContent(unittest.TestCase):
+    def pair(self):
+        def report(kind, slope):
+            samples = [{'label': 'cycle %d' % n, 'pages': 1, 'app': {'hosts': 0, 'detached': {'docs': 0}}}
+                       for n in (0, 1, 10, 25, 50, 75, 100, 200, 300, 400, 500)]
+            samples.insert(1, {'label': 'cycle 1, 4 windows open'})
+            points = [100, 200, 300, 400, 500]
+            series = [2000 + slope*n//100 for n in points]
+            trend = dict(cycles=points, metric='pss', browser_kib=series, processes=[12]*5,
+                         heap_bytes_per_100_cycles=50, by_role_kib={'renderer': series},
+                         by_role_kib_per_100_cycles={'renderer': slope},
+                         renderer_pss_classes=dict(cycles=points, missing=[], series_kib={'anonymous': series}))
+            cell = dict(samples=samples, long_trend=trend, browser_version='test', view_kinds=kind,
+                        windows=4, views=8, cycles=500, pdf_slots_free=True,
+                        return_methods=dict(default=167, reset=167, os_close=166),
+                        orphans_after_last_cycle=dict(hosts=0, os_windows=0, pages=0, pdf_workers=0))
+            return dict(window_soak='passed', platform='linux', python='3.12', failed_cells=[], cells=[cell],
+                        mode='headed', os_window_identity='xwininfo', arm='default', memory_infra=False, layout='stacked')
+        return report('courses', 17), report('documents', 12)
+
+    def test_compare_closed_points_only_and_omit_missing_pss(self):
+        from tools.window_content import compare
+        a, b = self.pair()
+        result = compare(a, b)
+        self.assertEqual(result['unavailable'], [])
+        for name in ('renderer', 'anonymous', 'browser'):
+            self.assertEqual(result['kib_per_100_cycles'][name],
+                             dict(courses=17, documents=12, documents_minus_courses=-5))
+        b['cells'][0]['long_trend']['renderer_pss_classes']['missing'] = [300]
+        partial = compare(a, b)
+        self.assertEqual(partial['unavailable'], ['anonymous'])
+        self.assertNotIn('anonymous', partial['kib_per_100_cycles'])
+        a['cells'][0]['long_trend']['metric'] = 'rss'
+        self.assertEqual(compare(a, b)['kib_per_100_cycles'], {})
+
+    def test_reject_incomplete_or_unmatched_runs(self):
+        from tools.window_content import compare
+        for change in (lambda c: c.update(browser_version='other'), lambda c: c.update(cycles=499),
+                       lambda c: c.update(view_kinds='mixed'), lambda c: c['return_methods'].update(reset=165),
+                       lambda c: c['samples'].pop(3), lambda c: c['orphans_after_last_cycle'].update(pages=1),
+                       lambda c: c['samples'][0]['app']['detached'].update(docs=1)):
+            a, b = self.pair()
+            change(b['cells'][0])
+            with self.assertRaises(ValueError):
+                compare(a, b)
+
 
 if __name__ == '__main__':
     unittest.main()

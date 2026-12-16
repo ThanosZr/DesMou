@@ -1,0 +1,94 @@
+"""Prepare or open a dedicated, synthetic S007 recovery exercise."""
+import argparse
+from contextlib import closing, contextmanager
+from pathlib import Path
+import sqlite3
+import sys
+import tempfile
+import webbrowser
+
+from desmou.library import Library, WorkspacePaths, check, connect
+from desmou.workflow import study
+from desmou.workflow.auth import Credentials, MemoryStore
+from desmou.workflow.github import GitHubError
+from desmou.workflow.key import git_blob_sha
+from tools.browser_e2e import running_server
+from tools.library_recovery import backup, digest
+from tools.study_e2e import BODY, PATH, REPO
+from tools.synthetic_cache import offline_public_sources
+
+
+class OfflineGitHub:
+    def request(self, *args, **kwargs):
+        raise GitHubError(0, 'offline exercise')
+
+
+def sources():
+    for n in range(1, 27):
+        text = BODY.replace('Θέμα 2', 'Θέμα 2 · ' + str(n), 1)
+        yield n, text, git_blob_sha(text.encode('utf-8'))
+
+
+def prepare(folder):
+    """Make only new files. No user database or credentials are consulted."""
+    folder.mkdir(mode=0o700)
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp).resolve()
+        library = Library(root)
+        for n, text, sha in sources():
+            entry = study.snapshot(library, REPO, PATH, sha, 'Ενέργεια σήματος · ' + str(n), text, 1796000000+n)
+            if n in (1, 26):
+                line = text.splitlines().index('### Βήμα 1 · Ορισμός της ενέργειας') + 1
+                value = dict(entry['value'], done=[line], attempt='1 + 1/4' if n == 1 else '1 + 1/4 + 1/16',
+                             notes=[dict(line=line, text='Έλεγξε τον λόγο της σειράς.', updated=1796000100+n)])
+                library.save('study', entry['id'], value, entry['revision'])
+                with (folder / ('first.md' if n == 1 else 'current.md')).open('xb') as out:
+                    out.write(text.encode('utf-8'))
+        source, sha256 = backup(root)
+        with (folder / 'exercise.sqlite3').open('xb') as out:
+            if digest(source, out) != sha256:
+                raise ValueError('incomplete copy')
+        return sha256
+
+
+@contextmanager
+def exercise(root, language):
+    """Require the exercise's 26 study heads before starting the local app."""
+    paths = WorkspacePaths(root)
+    if root.is_symlink() or paths.private.is_symlink():
+        raise ValueError('unsafe workspace')
+    expected = {study.key(REPO, PATH, sha) for _, _, sha in sources()}
+    with closing(connect(paths.database, readonly=True)) as db:
+        check(db)
+        actual = {r[0] for r in db.execute("SELECT entity_id FROM heads WHERE kind='study'")}
+        if actual != expected:
+            raise ValueError('wrong workspace')
+    with offline_public_sources(), running_server(root) as app:
+        app.workflow.credentials = Credentials(MemoryStore())
+        app.workflow.http = OfflineGitHub()
+        yield app.origin + '/#boot:' + app.issue_launch_ticket() + ':' + language
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('action', choices=('prepare', 'open'))
+    parser.add_argument('folder', type=Path)
+    parser.add_argument('--lang', choices=('el', 'en'), default='el')
+    args = parser.parse_args(argv)
+    try:
+        folder = args.folder.absolute()
+        if args.action == 'prepare':
+            print(prepare(folder))
+        else:
+            with exercise(folder, args.lang) as url:
+                if not webbrowser.open(url):
+                    raise OSError('browser unavailable')
+                input('Synthetic exercise. Use only example text. Press Enter after closing the tab. ')
+    except (OSError, sqlite3.Error, ValueError, EOFError):
+        print('Use a new folder for prepare or the restored exercise workspace for open.', file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

@@ -81,7 +81,7 @@ def run_case(data, count, target, phases):
                 with running_server(restored if phase in ('recovered', 'sparse') else root) as server:
                     if phase == 'sparse':
                         rows = server.workflow.library.list('study')
-                        assert len(rows) == 1 and rows[0].value['attempt'] == 'Ενέργεια = 4/3 + 0'
+                        assert len(rows) == 1 and rows[0].value['attempt'] == 'Ενέργεια = 4/3 + 0 + 0'
                         assert rows[0].value['notes'][0]['text'] == 'Μετά την επαναφορά'
                         for i in range(1, 161):
                             row = study.snapshot(server.workflow.library, REPO, f'course/{i}.md',
@@ -105,7 +105,7 @@ def run_case(data, count, target, phases):
                     with offline if phase != 'first' else nullcontext():
                         expected = hashlib.sha256(pages[target, 115]['png']).hexdigest()
                         payload = dict(origin=server.origin, secret=server.secret, exam=exam,
-                                       phase=phase, target=target, expected=expected)
+                                       phase=phase, target=target, expected=expected, source=BODY)
                         subprocess.run(['node', str(Path(__file__).with_suffix('.js'))],
                                        input=json.dumps(payload),
                                        text=True, timeout=110, check=True)

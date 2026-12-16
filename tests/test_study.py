@@ -72,6 +72,65 @@ class Study(unittest.TestCase):
         restarted.published_open(request)  # direct reader and P10 still fetch
         self.assertGreater(len(self.fake.calls), before)
 
+    def test_explicit_source_read_requires_current_identity_and_never_fetches(self):
+        from unittest.mock import patch
+        row = self.open()
+        meta = row['study']
+        req = dict(id=meta['id'], expected=meta['revision'], sha=row['sha'], mode='file')
+        read = self.api.study_reconnect
+        with patch.object(self.api, 'client', side_effect=AssertionError('network')):
+            for bad in (dict(req, path=PATH), dict(req, mode='fetch'), dict(req, sha=None),
+                        dict(req, expected=3), dict(req, id='other'), dict(req, text='test')):
+                with self.assertRaises(ValueError):
+                    read(bad)
+            with self.assertRaises(RevisionConflict):
+                read(dict(req, sha='c'*40))
+            offline = read(req)
+            self.assertEqual(offline['study'], meta)
+            self.assertIsNone(offline['text'])
+            self.assertEqual(offline['figures'], {})
+            with self.assertRaises(Problem) as missing:
+                read(dict(req, mode='cache'))
+            self.assertEqual(missing.exception.status, 422)
+            saved = self.note(meta)
+            with self.assertRaises(RevisionConflict):
+                read(req)
+            self.api.library.save('study', meta['id'], None, saved['revision'])
+            with self.assertRaises(KeyError):
+                read(req)
+            self.assertIsNone(self.api.library.get('study', meta['id']).value)
+
+    def test_reconnect_cache_checks_listing_bytes_and_concurrent_save(self):
+        from unittest.mock import patch
+        row = self.open()
+        data = BODY.encode()
+        req = dict(id=row['study']['id'], expected=row['study']['revision'], sha=row['sha'], mode='cache')
+        store = self.api.community
+        store.keep_source(row['sha'], data)
+        read = self.api.study_reconnect
+        before = len(self.fake.calls)
+        self.assertEqual(read(req)['text'], BODY)
+        with patch.object(self.api, '_last_listing', return_value=None):
+            with self.assertRaises(Problem):
+                read(req)
+        with patch.object(self.api, 'config', return_value=({'repo': 'Other/Test'}, None)):
+            with self.assertRaises(Problem):
+                read(req)
+        path = self.root / 'community' / 'sources' / row['sha']
+        path.write_bytes(path.read_bytes()[:-1]+b'!')
+        with self.assertRaises(Problem):
+            read(req)
+        self.assertTrue(path.read_bytes().endswith(b'!'))
+
+        def changed(*args):
+            self.note(row['study'])
+            return data
+
+        with patch.object(store, 'listed_source', side_effect=changed):
+            with self.assertRaises(RevisionConflict):
+                read(req)
+        self.assertEqual(len(self.fake.calls), before)
+
     def test_conflict_reader_only_returns_selected_current_field(self):
         from unittest.mock import patch
         row = self.note(self.open()['study'], 'local note')

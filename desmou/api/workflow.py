@@ -38,7 +38,7 @@ POSTS = ('/api/github/status', '/api/github/config', '/api/github/login/start', 
          '/api/workflow/published', '/api/workflow/published/open', '/api/workflow/review', '/api/workflow/merge', '/api/workflow/key',
          '/api/workflow/verify', '/api/workflow/forum', '/api/workflow/pdf/remove', '/api/workflow/kit', '/api/workflow/qr', '/api/workflow/board', '/api/workflow/board/open',
          '/api/workflow/study/open', '/api/workflow/study/page',
-         '/api/workflow/study/recent',
+         '/api/workflow/study/recent', '/api/workflow/study/reconnect',
          '/api/workflow/study/drafts', '/api/workflow/study/draft', '/api/workflow/study/history',
          '/api/workflow/study/read', '/api/workflow/study/edit', '/api/workflow/study/note', '/api/workflow/study/attempt',
          '/api/workflow/study/search', '/api/workflow/study/document', '/api/workflow/study/notes')
@@ -751,6 +751,44 @@ class WorkflowAPI:
             saved = self.library.save('study', row.entity_id, value, row.revision)
             return {'id': saved.entity_id, 'value': saved.value, 'revision': saved.revision}
 
+    def study_reconnect(self, request):
+        """Explicit full-study read. A local file never crosses the browser boundary."""
+        if (type(request) is not dict or set(request) != {'id', 'expected', 'sha', 'mode'}
+                or type(request['id']) is not str or not study.ID.fullmatch(request['id'])
+                or type(request['expected']) is not str
+                or type(request['sha']) is not str or not study.SHA.fullmatch(request['sha'])
+                or request['mode'] not in ('file', 'cache')):
+            raise ValueError('invalid request')
+
+        def current():
+            with self.lock:
+                row = self.library.get('study', request['id'])
+                if row is None or row.value is None:
+                    raise KeyError('study')
+                if row.revision != request['expected'] or row.value['sha'] != request['sha']:
+                    raise RevisionConflict('study revision conflict')
+                return row
+
+        row = current()
+        value = row.value
+        text = None
+        if request['mode'] == 'cache':
+            # No published_open fallback here. A missing listing or a damaged
+            # entry must never cause a GitHub read, a repair or a new study.
+            repo = self.config()[0]['repo']
+            listing = self._last_listing(repo) if repo and repo.lower() == value['repo'].lower() else None
+            item = listing['files'].get(value['path']) if listing else None
+            if (not item or item.get('format') != 'markdown' or item['sha'] != value['sha']
+                    or self.community is None):
+                raise Problem(422, 'no matching local source')
+            data = self.community.listed_source(item['sha'], item['size'])
+            if data is None:
+                raise Problem(422, 'no matching local source')
+            text = package.markdown_text(data)
+            row = current()  # another editor may have saved during disk I/O
+        return {'name': value['title'], 'repo': value['repo'], 'path': value['path'], 'sha': value['sha'],
+                'text': text, 'figures': {}, 'study': {'id': row.entity_id, 'revision': row.revision, 'value': row.value}}
+
     def study_recent(self, request):
         if type(request) is not dict or set(request) != {'before'}:
             raise ValueError('invalid request')
@@ -1311,6 +1349,7 @@ def handle(handler, method):
             '/api/workflow/study/open': lambda: api.published_open(data, study_source=True),
             '/api/workflow/study/page': lambda: api.study_page(data),
             '/api/workflow/study/recent': lambda: api.study_recent(data),
+            '/api/workflow/study/reconnect': lambda: api.study_reconnect(data),
             '/api/workflow/study/drafts': lambda: api.study_drafts(data),
             '/api/workflow/study/history': lambda: api.study_history(data),
             '/api/workflow/study/draft': lambda: api.study_draft(data),

@@ -187,3 +187,7 @@ Guard Escape in study editors, release closed course and annotation views, move 
 ## 0.63.0 · 16/12/2026 · Recent studies and recovery
 
 [Local timeline, problem revisions, draft transfer and PDF navigation](DESMOU_STUDY_RESTORE_063.md) on `lab-desmou-0.63.0-study-restore` from the 0.62 lab. D535–D540, OPT-090 and OPT-091. Extend package recovery checks, sandbox readback, read receipt handling and Linux memory observations. Retain the package identifier 0.5.0.
+
+## 0.64.0 · 16/12/2026 · Reopen a restored study
+
+[Use a matching original or verified cached source](DESMOU_STUDY_RECONNECT_064.md) on `lab-desmou-0.64.0-study-reconnect` from the approved 0.63.0 main. D541–D544 and OPT-092. Includes the independent recovery exercise, package check and paired browser measurement. Package identifier remains 0.5.0.
