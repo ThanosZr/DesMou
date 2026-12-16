@@ -66,6 +66,33 @@ class ReadBack(unittest.TestCase):
         head = client.pull(REPO, pull['number'])['head']
         client.review(REPO, pull['number'], 'APPROVE', 'ok', head)
 
+    def test_role_capacity_excludes_author_and_one_coordinator(self):
+        for chairs, reviewers, authors, required, expected, possible in (
+            (['REVA'], ['RevA', 'RevB'], [], 2, 'FAIL', 0),
+            (['Owner'], ['RevA', 'RevB'], ['owner'], 2, 'FAIL', 0),
+            (['Owner'], ['RevA', 'RevB'], ['Solver', 'REVB'], 2, 'WARN', 1),
+            (['RevA'], ['RevA', 'RevB', 'RevC'], ['Solver'], 2, 'PASS', 1),
+            (['RevA', 'Owner'], ['RevA', 'RevB', 'RevC'], ['Solver'], 3, 'PASS', 1),
+            (['RevA', 'Owner'], ['RevA', 'RevB', 'RevC'], ['owner'], 3, 'FAIL', 0),
+            (['Owner'], ['RevA', 'RevB'], [], 2, 'PASS', 1),
+        ):
+            with self.subTest(chairs=chairs, authors=authors):
+                roles = sandbox.roles_file(chairs, reviewers, solvers=authors, required_reviews=required)
+                report = rb.Report(mock=True)
+                rb.check_independence(roles, report)
+                self.assertEqual(results(report)['F5'], expected)
+                self.assertEqual(report.rows[0]['observed']['possible'], possible)
+        report = rb.Report(mock=True)
+        rb.check_independence(None, report)
+        self.assertEqual(results(report)['F5'], 'UNKNOWN')
+
+    def test_impossible_review_team_fails_readback_before_any_submission(self):
+        roles = sandbox.roles_file(['Owner'], ['OWNER', 'RevB'], maintainers=['Owner'])
+        self.set_up({'.desmou/roles.json': json.dumps(roles)})
+        report, calls, code = rb.run(repo=REPO)
+        self.assertEqual((code, results(report)['F1'], results(report)['F5']), (1, 'PASS', 'FAIL'))
+        self.assertTrue(calls and all(call['method'] == 'GET' for call in calls))
+
     def test_step_8_first_pull_request(self):
         self.set_up()
         pull = self.submit('Owner')

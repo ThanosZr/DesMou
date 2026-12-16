@@ -6,6 +6,7 @@ from tempfile import TemporaryDirectory
 from time import perf_counter
 import tracemalloc
 
+from desmou.api.workflow import WorkflowAPI
 from desmou.library import Library
 from desmou.workflow import study
 from tools.library_recovery import backup, restore
@@ -75,7 +76,19 @@ def run():
         page = metadata_read(library)
         assert [v['id'] for v in page['versions']] == [v['id'] for v in old_read(library)['versions']]
         assert len(study.history(library, value, before=page['next'], details=True)['versions']) == 8
-        for fn in (old_read, metadata_read):
+        # OPT-087. Compare one conflict read with the former full record and history.
+        api = WorkflowAPI(root)
+
+        def one_note(db):
+            return api.study_read(dict(id=row['id'], field=1))
+
+        def one_attempt(db):
+            return api.study_read(dict(id=row['id'], field='attempt'))
+
+        reference = old_read(library)
+        assert one_note(library) == dict(revision=reference['revision'], text=value['notes'][0]['text'])
+        assert one_attempt(library) == dict(revision=reference['revision'], text=value['attempt'])
+        for fn in (old_read, metadata_read, one_note, one_attempt):
             print(fn.__name__, 'JSON bytes', len(json.dumps(fn(library), separators=(',', ':')).encode()))
             measure(lambda db: json.dumps(fn(db), separators=(',', ':')), library)
         start = perf_counter()

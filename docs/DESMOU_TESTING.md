@@ -187,3 +187,7 @@ The LAN refusal fixture in `tests.test_pm_lan` submits the HTTP header and body 
 ## 0.49 · Pearl detail and private notebook
 
 See [scope, exact base, local limitations and open gates](DESMOU_PEARL_DETAIL_049.md). Reproduce with `python -m unittest discover -s tests -p test_study.py -v`, `python -m tools.study_e2e`, `python -m tools.human_model_e2e --screenshots OUTPUT` and `python -m tools.ocean_drive_e2e --screenshots OUTPUT`. `--browser` selects an installed Chromium; `--core` on the human harness can reuse a validated engine cache. The existing browser CI executes these tools. Café checks add 120 conversation samples with fixed seat/ankle transforms, distance culling and no motion at zero elapsed time. The notebook checks literal hostile-looking text, exact provenance, stale revision refusal, empty result pagination and no copy of unsaved drafts or remote solution text. Preserve the final CI gate on Linux, Windows, macOS and all configured browser engines.
+
+## 0.61 · Study recovery
+
+See [fixtures, reproduction and remaining acceptance](DESMOU_STUDY_RECOVERY_061.md). The study browser scenario now returns to a saved position through the isolated renderer, cancels and then confirms recovery of just the draft. The editor scenario checks the selected transfer function, its TeX source, the corresponding KaTeX annotation and numbered mode before insertion. Keep the final source assertion. The original 0.60 Firefox log shows an unchanged source at the assertion. It does not identify the cause.

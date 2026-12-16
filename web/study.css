@@ -24,6 +24,9 @@
 .study-note-status pre{white-space:pre-wrap;max-height:220px;overflow:auto}.study-private{font-size:.82rem;line-height:1.6;margin-top:18px}
 .study-history,.study-feedback{padding:18px 28px;border-top:1px solid var(--k-17344d20);font-size:.9rem}.study-history>summary{cursor:pointer}
 .study-history .study-actions[hidden]{display:none}
+.study-actions.study-bookmark{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;max-width:22rem}
+.study-bookmark p{grid-column:1/-1;color:var(--k-0f766e);font-weight:600;line-height:1.45;margin-bottom:3px}
+.study-bookmark button{min-width:0;min-height:40px;padding:7px 4px;font-size:.88rem}
 .study-version{padding:16px 0;border-bottom:1px solid var(--k-17344d16);display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .study-version-meta{display:flex;gap:6px 16px;flex-wrap:wrap;align-items:center;flex-basis:100%}
 .study-version-meta span,.study-version code{color:var(--k-536d81)}

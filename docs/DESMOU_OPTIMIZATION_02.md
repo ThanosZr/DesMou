@@ -349,3 +349,15 @@ Run `python -m tools.study_drafts_bench` with the OPT-083 data. Compare the form
 | Metadata with continuation | 5,436 | 11.41 | 13.84 | 593,929 |
 
 The serialized body shrank by 96.3% on this fixture. Timing and allocation figures do not establish an improvement. The server still decodes every current study per page. Python tracing excludes SQLite, HTTP, browser and OS buffers. Future review should measure real large collections before considering an index. Preserve exact scope, stable ties, deletion handling and separate disclosure in any alternative.
+
+## OPT-087 · Conflict reads without history
+
+Run `python -m tools.study_drafts_bench`. Windows x64, Python 3.12.14, 32 synthetic versions as in OPT-086, five warmups, 30 reads including compact JSON encoding, one additional traced read. `WorkflowAPI.study_read` selects the same current text as the full response, without scanning other studies.
+
+| Response | JSON bytes | Median ms | p95 ms | Peak traced bytes |
+| --- | ---: | ---: | ---: | ---: |
+| Full read and history | 144,997 | 30.91 | 43.85 | 590,397 |
+| One note, 4,000 characters | 4,061 | 5.97 | 7.57 | 287,551 |
+| One attempt, 12,000 characters | 12,061 | 6.03 | 7.94 | 287,551 |
+
+These are single local reads on a synthetic fixture. Applying the saved version requires a second field read. The database still decodes the entire selected head. Excludes HTTP, frontend, SQLite native allocations and OS buffers. Other tests ran concurrently and timings varied substantially. An earlier full read p95 reached 2,239 ms. No end-to-end speed claim.

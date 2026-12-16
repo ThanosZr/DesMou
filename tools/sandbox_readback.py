@@ -121,6 +121,30 @@ def check_repo(reader, repo, report):
     return info.get('default_branch') or 'main'
 
 
+def check_independence(roles, report):
+    """Check role capacity before a submission. This cannot establish permissions or approvals."""
+    title = 'independent review panel possible from roles alone (step 4)'
+    if roles is None:
+        report.add('F5', 'UNKNOWN', title, 'no valid roles file')
+        return
+    reviewers = {name.lower() for name in roles['reviewers']}
+    coordinators = {name.lower() for name in roles['coordinators']}
+    required = roles['required_reviews']
+    # With open submissions, test the best case of an author outside both sets.
+    # After removing the author, an extra reviewer can also serve as coordinator.
+    authors = [name.lower() for name in roles['solvers']] or [None]
+    possible = 0
+    for author in authors:
+        available = reviewers - {author}
+        chairs = coordinators - {author}
+        if len(available) >= required and chairs and len(available | chairs) > required:
+            possible += 1
+    result = 'FAIL' if not possible else 'PASS' if possible == len(authors) else 'WARN'
+    scope = 'listed solvers' if roles['solvers'] else 'hypothetical author outside the panel'
+    report.add('F5', result, title, {'scope': scope, 'checked': len(authors), 'possible': possible},
+               'author, %d reviewers and one coordinator all distinct' % required)
+
+
 def check_files(reader, repo, report):
     """Step 4: the files of `sandbox.kit` on the default branch. Returns the roles file or None."""
     roles = None
@@ -378,6 +402,7 @@ def run(repo=None, pull=None, key_text=None, http=None):
     if default is None:
         return report, http.calls, 2
     roles = check_files(reader, repo, report)
+    check_independence(roles, report)
     required = roles['required_reviews'] if roles else 2
     check_rulesets(reader, repo, required, report)
     check_branch_rules(reader, repo, default, required, report)

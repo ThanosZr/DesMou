@@ -7,6 +7,11 @@ const studyWords={
         autoHint:'Μετά από παύση στην πληκτρολόγηση αποθηκεύεται μόνο η δική σου λύση σε αυτή τη συσκευή. Για διαγραφή χρησιμοποίησε το κουμπί αποθήκευσης.',
         continueDraft:'Συνέχεια της λύσης μου',bookmark:'Αποθήκευση σελίδας',forget:'Αφαίρεση σελιδοδείκτη',
         place:(p,z)=>'Σελιδοδείκτης στη σελίδα '+p+' · '+z+'%',noPlace:'Δεν υπάρχει σελιδοδείκτης.',
+        markActions:['Αποθήκευση','Μετάβαση','Ανανέωση','Αφαίρεση'],emptyNote:'Δεν υπάρχει αποθηκευμένη σημείωση σε αυτό το βήμα.',
+        jumpPage:'Μετάβαση στον σελιδοδείκτη',refreshPage:'Ανανέωση σελιδοδείκτη',
+        useSaved:'Χρήση αποθηκευμένου κειμένου',useEmpty:'Χρήση κενού κειμένου',
+        discardField:'Να αντικατασταθεί μόνο αυτό το πεδίο με την αποθηκευμένη εκδοχή του; Οι δικές σου αλλαγές στο πεδίο θα χαθούν.',
+        recoveredField:'Φορτώθηκε η αποθηκευμένη εκδοχή.',editedField:'Το κείμενό σου άλλαξε όσο περίμενες. Διατηρήθηκε. Διάβασε ξανά την αποθηκευμένη εκδοχή.',
         moved:'Ο σελιδοδείκτης άλλαξε σε άλλο παράθυρο. Έλεγξε τη νέα θέση πριν την αλλάξεις.',
         bookmarkError:'Ο σελιδοδείκτης δεν είναι διαθέσιμος.',attempt:'Δική μου λύση',attemptSave:'Αποθήκευση προχείρου',preview:'Προεπισκόπηση',attemptReview:'Ανάγνωση αποθηκευμένου προχείρου',
         attemptConflict:'Το πρόχειρο άλλαξε σε άλλο παράθυρο. Διάβασε το αποθηκευμένο κείμενο πριν το αντικαταστήσεις.',
@@ -49,6 +54,11 @@ const studyWords={
         autoHint:'After a pause in typing, only your own answer is saved on this device. Use Save draft to confirm an empty answer.',
         continueDraft:'Continue my solution',bookmark:'Bookmark page',forget:'Remove bookmark',
         place:(p,z)=>'Bookmark on page '+p+' · '+z+'%',noPlace:'No bookmark.',
+        markActions:['Bookmark page','Go to bookmark','Refresh','Remove'],emptyNote:'No saved note for this step.',
+        jumpPage:'Go to bookmark',refreshPage:'Refresh bookmark',
+        useSaved:'Use saved text',useEmpty:'Use empty text',
+        discardField:'Replace just this field with the saved version? Your changes to this field will be lost.',
+        recoveredField:'Saved version loaded.',editedField:'You edited the text while waiting. Your changes were kept. Read the saved version again.',
         moved:'Another window changed the bookmark. Check the new position before changing it.',
         bookmarkError:'Bookmark unavailable.',attempt:'My solution',attemptSave:'Save draft',preview:'Preview',attemptReview:'Read saved draft',
         attemptConflict:'The draft changed in another window. Read the saved text before replacing it.',
@@ -529,27 +539,45 @@ async function studyOpen(doc,item,exam,review={},number){
                 const label=()=>mark?.value?studyWord('place',mark.value.page,mark.value.zoom):studyWord('noPlace');
                 const set=act(studyWord('bookmark'),()=>change({page:view.page,zoom:view.zoom}));
                 const clear=act(studyWord('forget'),()=>change(null));
+                const refresh=act(studyWord('refreshPage'),()=>change());
+                const jump=act(studyWord('jumpPage'),()=>{
+                    if(!alive||busy||!mark?.value)return;
+                    pdf.pdfGoto(mark.value.page,mark.value.zoom);
+                    pdf.querySelector('[data-pdf=page]').focus();
+                });
                 let busy=false;
                 function controls(){
                     set.disabled=busy||!mark||pdf.dataset.pdfReady!==view.page+':'+view.zoom;
-                    clear.hidden=!mark?.value;
+                    refresh.disabled=busy;
+                    jump.hidden=clear.hidden=!mark?.value;
+                    jump.disabled=busy||!mark?.value||pdf.dataset.pdfReady===mark.value.page+':'+mark.value.zoom;
                     clear.disabled=busy;
                 }
                 async function change(value){
-                    if(!alive||busy||!mark)return;
+                    if(!alive||busy||(value!==undefined&&!mark))return;
                     busy=true;controls();
+                    info.textContent=studyWord('draftLoading');
                     try{
-                        mark=await wfApi('/api/workflow/study/page',{...key,expected:mark.revision,value});
-                        info.textContent=label();
+                        mark=value===undefined?await read():
+                            await wfApi('/api/workflow/study/page',{...key,expected:mark.revision,value});
+                        if(alive)info.textContent=label();
                     }catch(error){
-                        if(error.status===409){
-                            mark=await read().catch(()=>null);
-                            info.textContent=mark?studyWord('moved')+' '+label():studyWord('bookmarkError');
-                        }else info.textContent=studyWord('bookmarkError');
-                    }finally{busy=false;controls();}
+                        if(!alive)return;
+                        // A failed write may have reached disk. Re-read before another write.
+                        mark=error.status===409?await read().catch(()=>null):null;
+                        if(alive)info.textContent=mark?studyWord('moved')+' '+label():studyWord('bookmarkError');
+                    }finally{busy=false;if(alive)controls();}
                 }
                 info.textContent=mark?label():studyWord('bookmarkError');
-                bar.append(set,clear,info);
+                bar.classList.add('study-bookmark');
+                bar.append(info);
+                const labels=studyWord('markActions');
+                [set,jump,refresh,clear].forEach((button,index)=>{
+                    button.title=button.textContent;
+                    button.setAttribute('aria-label',button.title);
+                    button.textContent=labels[index];
+                    bar.append(button);
+                });
                 pdf=el('section',null,'study-pdf');statement.append(bar,pdf);
                 pdfPanel(pdf,view,controls);
                 // Compact controls still expose the full translated names to assistive technology.
@@ -608,7 +636,7 @@ async function studyOpen(doc,item,exam,review={},number){
             attempt.baseline=next.value.attempt||'';
             if(draft.value===text)draft.value=attempt.baseline;
             guardDraft();
-            saveDraft.textContent=studyWord('attemptSave');
+            draftChoice.reset();
             auto.disabled=false;
             tryFirst.textContent=studyWord(attempt.baseline?'continueDraft':'tryFirst');
             draftStatus.textContent=studyWord(attempt.baseline===draft.value?'saved':'pending');
@@ -617,8 +645,9 @@ async function studyOpen(doc,item,exam,review={},number){
             const automatic=auto.checked;
             auto.checked=false;
             if(e.status===409){
-                auto.disabled=true;readDraft.hidden=false;draftStatus.textContent=studyWord('attemptConflict');
-            }else draftStatus.textContent=automatic?studyWord('saveFailed'):wfTr(e.message);
+                auto.disabled=true;draftChoice.again('attemptConflict');
+            }else if(!draftChoice.use.hidden)draftChoice.again('failed');
+            else draftStatus.textContent=automatic?studyWord('saveFailed'):wfTr(e.message);
         }finally{
             saving=false;
             if(alive){
@@ -627,22 +656,73 @@ async function studyOpen(doc,item,exam,review={},number){
             }
         }
     });
-    const readDraft=act(studyWord('attemptReview'),async()=>{
-        readDraft.disabled=true;
-        try{
-            const next=await wfApi('/api/workflow/study/read',{id:snapshot.id});
-            if(!alive)return;
-            acceptSnapshot(next,'attempt');
-            draftStatus.replaceChildren(el('strong',studyWord('attemptReview')),el('pre',attempt.stored||studyWord('emptyAttempt')));
-            saveDraft.textContent=studyWord('attemptRetry');
-            saveDraft.disabled=false;readDraft.hidden=true;
-        }catch{if(alive)draftStatus.textContent=studyWord('failed');}
-        finally{readDraft.disabled=false;}
-    });
-    readDraft.hidden=true;saveDraft.disabled=true;
+    // A comparison authorizes only this field. Applying it is a second, read-only
+    // action pinned to the displayed revision. Never replace edits made during I/O.
+    function conflictReader(field,state,input,save,status){
+        const isDraft=field==='attempt',normal=studyWord(isDraft?'attemptSave':'save');
+        const read=expected=>wfApi('/api/workflow/study/read',{id:snapshot.id,field,
+            ...(expected===undefined?{}:{expected})});
+        let reviewed=null,edits=0;
+        input.addEventListener('input',()=>{edits++;});
+        const compare=act(studyWord(isDraft?'attemptReview':'latest'),async()=>{
+            compare.disabled=true;
+            try{
+                const current=await read();
+                if(!alive||!dialog.open)return;
+                reviewed=current.revision;
+                state.expected=reviewed;
+                state.stored=state.baseline=current.text;
+                guardDraft();
+                status.replaceChildren(el('strong',studyWord(isDraft?'attemptReview':'review')),
+                    el('pre',current.text||studyWord(isDraft?'emptyAttempt':'emptyNote')));
+                save.textContent=studyWord(isDraft?'attemptRetry':'retry');
+                save.disabled=false;compare.hidden=true;
+                use.textContent=studyWord(current.text?'useSaved':'useEmpty');
+                use.hidden=false;
+                if(doc.activeElement===compare||doc.activeElement===doc.body||doc.activeElement===dialog)use.focus();
+            }catch{if(alive)status.textContent=studyWord('failed');}
+            finally{compare.disabled=false;}
+        });
+        const use=act('',async()=>{
+            if(!reviewed||use.disabled||save.disabled)return;
+            if(input.value!==state.stored&&!doc.defaultView.confirm(studyWord('discardField')))return;
+            const start=edits;
+            use.disabled=save.disabled=true;
+            try{
+                const current=await read(reviewed);
+                if(!alive||!dialog.open)return;
+                if(edits!==start){again('editedField');return;}
+                input.value=state.stored=state.baseline=current.text;
+                state.expected=current.revision;
+                reset();guardDraft();
+                if(isDraft){
+                    auto.checked=false;auto.disabled=false;save.disabled=true;
+                    tryFirst.textContent=studyWord(current.text?'continueDraft':'tryFirst');
+                    previewDraft();
+                }else{save.disabled=false;findNotes();}
+                status.textContent=studyWord('recoveredField');
+                input.focus();
+            }catch(e){
+                if(alive)again(e.status===409?(isDraft?'attemptConflict':'conflict'):'failed');
+            }finally{use.disabled=false;}
+        });
+        function again(message){
+            reset();save.disabled=true;compare.hidden=false;
+            status.textContent=studyWord(message);
+            if(doc.activeElement!==input)compare.focus();
+        }
+        function reset(){
+            reviewed=null;compare.hidden=use.hidden=true;save.textContent=normal;
+        }
+        reset();
+        return {compare,use,reset,again};
+    }
+    const draftChoice=conflictReader('attempt',attempt,draft,saveDraft,draftStatus);
+    const readDraft=draftChoice.compare;
+    saveDraft.disabled=true;
     draft.oninput=()=>{
         guardDraft();scheduleDraft();
-        if(readDraft.hidden&&!saving){
+        if(readDraft.hidden&&draftChoice.use.hidden&&!saving){
             saveDraft.disabled=draft.value===attempt.baseline;
             if(saveDraft.textContent===studyWord('attemptSave'))draftStatus.textContent='';
         }
@@ -652,11 +732,11 @@ async function studyOpen(doc,item,exam,review={},number){
     draft.onkeydown=e=>{
         if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){
             e.preventDefault();e.stopPropagation();
-            if(!e.repeat&&!saveDraft.disabled)saveDraft.click();
+            if(!e.repeat&&!saveDraft.disabled&&draftChoice.use.hidden)saveDraft.click();
         }
     };
     scratch.append(el('summary',studyWord('attempt')),el('p',studyWord('hint'),'study-private'),labelDraft,
-        saveDraft,readDraft,autoLabel,autoHint,draftStatus,preview,guide);
+        saveDraft,readDraft,autoLabel,autoHint,draftStatus,draftChoice.use,preview,guide);
     // Give the student a direct keyboard path into a private attempt,
     // with an explicit choice to reveal the published answer independently.
     const tryFirst=act(studyWord(attempt.baseline?'continueDraft':'tryFirst'),()=>{
@@ -715,11 +795,11 @@ async function studyOpen(doc,item,exam,review={},number){
         const editor={line:step.line,expected:snapshot.revision,stored:input.value,baseline:input.value,input,d,title,box};
         editor.words=wfNorm(title+' '+stepBody.querySelector('.md-preview').textContent);
         editors.push(editor);
-        input.oninput=()=>{guardDraft();findNotes();if(refresh.hidden)status.textContent='';};
+        input.oninput=()=>{guardDraft();findNotes();if(refresh.hidden&&choice.use.hidden)status.textContent='';};
         input.addEventListener('keydown',e=>{
             if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){
                 e.preventDefault();e.stopPropagation();
-                if(!e.repeat&&!save.disabled&&refresh.hidden&&input.value!==editor.baseline)save.click();
+                if(!e.repeat&&!save.disabled&&refresh.hidden&&choice.use.hidden&&input.value!==editor.baseline)save.click();
             }
         });
         d.querySelector('summary').addEventListener('keydown',e=>{
@@ -739,8 +819,9 @@ async function studyOpen(doc,item,exam,review={},number){
                 if(!alive)return;
                 if(e.status===409){
                     try{
-                        const latest=await wfApi('/api/workflow/study/read',{id:snapshot.id});
-                        if(alive)acceptSnapshot(latest,null);
+                        const latest=await wfApi('/api/workflow/study/read',{id:snapshot.id,field:'done'});
+                        if(!alive)return;
+                        snapshot.revision=latest.revision;snapshot.value.done=latest.done;
                     }catch{notice.textContent=studyWord('failed');return;}
                     notice.textContent=studyWord('changed');
                 }else notice.textContent=wfTr(e.message);
@@ -750,20 +831,23 @@ async function studyOpen(doc,item,exam,review={},number){
         const save=act(studyWord('save'),async()=>{
             save.disabled=true;
             try{const text=input.value;const saved=await wfApi('/api/workflow/study/note',{id:snapshot.id,expected:editor.expected,line:step.line,text});
-                if(!alive)return;acceptSnapshot(saved,step.line);editor.baseline=text;guardDraft();status.textContent=studyWord(input.value===text?'saved':'pending');refresh.hidden=true;
-            }catch(e){if(!alive)return;status.textContent=e.status===409?studyWord('conflict'):wfTr(e.message);
-                if(e.status===409){refresh.hidden=false;save.disabled=true;}}
+                if(!alive)return;
+                acceptSnapshot(saved,step.line);editor.baseline=editor.stored;
+                if(input.value===text)input.value=editor.baseline;
+                choice.reset();guardDraft();findNotes();
+                status.textContent=studyWord(input.value===editor.baseline?'saved':'pending');
+            }catch(e){
+                if(!alive)return;
+                if(e.status===409)choice.again('conflict');
+                else if(!choice.use.hidden)choice.again('failed');
+                else status.textContent=wfTr(e.message);
+            }
             finally{if(alive&&refresh.hidden)save.disabled=false;}
         });
-        const refresh=act(studyWord('latest'),async()=>{
-            refresh.disabled=true;
-            try{const latest=await wfApi('/api/workflow/study/read',{id:snapshot.id});if(!alive)return;acceptSnapshot(latest,step.line);
-                const stored=latest.value.notes.find(n=>n.line===step.line)?.text||studyWord('none');
-                status.replaceChildren(el('strong',studyWord('review')),el('pre',stored));
-                save.textContent=studyWord('retry');save.disabled=false;refresh.hidden=true;
-            }catch(e){if(alive)status.textContent=wfTr(e.message);}finally{refresh.disabled=false;}
-        });refresh.hidden=true;
-        notes.append(label,el('small',studyWord('line')+' '+step.line),save,refresh,status);stepBody.append(notes);d.append(stepBody);area.append(d);
+        const choice=conflictReader(step.line,editor,input,save,status);
+        const refresh=choice.compare;
+        notes.append(label,el('small',studyWord('line')+' '+step.line),save,refresh,status,choice.use);
+        stepBody.append(notes);d.append(stepBody);area.append(d);
     }
     if(!parsed.steps.length)area.append(el('p',studyWord('empty')));
     const reveal=act(studyWord('reveal'),()=>{area.hidden=!area.hidden;reveal.textContent=studyWord(area.hidden?'reveal':'hide');

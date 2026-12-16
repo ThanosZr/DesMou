@@ -240,3 +240,11 @@ The detail branch used D479–D481 independently. The integrated ledger maps tho
 **D522 · Local history.** Show matching source versions in pages of 24. Separate the notes and draft controls. Match the displayed revision on each disclosure, discard superseded reads and keep the current editor intact. The date describes the first opening of the source. Never restore deleted database history through this view. See [usage and checks](DESMOU_HISTORY_060.md).
 
 **D523 · Group acceptance.** The member dialog closes before the update completes. Wait for the selected group and the promoted member's admin flag before exercising Leave. An intentionally delayed local response reproduced the old last-admin warning. The historical CI failure alone cannot identify its cause. Keep the existing leave, retention and deletion assertions.
+
+## 16 December 2026 · Study recovery
+
+**D524 · Resolve one conflict.** Compare the current saved draft or one note by source line. A second read checks the displayed revision before using the saved text. Confirm local replacement when texts differ. Preserve typing during the request and all other editors. Replacement on disk requires the explicit save action. Keep autosave off until selected again. No SQLite history recovery, source fetch or remote write.
+
+**D525 · Bookmark recovery.** Separate refreshing the bookmark from moving the PDF. Read again after uncertain writes. Apply position and zoom in a single viewer change. Only a decoded page is eligible for bookmarking. Preserve the existing source and file identities, renderer boundaries and independent revisions.
+
+**D526 · Sandbox and evidence.** The read-only F5 check tests role capacity before an authorized submission. It cannot certify account access, enforce branch protection or satisfy the real review gate. Keep 0.59 separate. D450 applies to the single new lab push. D462 applies to the School component only. See [0.61](DESMOU_STUDY_RECOVERY_061.md).

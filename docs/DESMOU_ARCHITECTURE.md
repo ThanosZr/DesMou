@@ -176,3 +176,9 @@ GET /api/flight-hd checks the local cache. Main-session POST /api/flight-hd/inst
 ## 0.60 · Private study history
 
 The main session sends a study ID and an optional position to POST /api/workflow/study/history. The server derives repository and exact path from the current local head. It streams live heads in one read snapshot, keeps at most 25 candidate summaries and returns up to 24. The cursor orders first-open time descending and ID ascending. A deleted boundary does not invalidate the position. Each page is a new read. No historical SQLite revision is served. The notes and draft controls supply the listed revision to their respective readers. Documents retains its existing current-notes read. A conflict requires another selection after refresh. See [0.60](DESMOU_HISTORY_060.md).
+
+## 0.61 · Reading one field during conflict recovery
+
+The authenticated `study/read` route keeps the original ID-only contract. A request specifying `field` reads a single current head and omits the history scan. An integer selects a note by source line, `attempt` selects the draft and `done` selects the completed line numbers. Text reads return only revision and text. Empty text represents an absent note or draft. A supplied `expected` must match that head. A deleted head is unavailable. The UI holds a per-field edit counter across the second read. Loading the saved value never writes it. Progress refresh updates the completion state without advancing text editors.
+
+`pdfGoto(page, zoom)` updates both controls before one render. Omitting zoom preserves the current scale. A bookmark read or refresh cannot grant access to the underlying PDF. See [0.61 checks](DESMOU_STUDY_RECOVERY_061.md).

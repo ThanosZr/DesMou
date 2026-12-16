@@ -66,7 +66,7 @@ function pdfPanel(panel,t,onPageState){
     panel.append(controls,...(tools?[tools.element]:[]),status,body);
     // T007 slice 8 (D144): SyncTeX of a compiled document (web/srcsync.js): marks and double click.
     const sync=typeof syncPdfMount==='function'?syncPdfMount(panel,t,{stage,image,status}):null;
-    panel.pdfGoto=p=>change(p,t.zoom);
+    panel.pdfGoto=(p,z=t.zoom)=>change(p,z);
     function syncControls(){page.value=String(t.page);page.max=String(pages??100000);zoom.value=String(t.zoom);counter.textContent='/ '+(pages??'?');prev.disabled=t.page<=1;next.disabled=pages!==null&&t.page>=pages;out.disabled=t.zoom<=10;inn.disabled=t.zoom>=1000;download.disabled=!connected||!!active||reading;}
     function clearImage(){image.hidden=true;image.removeAttribute('src');if(objectURL){URL.revokeObjectURL(objectURL);objectURL=null;}delete panel.dataset.pdfReady;onPageState?.();notes?.draw();sync?.draw();tools?.clear();}
     function change(p,z){const nextPage=pdfBound(p,1,pages??100000,t.page),nextZoom=pdfBound(z,10,1000,t.zoom);if(nextPage===t.page&&nextZoom===t.zoom){syncControls();return;}t.page=nextPage;t.zoom=nextZoom;syncControls();dockChanged();load();}

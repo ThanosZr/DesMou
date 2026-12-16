@@ -285,8 +285,13 @@ def run(browser, server, root):
         led.locator('[data-dt-open="eq"]').click()
         lp = led.locator('.dt-panel[data-dt-panel="eq"]')
         lp.locator('[data-dt-eq-search]').fill('συνάρτηση μεταφοράς')
+        expect(lp.locator('[data-dt-block]').first).to_have_text('Transfer function')
         lp.locator('[data-dt-block]').first.click()
+        expect(lp.locator('[data-dt-eq-code]')).to_have_value(re.compile(r'^H\(s\) = '))
+        # The asynchronous preview sits above Insert. Exercise the settled panel.
+        expect(lp.locator('[data-dt-eq-preview] .katex annotation')).to_have_text(re.compile(r'^H\(s\) = '))
         lp.locator('[data-dt-eq-mode]').select_option('numbered')
+        expect(lp.locator('[data-dt-eq-mode]')).to_have_value('numbered')
         lp.locator('[data-dt-eq-insert]').click()
         expect(led.locator('.docs-source')).to_have_value(re.compile(r'\\begin\{equation\}\nH\(s\) = '))  # inserted before it is read (WebKit read it first, as for the table below)
         require('\\begin{equation}\nH(s) = ' in led.locator('.docs-source').input_value(), 'numbered equation')

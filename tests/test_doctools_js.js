@@ -28,6 +28,7 @@ for (const q of ['ολοκλήρωμα', 'ολοκληρωμα', 'olokliroma', '
   ok(find(q).includes('Definite integral'), q + ' finds the integral');
 for (const q of ['σύστημα', 'systima', 'sistima', 'cases']) ok(find(q)[0] === 'System of equations', q + ' finds the system first');
 ok(find('fourier')[0] === 'Fourier transform' && find('φουριε').includes('Fourier transform'), 'Fourier in Latin and Greek letters');
+ok(find('συνάρτηση μεταφοράς')[0] === 'Transfer function', 'Greek transfer function search selects the intended equation');
 ok(find('frac').includes('Fraction'), 'a LaTeX command name finds its blocks');
 ok(find('ιδιοτιμες')[0] === 'Eigenvalues' && find('idiotimes')[0] === 'Eigenvalues', 'eigenvalues');
 ok(find('συνέλιξη σήματα')[0] === 'Convolution', 'two words: both must match');

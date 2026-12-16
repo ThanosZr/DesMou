@@ -1,7 +1,7 @@
 'use strict';
 const fs=require('node:fs'),assert=require('node:assert/strict');
 const {chromium}=require('playwright');
-const {origin,secret,exam,phase}=JSON.parse(fs.readFileSync(0,'utf8'));
+const {origin,secret,exam,phase,target,expected}=JSON.parse(fs.readFileSync(0,'utf8'));
 
 async function run(){
     const browser=await chromium.launch({channel:'chrome',headless:true});
@@ -175,7 +175,15 @@ async function run(){
             await b.locator('.study-attempt [role=status]').filter({hasText:'άλλο παράθυρο'}).waitFor();
             assert(await b.locator('[data-study-autosave]').isDisabled());
             assert.equal(await b.locator('[data-study-attempt]').inputValue(),'άλλο κείμενο');
-            await b.close();
+            // A failed bookmark read must not disable the PDF or allow blind writes.
+            await b.route('**/study/page',r=>r.fulfill({status:503,json:{error:'offline'}}),{times:1});
+            await b.locator('.study-pdf-open').click();
+            await b.locator('.study-pdf[data-pdf-ready="1:90"]').waitFor();
+            const stale=b.getByRole('button',{name:'Αποθήκευση σελίδας',exact:true});
+            assert(await stale.isDisabled());
+            await b.getByRole('button',{name:'Ανανέωση σελιδοδείκτη'}).click();
+            await b.getByText('Δεν υπάρχει σελιδοδείκτης.').waitFor();
+            assert(await stale.isEnabled());
             // The first acknowledgement cannot mark later edits as saved.
             let saves=0;
             await p.route('**/api/workflow/study/attempt',async r=>{
@@ -195,24 +203,51 @@ async function run(){
             await p.locator('.study-pdf-open').click();
             await ready('1:90');
             const number=pdf.locator('[data-pdf=page]');
-            await number.fill('768');await number.press('Tab');await ready('768:90');
-            await pdf.locator('[data-pdf=in]').click();await ready('768:115');
+            await number.fill(String(target));await number.press('Tab');await ready(target+':90');
+            await pdf.locator('[data-pdf=in]').click();await ready(target+':115');
             await mark.click();
-            await p.getByText('Σελιδοδείκτης στη σελίδα 768 · 115%').waitFor();
+            await p.getByText('Σελιδοδείκτης στη σελίδα '+target+' · 115%').waitFor();
+            const conflict=b.waitForResponse('**/study/page');
+            await stale.click();
+            assert.equal((await conflict).status(),409);
+            await b.getByText('Ο σελιδοδείκτης άλλαξε',{exact:false}).waitFor();
+            const jump=b.getByRole('button',{name:'Μετάβαση στον σελιδοδείκτη'});
+            const rasters=[];
+            b.on('request',r=>{if(r.url().endsWith('/pdf-preview'))rasters.push(r.postDataJSON());});
+            await b.route('**/api/pdf-preview',r=>r.fulfill({status:503,json:{}}),{times:1});
+            await jump.press('Enter');
+            await b.locator('.study-pdf[data-pdf-error="status:503"]').waitFor();
+            assert(await stale.isDisabled());
+            assert.deepEqual(rasters.map(r=>[r.page,r.zoom]),[[target,115]]);
+            await b.locator('.study-pdf [data-pdf=retry]').click();
+            await b.locator('.study-pdf[data-pdf-ready="'+target+':115"]').waitFor();
+            assert(await jump.isDisabled());
+            assert.equal(await b.locator('[data-study-attempt]').inputValue(),'άλλο κείμενο');
+            assert(await b.locator('[data-study-steps]').isHidden());
+            await b.close();
             assert(await p.locator('[data-study-steps]').isHidden());
             assert(await p.locator('dialog[data-study]').evaluate(d=>d.scrollWidth<=d.clientWidth+1));
             // Simulate process loss without clicking the dialog's save or close controls.
         }else{
             assert.equal(await draft.inputValue(),'Ενέργεια = 4/3');
+            const preview=p.waitForResponse(r=>r.url().endsWith('/api/pdf-preview')&&r.status()===200);
             await p.locator('.study-pdf-open').click();
-            await ready('768:115');
-            assert.equal(await pdf.locator('[data-pdf=page]').inputValue(),'768');
+            await ready(target+':115');
+            assert.equal(await pdf.locator('[data-pdf=page]').inputValue(),String(target));
             assert.equal(await pdf.locator('[data-pdf=zoom]').inputValue(),'115');
-            await snap(p,'resume');
+            await snap(p,'resume-'+target);
+            await p.setViewportSize({width:320,height:345});
+            const bar=p.locator('.study-bookmark');
+            assert(await bar.evaluate(n=>n.scrollWidth<=n.clientWidth+1&&
+                [...n.querySelectorAll('button')].every(b=>b.offsetHeight>=40)));
+            await p.setViewportSize({width:390,height:844});
             const viewer=pdf.locator('.pdf-viewport');
             await viewer.scrollIntoViewIfNeeded();
-            assert(await viewer.locator('img').evaluate(n=>n.complete&&n.naturalWidth>800));
-            await snap(p,'scan');
+            const raster=await viewer.locator('img').evaluate(n=>[n.complete,n.naturalWidth,n.naturalHeight]);
+            assert.deepEqual(raster,target===768?[true,913,1292]:[true,154,307]);
+            const digest=require('node:crypto').createHash('sha256').update(await (await preview).body()).digest('hex');
+            assert.equal(digest,expected);
+            await snap(p,target===768?'scan':'rotated');
             await p.getByRole('button',{name:'Αφαίρεση σελιδοδείκτη'}).click();
             await p.getByText('Δεν υπάρχει σελιδοδείκτης.').waitFor();
             await p.keyboard.press('Escape');

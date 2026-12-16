@@ -662,12 +662,28 @@ class WorkflowAPI:
             return {'revision': row.revision if row else None, 'value': row.value if row else None}
 
     def study_read(self, request):
-        if type(request) is not dict or set(request) != {'id'} or type(request['id']) is not str or not study.ID.fullmatch(request['id']):
+        """A conflict needs only one current field. Keep the original full reader for compatibility."""
+        if (type(request) is not dict or set(request) not in ({'id'}, {'id', 'field'}, {'id', 'field', 'expected'})
+                or type(request['id']) is not str or not study.ID.fullmatch(request['id'])
+                or ('expected' in request and type(request['expected']) is not str)):
             raise ValueError('invalid request')
         with self.lock:
             row = self.library.get('study', request['id'])
             if row is None or row.value is None:
                 raise KeyError('study')
+            if 'field' in request:
+                field = request['field']
+                if 'expected' in request and request['expected'] != row.revision:
+                    raise RevisionConflict('study revision conflict')
+                if field == 'done':
+                    return {'revision': row.revision, 'done': row.value.get('done', [])}
+                if field == 'attempt':
+                    text = row.value.get('attempt', '')
+                elif type(field) is int and 1 <= field <= row.value['lines']:
+                    text = next((n['text'] for n in row.value['notes'] if n['line'] == field), '')
+                else:
+                    raise ValueError('invalid study field')
+                return {'revision': row.revision, 'text': text}
             return {'id': row.entity_id, 'value': row.value, 'revision': row.revision,
                     **study.history(self.library, row.value)}
 

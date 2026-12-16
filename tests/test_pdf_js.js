@@ -36,6 +36,20 @@ const flush=()=>new Promise(resolve=>setImmediate(resolve));
     const deep=(e,pred)=>pred(e)?e:(e.children||[]).filter(c=>c instanceof Element).map(c=>deep(c,pred)).find(Boolean); // T007 slice 5: viewport in .pdf-body, image in .ann-stage
     const image=p=>deep(deep(p,x=>x.className==='pdf-viewport'),x=>x.tag==='img');
     assert.equal(image(pa).removed,true);assert.equal(image(pb).removed,true);
+    // A saved position changes page and zoom together without loading an intermediate page.
+    const book=view('book'),sheet=new Element('div');
+    context.pdfPanel(sheet,book);
+    requests.at(-1).resolve(response(1));await flush();
+    const beforeJump=requests.length;
+    sheet.pdfGoto(2,175);
+    assert.equal(requests.length,beforeJump+1);
+    const jump=JSON.parse(requests.at(-1).options.body);
+    assert.deepEqual([jump.page,jump.zoom],[2,175]);
+    requests.at(-1).resolve(response(2,175));await flush();
+    assert.equal(sheet.dataset.pdfReady,'2:175');
+    sheet.pdfGoto(1);
+    assert.equal(JSON.parse(requests.at(-1).options.body).zoom,175);
+    requests.at(-1).resolve(response(1,175));await flush();sheet.cleanup();
     // D064: moving the view to another window mid-decode rejects decode(); it is retried.
     const viewportImage=p=>deep(deep(p,x=>x.className==='pdf-viewport'),x=>x.tag==='img');
     const statusOf=p=>p.children.find(x=>x.className==='pdf-status').textContent;

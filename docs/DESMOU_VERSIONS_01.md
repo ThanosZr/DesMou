@@ -171,3 +171,7 @@ Branch `lab-desmou-0.49.0-pearl-detail`, parent `4132f5d96ec1e82a7c014d656a7060e
 ## 0.60.0 · 16/12/2026 · Study history
 
 [Private study history](DESMOU_HISTORY_060.md) on lab-desmou-0.60.0-study-history from the 0.58.0 main. The retained 0.59.0 lab is outside this lineage. D521–D523 and OPT-086. No package version change or new media release.
+
+## 0.61.0 · 16/12/2026 · Study recovery
+
+[Recover one study field and return to a bookmarked PDF page](DESMOU_STUDY_RECOVERY_061.md) on lab-desmou-0.61.0-study-recovery from the retained 0.60.0 lab. D524–D526 and OPT-087. No package version change or media publication.

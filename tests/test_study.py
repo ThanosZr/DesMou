@@ -72,6 +72,40 @@ class Study(unittest.TestCase):
         restarted.published_open(request)  # direct reader and P10 still fetch
         self.assertGreater(len(self.fake.calls), before)
 
+    def test_conflict_reader_only_returns_selected_current_field(self):
+        from unittest.mock import patch
+        row = self.note(self.open()['study'], 'local note')
+        row = self.note(row, 'different private note', 9)
+        row = self.api.study_attempt(dict(id=row['id'], expected=row['revision'], text='  **private**'))
+        key = dict(id=row['id'])
+        rev = row['revision']
+        before = len(self.fake.calls)
+        with patch.object(study, 'history', side_effect=AssertionError('unexpected history scan')):
+            read = self.api.study_read
+            self.assertEqual(read(dict(key, field=7)), dict(revision=rev, text='local note'))
+            self.assertEqual(read(dict(key, field=1)), dict(revision=rev, text=''))
+            self.assertEqual(read(dict(key, field='attempt', expected=rev)), dict(revision=rev, text='  **private**'))
+            self.assertEqual(read(dict(key, field='done')), dict(revision=rev, done=[]))
+            row = self.api.study_note(dict(key, expected=rev, line=7, done=True))
+            self.assertEqual(read(dict(key, field='done')), dict(revision=row['revision'], done=[7]))
+            for field in (7, 'attempt', 'done'):
+                with self.assertRaises(RevisionConflict):
+                    read(dict(key, field=field, expected=rev))
+            row = self.note(row, '')
+            self.assertEqual(read(dict(key, field=7)), dict(revision=row['revision'], text=''))
+            row = self.api.study_attempt(dict(key, expected=row['revision'], text=''))
+            self.assertEqual(read(dict(key, field='attempt')), dict(revision=row['revision'], text=''))
+            for field in (None, True, 0, -1, 999, 1.0, '7', 'notes', {}, []):
+                with self.assertRaises(ValueError):
+                    read(dict(key, field=field))
+            for bad in (dict(key, expected=rev), dict(key, field=7, expected=None), dict(key, field=7, extra=1)):
+                with self.assertRaises(ValueError):
+                    read(bad)
+            self.api.library.save('study', key['id'], None, row['revision'])
+            with self.assertRaises(KeyError):
+                read(dict(key, field=7))
+        self.assertEqual(len(self.fake.calls), before)
+
     def test_streamed_history_stable_ties_limit_and_exact_path(self):
         from unittest.mock import patch
         library = self.api.library

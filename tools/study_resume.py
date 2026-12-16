@@ -1,9 +1,10 @@
 """Local Chrome restart test with an offline board, synthetic scans and no real accounts.
 
-The only PDF decoder here is a test adapter for the exact generated scan. It never
+The only PDF decoder here is a test adapter for the exact generated files. It never
 loads arbitrary input. Production worker fidelity is checked separately by the PDF suites.
 """
 from contextlib import nullcontext
+import hashlib
 import io
 import json
 import os
@@ -18,19 +19,20 @@ from tools.fake_github import FakeGitHub
 from tools.library_recovery import backup, restore, verify
 from desmou.workflow import study
 from tools.pdf_scan_fixture import long_scan
+from tools.pdf_complex_fixture import fixture as complex_pdf
 from tools.scene_p1_e2e import choose
 from tools.study_e2e import REPO, PATH, BODY
 from tools.synthetic_cache import seed, offline_public_sources
 
 
-def scan_pages(source):
+def scan_pages(source, count, target):
     """Precompute only the test pages with PDFium and Pillow outside the server."""
     import pypdfium2
     pages = {}
     document = pypdfium2.PdfDocument(source)
     try:
-        assert len(document) == 768
-        for number, zoom in ((1, 90), (768, 90), (768, 115), (1, 115)):
+        assert len(document) == count
+        for number, zoom in ((1, 90), (target, 90), (target, 115), (1, 115)):
             page = document[number-1]
             bitmap = page.render(scale=zoom / 75)
             try:
@@ -40,19 +42,23 @@ def scan_pages(source):
             finally:
                 bitmap.close()
                 page.close()
-        assert pages[1, 90]['png'] != pages[768, 90]['png']
+        assert pages[1, 90]['png'] != pages[target, 90]['png']
     finally:
         document.close()
     return pages
 
 
 def run():
-    data = long_scan()
-    pages = scan_pages(data)
+    run_case(long_scan(), 768, 768, ('first', 'restart', 'recovered', 'sparse'))
+    run_case(complex_pdf(), 5, 4, ('first', 'restart'))
+
+
+def run_case(data, count, target, phases):
+    pages = scan_pages(data, count, target)
 
     def test_render(source, page, zoom, **options):
         if source != data or (page, zoom) not in pages:
-            raise OSError('only the synthetic scan is allowed')
+            raise OSError('only the selected synthetic fixture is allowed')
         return pages[page, zoom]
 
     fake = FakeGitHub().start()
@@ -63,7 +69,7 @@ def run():
         with tempfile.TemporaryDirectory() as root, offline_public_sources(), patch.dict(
                 os.environ, DESMOU_GITHUB_TEST_BASE=fake.base), patch('desmou.api.pdf_http.render', test_render):
             restored = Path(root) / 'recovered profile'
-            for phase in ('first', 'restart', 'recovered', 'sparse'):
+            for phase in phases:
                 if phase == 'first':
                     seed(root, courses_panel='popup')
                 if phase == 'recovered':
@@ -93,15 +99,18 @@ def run():
                     before = len(fake.calls)
                     offline = patch.object(server.workflow, 'client', side_effect=AssertionError('unexpected network'))
                     with offline if phase != 'first' else nullcontext():
+                        expected = hashlib.sha256(pages[target, 115]['png']).hexdigest()
+                        payload = dict(origin=server.origin, secret=server.secret, exam=exam,
+                                       phase=phase, target=target, expected=expected)
                         subprocess.run(['node', str(Path(__file__).with_suffix('.js'))],
-                                       input=json.dumps(dict(origin=server.origin, secret=server.secret, exam=exam, phase=phase)),
+                                       input=json.dumps(payload),
                                        text=True, timeout=110, check=True)
                     if phase != 'first':
                         assert len(fake.calls) == before
                 if phase == 'first':
                     snapshot, fingerprint = backup(Path(root))
                 assert all(method == 'GET' for method, *_ in fake.calls)
-            print('Offline resume verified. Generated scan bytes:', len(data))
+            print('Offline resume verified. Pages:', count, 'target:', target, 'PDF bytes:', len(data))
     finally:
         fake.stop()
 
