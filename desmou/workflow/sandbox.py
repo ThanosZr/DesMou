@@ -27,6 +27,22 @@ def roles_file(coordinators, reviewers, solvers=(), maintainers=(), required_rev
     return model.validate_roles(value)
 
 
+def panel_capacity(roles):
+    """F5. Count eligible solver cases without exposing names or assuming GitHub access."""
+    reviewers = {name.lower() for name in roles['reviewers']}
+    chairs = {name.lower() for name in roles['coordinators']}
+    required = roles['required_reviews']
+    # With open submissions only the best case can be checked.
+    authors = [name.lower() for name in roles['solvers']] or [None]
+    possible = 0
+    for author in authors:
+        available = reviewers - {author}
+        coordinators = chairs - {author}
+        if len(available) >= required and coordinators and len(available | coordinators) > required:
+            possible += 1
+    return dict(checked=len(authors), possible=possible, hypothetical=not roles['solvers'])
+
+
 def codeowners(roles, maintainer):
     if not model.valid_login(maintainer):
         raise ValueError('invalid maintainer')
@@ -104,6 +120,8 @@ def kit(repo, maintainer, coordinators, reviewers, solvers=(), required_reviews=
     listed = {x.lower() for x in roles['reviewers']}
     if not any(len(listed - {c.lower()}) >= required_reviews for c in roles['coordinators']):
         raise ValueError('the reviewers must be at least %d people other than the coordinator' % required_reviews)
+    if not panel_capacity(roles)['possible']:
+        raise ValueError('no listed solver has an independent review panel')
     return {
         'README.md': readme(repo, roles),
         '.desmou/roles.json': json.dumps(roles, indent=2) + '\n',

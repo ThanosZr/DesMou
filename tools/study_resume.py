@@ -16,7 +16,7 @@ from unittest.mock import patch
 from desmou.workflow.auth import Credentials, MemoryStore
 from tools.browser_e2e import running_server
 from tools.fake_github import FakeGitHub
-from tools.library_recovery import backup, restore, verify
+from tools.library_recovery import backup, compare, restore, verify
 from desmou.workflow import study
 from tools.pdf_scan_fixture import long_scan
 from tools.pdf_complex_fixture import fixture as complex_pdf
@@ -74,11 +74,15 @@ def run_case(data, count, target, phases):
                     seed(root, courses_panel='popup')
                 if phase == 'recovered':
                     totals = verify(snapshot, fingerprint)
-                    assert totals['drafts'] == totals['bookmarks'] == 1
+                    assert totals['drafts'] == totals['bookmarks'] == totals['notes'] == 1
                     restore(snapshot, fingerprint, restored)
+                    assert compare(snapshot, fingerprint, restored)
                     assert not (restored / 'community').exists() and not (restored / 'cache').exists()
                 with running_server(restored if phase in ('recovered', 'sparse') else root) as server:
                     if phase == 'sparse':
+                        rows = server.workflow.library.list('study')
+                        assert len(rows) == 1 and rows[0].value['attempt'] == 'Ενέργεια = 4/3 + 0'
+                        assert rows[0].value['notes'][0]['text'] == 'Μετά την επαναφορά'
                         for i in range(1, 161):
                             row = study.snapshot(server.workflow.library, REPO, f'course/{i}.md',
                                                  f'{i:040x}', 'Δοκιμή', 'x', i)
@@ -109,6 +113,9 @@ def run_case(data, count, target, phases):
                         assert len(fake.calls) == before
                 if phase == 'first':
                     snapshot, fingerprint = backup(Path(root))
+                if phase == 'recovered':
+                    assert not compare(snapshot, fingerprint, restored)
+                    assert verify(snapshot, fingerprint) == totals
                 assert all(method == 'GET' for method, *_ in fake.calls)
             print('Offline resume verified. Pages:', count, 'target:', target, 'PDF bytes:', len(data))
     finally:

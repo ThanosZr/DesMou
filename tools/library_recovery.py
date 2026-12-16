@@ -4,7 +4,9 @@ This private database includes revision history. Protect it like the original.
 Files in Documents, attachments, public caches and OS credentials are separate.
 """
 import argparse
+from contextlib import closing
 import hashlib
+from itertools import zip_longest
 import json
 from pathlib import Path
 import re
@@ -12,7 +14,7 @@ import sqlite3
 import sys
 from tempfile import TemporaryDirectory
 
-from desmou.library import Library, new_file, regular
+from desmou.library import Library, WorkspacePaths, check, connect, new_file, regular
 
 
 def digest(path, copy=None):
@@ -63,6 +65,27 @@ def verify(snapshot, expected):
         return totals
 
 
+def compare(snapshot, expected, root):
+    """Match current study and bookmark heads after installation, without printing private values."""
+    paths = WorkspacePaths(root)
+    if paths.root.is_symlink() or paths.private.is_symlink():
+        raise ValueError('unsafe workspace')
+    regular(paths.database)
+    if paths.database.samefile(snapshot):
+        raise ValueError('expected a separate workspace')
+    # Rehearse the trusted bytes in isolation as for verify. A matching count
+    # alone cannot tell an intact copy from later edits to the same fields.
+    query = ("SELECT h.kind, h.entity_id, r.revision, r.parent, r.created_at, r.data "
+             "FROM heads h JOIN revisions r USING(revision) WHERE h.kind IN ('study','study_page') "
+             "ORDER BY h.kind, h.entity_id")
+    with TemporaryDirectory(prefix='desmou-compare-') as tmp:
+        reference = restore(snapshot, expected, Path(tmp) / 'trial')
+        with closing(connect(reference.paths.database, True)) as left, closing(connect(paths.database, True)) as right:
+            right.execute('BEGIN')
+            check(right)
+            return all(a == b for a, b in zip_longest(left.execute(query), right.execute(query)))
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest='operation', required=True)
@@ -70,16 +93,23 @@ def main(argv=None):
     save.add_argument('workspace', type=Path)
     recover = commands.add_parser('restore', help='restore a trusted snapshot to a new folder')
     trial = commands.add_parser('verify', help='rehearse a restore in temporary storage and count current study data')
-    for command in (recover, trial):
+    match = commands.add_parser('compare', help='check installed study and bookmark heads before editing')
+    for command in (recover, trial, match):
         command.add_argument('snapshot', type=Path)
         command.add_argument('sha256', help='digest recorded at backup time')
     recover.add_argument('destination', type=Path)
+    match.add_argument('workspace', type=Path)
     args = parser.parse_args(argv)
     try:
         if args.operation == 'backup':
             path, sha = backup(args.workspace.absolute())
             print(path)
             print(sha)
+        elif args.operation == 'compare':
+            if not compare(args.snapshot.absolute(), args.sha256, args.workspace.absolute()):
+                print('Current study or bookmark records differ.', file=sys.stderr)
+                return 3
+            print('Current study and bookmark records match.')
         elif args.operation == 'verify':
             print(json.dumps(verify(args.snapshot.absolute(), args.sha256), sort_keys=True))
         else:

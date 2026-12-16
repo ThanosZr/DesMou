@@ -182,3 +182,11 @@ The main session sends a study ID and an optional position to POST /api/workflow
 The authenticated `study/read` route keeps the original ID-only contract. A request specifying `field` reads a single current head and omits the history scan. An integer selects a note by source line, `attempt` selects the draft and `done` selects the completed line numbers. Text reads return only revision and text. Empty text represents an absent note or draft. A supplied `expected` must match that head. A deleted head is unavailable. The UI holds a per-field edit counter across the second read. Loading the saved value never writes it. Progress refresh updates the completion state without advancing text editors.
 
 `pdfGoto(page, zoom)` updates both controls before one render. Omitting zoom preserves the current scale. A bookmark read or refresh cannot grant access to the underlying PDF. See [0.61 checks](DESMOU_STUDY_RECOVERY_061.md).
+
+## 0.62 · Local study continuity
+
+`POST /api/workflow/study/edit` accepts exactly `id`, `field`, `expected` and `text` in the main session. `field` is `attempt` or the integer source line of an existing note. Nonblank input follows the study limits and whitespace rules. A save returns only the new local revision and that field's canonical text. The database checks the expected head again on write. Missing fields are unavailable. On conflict the editor compares via `study/read` and pins a second read when adopting the saved value. Changes during I/O remain editable. Refreshing the parent discards its stale disclosure.
+
+`Library.study_summaries` reads the anchor and streams projected current heads in a single transaction. SQLite JSON functions extract metadata and counts. System builds without those functions decode one row at a time. Ordering and pagination are unchanged. No schema migration. The PDF position stack lives only in the open dialog.
+
+`POST /api/workflow/kit` with `check=true` validates the supplied roles and returns only panel counts and the hypothetical flag. This path neither writes the kit nor opens a folder. [Operator and study procedures](DESMOU_STUDY_CONTINUITY_062.md).

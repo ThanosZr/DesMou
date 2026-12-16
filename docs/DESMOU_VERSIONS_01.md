@@ -179,3 +179,7 @@ Branch `lab-desmou-0.49.0-pearl-detail`, parent `4132f5d96ec1e82a7c014d656a7060e
 ### 0.61.0 · Corrective work · D527–D529
 
 Guard Escape in study editors, release closed course and annotation views, move the PDF Find shortcut with its panel, protect the active tab from an old Forum refresh and distinguish returns from [soak measurements](DESMOU_OPTIMIZATION_02.md). No change to package version or media.
+
+## 0.62.0 · 16/12/2026 · Study continuity
+
+[Continue private work after recovery](DESMOU_STUDY_CONTINUITY_062.md) on `lab-desmou-0.62.0-study-continuity` from the approved 0.61.0 main. D530–D534 and OPT-089. Retain the established 0.5.0 package version and existing media.

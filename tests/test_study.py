@@ -106,6 +106,56 @@ class Study(unittest.TestCase):
                 read(dict(key, field=7))
         self.assertEqual(len(self.fake.calls), before)
 
+    def test_continue_in_restored_library_returns_only_the_saved_field(self):
+        from tools.library_recovery import backup, restore
+        saved = self.note(self.open()['study'], 'first note')
+        saved = self.note(saved, 'second note', 9)
+        ident = saved['id']
+        saved = self.api.study_attempt(dict(id=ident, expected=saved['revision'], text='original draft'))
+        saved = self.api.study_note(dict(id=ident, expected=saved['revision'], done=True, line=7))
+        path, digest = backup(self.root)
+        dest = self.root / 'new workspace'
+        restore(path, digest, dest)
+        api = WorkflowAPI(dest, credentials=Credentials(MemoryStore()))
+        calls = len(self.fake.calls)
+        request = dict(id=ident, field=7, expected=saved['revision'], text='  edited note  ')
+        result = api.study_edit(request)
+        self.assertEqual(set(result), {'revision', 'text'})
+        self.assertEqual(result['text'], 'edited note')
+        with self.assertRaises(RevisionConflict):
+            api.study_edit(dict(request, field='attempt'))
+        retry = dict(request, field='attempt', expected=result['revision'], text='    my code')
+        updated = api.study_edit(retry)
+        self.assertEqual(set(updated), {'revision', 'text'})
+        self.assertEqual(updated['text'], '    my code')
+        self.assertEqual(api.study_edit(dict(retry, expected=updated['revision'])), updated)
+        current = api.library.get('study', ident).value
+        self.assertEqual([n['text'] for n in current['notes']], ['edited note', 'second note'])
+        self.assertEqual(current['done'], [7])
+        self.assertEqual(current['attempt'], '    my code')
+        self.assertEqual(self.api.library.get('study', ident).value, saved['value'])
+        self.assertEqual(len(self.fake.calls), calls)
+
+    def test_continue_refuses_empty_missing_removed_or_unrelated_fields(self):
+        saved = self.note(self.open()['study'])
+        req = dict(id=saved['id'], expected=saved['revision'], field=7, text='new')
+        for change in (dict(id='other'), dict(expected=None), dict(field=False), dict(field='done'),
+                       dict(field=[]), dict(text='  '), dict(text='x'*4001), dict(extra=True),
+                       dict(field='attempt', text='x'*12001), dict(text='bad\0text')):
+            with self.subTest(key=list(change)), self.assertRaises(ValueError):
+                self.api.study_edit(dict(req, **change))
+        for field in ('attempt', 2, 0):
+            with self.assertRaises(KeyError):
+                self.api.study_edit(dict(req, field=field))
+        removed = self.note(saved, '')
+        with self.assertRaises(RevisionConflict):
+            self.api.study_edit(req)
+        with self.assertRaises(KeyError):
+            self.api.study_edit(dict(req, expected=removed['revision']))
+        self.api.library.save('study', saved['id'], None, removed['revision'])
+        with self.assertRaises(KeyError):
+            self.api.study_edit(req)
+
     def test_streamed_history_stable_ties_limit_and_exact_path(self):
         from unittest.mock import patch
         library = self.api.library
@@ -126,6 +176,28 @@ class Study(unittest.TestCase):
             for r in ordered[24:]:
                 library.save('study', r.entity_id, None, r.revision)
             self.assertEqual(study.history(library, target), dict(result, more=False))
+
+    def test_history_projection_and_sqlite_fallback_match_under_concurrent_edits(self):
+        from unittest.mock import patch
+        db = self.api.library
+        anchor = self.note(self.open()['study'])
+        req = dict(id=anchor['id'], before=None)
+        baseline = self.api.study_history(req)
+        with patch('desmou.library._has_json', return_value=False):
+            self.assertEqual(self.api.study_history(req), baseline)
+        with db.study_summaries(anchor['id']) as (source, rows):
+            self.assertEqual(source['path'], PATH)
+            self.api.study_attempt(dict(id=anchor['id'], expected=anchor['revision'], text='other window'))
+            page = [dict(r) for r in rows]
+            self.assertFalse(page[0]['draft'])
+            self.assertNotIn('text', page[0])
+        with patch.object(db, 'get', side_effect=AssertionError('full head read')):
+            updated = self.api.study_history(req)
+        self.assertTrue(updated['versions'][0]['draft'])
+        with patch('desmou.library._has_json', return_value=False):
+            self.assertEqual(self.api.study_history(req), updated)
+            with self.assertRaises(KeyError):
+                self.api.study_history(dict(req, id='study-'+'0'*64))
 
     def test_history_pages_ties_deleted_boundary_and_separate_disclosure(self):
         library = self.api.library
@@ -183,6 +255,33 @@ class Study(unittest.TestCase):
         self.api.library.save('study', ident, None, row['revision'])
         with self.assertRaises(KeyError):
             self.api.study_history(dict(id=ident, before=None))
+
+    def test_compare_after_restore_catches_equal_counts_and_never_opens_a_new_workspace(self):
+        import io
+        from contextlib import redirect_stdout, redirect_stderr
+        from tools.library_recovery import backup, main, restore
+        row = self.note(self.open()['study'], 'sensitive-marker')
+        self.api.study_page(dict(id=row['id'], file='b'*64, expected=None, value=dict(page=768, zoom=115)))
+        path, digest = backup(self.root)
+        target = self.root / 'recovered'
+        args = ['compare', str(path), digest, str(target)]
+        output = io.StringIO()
+        with redirect_stdout(output), redirect_stderr(output):
+            self.assertEqual(main(args), 1)
+            self.assertFalse(target.exists())
+            installed = restore(path, digest, target)
+            self.assertEqual(main(args), 0)
+            self.assertEqual(main(['compare', str(path), '0'*64, str(target)]), 1)
+            installed.save('note', 'private', dict(text='unrelated', course_id=None))
+            self.assertEqual(main(args), 0)
+            self.note(row, 'same number of notes')
+            self.assertEqual(main(args[:-1] + [str(self.root)]), 3)
+            slot = installed.list('study_page')[0]
+            updated = installed.save('study_page', slot.entity_id, dict(page=1, zoom=115), slot.revision)
+            self.assertEqual(main(args), 3)
+            self.assertEqual(installed.get('study_page', slot.entity_id), updated)
+        for word in ('sensitive-marker', 'unrelated', 'same number', row['id'], PATH, digest):
+            self.assertNotIn(word, output.getvalue())
 
     def test_rehearsal_private_counts_after_clear_and_no_install(self):
         import io

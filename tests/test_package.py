@@ -85,6 +85,7 @@ class EntryPoint(unittest.TestCase):
         self.assertEqual(set(result), {'desmou', 'packaged', 'platform', 'machine', 'python', 'web', 'sqlite', 'tls',
                                        'pdf_renderer_missing', 'modules', 'runtime', 'child_library_path_is_bundle', 'ok'})
         self.assertTrue(result['runtime']['ssl'] and result['runtime']['sqlite3'])
+        self.assertTrue(result['sqlite']['study_roundtrip'])
         self.assertFalse(result['packaged'])
         self.assertEqual(result['web']['missing'], [])
         self.assertTrue(result['web']['root_present'])
@@ -92,6 +93,14 @@ class EntryPoint(unittest.TestCase):
         self.assertEqual(set(result['tls']['fallback']), {'source', 'ca_certs', 'ms'})
         self.assertEqual(code, 0 if result['ok'] else 1)
         self.assertNotIn(str(Path.home()), out.getvalue())
+
+    def test_recovery_failure_blocks_package_without_disclosing_paths(self):
+        from desmou import package_check
+        with patch.object(package_check, 'study_roundtrip', side_effect=OSError('private-marker')):
+            result = package_check.report()
+        self.assertFalse(result['ok'])
+        self.assertFalse(result['sqlite']['study_roundtrip'])
+        self.assertNotIn('private-marker', str(result))
 
     def test_package_check_fails_on_a_missing_interface_file(self):
         from desmou import package_check

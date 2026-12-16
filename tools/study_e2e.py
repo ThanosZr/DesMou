@@ -137,6 +137,17 @@ def run(browser, server, fake, screenshots=None):
     jump.click()
     expect(pdf).to_have_attribute('data-pdf-ready', '2:90', timeout=35000)
     expect(jump).to_be_disabled()
+    back = dialog.get_by_role('button', name='Επιστροφή στην προηγούμενη θέση', exact=True)
+    back.press('Enter')
+    expect(pdf).to_have_attribute('data-pdf-ready', '1:90', timeout=35000)
+    expect(pdf.locator('[data-pdf=page]')).to_be_focused()
+    jump.press('Enter')
+    expect(pdf).to_have_attribute('data-pdf-ready', '2:90', timeout=35000)
+    note.focus()
+    dialog.get_by_role('button', name='Στην εκφώνηση PDF', exact=True).press('Enter')
+    expect(pdf.locator('.pdf-viewport')).to_be_focused()
+    dialog.get_by_role('button', name='Στο κείμενό μου', exact=True).press('Enter')
+    expect(note).to_be_focused()
     expect(steps.nth(1).locator('textarea')).to_have_value('Το δικό μου πρόχειρο δεύτερου βήματος.')
     # A second dialog is another editor of the same stored revision. Preserve a stale draft.
     listing = server.workflow.published()
@@ -295,6 +306,24 @@ def run(browser, server, fake, screenshots=None):
     assert 'Το δικό μου πρόχειρο δεύτερου βήματος.' not in copied
     assert 'Στόχος είναι να υπολογίσουμε' not in copied
     assert 'Το δικό μου πρόχειρο' not in copied and 'Δεύτερη προσπάθεια' not in copied
+    # Return from the new document editor to the private shelf.
+    page.evaluate("workspaceOpen('docs')")
+    page.locator('[data-study-library]:visible').last.click()
+    shelf.locator('[data-study-drafts]').click()
+    read_answer.press('Enter')
+    drafts.get_by_role('button', name='Επεξεργασία προχείρου', exact=True).press('Enter')
+    edit = page.locator('dialog.study-edit')
+    field = edit.locator('textarea')
+    expect(field).to_be_focused()
+    expect(field).to_have_value('Δεύτερη προσπάθεια')
+    field.fill('Συνέχεια σε αυτή την έκδοση')
+    field.press('Control+s')
+    expect(edit.locator('[role=status]')).to_have_text('Αποθηκεύτηκε σε αυτή την έκδοση.')
+    field.press('Escape')
+    expect(edit).to_have_count(0)
+    read_answer.press('Enter')
+    expect(drafts.locator('pre')).to_have_text('Συνέχεια σε αυτή την έκδοση')
+    expect(shelf).not_to_contain_text('Συνέχεια σε αυτή την έκδοση')
     assert fake.calls[before_copy:] == [], fake.calls[before_copy:]
     assert not errors, errors
     assert not foreign, foreign
@@ -303,7 +332,7 @@ def run(browser, server, fake, screenshots=None):
     context.close()
     return {'steps': 3, 'source_line': line, 'revision_history': 2, 'conflict_draft_preserved': True,
             'foreign_requests': 0, 'repository_writes': 0, 'mobile_width': 390, 'inline_pdf_pages': 2,
-            'independent_step_conflicts': True, 'local_revision_search': True, 'private_notes_to_editor': True}
+            'private_shelf_edit': True, 'independent_step_conflicts': True, 'local_revision_search': True, 'private_notes_to_editor': True}
 
 
 def main():

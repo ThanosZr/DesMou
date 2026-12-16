@@ -1,6 +1,6 @@
 """`--package-check`: what a packaged build (or a source checkout) needs to start, offline.
 
-No window, no network, no data root: it reads the bundled interface files the server serves,
+No window, no network and no user workspace: it reads the bundled interface files the server serves,
 SQLite (FTS5 for search), OpenSSL's certificate authorities and the fallback of desmou.tls, the
 PDF renderer's state, and the DesMou modules present. tools/build_app.py runs it inside every
 build; the report is redacted (counts, versions and booleans, no paths of the person)."""
@@ -24,6 +24,27 @@ def web_files():
     return {'root_present': server.ROOT.is_dir(), 'assets': len(server.ASSETS), 'missing': sorted(missing)}
 
 
+def study_roundtrip():
+    """Exercise the shipped SQLite and study modules in a disposable profile only."""
+    from desmou.library import Library
+    from desmou.workflow import study
+    with tempfile.TemporaryDirectory(prefix='desmou-study-') as tmp:
+        db = Library(Path(tmp) / 'first profile')
+        row = study.snapshot(db, 'Org/Sandbox', 'course/θέμα.md', 'a'*40, 'Example', 'x', 1)
+        value = dict(row['value'], attempt='example', done=[1],
+                     notes=[dict(line=1, text='example note', updated=2)])
+        saved = db.save('study', row['id'], value, row['revision'])
+        mark = db.save('study_page', 'b'*64, dict(page=768, zoom=115))
+        restored = Library.restore(db.backup(), Path(tmp) / 'new profile')
+        recent = study.history(restored, value, details=True)
+        if (restored.get('study', row['id']) != saved or restored.get('study_page', mark.entity_id) != mark
+                or len(recent['versions']) != 1 or not recent['versions'][0]['draft']
+                or recent['versions'][0]['notes'] != 1 or recent['versions'][0]['done'] != 1):
+            return False
+        edited = restored.save('study', row['id'], dict(value, attempt='after'), saved.revision)
+        return (restored.get('study', row['id']) == edited and db.get('study', row['id']) == saved)
+
+
 def sqlite_state():
     db = sqlite3.connect(':memory:')
     try:
@@ -34,7 +55,11 @@ def sqlite_state():
             fts5 = False
     finally:
         db.close()
-    return {'version': sqlite3.sqlite_version, 'fts5': fts5}
+    try:
+        recovered = study_roundtrip()
+    except (OSError, sqlite3.Error, ValueError, ImportError):
+        recovered = False
+    return {'version': sqlite3.sqlite_version, 'fts5': fts5, 'study_roundtrip': recovered}
 
 
 def tls_state():
@@ -97,7 +122,7 @@ def report():
            'pdf_renderer_missing': renderer_missing(), 'modules': modules(), 'runtime': runtime(),
            'child_library_path_is_bundle': bundle_library_path()}
     out['ok'] = (out['web']['root_present'] and not out['web']['missing'] and out['tls']['usable']
-                 and not out['child_library_path_is_bundle']
+                 and out['sqlite']['study_roundtrip'] and not out['child_library_path_is_bundle']
                  and (out['pdf_renderer_missing'] == 'package' or not out['packaged']))
     return out
 

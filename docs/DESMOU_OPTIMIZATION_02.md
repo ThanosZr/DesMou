@@ -380,3 +380,16 @@ Local diagnostic on Windows, headless Chrome with Node Playwright, synthetic cac
 The 4×8 probe took 651.9 s. The separate 1×1 probe took 136.3 s. Both ended with zero page errors and zero foreign requests. Subsequent coverage after extending cleanup to the other course tabs and PDF drag/resize handlers used six cycles in each of the seven layouts. Different loads and renderer configurations preclude a speed comparison or a Linux PSS estimate.
 
 For the authoritative run on Linux with the workflow dependencies, run `xvfb-run -a -s "-screen 0 1920x1200x24" python -m tools.window_soak --cycles 100 --cells all --probe --out soak-report.json` then the same command with `--cycles 500 --cells 1x1,4x8 --out soak-long-500.json` instead of the 100-cycle arguments. Compare the closed samples at cycles 1, 100, 400 and 500, the detached counts and the long trend. Retain the native renderer, OS window and worker checks. Local browser diagnostics never replace this run.
+
+## OPT-089 · Projecting history metadata at the SQLite boundary
+
+Measured with `python -m tools.study_drafts_bench` on Windows x64, Python 3.12.14 and SQLite 3.53.1. Same local fixture as OPT-087, 32 studies with 32 notes of 4,000 characters and one draft of 12,000 characters each. Five warmups, 30 reads including compact JSON encoding and a separate tracemalloc peak. The reference decodes the anchor and streams decoded records through the fallback. The new reader uses `Library.study_summaries` with the anchor ID and the same `study.history` page logic. Both pages compare equal including revisions and continuation.
+
+| First page of 24 | JSON bytes | Median ms | p95 ms | Peak traced bytes |
+| --- | ---: | ---: | ---: | ---: |
+| Decoded anchor and rows | 5,436 | 29.31 | 43.76 | 597,571 |
+| Projected anchor and rows | 5,436 | 18.86 | 23.67 | 21,526 |
+
+Peak traced Python allocations fell by 96.4% on this fixture. This excludes native SQLite buffers, HTTP, renderer and OS allocations. Every current study is still scanned. Do not extrapolate these timings to other machines or to popup memory. Tests cover a concurrent writer, stable ties, deleted boundaries and the fallback.
+
+The corrected 0.61 [Ubuntu soak](https://github.com/ThanosZr/DesMou/actions/runs/49721415959/job/153165647460) completed both 500-cycle layouts. In 4×8, cycle 1 to 500 changes were zero documents, zero listeners, 1,144,584 JS heap bytes and 297,502 KiB browser PSS. Investigate native memory separately. No changes to the soak budget or thresholds.

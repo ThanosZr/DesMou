@@ -68,22 +68,21 @@ def history(library, value, *, before=None, details=False):
                 or type(before['id']) is not str or not ID.fullmatch(before['id'])):
             raise ValueError('invalid history cursor')
         cursor = (-before['seen'], before['id'])
-    repo = value['repo'].lower()
 
-    def summaries(rows):
-        for row in rows:
-            data = row.value
-            if data['repo'].lower() != repo or data['path'] != value['path']:
+    def summaries(source, rows):
+        repo = source['repo'].lower()
+        for data in rows:
+            if data['repo'].lower() != repo or data['path'] != source['path']:
                 continue
-            if cursor is not None and (-data['seen'], row.entity_id) <= cursor:
+            if cursor is not None and (-data['seen'], data['entity_id']) <= cursor:
                 continue
-            item = dict(id=row.entity_id, sha=data['sha'], seen=data['seen'], notes=len(data['notes']))
+            item = dict(id=data['entity_id'], sha=data['sha'], seen=data['seen'], notes=data['notes'])
             if details:
-                item.update(revision=row.revision, draft='attempt' in data, done=len(data.get('done', [])))
+                item.update(revision=data['revision'], draft=bool(data['draft']), done=data['done'])
             yield item
 
-    with library.current('study') as rows:
-        recent = heapq.nsmallest(25, summaries(rows), key=lambda v: (-v['seen'], v['id']))
+    with library.study_summaries(value) as (source, rows):
+        recent = heapq.nsmallest(25, summaries(source, rows), key=lambda v: (-v['seen'], v['id']))
     if details:
         next_page = {k: recent[23][k] for k in ('seen', 'id')} if len(recent) > 24 else None
         return {'versions': recent[:24], 'next': next_page}

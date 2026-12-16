@@ -39,7 +39,7 @@ POSTS = ('/api/github/status', '/api/github/config', '/api/github/login/start', 
          '/api/workflow/verify', '/api/workflow/forum', '/api/workflow/pdf/remove', '/api/workflow/kit', '/api/workflow/qr', '/api/workflow/board', '/api/workflow/board/open',
          '/api/workflow/study/open', '/api/workflow/study/page',
          '/api/workflow/study/drafts', '/api/workflow/study/draft', '/api/workflow/study/history',
-         '/api/workflow/study/read', '/api/workflow/study/note', '/api/workflow/study/attempt',
+         '/api/workflow/study/read', '/api/workflow/study/edit', '/api/workflow/study/note', '/api/workflow/study/attempt',
          '/api/workflow/study/search', '/api/workflow/study/document', '/api/workflow/study/notes')
 PDF_ROUTE = '/api/workflow/pdf'
 LIMIT = 65536
@@ -687,16 +687,48 @@ class WorkflowAPI:
             return {'id': row.entity_id, 'value': row.value, 'revision': row.revision,
                     **study.history(self.library, row.value)}
 
+    def study_edit(self, request):
+        """Continue one already disclosed field without sending other private fields back."""
+        if (type(request) is not dict or set(request) != {'id', 'expected', 'field', 'text'}
+                or type(request['id']) is not str or not study.ID.fullmatch(request['id'])
+                or type(request['expected']) is not str):
+            raise ValueError('invalid request')
+        field, text = request['field'], request['text']
+        draft = field == 'attempt'
+        if ((not draft and type(field) is not int)
+                or not study.valid_text(text, 12000 if draft else 4000) or not text.strip()):
+            raise ValueError('invalid study edit')
+        with self.lock:
+            row = self.library.get('study', request['id'])
+            if row is None or row.value is None:
+                raise KeyError('study')
+            if row.revision != request['expected']:
+                raise RevisionConflict('study revision conflict')
+            value = dict(row.value)
+            if draft:
+                if 'attempt' not in value:
+                    raise KeyError('draft')
+                value['attempt'] = text
+            else:
+                notes = list(value['notes'])
+                index = next((i for i, n in enumerate(notes) if n['line'] == field), None)
+                if index is None:
+                    raise KeyError('note')
+                text = text.strip()
+                if text != notes[index]['text']:
+                    notes[index] = dict(line=field, text=text, updated=int(time.time()))
+                value['notes'] = notes
+            if value != row.value:
+                row = self.library.save('study', row.entity_id, value, row.revision)
+            return {'revision': row.revision, 'text': text}
+
     def study_history(self, request):
         """Page by source identity from the local record, without returning any private text."""
         if (type(request) is not dict or set(request) != {'id', 'before'}
                 or type(request['id']) is not str or not study.ID.fullmatch(request['id'])):
             raise ValueError('invalid request')
         with self.lock:
-            row = self.library.get('study', request['id'])
-            if row is None or row.value is None:
-                raise KeyError('study')
-            return study.history(self.library, row.value, before=request['before'], details=True)
+            return study.history(self.library, request['id'], before=request['before'], details=True)
 
     def study_attempt(self, request):
         """One private answer per source blob, independent of source lines and the outbox."""
@@ -1164,15 +1196,22 @@ class WorkflowAPI:
 
     def kit(self, request):
         """The sandbox files for the owner, written to `<data root>/sandbox-kit/` and opened."""
-        if type(request) is not dict or set(request) - {'maintainer', 'coordinators', 'reviewers', 'solvers', 'reveal'}:
+        if (type(request) is not dict or set(request) - {'maintainer', 'coordinators', 'reviewers',
+                                                         'solvers', 'reveal', 'check'}
+                or type(request.get('check', False)) is not bool
+                or any(type(request.get(name, [])) is not list for name in ('coordinators', 'reviewers', 'solvers'))):
             raise ValueError('invalid request')
         repo = self.config()[0]['repo'] or 'OWNER/desmou-solutions-sandbox'
         if not model.valid_login(request.get('maintainer')):
             raise Problem(400, 'invalid maintainer')
         try:
             # The maintainer is a person (a code owner): never the repository's owner by default, which may be an organization.
-            files = sandbox.kit(repo, request.get('maintainer') or '', request.get('coordinators') or [],
-                                request.get('reviewers') or [], request.get('solvers') or [])
+            args = (request.get('coordinators', []), request.get('reviewers', []), request.get('solvers', []))
+            roles = sandbox.roles_file(*args, maintainers=[request['maintainer']])
+            panel = sandbox.panel_capacity(roles)
+            if request.get('check'):
+                return {'panel': panel}
+            files = sandbox.kit(repo, request['maintainer'], *args)
         except ValueError as e:
             raise Problem(400, str(e))
         folder = self.root / 'sandbox-kit'
@@ -1184,7 +1223,7 @@ class WorkflowAPI:
             target.write_text(text, encoding='utf-8')
         if request.get('reveal') and self.revealer:
             self.revealer(folder)
-        return {'folder': str(folder), 'files': sorted(files)}
+        return {'folder': str(folder), 'files': sorted(files), 'panel': panel}
 
 
 def _body(handler):
@@ -1269,6 +1308,7 @@ def handle(handler, method):
             '/api/workflow/study/draft': lambda: api.study_draft(data),
             '/api/workflow/study/notes': lambda: api.study_notes(data),
             '/api/workflow/study/read': lambda: api.study_read(data),
+            '/api/workflow/study/edit': lambda: api.study_edit(data),
             '/api/workflow/study/attempt': lambda: api.study_attempt(data),
             '/api/workflow/study/note': lambda: api.study_note(data),
             '/api/workflow/study/search': lambda: api.study_search(data),

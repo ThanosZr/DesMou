@@ -180,6 +180,24 @@ async function run(){
     await b.locator('.study-library-notes pre').filter({hasText:'revision two'}).waitFor();
     await copy.click();
     await b.locator('[data-study-library-dialog]').waitFor({state:'detached'});
+    await b.evaluate(()=>workspaceOpen('docs'));
+    await b.locator('[data-study-library]:visible').last().click();
+    await b.locator('[data-study-drafts]').click();
+    await sheet.getByRole('button',{name:'Read saved draft'}).first().press('Enter');
+    await sheet.getByRole('button',{name:'Edit draft'}).press('Enter');
+    const edit=b.locator('.study-edit'),field=edit.locator('textarea');
+    assert(await field.evaluate(n=>n===document.activeElement));
+    await field.fill('secret-answer-a plus');
+    await field.press('Control+s');
+    await edit.getByText('Saved on this revision.',{exact:true}).waitFor();
+    await field.press('Escape');
+    await edit.waitFor({state:'detached'});
+    await sheet.getByRole('button',{name:'Read saved draft'}).first().press('Enter');
+    await sheet.locator('pre').filter({hasText:'secret-answer-a plus'}).waitFor();
+    await b.keyboard.press('Escape');
+    await sheet.waitFor({state:'detached'});
+    await b.keyboard.press('Escape');
+    await b.locator('[data-study-library-dialog]').waitFor({state:'detached'});
     for(let i=0;i<8;i++){
       await b.locator('#k-courses-tab').waitFor();
       await b.locator('#k-courses-tab').press('Enter');
@@ -225,9 +243,37 @@ async function run(){
     assert(await b.evaluate(()=>!dockDrag));
     await inspectHistory(a,b);
     await checkHome(context,errors);
+    await checkPanel(context,errors);
     assert.deepEqual(errors,[]);
     console.log('Chrome passed two windows, attempt first, conflict, private query, guarded copy, 8 drawer cycles, cover and drag capture.');
   }finally{await browser.close()}
+}
+async function checkPanel(context,errors){
+  const p=await context.newPage();
+  p.setDefaultTimeout(9000);
+  p.on('pageerror',e=>errors.push(e.message));
+  await p.goto(origin+'/#'+secret+':el');
+  await p.waitForFunction(()=>settingsLoaded&&connected&&!!data?.snapshot);
+  await p.locator('#github').click();
+  const owner=p.locator('.wf-owner'),step=owner.locator('[data-wf-step="4"]');
+  await owner.locator('summary').click();
+  await step.getByLabel('Maintainer (εσύ)').fill('Owner');
+  await step.getByLabel('Συντονιστές').fill('Owner');
+  await step.getByLabel('Ελεγκτές (τουλάχιστον 2)').fill('@Owner, RevB');
+  const check=step.getByRole('button',{name:'Έλεγχος ρόλων'});
+  const report=step.locator('[data-wf-panel]');
+  await check.press('Enter');
+  await report.filter({hasText:'δεν σχηματίζεται'}).waitFor();
+  await step.getByLabel('Ελεγκτές (τουλάχιστον 2)').fill('RevA, RevB');
+  assert.equal(await report.textContent(),'');
+  await step.getByLabel('Λύτες (κενό').fill('Solver, REVA');
+  await check.press('Enter');
+  await report.filter({hasText:'1 / 2'}).waitFor();
+  await step.getByLabel('Λύτες (κενό').fill('');
+  await check.press('Enter');
+  await report.filter({hasText:'για λύτη εκτός'}).waitFor();
+  await p.close();
+  console.log('Local F5 preview passed impossible, mixed and hypothetical panels.');
 }
 async function checkHome(context,errors){
   const p=await context.newPage();
@@ -294,6 +340,50 @@ async function inspectHistory(a,b){
   assert(!await history.locator('[role=status]').evaluate(n=>n.textContent.includes('old answer')));
   assert(await a.locator('dialog[data-study]').evaluate(d=>d.scrollWidth<=d.clientWidth+1));
   await key('Hide draft').press('Enter');
+  // Continue just the old note. A concurrent change must be shown before replacement.
+  await key('Read notes').press('Enter');
+  await key('Edit note · Source line 1').press('Enter');
+  const modal=a.locator('dialog.study-edit'),input=modal.locator('textarea');
+  const action=name=>modal.getByRole('button',{name,exact:true});
+  assert.equal(await input.inputValue(),'updated elsewhere');
+  assert(!(await modal.textContent()).includes('old answer'));
+  await input.fill('kept locally');
+  const readNote=()=>b.evaluate(id=>wfApi('/api/workflow/study/read',{id,field:1}),saved.id);
+  const latest=await readNote();
+  await b.evaluate(({id,revision})=>wfApi('/api/workflow/study/edit',
+    {id,field:1,expected:revision,text:'third version'}),{id:saved.id,revision:latest.revision});
+  const clash=a.waitForResponse('**/study/edit');
+  await input.press('Control+s');
+  assert.equal((await clash).status(),409);
+  await action('Compare with saved text').press('Enter');
+  await modal.getByText('third version',{exact:true}).waitFor();
+  assert.equal(await input.inputValue(),'kept locally');
+  assert(!await modal.locator('pre').evaluate(n=>!!n.closest('[role=status],[aria-live]')));
+  await input.press('Control+s');
+  assert.equal((await readNote()).text,'third version');
+  let resume;
+  const delay=new Promise(resolve=>{resume=resolve;});
+  await a.route('**/study/edit',async r=>{
+    const response=await r.fetch();await delay;await r.fulfill({response});
+  },{times:1});
+  const pendingWrite=a.waitForRequest('**/study/edit');
+  await action('Replace saved text').press('Enter');
+  await pendingWrite;
+  await input.fill('typed during save');
+  await input.press('Escape');
+  assert(await modal.isVisible());
+  resume();
+  await modal.getByText('There are unsaved changes.',{exact:true}).waitFor();
+  assert.equal(await input.inputValue(),'typed during save');
+  assert.equal((await readNote()).text,'kept locally');
+  await input.press('Control+s');
+  await modal.getByText('Saved on this revision.',{exact:true}).waitFor();
+  await input.press('Escape');
+  await modal.waitFor({state:'detached'});
+  assert.equal((await readNote()).text,'typed during save');
+  await key('Read saved draft').waitFor();
+  assert.equal(await a.locator('[data-study-attempt]').inputValue(),'secret-answer-a');
+  console.log('Older source editing preserved the active draft, intervening save and later typing.');
   let release;
   const hold=new Promise(resolve=>{release=resolve;});
   await a.route('**/study/draft',async r=>{await hold;await r.continue();},{times:1});

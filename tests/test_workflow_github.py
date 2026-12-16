@@ -335,7 +335,21 @@ class Workflow(unittest.TestCase):
         a = self.api('Solver')
         opened = []
         a.open_link = opened.append
-        kit = a.kit({'maintainer': 'Owner', 'coordinators': ['Coord'], 'reviewers': ['RevA', 'RevB']})
+        form = dict(maintainer='Owner', coordinators=['Coord'], reviewers=['RevA', 'RevB'])
+        calls = len(self.fake.calls)
+        for authors, count in (([], 1), (['REVb', 'Solver'], 1), (['coord', 'Reva'], 0)):
+            observed = a.kit(dict(form, solvers=authors, check=True, reveal=True))
+            self.assertEqual(observed, {'panel': dict(checked=len(authors) or 1, possible=count,
+                                                      hypothetical=not authors)})
+        with self.assertRaises(Problem) as c:
+            a.kit(dict(form, solvers=['COORD', 'RevA']))
+        self.assertIn('independent review panel', c.exception.reason)
+        for invalid in (dict(check=1), dict(solvers='A'), dict(reviewers=None)):
+            with self.assertRaises(ValueError):
+                a.kit(dict(form, **invalid))
+        self.assertEqual(len(self.fake.calls), calls)
+        self.assertFalse((a.root / 'sandbox-kit').exists())
+        kit = a.kit(form)
         self.assertIn('.github/CODEOWNERS', kit['files'])
         self.assertTrue((Path(kit['folder']) / '.desmou' / 'roles.json').is_file())
         with self.assertRaises(Problem) as c:  # the maintainer is a person, never the repository's owner by default (D143)

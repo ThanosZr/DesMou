@@ -2,7 +2,15 @@
 // D464: one problem, its pinned statement/solution and private notes on that exact blob.
 // Reuse the safe Markdown tree: a heading inside code/math never splits a study step.
 const studyWords={
-    el:{tryFirst:'Δοκίμασε πρώτα μόνος σου',autosave:'Αυτόματη αποθήκευση σε αυτή τη συνεδρία',saving:'Αποθήκευση…',
+    el:{editDraft:'Επεξεργασία προχείρου',editNote:'Επεξεργασία σημείωσης',
+        localEdit:'Η αλλαγή θα αποθηκευτεί μόνο στη συσκευή σου, στη συγκεκριμένη έκδοση της πηγής.',
+        needText:'Συμπλήρωσε κείμενο για αποθήκευση. Η διαγραφή γίνεται από τη μελέτη.',
+        compareSaved:'Σύγκριση με το αποθηκευμένο κείμενο',replaceSaved:'Αντικατάσταση αποθηκευμένου κειμένου',
+        reviewSaved:'Έλεγξε το αποθηκευμένο κείμενο πριν το αντικαταστήσεις.',
+        removedField:'Το πεδίο αφαιρέθηκε. Αντίγραψε το κείμενό σου πριν κλείσεις το παράθυρο.',
+        closeEdit:'Να κλείσει η επεξεργασία και να χαθούν οι αλλαγές σου;',
+        pdfBack:'Επιστροφή στην προηγούμενη θέση',pdfFocus:'Στην εκφώνηση PDF',writeFocus:'Στο κείμενό μου',
+        tryFirst:'Δοκίμασε πρώτα μόνος σου',autosave:'Αυτόματη αποθήκευση σε αυτή τη συνεδρία',saving:'Αποθήκευση…',
         saveFailed:'Η αυτόματη αποθήκευση σταμάτησε. Το κείμενο μένει εδώ. Δοκίμασε ξανά με το κουμπί αποθήκευσης.',
         autoHint:'Μετά από παύση στην πληκτρολόγηση αποθηκεύεται μόνο η δική σου λύση σε αυτή τη συσκευή. Για διαγραφή χρησιμοποίησε το κουμπί αποθήκευσης.',
         continueDraft:'Συνέχεια της λύσης μου',bookmark:'Αποθήκευση σελίδας',forget:'Αφαίρεση σελιδοδείκτη',
@@ -18,7 +26,7 @@ const studyWords={
         attemptRetry:'Αντικατάσταση με το δικό μου κείμενο',emptyAttempt:'Δεν υπάρχει αποθηκευμένο πρόχειρο.',
         hint:'Δοκίμασε τη λύση σου σε Markdown. Το πρόχειρο μένει στη συσκευή σου, μόνο για αυτή την έκδοση.',
         syntax:'Σύντομος οδηγός',examples:'Χρησιμοποίησε ## για τίτλο και **έντονα** για έμφαση. Γράψε $x^2$ μέσα στο κείμενο ή $$x^2$$ σε χωριστή γραμμή. Η αποθήκευση εδώ δεν υποβάλλει λύση στο GitHub.',
-        drafts:'Τα πρόχειρά μου',draftHint:'Διάβασε τη δική σου λύση ακόμη κι αν άλλαξε ή λείπει η πηγή. Το κείμενο μένει στη συσκευή σου, έξω από την αναζήτηση και τα αντίγραφα σημειώσεων.',
+        drafts:'Τα πρόχειρά μου',draftHint:'Συνέχισε τη δική σου λύση ακόμη κι αν άλλαξε ή λείπει η πηγή. Το κείμενο μένει στη συσκευή σου, έξω από την αναζήτηση και τα αντίγραφα σημειώσεων.',
         draftChanged:'Το πρόχειρο άλλαξε ή αφαιρέθηκε. Ανανέωσε τη λίστα για να δεις τι έχει αποθηκευτεί.',
         draftBlank:'Δεν υπάρχουν αποθηκευμένα πρόχειρα σε αυτή την ομάδα μελετών.',draftLatest:'Πιο πρόσφατα',draftOlder:'Παλαιότερες μελέτες',
         draftBack:'Νεότερη ομάδα',draftRetry:'Νέα προσπάθεια',draftGroup:(i,n)=>`Ομάδα ${i} · ${n} ${n===1?'πρόχειρο':'πρόχειρα'}`,
@@ -49,7 +57,15 @@ const studyWords={
         pdfFailed:'Δεν ήταν δυνατή η φόρτωση της εκφώνησης PDF.',mathMissing:'Οι τύποι εμφανίζονται προσωρινά ως TeX.',mathInstall:'Ενεργοποίηση μαθηματικών τύπων',
         installing:'Εγκατάσταση μαθηματικών τύπων…',mathFailed:'Η εγκατάσταση δεν ολοκληρώθηκε. Δοκίμασε ξανά.',
         progress:(a,b)=>`${a} από ${b} βήματα ανοιχτά`,notes:n=>`${n} σημειώσεις`},
-    en:{tryFirst:'Try the problem first',autosave:'Autosave during this session',saving:'Saving…',
+    en:{editDraft:'Edit draft',editNote:'Edit note',
+        localEdit:'Changes stay on this device, on this exact source revision.',
+        needText:'Enter text to save. You can delete this field from the study view.',
+        compareSaved:'Compare with saved text',replaceSaved:'Replace saved text',
+        reviewSaved:'Check the saved text before replacing it.',
+        removedField:'This field was removed. Copy your text before closing the editor.',
+        closeEdit:'Close the editor and discard your changes?',
+        pdfBack:'Return to previous position',pdfFocus:'Go to PDF statement',writeFocus:'Return to my writing',
+        tryFirst:'Try the problem first',autosave:'Autosave during this session',saving:'Saving…',
         saveFailed:'Autosave stopped. Your text is still here. Use Save draft to try again.',
         autoHint:'After a pause in typing, only your own answer is saved on this device. Use Save draft to confirm an empty answer.',
         continueDraft:'Continue my solution',bookmark:'Bookmark page',forget:'Remove bookmark',
@@ -65,7 +81,7 @@ const studyWords={
         attemptRetry:'Replace with my text',emptyAttempt:'No draft saved.',
         hint:'Try your own answer in Markdown. The draft stays on this device for this revision only.',
         syntax:'Quick guide',examples:'Use ## for a heading and **bold** for emphasis. Write $x^2$ inline or $$x^2$$ on its own line. Saving here does not submit a solution to GitHub.',
-        drafts:'My saved drafts',draftHint:'Read your answer even if the source changed or disappeared. Drafts stay on this device and are excluded from search and note copies.',
+        drafts:'My saved drafts',draftHint:'Continue your answer even if the source changed or disappeared. Drafts stay on this device and are excluded from search and note copies.',
         draftChanged:'This draft changed or was removed. Refresh the list to see what is saved.',
         draftBlank:'No saved drafts in this group of studies.',draftLatest:'Most recent',draftOlder:'Older studies',
         draftBack:'Newer group',draftRetry:'Try again',draftGroup:(i,n)=>`Group ${i} · ${n} ${n===1?'draft':'drafts'}`,
@@ -99,6 +115,122 @@ const studyWords={
 };
 const studyWord=(key,...args)=>{const v=studyWords[lang==='el'?'el':'en'][key];return typeof v==='function'?v(...args):v;};
 
+// Only offered after a separate disclosure. This editor is independent of the
+// live study and cannot create, delete or move a field between source versions.
+function studyEditButton(doc,item,field,text,refresh){
+    const draft=field==='attempt',title=studyWord(draft?'editDraft':'editNote');
+    const el=(tag,label)=>{const n=doc.createElement(tag);if(label)n.textContent=label;return n;};
+    const button=(label,fn)=>{const b=el('button',label);b.type='button';b.onclick=fn;return b;};
+    const trigger=button(title,open);
+    if(!draft)trigger.setAttribute('aria-label',title+' · '+studyWord('line')+' '+field);
+    function open(){
+        const dialog=el('dialog'),head=el('header'),body=el('section'),status=el('p'),saved=el('pre');
+        dialog.className='study-dialog study-edit';
+        dialog.setAttribute('aria-label',title);
+        body.className='study-library-body';
+        const label=el('label',draft?studyWord('attempt'):studyWord('line')+' '+field);
+        const input=el('textarea');
+        input.maxLength=draft?12000:4000;input.rows=8;input.value=text;input.autofocus=true;
+        label.append(input);
+        let baseline=text,expected=item.revision,busy=false,conflict=false,reviewed=false,removed=false,changed=false;
+        const dirty=()=>input.value!==baseline;
+        const warn=e=>{if(dialog.open&&dirty()){e.preventDefault();e.returnValue=true;}};
+        const close=()=>{
+            if(dialog.open&&!busy&&(!dirty()||doc.defaultView.confirm(studyWord('closeEdit'))))dialog.close();
+        };
+        const exit=button(studyWord('close'),close);
+        head.append(el('h2',title),exit);
+        const saveLabel=studyWord(draft?'attemptSave':'save');
+        const save=button(saveLabel,()=>run(false));
+        const compare=button(studyWord('compareSaved'),()=>run(true));
+        const use=button(studyWord('useSaved'),()=>{
+            if(busy||!reviewed||!doc.defaultView.confirm(studyWord('discardField')))return;
+            run(true,true);
+        });
+        status.setAttribute('role','status');
+        saved.tabIndex=0;saved.setAttribute('role','region');saved.setAttribute('aria-label',studyWord('compareSaved'));
+        const actions=el('div');actions.className='study-actions';actions.append(save,compare,use);
+        const source=el('details');source.className='study-source';
+        source.append(el('summary',studyWord('source')+' · '+item.sha.slice(0,10)),
+            el('p',item.repo+' · '+item.path),el('code',item.sha));
+        body.append(source,label,status,saved,el('p',studyWord('localEdit')));
+        dialog.append(head,body,actions);
+        function update(){
+            exit.disabled=busy;
+            save.hidden=conflict;
+            save.disabled=busy||removed||conflict||!dirty()||!input.value.trim();
+            compare.hidden=!conflict;compare.disabled=busy;
+            saved.hidden=use.hidden=!reviewed;use.disabled=busy;
+            save.textContent=reviewed?studyWord('replaceSaved'):saveLabel;
+            if(!reviewed)saved.textContent='';
+            if(dirty())doc.defaultView.addEventListener('beforeunload',warn);
+            else doc.defaultView.removeEventListener('beforeunload',warn);
+        }
+        let edits=0;
+        input.oninput=()=>{
+            edits++;update();
+            if(!busy&&!conflict&&!removed&&!reviewed)
+                status.textContent=dirty()?studyWord(input.value.trim()?'pending':'needText'):'';
+        };
+        async function run(read,apply=false){
+            if(busy||removed||(!read&&save.disabled))return;
+            const start=edits,request={id:item.id,field};
+            if(!read||apply)request.expected=expected;
+            if(!read)request.text=input.value;
+            busy=true;update();status.textContent=studyWord(read?'draftLoading':'saving');
+            try{
+                const data=await wfApi('/api/workflow/study/'+(read?'read':'edit'),request);
+                if(!dialog.open)return;
+                changed=true;
+                if(!data.text){removed=true;reviewed=conflict=false;status.textContent=studyWord('removedField');return;}
+                expected=data.revision;
+                baseline=data.text;
+                conflict=false;
+                if(apply&&start!==edits){
+                    conflict=true;reviewed=false;
+                    status.textContent=studyWord('editedField');return;
+                }
+                reviewed=read&&!apply;
+                if(reviewed){
+                    saved.textContent=baseline;
+                    status.textContent=studyWord('reviewSaved');
+                    saved.hidden=false;
+                    if(doc.activeElement!==input)saved.focus();
+                }else{
+                    if(start===edits)input.value=baseline;
+                    status.textContent=studyWord(dirty()?'pending':apply?'recoveredField':'saved');
+                    if(apply)input.focus();
+                }
+            }catch(e){
+                changed=true;reviewed=false;
+                removed=e.status===404;conflict=!removed;
+                status.textContent=studyWord(removed?'removedField':e.status===409?(draft?'attemptConflict':'conflict'):'failed');
+            }finally{
+                busy=false;update();
+                if(conflict&&doc.activeElement!==input)compare.focus();
+                else if(!read&&!conflict&&!removed&&doc.activeElement!==input)input.focus();
+            }
+        }
+        input.onkeydown=e=>{
+            if(e.isComposing||e.keyCode===229||e.defaultPrevented||e.shiftKey||e.altKey)return;
+            if(e.key==='Escape'&&!e.ctrlKey&&!e.metaKey){
+                e.preventDefault();e.stopPropagation();if(!e.repeat)close();
+            }else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){
+                e.preventDefault();e.stopPropagation();if(!e.repeat&&!reviewed)save.click();
+            }
+        };
+        dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
+        dialog.addEventListener('close',()=>{
+            doc.defaultView.removeEventListener('beforeunload',warn);
+            dialog.remove();
+            if(changed&&trigger.isConnected)refresh();
+        },{once:true});
+        update();doc.body.append(dialog);dialog.showModal();
+        input.scrollIntoView({block:'nearest'});
+    }
+    return trigger;
+}
+
 function studyLibraryButton(doc=document){
     const b=doc.createElement('button');b.type='button';b.textContent=studyWord('library');
     b.dataset.studyLibrary='1';b.onclick=()=>studyLibrary(doc);return b;
@@ -130,7 +262,10 @@ async function studyLibrary(doc=document,initial=null){
             area.replaceChildren();
             if(!snapshot.notes.length)area.append(el('p',studyWord('none')));
             for(const note of [...snapshot.notes].sort((a,b)=>a.line-b.line)){
-                area.append(el('h4',studyWord('line')+' '+note.line),el('pre',note.text));
+                area.append(el('h4',studyWord('line')+' '+note.line),el('pre',note.text),
+                    studyEditButton(doc,{...item,revision:snapshot.revision},note.line,note.text,()=>{
+                        if(current()){search.focus();load(null);}
+                    }));
             }
             const noteStatus=el('p');noteStatus.setAttribute('role','status');
             let created=null,stale=false;
@@ -242,7 +377,9 @@ function studyDrafts(doc,missing=false){
             const text=el('pre',answer.text);text.tabIndex=0;
             text.setAttribute('role','region');text.setAttribute('aria-label',studyWord('attempt'));
             text.setAttribute('aria-describedby',trigger.getAttribute('aria-describedby'));
-            area.replaceChildren(text);
+            area.replaceChildren(text,studyEditButton(doc,item,'attempt',answer.text,()=>{
+                if(dialog.open&&request===serial){start.focus();load('start');}
+            }));
             if(doc.activeElement===trigger){announcement.textContent='';text.focus();}
             else announcement.textContent=studyWord('draftReady');
         }catch(e){
@@ -355,7 +492,7 @@ function studyButton(item,exam,review={},number){
 }
 // Reading the list, a set of notes or a draft are three distinct actions.
 // Only one selection is retained. Navigation and collapse discard even pending reads.
-function studyHistory(doc,dialog,id,el,act){
+function studyHistory(doc,dialog,id,el,act,sourceRef){
     const history=el('details',null,'study-history'),summary=el('summary',studyWord('history'));
     const controls=el('div',null,'study-actions'),rows=el('div'),status=el('p',null,'study-muted');
     controls.hidden=true;
@@ -393,10 +530,13 @@ function studyHistory(doc,dialog,id,el,act){
                     {id:version.id,expected:version.revision});
                 if(!valid(token)||selection!==request)return;
                 area.replaceChildren();
-                if(draft)area.append(el('pre',data.text));
+                const edit=(field,text)=>studyEditButton(doc,{...sourceRef,...version},field,text,()=>{
+                    if(valid(token)&&selection===request){refresh.focus();load(cursors);}
+                });
+                if(draft)area.append(el('pre',data.text),edit('attempt',data.text));
                 else{
                     for(const note of [...data.notes].sort((a,b)=>a.line-b.line)){
-                        area.append(el('h4',studyWord('line')+' '+note.line),el('pre',note.text));
+                        area.append(el('h4',studyWord('line')+' '+note.line),el('pre',note.text),edit(note.line,note.text));
                     }
                 }
                 if(doc.activeElement===button)area.focus();
@@ -528,6 +668,12 @@ async function studyOpen(doc,item,exam,review={},number){
     if(parsed.statement.length)render(statement,parsed.statement);
     else statement.append(el('p',studyWord('missing'),'study-muted'));
     if(exam?.statement){
+        // Keep only an element reference while the dialog is alive. Never reveal
+        // a hidden solution to get back to a note. The draft is always reachable.
+        let writing=draft;
+        dialog.addEventListener('focusin',e=>{
+            if(e.target===draft||e.target.matches('[data-study-note]'))writing=e.target;
+        });
         const load=act(studyWord('pdf'),async()=>{
             load.disabled=true;load.textContent=studyWord('loading');
             try{
@@ -554,8 +700,35 @@ async function studyOpen(doc,item,exam,review={},number){
                     pdf.pdfGoto(mark.value.page,mark.value.zoom);
                     pdf.querySelector('[data-pdf=page]').focus();
                 });
-                let busy=false;
+                const positions=[];
+                let shown=null,busy=false;
+                const back=act(studyWord('pdfBack'),()=>{
+                    if(!alive||!positions.length)return;
+                    const [page,zoom]=positions.pop();
+                    shown=null;
+                    pdf.pdfGoto(page,zoom);
+                    pdf.querySelector('[data-pdf=page]').focus();
+                });
+                const write=act(studyWord('writeFocus'),()=>{
+                    if(writing!==draft&&(area.hidden||!writing.closest('details').open))writing=draft;
+                    if(writing===draft)scratch.open=true;
+                    writing.focus();
+                    writing.scrollIntoView({block:'center'});
+                });
+                const toPdf=act(studyWord('pdfFocus'),()=>{
+                    const viewport=pdf.querySelector('.pdf-viewport');
+                    viewport.focus();viewport.scrollIntoView({block:'center'});
+                });
                 function controls(){
+                    const ready=pdf.dataset.pdfReady;
+                    if(ready&&ready!==shown){
+                        if(shown){
+                            positions.push(shown.split(':').map(Number));
+                            if(positions.length>16)positions.shift();
+                        }
+                        shown=ready;
+                    }
+                    back.disabled=!positions.length||!ready;
                     set.disabled=busy||!mark||pdf.dataset.pdfReady!==view.page+':'+view.zoom;
                     refresh.disabled=busy;
                     jump.hidden=clear.hidden=!mark?.value;
@@ -587,8 +760,14 @@ async function studyOpen(doc,item,exam,review={},number){
                     button.textContent=labels[index];
                     bar.append(button);
                 });
+                bar.append(back,write);
                 pdf=el('section',null,'study-pdf');statement.append(bar,pdf);
+                toPdf.className='study-to-pdf';
+                solution.prepend(toPdf);
                 pdfPanel(pdf,view,controls);
+                const viewport=pdf.querySelector('.pdf-viewport');
+                viewport.setAttribute('role','region');
+                viewport.setAttribute('aria-label',studyWord('statement')+' PDF');
                 // Compact controls still expose the full translated names to assistive technology.
                 for(const [key,symbol] of Object.entries({prev:'←',next:'→',out:'−',in:'+'})){
                     const control=pdf.querySelector('[data-pdf='+key+']');
@@ -862,7 +1041,7 @@ async function studyOpen(doc,item,exam,review={},number){
     const reveal=act(studyWord('reveal'),()=>{area.hidden=!area.hidden;reveal.textContent=studyWord(area.hidden?'reveal':'hide');
         reveal.setAttribute('aria-expanded',String(!area.hidden));if(!area.hidden&&!details.some(d=>d.open)&&details[0])details[0].open=true;update();},'study-reveal');
     reveal.setAttribute('aria-expanded','false');reveal.dataset.studyReveal='1';solution.append(reveal,area,el('p',studyWord('private'),'study-private'));
-    const history=studyHistory(doc,dialog,snapshot.id,el,act);
+    const history=studyHistory(doc,dialog,snapshot.id,el,act,{repo:ref.repo,path:ref.path});
     content.append(statement,solution);
     dialog.append(head,meta,content,history);
     if(review.comments?.length){const feedback=el('section',null,'study-feedback');feedback.append(el('h3',studyWord('feedback')),wfBoardComments(review.comments,'study:'+ref.sha));dialog.append(feedback);}

@@ -106,3 +106,34 @@
     .study-dialog:is(.study-library,.study-drafts)>header{padding:6px 12px}
     .study-library-body{padding:12px}
 }
+
+.study-dialog.study-edit[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto;width:min(680px,94vw);max-height:92dvh;overflow:hidden}
+.study-edit .study-library-body{overflow-wrap:anywhere}
+.study-edit .study-library-body>p{margin:6px 0 12px}
+.study-edit label{display:block;font-weight:600}
+.study-edit textarea,.study-edit pre{display:block;box-sizing:border-box;width:100%;margin:8px 0 14px;padding:12px;
+    color:inherit;background:var(--k-f7fafc);border:1px solid var(--k-7aa4b34a);border-radius:8px;
+    font:inherit;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto;tab-size:4;max-height:38dvh}
+.study-edit textarea{resize:vertical;min-height:110px;font:inherit;font-weight:400;line-height:1.55}
+.study-edit pre[hidden]{display:none}
+.study-edit .study-actions{margin:0;padding:12px 28px;border-top:1px solid var(--k-17344d20);flex-wrap:nowrap}
+.study-edit .study-actions button{min-width:0}
+@media(max-width:780px),(max-height:460px){
+    .study-edit .study-actions{padding:7px 12px}
+    .study-edit .study-actions button{padding:6px;flex:1;font-size:.88rem}
+}
+.study-edit .study-actions button:first-child:enabled{background:var(--k-0f766e);color:var(--k-ffffff)}
+.study-edit pre:focus-visible{outline:2px solid var(--k-1f86c7);outline-offset:2px}
+@media(max-height:460px){.study-dialog.study-edit>header{padding:6px 12px}}
+
+.study-solution .study-to-pdf{margin-bottom:12px}
+.study-pdf .pdf-viewport:focus-visible{outline:2px solid var(--k-1f86c7);outline-offset:2px}
+.study-edit .study-source{padding:0 0 8px;margin-bottom:12px}
+.study-edit .study-source summary{cursor:pointer;line-height:1.55}
+.study-edit .study-library-body>p:last-child{font-size:.875rem;margin:14px 0 0}
+@media(max-height:460px){
+    .study-edit .study-source{margin:0 0 4px;padding:0}
+    .study-edit .study-library-body{padding-block:5px 12px}
+    .study-edit textarea{min-height:74px;max-height:23dvh;margin:4px 0;padding:8px}
+    .study-edit .study-library-body>[role=status]{margin:0;font-size:.81rem;line-height:1.35}
+}

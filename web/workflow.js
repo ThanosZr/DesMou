@@ -44,6 +44,9 @@ const wfWords={en:{
     s10t:'Full test',s10:'Solver: DesMou 0.9.0, the same repository and client ID, sign-in, «⇪ Submit». Reviewers need no DesMou: on the pull request (link or QR) → Files changed → Review changes → Approve. Coordinator: «To review» → «Approve this version» (the key goes in) → «Publish (merge)» → «Prepare the Forum post» (no Forum post in a test). Anyone: «Check a key».',
     afterT:'What you send to the development session',after:'After step 8: the link of the pull request; the roles (who is the solver, the reviewers, the coordinator); what you noted in step 5; and whether the session may read the sandbox through GitHub or you send it the report of python -m tools.sandbox_readback --pull <link> --out report.json (reads only, no token), run in DesMou\'s folder. Never a token, client secret or private key; the client ID is public. The session signs in as no account and writes to the sandbox only with your explicit approval.',
     upload:'Upload files',appPersonal:'App for a personal account\'s sandbox',apps:'The organization\'s Apps',people:'People of the organization',openRepo:'The sandbox on GitHub',
+    panelCheck:'Check roles',panelOpen:'An independent panel is possible for an author outside the team.',
+    panelNone:'These roles cannot form an independent panel.',panelCount:'Solvers with an independent panel',
+    panelHint:'Each author needs two other reviewers and a separate coordinator. This local check does not verify permissions or approvals.',
     maintainer:'Maintainer (you)',coordinators:'Coordinators',reviewersIn:'Reviewers (at least 2)',solvers:'Solvers (empty: anyone with write access)',makeKit:'Create the files',kitDone:'Created in {n}',
     newRepo:'New repository',newOrg:'New organization (free)',newApp:'New GitHub App (in the organization)',rulesets:'Rulesets of the sandbox',access:'Collaborators of the sandbox',
     qr:'QR for a phone',qrHint:'Scan it with the phone: the pull request opens in GitHub Mobile or the browser, where you can review and approve.',
@@ -94,6 +97,9 @@ el:{
     s10t:'Πλήρης δοκιμή',s10:'Λύτης: DesMou 0.9.0, ίδιο repository και Client ID, σύνδεση, «⇪ Υποβολή». Οι ελεγκτές δεν χρειάζονται DesMou: στο pull request (link ή QR) → Files changed → Review changes → Approve. Συντονιστής: «Για έλεγχο» → «Έγκριση αυτής της έκδοσης» (μπαίνει το κλειδί) → «Δημοσίευση (merge)» → «Ετοιμασία της ανάρτησης» (όχι ανάρτηση στο Forum σε δοκιμή). Οποιοσδήποτε: «Έλεγχος κλειδιού».',
     afterT:'Τι στέλνεις στη συνεδρία ανάπτυξης',after:'Μετά το βήμα 8: το link του pull request· τους ρόλους (ποιος είναι λύτης, ποιοι ελεγκτές, ποιος συντονιστής)· όσα σημείωσες στο βήμα 5· και αν η συνεδρία μπορεί να διαβάζει το sandbox μέσω του GitHub ή αν θα της στείλεις εσύ την αναφορά του python -m tools.sandbox_readback --pull <link> --out αναφορά.json (μόνο αναγνώσεις, χωρίς token), από τον φάκελο του DesMou. Ποτέ token, client secret ή private key· το Client ID είναι δημόσιο. Η συνεδρία δεν συνδέεται ως κανένας λογαριασμός και γράφει στο sandbox μόνο με ρητή έγκρισή σου.',
     upload:'Ανέβασμα αρχείων',appPersonal:'App για sandbox σε προσωπικό λογαριασμό',apps:'Τα Apps του organization',people:'Άτομα του organization',openRepo:'Το sandbox στο GitHub',
+    panelCheck:'Έλεγχος ρόλων',panelOpen:'Μπορεί να σχηματιστεί ανεξάρτητη ομάδα για λύτη εκτός της ομάδας.',
+    panelNone:'Με αυτούς τους ρόλους δεν σχηματίζεται ανεξάρτητη ομάδα ελέγχου.',panelCount:'Λύτες με ανεξάρτητη ομάδα ελέγχου',
+    panelHint:'Κάθε λύτης χρειάζεται δύο άλλους ελεγκτές και χωριστό συντονιστή. Ο τοπικός έλεγχος δεν επαληθεύει δικαιώματα ή εγκρίσεις.',
     maintainer:'Maintainer (εσύ)',coordinators:'Συντονιστές',reviewersIn:'Ελεγκτές (τουλάχιστον 2)',solvers:'Λύτες (κενό: όποιος έχει δικαίωμα εγγραφής)',makeKit:'Δημιουργία αρχείων',kitDone:'Δημιουργήθηκαν στο {n}',
     newRepo:'Νέο repository',newOrg:'Νέο organization (δωρεάν)',newApp:'Νέο GitHub App (στο organization)',rulesets:'Rulesets του sandbox',access:'Συνεργάτες του sandbox',
     qr:'QR για κινητό',qrHint:'Σκάναρέ το με το κινητό: το pull request ανοίγει στο GitHub Mobile ή στον browser, όπου μπορείς να ελέγξεις και να εγκρίνεις.',
@@ -148,6 +154,7 @@ const WF_EL=[
     [/^sign in to GitHub first$/,'Συνδέσου πρώτα στο GitHub'],[/^invalid maintainer$/,'Γράψε στο «Maintainer (εσύ)» το δικό σου username (όχι το organization)'],
     [/^the roles file names no coordinator$/,'Το αρχείο ρόλων δεν έχει συντονιστή (στο «Συντονιστές» γράψε το username σου)'],
     [/^the roles file names fewer reviewers than it requires$/,'Το αρχείο ρόλων έχει λιγότερους ελεγκτές από όσους ζητά (τουλάχιστον 2 usernames στο «Ελεγκτές», χωρισμένα με κόμμα)'],
+    [/^no listed solver has an independent review panel$/,'Κανένας από τους δηλωμένους λύτες δεν έχει δύο ανεξάρτητους ελεγκτές και χωριστό συντονιστή'],
     [/^the reviewers must be at least ([0-9]+) people other than the coordinator$/,'Οι ελεγκτές πρέπει να είναι τουλάχιστον $1 άτομα εκτός από τον συντονιστή (ο συντονιστής δεν μετρά και ως ελεγκτής)'],
     [/^invalid roles file$/,'Το αρχείο ρόλων δεν είναι έγκυρο: κάθε username μία φορά, μόνο γράμματα, ψηφία και - (έως 39), χωρίς e-mail'],[/^no sandbox repository set .*$/,'Δεν έχει οριστεί sandbox repository (Ροή GitHub → Ρυθμίσεις)'],
     [/^no GitHub App client ID set .*$/,'Δεν έχει οριστεί client ID του GitHub App (Ροή GitHub → Ρυθμίσεις)'],
@@ -607,7 +614,25 @@ function wfOwnerCard(root,s){
     step(3);
     const fields=node('div');fields.append(wfField(wfw('maintainer'),wfInput(k.maintainer,39,x=>{k.maintainer=x.trim();})),wfField(wfw('coordinators'),wfInput(k.coordinators,400,x=>{k.coordinators=x;})),
         wfField(wfw('reviewersIn'),wfInput(k.reviewers,2000,x=>{k.reviewers=x;})),wfField(wfw('solvers'),wfInput(k.solvers,2000,x=>{k.solvers=x;})));
-    step(4,fields,button(wfw('makeKit'),()=>wfRun(async()=>{const r=await wfApi('/api/workflow/kit',{maintainer:k.maintainer,coordinators:list(k.coordinators),reviewers:list(k.reviewers),solvers:list(k.solvers),reveal:true});wf.message=wfw('kitDone',r.folder);})),go(wfw('upload'),'upload'));
+    const roles=()=>({maintainer:k.maintainer,coordinators:list(k.coordinators),reviewers:list(k.reviewers),solvers:list(k.solvers)});
+    const result=node('p');result.setAttribute('role','status');result.dataset.wfPanel='1';
+    const panelText=panel=>!panel.possible?wfw('panelNone'):panel.hypothetical?wfw('panelOpen'):
+        wfw('panelCount')+' · '+panel.possible+' / '+panel.checked;
+    let checkId=0;
+    fields.addEventListener('input',()=>{checkId++;result.textContent='';});
+    const check=button(wfw('panelCheck'),async()=>{
+        const id=++checkId;
+        result.textContent=wfw('busy');
+        try{
+            const r=await wfApi('/api/workflow/kit',{...roles(),check:true});
+            if(id===checkId&&result.isConnected)result.textContent=panelText(r.panel);
+        }catch(e){if(id===checkId&&result.isConnected)result.textContent=wfw('failed',wfTr(e.message));}
+    });
+    const make=button(wfw('makeKit'),()=>wfRun(async()=>{
+        const r=await wfApi('/api/workflow/kit',{...roles(),reveal:true});
+        wf.message=wfw('kitDone',r.folder)+' · '+panelText(r.panel);
+    }));
+    step(4,fields,node('p',wfw('panelHint')),result,check,make,go(wfw('upload'),'upload'));
     step(5,go(wfw('rulesets'),'rulesets'));
     step(6,go(wfw('newApp'),'new-app'),go(wfw('apps'),'apps'),go(wfw('appPersonal'),'new-app-personal'));
     step(7);

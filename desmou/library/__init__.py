@@ -178,6 +178,16 @@ def record(row):
     return Revision(row['kind'], row['entity_id'], row['revision'], row['parent'], None if row['data'] is None else json.loads(row['data']), row['created_at'])
 
 
+def _has_json(db):
+    try:
+        db.execute("SELECT json_extract('{}', '$.seen'), json_array_length('[]'), json_type('{}')").fetchone()
+        return True
+    except sqlite3.OperationalError as error:
+        if 'no such function' not in str(error):
+            raise
+        return False
+
+
 def head(db, kind, entity_id):
     return db.execute('SELECT r.* FROM heads h JOIN revisions r USING(revision) WHERE h.kind=? AND h.entity_id=?', (kind, entity_id)).fetchone()
 
@@ -219,6 +229,38 @@ class Library:
             rows = db.execute('SELECT r.* FROM heads h JOIN revisions r USING(revision) '
                               'WHERE h.kind=? AND r.data IS NOT NULL ORDER BY h.entity_id', (kind,))
             yield (record(row) for row in rows)
+
+    @contextmanager
+    def study_summaries(self, source):
+        """Read the anchor and summaries from one snapshot. Never sort private bodies."""
+        with closing(connect(self.paths.database)) as db:
+            db.execute('PRAGMA query_only=ON')
+            db.execute('BEGIN')
+            projected = _has_json(db)
+            heads = (" FROM heads h JOIN revisions r USING(revision) "
+                     "WHERE h.kind='study' AND r.data IS NOT NULL")
+            if isinstance(source, str):
+                columns = "json_extract(r.data,'$.repo') AS repo, json_extract(r.data,'$.path') AS path"
+                row = db.execute('SELECT ' + (columns if projected else 'r.data') + heads +
+                                 ' AND h.entity_id=?', (source,)).fetchone()
+                if row is None:
+                    raise KeyError('study')
+                source = row if projected else json.loads(row['data'])
+            if not projected:
+                # System SQLite without the optional JSON functions.
+                rows = db.execute('SELECT r.*' + heads + ' ORDER BY h.entity_id')
+                yield source, (dict(entity_id=r.entity_id, revision=r.revision, repo=r.value['repo'],
+                                    path=r.value['path'], sha=r.value['sha'], seen=r.value['seen'],
+                                    notes=len(r.value['notes']), draft='attempt' in r.value,
+                                    done=len(r.value.get('done', []))) for r in map(record, rows))
+                return
+            yield source, db.execute("""
+                SELECT h.entity_id, h.revision, json_extract(r.data,'$.repo') AS repo,
+                       json_extract(r.data,'$.path') AS path, json_extract(r.data,'$.sha') AS sha,
+                       json_extract(r.data,'$.seen') AS seen, json_array_length(r.data,'$.notes') AS notes,
+                       json_type(r.data,'$.attempt') IS NOT NULL AS draft,
+                       coalesce(json_array_length(r.data,'$.done'),0) AS done
+            """ + heads + ' ORDER BY h.entity_id')
 
     def list(self, kind):
         with self.current(kind) as rows:

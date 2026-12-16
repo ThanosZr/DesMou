@@ -127,21 +127,12 @@ def check_independence(roles, report):
     if roles is None:
         report.add('F5', 'UNKNOWN', title, 'no valid roles file')
         return
-    reviewers = {name.lower() for name in roles['reviewers']}
-    coordinators = {name.lower() for name in roles['coordinators']}
+    capacity = sandbox.panel_capacity(roles)
     required = roles['required_reviews']
-    # With open submissions, test the best case of an author outside both sets.
-    # After removing the author, an extra reviewer can also serve as coordinator.
-    authors = [name.lower() for name in roles['solvers']] or [None]
-    possible = 0
-    for author in authors:
-        available = reviewers - {author}
-        chairs = coordinators - {author}
-        if len(available) >= required and chairs and len(available | chairs) > required:
-            possible += 1
-    result = 'FAIL' if not possible else 'PASS' if possible == len(authors) else 'WARN'
+    possible, checked = capacity['possible'], capacity['checked']
+    result = 'FAIL' if not possible else 'PASS' if possible == checked else 'WARN'
     scope = 'listed solvers' if roles['solvers'] else 'hypothetical author outside the panel'
-    report.add('F5', result, title, {'scope': scope, 'checked': len(authors), 'possible': possible},
+    report.add('F5', result, title, {'scope': scope, 'checked': checked, 'possible': possible},
                'author, %d reviewers and one coordinator all distinct' % required)
 
 

@@ -5,6 +5,7 @@ from statistics import median
 from tempfile import TemporaryDirectory
 from time import perf_counter
 import tracemalloc
+from unittest.mock import patch
 
 from desmou.api.workflow import WorkflowAPI
 from desmou.library import Library
@@ -70,10 +71,18 @@ def run():
             return dict(id=current.entity_id, revision=current.revision, value=current.value,
                         **study.history(db, current.value))
 
-        def metadata_read(db):
+        # OPT-089: same metadata page, including lookup of the anchor.
+        def decoded_read(db):
             return study.history(db, db.get('study', row['id']).value, details=True)
 
+        def metadata_read(db):
+            return study.history(db, row['id'], details=True)
+
         page = metadata_read(library)
+        with patch('desmou.library._has_json', return_value=False):
+            assert decoded_read(library) == page == metadata_read(library)
+            print('decoded_read JSON bytes', len(json.dumps(page, separators=(',', ':')).encode()))
+            measure(lambda db: json.dumps(decoded_read(db), separators=(',', ':')), library)
         assert [v['id'] for v in page['versions']] == [v['id'] for v in old_read(library)['versions']]
         assert len(study.history(library, value, before=page['next'], details=True)['versions']) == 8
         # OPT-087. Compare one conflict read with the former full record and history.
