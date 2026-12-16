@@ -689,7 +689,12 @@ function wfBoardDrawAll(){
     for(const s of [...wfBoardCells]){if(!s.td.isConnected){wfBoardCells.delete(s);continue;}wfBoardCellFill(s);}
 }
 // The course page's tab (web/shell.js shellTabDraw 'solutions').
-function wfBoardTab(body,c){const el=node('section');el.className='wf-board';el.dataset.wfBoard=c.id;body.append(el);wfBoardMounts.add({el,c});wfBoardDraw(el,c);wfBoardEnsure(true);}
+function wfBoardTab(body,c){
+    const el=node('section');el.className='wf-board';el.dataset.wfBoard=c.id;body.append(el);
+    const mount={el,c};
+    wfBoardMounts.add(mount);wfBoardDraw(el,c);wfBoardEnsure(true);
+    return ()=>wfBoardMounts.delete(mount);
+}
 function wfBoardFile(item,label,kind,max,number){
     const markdown=item.format==='markdown';
     if(markdown)max=WF_MD_MAX;
@@ -791,7 +796,7 @@ function wfBoardDraw(el,c){
     el.replaceChildren(...parts);
 }
 // The grid of the course page (web/shell.js shellGrid): a chip in a cell that has something in the repository; drawn again when the board changes.
-function wfBoardWatch(td,c,y,p){const s={td,c,y,p};wfBoardCells.add(s);wfBoardCellFill(s);wfBoardEnsure(false);}
+function wfBoardWatch(td,c,y,p){const s={td,c,y,p};wfBoardCells.add(s);wfBoardCellFill(s);wfBoardEnsure(false);return ()=>wfBoardCells.delete(s);}
 function wfBoardCellFill(s){
     const old=s.td.querySelector(':scope .k-repo');if(old)old.remove();
     const n=wfBoardCount(wfBoardItems(wf.board,s.c.id),s.y,s.p);if(!n.published&&!n.waiting)return;

@@ -755,6 +755,10 @@ function shellCoursePage(panel, t, c) {
   body.tabIndex = 0;
   const words = { exams: shw('tabExams'), solutions: shw('tabSolutions'), files: shw('tabFiles'), channel: '#' + shellSlug(c.title), forum: shw('tabForum'), stats: shw('tabStats') };
   const symbols = { exams: 'grid', solutions: 'branch', files: 'folder', channel: 'chat', forum: 'forum', stats: 'chart' };
+  // A tab can be replaced without another chat update. Drop its registrations
+  // on replacement or unmount, never just because the panel moved to a popup.
+  let releaseTab;
+  panel.cleanup = () => { releaseTab?.(); releaseTab = null; };
   const select = (key, focus) => {
     shellCourseTab.set(c.id, key);
     for (const b of tabs.children) {
@@ -763,9 +767,10 @@ function shellCoursePage(panel, t, c) {
       b.tabIndex = on ? 0 : -1;
       if (on) { body.setAttribute('aria-labelledby', b.id); if (focus) b.focus(); }
     }
+    panel.cleanup();
     body.dataset.tab = key;
     body.replaceChildren();
-    shellTabDraw(body, key, c, t);
+    releaseTab = shellTabDraw(body, key, c, t);
     if (typeof histNote === 'function') histNote(); // S2a: a course's tab is a place (web/navhistory.js)
     if (typeof dockOpenList === 'function') dockOpenList(); // D426: the open list names the course's tab
   };
@@ -793,7 +798,7 @@ function shellCoursePage(panel, t, c) {
 function shellTabDraw(body, key, c, t) {
   const exams = (data?.exams || []).filter((r) => r.course_id === c.id), folders = (data?.folders || []).filter((r) => r.course_id === c.id), artifacts = (data?.artifacts || []).filter((r) => r.course_id === c.id);
   if (key === 'exams') {
-    shellGrid(body, c, exams, folders, artifacts);
+    const releaseGrid = shellGrid(body, c, exams, folders, artifacts);
     body.append(node('h3', shw('dates')));
     const table = node('table'), head = node('tr');
     table.className = 'k-dates';
@@ -808,22 +813,30 @@ function shellTabDraw(body, key, c, t) {
     }
     table.append(thead, tbody);
     body.append(tbody.children.length ? table : node('p', shw('none')));
-    if (typeof threadsCourseBox === 'function') threadsCourseBox(body, c); // D426: the related discussions (chat, Forum), by course, words and meaning
+    const releaseBox = typeof threadsCourseBox === 'function' ? threadsCourseBox(body, c) : null;
+    return () => {
+      releaseBox?.();
+      releaseGrid?.();
+      for (const b of shellThreadChips) if (body.contains(b)) shellThreadChips.delete(b);
+      for (const slot of shellThreadSlots) if (body.contains(slot.td)) shellThreadSlots.delete(slot);
+    };
   } else if (key === 'solutions') {
     if (childNonce) body.append(node('p', shw('solutionsMain'))); // a separate window runs no application code (D064)
-    else if (typeof wfBoardTab === 'function') wfBoardTab(body, c); // D407: published solutions with and without a stamp, submissions, comments
+    else if (typeof wfBoardTab === 'function') return wfBoardTab(body, c); // D407: published solutions with and without a stamp, submissions, comments
   } else if (key === 'files') {
     body.append(node('h3', tr('folders') + ' · ' + folders.length));
     orgCourseFiles(body, c, () => true);
-    inboxCourseFiles(body, c);
-    docsCourseDocs(body, c, t);
+    const releaseFiles = inboxCourseFiles(body, c);
+    const releaseDocs = docsCourseDocs(body, c, t);
+    return () => { releaseFiles?.(); releaseDocs?.(); };
   } else if (key === 'channel') {
     body.append(node('p', shw('channelP')), chatCourseButton(c));
   } else if (key === 'forum') {
-    if (typeof forumCourseTab === 'function') forumCourseTab(body, c); // D426: the course's board, its parts and the person's Forum threads
+    const releaseForum = typeof forumCourseTab === 'function' ? forumCourseTab(body, c) : null;
     const guide = button(lang === 'el' ? 'Forum · οδηγός' : 'Forum · guide', () => { workspaceOpen('help'); $('guide-forum')?.focus(); });
     guide.className = 'course-guide';
     body.append(guide);
+    return releaseForum;
   } else if (key === 'stats') {
     shellStats(body, c);
   }
@@ -889,7 +902,7 @@ function shellGrid(body, c, exams, folders, artifacts) {
   }
   const thead = node('thead');
   thead.append(head);
-  const tbody = node('tbody');
+  const tbody = node('tbody'), releaseCells = [];
   for (const y of years) {
     const tr_ = node('tr'), th = node('th', y === '?' ? tr('unknown') : y);
     th.scope = 'row';
@@ -919,7 +932,7 @@ function shellGrid(body, c, exams, folders, artifacts) {
       const ch = typeof chatThreadChannel === 'function' ? chatThreadChannel(c.id, y, p) : null; // D340: no thread for a session with no year
       if (ch && (cell.children.length || chatThreadInfo(ch)?.count)) cell.append(shellThreadChip(c, y, p, ch));
       if (!cell.children.length) { td.className = 'k-none'; td.textContent = '—'; if (ch) shellThreadSlots.add({ td, c, y, p, ch }); } else { cell.dataset.card = 'exam'; cell.dataset.cardId = [c.id, y, p].join('\n'); td.append(cell); } // D5
-      if (!childNonce && typeof wfBoardWatch === 'function') wfBoardWatch(td, c, y, p); // D407: «Λύσεις · n» when the repository has something here
+      if (!childNonce && typeof wfBoardWatch === 'function') releaseCells.push(wfBoardWatch(td, c, y, p)); // D407: «Λύσεις · n» when the repository has something here
       if (!childNonce) orgDropTarget(td, c.id, y === '?' ? null : +y, p);
       tr_.append(td);
     }
@@ -929,6 +942,7 @@ function shellGrid(body, c, exams, folders, artifacts) {
   const note = node('p', shw('gridNote'));
   note.className = 'k-note';
   body.append(table, note);
+  return () => { for (const release of releaseCells) release(); };
 }
 
 // ---------------------------------------------------------------- G3: «Στατιστικά» from the infrastructure

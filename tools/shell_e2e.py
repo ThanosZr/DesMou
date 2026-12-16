@@ -353,6 +353,10 @@ def run_d3(browser, server, out, infra_url, theme):
     expect(root.locator('.k-noinfra b')).to_have_text('Δεν βρέθηκε υποδομή')
     page.keyboard.press('Home')
     wait_js(page, "() => document.activeElement.dataset.tab === 'exams'")
+    # A settings refresh used to redraw the previous Forum tab over the exam grid.
+    page.evaluate('() => forumTabsDraw()')
+    expect(root.locator('.k-tabpanel [data-forum-tab]')).to_have_count(0)
+    expect(grid).to_be_visible()
     grid.locator('.k-pdf').first.click()
     wait_js(page, "() => [...document.querySelectorAll('.panel h2')].some(h => /\\.pdf/i.test(h.textContent) || h.closest('.fv-root'))", debug="() => [...document.querySelectorAll('.panel h2')].map(h => h.textContent).slice(0, 8)")
     # The header's tools are in «⋮»: it opens, Escape closes it back to its button.

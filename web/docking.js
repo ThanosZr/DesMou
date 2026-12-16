@@ -1080,7 +1080,10 @@ function dockPlaceChildren(section, head, panel) {
   if (panel.parentNode !== section) {
     const m = dockMounts.get(panel.dataset.panelView);
     if (panel.isConnected && m) m.scroll = panel.scrollTop;
-    if (panel.ownerDocument !== section.ownerDocument) section.ownerDocument.adoptNode(panel);
+    if (panel.ownerDocument !== section.ownerDocument) {
+      section.ownerDocument.adoptNode(panel);
+      panel.onDocumentChange?.();
+    }
     section.insertBefore(panel, before);
     if (m?.scroll) panel.scrollTop = m.scroll;
   }

@@ -161,6 +161,15 @@ const plain=x=>JSON.parse(JSON.stringify(x));  // values of the vm realm compare
     assert.deepEqual(plain(picture.points),[3000,3929,7000,6072],'4000 wide, 400:300 on a 1000×1400 page, centred');assert.equal(uploads.length,1);checks+=6;
     const shown=()=>pics.children.find(c=>c.dataset.ptItem===picture.id);
     assert.ok(shown().children.some(c=>c.dataset?.ptHandle==='se'),'a new picture is selected, with its corners');assert.equal(shown().style.left,'30%');checks++;
+    // Moving the panel out of its document during a grab releases all three
+    // pointer listeners. No movement means no edit.
+    const originalRevision=ink.revision;
+    shown().fire('pointerdown',{button:0,clientX:500,clientY:700,target:{dataset:{}},preventDefault(){},stopPropagation(){}});
+    assert.equal(docListeners.pointermove.length,1);
+    panel.ownerDocument=new Element('document');panel.onDocumentChange();
+    for(const k of ['pointermove','pointerup','pointercancel'])assert.equal(docListeners[k].length,0);
+    panel.ownerDocument=doc;panel.onDocumentChange();
+    assert.equal(ink.revision,originalRevision);checks+=5;
     // Move: the box keeps its size and stays inside the page.
     shown().fire('pointerdown',{button:0,clientX:500,clientY:700,target:{dataset:{}},preventDefault(){},stopPropagation(){}});
     doc.fire('pointermove',{clientX:600,clientY:700});assert.equal(shown().style.left,'40%','live while dragging');doc.fire('pointerup',{});await flush();
@@ -209,7 +218,25 @@ const plain=x=>JSON.parse(JSON.stringify(x));  // values of the vm realm compare
     assert.equal(log[0],'image PIC 0,0,500,700');assert.ok(log.includes('stroke 0.38 #ffd60a 18 butt'),'the highlighter is translucent, 1.8% of the width');assert.ok(log.includes('stroke 1 #d62828 2.5 round'));
     assert.ok(log.includes('text aaa bbb 10,14')&&log.includes('text ccc ddd 10,38')&&log.includes('text x 10,62'),'wrapped at 60% of the page, lines 1.2 apart');checks+=4;
     assert.deepEqual(plain(context.ptWrap(x=>x.length,'one two three',9)),['one two','three']);assert.deepEqual(plain(context.ptWrap(x=>x.length,'a\n\nb',9)),['a','','b']);checks+=2;
+    // A docked PDF may cross documents several times without being remounted.
+    const aux=new Element('document');
+    assert.equal(docListeners.keydown.length,1);
+    panel.ownerDocument=aux;
+    panel.onDocumentChange();panel.onDocumentChange();
+    assert.equal(docListeners.keydown.length,0);
+    assert.equal(aux.listeners.keydown.length,1);
+    context.dockFocus=t.id;panel.isConnected=true;
+    let handled=0;
+    const shortcut={ctrlKey:true,key:'f',preventDefault(){handled++;}};
+    doc.fire('keydown',shortcut);assert.equal(handled,0);
+    aux.fire('keydown',shortcut);assert.equal(handled,1);
+    panel.ownerDocument=doc;panel.onDocumentChange();
+    assert.equal(aux.listeners.keydown.length,0);
+    assert.equal(docListeners.keydown.length,1);
+    panel.ownerDocument=aux; // disposal must still remove the actual subscription
     tools.cleanup();
+    assert.equal(docListeners.keydown.length,0);
+    assert.equal(panel.onDocumentChange,undefined);checks+=9;
     // In a separate window (native child) there is no drawing or solution; a compiled document has no solution.
     context.nativeChild=true;const p2=new Element('div');p2.ownerDocument=doc;
     const t2=context.ptMount(p2,{id:'w',page:1,ref:{doc:'doc-'+'2'.repeat(32),pdf:'x'}},{stage:new Element('div'),image:new Element('img'),status:new Element('p'),goto(){},pages:()=>1});

@@ -122,6 +122,6 @@ function pdfPanel(panel,t,onPageState){
     // registered as a viewport listener of the main document's media query matcher after
     // it is removed (observed in Chromium heap snapshots, OPT-030). Detach it from the
     // panel on unmount so that only this empty element, not the whole panel, is retained.
-    panel.cleanup=()=>{disposed=true;release();cancelRequest();tools?.cleanup();clearImage();image.remove();};
+    panel.cleanup=()=>{disposed=true;release();cancelRequest();tools?.cleanup();notes?.cleanup();clearImage();image.remove();};
     syncControls();load();
 }

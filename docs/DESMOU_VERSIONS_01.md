@@ -175,3 +175,7 @@ Branch `lab-desmou-0.49.0-pearl-detail`, parent `4132f5d96ec1e82a7c014d656a7060e
 ## 0.61.0 · 16/12/2026 · Study recovery
 
 [Recover one study field and return to a bookmarked PDF page](DESMOU_STUDY_RECOVERY_061.md) on lab-desmou-0.61.0-study-recovery from the retained 0.60.0 lab. D524–D526 and OPT-087. No package version change or media publication.
+
+### 0.61.0 · Corrective work · D527–D529
+
+Guard Escape in study editors, release closed course and annotation views, move the PDF Find shortcut with its panel, protect the active tab from an old Forum refresh and distinguish returns from [soak measurements](DESMOU_OPTIMIZATION_02.md). No change to package version or media.

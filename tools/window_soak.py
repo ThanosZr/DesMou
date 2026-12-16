@@ -101,8 +101,10 @@ def os_windows():
         for attempt in range(5):
             try:  # a window destroyed during the tree query makes xwininfo fail (BadWindow): retry
                 raw = subprocess.check_output(['xwininfo', '-root', '-tree'], encoding='utf-8', errors='replace',
-                                              stderr=subprocess.DEVNULL)
+                                              stderr=subprocess.DEVNULL, timeout=10)
                 break
+            except subprocess.TimeoutExpired as exc:
+                raise Failure('xwininfo did not report window identities within 10 s') from exc
             except subprocess.CalledProcessError:
                 if attempt == 4:
                     raise
@@ -247,15 +249,27 @@ class Session:
         dom = self.cdp.send('Memory.getDOMCounters')
         app = self.page.evaluate('''()=>({views:dockTabs().length,mounts:dockMounts.size,hosts:auxHosts.size,
             groups:groups.length,frames:dockFrames.size,focus_order:auxOrder.length,documents:windowsDocs().length,
-            elements:document.getElementsByTagName("*").length,long_tasks:window.__soakLong})''')
+            elements:document.getElementsByTagName("*").length,long_tasks:window.__soakLong,
+            detached:{
+                annotations:[...annViews].filter(v=>!v.element.isConnected).length,
+                discussions:[...threadsBoxes.keys()].filter(b=>!b.isConnected).length,
+                chips:[...shellThreadChips].filter(b=>!b.isConnected).length,
+                slots:[...shellThreadSlots].filter(s=>!s.td.isConnected).length,
+                cells:[...wfBoardCells].filter(s=>!s.td.isConnected).length,
+                boards:[...wfBoardMounts].filter(m=>!m.el.isConnected).length,
+                forums:[...forumTabs.keys()].filter(b=>!b.isConnected).length,
+                files:[...inboxCourseBoxes].filter(b=>!b.isConnected).length,
+                docs:[...docsCourseBoxes].filter(b=>!b.isConnected).length
+            }})''')
         tree = sample([os.getpid()])
         memory = {f: {r: v for r, v in (tree[f + '_by_role_kib'] or {}).items() if r not in NON_BROWSER}
                   for f in ('pss', 'uss', 'private', 'rss') if tree[f + '_by_role_kib'] is not None}
+        visible = os_windows()
         shot = {'label': label, 'heap_used_bytes': heap, 'dom_counters': dom, 'app': app,
                 'browser': browser_subtotal(tree), 'browser_kib_by_role': memory,
                 'pdf_workers': subtotal(tree, lambda r: r == 'pdf_worker')['processes'],
                 'by_role': {r: n for r, n in tree['by_role'].items() if r not in ('python', 'driver', 'other')},
-                'pages': len(self.context.pages), 'os_windows': None if os_windows() is None else len(os_windows())}
+                'pages': len(self.context.pages), 'os_windows': None if visible is None else len(visible)}
         if self.memory_infra:
             shot['memory_infra'] = self.memory_attribution()
         return shot
@@ -489,10 +503,23 @@ def run_cell(pw, server, refs, mode, windows, views, cycles, extra_args=(), casc
     try:
         ids = open_views(s, refs, views, kinds)
         s.poll(RENDERED_JS, None, 30, 'first view rendered')
-        base_windows = None if os_windows() is None else len(os_windows())
+        visible = os_windows()
+        base_windows = None if visible is None else len(visible)
         samples, detach, back, methods = [settled_snapshot(s, ids, 'cycle 0')], [], [], {m: 0 for m in RETURNS}
-        if on_sample:
-            on_sample(samples)
+
+        def checkpoint(n):
+            if on_sample:
+                on_sample(samples)
+            shot = samples[-1]
+            stale = shot['app']['detached']
+            if cycles >= 500:
+                print(json.dumps({'cell_sampled': '%dx%d' % (windows, views), 'cycle': n,
+                                  'documents': shot['dom_counters']['documents'], 'heap_bytes': shot['heap_used_bytes'],
+                                  'detached': stale}), flush=True)
+            if any(stale.values()):
+                raise Failure('cycle %d: detached panel registrations %r' % (n, stale))
+
+        checkpoint(0)
         stats = {'main_hidden_at_click': 0, 'main_unfocused_at_click': 0, 'aux_ready_ms': []}
         sample_at = sample_points(cycles)
         for n in range(1, cycles + 1):
@@ -503,12 +530,12 @@ def run_cell(pw, server, refs, mode, windows, views, cycles, extra_args=(), casc
             detach.append(d)
             back.append(r)
             methods[method] += 1
+            if cycles >= 500 and (n in sample_at or n % 25 == 0):
+                print(json.dumps({'cell_progress': '%dx%d' % (windows, views), 'cycle': n,
+                                  'returned_by': method}), flush=True)
             if n in sample_at:
-                if cycles >= 500:
-                    print(json.dumps({'cell_progress': '%dx%d' % (windows, views), 'cycle': n}), flush=True)
                 samples.append(settled_snapshot(s, ids, 'cycle %d' % n))
-                if on_sample:
-                    on_sample(samples)
+                checkpoint(n)
         if s.errors or s.foreign:
             raise Failure('page errors %r / foreign requests %r' % (s.errors[:3], s.foreign[:3]))
         closed = [x for x in samples if 'windows open' not in x['label']]

@@ -101,6 +101,16 @@ eq(intent.score({ full: { tokens: ['συζητησεισ', 'στο', 'forum'] },
 const ans = intent.answer({ full: { tokens: ['συζητησεισ', 'μετασχηματισμου', 'laplace'] }, tokens: [], courses: [] });
 eq(ans.items[0].label, 'Πώς λύνεται ο μετασχηματισμός Laplace στο θέμα 2;', 'the thread of answers that matches');
 ok(typeof ans.items[0].actions[0].run === 'function', 'with «Άνοιγμα»');
+eq(run(`(()=>{
+  globalThis.node = () => ({dataset:{}});
+  threadsBoxDraw = () => {};
+  const root = {append() {}}, course = {id:'test'};
+  const a = threadsCourseBox(root,course), b = threadsCourseBox(root,course);
+  const counts = [threadsBoxes.size];
+  a(); a(); counts.push(threadsBoxes.size);
+  b(); counts.push(threadsBoxes.size);
+  return counts;
+})()`), [2,1,0], 'course panels release their own box even without a chat refresh');
 const words = run('THR_WORDS');
 eq(Object.keys(words.en).sort(), Object.keys(words.el).sort(), 'the same words in EN and EL');
 console.log(`threads: ${checks} checks passed`);

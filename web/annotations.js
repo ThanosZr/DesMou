@@ -122,7 +122,7 @@ async function annSave(key, ref, mutate) {
 
 // ---------------------------------------------------------------- the panel in a PDF view
 // Called by pdfPanel (pdf_viewer.js) with the page stage (a wrapper around the page image);
-// returns {element, draw} or null for a reference without comments (no key).
+// returns {element, draw, cleanup} or null for a reference without comments (no key).
 // The image viewer (D133) passes ctx.media 'image' and ctx.rotation() (degrees).
 function annMount(panel, t, ctx) {
   const media = ctx.media === 'image' ? 'image' : 'pdf', key = annKey(t.ref, media);
@@ -133,7 +133,7 @@ function annMount(panel, t, ctx) {
   view.pins = node('div');
   view.pins.className = 'ann-pins';
   ctx.stage.append(view.pins);
-  ctx.image.addEventListener('click', (e) => {
+  const pick = (e) => {
     if (!view.picking) return;
     const box = ctx.image.getBoundingClientRect();
     if (!box.width || !box.height) return;
@@ -141,14 +141,19 @@ function annMount(panel, t, ctx) {
     view.pending = annPoint(fx, fy);
     view.picking = false;
     annDraw(view);
-  });
-  view.draw = () => annDraw(view);
+  };
+  ctx.image.addEventListener('click', pick);
+  view.draw = () => { if (annViews.has(view)) annDraw(view); };
+  view.cleanup = () => {
+    annViews.delete(view);
+    ctx.image.removeEventListener('click', pick);
+  };
   annViews.add(view);
-  annLoad(key).then(() => annDraw(view)).catch(() => { view.message = aw('loadFailed'); annDraw(view); });
+  annLoad(key).then(view.draw).catch(() => { view.message = aw('loadFailed'); view.draw(); });
   annDraw(view);
   // Opened from a search result (slice 6, D131): go to the comment's page once the panel exists.
   const go = annGoto.get(key);
-  if (go) { annGoto.delete(key); setTimeout(() => annGo(view, go.page, go.note), 0); }
+  if (go) { annGoto.delete(key); setTimeout(() => { if (annViews.has(view)) annGo(view, go.page, go.note); }, 0); }
   return view;
 }
 // T007 slice 6 (D131): open a PDF with comments at a page (a search result, the Navigator).

@@ -191,3 +191,9 @@ See [scope, exact base, local limitations and open gates](DESMOU_PEARL_DETAIL_04
 ## 0.61 · Study recovery
 
 See [fixtures, reproduction and remaining acceptance](DESMOU_STUDY_RECOVERY_061.md). The study browser scenario now returns to a saved position through the isolated renderer, cancels and then confirms recovery of just the draft. The editor scenario checks the selected transfer function, its TeX source, the corresponding KaTeX annotation and numbered mode before insertion. Keep the final source assertion. The original 0.60 Firefox log shows an unchanged source at the assertion. It does not identify the cause.
+
+### 0.61 corrective checks · D527–D529
+
+- Run `python -m tools.study_windows` in the local Chrome/Node environment. At 320×345 the Chrome accessibility tree must expose both editors and focus on the recovered note. A dismissed Escape leaves both fields intact. An accepted Escape closes the dialog. The separate `tools.study_e2e` test counts confirmations on a recovered draft with a dirty note and keeps the five-second removal check.
+- `node tests/test_annotations_js.js`, `node tests/test_pdftools_js.js` and `node tests/test_threads_js.js` check independent cleanup, keyboard ownership, drag listeners and discussion boxes. The shell browser check refreshes the Forum after returning to Exams. The exam grid must stay visible.
+- [OPT-088](DESMOU_OPTIMIZATION_02.md) gives the soak commands. The progress line follows return. The sampled line follows the closed-state measurement and the report checkpoint if requested. The test rejects any detached panel registrations in a settled sample. Do not retain URL fragments, page content or raw heap dumps in artifacts.

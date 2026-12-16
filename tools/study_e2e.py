@@ -194,9 +194,19 @@ def run(browser, server, fake, screenshots=None):
     expect(attempt).to_have_value('Δεύτερη προσπάθεια')
     expect(attempt).to_be_focused()
     expect(steps.nth(1).locator('textarea')).to_have_value('Το δικό μου πρόχειρο δεύτερου βήματος.')
-    page.once('dialog', lambda ask: ask.accept())
-    page.keyboard.press('Escape')
-    expect(dialog).to_have_count(0)
+    prompts = []
+
+    def discard(ask):
+        prompts.append(ask.type)
+        ask.accept()
+
+    page.on('dialog', discard)
+    try:
+        page.keyboard.press('Escape')
+        expect(dialog).to_have_count(0)
+    finally:
+        page.remove_listener('dialog', discard)
+    assert prompts == ['confirm'], ('expected one discard confirmation from the focused draft', prompts)
     # Updating the source changes the identity. Previous notes remain readable in local history.
     fake.put_file(REPO, PATH, BODY.replace('κοντά στο', 'και πλησιάζουν το').encode(), 'Owner')
     listing = server.workflow.published()

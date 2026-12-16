@@ -52,7 +52,8 @@ async function run(){
     await apply.click();
     assert.equal(await draft(b).inputValue(),'secret-answer-b');
     assert.equal(reads.length,1);
-    b.on('dialog',d=>d.accept());
+    const acceptDialog=d=>d.accept();
+    b.on('dialog',acceptDialog);
     let releaseApply;
     const holding=new Promise(resolve=>{releaseApply=resolve;});
     await b.route('**/study/read',async r=>{await holding;await r.continue();},{times:1});
@@ -96,7 +97,45 @@ async function run(){
     assert.equal(await draft(b).inputValue(),'unsaved in the other field');
     assert.equal(writes.length,1); // only the rejected save
     console.log('Field recovery passed cancellation, typing during read, 409, isolated note and draft.');
-    await b.locator('dialog[data-study]').getByRole('button',{name:'Close',exact:true}).click();
+    // Model a missing native dialog cancel only for the note. For the draft
+    // use an ordinary Escape. Both paths must ask once before discarding.
+    b.off('dialog',acceptDialog);
+    const prompts=[];
+    b.on('dialog',d=>{
+      prompts.push(d.type());
+      return prompts.length===1?d.dismiss():d.accept();
+    });
+    const studyDialog=b.locator('dialog[data-study]');
+    await b.setViewportSize({width:320,height:345});
+    await note(b).focus();
+    const ax=await context.newCDPSession(b);
+    try {
+      const {nodes}=await ax.send('Accessibility.getFullAXTree');
+      const fields=nodes.filter(n=>!n.ignored&&n.role.value==='textbox');
+      assert(fields.some(n=>n.name.value==='Markdown'));
+      assert(fields.some(n=>n.name.value==='Note for this step'&&
+        n.properties.some(p=>p.name==='focused'&&p.value.value)));
+    } finally { await ax.detach(); }
+    await studyDialog.evaluate(n=>n.addEventListener('keydown',e=>{
+      if(e.key==='Escape'&&e.target.hasAttribute('data-study-note'))e.preventDefault();
+    }));
+    await note(b).evaluate(n=>{
+      for(const props of [{isComposing:true},{repeat:true},{ctrlKey:true}]){
+        n.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true,...props}));
+      }
+    });
+    assert.deepEqual(prompts,[]);
+    await note(b).press('Escape');
+    assert.deepEqual(prompts,['confirm']);
+    assert(await studyDialog.isVisible());
+    assert(await note(b).evaluate(n=>n===document.activeElement));
+    assert.equal(await draft(b).inputValue(),'unsaved in the other field');
+    assert.equal(await note(b).inputValue(),'revision one');
+    await draft(b).press('Escape');
+    assert.deepEqual(prompts,['confirm','confirm']);
+    await studyDialog.waitFor({state:'detached'});
+    await b.setViewportSize({width:1440,height:910});
+    console.log('Escape asked once with native cancel suppressed on the note and normally on the draft.');
     await b.evaluate(()=>workspaceOpen('docs'));
     const search=b.locator('[data-docs-find]').last();
     await search.waitFor();

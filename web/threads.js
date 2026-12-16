@@ -109,6 +109,7 @@ const threadsBoxes = new Map();
 function threadsCourseBox(body, c) {
   const box = node('section'); box.className = 'thr-box'; box.dataset.threads = c.id;
   threadsBoxes.set(box, c); body.append(box); threadsBoxDraw(box, c);
+  return () => threadsBoxes.delete(box);
 }
 function threadsBoxesDraw() { for (const [b, c] of [...threadsBoxes]) { if (!b.isConnected) { threadsBoxes.delete(b); continue; } threadsBoxDraw(b, c); } }
 function threadsBoxDraw(box, c) {

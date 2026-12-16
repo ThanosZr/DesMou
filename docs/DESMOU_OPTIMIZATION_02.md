@@ -361,3 +361,22 @@ Run `python -m tools.study_drafts_bench`. Windows x64, Python 3.12.14, 32 synthe
 | One attempt, 12,000 characters | 12,061 | 6.03 | 7.94 | 287,551 |
 
 These are single local reads on a synthetic fixture. Applying the saved version requires a second field read. The database still decodes the entire selected head. Excludes HTTP, frontend, SQLite native allocations and OS buffers. Other tests ran concurrently and timings varied substantially. An earlier full read p95 reached 2,239 ms. No end-to-end speed claim.
+
+## OPT-088 · Closed documents in a mixed 4×8 workspace
+
+At 1c499d032685e75ef5060c9315109a1776eefbab the Ubuntu job [stopped after reporting return 400](https://github.com/ThanosZr/DesMou/actions/runs/49683366895/job/153047929852). Its 100-cycle 4×8 run had already grown by 396 documents and 154,636,940 JS heap bytes from sample 1. The [0.60 job](https://github.com/ThanosZr/DesMou/actions/runs/49674825166/job/153021637118) completed 500 cycles but grew by 1,996 documents, 775,348,872 JS heap bytes and 5,382,172 KiB browser PSS from sample 1. These log measurements predate the fix. No OOM or exact stuck call was established.
+
+Local diagnostic on Windows, headless Chrome with Node Playwright, synthetic cache and precomputed images of the two test PDFs. The probe used the view setup and attachment/return predicates from tools/window_soak.py, visible detach buttons, distinct browser window IDs and the same three return methods. It collected DOM counters after GC and critical memory pressure. The original observation reached sample 25 before a later attachment timeout. A four-cycle heap inspection found 16 retained popup documents, eight after releasing annotation and discussion views, and zero after moving the PDF shortcut subscription as well. No heap snapshots are distributed.
+
+| Mixed session | Cycle | Documents | DOM nodes | JS listeners |
+| --- | ---: | ---: | ---: | ---: |
+| Before | 1 | 9 | 5,885 | 1,053 |
+| Before | 25 | 105 | 54,758 | 9,197 |
+| With registry and shortcut cleanup | 1 | 5 | 2,589 | 431 |
+| With registry and shortcut cleanup | 25 | 5 | 2,590 | 431 |
+| With registry and shortcut cleanup | 400 | 5 | 2,605 | 431 |
+| With registry and shortcut cleanup | 500 | 5 | 2,605 | 431 |
+
+The 4×8 probe took 651.9 s. The separate 1×1 probe took 136.3 s. Both ended with zero page errors and zero foreign requests. Subsequent coverage after extending cleanup to the other course tabs and PDF drag/resize handlers used six cycles in each of the seven layouts. Different loads and renderer configurations preclude a speed comparison or a Linux PSS estimate.
+
+For the authoritative run on Linux with the workflow dependencies, run `xvfb-run -a -s "-screen 0 1920x1200x24" python -m tools.window_soak --cycles 100 --cells all --probe --out soak-report.json` then the same command with `--cycles 500 --cells 1x1,4x8 --out soak-long-500.json` instead of the 100-cycle arguments. Compare the closed samples at cycles 1, 100, 400 and 500, the detached counts and the long trend. Retain the native renderer, OS window and worker checks. Local browser diagnostics never replace this run.

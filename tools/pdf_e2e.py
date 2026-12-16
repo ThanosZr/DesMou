@@ -146,7 +146,7 @@ def run_pdf(browser, server, refs, expected=None):
             assert state(page) == expected
             assert ready('left', 1, 150) == [480, 360]
             assert ready('right', 2, 125) == [400, 300]
-            assert not errors and not foreign
+            assert not errors and not foreign, {'page_errors': len(errors), 'foreign_requests': len(foreign)}
             return {'restart': 'passed'}
         tool(page, '#view-menu summary').click(); confirm_click(page, '#reset-layout'); assert_clean(page)
         tool(page, '#view-menu summary').click()

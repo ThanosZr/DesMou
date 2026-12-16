@@ -480,6 +480,7 @@ function docsCourseDocs(panel,c,t){
     if(typeof childNonce!=='undefined'&&childNonce)return;
     const box=node('div');box.className='docs-course';box.dataset.course=c.id;box._course=c;box._tab=t;
     docsCourseBoxes.add(box);panel.append(box);docsCourseDraw(box);if(!docsList)docsRefresh();
+    return ()=>docsCourseBoxes.delete(box);
 }
 function docsCourseDraw(box){
     const c=box._course,t=box._tab;box.replaceChildren(node('h2',dsw('courseDocs')));

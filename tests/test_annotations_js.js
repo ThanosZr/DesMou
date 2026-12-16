@@ -47,4 +47,20 @@ eq(run(`annName({snapshot:'a', path:'x/y/θέματα.pdf', blob:'${B}'})`), 'θ
 eq(run('/^[0-9a-f]{16}$/.test(annNoteId())'), true, 'note ids');
 eq(run(`[aw('add', {p: 3}), aw('comments', {n: 2, p: '1, 3'}), aw('badge', {n: 4})]`), ['Προσθήκη στη σελ. 3', '2 σχόλια · σελίδες 1, 3', '💬 4'], 'labels');
 assert.ok(!/innerHTML|outerHTML|insertAdjacentHTML|\beval\(|new Function/.test(web('annotations.js')), 'no HTML strings or eval'); checks++;
+// Two panels may share a file. Unmounting one releases only its own view.
+eq(run(`(()=>{
+  globalThis.node = () => ({ setAttribute() {} });
+  annLoad = () => Promise.resolve();
+  let draws = 0;
+  annDraw = () => { draws++; };
+  const handlers = new Set();
+  const image = { addEventListener(k,f){handlers.add(f);}, removeEventListener(k,f){handlers.delete(f);} };
+  const ctx = { image, stage: { append() {} } };
+  const t = { ref: { blob: 'b'.repeat(40) } };
+  const a = annMount({},t,ctx), b = annMount({},t,{...ctx,media:'image'});
+  a.cleanup(); a.cleanup(); a.draw(); b.draw();
+  const before = [annViews.size, annViews.has(b), handlers.size, draws];
+  b.cleanup();
+  return [...before, annViews.size, handlers.size];
+})()`), [1,true,1,3,0,0], 'one registration per live view and no further draws after cleanup');
 console.log(JSON.stringify({ test_annotations_js: 'passed', checks }));

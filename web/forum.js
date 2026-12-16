@@ -207,7 +207,7 @@ Object.assign(forumWords.el,{t_where:'Στο Forum',t_default:'προεπιλο�
     t_title:'Τίτλος',t_add:'Προσθήκη',t_none:'Κανένα ακόμη.',t_bad:'Χρειάζεται σύνδεσμος στο {n}.',t_full:'Έως 12 νήματα ανά μάθημα.',
     t_note:'Το DesMou δεν διαβάζει το Forum: οι σύνδεσμοί του ανοίγουν στο παράθυρο Forum.',t_noBoard:'Δεν είναι γνωστή ενότητα του Forum για αυτό το μάθημα· όρισε μία παρακάτω.',t_remove:'Αφαίρεση'});
 const forumTabs=new Map(); // body -> course, redrawn when the settings change
-function forumCourseTab(body,c){forumTabs.set(body,c);forumCourseTabDraw(body,c);}
+function forumCourseTab(body,c){forumTabs.set(body,c);forumCourseTabDraw(body,c);return ()=>forumTabs.delete(body);}
 function forumTabsDraw(){for(const [b,c] of [...forumTabs]){if(!b.isConnected){forumTabs.delete(b);continue;}forumCourseTabDraw(b,c);}}
 function forumCourseTabDraw(body,c){
     const f=settingsValue.forum,host=forumHost(f.url),root=node('div');root.className='forum-tab';root.dataset.forumTab=c.id;

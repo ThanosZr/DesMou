@@ -508,6 +508,15 @@ async function studyOpen(doc,item,exam,review={},number){
         }
     };
     dialog.addEventListener('cancel',e=>{e.preventDefault();requestClose();});
+    // A focused editor may consume Escape without a native dialog cancel.
+    // Use the same dirty/save guard as Close. Leave nested tools and IME alone.
+    dialog.addEventListener('keydown',e=>{
+        if(e.key!=='Escape'||e.defaultPrevented||e.isComposing||e.keyCode===229||
+            e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||!dialog.open)return;
+        if(e.target!==draft&&!editors.some(editor=>editor.input===e.target))return;
+        e.preventDefault();e.stopPropagation();
+        if(!e.repeat)requestClose();
+    });
     const close=act(studyWord('close'),requestClose);close.autofocus=true;head.append(names,close);
     const meta=el('details',null,'study-source');meta.append(el('summary',studyWord('source')),
         el('p',ref.repo+' · '+ref.path),el('code',ref.sha));

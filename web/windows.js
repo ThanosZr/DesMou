@@ -389,6 +389,7 @@ function auxEvacuate(host) {
     if (m.panel.ownerDocument === host.doc) {
       if (m.panel.isConnected) m.scroll = m.panel.scrollTop;
       document.adoptNode(m.panel);
+      m.panel.onDocumentChange?.();
     }
 }
 function auxClosed(host) {

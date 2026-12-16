@@ -55,13 +55,14 @@ function filePanel(panel,t){
         row(fvw('sha'),info.sha256);
         return dl;
     }
+    let notes=null;
     function drawImage(){
         const img=node('img');img.alt=dockTitle(t);img.draggable=false;img.className='fv-image';img.hidden=true;/* shown once decoded (no pins on an empty stage) */
         // T007 slice 7 (D133): the image sits in a stage with the comment pins; the stage turns,
         // so the pins stay on their place of the image (their labels are turned back upright).
         const stage=node('div');stage.className='ann-stage fv-stage';stage.append(img);
         const box=node('div');box.className='pdf-viewport fv-viewport';box.append(stage);
-        const notes=typeof annMount==='function'?annMount(panel,t,{stage,image:img,goto:()=>{},media:'image',rotation:()=>rotate}):null;
+        notes=typeof annMount==='function'?annMount(panel,t,{stage,image:img,goto:()=>{},media:'image',rotation:()=>rotate}):null;
         const apply=()=>{img.style.width=fit?'':Math.round(img.naturalWidth*t.zoom/100)+'px';img.style.maxWidth=fit?'100%':'none';stage.style.transform=rotate?'rotate('+rotate+'deg)':'';
             // A quarter turn swaps the visible width and height around the centre: room for the
             // turned image, else its top and left were cut off by the view (slice 2 defect, D133).
@@ -129,6 +130,6 @@ function filePanel(panel,t){
             else if(info.kind==='pdf'){panel.replaceChildren();pdfPanel(panel,t);}else drawOther();
         }catch(e){if(!disposed&&e?.name!=='AbortError'){status.textContent=fvw('failed');panel.dataset.fileError='network';}}
     }
-    panel.cleanup=()=>{disposed=true;controller.abort();clear();};
+    panel.cleanup=()=>{disposed=true;controller.abort();notes?.cleanup();clear();};
     load();
 }

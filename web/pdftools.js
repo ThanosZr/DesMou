@@ -204,7 +204,17 @@ function ptMount(panel,t,ctx){
     panel.addEventListener('keydown',keys);
     // Ctrl+F with nothing focused (after a click on the page's margin): the focused view's find.
     const loose=e=>{if((e.ctrlKey||e.metaKey)&&!e.altKey&&(e.key==='f'||e.key==='F')&&(!e.target||e.target===doc().body||e.target===doc().documentElement)&&typeof dockFocus!=='undefined'&&dockFocus===t.id&&panel.isConnected){e.preventDefault();openFind();}};
-    doc().addEventListener?.('keydown',loose);
+    // Adoption changes ownerDocument. Unsubscribe from the document we actually
+    // registered with, including when a popup closes before the next render.
+    let keyDoc;
+    panel.onDocumentChange=()=>{
+        if(keyDoc===doc())return;
+        if(keyDoc)pictureUp();
+        keyDoc?.removeEventListener?.('keydown',loose);
+        keyDoc=doc();
+        keyDoc.addEventListener?.('keydown',loose);
+        watch();
+    };
     const say=(text)=>{ctx.status.textContent=text;};
     const ocr=el('div','','pt-ocr');ocr.hidden=true;ocr.dataset.pt='ocrPanel';ocr.setAttribute('role','region');
     let ocrReady=false,ocrBusy=false,ocrSize=384;
@@ -230,7 +240,7 @@ function ptMount(panel,t,ctx){
         if(state.disposed||d===watched||typeof RO!=='function')return;
         observer?.disconnect();watched=d;observer=new RO(resized);observer.observe(ctx.image);
     };
-    watch();
+    panel.onDocumentChange();
 
     function setMode(m){
         state.mode=m;for(const b of modes)b.setAttribute('aria-pressed',String(b.dataset.ptMode===m));
@@ -374,7 +384,7 @@ function ptMount(panel,t,ctx){
         const handle=e.target?.dataset?.ptHandle||null;
         if(state.selected!==item.id){state.selected=item.id;drawPics();}
         const box=[...pics.children].find(c=>c.dataset?.ptItem===item.id);
-        moving={item,handle,box,start:point(e),origin:item.points.slice(),points:item.points.slice()};
+        moving={owner:doc(),item,handle,box,start:point(e),origin:item.points.slice(),points:item.points.slice()};
         doc().addEventListener?.('pointermove',pictureMove);doc().addEventListener?.('pointerup',pictureUp);doc().addEventListener?.('pointercancel',pictureUp);
     }
     function pictureMove(e){
@@ -398,8 +408,9 @@ function ptMount(panel,t,ctx){
     }
     function pictureUp(){
         const m=moving;moving=null;
-        doc().removeEventListener?.('pointermove',pictureMove);doc().removeEventListener?.('pointerup',pictureUp);doc().removeEventListener?.('pointercancel',pictureUp);
-        if(!m||!store||m.points.every((v,i)=>v===m.origin[i]))return;
+        if(!m)return;
+        m.owner.removeEventListener?.('pointermove',pictureMove);m.owner.removeEventListener?.('pointerup',pictureUp);m.owner.removeEventListener?.('pointercancel',pictureUp);
+        if(!store||m.points.every((v,i)=>v===m.origin[i]))return;
         remember();store.deleted.add(m.item.id);   // our version wins over another view's older one when the write conflicts
         store.items=store.items.map(i=>i.id===m.item.id?{...i,points:m.points}:i);drawInk();ptSave(key,t.ref);
     }
@@ -565,7 +576,7 @@ function ptMount(panel,t,ctx){
             catch{textLayer.replaceChildren();}
         },
         clear(){textLayer.replaceChildren();hitLayer.replaceChildren();svg.replaceChildren();notes.replaceChildren();pics.replaceChildren();},
-        cleanup(){state.disposed=true;exporting?.abort();panel.removeEventListener('paste',pasted);pictureUp();observer?.disconnect();clearTimeout(later);clearTimeout(timer);panel.removeEventListener('keydown',keys);doc().removeEventListener?.('keydown',loose);if(store)store.views.delete(view);closeEditor(true);},
+        cleanup(){state.disposed=true;exporting?.abort();panel.removeEventListener('paste',pasted);pictureUp();observer?.disconnect();clearTimeout(later);clearTimeout(timer);panel.removeEventListener('keydown',keys);keyDoc?.removeEventListener?.('keydown',loose);keyDoc=null;delete panel.onDocumentChange;if(store)store.views.delete(view);closeEditor(true);},
         state,ptRuns,ptRects
     };
 }

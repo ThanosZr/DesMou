@@ -269,6 +269,7 @@ function inboxCourseFiles(panel,c){
     const box=node('div');box.className='course-files';box.dataset.courseFiles=c.id;
     inboxCourseBoxes.add(box);inboxCourseDraw(box);panel.append(box);
     if(!inboxFiles&&!inboxLoading)inboxRefresh();
+    return ()=>inboxCourseBoxes.delete(box);
 }
 function inboxCourseDraw(box){
     const id=box.dataset.courseFiles,rows=(inboxFiles?.attachments||[]).filter(a=>a.course_id===id);

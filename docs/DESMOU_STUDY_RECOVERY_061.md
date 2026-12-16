@@ -32,3 +32,9 @@
 ## Verified parent
 
 `lab-desmou-0.60.0-study-history` at `e56b8ba45c7789fa59d3f9adec8894c882d1353a`, tree `a3212827b38ca602a2aef964616770c91abb4f75`, passed [Foundation](https://github.com/ThanosZr/DesMou/actions/runs/49674824506) 4/4, [Package](https://github.com/ThanosZr/DesMou/actions/runs/49674824316) 3/3, [Portable WASM](https://github.com/ThanosZr/DesMou/actions/runs/49674824612) 3/3 and [Browser](https://github.com/ThanosZr/DesMou/actions/runs/49674825166) 12/12 on attempt 2. Checkout SHA matched all 22 jobs. Main remained at `59355b23e4d4366a9a84c3b9a07d4e3e543b2883`. Keep the 0.59 branch separate. Record the new lab SHA and checks in the handoff. Main requires separate owner approval.
+
+## Διορθώσεις D527–D529
+
+Με την εστίαση στο πρόχειρο ή σε σημείωση, το Escape χρησιμοποιεί τον ίδιο έλεγχο με το **Κλείσιμο**. Η ακύρωση της επιβεβαίωσης διατηρεί και τα δύο πεδία. Το Ctrl+F ακολουθεί την προβολή PDF στη μετακίνησή της σε άλλο παράθυρο. Η επιστροφή από το Forum στα θέματα παραμένει σταθερή όταν ανανεωθούν οι ρυθμίσεις.
+
+Στο αρχικό `1c499d032685e75ef5060c9315109a1776eefbab` πέρασαν 20 από τα 22 jobs. Το [WebKit](https://github.com/ThanosZr/DesMou/actions/runs/49683366895/job/153047929616) και η [δοκιμή παραθύρων](https://github.com/ThanosZr/DesMou/actions/runs/49683366895/job/153047929852) χρειάζονται επαλήθευση σε νέο SHA. Δες [έλεγχο αλλαγών](DESMOU_TESTING.md) και [μετρήσεις](DESMOU_OPTIMIZATION_02.md). Η τοπική δοκιμή με Chrome δεν πιστοποιεί WebKit, πραγματικό κινητό ή αναγνώστη οθόνης.
