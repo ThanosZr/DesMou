@@ -274,6 +274,14 @@ class Study(unittest.TestCase):
                              [v['value']['figure_set'] for v in [selected, *reversed(variants[1:])]])
             self.assertTrue(all(set(i) == {'revision', 'updated', 'fingerprint'} for i in summaries))
             match = dict(query, revision=selected['revision'], match=selected['value']['figure_set'])
+            progress = dict(query, revision=selected['revision'], progress=selected['value']['figure_set'])
+            self.assertEqual(self.api.study_matches(progress), {'revision': selected['revision'], 'completed': 1})
+            empty = dict(query, revision=variants[1]['revision'], progress=variants[1]['value']['figure_set'])
+            self.assertEqual(self.api.study_matches(empty), {'revision': variants[1]['revision'], 'completed': 0})
+            for bad in (dict(progress, before=None), dict(progress, progress=True),
+                        dict(progress, match=progress['progress']), dict(progress, field='attempt')):
+                with self.assertRaises(ValueError):
+                    self.api.study_matches(bad)
             result = self.api.study_matches(match)
             self.assertEqual(result['study'], selected)
             self.assertEqual(result['studyFigures'], {FIGURE: blob_id(question), other: blob_id(signal_png())})
@@ -290,6 +298,10 @@ class Study(unittest.TestCase):
                         dict(match, expected='stale'), dict(match, fingerprint='0'*64)):
                 with self.assertRaises(RevisionConflict):
                     self.api.study_matches(bad)
+                preview = dict(bad)
+                preview['progress'] = preview.pop('match')
+                with self.assertRaises(RevisionConflict):
+                    self.api.study_matches(preview)
         self.assertTrue(compare(snapshot, sha, self.root))
         destination = self.root / 'reopened'
         restored = restore(snapshot, sha, destination)
@@ -303,10 +315,66 @@ class Study(unittest.TestCase):
         self.assertNotIn(summaries[0], self.api.study_matches(dict(query, before=None))['items'])
         with self.assertRaises(RevisionConflict):
             self.api.study_matches(match)
+        with self.assertRaises(RevisionConflict):
+            self.api.study_matches(progress)
         self.api._published['truncated'] = True
+        with self.assertRaises(RevisionConflict):
+            self.api.study_matches(empty)
         with self.assertRaises(RevisionConflict):
             self.api.study_matches(dict(query, before=None))
         self.assertEqual(self.api.study_read({'id': original})['value'], root['value'])
+
+    def test_progress_after_s007_restore_edit_and_offline_restart(self):
+        from tools.study_rehearsal import prepare
+        from tools.study_e2e import PATH as path, FIGURE
+        from tools.library_recovery import restore, compare, audit
+
+        kit, dest = self.root / 'kit', self.root / 'trial'
+        digest = prepare(kit, statement=True, variants=True)
+        db = kit / 'exercise.sqlite3'
+        restore(db, digest, dest)
+
+        def start():
+            api = WorkflowAPI(dest, Documents(dest), credentials=Credentials(MemoryStore()))
+            api.community = CommunityFiles(dest)
+            return api
+
+        api = start()
+        api.set_config({'value': {'repo': REPO, 'client_id': 'Iv23liFAKEFAKEFAKE00', 'app': '',
+                                  'window': 'browser', 'keep_signin': False}, 'expected': None})
+        folder = path.rsplit('/', 1)[0] + '/'
+        data = (kit / 'current.md').read_bytes()
+        self.fake.put_file(REPO, path, data, 'Owner')
+        self.fake.put_file(REPO, folder + FIGURE, (kit / 'original.png').read_bytes(), 'Owner')
+        self.fake.put_file(REPO, folder + 'figures/extra.png', (kit / 'signal.png').read_bytes(), 'Owner')
+        api.board_state({'refresh': True})
+        opened = api.published_open(dict(path=path, sha=blob_id(data)), study_source=True)
+        root = opened['study']
+        query = dict(id=root['id'], expected=root['revision'], fingerprint=opened['variant']['fingerprint'],
+                     slots=[study.figure_slot(root['id'], FIGURE)])
+        calls = len(self.fake.calls)
+        choices = api.study_matches(dict(query, before=None))['items']
+        self.assertEqual(len(choices), 1)
+        item = choices[0]
+        preview = dict(query, progress=item['fingerprint'], revision=item['revision'])
+        self.assertEqual(api.study_matches(preview), {'revision': item['revision'], 'completed': 0})
+        self.assertTrue(compare(db, digest, dest))
+        ident = study.variant_key(root['id'], item['fingerprint'])
+        line = data.decode().splitlines().index('### Βήμα 1 · Ορισμός της ενέργειας') + 1
+        updated = api.study_note(dict(id=ident, expected=item['revision'], line=line, done=True))
+        again = start()
+        with self.assertRaises(RevisionConflict):
+            again.study_matches(preview)
+        with self.assertRaises(RevisionConflict):
+            again.study_matches(dict(query, match=item['fingerprint'], revision=item['revision']))
+        after = again.study_matches(dict(query, before=None))['items'][0]
+        self.assertEqual(after['revision'], updated['revision'])
+        self.assertEqual(again.study_matches(dict(preview, revision=after['revision'])),
+                         {'revision': updated['revision'], 'completed': 1})
+        self.assertEqual(len(self.fake.calls), calls)
+        changes = audit(db, digest, dest)
+        self.assertEqual(changes['study']['changed'], 1)
+        self.assertEqual(sum(sum(row.values()) for row in changes.values()), 1)
 
     def test_image_choice_rechecks_listing_revision_and_original_without_backfill(self):
         from tools.study_e2e import FIGURE, ILLUSTRATED, signal_png

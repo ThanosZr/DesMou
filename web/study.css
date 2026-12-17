@@ -191,5 +191,9 @@
 .study-matches p{font-size:.92rem;margin:4px 0 12px}
 .study-matches>div,.study-matches>div>div{display:flex;flex-wrap:wrap;gap:8px}
 .study-matches button{min-height:44px;background:var(--k-ffffff)}
-.study-matches .study-match{width:100%;display:flex;gap:4px 12px;align-items:center;justify-content:space-between;flex-wrap:wrap;color:var(--k-0f766e)}
+.study-matches .study-match-row{width:100%;align-items:center;gap:4px 10px}
+.study-match-row+.study-match-row{padding-top:8px;border-top:1px solid var(--k-8cb8c52b)}
+.study-matches .study-progress{background:transparent;color:var(--k-0f766e);font-size:.9rem}
+.study-progress-count{font-size:.9rem;font-weight:600;overflow-wrap:anywhere}
+.study-matches .study-match{flex:1 1 330px;min-width:0;display:flex;gap:4px 12px;align-items:center;justify-content:space-between;flex-wrap:wrap;color:var(--k-0f766e)}
 .study-match span,.study-match code{font-size:.85rem;color:var(--k-536d81);font-weight:500}

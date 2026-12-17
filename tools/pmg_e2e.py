@@ -10,6 +10,7 @@ removed copy reads nothing written after; an invitation from a friend's group (t
 that still opens the public category and now also the private group; Greek; the dark scheme; the narrow layout. The page makes no request outside its own origin,
 only POSTs to /api/pm/, and raises no error.
 """
+from tools.e2e_wait import wait_js
 from tools.e2e_engine import launch as launch_engine  # USER D257: chromium, firefox or webkit
 import json
 import os
@@ -201,7 +202,7 @@ def run(browser, root, out):
             expect(page.locator('.chat-dialog')).to_have_count(0)
             # The dialog closes before pmDo receives and renders the new group.
             # Wait for the selected group and the exact member, not the closed dialog.
-            page.wait_for_function(
+            wait_js(page,
                 """([id, member]) => pmState.group === id &&
                     pmgGroup(id)?.members.some(m => m.id === member && m.admin)""",
                 arg=[made[0]['id'], zoe_id], timeout=5000)

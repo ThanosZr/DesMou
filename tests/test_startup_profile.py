@@ -13,6 +13,19 @@ class Profile(unittest.TestCase):
                          'document_to_last_asset_ms': 2000, 'last_asset_to_ready_ms': 1000,
                          'ready_to_usable_ms': 1000, 'spawn_to_usable_ms': 5000})
 
+    def test_initial_claim_at_deadline_is_not_overwritten(self):
+        p = StartupProfile()
+        p.mark('spawn')
+        p.mark('document')
+        p.mark('asset')
+        p.claim(0)
+        p.claim(-1)
+        p.mark('ready')
+        p.mark('usable')
+        self.assertEqual(p.diagnostic(elapsed=True)['claim'], 'in_time')
+        self.assertEqual(p.snapshot()['claim_margin_ms'], 0)
+        self.assertGreaterEqual(p.snapshot()['spawn_to_claim_check_ms'], 0)
+
     def test_missing_markers(self):
         with self.assertRaises(ValueError): StartupProfile().snapshot()
 

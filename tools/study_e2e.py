@@ -139,6 +139,9 @@ def check_statement_images(page, api, fake):
         ref = api.published_open(request, study_source=True)
         variant = api.study_variant(dict(id=original['id'], expected=original['revision'],
                                          fingerprint=ref['variant']['fingerprint']))
+        if index == 0:
+            line = text.splitlines().index('### Βήμα 1 · Ορισμός της ενέργειας') + 1
+            variant = api.study_note(dict(id=variant['id'], expected=variant['revision'], line=line, done=True))
         saved_sets.append(api.study_attempt(dict(id=variant['id'], expected=variant['revision'],
                                                  text='Hidden attempt %d' % index)))
     fake.put_file(REPO, folder + answer, signal_png(), 'Owner')
@@ -150,6 +153,20 @@ def check_statement_images(page, api, fake):
     expect(choice).not_to_contain_text('Original draft')
     assert choice.evaluate('d => d.scrollWidth <= d.clientWidth + 1')
     expect(matches.last).to_contain_text(saved_sets[0]['value']['figure_set'][:10])
+    progress = choice.locator('.study-progress')
+    counts = choice.locator('.study-progress-count')
+    expect(choice.locator('.study-progress[aria-expanded=true]')).to_have_count(0)
+    progress.last.press('Enter')
+    expect(counts.last).to_have_text('Ολοκληρωμένα βήματα · 1')
+    expect(counts.first).to_be_hidden()
+    expect(progress.last).to_be_focused()
+    expect(choice).not_to_contain_text('Hidden attempt')
+    expect(choice.locator('img')).to_have_count(0)
+    assert choice.evaluate('d => d.scrollWidth <= d.clientWidth + 1')
+    progress.last.press('Space')
+    expect(counts.last).to_be_empty()
+    progress.first.press('Enter')
+    expect(counts.first).to_have_text('Ολοκληρωμένα βήματα · 0')
     matches.last.press('Enter')
     expect(images).to_be_visible()
     expect(steps).to_be_hidden()
@@ -570,7 +587,7 @@ def run(browser, server, fake, screenshots=None):
     context.close()
     return {'steps': 3, 'source_line': line, 'revision_history': 2, 'conflict_draft_preserved': True,
             'foreign_requests': 0, 'repository_writes': 0, 'mobile_width': 390, 'inline_pdf_pages': 2,
-            'local_source': True, 'local_statement': True, 'local_image': True, 'separate_images': True, 'statement_only': True, 'statement_matches': 2,
+            'local_source': True, 'local_statement': True, 'local_image': True, 'separate_images': True, 'statement_only': True, 'statement_matches': 2, 'progress_preview': True,
             'private_shelf_edit': True, 'independent_step_conflicts': True, 'local_revision_search': True, 'private_notes_to_editor': True}
 
 

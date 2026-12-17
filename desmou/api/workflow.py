@@ -706,7 +706,10 @@ class WorkflowAPI:
     def study_matches(self, request):
         """Local discovery and explicit read only. Never create or repair a missing study."""
         common = {'id', 'expected', 'fingerprint', 'slots'}
-        if type(request) is not dict or set(request) not in (common | {'before'}, common | {'match', 'revision'}):
+        # A distinct request shape prevents an older server from treating a
+        # progress preview as permission to disclose the entire study.
+        if type(request) is not dict or set(request) not in (
+                common | {'before'}, common | {'match', 'revision'}, common | {'progress', 'revision'}):
             raise ValueError('invalid study match')
         slots = request['slots']
         if (type(slots) is not list or not 1 <= len(slots) <= package.MAX_FILES
@@ -724,7 +727,7 @@ class WorkflowAPI:
             required = {slot: items[slot] for slot in slots}
             if 'before' in request:
                 return study.statement_matches(self.library, original, required, current, before)
-            match = request['match']
+            match = request['progress'] if 'progress' in request else request['match']
             if (type(match) is not str or not re.fullmatch('[0-9a-f]{64}', match)
                     or type(request['revision']) is not str):
                 raise ValueError('invalid study selection')
@@ -737,6 +740,8 @@ class WorkflowAPI:
             if (not row or not row.value or row.value.get('figure_set') != match
                     or row.revision != request['revision']):
                 raise RevisionConflict('study revision conflict')
+            if 'progress' in request:
+                return {'revision': row.revision, 'completed': len(row.value.get('done', []))}
             # Even a caller omitting a slot cannot substitute a different image.
             matched = {name: blob for name, blob in files if saved.get(study.figure_slot(original, name)) == blob}
             return {'study': {'id': ident, 'revision': row.revision, 'value': row.value}, 'studyFigures': matched}

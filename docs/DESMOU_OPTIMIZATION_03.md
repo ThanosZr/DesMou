@@ -154,3 +154,34 @@ Windows Chrome 159.0.8154.59, 500 cycles per arm, 4001 verified loads each. The 
 Each sample had three documents, 2310 nodes, 362 listeners and one live URL. All arms closed with zero URLs and no page or outside request errors. Each memory column shows initial KiB and signed slope in KiB per 100 cycles. Both orders placed headers highest, consume in between, and reuse close to replay. Compared to consuming the same successful responses, leaving their bodies unread added 39061.2 and 40286.0 KiB per 100 cycles in the renderer group. Timing and the observation tools themselves may affect retention. Nothing here proves a leak or a production improvement.
 
 Next, isolate routing instrumentation with the same successful response and duration, keeping network isolation and request counting intact. Retain the successful viewer cache as the ordinary workload. Test handling of non-success bodies independently before considering a product change. Do not equate synthetic repeated fetches, application reloads and the Linux window sessions.
+
+### 0.69.0 · Linux observations retained separately
+
+Chrome 158.0.8127.88. Each cell gives total browser PSS / renderer PSS slopes in KiB per 100 cycles, at cycles 100 through 500. The first pair in each content comparison ran PDFs before courses. The mixed series has a different workload.
+
+| Browser run | Mixed 1×1 | Mixed 4×8 | PDF minus courses 4×8 | PDF minus courses 0×8 |
+| --- | ---: | ---: | ---: | ---: |
+| [Initial](https://github.com/ThanosZr/DesMou/actions/runs/50137294636) | 21425.3 / 6984.2 | 43893.6 / 36372.4 | 28997.9 / 19858.4 | 25831.6 / 5066.6 |
+| [D565](https://github.com/ThanosZr/DesMou/actions/runs/50146139482) | 21939.5 / 8939.7 | 40097.3 / 32225.1 | 31193.7 / 22251.3 | 22742.8 / 7253.4 |
+| [D566](https://github.com/ThanosZr/DesMou/actions/runs/50164156128) | 18531.0 / 5641.0 | 44698.3 / 35867.4 | 27108.8 / 17818.1 | 25670.1 / 4559.8 |
+
+The certified D566 [mixed](https://github.com/ThanosZr/DesMou/actions/runs/50164156128/job/154694768178) 4×8 series lasted 454.8 s with 12 processes at each point. The [4×8](https://github.com/ThanosZr/DesMou/actions/runs/50164156128/job/154694768033) comparison showed more of the difference in renderers. In [tabs](https://github.com/ThanosZr/DesMou/actions/runs/50164156128/job/154694768091) the main process contributed 18024.7. The PDF run there counted 13 processes at 400 and 12 elsewhere. Keep Linux PSS distinct from Windows private memory.
+
+### 0.70.0 · OPT-094 · Does Playwright routing explain the growth?
+
+Run `python -m tools.study_redraw --routes headers` on Windows. The independent variable is the Playwright route callback and its interception machinery. Both paths count requests from the context and the page. Both block service workers and disable browser HTTP caching. The same loopback proxy refuses traffic outside the exact test origin. In a separate control Chrome reached the allowed port and the proxy rejected a second local port before its server received any request.
+
+Use fresh Chrome processes in routed, direct, direct, routed order. Five blocks of 800 redraws follow the baseline. Each block targets 24 seconds including idle time before memory sampling. The inner 20 ms target, overruns and actual work time remain visible. Exclude an incomplete block, a missed block deadline or a counter mismatch. A normal viewer uses the first 870-byte successful response and reads the text once. Only the synthetic headers arm requests another 4000 responses and leaves their bodies unread. The consume arm reads each body. Failed responses and the old unavailable-text run belong outside this comparison.
+
+Windows Chrome 159.0.8154.59, successful headers, 500 cycles per row. Each memory column shows initial KiB and change in KiB per 100 cycles fitted to points 100 through 500. The active time excludes block padding and sampling. All five blocks met the target in each included run.
+
+| Order | Route | Browser | Three renderers | GPU | Active s | Missed 20 ms targets |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | routed | 40368 / +2392.4 | 112392 / +76250.4 | 173300 / −2366.4 | 87.7 | 538 |
+| 2 | direct | 39336 / +2362.8 | 116624 / +80678.4 | 177920 / −1466.0 | 83.6 | 193 |
+| 3 | direct | 40064 / +2245.2 | 113896 / +78113.6 | 171392 / −1812.8 | 91.9 | 914 |
+| 4 | routed | 41188 / +2410.8 | 112556 / +77228.4 | 176464 / −2766.0 | 93.6 | 1051 |
+
+All four included sessions observed 4001 successful text requests with 4001 or zero route callbacks respectively. No page errors, outside requests or outstanding URLs at close. Excluded an early incomplete routed run with unknown cause and one incomplete direct run with a fetch failure. Restarted the reverse pair in fresh sessions. Other checks overlapped some measurements. A preliminary smoke run failed at cleanup without isolating the reason. The revised check distinguishes local object URLs and data URLs from outside traffic.
+
+Renderer growth persisted when the Playwright route was absent. The two direct slopes exceeded the corresponding routed slopes by 4428.0 and 885.2. The browser still emitted request events in both configurations. These observations cannot establish a leak, a causal difference between routes or any improvement to normal viewer use. Compare consumption and single-read controls separately before investigating the failed-response path.

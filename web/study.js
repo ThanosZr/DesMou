@@ -19,6 +19,7 @@ const studyWords={
         unknownSet:'Το κείμενο έμεινε ίδιο. Δεν μπορούμε να επιβεβαιώσουμε ότι οι εικόνες της εκφώνησης ταιριάζουν με τις αρχικές.',
         sameStatement:'Μελέτες με τις ίδιες εικόνες εκφώνησης',
         differentFiles:'Διάλεξε μελέτη με βάση την τελευταία αποθήκευση ή τον κωδικό της. Άλλες εικόνες μπορεί να διαφέρουν.',
+        myProgress:'Η πρόοδός μου',hideProgress:'Απόκρυψη προόδου',
         resumeMatch:'Συνέχεια',matchHelp:'Οι εικόνες της εκφώνησης ταιριάζουν. Εικόνες της λύσης που έχουν αλλάξει δεν θα εμφανιστούν.',
         matchesFailed:'Δεν ήταν δυνατός ο έλεγχος παλιότερων μελετών. Δες τις Εκδόσεις θέματος στα Έγγραφα.',
         separateWork:'Κάθε μελέτη έχει δικό της πρόχειρο, σημειώσεις, πρόοδο και σελιδοδείκτες.',
@@ -115,6 +116,7 @@ const studyWords={
         unknownSet:'The text is unchanged. We could not verify that the statement images match the originals.',
         sameStatement:'Studies with the same statement images',
         differentFiles:'Choose a study by its last save time or code. Other images may differ.',
+        myProgress:'My progress',hideProgress:'Hide progress',
         resumeMatch:'Continue',matchHelp:'The statement images match. Changed solution images will stay hidden.',
         matchesFailed:'Could not check earlier studies. See the problem versions in Documents.',
         separateWork:'Each study has its own draft, notes, progress and bookmarks.',
@@ -1085,7 +1087,7 @@ function studyImageChoice(doc,ref,exam,review,route,request,parsed){
     if(ref.lookupError)status.textContent=studyWord(ref.lookupError);
     if(ref.variant){
         const {exists,fingerprint}=ref.variant;
-        const matches=el('section'),rows=el('div'),pages=[null];
+        const matches=el('section'),rows=el('div'),pages=[null],disclosures=[];
         const current=action(exists?'resumeSet':'startSet',()=>select(current));
         choices.append(current);
         const controls=()=>[original,current,...rows.querySelectorAll('button')];
@@ -1099,6 +1101,7 @@ function studyImageChoice(doc,ref,exam,review,route,request,parsed){
                 status.textContent='';
             }catch(error){
                 stale=[404,409].includes(error.status);
+                if(stale)for(const display of disclosures)display(null);
                 status.textContent=studyWord(stale?'setChanged':'failed');
             }finally{
                 if(dialog.open){
@@ -1124,13 +1127,45 @@ function studyImageChoice(doc,ref,exam,review,route,request,parsed){
             });
         }
         function showPage(page){
+            disclosures.length=0;
             rows.replaceChildren();
             for(const item of page.items){
                 const date=new Date(item.updated).toLocaleString(lang==='el'?'el-GR':'en-GB',{hour12:false});
                 const resume=action('resumeMatch',()=>select(resume,item));
                 resume.className='study-match';
-                resume.append(el('span',date),el('code',item.fingerprint.slice(0,10)));
-                rows.append(resume);
+                const row=el('div'),code=item.fingerprint.slice(0,10),summary=el('span');
+                row.className='study-match-row';
+                resume.append(el('span',date),el('code',code));
+                summary.id='progress-'+crypto.randomUUID();
+                summary.className='study-progress-count';
+                summary.setAttribute('aria-live','polite');
+                const progress=action('myProgress',()=>{
+                    if(!summary.hidden){display(null);return;}
+                    return run(progress,async()=>{
+                        const result=await wfApi('/api/workflow/study/matches',{
+                            ...ref.query,progress:item.fingerprint,revision:item.revision
+                        });
+                        if(!dialog.open||!row.isConnected)return;
+                        if(result.revision!==item.revision)throw Object.assign(Error('versionChanged'),{status:409});
+                        if(!Number.isInteger(result.completed)||result.completed<0||result.completed>4096)
+                            throw Error('invalid progress');
+                        display(result.completed);
+                    });
+                });
+                progress.className='study-progress';
+                progress.setAttribute('aria-controls',summary.id);
+                function display(count){
+                    const visible=count!==null;
+                    summary.hidden=!visible;
+                    summary.textContent=visible?studyWord('historyDone',count):'';
+                    progress.textContent=studyWord(visible?'hideProgress':'myProgress');
+                    progress.setAttribute('aria-expanded',String(visible));
+                    progress.setAttribute('aria-label',progress.textContent+' · '+code);
+                }
+                disclosures.push(display);
+                display(null);
+                row.append(resume,progress,summary);
+                rows.append(row);
             }
             const nav=el('div');
             function link(key,before,advance){

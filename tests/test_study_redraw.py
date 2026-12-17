@@ -42,3 +42,18 @@ class StudyRedraw(unittest.TestCase):
                     bad = [dict(r) for r in rows]
                     bad[2][key] = not bad[2][key]
                     summarize(bad, 100, arm)
+
+    def test_matched_route_controls_count_wire_calls_and_reject_late_samples(self):
+        for routing in ('direct', 'routed'):
+            rows = self.series()
+            for row in rows:
+                n = row['checks']
+                row.update(textRequests=1, textErrors=0, wire=n, ok=n, bodies=1, hasText=True,
+                           routing=routing, observed=n, intercepted=n if routing == 'routed' else 0,
+                           blockMs=24000, missedBlocks=0)
+            summarize(rows, 100, 'headers', routing)
+            for key in ('routing', 'observed', 'intercepted', 'blockMs', 'missedBlocks'):
+                with self.subTest(key=key, routing=routing), self.assertRaises(ValueError):
+                    broken = [dict(r) for r in rows]
+                    broken[2][key] = 'other' if key == 'routing' else -1
+                    summarize(broken, 100, 'headers', routing)

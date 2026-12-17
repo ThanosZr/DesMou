@@ -219,3 +219,7 @@ Guard Escape in study editors, release closed course and annotation views, move 
 ### 0.69.0 · D566 · 17/12/2026
 
 [Concurrent PDF diagnostics](DESMOU_STUDY_MATCHES_069.md#mixed-pdf-timings) after the D565 parent finished 23/24. Measure the synthetic worker and render interval, reject serial execution and keep Chromium process sampling specific to Chromium. One additional lab push authorized. No runtime, schema, version, workflow or main change.
+
+## 0.70.0 · 18/12/2026 · Optional progress for matching studies
+
+[My progress](DESMOU_STUDY_PROGRESS_070.md) on `lab-desmou-0.70.0-study-progress`, from approved main 0.69.0. D567–D570. Display only the requested completion count. Retain the package identifier 0.5.0, schema 2, original study identities and all CI workflows. Separate launch, PDF and image timings and add the OPT-094 routing control.

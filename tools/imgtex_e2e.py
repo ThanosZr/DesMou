@@ -14,6 +14,7 @@ that solution; a picture dropped on a LaTeX source is added as a figure and offe
 PDF dropped on the box is refused with a message. No page error, no request outside DesMou, and the window's Inbox takes none of the drops.
 """
 import argparse
+from contextlib import contextmanager
 import json
 import os
 import re
@@ -76,6 +77,56 @@ def png_bytes(width, height):
     return b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', width, height, 8, 0, 0, 0, 0)) + chunk(b'IDAT', zlib.compress(rows)) + chunk(b'IEND', b'')
 
 
+@contextmanager
+def _phase(stage):
+    start = time.perf_counter()
+    passed = False
+    try:
+        yield
+        passed = True
+    finally:
+        print(json.dumps({'imgtex_phase': stage, 'passed': passed,
+                          'elapsed_ms': round((time.perf_counter()-start)*1000, 2)}), flush=True)
+
+
+@contextmanager
+def _editor_probe(page):
+    """Observe the 500 x 200 case without inserting a wait before the size assertion."""
+    page.evaluate("""() => {
+        const times = {};
+        let start;
+        function click(e) {
+            if (e.target.closest?.('[data-docs-as-equation]')) start = performance.now();
+        }
+        const observer = new MutationObserver(() => {
+            if (start === undefined) return;
+            const box = document.querySelector('[data-imgtex]');
+            if (!box || !box.getClientRects().length) return;
+            const ms = Math.round((performance.now() - start) * 100) / 100;
+            times.tab_ms ??= ms;
+            if (!box.querySelector('[data-imgtex-size]')?.textContent.includes('500 × 200')) return;
+            times.image_ms ??= ms;
+            if (box.querySelector('[data-imgtex-latex]')?.value) times.result_ms ??= ms;
+        });
+        document.addEventListener('click', click, true);
+        observer.observe(document.body, {subtree:true, childList:true});
+        window.finishEditorProbe = () => {
+            observer.disconnect();
+            document.removeEventListener('click', click, true);
+            delete window.finishEditorProbe;
+            return times;
+        };
+    }""")
+    try:
+        yield
+    finally:
+        try:
+            timings = page.evaluate('() => window.finishEditorProbe()')
+        except Exception:
+            timings = None  # Keep the original assertion if the page closed.
+        print(json.dumps({'imgtex_editor_ms': timings}), flush=True)
+
+
 def run(browser, server):
     from playwright.sync_api import expect
     course, md, tex = seed_documents(server)
@@ -102,19 +153,21 @@ def run(browser, server):
     page.evaluate("() => { settingsValue.imgtex.place = 'tab'; }")
 
     # 1. The box opens from the feature («What DesMou does» / Ctrl+K), with the MOCK model said as such.
-    page.evaluate("() => workspaceOpen('imgtex')")
-    box = page.locator('[data-imgtex]')
-    expect(box.locator('[data-imgtex-drop]')).to_be_visible()
-    expect(box).to_contain_text('MOCK')
+    with _phase('open_tab'):
+        page.evaluate("() => workspaceOpen('imgtex')")
+        box = page.locator('[data-imgtex]')
+        expect(box.locator('[data-imgtex-drop]')).to_be_visible()
+        expect(box).to_contain_text('MOCK')
     out['open'] = 'the box, the MOCK model said'
 
     # 2. A dropped PNG is read at once; the LaTeX is editable and previewed.
-    page.evaluate(DROP, ['[data-imgtex-drop]', 'eq1.png', 640, 220, 'image/png'])
-    latex = box.locator('[data-imgtex-latex]')
-    expect(latex).to_have_value(re.compile(r'^\\frac\{a\}\{b\} \+ \d$'))
-    whole = latex.input_value()
-    expect(box.locator('[data-imgtex-size]')).to_contain_text('640 × 220')
-    expect(box.locator('[data-imgtex-preview]')).not_to_be_empty()
+    with _phase('read_drop'):
+        page.evaluate(DROP, ['[data-imgtex-drop]', 'eq1.png', 640, 220, 'image/png'])
+        latex = box.locator('[data-imgtex-latex]')
+        expect(latex).to_have_value(re.compile(r'^\\frac\{a\}\{b\} \+ \d$'))
+        whole = latex.input_value()
+        expect(box.locator('[data-imgtex-size]')).to_contain_text('640 × 220')
+        expect(box.locator('[data-imgtex-preview]')).not_to_be_empty()
     out['drop'] = 'read at once: %s' % whole
 
     # 3. A box dragged on the picture reads only that part.
@@ -180,9 +233,10 @@ def run(browser, server):
     expect(ask).to_be_visible()
     expect(ask).to_contain_text('dropped.png')
     expect(ask.locator('[data-docs-as-figure]')).to_be_visible()
-    ask.locator('[data-docs-as-equation]').click()
-    expect(box.locator('[data-imgtex-size]')).to_contain_text('500 × 200')
-    expect(latex).to_have_value(re.compile(r'^\\frac\{a\}\{b\} \+ \d$'))
+    with _editor_probe(page):
+        ask.locator('[data-docs-as-equation]').click()
+        expect(box.locator('[data-imgtex-size]')).to_contain_text('500 × 200')
+        expect(latex).to_have_value(re.compile(r'^\\frac\{a\}\{b\} \+ \d$'))
     box.locator('[data-imgtex-insert]').click()
     expect(box.locator('[data-imgtex-status]')).to_contain_text('κέρσορα')
     page.evaluate("(id) => dockOpen('editor', id)", md['id'])
@@ -281,7 +335,7 @@ def run(browser, server):
 
     def close_box():
         page.evaluate("() => { const t = dockTabs().find((v) => v.kind === 'imgtex'); if (t) dockPlace(t.id, 'close'); }")
-        page.wait_for_function("() => !dockTabs().some((v) => v.kind === 'imgtex')")
+        wait_js(page, "() => !dockTabs().some((v) => v.kind === 'imgtex')")
 
     page.evaluate("() => { settingsValue.imgtex.place = 'float'; }")  # the saved default again, before the dialog chooses
     close_box()
@@ -294,11 +348,12 @@ def run(browser, server):
     expect(page.locator('#floats [data-imgtex]')).to_be_visible()
     out['place_float'] = 'default: a floating window at the right of the page'
     close_box()
-    settings_choose(place='tab')
-    page.evaluate("() => workspaceOpen('imgtex')")
-    placed = box_place()
-    require(placed and placed['place'] not in ('float', 'window'), 'as a tab: %r' % placed)
-    expect(page.locator('#floats [data-imgtex]')).to_have_count(0)
+    with _phase('place_tab'):
+        settings_choose(place='tab')
+        page.evaluate("() => workspaceOpen('imgtex')")
+        placed = box_place()
+        require(placed and placed['place'] not in ('float', 'window'), 'as a tab: %r' % placed)
+        expect(page.locator('#floats [data-imgtex]')).to_have_count(0)
     out['place_tab'] = 'as a tab, in the workspace'
     close_box()
     settings_choose(place='window')
@@ -323,9 +378,10 @@ def run(browser, server):
     page.evaluate(DROP, ['.docs-editor-panel .docs-source', 'auto.png', 420, 160, 'image/png'])
     ask = ed.locator('[data-docs-picture]')
     expect(ask).to_be_visible()
-    ask.locator('[data-docs-as-equation]').click()
-    expect(box.locator('[data-imgtex-size]')).to_contain_text('420 × 160')
-    expect(box.locator('[data-imgtex-status]')).to_contain_text('κέρσορα')  # inserted by itself, said
+    with _phase('read_insert'):
+        ask.locator('[data-docs-as-equation]').click()
+        expect(box.locator('[data-imgtex-size]')).to_contain_text('420 × 160')
+        expect(box.locator('[data-imgtex-status]')).to_contain_text('κέρσορα')  # inserted by itself, said
     page.evaluate("(id) => dockOpen('editor', id)", md['id'])
     require(len(src.input_value()) > len(before) and src.input_value().rstrip().endswith('$$'), 'inserted at the caret after the reading: %r -> %r' % (before[-60:], src.input_value()[-120:]))
     settings_choose(after='show')

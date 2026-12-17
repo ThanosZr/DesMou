@@ -3,6 +3,7 @@ from contextlib import contextmanager, nullcontext
 import json
 import time
 
+from desmou.workers.scheduler import JobContext
 from tools.docking_e2e import BrowserRSS, distribution
 from tools.e2e_engine import chromium
 
@@ -23,6 +24,39 @@ def _summary(durations):
     return {**distribution([v * 1000 for v in durations]), 'total_ms': _ms(sum(durations))}
 
 
+class _TimedEvent:
+    def __init__(self, event, clock):
+        self.event, self.clock = event, clock
+        self.durations = []
+
+    def wait(self, seconds):
+        start = self.clock()
+        try:
+            return self.event.wait(seconds)
+        finally:
+            self.durations.append(self.clock() - start)
+
+
+class _MeasuredWait(JobContext):
+    """Run the inherited wait against the original event and checkpoint.
+
+    Only this worker sees the wrappers. The scheduler still owns its real
+    event and job, including when another thread signals a cancellation.
+    """
+    def __init__(self, ctx, clock):
+        self.ctx, self.clock = ctx, clock
+        self.event = _TimedEvent(ctx._job['event'], clock)
+        self._job = {'event': self.event}
+        self.checks = []
+
+    def checkpoint(self, progress=None):
+        start = self.clock()
+        try:
+            return self.ctx.checkpoint(progress)
+        finally:
+            self.checks.append(self.clock() - start)
+
+
 class _Steps:
     """Forward both demo calls unchanged. ctx.wait includes a cancellation check."""
 
@@ -30,6 +64,7 @@ class _Steps:
         self.ctx = ctx
         self.clock = clock
         self.waits = []
+        self.measured = _MeasuredWait(ctx, clock)
         self.updates = []
         self.completed = []
         self.step_durations = []
@@ -42,7 +77,7 @@ class _Steps:
         self.step_start = start
         self.interrupted = 'wait'
         try:
-            self.ctx.wait(seconds)
+            self.measured.wait(seconds)
             self.interrupted = None
         finally:
             self.waits.append(self.clock() - start)
@@ -106,7 +141,9 @@ class MixedTiming:
         report.update(worker_sample=True, submit_to_handler_ms=_ms(entered-created),
                       handler_ms=_ms(stop-start), submit_to_exit_ms=_ms(ended-created),
                       remaining_at_exit_ms=_ms(deadline-ended), requested_ms=_ms(sum(steps.requested)),
-                      waits=_summary(steps.waits), progress_updates=_summary(steps.updates),
+                      waits=_summary(steps.waits), event_waits=_summary(steps.measured.event.durations),
+                      cancellation_checks=_summary(steps.measured.checks),
+                      progress_updates=_summary(steps.updates),
                       whole_steps=_summary(steps.step_durations),
                       completed_steps=len(steps.completed), interrupted=steps.interrupted,
                       handler_to_every_20_ms=[_ms(t-start) for t in steps.completed[19::20]])
@@ -137,6 +174,7 @@ def observe_mixed_job(scheduler, *, clock=time.monotonic, timer=time.perf_counte
     if not (report['state'] == 'succeeded' and report['frames'] == 12
             and report['budget_ms'] == 10000 and report.get('worker_sample')
             and report['completed_steps'] == 80
+            and report['event_waits']['samples'] == report['cancellation_checks']['samples'] == 80
             and report['waits']['samples'] == 80 and report['requested_ms'] == 1600
             and report['progress_updates']['samples'] == 80 and report.get('overlap_ms', 0) > 0):
         raise AssertionError('incomplete or non-concurrent mixed PDF workload')

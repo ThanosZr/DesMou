@@ -338,3 +338,13 @@ Only the EdgeChromium host uses the launcher's fresh temporary directory for pri
 **D566 · 17/12/2026 · Measuring the concurrent PDF job.** The owner authorized the D352 measurements and one further corrective push on the same 0.69.0 lab, retaining `397926f32c890888c8c4f4e8db1777f88c66af1d` as parent. That parent passed the D565 launch checks but finished 23/24. No further attempt on it. This exception ends with the push. Follow D450 on its child. Main requires separate approval.
 
 Keep the existing order, concurrent 80 steps and 12 uncached frames, 10 s scheduler deadline, strict terminal result and all workflows. Measure admission, execution, overlap and time remaining only in the synthetic test. Sample Chromium processes only when driving Chromium (D257). The old sampler produced a spurious zero on WebKit. Its effect on the timeout is unknown. [Evidence and interpretation](DESMOU_STUDY_MATCHES_069.md#mixed-pdf-timings).
+
+## 18 December 2026 · 0.70.0 · Local study progress
+
+**D567 · Verified base.** The owner authorized promotion of 0.69.0 and a separate 0.70.0 lab. Main fast-forwarded from `48f14591e39f6818610d64859e6fda82b283aeb9` to `38af0fc2c5cccf030b541bd4f13dcc7333d70408`, tree `42ff7a84532503c872b0e123e1d77a7334cbd76f`. All 24 successful checkouts matched. The comparison went from three ahead and zero behind to identical. Preserve the 69 existing branches, separate 0.59, D450, D462 and the media freeze. The new lab requires its own CI and separate main approval.
+
+**D568 · Count only on request.** Keep D555 and D562–D563. A reader can reveal and hide the number of completed steps per matching study. Preserve chronology. Check both local revisions, full identities, published listing and statement slots on each preview and again on selection. A preview never opens or changes a study. Clear counts on page changes, conflicts and dismissal. [Contract and rehearsal](DESMOU_STUDY_PROGRESS_070.md).
+
+**D569 · Timing evidence.** Split the synthetic D566 wait into the real event wait and its cancellation checkpoint. Preserve every deadline and assertion. Record how much time remained at a matched ticket check in the startup profile. Keep elapsed measurements free of credentials. Observe the editor tab, image and mock equation separately. Use D130 polling for the D523 group predicate with the same arguments and 5 s limit.
+
+**D570 · OPT-094.** Compare Playwright route interception with direct, counted loopback traffic using the same successful response, fixed work blocks, blocked outside traffic and fresh sessions. Preserve failures separately and leave the production viewer untouched. [Protocol](DESMOU_OPTIMIZATION_03.md).

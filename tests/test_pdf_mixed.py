@@ -39,6 +39,8 @@ class MixedPDF(unittest.TestCase):
         report = self.report()
         self.assertEqual(report['state'], 'succeeded')
         self.assertEqual(report['whole_steps']['samples'], 80)
+        self.assertEqual(report['event_waits']['samples'], 80)
+        self.assertEqual(report['cancellation_checks']['samples'], 80)
         self.assertEqual(len(report['handler_to_every_20_ms']), 4)
         self.assertGreaterEqual(report['submit_to_handler_ms'], 0)
         self.assertGreater(report['overlap_ms'], 0)
@@ -68,19 +70,26 @@ class MixedPDF(unittest.TestCase):
 
         def wait(seconds):
             self.assertEqual(seconds, .02)
-            t[0] += .023
+            t[0] += .022
             if len(values) == 76 and interrupt == 'wait':
                 job['state'] = 'timed_out'
                 raise InterruptedError('PRIVATE_ERROR')
 
         def checkpoint(progress):
+            if progress is None:
+                t[0] += .001
+                if len(values) == 76 and interrupt == 'check':
+                    job['state'] = 'timed_out'
+                    raise InterruptedError('PRIVATE_ERROR')
+                return
             t[0] += .002
             if len(values) == 76 and interrupt == 'progress':
                 job['state'] = 'cancelled'
                 raise InterruptedError('PRIVATE_ERROR')
             values.append(progress)
 
-        ctx = SimpleNamespace(_job=job, wait=wait, checkpoint=checkpoint)
+        job['event'] = SimpleNamespace(wait=wait)
+        ctx = SimpleNamespace(_job=job, checkpoint=checkpoint)
         with redirect_stdout(self.output), observe_mixed_job(s, clock=lambda: t[0], timer=lambda: t[0]+4000) as probe:
             probe.key = job['id']
             probe.frames_start, probe.frames_end = (x+4000 for x in interval)
@@ -96,11 +105,23 @@ class MixedPDF(unittest.TestCase):
         self.assertEqual(report['submit_to_handler_ms'], 500)
         self.assertEqual(report['requested_ms'], 1600)
         self.assertEqual(report['waits']['total_ms'], 1840)
+        self.assertEqual(report['event_waits']['total_ms'], 1760)
+        self.assertEqual(report['cancellation_checks']['total_ms'], 80)
         self.assertEqual(report['progress_updates']['total_ms'], 160)
         self.assertEqual(report['whole_steps']['p95_ms'], 25)
         self.assertEqual(report['handler_to_every_20_ms'], [500, 1000, 1500, 2000])
         self.assertEqual(report['remaining_at_exit_ms'], 7500)
         self.assertEqual(report['overlap_ms'], 600)
+
+    def test_interrupted_cancellation_check_has_its_own_sample(self):
+        with self.assertRaises(InterruptedError):
+            self.run_model(interrupt='check')
+        report = self.report()
+        self.assertEqual(report['event_waits']['samples'], 77)
+        self.assertEqual(report['cancellation_checks']['samples'], 77)
+        self.assertEqual(report['progress_updates']['samples'], 76)
+        self.assertEqual(report['completed_steps'], 76)
+        self.assertEqual(report['interrupted'], 'wait')
 
     def test_interrupt_in_either_phase_is_not_swallowed(self):
         for phase in ('wait', 'progress'):

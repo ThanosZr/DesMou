@@ -44,7 +44,7 @@ def fixture_response():
         doc.close()
 
 
-def summarize(rows, stride, arm=None):
+def summarize(rows, stride, arm=None, routing=None):
     """Five equal steps after baseline. Never fit a partial or mixed series."""
     if [r['cycle'] for r in rows] != [stride*i for i in range(6)]:
         raise ValueError('incomplete sample series')
@@ -62,6 +62,11 @@ def summarize(rows, stride, arm=None):
             if (row['textRequests'] != 1 or row['textErrors'] or row['wire'] != wire
                     or row['bodies'] != bodies or row['ok'] != responses or not row['hasText']):
                 raise ValueError('incomplete PDF text work')
+            if routing is not None:
+                if (routing not in ('direct', 'routed') or row['routing'] != routing
+                        or row['observed'] != wire or row['intercepted'] != (wire if routing == 'routed' else 0)
+                        or row['blockMs'] != stride * 240 or row['missedBlocks']):
+                    raise ValueError('inconsistent route comparison')
     summary = {}
     for key in ('browser', 'renderer', 'GPU'):
         slope = sum((i-3) * rows[i][key] for i in range(1, 6)) / 10
@@ -71,12 +76,12 @@ def summarize(rows, stride, arm=None):
     return summary
 
 
-def measure(arm, stride, data, png):
+def measure(arm, stride, data, png, routing=None):
     with tempfile.TemporaryDirectory() as root, offline_public_sources():
         seed(root, courses_panel='popup')
         with running_server(root) as server:
             choose(server, intro=False)
-            options = dict(origin=server.origin, secret=server.secret, arm=arm, stride=stride,
+            options = dict(origin=server.origin, secret=server.secret, arm=arm, stride=stride, routing=routing,
                            file=hashlib.sha256(data).hexdigest(), digest=hashlib.sha256(png).hexdigest(),
                            png=base64.b64encode(png).decode('ascii'))
             if arm in PDF_ARMS:
@@ -91,7 +96,7 @@ def measure(arm, stride, data, png):
                                  input=json.dumps(options), text=True, stdout=subprocess.PIPE,
                                  timeout=240, check=True)
     rows = json.loads(run.stdout)
-    summary = summarize(rows, stride, arm)
+    summary = summarize(rows, stride, arm, routing)
     print(json.dumps(dict(arm=arm, samples=rows, private_memory=summary)), flush=True)
 
 
@@ -99,16 +104,21 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('arms', nargs='*', help='both, draw, clear, neither, cached, reuse, replay, headers or consume')
     parser.add_argument('--smoke', action='store_true', help='five cycles per arm, no slope')
+    parser.add_argument('--routes', action='store_true',
+                        help='compare routed/direct then direct/routed at equal pacing for each PDF arm')
     args = parser.parse_args()
     if sys.platform != 'win32':
         parser.error('this private-memory measurement needs Windows')
     arms = args.arms or (*ARMS, *reversed(ARMS))
     if any(arm not in (*ARMS, 'cached', *PDF_ARMS) for arm in arms):
         parser.error('unknown arm')
+    if args.routes and any(arm not in PDF_ARMS for arm in arms):
+        parser.error('specify successful PDF arms for --routes')
     data = fixture()
     png = scan_pages(data, 5, 4)[1, 90]['png']
     for arm in arms:
-        measure(arm, 1 if args.smoke else 100, data, png)
+        for routing in (('routed', 'direct', 'direct', 'routed') if args.routes else (None,)):
+            measure(arm, 1 if args.smoke else 100, data, png, routing)
 
 
 if __name__ == '__main__':

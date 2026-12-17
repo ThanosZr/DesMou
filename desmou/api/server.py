@@ -421,7 +421,10 @@ class Server(ThreadingHTTPServer):
                 self._launch_ticket = None
                 self._launch_used.append(ticket)
                 del self._launch_used[:-16]
-                return self.secret if time.monotonic() <= current[1] else None
+                checked = time.monotonic()
+                if self.startup_profile is not None:
+                    self.startup_profile.claim(current[1] - checked)
+                return self.secret if checked <= current[1] else None
             if not any(hmac.compare_digest(ticket, used) for used in self._launch_used):
                 return None
             self.launch_replayed = True

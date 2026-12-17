@@ -60,6 +60,26 @@ class LaunchTicketHTTP(unittest.TestCase):
             self.assertTrue(server.launch_replayed)
             self.assertTrue(server.stop.is_set())
 
+    def test_profile_only_measures_matching_ticket_at_the_expiry_check(self):
+        from desmou.api.startup_profile import StartupProfile
+        with tempfile.TemporaryDirectory() as temp, running_server(Path(temp).resolve()) as server:
+            for ttl, status, result in ((-1, 403, 'expired'), (30, 200, 'in_time')):
+                server.startup_profile = profile = StartupProfile()
+                ticket = server.issue_launch_ticket(ttl=ttl)
+                profile.mark('spawn')
+                self.assertEqual(call(server, '/api/session-claim', '0' * 64)[0], 403)
+                before = profile.diagnostic(elapsed=True)
+                self.assertEqual(before['claim'], 'unobserved')
+                self.assertNotIn('claim_margin_ms', before)
+                self.assertEqual(call(server, '/api/session-claim', ticket)[0], status)
+                after = profile.diagnostic(elapsed=True)
+                self.assertEqual(after['claim'], result)
+                self.assertEqual(after['claim_margin_ms'] >= 0, ttl > 0)
+                self.assertGreaterEqual(after['since_spawn_ms']['claim_checked'], 0)
+                self.assertNotIn(ticket, json.dumps(after))
+                self.assertNotIn(server.secret, json.dumps(after))
+                self.assertNotIn('claim_checked', before['markers'])
+
     def test_expired_and_superseded_tickets_are_refused_without_stopping(self):
         with tempfile.TemporaryDirectory() as temp, running_server(Path(temp).resolve()) as server:
             expired = server.issue_launch_ticket(ttl=-1)

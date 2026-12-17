@@ -3,7 +3,7 @@
 // and image decoder. Intercept the raster, never change the shipped viewer.
 const {chromium}=require('playwright');
 const fs=require('node:fs'),cp=require('node:child_process'),assert=require('node:assert/strict');
-const {origin,secret,arm,stride,...material}=JSON.parse(fs.readFileSync(0,'utf8'));
+const {origin,secret,arm,stride,routing,...material}=JSON.parse(fs.readFileSync(0,'utf8'));
 
 function mountProbe({arm,material}){
     const panel=document.createElement('section');
@@ -117,33 +117,58 @@ async function memory(browserSession){
 
 let phase='launch',completed=0;
 async function run(){
-    const browser=await chromium.launch({channel:'chrome',headless:true});
+    // Keep isolation independent of Playwright routing. Chrome may connect
+    // directly only to this server. A local proxy rejects every other target.
+    assert.match(origin,/^http:\/\/127\.0\.0\.1:\d+$/);
+    const deny=require('node:http').createServer((req,res)=>{res.writeHead(403);res.end();});
+    deny.on('connect',(_,socket)=>socket.destroy());
+    await new Promise(resolve=>deny.listen(0,'127.0.0.1',resolve));
+    deny.unref();
+    const browser=await chromium.launch({channel:'chrome',headless:true,args:[
+        '--proxy-server=http://127.0.0.1:'+deny.address().port,
+        '--proxy-bypass-list=<-loopback>;'+origin,'--disable-quic'
+    ]});
     try{
-        const ctx=await browser.newContext({viewport:{width:1280,height:890},reducedMotion:'reduce'});
+        const ctx=await browser.newContext({viewport:{width:1280,height:890},reducedMotion:'reduce',serviceWorkers:'block'});
         const page=await ctx.newPage(),rows=[];
-        let errors=0,foreign=0;
-        page.on('pageerror',()=>errors++);
-        await ctx.route('**/*',route=>{
-            if(route.request().url().startsWith(origin+'/'))return route.continue();
-            foreign++;return route.abort();
+        let errors=0,foreign=0,observed=0,intercepted=0,missedBlocks=0;
+        const endpoint=origin+'/api/pdf-text',blockMs=240*stride;
+        ctx.on('request',req=>{
+            const url=req.url();
+            if(!url.startsWith(origin+'/')&&!url.startsWith('blob:'+origin+'/')&&!url.startsWith('data:'))foreign++;
+            if(req.url()===endpoint)observed++;
         });
+        page.on('pageerror',()=>errors++);
+        if(routing!=='direct')await ctx.route('**/*',route=>{
+            if(route.request().url()===endpoint)intercepted++;
+            return route.request().url().startsWith(origin+'/')?route.continue():route.abort();
+        });
+        const cdp=await ctx.newCDPSession(page),system=await browser.newBrowserCDPSession();
+        if(routing)await cdp.send('Network.setCacheDisabled',{cacheDisabled:true});
         phase='startup';
         await page.goto(origin+'/#'+secret+':en');
         await page.waitForFunction(()=>settingsLoaded&&connected&&!!data?.snapshot,null,{timeout:15000});
-        const cdp=await ctx.newCDPSession(page),system=await browser.newBrowserCDPSession();
         phase='mount';
         await page.evaluate(mountProbe,{arm,material});
         await page.waitForFunction(()=>redrawProbe.panel.dataset.pdfReady==='1:90',null,{timeout:7000});
         if(material.body)await page.waitForFunction(()=>redrawProbe.stats().hasText,null,{timeout:7000});
         for(let i=0;i<=5;i++){
             phase='work';
-            if(i)await page.evaluate(n=>redrawProbe.lap(n),8*stride);
+            if(i){
+                const start=performance.now();
+                await page.evaluate(n=>redrawProbe.lap(n),8*stride);
+                if(routing){
+                    const left=blockMs-(performance.now()-start);
+                    if(left>0)await page.waitForTimeout(left);else missedBlocks++;
+                }
+            }
             phase='sample';
             await cdp.send('HeapProfiler.collectGarbage');
             await cdp.send('Memory.simulatePressureNotification',{level:'critical'});
             await page.waitForTimeout(500);
             await cdp.send('HeapProfiler.collectGarbage');
-            rows.push({cycle:i*stride,version:browser.version(),...await memory(system),
+            rows.push({cycle:i*stride,version:browser.version(),
+                ...(routing?{routing,observed,intercepted,blockMs,missedBlocks}:{}),...await memory(system),
                 ...await page.evaluate(()=>redrawProbe.stats()),...await cdp.send('Memory.getDOMCounters')});
             completed++;
         }
@@ -151,13 +176,16 @@ async function run(){
         assert.equal(await page.evaluate(()=>{
             redrawProbe.panel.cleanup();redrawProbe.panel.remove();return redrawProbe.stats().urls;
         }),0);
-        assert.equal(errors+foreign,0);
+        phase='page-errors';
+        assert.equal(errors,0);
+        phase='foreign-requests';
+        assert.equal(foreign,0);
         console.log(JSON.stringify(rows));
-    }finally{await browser.close();}
+    }finally{await browser.close();deny.close();}
 }
 // Do not log exceptions that might contain the local launch URL.
 run().catch(error=>{
-    const reason=['text unavailable','text mismatch','wrong raster'].find(s=>error.message?.includes(s))||'other';
+    const reason=['text unavailable','text mismatch','wrong raster','Failed to fetch','Target closed','AbortError','Timeout','context was destroyed','InvalidStateError'].find(s=>error.message?.includes(s))||'other';
     console.error('Redraw probe failed. Exclude this arm.',JSON.stringify({phase,completed,reason}));
     process.exitCode=1;
 });
