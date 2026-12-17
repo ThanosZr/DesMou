@@ -31,6 +31,36 @@ class Profile(unittest.TestCase):
         self.assertEqual(p.diagnostic(), {'markers':['spawn'],'failure':'paint'})
         with self.assertRaises(ValueError): p.fail('arbitrary text')
 
+    def test_partial_timeline_has_only_observed_offsets_and_survives_late_requests(self):
+        for count in range(5):
+            with self.subTest(count=count):
+                p = StartupProfile()
+                with patch('desmou.api.startup_profile.time.perf_counter',
+                           side_effect=[100, 101, 102, 103, 104, 105]):
+                    p.mark('spawn')
+                    for key in ('document', 'asset', 'ready', 'usable')[:count]:
+                        p.mark(key)
+                    data = p.diagnostic(elapsed=True)
+                observed = ('document', 'last_asset', 'ready', 'usable')[:count]
+                self.assertEqual(data['elapsed_ms'], (count+1)*1000)
+                self.assertEqual(data['since_spawn_ms'],
+                                 {key: (i+1)*1000 for i, key in enumerate(observed)})
+                if count < 4:
+                    with self.assertRaises(ValueError):
+                        p.snapshot()
+                p.fail('paint')
+                p.mark('asset')
+                self.assertEqual(data['markers'], sorted(['spawn', *observed]))
+                self.assertIsNone(data['failure'])
+                self.assertEqual(data['since_spawn_ms'].get('last_asset'), 2000 if count >= 2 else None)
+
+    def test_reject_arbitrary_marker_names(self):
+        p = StartupProfile()
+        for value in (None, 'ticket', 'asset/private', 'url', ['ready']):
+            with self.assertRaises(ValueError):
+                p.mark(value)
+        self.assertEqual(p.diagnostic(elapsed=True), {'markers': [], 'failure': None})
+
     def test_batch_uses_canonical_parent_and_distinct_empty_samples(self):
         from pathlib import Path
         import tempfile

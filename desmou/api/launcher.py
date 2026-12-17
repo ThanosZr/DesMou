@@ -178,6 +178,8 @@ def launch(tab=False, lang='en', smoke=False, window=False):
     options = launch_options(data_root)  # D076/D081 opt-in; defaults on a missing or broken store
     s.static_cache = bool(options.get('static_cache'))
     s.browser_exe = exe  # R56: the Forum window uses the same Chromium (None otherwise: the system browser)
+    if host == 'window' and detail == 'edgechromium':
+        embedded.prepare_window_styles(s.assets)
     s.app_host = host  # USER D257: the page offers what this window can do (separate windows: only 'app' and 'tab')
     switches = launch_switches(options)
     if profile_startup:
@@ -196,6 +198,15 @@ def launch(tab=False, lang='en', smoke=False, window=False):
     if host == 'app' and not smoke and os.environ.get('DESMOU_NATIVE_WINDOWS') == '1':
         s.native_windows.launch = lambda ticket, geometry: NativeApp(exe, s.origin, ticket, geometry, switches)
     failure = None
+    failure_snapshot = None
+
+    def capture_failure(reason):
+        nonlocal failure, failure_snapshot
+        failure = reason
+        if profile_startup:
+            # Freeze at the decision, before closing WebView2 or stopping the server.
+            failure_snapshot = s.startup_profile.diagnostic(elapsed=True)
+
     win = None
     try:
         if profile_startup:
@@ -205,6 +216,8 @@ def launch(tab=False, lang='en', smoke=False, window=False):
                 raise RuntimeError('browser fallback failed')
         elif host == 'window':
             win = embedded.Window(url, detail)
+            if profile_startup and detail == 'edgechromium':
+                win.on_shown(lambda: s.startup_profile.mark('form_shown'))
         else:
             proc = subprocess.Popen(command(exe, url, profile.name, switches), stdin=subprocess.DEVNULL,
                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -214,19 +227,19 @@ def launch(tab=False, lang='en', smoke=False, window=False):
             return (proc is not None and proc.poll() is not None) or (win is not None and not win.alive())
 
         def session():
-            nonlocal failure, last
+            nonlocal last
             deadline = time.monotonic()+20
             while not s.ready.wait(0.05):
                 if s.stop.is_set() or time.monotonic() >= deadline or gone():
-                    failure = ('launch_ticket_replay' if s.launch_replayed else 'browser_exit' if gone()
-                               else 'authenticated_ready_timeout')
+                    capture_failure('launch_ticket_replay' if s.launch_replayed else 'browser_exit' if gone()
+                                    else 'authenticated_ready_timeout')
                     raise RuntimeError('application readiness failed; try --browser explicitly')
             phase('authenticated_ready_wait_ms')
             if profile_startup:
                 while not s.startup_profile.usable.wait(.05):
                     if s.stop.is_set() or s.startup_profile.failure or time.monotonic() >= deadline or gone():
-                        failure = ('launch_ticket_replay' if s.launch_replayed else 'bootstrap_failure' if s.startup_profile.failure
-                                   else 'browser_exit' if gone() else 'bootstrap_timeout')
+                        capture_failure('launch_ticket_replay' if s.launch_replayed else 'bootstrap_failure' if s.startup_profile.failure
+                                        else 'browser_exit' if gone() else 'bootstrap_timeout')
                         raise RuntimeError('workspace bootstrap readiness failed')
                 phases.update(s.startup_profile.snapshot())
                 last = time.perf_counter()
@@ -237,7 +250,7 @@ def launch(tab=False, lang='en', smoke=False, window=False):
                 if gone():
                     break
             if s.launch_replayed:
-                failure = 'launch_ticket_replay'
+                capture_failure('launch_ticket_replay')
                 print(REPLAYED, file=sys.stderr)
                 return 2
             return 0
@@ -255,18 +268,22 @@ def launch(tab=False, lang='en', smoke=False, window=False):
             finally:
                 win.close()
 
-        win.run(watch)
+        win.run(watch, profile=profile.name)
         if 'error' in outcome:
             raise outcome['error']
+        if smoke and 'code' not in outcome:
+            capture_failure('browser_exit')
+            raise RuntimeError('window exited before readiness')
         return outcome.get('code', 0)
     except KeyboardInterrupt:
         return 0
     except (OSError, RuntimeError, ValueError):
-        failure = failure or 'launcher_error'
+        if failure is None:
+            capture_failure('launcher_error')
         print(REPLAYED if failure == 'launch_ticket_replay' else 'DesMou launch failed; check browser availability or use --browser.', file=sys.stderr)
         return 2
     finally:
-        phase('ready_to_shutdown_ms')
+        phase('failed_phase_and_close_ms' if failure else 'ready_to_shutdown_ms')
         s.stop.set()
         s.shutdown()
         thread.join()
@@ -297,5 +314,5 @@ def launch(tab=False, lang='en', smoke=False, window=False):
         if profile_startup:
             report = {'launch_phases_ms': phases}
             if failure:
-                report.update({'failure': failure, 'bootstrap': s.startup_profile.diagnostic()})
+                report.update({'failure': failure, 'bootstrap': failure_snapshot})
             print(json.dumps(report), flush=True)

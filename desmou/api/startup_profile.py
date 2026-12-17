@@ -19,11 +19,23 @@ class StartupProfile:
         with self._lock:
             self.failure = stage
 
-    def diagnostic(self):
+    def diagnostic(self, *, elapsed=False):
+        # Capture a partial timeline before teardown. A late request cannot
+        # complete an earlier failed measurement. Never emit raw clock values.
         with self._lock:
-            return {'markers': sorted(self._times), 'failure': self.failure}
+            result = {'markers': sorted(self._times), 'failure': self.failure}
+            if elapsed and 'spawn' in self._times:
+                start = self._times['spawn']
+                result['since_spawn_ms'] = {
+                    key: round((stamp-start)*1000, 2)
+                    for key, stamp in self._times.items() if key != 'spawn' and stamp >= start
+                }
+                result['elapsed_ms'] = round((time.perf_counter()-start)*1000, 2)
+            return result
 
     def mark(self, name):
+        if name not in ('spawn', 'form_shown', 'document', 'asset', 'ready', 'usable'):
+            raise ValueError('invalid startup marker')
         with self._lock:
             if name == 'asset':
                 self._times['last_asset'] = time.perf_counter()

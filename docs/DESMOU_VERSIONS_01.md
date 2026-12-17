@@ -211,3 +211,7 @@ Guard Escape in study editors, release closed course and annotation views, move 
 ## 0.69.0 · 17/12/2026 · Matching statement images
 
 [Earlier work with the same statement](DESMOU_STUDY_MATCHES_069.md) on `lab-desmou-0.69.0-study-matches` from certified main 0.68.0. D561–D564, OPT-094. Explicit local selection, unchanged full-set identities and independent private work. Isolate the intended raster process and canonicalize the parent of startup samples. Keep package identifier 0.5.0 and schema version 2.
+
+### 0.69.0 · D565 · 17/12/2026
+
+[Windows embedded startup correction](DESMOU_STUDY_MATCHES_069.md#webview2-correction) on the same lab. The initial 0.69.0 commit reached 23/24. One corrective push authorized. Verify the four workflows on the new commit. No schema, version, workflow or main change.

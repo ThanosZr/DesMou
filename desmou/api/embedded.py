@@ -12,6 +12,7 @@ temporary profile. pywebview's JavaScript bridge is not used: the page talks onl
 loopback engine, and DesMou's Content Security Policy refuses the bridge's `eval` anyway.
 """
 import os
+import re
 import sys
 import threading
 import types
@@ -94,6 +95,42 @@ def backend(platform=None, env=None):
         return None
 
 
+# D565: EdgeChromium routes every subresource through WinForms and Python.
+# Only group the root-relative, same-directory sheets of the deferred shell.
+# Keep the synchronous intro and every script tag in place.
+_SHEET = re.compile(rb'<link rel="stylesheet" href="(/[-a-z0-9]+\.css)">')
+_SHELL_CSS = '/window-shell.css'
+
+
+def prepare_window_styles(assets):
+    """Combine the embedded window's static shell styles in original cascade order.
+
+    Operate on this server's packaged bytes, before it accepts connections.
+    Unknown markup or a possible stylesheet boundary dependency keeps the old path.
+    """
+    document, mime = assets['/']
+    start = document.find(b'<link rel="stylesheet" href="/app.css">')
+    end = document.find(b'</head>')
+    if not 0 < start < end or _SHELL_CSS in assets:
+        return
+    head = document[start:end]
+    tags = list(_SHEET.finditer(head))
+    if len(tags) < 2 or head.count(b'<link') != len(tags) or b'<style' in head:
+        return
+    if b'<script' in head.replace(b'<script defer src="', b''):
+        return
+    sheets = []
+    for tag in tags:
+        css, kind = assets.get(tag[1].decode('ascii'), (None, None))
+        if (kind != 'text/css; charset=utf-8' or not css or css.startswith(b'\xef\xbb\xbf')
+                or re.search(rb'@(?:import|charset|namespace|layer)\b', css, re.I)):
+            return
+        sheets.append(css)
+    link = b'<link rel="stylesheet" href="' + _SHELL_CSS.encode('ascii') + b'">'
+    assets[_SHELL_CSS] = (b'\n'.join(sheets), 'text/css; charset=utf-8')
+    assets['/'] = (document[:start] + link + _SHEET.sub(b'', head) + document[end:], mime)
+
+
 class Window:
     """One native window on the loopback URL. `run` keeps the GUI on the calling thread (it must
     be the main thread) until the window closes; `watch` runs beside it and may `close` it."""
@@ -112,10 +149,17 @@ class Window:
     def _closed(self, *_):
         self.closed.set()
 
-    def run(self, watch):
+    def on_shown(self, handler):
+        # The form becoming visible does not imply a ready control or page.
+        self.window.events.shown += handler
+
+    def run(self, watch, *, profile=None):
         import webview
+        # The launcher already owns a fresh, writable temporary directory.
+        # Avoid creating and immediately dropping another Windows directory.
+        options = {'storage_path': profile} if profile is not None and self.gui == 'edgechromium' else {}
         try:
-            webview.start(watch, gui=self.gui, private_mode=True, debug=False)
+            webview.start(watch, gui=self.gui, private_mode=True, debug=False, **options)
         finally:
             self.closed.set()
 

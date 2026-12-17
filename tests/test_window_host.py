@@ -3,12 +3,14 @@ DesMou's own window with the system's web view (pywebview, optional), else the d
 `--browser` and `--window` choose. No window is opened here (the real ones: the launcher's
 `--smoke-browser`, in the CI on Windows, macOS and Linux, and tools/window_smoke notes)."""
 import io
+import json
+import os
 import re
 import sys
 import tempfile
 import types
 import unittest
-from contextlib import redirect_stderr
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
@@ -94,6 +96,110 @@ class Backend(unittest.TestCase):
                 self.assertEqual(prop, [1, 2])
             finally:
                 sys.meta_path[:] = real
+
+
+class WindowsBoot(unittest.TestCase):
+    def test_static_styles_in_original_order_keep_intro_and_deferred_scripts(self):
+        from desmou.api.server import ASSETS, ROOT as web_root
+        assets = {k: ((web_root / name).read_bytes(), mime) for k, (name, mime) in ASSETS.items()}
+        original = dict(assets)
+        embedded.prepare_window_styles(assets)
+        before, after = original['/'][0], assets['/'][0]
+        self.assertIn('/window-shell.css', assets)
+        self.assertEqual(assets['/'][1], original['/'][1])
+        self.assertEqual(before.split(b'href="/app.css"')[0],
+                         after.split(b'href="/window-shell.css"')[0])
+        link = rb'<link rel="stylesheet" href="([^"]+)">'
+        self.assertEqual(re.sub(link, b'', before), re.sub(link, b'', after))
+        def all_css(data):
+            return b'\n'.join(assets[path.decode()][0] for path in re.findall(link, data))
+        self.assertEqual(all_css(before), all_css(after))
+        self.assertEqual(len(re.findall(link, after)), 3)
+        self.assertTrue(all(assets[k] == v for k, v in original.items() if k != '/'))
+        once = dict(assets)
+        embedded.prepare_window_styles(assets)
+        self.assertEqual(assets, once)
+
+    def test_unrecognized_shell_falls_back_without_partial_changes(self):
+        mime = 'text/css; charset=utf-8'
+        first = b'<head><link rel="stylesheet" href="/app.css">'
+        last = b'<link rel="stylesheet" href="/other.css"></head>'
+        for extra, css in ((b'', None), (b'', (b'@import "other";', mime)),
+                           (b'', (b'<html>', 'text/html')),
+                           (b'<script src="/other.js"></script>', (b'p{}', mime)),
+                           (b'<link rel="stylesheet" media="print" href="/p.css">', (b'p{}', mime))):
+            assets = {'/': (first + extra + last, 'text/html'), '/app.css': (b'body{}', mime)}
+            if css:
+                assets['/other.css'] = css
+            original = dict(assets)
+            embedded.prepare_window_styles(assets)
+            self.assertEqual(assets, original)
+
+    def test_webview2_alone_uses_fresh_profile_in_private_mode(self):
+        for gui in ('edgechromium', 'cocoa', 'gtk', 'qt'):
+            with self.subTest(gui=gui), tempfile.TemporaryDirectory() as root:
+                fake = mock.Mock()
+                w = embedded.Window.__new__(embedded.Window)
+                w.gui, w.closed = gui, mock.Mock()
+                watch = mock.Mock()
+                with mock.patch.dict(sys.modules, {'webview': fake}):
+                    w.run(watch, profile=root)
+                extra = {'storage_path': root} if gui == 'edgechromium' else {}
+                fake.start.assert_called_once_with(watch, gui=gui, private_mode=True, debug=False, **extra)
+
+    def test_timeout_freezes_the_last_observed_stage_before_window_close(self):
+        for seen in ((), ('document',), ('document', 'asset'), ('document', 'asset', 'ready')):
+            with self.subTest(seen=seen), tempfile.TemporaryDirectory() as root, \
+                    mock.patch.dict(os.environ, DESMOU_STARTUP_PROFILE='1',
+                                    DESMOU_SMOKE_DATA_ROOT=str(Path(root).resolve())), \
+                    mock.patch.object(launcher, 'choose_host', return_value=('window', 'edgechromium')), \
+                    mock.patch.object(launcher, 'Server') as server, \
+                    mock.patch.object(launcher, 'launch_options', return_value={}), \
+                    mock.patch.object(embedded, 'Window') as window, \
+                    mock.patch.object(launcher, 'time', wraps=launcher.time) as clock, \
+                    redirect_stderr(io.StringIO()), redirect_stdout(io.StringIO()) as out:
+                s, w = server.return_value, window.return_value
+                s.origin, s.assets, s.launch_replayed = 'http://127.0.0.1:8080', {'/': (b'', '')}, False
+                s.issue_launch_ticket.return_value = 'PRIVATE_LAUNCH_VALUE'
+                s.stop.is_set.return_value = False
+                s.ready.wait.return_value = 'ready' in seen
+                w.alive.return_value = True
+                clock.monotonic.side_effect = [100, 120]
+
+                def run(watch, *, profile):
+                    w.on_shown.call_args.args[0]()
+                    for key in seen:
+                        s.startup_profile.mark(key)
+                    w.close.side_effect = lambda: s.startup_profile.mark('usable')
+                    watch()
+
+                w.run.side_effect = run
+                self.assertEqual(launcher.launch(window=True, smoke=True), 2)
+                self.assertNotIn('PRIVATE_LAUNCH_VALUE', out.getvalue())
+                data = json.loads(out.getvalue().splitlines()[-1])
+                self.assertEqual(data['failure'], 'bootstrap_timeout' if 'ready' in seen
+                                 else 'authenticated_ready_timeout')
+                expected = {'form_shown', *('last_asset' if key == 'asset' else key for key in seen)}
+                self.assertEqual(set(data['bootstrap']['since_spawn_ms']), expected)
+                self.assertEqual(set(data['bootstrap']['markers']), expected | {'spawn'})
+                self.assertIn('usable', s.startup_profile.diagnostic()['markers'])
+                self.assertNotIn('ready_to_shutdown_ms', data['launch_phases_ms'])
+                self.assertEqual(clock.monotonic.call_count, 2)
+
+    def test_early_native_exit_does_not_confirm_a_smoke_launch(self):
+        with tempfile.TemporaryDirectory() as root, mock.patch.dict(os.environ,
+                DESMOU_STARTUP_PROFILE='1', DESMOU_SMOKE_DATA_ROOT=str(Path(root).resolve())), \
+                mock.patch.object(launcher, 'choose_host', return_value=('window', 'edgechromium')), \
+                mock.patch.object(embedded, 'Window') as window, \
+                redirect_stderr(io.StringIO()), redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(launcher.launch(window=True, smoke=True), 2)
+            profile = window.return_value.run.call_args.kwargs['profile']
+            self.assertFalse(Path(profile).exists())
+        self.assertNotIn('readiness confirmed', out.getvalue())
+        report = json.loads(out.getvalue().splitlines()[-1])
+        self.assertEqual(report['failure'], 'browser_exit')
+        self.assertNotIn('ready_to_shutdown_ms', report['launch_phases_ms'])
+        self.assertNotIn('#boot', out.getvalue())
 
 
 class PageKnowsItsHost(unittest.TestCase):
