@@ -72,3 +72,38 @@ for (const file of fs.readdirSync(WEB).filter((f) => f.endsWith('.js')))
   assert.ok(!/popout/i.test(fs.readFileSync(path.join(WEB, file), 'utf8')), file + ' must not contain the removed #popout path');
 checks += 4;
 console.log(`web globals: ${checks} checks passed`);
+
+// Exercise the real readCache body without launching a browser for each fault.
+async function catalogueProfile(){
+  const source=fs.readFileSync(path.join(WEB,'app.js'),'utf8');
+  const read=source.slice(source.indexOf('async function readCache('),source.indexOf('async function runJob('));
+  for(const [fault,expected] of [['busy','busy'],[429,'429'],[503,'503'],[403,'http'],['decode','decode'],
+                                ['fetch','fetch'],['apply','apply'],['render','render'],['views','views'],
+                                ['finish','finish'],[null,null]]){
+    const stages=[];
+    const fail=()=>{throw Error('private test detail');};
+    let renders=0;
+    const c=vm.createContext({
+      reading:fault==='busy',notice:'waiting',SyntaxError,
+      appStatus:s=>{c.notice=s;},$:()=>null,
+      bootstrapAPI:async()=>{
+        if(typeof fault==='number')throw Object.assign(Error('private test detail'),{status:fault});
+        if(fault==='decode')throw SyntaxError('private test detail');
+        if(fault==='fetch')fail();
+        return {snapshot:null};
+      },
+      orgApplyData:()=>{if(fault==='apply')fail();},browse:()=>{if(fault==='render')fail();},
+      render:()=>{if(++renders===2&&fault==='finish')fail();},
+      feedChanged:()=>{if(fault==='views')fail();}
+    });
+    vm.runInContext(read,c);
+    const pending=c.readCache(true,s=>stages.push(s));
+    if(fault==='finish')await assert.rejects(pending,/private test detail/);
+    else await pending;
+    assert.deepEqual(stages,expected?['catalogue_'+expected]:[]);
+    if(!fault)assert.equal(c.notice,'empty');
+    else if(!['finish','busy'].includes(fault))assert.equal(c.notice,'error');
+  }
+  console.log('Catalogue startup fault categories and successful empty catalogue passed.');
+}
+catalogueProfile().catch(error=>{console.error(error);process.exitCode=1;});

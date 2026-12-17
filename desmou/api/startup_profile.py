@@ -11,7 +11,10 @@ class StartupProfile:
         self.failure = None
 
     def fail(self, stage):
-        if stage not in ('layout', 'catalogue', 'paint', 'bootstrap'):
+        if stage not in ('layout', 'catalogue', 'paint', 'bootstrap',
+                         'catalogue_busy', 'catalogue_fetch', 'catalogue_http', 'catalogue_decode',
+                         'catalogue_429', 'catalogue_503', 'catalogue_apply', 'catalogue_render',
+                         'catalogue_views', 'catalogue_finish'):
             raise ValueError('invalid bootstrap stage')
         with self._lock:
             self.failure = stage

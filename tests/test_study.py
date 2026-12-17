@@ -135,6 +135,10 @@ class Study(unittest.TestCase):
         self.api = WorkflowAPI(restored.paths.root, credentials=Credentials(MemoryStore()))
         again = self.open(ILLUSTRATED)
         self.assertEqual(again['study'], row)
+        request = dict(path=PATH, sha=original['sha'])
+        opened = self.api.published_open(request, study_source=True)
+        self.assertEqual(opened['imageEvidence'], dict(slots=[], complete=True, valid=True))
+        self.assertEqual(opened['studyFigures'], {})
         self.assertIn(FIGURE, again['figures'])
         self.assertIsNone(self.api.library.get('study_figures', row['id']))
         req = dict(id=row['id'], expected=row['revision'], sha=original['sha'], mode='file')
@@ -259,6 +263,44 @@ class Study(unittest.TestCase):
         self.assertNotEqual(new['id'], root['id'])
         self.assertIsNone(self.api.library.get('study_figures', root['id']))
         self.assertEqual(self.api.published_open(request, study_source=True)['studyFigures'], {})
+
+    def test_statement_evidence_distinguishes_omissions_without_revealing_old_blobs(self):
+        from tools.study_e2e import ILLUSTRATED, FIGURE, signal_png
+        folder = PATH.rsplit('/', 1)[0] + '/'
+        other = 'figures/answer.png'
+        for name in (FIGURE, other):
+            self.fake.put_file(REPO, folder + name, signal_png(), 'Owner')
+        ref = self.open(ILLUSTRATED + f'\n![answer]({other})')
+        original = self.note(ref['study'])
+        pins = self.api.library.get('study_figures', original['id'])
+        slots = sorted(study.figure_slot(original['id'], name) for name in (FIGURE, other))
+        request = dict(path=PATH, sha=ref['sha'])
+        self.fake.put_file(REPO, folder + other, signal_png(current=True), 'Owner')
+        solution = self.api.published()['exams'][0]['solutions'][0]
+        self.assertNotIn('imageEvidence', self.api.published_open(request))
+        current = self.api.published_open(request, study_source=True)
+        self.assertEqual(current['imageEvidence'], dict(slots=slots, complete=True, valid=True))
+        self.assertEqual(current['studyFigures'], {FIGURE: blob_id(signal_png())})
+        self.assertNotIn(blob_id(signal_png()), str(current['imageEvidence']))
+        for files in ([], solution['figures'][:1], solution['figures'][1:]):
+            partial = dict(solution, figures=files)
+            self.api._board = dict(repo=REPO, pulls=[dict(number=7, markdowns=[partial], pdfs=[])])
+            opened = self.api.board_open(dict(request, number=7))
+            self.assertEqual(opened['imageEvidence'], dict(slots=slots, complete=False, valid=True))
+            self.assertNotIn('variant', opened)
+            self.assertEqual(opened['study'], original)
+        item = self.api._published['files'][PATH]
+        item['figures'] = [solution['figures'][0]] * 2
+        bad = self.api.published_open(request, study_source=True)
+        self.assertFalse(bad['imageEvidence']['valid'])
+        self.assertNotIn('variant', bad)
+        self.assertEqual(bad['studyFigures'], {})
+        item['figures'] = []
+        removed = self.api.published_open(request, study_source=True)
+        self.assertEqual(removed['imageEvidence'], dict(slots=slots, complete=True, valid=True))
+        self.assertNotIn('variant', removed)
+        self.assertEqual(self.api.library.get('study_figures', original['id']), pins)
+        self.assertEqual(len(self.api.library.list('study')), 1)
 
     def test_partial_submission_never_merges_pins_into_a_published_set(self):
         from tools.study_e2e import FIGURE, ILLUSTRATED, signal_png

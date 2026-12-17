@@ -203,3 +203,7 @@ Guard Escape in study editors, release closed course and annotation views, move 
 ## 0.67.0 · 17/12/2026 · Independent studies for changed images
 
 [Choice, recovery and exercise](DESMOU_STUDY_VARIANTS_067.md) on `lab-desmou-0.67.0-study-variants`. Main advanced to certified 0.66.0 with owner approval. D553–D556, OPT-094. The original source identity remains valid. An explicit choice creates or resumes a separate study of the same Markdown with a different published image set. Package identifier 0.5.0. No SQL migration.
+
+## 0.68.0 · 17/12/2026 · Statement image choices
+
+[Opening the original statement](DESMOU_STUDY_STATEMENT_068.md) on `lab-desmou-0.68.0-statement-images`, based on approved main 0.67.0. D557–D560, OPT-094. Filter the choice using actual statement placeholders and defer solution images until reveal. Preserve full image identities, private records and the package identifier 0.5.0. Added local redraw controls and more specific smoke-start diagnostics.

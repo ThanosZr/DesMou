@@ -1,0 +1,121 @@
+'use strict';
+// Disposable local page only. Keep the real viewer, annotations, URL lifecycle
+// and image decoder. Intercept the raster, never change the shipped viewer.
+const {chromium}=require('playwright');
+const fs=require('node:fs'),cp=require('node:child_process'),assert=require('node:assert/strict');
+const {origin,secret,arm,stride,...material}=JSON.parse(fs.readFileSync(0,'utf8'));
+
+function mountProbe({arm,material}){
+    const panel=document.createElement('section');
+    panel.className='study-pdf';
+    panel.style.cssText='position:fixed;inset:30px;background:white;overflow:auto;z-index:3000';
+    document.body.append(panel);
+    const raw=Uint8Array.from(atob(material.png),c=>c.charCodeAt(0)),request=window.fetch;
+    const counters={checks:0,loads:0,draws:0,clears:0,over20ms:0,elapsedMs:0,textRequests:0,textErrors:0};
+    window.fetch=async (url,...args)=>{
+        if(url==='/api/pdf-text'){
+            counters.textRequests++;
+            if(arm==='cached')return Response.json({page:1,text:'',boxes:[]});
+            const result=await request.call(window,url,...args);
+            if(!result.ok)counters.textErrors++;
+            return result;
+        }
+        if(url!=='/api/pdf-preview')return request.call(window,url,...args);
+        const response=new Response(raw,{headers:{'X-DesMou-Page':'1','X-DesMou-Pages':'5','Content-Type':'image/png'}});
+        const read=response.blob.bind(response);
+        response.blob=async()=>{
+            const blob=await read();
+            if(await studyDigest('SHA-256',await blob.arrayBuffer())!==material.digest)throw Error('wrong raster');
+            counters.checks++;
+            return blob;
+        };
+        return response;
+    };
+    const mount=window.ptMount;
+    window.ptMount=(...args)=>{
+        const tools=mount(...args),{draw,clear}=tools;
+        tools.draw=()=>{
+            counters.draws++;
+            if(arm!=='neither'&&arm!=='clear')return draw.call(tools);
+        };
+        tools.clear=()=>{
+            counters.clears++;
+            if(arm!=='neither'&&arm!=='draw')return clear.call(tools);
+        };
+        return tools;
+    };
+    const create=URL.createObjectURL.bind(URL),revoke=URL.revokeObjectURL.bind(URL),live=new Set();
+    URL.createObjectURL=blob=>{const url=create(blob);live.add(url);return url;};
+    URL.revokeObjectURL=url=>{live.delete(url);revoke(url);};
+    let ready=()=>{};
+    pdfPanel(panel,{ref:{file:material.file,name:'Probe.pdf'},page:1,zoom:90,kind:'document'},()=>{
+        if(panel.dataset.pdfReady){counters.loads++;ready();}
+    });
+    const retry=panel.querySelector('[data-pdf=retry]');
+    window.redrawProbe={panel,stats:()=>({...counters,urls:live.size}),lap:async count=>{
+        const start=performance.now();
+        for(let i=0;i<count;i++){
+            const done=new Promise(resolve=>{ready=resolve;});
+            const at=performance.now();
+            retry.click();
+            await done;
+            const left=20-(performance.now()-at);
+            if(left>0)await new Promise(resolve=>setTimeout(resolve,left));
+            else counters.over20ms++;
+        }
+        counters.elapsedMs+=performance.now()-start;
+    }};
+}
+
+async function memory(browserSession){
+    const {processInfo}=await browserSession.send('SystemInfo.getProcessInfo');
+    const roles=['browser','renderer','GPU'];
+    const ids=processInfo.filter(row=>roles.includes(row.type));
+    const query='Get-Process -Id ([int[]]($env:DESMOU_SAMPLE_IDS -split ",")) -ErrorAction Stop | Select-Object Id,PrivateMemorySize64 | ConvertTo-Json -Compress';
+    const values=JSON.parse(cp.execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',query],{
+        windowsHide:true,encoding:'utf8',env:{...process.env,DESMOU_SAMPLE_IDS:ids.map(x=>x.id).join(',')}
+    }));
+    const result={processes:{}};
+    for(const role of roles){
+        const group=ids.filter(row=>row.type===role);
+        assert(group.length>0);
+        result.processes[role]=group.length;
+        result[role]=group.reduce((sum,row)=>sum+values.find(v=>v.Id===row.id).PrivateMemorySize64/1024,0);
+    }
+    return result;
+}
+
+async function run(){
+    const browser=await chromium.launch({channel:'chrome',headless:true});
+    try{
+        const ctx=await browser.newContext({viewport:{width:1280,height:890},reducedMotion:'reduce'});
+        const page=await ctx.newPage(),rows=[];
+        let errors=0,foreign=0;
+        page.on('pageerror',()=>errors++);
+        await ctx.route('**/*',route=>{
+            if(route.request().url().startsWith(origin+'/'))return route.continue();
+            foreign++;return route.abort();
+        });
+        await page.goto(origin+'/#'+secret+':en');
+        await page.waitForFunction(()=>settingsLoaded&&connected&&!!data?.snapshot,null,{timeout:15000});
+        const cdp=await ctx.newCDPSession(page),system=await browser.newBrowserCDPSession();
+        await page.evaluate(mountProbe,{arm,material});
+        await page.waitForFunction(()=>redrawProbe.panel.dataset.pdfReady==='1:90',null,{timeout:7000});
+        for(let i=0;i<=5;i++){
+            if(i)await page.evaluate(n=>redrawProbe.lap(n),8*stride);
+            await cdp.send('HeapProfiler.collectGarbage');
+            await cdp.send('Memory.simulatePressureNotification',{level:'critical'});
+            await page.waitForTimeout(500);
+            await cdp.send('HeapProfiler.collectGarbage');
+            rows.push({cycle:i*stride,version:browser.version(),...await memory(system),
+                ...await page.evaluate(()=>redrawProbe.stats()),...await cdp.send('Memory.getDOMCounters')});
+        }
+        assert.equal(await page.evaluate(()=>{
+            redrawProbe.panel.cleanup();redrawProbe.panel.remove();return redrawProbe.stats().urls;
+        }),0);
+        assert.equal(errors+foreign,0);
+        console.log(JSON.stringify(rows));
+    }finally{await browser.close();}
+}
+// Do not log exceptions that might contain the local launch URL.
+run().catch(()=>{console.error('Redraw probe failed. Exclude this arm.');process.exitCode=1;});

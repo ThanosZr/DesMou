@@ -62,6 +62,74 @@ def signal_png(*, current=False):
             + chunk(b'IDAT', zlib.compress(bytes(rows))) + chunk(b'IEND', b''))
 
 
+def check_statement_images(page, api, fake):
+    """Only referenced statement images affect the choice, even on a partial PR."""
+    from playwright.sync_api import expect
+
+    folder = PATH.rsplit('/', 1)[0] + '/'
+    answer, spare = 'figures/answer.png', 'figures/spare.png'
+    text = ILLUSTRATED.replace('## Λύση', '`![code](figures/spare.png)`\n\n## Λύση')
+    text = text.replace('### Βήμα 2', '![answer](figures/answer.png)\n\n### Βήμα 2')
+    fake.put_file(REPO, PATH, text.encode(), 'Owner')
+    for name in (answer, spare):
+        fake.put_file(REPO, folder + name, signal_png(), 'Owner')
+    exam = api.published()['exams'][0]
+    request = dict(path=PATH, sha=exam['solutions'][0]['sha'])
+    original = api.published_open(request, study_source=True)['study']
+    original = api.study_attempt(dict(id=original['id'], expected=original['revision'], text='Original draft'))
+    count = len(api.library.list('study'))
+    dialog = page.locator('dialog[data-study]')
+    choice = page.locator('.study-image-choice')
+    steps = dialog.locator('[data-study-steps]')
+    images = dialog.locator('.study-statement img.md-figure')
+
+    def visit(number=None):
+        page.evaluate('([e,n]) => studyOpen(document,e.solutions[0],e,{},n)', [exam, number])
+        expect(dialog).to_be_visible()
+        expect(choice).to_have_count(0)
+        expect(steps).to_be_hidden()
+        expect(steps.locator('img')).to_have_count(0)
+        expect(dialog.locator('[data-study-attempt]')).to_have_value('Original draft')
+
+    def close():
+        dialog.locator('header button').first.click()
+        expect(dialog).to_have_count(0)
+
+    visit()
+    expect(images).to_be_visible()
+    dialog.locator('[data-study-reveal]').click()
+    expect(steps.locator('img.md-figure')).to_have_count(1)
+    close()
+    for name in (spare, answer):
+        fake.put_file(REPO, folder + name, signal_png(current=True), 'Owner')
+        exam = api.published()['exams'][0]
+        visit()
+        expect(images).to_be_visible()
+        if name == answer:
+            dialog.locator('[data-study-reveal]').click()
+            expect(steps.locator('[data-figure]')).to_have_count(1)
+            expect(steps.locator('img')).to_have_count(0)
+        close()
+
+    # Omitting the statement in a PR is not evidence that the author removed it.
+    solution = exam['solutions'][0]
+    partial = dict(solution, figures=[f for f in solution['figures'] if f['path'] == folder + answer])
+    with api.lock:
+        saved = api._board
+        api._board = dict(repo=REPO, pulls=[dict(number=7, markdowns=[partial], pdfs=[])])
+    try:
+        visit(7)
+        expect(images).to_have_count(0)
+        expect(dialog.locator('.study-statement')).to_contain_text('Ο κατάλογος είναι μερικός')
+        close()
+    finally:
+        with api.lock:
+            api._board = saved
+    row = api.study_read({'id': original['id']})
+    assert all(row[field] == original[field] for field in ('id', 'revision', 'value'))
+    assert len(api.library.list('study')) == count
+
+
 def run(browser, server, fake, screenshots=None):
     from playwright.sync_api import expect
     context = browser.new_context(viewport={'width': 1280, 'height': 940}, reduced_motion='reduce')
@@ -457,6 +525,9 @@ def run(browser, server, fake, screenshots=None):
     expect(study_dialog).to_have_count(0)
     choose_images()
     expect(choice.get_by_role('button', name='Συνέχεια με τις τωρινές εικόνες', exact=True)).to_be_visible()
+    choice.locator('header button').click()
+    expect(choice).to_have_count(0)
+    check_statement_images(variant_page, server.workflow, fake)
     variant_page.close()
     assert not errors, errors
     assert not foreign, foreign
@@ -465,7 +536,7 @@ def run(browser, server, fake, screenshots=None):
     context.close()
     return {'steps': 3, 'source_line': line, 'revision_history': 2, 'conflict_draft_preserved': True,
             'foreign_requests': 0, 'repository_writes': 0, 'mobile_width': 390, 'inline_pdf_pages': 2,
-            'local_source': True, 'local_statement': True, 'local_image': True, 'separate_images': True,
+            'local_source': True, 'local_statement': True, 'local_image': True, 'separate_images': True, 'statement_only': True,
             'private_shelf_edit': True, 'independent_step_conflicts': True, 'local_revision_search': True, 'private_notes_to_editor': True}
 
 

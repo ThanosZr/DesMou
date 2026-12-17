@@ -644,7 +644,15 @@ class WorkflowAPI:
                                           if listed and allowed.get(study.figure_slot(kept['id'], name)) == blob}
                 result['imagesChanged'] = not listed or listed != allowed
                 if result['imagesChanged']:
-                    result['imageComparison'] = 'different' if allowed and listed else 'unknown'
+                    # Only the Markdown renderer knows which targets belong to
+                    # the statement. Give it opaque original slots, never an old
+                    # blob to fetch. A missing file in a PR is not a deletion.
+                    if study_source or 'number' in request:
+                        result['imageEvidence'] = {
+                            'slots': sorted(allowed),
+                            'complete': complete,
+                            'valid': not files or bool(listed),
+                        }
                 if result['imagesChanged'] and listed and complete and study_source:
                     fingerprint = study.figure_set(listed)
                     other = self.library.get('study', study.variant_key(kept['id'], fingerprint))

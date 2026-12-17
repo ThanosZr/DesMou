@@ -16,6 +16,16 @@ class Profile(unittest.TestCase):
     def test_missing_markers(self):
         with self.assertRaises(ValueError): StartupProfile().snapshot()
 
+    def test_catalogue_diagnostic_allowlist(self):
+        p = StartupProfile()
+        for phase in ('busy', 'fetch', 'http', 'decode', '429', '503', 'apply', 'render', 'views', 'finish'):
+            p.fail('catalogue_' + phase)
+            self.assertEqual(p.diagnostic(), {'markers': [], 'failure': 'catalogue_' + phase})
+        for bad in ('catalogue_401', 'catalogue_fetch: private detail', None, ['catalogue']):
+            with self.assertRaises(ValueError):
+                p.fail(bad)
+        self.assertEqual(p.failure, 'catalogue_finish')
+
     def test_redacted_diagnostic(self):
         p = StartupProfile(); p.mark('spawn'); p.fail('paint')
         self.assertEqual(p.diagnostic(), {'markers':['spawn'],'failure':'paint'})

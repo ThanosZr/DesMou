@@ -159,3 +159,34 @@ async function studyImageMatch(){
     console.log('Study images: Git identity, PNG/JPEG signatures and 10 MiB boundary passed.');
 }
 studyImageMatch().catch(error=>{console.error(error);process.exitCode=1;});
+
+async function studyStatementChoices(){
+    const crypto=require('node:crypto'),id='study-'+'a'.repeat(64);
+    const q='figures/q.png',s='figures/a.png',a='a'.repeat(40),b='b'.repeat(40);
+    const slot=path=>crypto.createHash('sha256').update(id+'\0'+path).digest('hex');
+    const variant={fingerprint:'f'.repeat(64),exists:true};
+    async function check(paths,figures,matched,options={}){
+        const imageEvidence={valid:true,complete:true,slots:[slot(q),slot(s)],...options};
+        const choice=await context.studyImageDecision({study:{id},figures,studyFigures:matched,
+            imageEvidence,variant},new Set(paths));
+        return choice&&JSON.parse(JSON.stringify(choice));
+    }
+    const changed={imageComparison:'different',variant},unknown={imageComparison:'unknown',variant};
+    // Solution only, unused addition, removed answer, no statement, or a label missing in both.
+    assert.equal(await check([q],{[q]:a,[s]:b},{[q]:a}),null);
+    assert.equal(await check([q],{[q]:a,'figures/unused.png':b},{[q]:a}),null);
+    assert.equal(await check([q],{[q]:a},{[q]:a}),null);
+    assert.equal(await check([],{[s]:b},{}),null);
+    assert.equal(await check(['figures/Missing.png'],{[s]:b},{}),null);
+    assert.deepEqual(await check([q,q],{[q]:b},{}),changed);
+    assert.deepEqual(await check([q],{[q]:b},{},{slots:[]}),unknown);
+    assert.deepEqual(await check([q],{[q]:b},{},{slots:[slot(s)]}),unknown);
+    assert.deepEqual(await check([q],{[s]:a},{[s]:a}),{...changed,variant:null});
+    assert.deepEqual(await check([q,s],{[q]:b},{}),{...changed,variant:null});
+    assert.deepEqual(await check([q],{[s]:a},{},{complete:false}),{omitted:true});
+    assert.deepEqual(await check([q],{[q]:b},{},{complete:false}),{...changed,variant:null});
+    assert.deepEqual(await check([q],{[q]:b},{},{valid:false}),{...unknown,variant:null});
+    assert.deepEqual(await check(Array.from({length:61},(_,i)=>'figures/'+i+'.png'),{},{}),{...unknown,variant:null});
+    console.log('Study statement: exact slots, unrelated images, partial submissions, legacy and limits passed.');
+}
+studyStatementChoices().catch(error=>{console.error(error);process.exitCode=1;});

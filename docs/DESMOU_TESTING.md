@@ -235,3 +235,9 @@ Run `python -m tools.study_e2e` with the normal Linux renderers and all three br
 Run the 0.66 commands above. Cover stale images and local revisions, truncated listings, unchanged legacy records, incomplete submissions with zero, either or both images, conflicting pins, restored profiles, SQLite projection parity and packaged identity checks. In `tools.study_e2e`, after the offline assertions restore only the original Markdown on FakeGitHub. Preview the statement at 390 px, open the original, create the independent study and check that the next visit offers to resume. Keep the hidden solution and no-write assertions.
 
 Follow [S007](DESMOU_STUDY_VARIANTS_067.md) for the 27-study exercise. Recheck the 26-study exercises without the new option. A student, operator, physical keyboard, screen reader and separate installed renderer each need their own evidence.
+
+## 0.68 · Statement images and startup diagnostics
+
+Repeat the 0.67 checks. Run `node tests/test_study_js.js`, `node tests/test_web_globals_js.js` and `python -m unittest tests.test_study tests.test_startup_profile tests.test_study_redraw`. Exercise old backups, missing and ambiguous entries, mixed exact and unknown slots, the 60-target bound and partial PRs. In `python -m tools.study_e2e` verify solution and unused changes at 390 px, no solution image before reveal, no replacement of the original answer image and no extra study. Keep the preview, separate study, offline, zero-write and external-request checks. [Participant exercise](DESMOU_STUDY_STATEMENT_068.md).
+
+For `python -m tools.startup_benchmark --batches 1 --samples 20`, distinguish retrieval, HTTP response categories, decoding, application, rendering, dependent views and final redraw. Only fixed labels may leave the profiled page. Record a stopped batch even when its parent workflow passes. See [OPT-094](DESMOU_OPTIMIZATION_03.md) for the separate Windows redraw tool.

@@ -15,11 +15,12 @@ const studyWords={
         noImages:'Δεν έχουν αποθηκευτεί αποτυπώματα για αυτές τις εικόνες. Δες την εκφώνηση από το μάθημα.',
         changedImages:'Θα δεις μόνο τις εικόνες που ταιριάζουν με την αρχική μελέτη. Για τις υπόλοιπες επίλεξε «Άνοιγμα με πηγή» στα Έγγραφα.',
         chooseImages:'Ποιες εικόνες θέλεις να μελετήσεις;',originalStudy:'Αρχική μελέτη',currentImages:'Εικόνες δημοσίευσης',
-        differentSet:'Το κείμενο έμεινε ίδιο, αλλά η λίστα εικόνων άλλαξε.',
-        unknownSet:'Το κείμενο έμεινε ίδιο. Δεν υπάρχουν αρκετά στοιχεία για να επιβεβαιώσουμε ότι οι εικόνες ταιριάζουν.',
+        differentSet:'Το κείμενο έμεινε ίδιο, αλλά άλλαξε ή λείπει εικόνα της εκφώνησης.',
+        unknownSet:'Το κείμενο έμεινε ίδιο. Δεν μπορούμε να επιβεβαιώσουμε ότι οι εικόνες της εκφώνησης ταιριάζουν με τις αρχικές.',
         separateWork:'Κάθε μελέτη έχει δικό της πρόχειρο, σημειώσεις, πρόοδο και σελιδοδείκτες.',
         openOriginal:'Συνέχεια στην αρχική μελέτη',startSet:'Νέα μελέτη με τις τωρινές εικόνες',resumeSet:'Συνέχεια με τις τωρινές εικόνες',
-        partialSet:'Για χωριστή μελέτη χρειάζεται πλήρης κατάλογος δημοσιεύσεων με έγκυρες εικόνες.',
+        omittedSet:'Ο κατάλογος είναι μερικός. Ορισμένες εικόνες της εκφώνησης δεν περιλαμβάνονται εδώ.',
+        partialSet:'Για χωριστή μελέτη χρειάζεται πλήρης δημοσίευση με όλες τις εικόνες της εκφώνησης.',
         previewSet:'Προβολή τωρινής εκφώνησης',setChanged:'Ο κατάλογος ή η μελέτη άλλαξε. Κλείσε το παράθυρο και άνοιξε ξανά το θέμα.',
         imageSet:'Έκδοση εικόνων',previewEmpty:'Δεν υπάρχει χωριστή εκφώνηση σε αυτό το αρχείο.',
         imageChecking:'Έλεγχος εικόνων…',imageCount:(n,m)=>'Εικόνες στην εκφώνηση · '+n+' από '+m+'.',
@@ -106,11 +107,12 @@ const studyWords={
         noImages:'No original fingerprints were saved for these images. Open the problem from the course to view them.',
         changedImages:'Only images matching the original study appear here. For the others, choose Open with source in Documents.',
         chooseImages:'Which images do you want to study?',originalStudy:'Original study',currentImages:'Published images',
-        differentSet:'The text is unchanged, but the list of images has changed.',
-        unknownSet:'The text is unchanged. There is too little information to tell whether the images match.',
+        differentSet:'The text is unchanged, but a statement image has changed or is missing.',
+        unknownSet:'The text is unchanged. We could not verify that the statement images match the originals.',
         separateWork:'Each study has its own draft, notes, progress and bookmarks.',
         openOriginal:'Continue the original study',startSet:'New study with current images',resumeSet:'Continue with current images',
-        partialSet:'A separate study requires a complete published listing with valid images.',
+        omittedSet:'This partial listing omits some statement images.',
+        partialSet:'A separate study requires a complete published listing with all the statement images.',
         previewSet:'Preview current statement',setChanged:'The listing or study changed. Close this window and reopen the problem.',
         imageSet:'Image set',previewEmpty:'This file has no separate statement.',
         imageChecking:'Checking images…',imageCount:(n,m)=>'Statement images · '+n+' of '+m+'.',
@@ -636,6 +638,10 @@ async function studyImageBytes(file,expected){
     return {sha,raw,type};
 }
 
+function studyImageSlot(base,path){
+    return studyDigest('SHA-256',new TextEncoder().encode(base+'\0'+path));
+}
+
 async function studyImagePicker(dialog,statement,ref,el,act,signal,urls){
     const source=statement.querySelector(':scope > .md-preview');
     if(!source)return;
@@ -654,7 +660,7 @@ async function studyImagePicker(dialog,statement,ref,el,act,signal,urls){
     let known=0,shown=0,retained=0,busy=false;
     try{
         for(const path of paths){
-            const slot=await studyDigest('SHA-256',new TextEncoder().encode((ref.figureBase||ref.study.id)+'\0'+path));
+            const slot=await studyImageSlot(ref.figureBase||ref.study.id,path);
             const sha=pins[slot];
             if(!sha)continue;
             if(!targets.has(sha))targets.set(sha,new Set());
@@ -992,18 +998,55 @@ function studyPositions(){
     };
 }
 
+// Use exactly the placeholders the safe renderer would put in the
+// statement. No raw-text search, solution DOM, math installation or fetch.
+function studyStatementTargets(doc,blocks){
+    const fragment=doc.createDocumentFragment();
+    mdBlocksDom(doc,fragment,blocks);
+    return new Set([...fragment.querySelectorAll('[data-figure]')].map(n=>n.dataset.figure));
+}
+
+// The server still pins the entire bounded listing. This projection can only
+// narrow the choices and never adds a file to the original study.
+async function studyImageDecision(ref,paths){
+    if(!paths.size)return null;
+    const evidence=ref.imageEvidence;
+    const unknown={imageComparison:'unknown',variant:null};
+    if(!evidence?.valid||paths.size>60)return unknown;
+    const slots=new Set(evidence.slots);
+    let different=false,unverified=false,missing=false;
+    for(const path of paths){
+        const listed=Object.hasOwn(ref.figures,path);
+        if(!listed){missing=true;if(!evidence.complete)continue;}
+        if(listed&&ref.studyFigures[path]===ref.figures[path])continue;
+        let known=false;
+        try{known=slots.size>0&&slots.has(await studyImageSlot(ref.study.id,path));}
+        catch{return unknown;}
+        if(known)different=true;
+        else if(listed)unverified=true;
+    }
+    if(!different&&!unverified)return missing&&!evidence.complete?{omitted:true}:null;
+    return {imageComparison:different?'different':'unknown',
+        variant:evidence.complete&&!missing?ref.variant:null};
+}
+
 async function studyOpen(doc,item,exam,review={},number){
     const route=number?'/api/workflow/board/open':'/api/workflow/published/open';
     const request={path:item.path,sha:item.sha,...(number?{number}:{})};
     const ref=await wfApi(number?route:'/api/workflow/study/open',request);
     if(ref.format!=='markdown')throw Error('Markdown expected');
-    if(ref.imagesChanged)return studyImageChoice(doc,ref,exam,review,route,request);
+    if(ref.imagesChanged){
+        const parsed=studySections(ref.text);
+        const decision=await studyImageDecision(ref,studyStatementTargets(doc,parsed.statement));
+        if(decision?.imageComparison)return studyImageChoice(doc,{...ref,...decision},exam,review,route,request,parsed);
+        return presentStudy(doc,{...ref,imagesChanged:false,variant:null,omitted:decision?.omitted},exam,review,route,request,null,parsed);
+    }
     presentStudy(doc,ref,exam,review,route,request);
 }
 
 // Decide before opening an editor. The preview renders only the statement,
 // has its own URL lifetime and never receives any private study fields.
-function studyImageChoice(doc,ref,exam,review,route,request){
+function studyImageChoice(doc,ref,exam,review,route,request,parsed){
     const dialog=doc.createElement('dialog'),urls=new Map(),controller=new AbortController();
     const el=(tag,label)=>{const n=doc.createElement(tag);if(label)n.textContent=label;return n;};
     const action=(key,fn)=>{const b=el('button',studyWord(key));b.type='button';b.onclick=fn;return b;};
@@ -1013,7 +1056,7 @@ function studyImageChoice(doc,ref,exam,review,route,request){
     const close=action('close',()=>dialog.close());
     head.append(title,close);choices.className='study-actions';
     const original=action('openOriginal',()=>{
-        dialog.close();presentStudy(doc,ref,exam,review,route,request);
+        dialog.close();presentStudy(doc,ref,exam,review,route,request,null,parsed);
     });
     original.autofocus=true;choices.append(original);
     const status=el('p');status.setAttribute('role','status');
@@ -1031,7 +1074,7 @@ function studyImageChoice(doc,ref,exam,review,route,request){
                 if(!dialog.open)return;
                 if(study.value.figure_set!==fingerprint||study.value.sha!==ref.sha)throw Error('versionChanged');
                 dialog.close();
-                presentStudy(doc,{...ref,study,studyFigures:ref.figures,imagesChanged:false},exam,{},route,request);
+                presentStudy(doc,{...ref,study,studyFigures:ref.figures,imagesChanged:false},exam,{},route,request,null,parsed);
             }catch(error){
                 if(!dialog.open)return;
                 const stale=[404,409].includes(error.status);
@@ -1047,7 +1090,7 @@ function studyImageChoice(doc,ref,exam,review,route,request){
     article.className='md-preview';preview.append(el('summary',studyWord('previewSet')),article);
     preview.ontoggle=()=>{
         if(!preview.open||!dialog.open||article.hasChildNodes())return;
-        const {statement}=studySections(ref.text);
+        const {statement}=parsed;
         if(!statement.length){article.textContent=studyWord('previewEmpty');return;}
         mdBlocksDom(doc,article,statement);mdMath(article);
         wfMarkdownFigures(article,ref.figures,route,request,controller.signal,urls);
@@ -1058,8 +1101,8 @@ function studyImageChoice(doc,ref,exam,review,route,request){
     body.append(choices,status,preview);dialog.append(head,body);doc.body.append(dialog);dialog.showModal();
 }
 
-function presentStudy(doc,ref,exam,review,route,request,onReturn){
-    const parsed=studySections(ref.text),dialog=doc.createElement('dialog');
+function presentStudy(doc,ref,exam,review,route,request,onReturn,parsed=studySections(ref.text)){
+    const dialog=doc.createElement('dialog');
     dialog.className='study-dialog';dialog.dataset.study='1';dialog.setAttribute('aria-label',parsed.title||ref.name);
     const el=(tag,text,cls)=>{const n=doc.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n;};
     const act=(text,fn,cls)=>{const b=el('button',text,cls);b.type='button';b.onclick=fn;return b;};
@@ -1122,6 +1165,7 @@ function presentStudy(doc,ref,exam,review,route,request,onReturn){
     statement.append(el('h3',studyWord('statement')));
     if(parsed.statement.length)render(statement,parsed.statement);
     else statement.append(el('p',studyWord('missing'),'study-muted'));
+    if(ref.omitted)statement.append(el('p',studyWord('omittedSet'),'study-muted'));
     if(!onReturn&&ref.imagesChanged)
         statement.append(el('p',studyWord('changedImages'),'study-muted'));
     if(exam?.statement||onReturn){
@@ -1535,8 +1579,22 @@ function presentStudy(doc,ref,exam,review,route,request,onReturn){
         stepBody.append(notes);d.append(stepBody);area.append(d);
     }
     if(!parsed.steps.length)area.append(el('p',studyWord('empty')));
-    const reveal=act(studyWord('reveal'),()=>{area.hidden=!area.hidden;reveal.textContent=studyWord(area.hidden?'reveal':'hide');
-        reveal.setAttribute('aria-expanded',String(!area.hidden));if(!area.hidden&&!details.some(d=>d.open)&&details[0])details[0].open=true;update();},'study-reveal');
+    let statementImages,requestedSolution=false;
+    const reveal=act(studyWord('reveal'),()=>{
+        area.hidden=!area.hidden;
+        reveal.textContent=studyWord(area.hidden?'reveal':'hide');
+        reveal.setAttribute('aria-expanded',String(!area.hidden));
+        if(!area.hidden&&!requestedSolution&&!onReturn){
+            requestedSolution=true;
+            // A shared image may still be loading above. Reuse its URL.
+            statementImages.then(()=>{
+                if(alive&&!area.hidden)wfMarkdownFigures(area,studyRef.figures,route,request,controller.signal,urls);
+                else requestedSolution=false;
+            });
+        }
+        if(!area.hidden&&!details.some(d=>d.open)&&details[0])details[0].open=true;
+        update();
+    },'study-reveal');
     reveal.setAttribute('aria-expanded','false');reveal.dataset.studyReveal='1';solution.append(reveal,area,el('p',studyWord('private'),'study-private'));
     async function bring(version,current){
         // Keep both heads pinned. Copy only into an unchanged editor, never
@@ -1585,5 +1643,5 @@ function presentStudy(doc,ref,exam,review,route,request,onReturn){
         });notice.append(message,install);meta.after(notice);
     });
     if(onReturn)studyImagePicker(dialog,statement,ref,el,act,controller.signal,urls);
-    else wfMarkdownFigures(dialog,studyRef.figures,route,request,controller.signal,urls);
+    else statementImages=wfMarkdownFigures(statement,studyRef.figures,route,request,controller.signal,urls);
 }
