@@ -215,3 +215,7 @@ Guard Escape in study editors, release closed course and annotation views, move 
 ### 0.69.0 · D565 · 17/12/2026
 
 [Windows embedded startup correction](DESMOU_STUDY_MATCHES_069.md#webview2-correction) on the same lab. The initial 0.69.0 commit reached 23/24. One corrective push authorized. Verify the four workflows on the new commit. No schema, version, workflow or main change.
+
+### 0.69.0 · D566 · 17/12/2026
+
+[Concurrent PDF diagnostics](DESMOU_STUDY_MATCHES_069.md#mixed-pdf-timings) after the D565 parent finished 23/24. Measure the synthetic worker and render interval, reject serial execution and keep Chromium process sampling specific to Chromium. One additional lab push authorized. No runtime, schema, version, workflow or main change.

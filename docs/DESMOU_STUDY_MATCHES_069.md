@@ -60,3 +60,27 @@ The first two signatures also occurred on 0.68.0. The order of the WebView2 mess
 The pinned [pywebview 6.2.1 window host](https://github.com/r0x0r/pywebview/blob/6.2.1/webview/platforms/winforms.py) otherwise creates a separate temporary directory by taking its name from an unretained TemporaryDirectory object. Reuse the empty, per-launch directory owned by DesMou, with private mode still enabled. The [EdgeChromium adapter](https://github.com/r0x0r/pywebview/blob/6.2.1/webview/platforms/edgechromium.py) handles requests and responses through Python. Reduce the number of style requests for this host from 21 to 3 using packaged bytes in memory, leaving startup scripts, CSP, storage isolation and scene content intact. A stall before the first document cannot be explained by CSS traffic.
 
 Local checks on Windows, Python 3.12.14. Compilation, source package check and 136/143 selected tests passed with seven platform or privilege skips. The separate PDF runtime remains absent. In headless Chrome 159 the original and grouped styles yielded the same 2,908 ordered CSS rules in Greek and English, no page errors or outside requests. With the actual launcher and headless Chrome substituting for the native control, both launches reached a usable workspace. These are compatibility checks. They do not measure a WebView2 speedup. Verify both starts in the Windows own-window job on the corrective SHA. No warmup outside the test, extra attempts, fallback browser or relaxed deadline.
+
+## Mixed PDF timings
+
+D566 follows the D565 parent `397926f32c890888c8c4f4e8db1777f88c66af1d`. Both Windows WebView2 launches passed there. On macOS WebKit the scheduler itself reported `timed_out` during the mixed PDF test. The browser's previous elapsed figure included submission and work around the frame loop. It could not tell us when the worker started or how long individual waits took.
+
+| Parent Browser run 50146139482 | Previous elapsed for 12 frames | Poll until failure | Last progress |
+| --- | ---: | ---: | ---: |
+| [Attempt 2](https://github.com/ThanosZr/DesMou/actions/runs/50146139482/job/154646345282) | 3.737 s | 6.3 s | 98% |
+| [Attempt 3](https://github.com/ThanosZr/DesMou/actions/runs/50146139482/job/154657491620) | 3.121 s | 7.0 s | 95% |
+
+### Reading the next run
+
+The disposable server wraps just its registered 80-step demo for the mixed workload and restores the handler even on error. Every wait, progress call and exception reaches the original implementation or caller. The application, scheduler and polling code are unchanged. The test emits one `pdf_mixed_timing` record. It contains timings, counts and categories only. No job ID, user content, payload or exception text is copied.
+
+- `submit_to_handler_ms` includes queueing and dispatch from the scheduler's admission timestamp. `remaining_at_exit_ms` is the deadline minus the observed worker exit, before terminal bookkeeping. These use the scheduler's clock. A missing worker sample means the worker had not reported its exit when the test stopped or no matching job was observed.
+- `waits` includes the cancellation check inside each requested 20 ms wait. `progress_updates` measures each separate checkpoint. `whole_steps` covers both. These elapsed times include any delay before the thread resumes. They cannot identify an OS scheduling policy. `handler_to_every_20_ms` gives cumulative elapsed time after each group of 20 completed steps. An interrupted attempt is counted in the relevant phase, separately from completed steps.
+- `overlap_ms` measures the intersection of the handler with the browser frame evaluation, including the automation round trip. `steps_during_frames` counts step completions in that interval. Short durations use a high-resolution counter with its own time base. The existing per-frame browser timings and outer elapsed measurement remain available.
+- D257 applies to the Chromium process sampler. On WebKit it previously ran repeated process scans and could report zero for unrelated processes. The metric is now unavailable there. This removes needless scans without attributing the timeout to them.
+
+The previous terminal failure still fails immediately. After success, require a 10 s budget, all 80 waits requesting 1.6 s in total, 80 progress updates, all 80 completed steps, the 12 frame samples and positive overlap. Preserve both cancellation exercises, the cold render path, decoded double animation frames, geometry and restart checks.
+
+### Local coverage
+
+On Windows with Python 3.12.14, 94 of 101 targeted tests passed and seven were skipped for Linux, account or renderer prerequisites. All seven new tests passed. A separate local headless Chrome 159 exercise used the real server, scheduler and panel with pre-rendered synthetic pages. It completed 80 steps, 75 during the 12-frame interval, with no page errors or external requests. This exercise cannot certify the child renderer, cancellation, or macOS WebKit. Read the actual CI results for those checks.

@@ -4,7 +4,8 @@ from pathlib import Path
 import runpy
 import time
 from urllib.parse import urlsplit
-from tools.docking_e2e import BrowserRSS, assert_clean, confirm_click, distribution, state, wait_state
+from tools.pdf_mixed import chromium_rss, observe_mixed_job
+from tools.docking_e2e import assert_clean, confirm_click, distribution, state, wait_state
 from tools.browser_e2e import course_tab, list_view, tool
 from tools.e2e_wait import page_job
 
@@ -187,31 +188,36 @@ def run_pdf(browser, server, refs, expected=None):
         send = (lambda method: cdp.send(method)) if cdp else (lambda method: None)
         try:
             send('HeapProfiler.collectGarbage'); heap_before = (send('Runtime.getHeapUsage') or {}).get('usedSize'); dom_before = send('Memory.getDOMCounters')
-            mixed_start = time.monotonic()
-            job = page.evaluate("api('/api/jobs',{revision:1,steps:80})")['id']
-            with BrowserRSS() as rss:
-                results = page.evaluate('''async()=>{
-                    const samples=[],longTasks=[];const observer=new PerformanceObserver(list=>longTasks.push(...list.getEntries().map(e=>e.duration)));const timed=PerformanceObserver.supportedEntryTypes.includes('longtask');if(timed)observer.observe({entryTypes:['longtask']});
-                    const panel=document.querySelector('#left .panel'),paint=()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
-                    for(let i=0;i<12;i++){
-                        const p=i%2?1:2,start=performance.now();panel.querySelector('[data-pdf="'+(p===2?'next':'prev')+'"]').click();
-                        while(panel.dataset.pdfReady!==p+':150'){if(performance.now()-start>35000)throw Error('PDF render timeout');await new Promise(r=>setTimeout(r,20));}
-                        await paint();samples.push(performance.now()-start);
-                    }
-                    observer.disconnect();return {samples,longTasks:timed?longTasks:null};
-                }''')
-            assert_clean(page); send('HeapProfiler.collectGarbage'); heap_after = (send('Runtime.getHeapUsage') or {}).get('usedSize'); dom_after = send('Memory.getDOMCounters')
-            # The twelve frames and the concurrent job end in either order. Wait on the job's own state (USER D343 (A)): a state that is
-            # not an end (queued, running, cancelling) is waited through, an end that is not `succeeded` (failed, cancelled, timed_out
-            # on the scheduler's own 10 s deadline, stale) fails at once with what the backend said, and a job that never ends fails
-            # after its bound with its last state. The bound is the scheduler's kind of job (JOB_TIMEOUT), not a sleep made longer.
-            frames_ms = round((time.monotonic()-mixed_start)*1000, 2)
-            job_state = page_job(page, '/api/jobs/'+job, 'the mixed workload job (80 steps, beside twelve PDF frames that took %.0f ms)' % frames_ms,
-                                 kind='scheduler')['state']
-            assert job_state == 'succeeded', job_state
+            with observe_mixed_job(server.scheduler) as timing:
+                mixed_start = time.monotonic()
+                job = page.evaluate("api('/api/jobs',{revision:1,steps:80})")['id']
+                timing.key = job
+                with chromium_rss() as rss:
+                    timing.frames_start = timing.timer()
+                    results = page.evaluate('''async()=>{
+                        const samples=[],longTasks=[];const observer=new PerformanceObserver(list=>longTasks.push(...list.getEntries().map(e=>e.duration)));const timed=PerformanceObserver.supportedEntryTypes.includes('longtask');if(timed)observer.observe({entryTypes:['longtask']});
+                        const panel=document.querySelector('#left .panel'),paint=()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+                        for(let i=0;i<12;i++){
+                            const p=i%2?1:2,start=performance.now();panel.querySelector('[data-pdf="'+(p===2?'next':'prev')+'"]').click();
+                            while(panel.dataset.pdfReady!==p+':150'){if(performance.now()-start>35000)throw Error('PDF render timeout');await new Promise(r=>setTimeout(r,20));}
+                            await paint();samples.push(performance.now()-start);
+                        }
+                        observer.disconnect();return {samples,longTasks:timed?longTasks:null};
+                    }''')
+                    timing.frames_end = timing.timer()
+                    timing.frame_count = len(results['samples'])
+                assert_clean(page); send('HeapProfiler.collectGarbage'); heap_after = (send('Runtime.getHeapUsage') or {}).get('usedSize'); dom_after = send('Memory.getDOMCounters')
+                # The twelve frames and the concurrent job end in either order. Wait on the job's own state (USER D343 (A)): a state that is
+                # not an end (queued, running, cancelling) is waited through, an end that is not `succeeded` (failed, cancelled, timed_out
+                # on the scheduler's own 10 s deadline, stale) fails at once with what the backend said, and a job that never ends fails
+                # after its bound with its last state. The bound is the scheduler's kind of job (JOB_TIMEOUT), not a sleep made longer.
+                frames_ms = round((time.monotonic()-mixed_start)*1000, 2)
+                job_state = page_job(page, '/api/jobs/'+job, 'the mixed workload job (80 steps, beside twelve PDF frames that took %.0f ms)' % frames_ms,
+                                     kind='scheduler')['state']
+                assert job_state == 'succeeded', job_state
             assert ready('left', 1, 150) == [480, 360] and ready('right', 2, 125) == [400, 300]
             saved = state(page); assert not errors and not foreign, (errors, foreign)
-            return {'layout': saved, 'backend_cancellation': cancellation, 'discovery_pdf_route_to_paint_ms':discovery_route_ms, 'page_to_decoded_double_raf': distribution(results['samples']), 'long_tasks':(None if results['longTasks'] is None else len(results['longTasks'])), 'heap_before_bytes':heap_before, 'heap_after_bytes':heap_after, 'dom_before':dom_before, 'dom_after':dom_after, 'peak_chromium_rss_kib':max(rss.values,default=None),'mixed_job':job_state, 'mixed_job_frames_ms':frames_ms}
+            return {'layout': saved, 'backend_cancellation': cancellation, 'discovery_pdf_route_to_paint_ms':discovery_route_ms, 'page_to_decoded_double_raf': distribution(results['samples']), 'long_tasks':(None if results['longTasks'] is None else len(results['longTasks'])), 'heap_before_bytes':heap_before, 'heap_after_bytes':heap_after, 'dom_before':dom_before, 'dom_after':dom_after, 'peak_chromium_rss_kib':max(rss.values, default=None) if rss is not None else None,'mixed_job':job_state, 'mixed_job_frames_ms':frames_ms}
         finally:
             if cdp:
                 cdp.detach()
