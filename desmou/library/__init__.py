@@ -206,6 +206,7 @@ def link_favorite(db, entity_id, value):
 _STUDY_COLUMNS = """
     r.entity_id, r.revision, json_extract(r.data,'$.repo') AS repo,
     json_extract(r.data,'$.path') AS path, json_extract(r.data,'$.sha') AS sha,
+    json_extract(r.data,'$.figure_set') AS figure_set,
     json_extract(r.data,'$.seen') AS seen, json_array_length(r.data,'$.notes') AS notes,
     json_type(r.data,'$.attempt') IS NOT NULL AS draft,
     coalesce(json_array_length(r.data,'$.done'),0) AS done
@@ -216,7 +217,7 @@ def _study_metadata(row):
     """Equivalent projection for SQLite builds without JSON support."""
     data = json.loads(row['data'])
     return dict(entity_id=row['entity_id'], revision=row['revision'], repo=data['repo'], path=data['path'],
-                sha=data['sha'], title=data['title'], seen=data['seen'], notes=len(data['notes']),
+                sha=data['sha'], title=data['title'], figure_set=data.get('figure_set'), seen=data['seen'], notes=len(data['notes']),
                 draft='attempt' in data, done=len(data.get('done', [])))
 
 
@@ -294,6 +295,8 @@ class Library:
                 fields = ('repo', 'path', 'sha', 'title', 'notes', 'done')
                 items.append(dict(id=row['entity_id'], revision=row['revision'], updated=row['created_at'],
                                   draft=bool(meta['draft']), **{k: meta[k] for k in fields}))
+                if meta['figure_set']:
+                    items[-1]['figure_set'] = meta['figure_set']
                 cursor = row['seq']
             return {'items': items, 'next': None}
 

@@ -368,7 +368,10 @@ function docsFindNotes(out,q,notes){
         const open=button(item.title,()=>studyLibrary(out.ownerDocument,{query:q,id:item.id,before:notes.before}));
         open.className='docs-hit';
         const ref=node('small',item.path+' · '+item.sha.slice(0,10)+' · '+studyWord('notes',item.notes));
-        ref.title=item.repo+' · '+item.sha;
+        if(item.figure_set)ref.append(' · '+studySetLabel(item));
+        ref.title=item.repo+' · '+studySourceLabel(item);
+        ref.id='study-hit-'+crypto.randomUUID();
+        open.setAttribute('aria-describedby',ref.id);
         row.append(open,ref);
         for(const hit of item.snippets){
             const snippet=node('div',studyWord('line')+' '+hit.line+' · '+hit.text+(hit.truncated?'…':''));

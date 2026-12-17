@@ -164,6 +164,134 @@ class Study(unittest.TestCase):
             study.snapshot(db, REPO, PATH, 'a'*40, 'Title', 'x', 1, figures=[(FIGURE, blob)])
         self.assertIsNone(db.get('study', ident))
 
+    def test_same_markdown_independent_image_studies_and_recovery(self):
+        from tools.study_e2e import ILLUSTRATED, FIGURE, signal_png
+        from tools.library_recovery import backup, restore, verify, compare
+        from unittest.mock import patch
+        path = PATH.rsplit('/', 1)[0] + '/' + FIGURE
+        self.fake.put_file(REPO, path, signal_png(), 'Owner')
+        ref = self.open(ILLUSTRATED)
+        root = self.note(ref['study'])
+        root = self.api.study_note(dict(id=root['id'], expected=root['revision'], line=7, done=True))
+        root = self.api.study_attempt(dict(id=root['id'], expected=root['revision'], text='original draft'))
+        digest = '2'*64
+        mark = self.api.study_page(dict(id=root['id'], file=digest, expected=None, value=dict(page=2, zoom=115)))
+        request = dict(path=PATH, sha=ref['sha'])
+        self.fake.put_file(REPO, path, signal_png(current=True), 'Owner')
+        self.api.board_state({'refresh': True})
+        opened = self.api.published_open(request, study_source=True)
+        self.assertFalse(opened['variant']['exists'])
+        self.assertEqual(opened['studyFigures'], {})
+        self.assertEqual(len(self.api.library.list('study')), 1)
+        select = dict(id=root['id'], expected=root['revision'], fingerprint=opened['variant']['fingerprint'])
+        # Restart from the kept, complete published board. No client, sign-in or image download.
+        api = WorkflowAPI(self.root, credentials=Credentials(MemoryStore()))
+        with patch.object(api, 'client', side_effect=AssertionError('unexpected network')):
+            new = api.study_variant(select)
+            self.assertNotEqual(new['id'], root['id'])
+            self.assertEqual(new['value']['sha'], ref['sha'])
+            self.assertEqual(new['value']['notes'], [])
+            self.assertTrue({'attempt', 'done'}.isdisjoint(new['value']))
+            self.assertIsNone(api.study_page(dict(id=new['id'], file=digest))['value'])
+            new = api.study_attempt(dict(id=new['id'], expected=new['revision'], text='new draft'))
+            new = self.note(new, 'separate text')
+            self.assertEqual(api.study_variant(select), new)
+            self.assertEqual(api.study_page(dict(id=root['id'], file=digest)), mark)
+            self.assertEqual(api.study_read(dict(id=root['id']))['value'], root['value'])
+        self.assertTrue(self.api.published_open(request, study_source=True)['variant']['exists'])
+        snapshot, sha = backup(self.root)
+        self.assertEqual(verify(snapshot, sha), dict(studies=2, notes=2, completed_steps=1, drafts=2,
+                                                     bookmarks=1, figure_slots=2))
+        dest = self.root / 'recovered'
+        restored = restore(snapshot, sha, dest)
+        api = WorkflowAPI(dest, credentials=Credentials(MemoryStore()))
+        history = api.study_history(dict(id=root['id'], before=None))
+        with patch('desmou.library._has_json', return_value=False):
+            self.assertEqual(api.study_history(dict(id=root['id'], before=None)), history)
+            self.assertEqual(api.study_recent(dict(before=None))['items'][0]['figure_set'], select['fingerprint'])
+        self.assertEqual(api.study_drafts(dict(before=None))['items'][0]['figure_set'], select['fingerprint'])
+        self.assertEqual(api.study_search(dict(query='separate text', before=None))['items'][0]['id'], new['id'])
+        for record, current in ((root, False), (new, True)):
+            answer = api.study_reconnect(dict(id=record['id'], expected=record['revision'], sha=ref['sha'], mode='file'))
+            self.assertEqual(answer['study'], record)
+            self.assertEqual(answer['figurePins'], {study.figure_slot(answer['figureBase'], FIGURE):
+                                                    blob_id(signal_png(current=current))})
+        self.assertTrue(compare(snapshot, sha, dest))
+        # Removed or inconsistent fingerprints cannot be silently reattached.
+        pins = restored.get('study_figures', new['id'])
+        restored.save('study_figures', new['id'], restored.get('study_figures', root['id']).value, pins.revision)
+        self.assertEqual(api.study_reconnect(dict(id=new['id'], expected=new['revision'],
+                                                  sha=ref['sha'], mode='file'))['figurePins'], {})
+        with self.assertRaises(RevisionConflict):
+            study.variant(restored, root['value'], pins.value['items'], 7)
+        with self.assertRaises(ValueError):
+            restored.save('study', new['id'], dict(new['value'], figure_set='1'*64), new['revision'])
+
+    def test_image_choice_rechecks_listing_revision_and_original_without_backfill(self):
+        from tools.study_e2e import FIGURE, ILLUSTRATED, signal_png
+        original = self.open(ILLUSTRATED)
+        root = original['study']
+        path = PATH.rsplit('/', 1)[0] + '/' + FIGURE
+        self.fake.put_file(REPO, path, signal_png(), 'Owner')
+        self.api.published()
+        request = dict(path=PATH, sha=original['sha'])
+        current = self.api.published_open(request, study_source=True)
+        self.assertEqual(current['studyFigures'], {})
+        select = dict(id=root['id'], expected=root['revision'], fingerprint=current['variant']['fingerprint'])
+        for bad in [dict(select, fingerprint='x'*64), dict(select, figures=current['figures']), dict(select, id=None)]:
+            with self.assertRaises(ValueError):
+                self.api.study_variant(bad)
+        self.api._published['truncated'] = True
+        self.assertNotIn('variant', self.api.published_open(request, study_source=True))
+        with self.assertRaises(RevisionConflict):
+            self.api.study_variant(select)
+        self.fake.put_file(REPO, path, signal_png(current=True), 'Owner')
+        self.api.published()
+        with self.assertRaises(RevisionConflict):
+            self.api.study_variant(select)
+        self.fake.put_file(REPO, path, signal_png(), 'Owner')
+        self.api.published()
+        saved = self.note(root)
+        with self.assertRaises(RevisionConflict):
+            self.api.study_variant(select)
+        self.assertEqual(len(self.api.library.list('study')), 1)
+        new = self.api.study_variant(dict(select, expected=saved['revision']))
+        self.assertNotEqual(new['id'], root['id'])
+        self.assertIsNone(self.api.library.get('study_figures', root['id']))
+        self.assertEqual(self.api.published_open(request, study_source=True)['studyFigures'], {})
+
+    def test_partial_submission_never_merges_pins_into_a_published_set(self):
+        from tools.study_e2e import FIGURE, ILLUSTRATED, signal_png
+        folder = PATH.rsplit('/', 1)[0] + '/'
+        other = 'figures/other.png'
+        for mask in range(4):
+            with self.subTest(mask=mask):
+                for i, name in enumerate((FIGURE, other)):
+                    self.fake.put_file(REPO, folder + name, signal_png(current=bool(i)), 'Owner')
+                body = (ILLUSTRATED + f'\n{mask}\n![figure]({other})').encode()
+                self.fake.put_file(REPO, PATH, body, 'Owner')
+                solution = self.api.published()['exams'][0]['solutions'][0]
+                partial = dict(solution, figures=[f for f in solution['figures']
+                                                  if mask & (1 if f['path'] == folder+FIGURE else 2)])
+                self.api._board = dict(repo=REPO, pulls=[dict(number=7, markdowns=[partial], pdfs=[])])
+                request = dict(path=PATH, sha=blob_id(body))
+                first = self.api.board_open(dict(request, number=7))
+                original = self.note(first['study'])
+                self.assertNotIn('variant', first)
+                current = self.api.published_open(request, study_source=True)
+                self.assertEqual(len(current['studyFigures']), mask.bit_count())
+                self.assertEqual('variant' in current, mask != 3)
+                if mask != 3:
+                    fresh = self.api.study_variant(dict(id=original['id'], expected=original['revision'],
+                                                        fingerprint=current['variant']['fingerprint']))
+                    self.assertEqual(fresh['value']['notes'], [])
+                    self.assertEqual(len(self.api.library.get('study_figures', fresh['id']).value['items']), 2)
+                again = self.api.board_open(dict(request, number=7))
+                self.assertNotIn('variant', again)
+                self.assertEqual(again['study'], original)
+                pins = self.api.library.get('study_figures', original['id'])
+                self.assertEqual(len(pins.value['items']) if pins else 0, mask.bit_count())
+
     def test_explicit_source_read_requires_current_identity_and_never_fetches(self):
         from unittest.mock import patch
         row = self.open()

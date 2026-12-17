@@ -37,7 +37,7 @@ POSTS = ('/api/github/status', '/api/github/config', '/api/github/login/start', 
          '/api/workflow/route', '/api/workflow/pulls', '/api/workflow/pull', '/api/workflow/pull/open',
          '/api/workflow/published', '/api/workflow/published/open', '/api/workflow/review', '/api/workflow/merge', '/api/workflow/key',
          '/api/workflow/verify', '/api/workflow/forum', '/api/workflow/pdf/remove', '/api/workflow/kit', '/api/workflow/qr', '/api/workflow/board', '/api/workflow/board/open',
-         '/api/workflow/study/open', '/api/workflow/study/page',
+         '/api/workflow/study/open', '/api/workflow/study/variant', '/api/workflow/study/page',
          '/api/workflow/study/statement', '/api/workflow/study/release',
          '/api/workflow/study/recent', '/api/workflow/study/reconnect',
          '/api/workflow/study/drafts', '/api/workflow/study/draft', '/api/workflow/study/history',
@@ -587,7 +587,13 @@ class WorkflowAPI:
                 raise Problem(413, too_large)
             raise
 
-    def _open_file(self, repo, item, request, *, study_source=False):
+    @staticmethod
+    def _figure_files(item):
+        root = item['path'].rsplit('/', 1)[0] + '/'
+        return [(f['path'][len(root):], f['sha']) for f in published.figure_files(item)
+                if f['path'].startswith(root)]
+
+    def _open_file(self, repo, item, request, *, study_source=False, complete=False):
         """Read a listed blob by identity, from the published tree or the reviewed head."""
         markdown = item.get('format') == 'markdown'
         if 'figure' in request:
@@ -622,25 +628,27 @@ class WorkflowAPI:
                 raise Problem(409, str(e))
             if cache and not hit:
                 cache.keep_source(item['sha'], data)
-            root = path.rsplit('/', 1)[0] + '/'
-            # Keep the association from the same parsed tree as the verified Markdown.
-            # Do not request images here. The selected bytes are verified at display time.
-            files = [(f['path'][len(root):], f['sha']) for f in published.figure_files(item)
-                     if f['path'].startswith(root)]
+            files = self._figure_files(item)
             with self.lock:
                 kept = study.snapshot(self.library, repo, path, item['sha'], title[:255], text,
                                       int(time.time()), figures=files)
                 saved = self.library.get('study_figures', kept['id']) if files or 'figures/' in text else None
             result = {'format': 'markdown', 'text': text, 'name': title[:255],
                       'repo': repo, 'path': path, 'sha': item['sha'], 'study': kept, 'figures': dict(files)}
-            if saved and saved.value:
-                # The ordinary Markdown reader describes the current listing.
-                # A study must not silently substitute changed artwork.
-                allowed = saved.value['items']
+            if files or (saved and saved.value):
+                # The public reader uses this listing. Only exact original pairs
+                # may be mounted beside the original private fields.
+                allowed = saved.value['items'] if saved and saved.value else {}
+                listed = study.figure_manifest(kept['id'], files)
                 result['studyFigures'] = {name: blob for name, blob in files
-                                          if allowed.get(study.figure_slot(kept['id'], name)) == blob}
-                result['imagesChanged'] = (len(result['studyFigures']) != len(allowed)
-                                           or len(result['studyFigures']) != len(files))
+                                          if listed and allowed.get(study.figure_slot(kept['id'], name)) == blob}
+                result['imagesChanged'] = not listed or listed != allowed
+                if result['imagesChanged']:
+                    result['imageComparison'] = 'different' if allowed and listed else 'unknown'
+                if result['imagesChanged'] and listed and complete and study_source:
+                    fingerprint = study.figure_set(listed)
+                    other = self.library.get('study', study.variant_key(kept['id'], fingerprint))
+                    result['variant'] = {'fingerprint': fingerprint, 'exists': bool(other and other.value)}
             return result
         if self.community is not None and 'number' not in request:
             cached = self.community.listed_pdf(item['sha'], item['size'], published.MAX_PDF)
@@ -654,6 +662,30 @@ class WorkflowAPI:
         except ValueError:
             raise Problem(409, 'the file is not a PDF')
         return {'file': sha256, 'name': title[:255]}
+
+    def study_variant(self, request):
+        """Explicit selection from the same complete published listing. No network or field copy."""
+        if (type(request) is not dict or set(request) != {'id', 'expected', 'fingerprint'}
+                or type(request['id']) is not str or not study.ID.fullmatch(request['id'])
+                or type(request['expected']) is not str or type(request['fingerprint']) is not str
+                or not re.fullmatch('[0-9a-f]{64}', request['fingerprint'])):
+            raise ValueError('invalid study variant')
+        with self.lock:
+            row = self.library.get('study', request['id'])
+            if not row or not row.value or row.revision != request['expected'] or 'figure_set' in row.value:
+                raise RevisionConflict('study revision conflict')
+            source = row.value
+            repo = self._repo()
+            listing = self._last_listing(repo) if repo.lower() == source['repo'].lower() else None
+            item = listing['files'].get(source['path']) if listing and listing.get('truncated') is False else None
+            if not item or item.get('format') != 'markdown' or item['sha'] != source['sha']:
+                raise RevisionConflict('study listing changed')
+            items = study.figure_manifest(row.entity_id, self._figure_files(item))
+            pins = self.library.get('study_figures', row.entity_id)
+            if (not items or study.figure_set(items) != request['fingerprint']
+                    or (pins and pins.value and pins.value['items'] == items)):
+                raise RevisionConflict('study images changed')
+            return study.variant(self.library, source, items, int(time.time()))
 
     def study_page(self, request):
         """Read or set one local bookmark without advancing the study or granting file access."""
@@ -750,7 +782,7 @@ class WorkflowAPI:
             return study.history(self.library, request['id'], before=request['before'], details=True)
 
     def study_attempt(self, request):
-        """One private answer per source blob, independent of source lines and the outbox."""
+        """One private answer per study, independent of source lines and the outbox."""
         if (type(request) is not dict or set(request) != {'id', 'expected', 'text'}
                 or type(request['id']) is not str or not study.ID.fullmatch(request['id'])
                 or not study.valid_text(request['text'], 12000)):
@@ -804,9 +836,12 @@ class WorkflowAPI:
                 raise Problem(422, 'no matching local source')
             text = package.markdown_text(data)
         manifest = self.library.get('study_figures', row.entity_id)
+        pins = manifest.value['items'] if manifest and manifest.value else {}
+        if 'figure_set' in value and study.figure_set(pins) != value['figure_set']:
+            pins = {}  # never use an incomplete or replaced set after restore
         row = current()  # another editor may have saved during disk I/O
         return {'name': value['title'], 'repo': value['repo'], 'path': value['path'], 'sha': value['sha'],
-                'figurePins': manifest.value['items'] if manifest and manifest.value else {},
+                'figurePins': pins, 'figureBase': study.key(value['repo'], value['path'], value['sha']),
                 'text': text, 'figures': {}, 'study': {'id': row.entity_id, 'revision': row.revision, 'value': row.value}}
 
     def study_statement(self, request, data=None, bookmark=None):
@@ -986,7 +1021,8 @@ class WorkflowAPI:
             raise Problem(404, 'that file is not in the repository any more')
         if study_source and item.get('format') != 'markdown':
             raise Problem(409, 'expected a Markdown solution')
-        return self._open_file(repo, item, request, study_source=study_source)
+        return self._open_file(repo, item, request, study_source=study_source,
+                               complete=last.get('truncated') is False)
 
     # ------------------------------------------------------------ the board: the repository on the course pages (D407)
     def _board_path(self):
@@ -1003,7 +1039,8 @@ class WorkflowAPI:
         if kept is None:
             return None
         files = {s['path']: s for e in kept['exams'] for s in published.exam_files(e)}
-        return {'repo': repo, 'branch': kept['branch'], 'exams': kept['exams'], 'files': files}
+        return {'repo': repo, 'branch': kept['branch'], 'exams': kept['exams'], 'files': files,
+                'truncated': kept.get('truncated')}
 
     def _course_resolver(self):
         """A function of `<semester>/<course>` to the catalogue's course id, from the public snapshot DesMou already has
@@ -1452,6 +1489,7 @@ def handle(handler, method):
             '/api/workflow/board': lambda: api.board_state(data),
             '/api/workflow/board/open': lambda: api.board_open(data),
             '/api/workflow/study/open': lambda: api.published_open(data, study_source=True),
+            '/api/workflow/study/variant': lambda: api.study_variant(data),
             '/api/workflow/study/page': lambda: api.study_page(data),
             '/api/workflow/study/statement': lambda: api.study_statement(data),
             '/api/workflow/study/release': lambda: api.study_release(data),

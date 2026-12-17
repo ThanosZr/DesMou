@@ -176,3 +176,12 @@
 .study-image-picker button[aria-disabled=true]{opacity:.65}
 .study-image-picker [role=status]{font-weight:600;overflow-wrap:anywhere}
 .study-image-picker summary{overflow-wrap:anywhere}
+.study-image-choice{width:min(630px,94vw)}
+.study-image-choice>div{padding:0 clamp(14px,3vw,28px) 20px;line-height:1.55;overflow-wrap:anywhere}
+.study-image-choice .study-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.study-image-choice .study-actions button{flex:1 1 190px}
+.study-image-choice .study-actions button:first-child,.study-set-label{background:var(--k-698c9815);color:var(--k-0f766e)}
+.study-image-choice summary{cursor:pointer;color:var(--k-0f766e);padding:10px 0}
+.study-image-choice .md-figure{max-width:100%;height:auto}
+.study-set-label{display:inline-block;padding:3px 8px;border-radius:6px;overflow-wrap:anywhere}
+.study-dialog>header .study-set-label{color:var(--k-0f766e)}

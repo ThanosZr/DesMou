@@ -15,6 +15,15 @@ def key(repo, path, sha):
     return 'study-' + hashlib.sha256((repo.lower() + '\0' + path + '\0' + sha).encode()).hexdigest()
 
 
+def figure_set(items):
+    """Fixed-width, sorted slot and blob pairs from one listing, independent of order."""
+    return hashlib.sha256(''.join(k + items[k] for k in sorted(items)).encode('ascii')).hexdigest()
+
+
+def variant_key(original, fingerprint):
+    return 'study-' + hashlib.sha256((original + '\0' + fingerprint).encode('ascii')).hexdigest()
+
+
 def bookmark_key(ident, digest):
     return hashlib.sha256((ident + ':' + digest).encode()).hexdigest()
 
@@ -28,12 +37,18 @@ def validate(ident, value):
     def need(ok):
         if not ok:
             raise ValueError('invalid study record')
-    need(type(value) is dict and set(value) - {'done', 'attempt'} == {'repo', 'path', 'sha', 'title', 'lines', 'seen', 'notes'})
+    need(type(value) is dict and set(value) - {'done', 'attempt', 'figure_set'} == {'repo', 'path', 'sha', 'title', 'lines', 'seen', 'notes'})
     need(type(value['repo']) is str and REPO.fullmatch(value['repo']) is not None)
     need(valid_text(value['path'], 1000) and value['path'].endswith('.md')
          and all(p not in ('', '.', '..') for p in value['path'].split('/')) and '\\' not in value['path'])
     need(type(value['sha']) is str and SHA.fullmatch(value['sha']) is not None)
-    need(ident == key(value['repo'], value['path'], value['sha']))
+    original = key(value['repo'], value['path'], value['sha'])
+    if 'figure_set' in value:
+        fingerprint = value['figure_set']
+        need(type(fingerprint) is str and re.fullmatch('[0-9a-f]{64}', fingerprint))
+        need(ident == variant_key(original, fingerprint))
+    else:
+        need(ident == original)
     need(valid_text(value['title'], 255))
     need(type(value['lines']) is int and 1 <= value['lines'] <= 1048577)
     need(type(value['seen']) is int and 0 <= value['seen'] < 2**40)
@@ -100,6 +115,26 @@ def snapshot(library, repo, path, sha, title, text, now, *, figures=()):
     return {'id': ident, 'revision': row.revision, 'value': row.value}
 
 
+def variant(library, source, items, now):
+    """Open or create the independent study explicitly requested for this figure set."""
+    from desmou.library import Change, RevisionConflict
+    original = key(source['repo'], source['path'], source['sha'])
+    validate_figures(original, items)
+    fingerprint = figure_set(items)
+    ident = variant_key(original, fingerprint)
+    row = library.get('study', ident)
+    if row is None:
+        value = {k: source[k] for k in ('repo', 'path', 'sha', 'title', 'lines')}
+        value.update(figure_set=fingerprint, seen=now, notes=[])
+        row, _ = library.apply([Change('study', ident, value),
+                                Change('study_figures', ident, {'items': items})])
+    else:
+        pins = library.get('study_figures', ident)
+        if not row.value or not pins or not pins.value or pins.value['items'] != items:
+            raise RevisionConflict('study variant changed')
+    return {'id': ident, 'revision': row.revision, 'value': row.value}
+
+
 def history(library, value, *, before=None, details=False):
     """Current heads of the same solution, ordered by first opening then stable ID."""
     cursor = None
@@ -120,6 +155,8 @@ def history(library, value, *, before=None, details=False):
             item = dict(id=data['entity_id'], sha=data['sha'], seen=data['seen'], notes=data['notes'])
             if details:
                 item.update(revision=data['revision'], draft=bool(data['draft']), done=data['done'])
+                if data['figure_set']:
+                    item['figure_set'] = data['figure_set']
             yield item
 
     with library.study_summaries(value) as (source, rows):
@@ -134,7 +171,7 @@ def drafts(library, before=None):
     """Page current studies, including attempts with no notes. Never inspect historical text."""
     page = library.recent_studies(before)
     fields = ('id', 'revision', 'updated', 'repo', 'path', 'title', 'sha')
-    return {'items': [{k: item[k] for k in fields} for item in page['items'] if item['draft']],
+    return {'items': [{k: item[k] for k in (*fields, 'figure_set') if k in item} for item in page['items'] if item['draft']],
             'next': page['next']}
 
 
@@ -167,6 +204,7 @@ def search(library, query, before=None):
             result.append({'id': row.entity_id, 'revision': row.revision, 'title': value['title'],
                            'repo': value['repo'], 'path': value['path'], 'sha': value['sha'],
                            'notes': len(value['notes']), 'done': len(value.get('done', [])),
+                           **({'figure_set': value['figure_set']} if 'figure_set' in value else {}),
                            'snippets': [{'line': note['line'], 'text': note['text'][:240],
                                          'truncated': len(note['text']) > 240} for note in matches[:3]]})
             return len(result) == 25
@@ -191,6 +229,8 @@ def document_text(value, lang):
                             'Private copy of saved notes. This is not a reviewed solution.'),
              '## ' + ('Πηγή και έκδοση' if el else 'Source and revision'),
              literal('\n'.join(value[k] for k in ('title', 'repo', 'path', 'sha')))]
+    if 'figure_set' in value:
+        parts.append(('Εικόνες' if el else 'Images') + ' · ' + value['figure_set'])
     for note in sorted(value['notes'], key=lambda n: n['line']):
         parts += ['## ' + ('Γραμμή πηγής ' if el else 'Source line ') + str(note['line']), literal(note['text'])]
     return title, '\n\n'.join(parts) + '\n'

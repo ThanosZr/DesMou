@@ -254,6 +254,30 @@ class LibraryTests(unittest.TestCase):
         with self.assertRaises(ValueError): Library(target)
 
 class StudyExercise(unittest.TestCase):
+    def test_same_markdown_exercise_opens_distinct_studies(self):
+        from tools.study_rehearsal import prepare, exercise, sources, REPO, PATH
+        from tools.library_recovery import restore, verify, compare
+        from desmou.workflow import study
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            kit = root / 'kit'
+            sha = prepare(kit, statement=True, variants=True)
+            file = kit / 'exercise.sqlite3'
+            self.assertEqual(verify(file, sha), dict(studies=27, notes=2, drafts=2,
+                                                     completed_steps=2, bookmarks=1, figure_slots=3))
+            db = restore(file, sha, root / 'new')
+            blob = list(sources(True))[-1][2]
+            original = study.key(REPO, PATH, blob)
+            pair = [r for r in db.recent_studies()['items'] if r['sha'] == blob]
+            self.assertEqual(len(pair), 2)
+            self.assertFalse(pair[0]['draft'])
+            self.assertEqual(pair[0]['id'], study.variant_key(original, pair[0]['figure_set']))
+            self.assertEqual(pair[1]['id'], original)
+            self.assertTrue(pair[1]['draft'])
+            with exercise(root / 'new', 'en') as url:
+                self.assertTrue(url.endswith(':en'))
+            self.assertTrue(compare(file, sha, root / 'new'))
+
     def test_image_exercise_uses_one_path_and_distinct_blobs(self):
         from tools.study_rehearsal import prepare, exercise, sources, REPO, PATH, FIGURE
         from tools.library_recovery import restore, verify, compare

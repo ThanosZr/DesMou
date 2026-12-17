@@ -13,7 +13,15 @@ const studyWords={
         imageHelp:'Διάλεξε τα αρχικά PNG ή JPEG, ακόμη κι αν άλλαξε το όνομά τους. Ελέγχονται μόνο στον browser και εμφανίζονται μέχρι να κλείσεις τη μελέτη.',
         imageLimit:'Επίλεξε έως 60 εικόνες, έως 10 MiB η καθεμία και 25 MiB συνολικά.',
         noImages:'Δεν έχουν αποθηκευτεί αποτυπώματα για αυτές τις εικόνες. Δες την εκφώνηση από το μάθημα.',
-        changedImages:'Ορισμένες εικόνες διαφέρουν από την πρώτη προβολή. Για τις αρχικές εικόνες άνοιξε τη μελέτη με πηγή από τα Έγγραφα.',
+        changedImages:'Θα δεις μόνο τις εικόνες που ταιριάζουν με την αρχική μελέτη. Για τις υπόλοιπες επίλεξε «Άνοιγμα με πηγή» στα Έγγραφα.',
+        chooseImages:'Ποιες εικόνες θέλεις να μελετήσεις;',originalStudy:'Αρχική μελέτη',currentImages:'Εικόνες δημοσίευσης',
+        differentSet:'Το κείμενο έμεινε ίδιο, αλλά η λίστα εικόνων άλλαξε.',
+        unknownSet:'Το κείμενο έμεινε ίδιο. Δεν υπάρχουν αρκετά στοιχεία για να επιβεβαιώσουμε ότι οι εικόνες ταιριάζουν.',
+        separateWork:'Κάθε μελέτη έχει δικό της πρόχειρο, σημειώσεις, πρόοδο και σελιδοδείκτες.',
+        openOriginal:'Συνέχεια στην αρχική μελέτη',startSet:'Νέα μελέτη με τις τωρινές εικόνες',resumeSet:'Συνέχεια με τις τωρινές εικόνες',
+        partialSet:'Για χωριστή μελέτη χρειάζεται πλήρης κατάλογος δημοσιεύσεων με έγκυρες εικόνες.',
+        previewSet:'Προβολή τωρινής εκφώνησης',setChanged:'Ο κατάλογος ή η μελέτη άλλαξε. Κλείσε το παράθυρο και άνοιξε ξανά το θέμα.',
+        imageSet:'Έκδοση εικόνων',previewEmpty:'Δεν υπάρχει χωριστή εκφώνηση σε αυτό το αρχείο.',
         imageChecking:'Έλεγχος εικόνων…',imageCount:(n,m)=>'Εικόνες στην εκφώνηση · '+n+' από '+m+'.',
         imageSkipped:n=>'Αρχεία που δεν ταίριαξαν ή δεν άνοιξαν · '+n+'.',
         imagePartial:'Για ορισμένες εικόνες λείπει το αρχικό αποτύπωμα.',
@@ -96,7 +104,15 @@ const studyWords={
         imageHelp:'Choose the original PNG or JPEG files, even if renamed. They are checked only in this browser and shown until you close the study.',
         imageLimit:'Choose up to 60 images, up to 10 MiB each and 25 MiB in total.',
         noImages:'No original fingerprints were saved for these images. Open the problem from the course to view them.',
-        changedImages:'Some images differ from the first view. To use the originals, open this study with its source from Documents.',
+        changedImages:'Only images matching the original study appear here. For the others, choose Open with source in Documents.',
+        chooseImages:'Which images do you want to study?',originalStudy:'Original study',currentImages:'Published images',
+        differentSet:'The text is unchanged, but the list of images has changed.',
+        unknownSet:'The text is unchanged. There is too little information to tell whether the images match.',
+        separateWork:'Each study has its own draft, notes, progress and bookmarks.',
+        openOriginal:'Continue the original study',startSet:'New study with current images',resumeSet:'Continue with current images',
+        partialSet:'A separate study requires a complete published listing with valid images.',
+        previewSet:'Preview current statement',setChanged:'The listing or study changed. Close this window and reopen the problem.',
+        imageSet:'Image set',previewEmpty:'This file has no separate statement.',
         imageChecking:'Checking images…',imageCount:(n,m)=>'Statement images · '+n+' of '+m+'.',
         imageSkipped:n=>'Files that did not match or could not open · '+n+'.',
         imagePartial:'Some images have no saved fingerprint.',
@@ -171,6 +187,13 @@ const studyWords={
 };
 const studyWord=(key,...args)=>{const v=studyWords[lang==='el'?'el':'en'][key];return typeof v==='function'?v(...args):v;};
 
+function studySetLabel(value){
+    return value.figure_set?studyWord('imageSet')+' · '+value.figure_set.slice(0,10):studyWord('originalStudy');
+}
+function studySourceLabel(value){
+    return value.figure_set?value.sha+' · '+studySetLabel(value):value.sha;
+}
+
 // Only offered after a separate disclosure. This editor is independent of the
 // live study and cannot create, delete or move a field between source versions.
 function studyEditButton(doc,item,field,text,refresh){
@@ -208,7 +231,7 @@ function studyEditButton(doc,item,field,text,refresh){
         const actions=el('div');actions.className='study-actions';actions.append(save,compare,use);
         const source=el('details');source.className='study-source';
         source.append(el('summary',studyWord('source')+' · '+item.sha.slice(0,10)),
-            el('p',item.repo+' · '+item.path),el('code',item.sha));
+            el('p',item.repo+' · '+item.path),el('code',studySourceLabel(item)));
         body.append(source,label,status,saved,el('p',studyWord('localEdit')));
         dialog.append(head,body,actions);
         function update(){
@@ -356,7 +379,7 @@ async function studyLibrary(doc=document,initial=null){
             let chosen=null;
             for(const item of found.items){
                 const row=el('article');row.className='study-library-item';row.dataset.studyRecord=item.id;
-                row.append(el('h3',item.title),el('p',item.repo+' · '+item.path),el('code',item.sha),
+                row.append(el('h3',item.title),el('p',item.repo+' · '+item.path),el('code',studySourceLabel(item)),
                     el('p',studyWord('notes',item.notes)+' · '+studyWord('done')+': '+item.done));
                 for(const snippet of item.snippets)row.append(el('p',studyWord('line')+' '+snippet.line+': '+snippet.text+(snippet.truncated?'…':'')));
                 const open=button('libraryRead',()=>read(row,item)),notes=el('div');open.dataset.readNotes='1';notes.className='study-library-notes';
@@ -451,7 +474,7 @@ function studyDrafts(doc,missing=false){
     }
     function render(item){
         const row=el('article'),area=el('div'),read=button('attemptReview',()=>reveal(item,read,area));
-        const title=el('h3',item.title),source=el('p',item.repo+' · '+item.path),sha=el('code',item.sha);
+        const title=el('h3',item.title),source=el('p',item.repo+' · '+item.path),sha=el('code',studySourceLabel(item));
         const id='study-'+crypto.randomUUID();
         title.id=id;source.id=id+'-source';sha.id=id+'-sha';area.id=id+'-answer';
         row.className='study-library-item';area.className='study-library-notes';
@@ -631,7 +654,7 @@ async function studyImagePicker(dialog,statement,ref,el,act,signal,urls){
     let known=0,shown=0,retained=0,busy=false;
     try{
         for(const path of paths){
-            const slot=await studyDigest('SHA-256',new TextEncoder().encode(ref.study.id+'\0'+path));
+            const slot=await studyDigest('SHA-256',new TextEncoder().encode((ref.figureBase||ref.study.id)+'\0'+path));
             const sha=pins[slot];
             if(!sha)continue;
             if(!targets.has(sha))targets.set(sha,new Set());
@@ -770,7 +793,7 @@ function studyHistory(doc,dialog,id,el,act,sourceRef,options={}){
                     area.append(el('p',studyWord('line')+' · '+data.done.join(', ')));
                 }else if(draft){
                     area.append(el('pre',data.text),edit('attempt',data.text));
-                    if(options.bring){
+                    if(options.bring&&version.sha!==sourceRef.sha){
                         const message=el('p',studyWord('bringHint'),'study-muted');
                         message.setAttribute('role','status');
                         const use=act(studyWord('bring'),async()=>{
@@ -872,7 +895,7 @@ function studyHistory(doc,dialog,id,el,act,sourceRef,options={}){
         row.append(button,area);
     }
     function render(version){
-        const row=el('article',null,'study-version'),sha=el('code',version.sha);
+        const row=el('article',null,'study-version'),sha=el('code',studySourceLabel(version));
         const date=new Date(recent?version.updated:version.seen*1000).toLocaleString(lang==='el'?'el-GR':'en-GB');
         sha.id='version-'+crypto.randomUUID();
         const meta=el('div',null,'study-version-meta');
@@ -883,6 +906,7 @@ function studyHistory(doc,dialog,id,el,act,sourceRef,options={}){
             name.id=sha.id+'-name';row.setAttribute('aria-labelledby',name.id);
             row.append(name,el('p',version.repo+' · '+version.path,'study-muted'));
         }
+        meta.append(el('span',studySetLabel(version),'study-set-label'));
         if(!options.shelf&&version.id===id)meta.append(el('strong',studyWord('current'),'study-current'));
         if(options.shelf){
             const identity=el('details',null,'study-shelf-id');
@@ -973,7 +997,65 @@ async function studyOpen(doc,item,exam,review={},number){
     const request={path:item.path,sha:item.sha,...(number?{number}:{})};
     const ref=await wfApi(number?route:'/api/workflow/study/open',request);
     if(ref.format!=='markdown')throw Error('Markdown expected');
+    if(ref.imagesChanged)return studyImageChoice(doc,ref,exam,review,route,request);
     presentStudy(doc,ref,exam,review,route,request);
+}
+
+// Decide before opening an editor. The preview renders only the statement,
+// has its own URL lifetime and never receives any private study fields.
+function studyImageChoice(doc,ref,exam,review,route,request){
+    const dialog=doc.createElement('dialog'),urls=new Map(),controller=new AbortController();
+    const el=(tag,label)=>{const n=doc.createElement(tag);if(label)n.textContent=label;return n;};
+    const action=(key,fn)=>{const b=el('button',studyWord(key));b.type='button';b.onclick=fn;return b;};
+    dialog.className='study-dialog study-image-choice';
+    const title=el('h2',studyWord('chooseImages')),head=el('header'),body=el('div'),choices=el('div');
+    title.id='choice-'+crypto.randomUUID();dialog.setAttribute('aria-labelledby',title.id);
+    const close=action('close',()=>dialog.close());
+    head.append(title,close);choices.className='study-actions';
+    const original=action('openOriginal',()=>{
+        dialog.close();presentStudy(doc,ref,exam,review,route,request);
+    });
+    original.autofocus=true;choices.append(original);
+    const status=el('p');status.setAttribute('role','status');
+    body.append(el('p',studyWord(ref.imageComparison==='different'?'differentSet':'unknownSet')),
+        el('p',studyWord(ref.variant?'separateWork':'partialSet')));
+    if(ref.variant){
+        const {exists,fingerprint}=ref.variant;
+        const current=action(exists?'resumeSet':'startSet',async()=>{
+            if(current.disabled)return;
+            current.disabled=original.disabled=true;status.textContent=studyWord('loading');
+            try{
+                const study=await wfApi('/api/workflow/study/variant',{
+                    id:ref.study.id,expected:ref.study.revision,fingerprint
+                });
+                if(!dialog.open)return;
+                if(study.value.figure_set!==fingerprint||study.value.sha!==ref.sha)throw Error('versionChanged');
+                dialog.close();
+                presentStudy(doc,{...ref,study,studyFigures:ref.figures,imagesChanged:false},exam,{},route,request);
+            }catch(error){
+                if(!dialog.open)return;
+                const stale=[404,409].includes(error.status);
+                status.textContent=studyWord(stale?'setChanged':'failed');
+                original.disabled=false;current.disabled=stale;
+                (stale?original:current).focus();
+            }
+        });
+        choices.append(current);
+        body.append(el('small',studyWord('currentImages')+' · '+fingerprint.slice(0,10)));
+    }
+    const preview=el('details'),article=el('article');
+    article.className='md-preview';preview.append(el('summary',studyWord('previewSet')),article);
+    preview.ontoggle=()=>{
+        if(!preview.open||!dialog.open||article.hasChildNodes())return;
+        const {statement}=studySections(ref.text);
+        if(!statement.length){article.textContent=studyWord('previewEmpty');return;}
+        mdBlocksDom(doc,article,statement);mdMath(article);
+        wfMarkdownFigures(article,ref.figures,route,request,controller.signal,urls);
+    };
+    dialog.addEventListener('close',()=>{
+        controller.abort();for(const url of urls.values())URL.revokeObjectURL(url);dialog.remove();
+    },{once:true});
+    body.append(choices,status,preview);dialog.append(head,body);doc.body.append(dialog);dialog.showModal();
 }
 
 function presentStudy(doc,ref,exam,review,route,request,onReturn){
@@ -1029,6 +1111,9 @@ function presentStudy(doc,ref,exam,review,route,request,onReturn){
     const close=act(studyWord('close'),requestClose);close.autofocus=true;head.append(names,close);
     const meta=el('details',null,'study-source');meta.append(el('summary',studyWord('source')),
         el('p',ref.repo+' · '+ref.path),el('code',ref.sha));
+    if(snapshot.value.figure_set||ref.imagesChanged||onReturn&&Object.keys(ref.figurePins||{}).length)
+        names.append(el('small',studySetLabel(snapshot.value),'study-set-label'));
+    if(snapshot.value.figure_set)meta.append(el('code',snapshot.value.figure_set));
     if(review.stamp)meta.append(el('p',wfStampText(review.stamp)),el('code',review.stamp.line));
     else meta.append(el('p',studyWord('unreviewed')));
     const studyRef=ref.studyFigures?{...ref,figures:ref.studyFigures}:ref;
@@ -1458,7 +1543,8 @@ function presentStudy(doc,ref,exam,review,route,request,onReturn){
         // change its expected revision, and never write as a side effect.
         const clean=()=>!saving&&draft.value===attempt.baseline&&readDraft.hidden&&draftChoice.use.hidden;
         if(!clean())return 'needClean';
-        if(!doc.defaultView.confirm(studyWord('confirmBring',version.sha.slice(0,10),ref.sha.slice(0,10))))return;
+        if(!doc.defaultView.confirm(studyWord('confirmBring',studySourceLabel({...version,sha:version.sha.slice(0,10)}),
+            studySourceLabel({...snapshot.value,sha:ref.sha.slice(0,10)}))))return;
         const expected=attempt.expected,start=draftEdits;
         const source=await wfApi('/api/workflow/study/draft',{id:version.id,expected:version.revision});
         if(!current())return;
@@ -1472,7 +1558,7 @@ function presentStudy(doc,ref,exam,review,route,request,onReturn){
         draftStatus.textContent=studyWord('copiedDraft');
         history.open=false;draft.focus();draft.scrollIntoView({block:'center'});
     }
-    const history=studyHistory(doc,dialog,snapshot.id,el,act,{repo:ref.repo,path:ref.path},{bring});
+    const history=studyHistory(doc,dialog,snapshot.id,el,act,{repo:ref.repo,path:ref.path,sha:ref.sha},{bring});
     content.append(statement,solution);
     dialog.append(head,meta);
     if(onReturn){

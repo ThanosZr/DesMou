@@ -30,8 +30,9 @@ def sources(images=False):
         yield n, text, git_blob_sha(text.encode('utf-8'))
 
 
-def prepare(folder, *, statement=False, images=False):
+def prepare(folder, *, statement=False, images=False, variants=False):
     """Make only new files. No user database or credentials are consulted."""
+    images = images or variants
     folder.mkdir(mode=0o700)
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp).resolve()
@@ -59,6 +60,10 @@ def prepare(folder, *, statement=False, images=False):
                     library.save('study_page', study.bookmark_key(entry['id'], digest_pdf), dict(page=2, zoom=115))
                 with (folder / ('first.md' if n == 1 else 'current.md')).open('xb') as out:
                     out.write(text.encode('utf-8'))
+        if variants:
+            # One more study of current.md with the blue image, no private fields.
+            items = study.figure_manifest(entry['id'], [(FIGURE, git_blob_sha(signal_png()))])
+            study.variant(library, entry['value'], items, 1796000100)
         source, sha256 = backup(root)
         with (folder / 'exercise.sqlite3').open('xb') as out:
             if digest(source, out) != sha256:
@@ -68,11 +73,14 @@ def prepare(folder, *, statement=False, images=False):
 
 @contextmanager
 def exercise(root, language):
-    """Require the exercise's 26 study heads before starting the local app."""
+    """Require exactly the 26 or 27 synthetic study heads before starting the local app."""
     paths = WorkspacePaths(root)
     if root.is_symlink() or paths.private.is_symlink():
         raise ValueError('unsafe workspace')
     expected = [{study.key(REPO, PATH, sha) for _, _, sha in sources(images)} for images in (False, True)]
+    original = study.key(REPO, PATH, list(sources(True))[-1][2])
+    items = study.figure_manifest(original, [(FIGURE, git_blob_sha(signal_png()))])
+    expected.append(expected[-1] | {study.variant_key(original, study.figure_set(items))})
     with closing(connect(paths.database, readonly=True)) as db:
         check(db)
         actual = {r[0] for r in db.execute("SELECT entity_id FROM heads WHERE kind='study'")}
@@ -90,15 +98,16 @@ def main(argv=None):
     parser.add_argument('folder', type=Path)
     parser.add_argument('--statement', action='store_true', help='prepare a two-page PDF bookmarked in revision 1')
     parser.add_argument('--images', action='store_true', help='prepare a different statement image for each supplied source')
+    parser.add_argument('--variants', action='store_true', help='include images and two studies of the same current.md')
     parser.add_argument('--lang', choices=('el', 'en'), default='el')
     args = parser.parse_args(argv)
     try:
         folder = args.folder.absolute()
         if args.action == 'prepare':
-            print(prepare(folder, statement=args.statement, images=args.images))
+            print(prepare(folder, statement=args.statement, images=args.images, variants=args.variants))
         else:
-            if args.statement or args.images:
-                parser.error('--statement and --images apply only to prepare')
+            if args.statement or args.images or args.variants:
+                parser.error('--statement, --images and --variants apply only to prepare')
             with exercise(folder, args.lang) as url:
                 if not webbrowser.open(url):
                     raise OSError('browser unavailable')

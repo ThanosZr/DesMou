@@ -51,13 +51,18 @@ def study_roundtrip():
         db.save('study', other['id'], other['value'], first.revision)
         old = db.save('study_page', 'd'*64, dict(page=2, zoom=90))
         removed = db.save('study_page', old.entity_id, None, old.revision)
+        items = study.figure_manifest(row['id'], [(target, git_blob_sha(b'other image'))])
+        variant = study.variant(db, value, items, 3)
         restored = Library.restore(db.backup(), Path(tmp) / 'new profile')
         recent = study.history(restored, value, details=True)
         if (restored.get('study', row['id']) != saved or restored.get('study_page', mark.entity_id) != mark
                 or restored.get('study_page', old.entity_id) != removed
-                or len(recent['versions']) != 2 or not recent['versions'][0]['draft']
-                or recent['versions'][1]['draft'] or len(study.drafts(restored)['items']) != 1
-                or recent['versions'][0]['notes'] != 1 or recent['versions'][0]['done'] != 1):
+                or len(recent['versions']) != 3 or not recent['versions'][1]['draft']
+                or recent['versions'][2]['draft'] or len(study.drafts(restored)['items']) != 1
+                or recent['versions'][1]['notes'] != 1 or recent['versions'][1]['done'] != 1
+                or recent['versions'][0]['id'] != variant['id'] or recent['versions'][0]['draft']
+                or recent['versions'][0]['notes'] or recent['versions'][0]['done']
+                or study.variant(restored, value, items, 4) != variant):
             return False
         edited = restored.save('study', row['id'], dict(value, attempt='after'), saved.revision)
         reopened = Library(restored.paths.root)
@@ -66,13 +71,16 @@ def study_roundtrip():
         local = api.study_reconnect(dict(id=row['id'], expected=edited.revision, sha=value['sha'], mode='file'))
         if local['figurePins'] != {study.figure_slot(row['id'], target): image}:
             return False
+        separate = api.study_reconnect(dict(id=variant['id'], expected=variant['revision'], sha=value['sha'], mode='file'))
+        if separate['figurePins'] != items or separate['figureBase'] != row['id']:
+            return False
         pinned = api.study_statement(dict(id=row['id'], expected=edited.revision), sample, mark.revision)
         if pinned['mark']['value'] != mark.value or pinned['file'] != digest or api.statement_bytes(digest) != sample:
             return False
         api.study_release({'lease': pinned['lease']})
         return (api.statement_bytes(digest) is None and local['study']['value'] == edited.value and local['text'] is None and local['figures'] == {}
                 and reopened.get('study', row['id']) == edited and db.get('study', row['id']) == saved
-                and page['next'] is None and [r['id'] for r in page['items']] == [row['id'], other['id']]
+                and page['next'] is None and [r['id'] for r in page['items']] == [row['id'], variant['id'], other['id']]
                 and page['items'][0]['revision'] == edited.revision and not page['items'][1]['draft'])
 
 

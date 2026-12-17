@@ -199,3 +199,7 @@ Guard Escape in study editors, release closed course and annotation views, move 
 ## 0.66.0 · 17/12/2026 · Statement images after restore
 
 [Local image selection and recovery exercise](DESMOU_STUDY_IMAGES_066.md) on `lab-desmou-0.66.0-study-images` from the 0.65.0 lab. D549–D552, OPT-094. The private library can retain bounded Git identities for new studies. Include figure records in trusted snapshot checks, the recovery comparison and the package exercise. No SQL migration. Package identifier remains 0.5.0.
+
+## 0.67.0 · 17/12/2026 · Independent studies for changed images
+
+[Choice, recovery and exercise](DESMOU_STUDY_VARIANTS_067.md) on `lab-desmou-0.67.0-study-variants`. Main advanced to certified 0.66.0 with owner approval. D553–D556, OPT-094. The original source identity remains valid. An explicit choice creates or resumes a separate study of the same Markdown with a different published image set. Package identifier 0.5.0. No SQL migration.

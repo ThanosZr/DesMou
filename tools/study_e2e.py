@@ -421,6 +421,43 @@ def run(browser, server, fake, screenshots=None):
     expect(drafts.locator('pre')).to_have_text('Συνέχεια σε αυτή την έκδοση')
     expect(shelf).not_to_contain_text('Συνέχεια σε αυτή την έκδοση')
     assert fake.calls[before_copy:] == [], fake.calls[before_copy:]
+    # A new page now sees the first text again with the second image.
+    # The earlier two-version and offline assertions above stay independent.
+    fake.put_file(REPO, PATH, ILLUSTRATED.encode(), 'Owner')
+    exam = server.workflow.published()['exams'][0]
+    variant_page = context.new_page()
+    variant_page.set_viewport_size({'width': 390, 'height': 844})
+    variant_page.goto(server.origin + '/#' + server.secret + ':el')
+    wait_js(variant_page, '() => settingsLoaded === true && connected && !!data?.snapshot')
+    choice = variant_page.locator('.study-image-choice')
+    study_dialog = variant_page.locator('dialog[data-study]')
+
+    def choose_images():
+        variant_page.evaluate('exam => studyOpen(document,exam.solutions[0],exam)', exam)
+        expect(choice).to_be_visible()
+        expect(choice).not_to_contain_text('Συνέχεια σε αυτή την έκδοση')
+        assert choice.evaluate('d => d.scrollWidth <= d.clientWidth + 1')
+
+    choose_images()
+    choice.locator('summary').press('Enter')
+    expect(choice.locator('img.md-figure')).to_be_visible()
+    expect(choice).not_to_contain_text('Γεωμετρική σειρά')
+    choice.get_by_role('button', name='Συνέχεια στην αρχική μελέτη', exact=True).press('Enter')
+    expect(study_dialog.locator('[data-study-attempt]')).to_have_value('Συνέχεια σε αυτή την έκδοση')
+    expect(study_dialog.locator('img.md-figure')).to_have_count(0)
+    study_dialog.locator('header button').first.click()
+    expect(study_dialog).to_have_count(0)
+    choose_images()
+    choice.get_by_role('button', name='Νέα μελέτη με τις τωρινές εικόνες', exact=True).press('Enter')
+    expect(study_dialog.locator('.study-statement img.md-figure')).to_be_visible()
+    expect(study_dialog.locator('[data-study-steps]')).to_be_hidden()
+    expect(study_dialog.locator('[data-study-attempt]')).to_have_value('')
+    expect(study_dialog.locator('[data-study-note]').first).to_have_value('')
+    study_dialog.locator('header button').first.click()
+    expect(study_dialog).to_have_count(0)
+    choose_images()
+    expect(choice.get_by_role('button', name='Συνέχεια με τις τωρινές εικόνες', exact=True)).to_be_visible()
+    variant_page.close()
     assert not errors, errors
     assert not foreign, foreign
     writes = [c for c in fake.calls if c[0] != 'GET' and c[1].startswith('/repos/')]
@@ -428,7 +465,8 @@ def run(browser, server, fake, screenshots=None):
     context.close()
     return {'steps': 3, 'source_line': line, 'revision_history': 2, 'conflict_draft_preserved': True,
             'foreign_requests': 0, 'repository_writes': 0, 'mobile_width': 390, 'inline_pdf_pages': 2,
-            'local_source': True, 'local_statement': True, 'local_image': True, 'private_shelf_edit': True, 'independent_step_conflicts': True, 'local_revision_search': True, 'private_notes_to_editor': True}
+            'local_source': True, 'local_statement': True, 'local_image': True, 'separate_images': True,
+            'private_shelf_edit': True, 'independent_step_conflicts': True, 'local_revision_search': True, 'private_notes_to_editor': True}
 
 
 def main():
