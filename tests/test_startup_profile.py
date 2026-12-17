@@ -74,6 +74,25 @@ class Profile(unittest.TestCase):
                 p.mark(value)
         self.assertEqual(p.diagnostic(elapsed=True), {'markers': [], 'failure': None})
 
+    def test_benchmark_rejects_missing_replaced_and_impossible_measurements(self):
+        from tools.startup_benchmark import APP_PHASES, validate_phases
+        valid = dict.fromkeys(APP_PHASES, 1)
+        validate_phases(valid)
+        for key in APP_PHASES:
+            with self.subTest(key=key):
+                missing = valid.copy()
+                del missing[key]
+                with self.assertRaises(ValueError):
+                    validate_phases(missing)
+                with self.assertRaises(ValueError):
+                    validate_phases(dict(missing, unrecognized_ms=1))
+        for value in (True, '1', None, -1, float('nan'), float('inf'), 30001):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                validate_phases(dict(valid, claim_margin_ms=value))
+        for late in ('ready_to_usable_ms', 'spawn_to_claim_check_ms'):
+            with self.subTest(late=late), self.assertRaises(ValueError):
+                validate_phases({**valid, late: 2})
+
     def test_batch_uses_canonical_parent_and_distinct_empty_samples(self):
         from pathlib import Path
         import tempfile

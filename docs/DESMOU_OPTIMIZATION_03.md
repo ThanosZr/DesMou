@@ -185,3 +185,17 @@ Windows Chrome 159.0.8154.59, successful headers, 500 cycles per row. Each memor
 All four included sessions observed 4001 successful text requests with 4001 or zero route callbacks respectively. No page errors, outside requests or outstanding URLs at close. Excluded an early incomplete routed run with unknown cause and one incomplete direct run with a fetch failure. Restarted the reverse pair in fresh sessions. Other checks overlapped some measurements. A preliminary smoke run failed at cleanup without isolating the reason. The revised check distinguishes local object URLs and data URLs from outside traffic.
 
 Renderer growth persisted when the Playwright route was absent. The two direct slopes exceeded the corresponding routed slopes by 4428.0 and 885.2. The browser still emitted request events in both configurations. These observations cannot establish a leak, a causal difference between routes or any improvement to normal viewer use. Compare consumption and single-read controls separately before investigating the failed-response path.
+
+### 0.70.0 · OPT-094 · Successful response controls
+
+The [D570 code](https://github.com/ThanosZr/DesMou/commit/b659efbe69f70048c202db933d63a5bef420c365) also ran with `--routes consume` and `--routes reuse` in the same order as headers. Each of the eight new Windows sessions completed 4001 verified image loads, 500 cycles, no missed 24 s block, no text error and no URL left after cleanup. The renderer column sums private memory over three renderers. Each cell below shows the slope in KiB per 100 cycles.
+
+| Control | Text requests | Bodies read | Routed | Direct | Direct | Routed |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| headers | 4001 | 1 | 76250.4 | 80678.4 | 78113.6 | 77228.4 |
+| consume | 4001 | 4001 | 38806.4 | 38489.2 | 38916.8 | 38697.6 |
+| reuse | 1 | 1 | 24853.2 | 25237.6 | 24209.6 | 25552.8 |
+
+Reading every response reduced the observed slope in each comparison. The viewer itself requested text once in every session. Only the harness added the other 4000 requests. Growth remained with reuse and direct observation. The arm order, two observations per combination, synthetic raster and concurrent local work limit causal attribution. Next isolate unsuccessful responses with otherwise matched work. Preserve the working viewer and measure both request and body counts.
+
+Separately, D570 Linux PSS (whole browser / renderer KiB per 100 cycles) measured [4×8 mixed](https://github.com/ThanosZr/DesMou/actions/runs/50178159675/job/154743703440) 43210.9 / 33498.1, [4×8 documents and courses](https://github.com/ThanosZr/DesMou/actions/runs/50178159675/job/154743703273) 54844.9 / 41632.2 and 28201.9 / 24030.9, [0×8 tabs](https://github.com/ThanosZr/DesMou/actions/runs/50178159675/job/154743703473) 25436.2 / 7638.5 and 2251.5 / 2244.5.

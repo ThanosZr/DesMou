@@ -261,3 +261,7 @@ Read [the mixed record](DESMOU_STUDY_MATCHES_069.md#mixed-pdf-timings) alongside
 ### 0.70 · D567–D570
 
 [Progress, recovery and measurement gates](DESMOU_STUDY_PROGRESS_070.md). Run `python -m unittest -v tests.test_study tests.test_startup_profile tests.test_launch_ticket tests.test_window_host tests.test_pdf_mixed tests.test_e2e_wait tests.test_study_redraw tests.test_privacy_brand tests.test_package`, `node tests/test_study_js.js`, `python -m tools.study_windows` and `python -m tools.study_resume`. Keep the three-engine study, group and image checks, real renderer, fresh and warm launches, credential store and long sessions in CI. The optional [route comparison](DESMOU_OPTIMIZATION_03.md) is Windows-only.
+
+### 0.70 · D571
+
+For the [startup and workspace correction](DESMOU_STUDY_PROGRESS_070.md#startup-and-workspace-correction), run `python -m unittest -v tests.test_startup_profile tests.test_launch_ticket tests.test_window_host tests.test_build_app`, `node tests/test_settings_js.js` and `node tests/test_spaces_js.js`. Check the Linux first-start probe, the separate Windows and macOS batches and both WebKit jobs. For a delayed save, hold the response to the first Courses write until Alt+2 shows Community. Release it and check each space transition and the stored value on a fresh page. The course must stay hidden after Alt+2.

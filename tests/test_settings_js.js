@@ -172,4 +172,30 @@ eq(run(`[settingsStarLabel('Signals $& Systems'), sw('favoriteAdd'), sw('favorit
   }
   delete context.windowsDocs;
 }
+// D571. The first save finishes after Alt+2. Its response must not reopen
+// Courses, and a third selection before the timer fires must win.
+{
+  const calls = [], timers = [], writes = [];
+  context.spaceSet = (space, opts) => calls.push([space, opts.save, opts.quiet]);
+  context.setTimeout = (cb, ms) => timers.push([cb, ms]);
+  context.capture = value => writes.push(value.workspace.space);
+  run(`settingsValue = JSON.parse(JSON.stringify(SETTINGS_DEFAULTS));
+       settingsLoaded = settingsBusy = true;
+       settingsWorkspaceSave({space:'community'});
+       settingsValue.workspace.space='courses';
+       settingsFontApply();
+       settingsBusy=false;`);
+  eq(calls, [['community',false,true]], 'a late Courses acknowledgement keeps Community visible');
+  eq(run('settingsValue.workspace.space'), 'courses', 'the saved snapshot is unchanged');
+  run(`settingsSave=async next=>{capture(next);return true;};
+       settingsWorkspaceSave({space:'all'});
+       settingsFontApply();`);
+  eq(calls.at(-1), ['all',false,true], 'All remains visible while the timer is pending');
+  eq(timers.map(t=>t[1]), [150], 'one pending save');
+  timers[0][0]();
+  eq(writes, ['all'], 'the latest choice wins before the timer fires');
+  eq(run('settingsWorkspacePending'), null, 'the queue drained');
+  run('settingsFontApply()');
+  eq(calls.at(-1), ['courses',false,true], 'without a pending request, apply the saved value');
+}
 console.log(`settings JS contract: ${checks} checks passed`);

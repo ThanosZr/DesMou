@@ -9,6 +9,7 @@ Windows, and on macOS the samples used, and wrote into, the account's private da
 """
 import argparse
 import json
+import math
 import os
 import platform
 import queue
@@ -19,6 +20,27 @@ import threading
 import time
 from pathlib import Path
 from tools.docking_e2e import distribution
+
+
+# Only successful profiled --app starts enter a batch. Keep the contract
+# explicit so an unknown marker cannot silently replace a required phase.
+APP_PHASES = frozenset({
+    'browser_discovery_ms', 'server_initialization_ms', 'server_thread_ms',
+    'profile_creation_ms', 'browser_spawn_ms', 'authenticated_ready_wait_ms',
+    'spawn_to_document_ms', 'document_to_last_asset_ms', 'last_asset_to_ready_ms',
+    'ready_to_usable_ms', 'spawn_to_usable_ms', 'ready_to_shutdown_ms',
+    'server_shutdown_ms', 'browser_shutdown_ms', 'profile_cleanup_ms',
+    'claim_margin_ms', 'spawn_to_claim_check_ms',
+})
+
+
+def validate_phases(phases):
+    if (type(phases) is not dict or phases.keys() != APP_PHASES
+            or any(type(v) not in (int, float) or not math.isfinite(v) or v < 0 for v in phases.values())):
+        raise ValueError('invalid startup phase profile')
+    if (phases['spawn_to_usable_ms'] < max(phases['ready_to_usable_ms'], phases['spawn_to_claim_check_ms'])
+            or phases['claim_margin_ms'] > 30000):
+        raise ValueError('inconsistent startup timings')
 
 
 def measure_start(sample_root, batch, iteration, extra_env=None):
@@ -49,8 +71,7 @@ def measure_start(sample_root, batch, iteration, extra_env=None):
         if proc.wait(timeout=20) != 0: raise RuntimeError('application shutdown failed')
         lifetime = (time.perf_counter()-start)*1000
         phases = json.loads(lines.get(timeout=2)[1])['launch_phases_ms']
-        assert len(phases) == 15 and all(v >= 0 for v in phases.values())
-        assert phases['spawn_to_usable_ms'] >= phases['ready_to_usable_ms']
+        validate_phases(phases)
         return {'batch':batch,'iteration':iteration, 'ready_ms':round(ready,2),
                 'lifetime_ms':round(lifetime,2), 'teardown_ms':round(lifetime-ready,2), 'launch_phases_ms':phases}
     finally:

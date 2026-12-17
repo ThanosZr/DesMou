@@ -47,7 +47,10 @@ function settingsShellApply(){for(const doc of (typeof windowsDocs==='function'?
     if(typeof shellApply==='function')shellApply();} // D3b–D3e
 function settingsFontApply(){const f=settingsValue?.workspace?.font||'system';for(const doc of (typeof windowsDocs==='function'?windowsDocs():[document]))if(doc?.documentElement)doc.documentElement.dataset.font=f;const z=SETTINGS_TEXT_SIZES.includes(settingsValue?.workspace?.text_size)?settingsValue.workspace.text_size:'normal';for(const doc of (typeof windowsDocs==='function'?windowsDocs():[document]))if(doc?.documentElement)doc.documentElement.dataset.size=z;
     const r=settingsValue?.workspace?.rail==='mono'?'mono':'color',place=settingsValue?.workspace?.rail_place==='top'?'top':'left'; // D385; S2: the colour by default (D414 (b)), the place (D412 (3))
-    const w=settingsValue?.workspace||{},pinned=w.courses_panel==='pinned',space=['courses','community'].includes(w.space)?w.space:null,hide=Array.isArray(w.hide)?w.hide.join(' '):''; // D426, S2b
+    // D571. An older response can arrive while a newer space is queued.
+    // Keep that choice on screen without changing the saved snapshot.
+    const w=settingsValue?.workspace||{},wanted=settingsWorkspacePending?.space??w.space;
+    const pinned=w.courses_panel==='pinned',space=['courses','community'].includes(wanted)?wanted:null,hide=Array.isArray(w.hide)?w.hide.join(' '):''; // D426, S2b
     for(const doc of (typeof windowsDocs==='function'?windowsDocs():[document]))if(doc?.documentElement){const h=doc.documentElement;h.dataset.rail=r;h.dataset.railPlace=place;
         if(pinned)h.dataset.courses='pinned';else delete h.dataset.courses;
         if(typeof spaceSet!=='function'){if(space)h.dataset.space=space;else delete h.dataset.space;}
@@ -576,7 +579,8 @@ function settingsMenuMoreDraw(){
 let settingsWorkspacePending=null;
 async function settingsWorkspaceSave(patch){
     if(!settingsLoaded)return false;
-    if(settingsBusy||settingsMenuSaving){
+    // A newer choice must not overtake a space still awaiting its timer.
+    if(settingsBusy||settingsMenuSaving||(patch.space&&settingsWorkspacePending?.space)){
         const first=!settingsWorkspacePending;settingsWorkspacePending={...(settingsWorkspacePending||{}),...patch};
         if(first)setTimeout(()=>{const p=settingsWorkspacePending;settingsWorkspacePending=null;if(p)settingsWorkspaceSave(p);},150);
         return false;

@@ -147,6 +147,45 @@ class WindowsBoot(unittest.TestCase):
                 extra = {'storage_path': root} if gui == 'edgechromium' else {}
                 fake.start.assert_called_once_with(watch, gui=gui, private_mode=True, debug=False, **extra)
 
+    def test_app_launcher_output_round_trips_through_startup_benchmark(self):
+        from tools import startup_benchmark
+        with tempfile.TemporaryDirectory() as root, \
+                mock.patch.dict(os.environ, DESMOU_STARTUP_PROFILE='1',
+                                DESMOU_SMOKE_DATA_ROOT=str(Path(root).resolve())), \
+                mock.patch.object(launcher, 'choose_host', return_value=('app', 'test-browser')), \
+                mock.patch.object(launcher, 'Server') as server, \
+                mock.patch.object(launcher, 'launch_options', return_value={}), \
+                mock.patch.object(launcher.subprocess, 'Popen') as browser, \
+                redirect_stdout(io.StringIO()) as out:
+            s = server.return_value
+            s.origin, s.launch_replayed = 'http://127.0.0.1:8080', False
+            s.issue_launch_ticket.return_value = 'PRIVATE_LAUNCH_VALUE'
+
+            def ready(_timeout):
+                profile = s.startup_profile
+                profile.mark('document')
+                profile.mark('asset')
+                profile.claim(25)
+                profile.mark('ready')
+                profile.mark('usable')
+                profile.usable.set()
+                return True
+
+            s.ready.wait.side_effect = ready
+            browser.return_value.poll.return_value = 0
+            self.assertEqual(launcher.launch(smoke=True), 0)
+            self.assertNotIn('PRIVATE_LAUNCH_VALUE', out.getvalue())
+            # Feed the launcher's two actual lines to the same reader as the
+            # cold probe and the 20-sample batches. Never launch a real browser.
+            child = browser.return_value
+            child.stdout = io.StringIO(out.getvalue())
+            child.wait.return_value = 0
+            sample = startup_benchmark.measure_start(root, 1, 1)
+            phases = sample['launch_phases_ms']
+            self.assertEqual(set(phases), startup_benchmark.APP_PHASES)
+            self.assertEqual(phases['claim_margin_ms'], 25000)
+            self.assertIn('spawn_to_claim_check_ms', phases)
+
     def test_timeout_freezes_the_last_observed_stage_before_window_close(self):
         for seen in ((), ('document',), ('document', 'asset'), ('document', 'asset', 'ready')):
             with self.subTest(seen=seen), tempfile.TemporaryDirectory() as root, \
