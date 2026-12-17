@@ -231,6 +231,83 @@ class Study(unittest.TestCase):
         with self.assertRaises(ValueError):
             restored.save('study', new['id'], dict(new['value'], figure_set='1'*64), new['revision'])
 
+    def test_statement_matches_keep_all_sets_and_disclose_only_the_selected_study(self):
+        from tools.study_e2e import ILLUSTRATED, FIGURE, signal_png
+        from tools.library_recovery import backup, compare, restore
+        from unittest.mock import patch
+        folder = PATH.rsplit('/', 1)[0] + '/'
+        other, answer = 'figures/second.png', 'figures/answer.png'
+        for name in (FIGURE, other, answer):
+            self.fake.put_file(REPO, folder + name, signal_png(), 'Owner')
+        body = ILLUSTRATED.replace('## Λύση', f'![q]({other})\n\n## Λύση') + f'\n![a]({answer})'
+        root = self.note(self.open(body)['study'])
+        original = root['id']
+        question = signal_png(current=True)
+        self.fake.put_file(REPO, folder + FIGURE, question, 'Owner')
+        self.fake.put_file(REPO, folder + answer, question, 'Owner')
+        self.api.board_state({'refresh': True})
+        opened = self.api.published_open(dict(path=PATH, sha=root['value']['sha']), study_source=True)
+        select = dict(id=original, expected=root['revision'], fingerprint=opened['variant']['fingerprint'])
+        slot = lambda name: study.figure_slot(original, name)
+        query = dict(select, slots=[slot(FIGURE), slot(other)])
+        items = {slot(k): v for k, v in opened['figures'].items()}
+        create = lambda pins: study.variant(self.api.library, root['value'], pins, 1)
+        current = self.api.study_variant(select)
+        missing = create({slot(FIGURE): items[slot(FIGURE)]})
+        different = create(dict(items, **{slot(other): 'e'*40}))
+        # Even a complete set for another source cannot qualify.
+        alternate = dict(root['value'], sha='a'*40)
+        study.variant(self.api.library, alternate, items, 1)
+        variants = [create(dict(items, **{slot(answer): f'{i:040x}'})) for i in range(8)]
+        selected = self.note(variants[0], 'Only in this study')
+        selected = self.api.study_note(dict(id=selected['id'], expected=selected['revision'], line=7, done=True))
+        selected = self.api.study_attempt(dict(id=selected['id'], expected=selected['revision'], text='Private draft'))
+        mark = self.api.study_page(dict(id=selected['id'], file='1'*64, expected=None, value=dict(page=3, zoom=90)))
+        snapshot, sha = backup(self.root)
+        with patch.object(self.api, 'client', side_effect=AssertionError('unexpected network')):
+            first = self.api.study_matches(dict(query, before=None))
+            self.assertEqual(len(first['items']), 6)
+            second = self.api.study_matches(dict(query, before=first['next']))
+            self.assertIsNone(second['next'])
+            summaries = first['items'] + second['items']
+            self.assertEqual([i['fingerprint'] for i in summaries],
+                             [v['value']['figure_set'] for v in [selected, *reversed(variants[1:])]])
+            self.assertTrue(all(set(i) == {'revision', 'updated', 'fingerprint'} for i in summaries))
+            match = dict(query, revision=selected['revision'], match=selected['value']['figure_set'])
+            result = self.api.study_matches(match)
+            self.assertEqual(result['study'], selected)
+            self.assertEqual(result['studyFigures'], {FIGURE: blob_id(question), other: blob_id(signal_png())})
+            self.assertEqual(self.api.study_page(dict(id=selected['id'], file='1'*64)), mark)
+            self.assertIsNone(self.api.study_page(dict(id=current['id'], file='1'*64))['value'])
+            for row in (missing, different, current):
+                with self.assertRaises(RevisionConflict):
+                    self.api.study_matches(dict(query, revision=row['revision'], match=row['value']['figure_set']))
+            for change in (dict(before=True), dict(slots=[]), dict(slots=['bad']), dict(slots=[slot(other)]*2),
+                           dict(slots=[f'{i:064x}' for i in range(61)]), dict(number=7), dict(expected=None)):
+                with self.assertRaises(ValueError):
+                    self.api.study_matches({**query, 'before': None, **change})
+            for bad in (dict(match, slots=['e'*64]), dict(match, revision='stale'),
+                        dict(match, expected='stale'), dict(match, fingerprint='0'*64)):
+                with self.assertRaises(RevisionConflict):
+                    self.api.study_matches(bad)
+        self.assertTrue(compare(snapshot, sha, self.root))
+        destination = self.root / 'reopened'
+        restored = restore(snapshot, sha, destination)
+        self.assertEqual(study.statement_matches(restored, original,
+                         {k: items[k] for k in query['slots']}, select['fingerprint'], None), first)
+        self.assertTrue(compare(snapshot, sha, destination))
+        # Stored pins with a missing answer also break the full-set digest.
+        pins = self.api.library.get('study_figures', selected['id'])
+        incomplete = {k: v for k, v in pins.value['items'].items() if k != slot(answer)}
+        self.api.library.save('study_figures', selected['id'], {'items': incomplete}, pins.revision)
+        self.assertNotIn(summaries[0], self.api.study_matches(dict(query, before=None))['items'])
+        with self.assertRaises(RevisionConflict):
+            self.api.study_matches(match)
+        self.api._published['truncated'] = True
+        with self.assertRaises(RevisionConflict):
+            self.api.study_matches(dict(query, before=None))
+        self.assertEqual(self.api.study_read({'id': original})['value'], root['value'])
+
     def test_image_choice_rechecks_listing_revision_and_original_without_backfill(self):
         from tools.study_e2e import FIGURE, ILLUSTRATED, signal_png
         original = self.open(ILLUSTRATED)

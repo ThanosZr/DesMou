@@ -24,8 +24,6 @@ from pathlib import Path
 from unittest.mock import patch
 from urllib.parse import urlsplit
 
-import psutil
-
 from desmou.api.launcher import NativeApp, command, find_browser
 from tools.browser_e2e import course_tab, running_server, list_view
 from tools.docking_e2e import distribution
@@ -70,6 +68,7 @@ def wait(predicate, timeout=20, label='condition'):
 
 
 def tree_metrics(*roots):
+    import psutil
     procs, seen = [], set()
     for root in roots:
         try:
@@ -164,17 +163,25 @@ def centre(locator):
 
 class PausedRaster:
     """Pauses the first real raster child so a request is genuinely in flight."""
-    def __init__(self):
+    def __init__(self, page, zoom):
+        self.target = (str(page), str(zoom))
+        self.lock = threading.Lock()
         self.spawned = threading.Event()
         self.children = []
         self.popen = subprocess.Popen
 
     def __call__(self, cmd, *args, **kwargs):
         child = self.popen(cmd, *args, **kwargs)
-        if not self.spawned.is_set() and any(str(a).endswith(('pdf_worker.py', 'pdf_wasm_worker.py')) for a in cmd):
-            self.children.append(child)
-            os.kill(child.pid, signal.SIGSTOP)
-            self.spawned.set()
+        # Page readiness can race with the preceding page's text/texts
+        # worker. Only stop the selected raster, including the WASM cache form.
+        if (isinstance(cmd, (list, tuple)) and len(cmd) >= 5 and cmd[1] == '-I'
+                and Path(cmd[2]).name in ('pdf_worker.py', 'pdf_wasm_worker.py')
+                and tuple(cmd[3:]) in (self.target, (*self.target, 'compiled'))):
+            with self.lock:
+                if not self.spawned.is_set():
+                    os.kill(child.pid, signal.SIGSTOP)
+                    self.children.append(child)
+                    self.spawned.set()
         return child
 
 
@@ -348,7 +355,7 @@ def main():
                     main.evaluate('()=>{window.open=window.__open}')
 
                     # 8) PDF in flight: return keeps the same request; closing the view cancels and reaps.
-                    paused = PausedRaster()
+                    paused = PausedRaster(1, 100)
                     with patch('desmou.api.pdf_process.subprocess.Popen', side_effect=paused):
                         main.locator(f'#left [data-view="{course}"]').click()
                         course_tab(main, 'files')  # D346: the files are on the course page's own tab
@@ -365,7 +372,7 @@ def main():
                         assert paused.children[0].poll() is None
                         os.kill(paused.children[0].pid, signal.SIGCONT)
                         expect(main.locator(f'#left .panel[data-panel-view="{beta}"]')).to_have_attribute('data-pdf-ready', '1:100')
-                    paused = PausedRaster()
+                    paused = PausedRaster(2, 100)
                     with patch('desmou.api.pdf_process.subprocess.Popen', side_effect=paused):
                         with context.expect_page() as info:
                             main.locator('#left [data-dock-action="detach"]').click()

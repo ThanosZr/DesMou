@@ -185,3 +185,11 @@
 .study-image-choice .md-figure{max-width:100%;height:auto}
 .study-set-label{display:inline-block;padding:3px 8px;border-radius:6px;overflow-wrap:anywhere}
 .study-dialog>header .study-set-label{color:var(--k-0f766e)}
+
+.study-matches{padding:14px;margin:12px 0 16px;border:1px solid var(--k-8cb8c52b);border-radius:12px;background:var(--k-f7fafc)}
+.study-matches h3{margin:0;font-size:1rem}
+.study-matches p{font-size:.92rem;margin:4px 0 12px}
+.study-matches>div,.study-matches>div>div{display:flex;flex-wrap:wrap;gap:8px}
+.study-matches button{min-height:44px;background:var(--k-ffffff)}
+.study-matches .study-match{width:100%;display:flex;gap:4px 12px;align-items:center;justify-content:space-between;flex-wrap:wrap;color:var(--k-0f766e)}
+.study-match span,.study-match code{font-size:.85rem;color:var(--k-536d81);font-weight:500}

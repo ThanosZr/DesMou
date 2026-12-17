@@ -62,9 +62,12 @@ def measure_start(sample_root, batch, iteration, extra_env=None):
 def profile_batch(batch, count=20):
     samples = []
     with tempfile.TemporaryDirectory(prefix='desmou-startup-', ignore_cleanup_errors=True) as root:
+        # Canonicalize only our new parent. On macOS /var can alias /private/var.
+        # Each numbered child must still start empty. PublicCache rejects links.
+        parent = Path(root).resolve(strict=True)
         for index in range(count):
             # Each sample has a separate empty data root as well as a fresh browser profile.
-            sample = measure_start(str(Path(root) / str(index)), batch, index+1)
+            sample = measure_start(str(parent / str(index)), batch, index+1)
             samples.append(sample)
             print(json.dumps({'startup_sample':sample}), flush=True)
     values = [s['ready_ms'] for s in samples]

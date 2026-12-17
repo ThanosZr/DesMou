@@ -249,6 +249,20 @@ class Library:
             yield (record(row) for row in rows)
 
     @contextmanager
+    def study_manifests(self, before):
+        """One snapshot of live pairs. Never select, sort or decode private study bodies."""
+        with closing(connect(self.paths.database)) as db:
+            db.execute('PRAGMA query_only=ON')
+            rows = db.execute("""
+                SELECT h.entity_id, s.seq, s.revision, s.created_at, f.data
+                FROM heads h JOIN revisions f ON f.revision=h.revision
+                JOIN heads a ON a.kind='study' AND a.entity_id=h.entity_id
+                JOIN revisions s ON s.revision=a.revision
+                WHERE h.kind='study_figures' AND s.seq<? AND s.data IS NOT NULL AND f.data IS NOT NULL
+            """, (before or 2**63-1,))
+            yield ((row, json.loads(row['data'])['items']) for row in rows)
+
+    @contextmanager
     def study_summaries(self, source):
         """Read the anchor and summaries from one snapshot. Never sort private bodies."""
         with closing(connect(self.paths.database)) as db:

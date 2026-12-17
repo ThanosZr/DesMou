@@ -17,6 +17,10 @@ const studyWords={
         chooseImages:'Ποιες εικόνες θέλεις να μελετήσεις;',originalStudy:'Αρχική μελέτη',currentImages:'Εικόνες δημοσίευσης',
         differentSet:'Το κείμενο έμεινε ίδιο, αλλά άλλαξε ή λείπει εικόνα της εκφώνησης.',
         unknownSet:'Το κείμενο έμεινε ίδιο. Δεν μπορούμε να επιβεβαιώσουμε ότι οι εικόνες της εκφώνησης ταιριάζουν με τις αρχικές.',
+        sameStatement:'Μελέτες με τις ίδιες εικόνες εκφώνησης',
+        differentFiles:'Διάλεξε μελέτη με βάση την τελευταία αποθήκευση ή τον κωδικό της. Άλλες εικόνες μπορεί να διαφέρουν.',
+        resumeMatch:'Συνέχεια',matchHelp:'Οι εικόνες της εκφώνησης ταιριάζουν. Εικόνες της λύσης που έχουν αλλάξει δεν θα εμφανιστούν.',
+        matchesFailed:'Δεν ήταν δυνατός ο έλεγχος παλιότερων μελετών. Δες τις Εκδόσεις θέματος στα Έγγραφα.',
         separateWork:'Κάθε μελέτη έχει δικό της πρόχειρο, σημειώσεις, πρόοδο και σελιδοδείκτες.',
         openOriginal:'Συνέχεια στην αρχική μελέτη',startSet:'Νέα μελέτη με τις τωρινές εικόνες',resumeSet:'Συνέχεια με τις τωρινές εικόνες',
         omittedSet:'Ο κατάλογος είναι μερικός. Ορισμένες εικόνες της εκφώνησης δεν περιλαμβάνονται εδώ.',
@@ -109,6 +113,10 @@ const studyWords={
         chooseImages:'Which images do you want to study?',originalStudy:'Original study',currentImages:'Published images',
         differentSet:'The text is unchanged, but a statement image has changed or is missing.',
         unknownSet:'The text is unchanged. We could not verify that the statement images match the originals.',
+        sameStatement:'Studies with the same statement images',
+        differentFiles:'Choose a study by its last save time or code. Other images may differ.',
+        resumeMatch:'Continue',matchHelp:'The statement images match. Changed solution images will stay hidden.',
+        matchesFailed:'Could not check earlier studies. See the problem versions in Documents.',
         separateWork:'Each study has its own draft, notes, progress and bookmarks.',
         openOriginal:'Continue the original study',startSet:'New study with current images',resumeSet:'Continue with current images',
         omittedSet:'This partial listing omits some statement images.',
@@ -1037,7 +1045,20 @@ async function studyOpen(doc,item,exam,review={},number){
     if(ref.format!=='markdown')throw Error('Markdown expected');
     if(ref.imagesChanged){
         const parsed=studySections(ref.text);
-        const decision=await studyImageDecision(ref,studyStatementTargets(doc,parsed.statement));
+        const paths=studyStatementTargets(doc,parsed.statement);
+        const decision=await studyImageDecision(ref,paths);
+        if(number&&decision?.variant)decision.variant=null;
+        if(decision?.variant){
+            try{
+                const slots=await Promise.all([...paths].map(path=>studyImageSlot(ref.study.id,path)));
+                const query={id:ref.study.id,expected:ref.study.revision,fingerprint:decision.variant.fingerprint,slots};
+                decision.matches=await wfApi('/api/workflow/study/matches',{...query,before:null});
+                decision.query=query;
+            }catch(error){
+                decision.lookupError=[404,409].includes(error.status)?'setChanged':'matchesFailed';
+                if(decision.lookupError==='setChanged')decision.variant=null;
+            }
+        }
         if(decision?.imageComparison)return studyImageChoice(doc,{...ref,...decision},exam,review,route,request,parsed);
         return presentStudy(doc,{...ref,imagesChanged:false,variant:null,omitted:decision?.omitted},exam,review,route,request,null,parsed);
     }
@@ -1060,32 +1081,81 @@ function studyImageChoice(doc,ref,exam,review,route,request,parsed){
     });
     original.autofocus=true;choices.append(original);
     const status=el('p');status.setAttribute('role','status');
-    body.append(el('p',studyWord(ref.imageComparison==='different'?'differentSet':'unknownSet')),
-        el('p',studyWord(ref.variant?'separateWork':'partialSet')));
+    body.append(el('p',studyWord(ref.imageComparison==='different'?'differentSet':'unknownSet')));
+    if(ref.lookupError)status.textContent=studyWord(ref.lookupError);
     if(ref.variant){
         const {exists,fingerprint}=ref.variant;
-        const current=action(exists?'resumeSet':'startSet',async()=>{
-            if(current.disabled)return;
-            current.disabled=original.disabled=true;status.textContent=studyWord('loading');
-            try{
-                const study=await wfApi('/api/workflow/study/variant',{
-                    id:ref.study.id,expected:ref.study.revision,fingerprint
-                });
-                if(!dialog.open)return;
-                if(study.value.figure_set!==fingerprint||study.value.sha!==ref.sha)throw Error('versionChanged');
-                dialog.close();
-                presentStudy(doc,{...ref,study,studyFigures:ref.figures,imagesChanged:false},exam,{},route,request,null,parsed);
-            }catch(error){
-                if(!dialog.open)return;
-                const stale=[404,409].includes(error.status);
-                status.textContent=studyWord(stale?'setChanged':'failed');
-                original.disabled=false;current.disabled=stale;
-                (stale?original:current).focus();
-            }
-        });
+        const matches=el('section'),rows=el('div'),pages=[null];
+        const current=action(exists?'resumeSet':'startSet',()=>select(current));
         choices.append(current);
+        const controls=()=>[original,current,...rows.querySelectorAll('button')];
+        async function run(button,task){
+            if(button.disabled)return;
+            for(const b of controls())b.disabled=true;
+            status.textContent=studyWord('loading');
+            let stale=false;
+            try{
+                await task();
+                status.textContent='';
+            }catch(error){
+                stale=[404,409].includes(error.status);
+                status.textContent=studyWord(stale?'setChanged':'failed');
+            }finally{
+                if(dialog.open){
+                    for(const b of controls())b.disabled=stale&&b!==original;
+                    (stale?original:button.isConnected?button:rows.querySelector('button')||original).focus();
+                }
+            }
+        }
+        function select(button,item){
+            return run(button,async()=>{
+                const result=item?await wfApi('/api/workflow/study/matches',{
+                    ...ref.query,match:item.fingerprint,revision:item.revision
+                }):{study:await wfApi('/api/workflow/study/variant',{
+                    id:ref.study.id,expected:ref.study.revision,fingerprint
+                }),studyFigures:ref.figures};
+                if(!dialog.open)return;
+                const {study,studyFigures}=result;
+                if(study.value.figure_set!==(item?.fingerprint||fingerprint)||study.value.sha!==ref.sha||
+                    !studyFigures||item&&study.revision!==item.revision)throw Error('versionChanged');
+                dialog.close();
+                presentStudy(doc,{...ref,study,figures:studyFigures,studyFigures,imagesChanged:false,
+                    matchedStatement:!!item},exam,{},route,request,null,parsed);
+            });
+        }
+        function showPage(page){
+            rows.replaceChildren();
+            for(const item of page.items){
+                const date=new Date(item.updated).toLocaleString(lang==='el'?'el-GR':'en-GB',{hour12:false});
+                const resume=action('resumeMatch',()=>select(resume,item));
+                resume.className='study-match';
+                resume.append(el('span',date),el('code',item.fingerprint.slice(0,10)));
+                rows.append(resume);
+            }
+            const nav=el('div');
+            function link(key,before,advance){
+                const b=action(key,()=>run(b,async()=>{
+                    const next=await wfApi('/api/workflow/study/matches',{...ref.query,before});
+                    if(!dialog.open)return;
+                    if(advance)pages.push(before);else pages.pop();
+                    showPage(next);
+                }));
+                nav.append(b);
+            }
+            if(pages.length>1)link('newerVersions',pages.at(-2),false);
+            if(page.next)link('olderVersions',page.next,true);
+            if(nav.childElementCount)rows.append(nav);
+        }
+        if(ref.matches?.items.length){
+            // Keep the choices visible from the top on a narrow screen.
+            original.autofocus=false;close.autofocus=true;
+            matches.className='study-matches';
+            matches.append(el('h3',studyWord('sameStatement')),el('p',studyWord('differentFiles')),rows);
+            showPage(ref.matches);
+            body.append(matches);
+        }else body.append(el('p',studyWord('separateWork')));
         body.append(el('small',studyWord('currentImages')+' · '+fingerprint.slice(0,10)));
-    }
+    }else if(!ref.lookupError)body.append(el('p',studyWord('partialSet')));
     const preview=el('details'),article=el('article');
     article.className='md-preview';preview.append(el('summary',studyWord('previewSet')),article);
     preview.ontoggle=()=>{
@@ -1165,6 +1235,7 @@ function presentStudy(doc,ref,exam,review,route,request,onReturn,parsed=studySec
     statement.append(el('h3',studyWord('statement')));
     if(parsed.statement.length)render(statement,parsed.statement);
     else statement.append(el('p',studyWord('missing'),'study-muted'));
+    if(ref.matchedStatement)statement.append(el('p',studyWord('matchHelp'),'study-muted'));
     if(ref.omitted)statement.append(el('p',studyWord('omittedSet'),'study-muted'));
     if(!onReturn&&ref.imagesChanged)
         statement.append(el('p',studyWord('changedImages'),'study-muted'));

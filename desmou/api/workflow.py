@@ -37,7 +37,8 @@ POSTS = ('/api/github/status', '/api/github/config', '/api/github/login/start', 
          '/api/workflow/route', '/api/workflow/pulls', '/api/workflow/pull', '/api/workflow/pull/open',
          '/api/workflow/published', '/api/workflow/published/open', '/api/workflow/review', '/api/workflow/merge', '/api/workflow/key',
          '/api/workflow/verify', '/api/workflow/forum', '/api/workflow/pdf/remove', '/api/workflow/kit', '/api/workflow/qr', '/api/workflow/board', '/api/workflow/board/open',
-         '/api/workflow/study/open', '/api/workflow/study/variant', '/api/workflow/study/page',
+         '/api/workflow/study/open', '/api/workflow/study/variant', '/api/workflow/study/matches',
+         '/api/workflow/study/page',
          '/api/workflow/study/statement', '/api/workflow/study/release',
          '/api/workflow/study/recent', '/api/workflow/study/reconnect',
          '/api/workflow/study/drafts', '/api/workflow/study/draft', '/api/workflow/study/history',
@@ -671,29 +672,74 @@ class WorkflowAPI:
             raise Problem(409, 'the file is not a PDF')
         return {'file': sha256, 'name': title[:255]}
 
-    def study_variant(self, request):
-        """Explicit selection from the same complete published listing. No network or field copy."""
-        if (type(request) is not dict or set(request) != {'id', 'expected', 'fingerprint'}
-                or type(request['id']) is not str or not study.ID.fullmatch(request['id'])
+    def _checked_listing(self, request):
+        """Caller holds the workflow lock. Revalidate the original and the complete published set."""
+        if (type(request['id']) is not str or not study.ID.fullmatch(request['id'])
                 or type(request['expected']) is not str or type(request['fingerprint']) is not str
                 or not re.fullmatch('[0-9a-f]{64}', request['fingerprint'])):
             raise ValueError('invalid study variant')
+        row = self.library.get('study', request['id'])
+        if not row or not row.value or row.revision != request['expected'] or 'figure_set' in row.value:
+            raise RevisionConflict('study revision conflict')
+        source = row.value
+        repo = self._repo()
+        listing = self._last_listing(repo) if repo.lower() == source['repo'].lower() else None
+        item = listing['files'].get(source['path']) if listing and listing.get('truncated') is False else None
+        if not item or item.get('format') != 'markdown' or item['sha'] != source['sha']:
+            raise RevisionConflict('study listing changed')
+        files = self._figure_files(item)
+        items = study.figure_manifest(row.entity_id, files)
+        pins = self.library.get('study_figures', row.entity_id)
+        if (not items or study.figure_set(items) != request['fingerprint']
+                or (pins and pins.value and pins.value['items'] == items)):
+            raise RevisionConflict('study images changed')
+        return source, files, items
+
+    def study_variant(self, request):
+        """Explicit selection from the same complete published listing. No network or field copy."""
+        if type(request) is not dict or set(request) != {'id', 'expected', 'fingerprint'}:
+            raise ValueError('invalid study variant')
         with self.lock:
-            row = self.library.get('study', request['id'])
-            if not row or not row.value or row.revision != request['expected'] or 'figure_set' in row.value:
-                raise RevisionConflict('study revision conflict')
-            source = row.value
-            repo = self._repo()
-            listing = self._last_listing(repo) if repo.lower() == source['repo'].lower() else None
-            item = listing['files'].get(source['path']) if listing and listing.get('truncated') is False else None
-            if not item or item.get('format') != 'markdown' or item['sha'] != source['sha']:
-                raise RevisionConflict('study listing changed')
-            items = study.figure_manifest(row.entity_id, self._figure_files(item))
-            pins = self.library.get('study_figures', row.entity_id)
-            if (not items or study.figure_set(items) != request['fingerprint']
-                    or (pins and pins.value and pins.value['items'] == items)):
-                raise RevisionConflict('study images changed')
+            source, _, items = self._checked_listing(request)
             return study.variant(self.library, source, items, int(time.time()))
+
+    def study_matches(self, request):
+        """Local discovery and explicit read only. Never create or repair a missing study."""
+        common = {'id', 'expected', 'fingerprint', 'slots'}
+        if type(request) is not dict or set(request) not in (common | {'before'}, common | {'match', 'revision'}):
+            raise ValueError('invalid study match')
+        slots = request['slots']
+        if (type(slots) is not list or not 1 <= len(slots) <= package.MAX_FILES
+                or any(type(k) is not str or not re.fullmatch('[0-9a-f]{64}', k) for k in slots)
+                or len(set(slots)) != len(slots)):
+            raise ValueError('invalid statement slots')
+        before = request.get('before')
+        if before is not None and (type(before) is not int or not 0 < before < 2**63):
+            raise ValueError('invalid study cursor')
+        original, current = request['id'], request['fingerprint']
+        with self.lock:
+            _, files, items = self._checked_listing(request)
+            if not set(slots).issubset(items):
+                raise RevisionConflict('statement images changed')
+            required = {slot: items[slot] for slot in slots}
+            if 'before' in request:
+                return study.statement_matches(self.library, original, required, current, before)
+            match = request['match']
+            if (type(match) is not str or not re.fullmatch('[0-9a-f]{64}', match)
+                    or type(request['revision']) is not str):
+                raise ValueError('invalid study selection')
+            ident = study.variant_key(original, match)
+            pins = self.library.get('study_figures', ident)
+            saved = pins.value['items'] if pins and pins.value else {}
+            if not study.matches_statement(ident, original, saved, required, current):
+                raise RevisionConflict('study images changed')
+            row = self.library.get('study', ident)
+            if (not row or not row.value or row.value.get('figure_set') != match
+                    or row.revision != request['revision']):
+                raise RevisionConflict('study revision conflict')
+            # Even a caller omitting a slot cannot substitute a different image.
+            matched = {name: blob for name, blob in files if saved.get(study.figure_slot(original, name)) == blob}
+            return {'study': {'id': ident, 'revision': row.revision, 'value': row.value}, 'studyFigures': matched}
 
     def study_page(self, request):
         """Read or set one local bookmark without advancing the study or granting file access."""
@@ -1498,6 +1544,7 @@ def handle(handler, method):
             '/api/workflow/board/open': lambda: api.board_open(data),
             '/api/workflow/study/open': lambda: api.published_open(data, study_source=True),
             '/api/workflow/study/variant': lambda: api.study_variant(data),
+            '/api/workflow/study/matches': lambda: api.study_matches(data),
             '/api/workflow/study/page': lambda: api.study_page(data),
             '/api/workflow/study/statement': lambda: api.study_statement(data),
             '/api/workflow/study/release': lambda: api.study_release(data),

@@ -129,6 +129,40 @@ def check_statement_images(page, api, fake):
     assert all(row[field] == original[field] for field in ('id', 'revision', 'value'))
     assert len(api.library.list('study')) == count
 
+    # Two independent sets with identical statement images, then a change
+    # confined to the solution. Neither draft belongs in the choice dialog.
+    fake.put_file(REPO, folder + FIGURE, signal_png(), 'Owner')
+    saved_sets = []
+    for index in range(2):
+        fake.put_file(REPO, folder + spare, signal_png(current=bool(index)), 'Owner')
+        exam = api.published()['exams'][0]
+        ref = api.published_open(request, study_source=True)
+        variant = api.study_variant(dict(id=original['id'], expected=original['revision'],
+                                         fingerprint=ref['variant']['fingerprint']))
+        saved_sets.append(api.study_attempt(dict(id=variant['id'], expected=variant['revision'],
+                                                 text='Hidden attempt %d' % index)))
+    fake.put_file(REPO, folder + answer, signal_png(), 'Owner')
+    exam = api.published()['exams'][0]
+    page.evaluate('e => studyOpen(document,e.solutions[0],e)', exam)
+    matches = choice.locator('.study-match')
+    expect(matches).to_have_count(2)
+    expect(choice).not_to_contain_text('Hidden attempt')
+    expect(choice).not_to_contain_text('Original draft')
+    assert choice.evaluate('d => d.scrollWidth <= d.clientWidth + 1')
+    expect(matches.last).to_contain_text(saved_sets[0]['value']['figure_set'][:10])
+    matches.last.press('Enter')
+    expect(images).to_be_visible()
+    expect(steps).to_be_hidden()
+    expect(steps.locator('img')).to_have_count(0)
+    expect(dialog.locator('[data-study-attempt]')).to_have_value('Hidden attempt 0')
+    dialog.locator('[data-study-reveal]').click()
+    expect(steps.locator('[data-figure]')).to_have_count(1)
+    expect(steps.locator('img')).to_have_count(0)
+    close()
+    assert len(api.library.list('study')) == count + 2
+    for row in [original, *saved_sets]:
+        assert api.study_read({'id': row['id']})['value'] == row['value']
+
 
 def run(browser, server, fake, screenshots=None):
     from playwright.sync_api import expect
@@ -536,7 +570,7 @@ def run(browser, server, fake, screenshots=None):
     context.close()
     return {'steps': 3, 'source_line': line, 'revision_history': 2, 'conflict_draft_preserved': True,
             'foreign_requests': 0, 'repository_writes': 0, 'mobile_width': 390, 'inline_pdf_pages': 2,
-            'local_source': True, 'local_statement': True, 'local_image': True, 'separate_images': True, 'statement_only': True,
+            'local_source': True, 'local_statement': True, 'local_image': True, 'separate_images': True, 'statement_only': True, 'statement_matches': 2,
             'private_shelf_edit': True, 'independent_step_conflicts': True, 'local_revision_search': True, 'private_notes_to_editor': True}
 
 

@@ -88,3 +88,69 @@ All eight completed arms verified 4001 identical raster digests, loads and calls
 The original measurement used a disposable driver. For a repeatable version with additional text request counters use `python -m tools.study_redraw` on Windows with Chrome, Node Playwright, Pillow and PDFium. Use `--smoke` for five cycles without a fit. The optional `both cached cached both` sequence contrasts the normal text route for the synthetic file reference with one successful synthetic empty-text reply that seeds the viewer cache. Check the actual request and error counts. A successful empty reply changes both network activity and text work. Separate those effects before considering any viewer change. Retain the real PDF suites and the long window sessions.
 
 In the Windows smoke run on the 0.68 candidate, both and draw alone each attempted 41 text reads with 41 non-success responses over five cycles plus setup. Cached made one successful synthetic text request. Clear alone and neither made none. Each arm checked 41 raster loads. This is a material workload difference in the replay harness. Do not equate the draw contrast with a cost of DOM painting or extrapolate failed reads to a working renderer. The short smoke series has no slope estimate.
+
+### 0.68.0 · Linux sessions
+
+Commit `48f14591e39f6818610d64859e6fda82b283aeb9`, [Browser attempt 1](https://github.com/ThanosZr/DesMou/actions/runs/50121676350/attempts/1). Chrome 158.0.8127.88 on Ubuntu X11. Each job measured 500 PDF cycles then 500 course cycles with 12 processes per closed sample. PSS slopes in KiB per 100 cycles use cycles 100, 200, 300, 400 and 500. Anonymous mappings are included in renderer PSS.
+
+| Layout | Scope | PDF | Courses | PDF minus courses |
+| --- | --- | ---: | ---: | ---: |
+| [4 windows, 8 views](https://github.com/ThanosZr/DesMou/actions/runs/50121676350/job/154545188996) | All processes | 57979.9 | 29433.1 | 28546.8 |
+| 4 windows | Renderers | 41799.8 | 24323.9 | 17475.9 |
+| 4 windows | Anonymous renderer mappings | 41920.8 | 24175.6 | 17745.2 |
+| 4 windows | Main process | 12881.3 | 3363.4 | 9517.9 |
+| [8 tabs in 1 window](https://github.com/ThanosZr/DesMou/actions/runs/50121676350/job/154545188674) | All processes | 25390.0 | 1941.4 | 23448.6 |
+| 8 tabs | Renderers | 10747.2 | 2060.2 | 8687.0 |
+| 8 tabs | Anonymous renderer mappings | 9884.4 | 2127.6 | 7756.8 |
+| 8 tabs | Main process | 14100.0 | 3.4 | 14096.6 |
+
+The separate [mixed session](https://github.com/ThanosZr/DesMou/actions/runs/50121676350/job/154545189079) took 472.4 s at 4×8. The slopes were +46135.4 overall and +38059.1 for renderers. From cycle 1 to 500 PSS grew 253839 KiB, JavaScript heap grew 1178780 bytes, nodes increased by 43, and documents and listeners showed no net growth. No pages, hosts, PDF workers or OS windows remained. The PDF excess persisted in both comparisons.
+
+### 0.68.0 · Windows text and HTTP controls
+
+Windows private memory, Chrome 159.0.8154.59. One new server and profile per arm, 500 cycles, 4001 verified raster loads each. The 20 ms target includes decode. Each cell gives the initial KiB and slope in KiB per 100 cycles at the five post-baseline samples. The callback controls above on 0.67 had renderer slopes of 46720.0 / 47305.2 with both, 47194.4 / 45002.0 with draw only, 12885.2 / 12757.2 with clear only and 12357.2 / 13224.8 with neither.
+
+| Series and arm in order | Browser | Three renderers | GPU | Work, s | Missed targets |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| cache both | 39708 / +2732.8 | 109912 / +46599.2 | 170024 / -1484.8 | 90.1 | 235 |
+| cache cached | 41244 / +101.2 | 111624 / +12388.4 | 173584 / +8461.2 | 87.6 | 705 |
+| cache cached | 41064 / -104.0 | 110628 / +12726.0 | 172040 / +1236.8 | 99.4 | 613 |
+| cache both | 40816 / +2965.2 | 113324 / +46285.6 | 172120 / -1786.8 | 83.9 | 290 |
+| http both | 41068 / +3446.8 | 117224 / +46524.8 | 169892 / -1515.2 | 83.3 | 202 |
+| http mockfailure | 40888 / -17.2 | 112892 / +12645.6 | 172400 / -1203.2 | 86.8 | 630 |
+| http mockfailure | 41344 / +494.8 | 110988 / +12368.0 | 173436 / +2244.0 | 84.8 | 381 |
+| http both | 39796 / +2577.6 | 110728 / +46700.0 | 171836 / -1302.8 | 83.7 | 217 |
+
+In `python -m tools.study_redraw both cached cached both` the synthetic reference has no backing text document. Each both arm produced 4001 unsuccessful text requests. Each cached arm produced one synthetic empty success that the viewer reused. This changes both work and outcome.
+
+The separate local HTTP driver delivered 4001 identical empty 404 responses to the viewer in every arm. Both made 4001 real loopback requests. Mockfailure made one and replayed the same status in the page. Two underlying non-success responses differed in the last arm before normalization. Exclude an earlier interrupted attempt with insufficient diagnostics. The higher renderer slope followed repeated HTTP activity even when the viewer received the same failure. This does not identify a production leak or show a fix.
+
+### Successful text controls during 0.69 development
+
+Run `python -m tools.study_redraw reuse replay headers consume consume headers replay reuse` with the Windows setup above. Add `--smoke` for five cycles without a fit. The five-page complex PDF is generated locally. PDFium supplies the first page raster, 39 text characters and character boxes from the actual fixture. The harness registers those PDF bytes in a temporary workspace and seeds the bounded server text cache with its validated 870-byte JSON response. No user files. No worker launch per reload. The real authenticated text handler serves the first read in every arm. Check the viewer's text layer, exactly one viewer text request, every raster digest, decode, draw, clear, process counts and URL cleanup.
+
+| Control | Additional work after each viewer reload | HTTP 200 | Total responses | Bodies read |
+| --- | --- | ---: | ---: | ---: |
+| reuse | The viewer uses its existing page text | 1 | 1 | 1 |
+| replay | Construct a fresh local Response and verify its text | 1 | 4001 | 4001 |
+| headers | Fetch the same page, check the status, leave the body unread | 4001 | 4001 | 1 |
+| consume | Fetch the same page, check the status and verify the full text | 4001 | 4001 | 4001 |
+
+Only the added probes issue repeated reads. The viewer keeps reusing its page text. The 20 ms budget includes any extra operation. The initial reading stays outside the fit. Keep the successful-response controls separate from failed reads, packaged worker tests and Linux PSS.
+
+Windows Chrome 159.0.8154.59, 500 cycles per arm, 4001 verified loads each. The first consume attempt stopped before returning a complete series. Its cause is unknown. Exclude it and resume in a fresh session. The probe now emits only a fixed failure category, phase and sample count on error. Local automated checks overlapped part of the reverse sequence. These are exploratory observations with recorded pacing overruns.
+
+| Order | Control | Browser | Three renderers | GPU | Work, s | Missed targets |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | reuse | 40808 / -62.4 | 112360 / +26539.6 | 177444 / +7248.0 | 89.9 | 768 |
+| 2 | replay | 42732 / -193.6 | 112612 / +24618.4 | 175256 / +2868.4 | 90.4 | 780 |
+| 3 | headers | 40808 / +3117.6 | 113780 / +77542.4 | 172944 / -1146.8 | 91.4 | 911 |
+| 4 | consume | 40808 / +73.6 | 114552 / +38481.2 | 173004 / -1384.4 | 88.5 | 732 |
+| 5 | consume | 42064 / -74.4 | 117532 / +38792.4 | 172004 / -1857.2 | 97.8 | 1515 |
+| 6 | headers | 41196 / +2643.6 | 114308 / +79078.4 | 178752 / -1614.0 | 95.3 | 855 |
+| 7 | replay | 40204 / -151.6 | 112436 / +25737.2 | 173304 / -580.0 | 87.6 | 518 |
+| 8 | reuse | 40108 / +23.2 | 111668 / +25556.4 | 176644 / +11340.8 | 92.1 | 939 |
+
+Each sample had three documents, 2310 nodes, 362 listeners and one live URL. All arms closed with zero URLs and no page or outside request errors. Each memory column shows initial KiB and signed slope in KiB per 100 cycles. Both orders placed headers highest, consume in between, and reuse close to replay. Compared to consuming the same successful responses, leaving their bodies unread added 39061.2 and 40286.0 KiB per 100 cycles in the renderer group. Timing and the observation tools themselves may affect retention. Nothing here proves a leak or a production improvement.
+
+Next, isolate routing instrumentation with the same successful response and duration, keeping network isolation and request counting intact. Retain the successful viewer cache as the ordinary workload. Test handling of non-success bodies independently before considering a product change. Do not equate synthetic repeated fetches, application reloads and the Linux window sessions.

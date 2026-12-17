@@ -88,6 +88,7 @@ class NativeWindowHTTP(unittest.TestCase):
                            '/api/windows/return': {'id': 'view-1'}, '/api/windows/close': {'id': 'view-1'},
                            '/api/layout': {'id': 'current-layout', 'expected': None, 'value': None},
                            '/api/workflow/study/open': {}, '/api/workflow/study/page': {},
+                           '/api/workflow/study/variant': {}, '/api/workflow/study/matches': {},
                            '/api/workflow/study/read': {'id': 'study-' + 'a'*64, 'field': 'attempt'},
                            '/api/workflow/study/edit': {'id': 'study-' + 'a'*64, 'field': 'attempt',
                                                         'expected': 'stale', 'text': 'example'},

@@ -18,7 +18,33 @@ from tools.synthetic_cache import seed, offline_public_sources
 ARMS = ('both', 'draw', 'clear', 'neither')
 
 
-def summarize(rows, stride):
+PDF_ARMS = ('reuse', 'replay', 'headers', 'consume')
+
+
+def fixture_response():
+    """Only our generated, unrotated first page. No caller-supplied PDF."""
+    import pypdfium2 as pdf
+    from desmou.api.pdf_preview import check_text
+    doc = pdf.PdfDocument(fixture())
+    try:
+        page = doc[0]
+        layer = page.get_textpage()
+        width, height = page.get_size()
+        text = layer.get_text_range()
+        if 'DesMou' not in text or len(text) != layer.count_chars() or page.get_rotation():
+            raise ValueError('unexpected PDF fixture')
+        boxes = []
+        for i in range(len(text)):
+            l, b, r, t = layer.get_charbox(i)
+            boxes.extend(max(0, min(10000, round(n * 10000))) for n in
+                         (l/width, 1-t/height, r/width, 1-b/height))
+        value = check_text(dict(pages=len(doc), page=1, text=text, boxes=boxes), 1, 1, True)
+        return json.dumps(value, ensure_ascii=False, separators=(',', ':')).encode()
+    finally:
+        doc.close()
+
+
+def summarize(rows, stride, arm=None):
     """Five equal steps after baseline. Never fit a partial or mixed series."""
     if [r['cycle'] for r in rows] != [stride*i for i in range(6)]:
         raise ValueError('incomplete sample series')
@@ -28,6 +54,14 @@ def summarize(rows, stride):
             raise ValueError('incomplete viewer work')
         if row['urls'] != 1 or row['processes'] != rows[0]['processes']:
             raise ValueError('URL or process count changed')
+        if arm in PDF_ARMS:
+            # One viewer fetch. Extra operations run beside the cached viewer.
+            wire = expected if arm in ('headers', 'consume') else 1
+            bodies = expected if arm in ('consume', 'replay') else 1
+            responses = 1 if arm == 'reuse' else expected
+            if (row['textRequests'] != 1 or row['textErrors'] or row['wire'] != wire
+                    or row['bodies'] != bodies or row['ok'] != responses or not row['hasText']):
+                raise ValueError('incomplete PDF text work')
     summary = {}
     for key in ('browser', 'renderer', 'GPU'):
         slope = sum((i-3) * rows[i][key] for i in range(1, 6)) / 10
@@ -45,23 +79,31 @@ def measure(arm, stride, data, png):
             options = dict(origin=server.origin, secret=server.secret, arm=arm, stride=stride,
                            file=hashlib.sha256(data).hexdigest(), digest=hashlib.sha256(png).hexdigest(),
                            png=base64.b64encode(png).decode('ascii'))
+            if arm in PDF_ARMS:
+                # Keep the actual authenticated HTTP handler and its cache hit path.
+                if data != fixture():
+                    raise ValueError('unknown fixture')
+                response = fixture_response()
+                server.workflow._statements['probe'] = (options['file'], data)
+                server.pdf_texts[options['file'], 1] = response
+                options['body'] = response.decode()
             run = subprocess.run(['node', str(Path(__file__).with_suffix('.js'))],
                                  input=json.dumps(options), text=True, stdout=subprocess.PIPE,
                                  timeout=240, check=True)
     rows = json.loads(run.stdout)
-    summary = summarize(rows, stride)
+    summary = summarize(rows, stride, arm)
     print(json.dumps(dict(arm=arm, samples=rows, private_memory=summary)), flush=True)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('arms', nargs='*', help='both, draw, clear, neither or cached (synthetic text response)')
+    parser.add_argument('arms', nargs='*', help='both, draw, clear, neither, cached, reuse, replay, headers or consume')
     parser.add_argument('--smoke', action='store_true', help='five cycles per arm, no slope')
     args = parser.parse_args()
     if sys.platform != 'win32':
         parser.error('this private-memory measurement needs Windows')
     arms = args.arms or (*ARMS, *reversed(ARMS))
-    if any(arm not in (*ARMS, 'cached') for arm in arms):
+    if any(arm not in (*ARMS, 'cached', *PDF_ARMS) for arm in arms):
         parser.error('unknown arm')
     data = fixture()
     png = scan_pages(data, 5, 4)[1, 90]['png']

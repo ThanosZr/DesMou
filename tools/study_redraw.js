@@ -12,9 +12,37 @@ function mountProbe({arm,material}){
     document.body.append(panel);
     const raw=Uint8Array.from(atob(material.png),c=>c.charCodeAt(0)),request=window.fetch;
     const counters={checks:0,loads:0,draws:0,clears:0,over20ms:0,elapsedMs:0,textRequests:0,textErrors:0};
+    let extra=async()=>{};
+    if(material.body)Object.assign(counters,{ok:0,wire:0,bodies:0});
     window.fetch=async (url,...args)=>{
         if(url==='/api/pdf-text'){
             counters.textRequests++;
+            if(material.body){
+                const fetchText=async(network,read)=>{
+                    if(network)counters.wire++;
+                    const response=network?await request.call(window,url,...args):new Response(material.body);
+                    if(response.status!==200){counters.textErrors++;throw Error('text unavailable');}
+                    counters.ok++;
+                    if(read){
+                        const body=await response.text();
+                        if(body!==material.body)throw Error('text mismatch');
+                        counters.bodies++;
+                    }
+                    return response;
+                };
+                const result=await fetchText(true,false);
+                // The viewer consumes the first response itself. All further
+                // work is independent of its page cache and text layer.
+                const read=result.json.bind(result);
+                result.json=async()=>{
+                    const value=await read();
+                    if(JSON.stringify(value)!==material.body)throw Error('unexpected viewer text');
+                    counters.bodies++;
+                    return value;
+                };
+                if(arm!=='reuse')extra=()=>fetchText(arm!=='replay',arm!=='headers');
+                return result;
+            }
             if(arm==='cached')return Response.json({page:1,text:'',boxes:[]});
             const result=await request.call(window,url,...args);
             if(!result.ok)counters.textErrors++;
@@ -52,13 +80,15 @@ function mountProbe({arm,material}){
         if(panel.dataset.pdfReady){counters.loads++;ready();}
     });
     const retry=panel.querySelector('[data-pdf=retry]');
-    window.redrawProbe={panel,stats:()=>({...counters,urls:live.size}),lap:async count=>{
+    window.redrawProbe={panel,stats:()=>({...counters,urls:live.size,
+        hasText:panel.querySelector('.pt-text')?.textContent.includes('DesMou')}),lap:async count=>{
         const start=performance.now();
         for(let i=0;i<count;i++){
             const done=new Promise(resolve=>{ready=resolve;});
             const at=performance.now();
             retry.click();
             await done;
+            if(material.body)await extra();
             const left=20-(performance.now()-at);
             if(left>0)await new Promise(resolve=>setTimeout(resolve,left));
             else counters.over20ms++;
@@ -85,6 +115,7 @@ async function memory(browserSession){
     return result;
 }
 
+let phase='launch',completed=0;
 async function run(){
     const browser=await chromium.launch({channel:'chrome',headless:true});
     try{
@@ -96,20 +127,27 @@ async function run(){
             if(route.request().url().startsWith(origin+'/'))return route.continue();
             foreign++;return route.abort();
         });
+        phase='startup';
         await page.goto(origin+'/#'+secret+':en');
         await page.waitForFunction(()=>settingsLoaded&&connected&&!!data?.snapshot,null,{timeout:15000});
         const cdp=await ctx.newCDPSession(page),system=await browser.newBrowserCDPSession();
+        phase='mount';
         await page.evaluate(mountProbe,{arm,material});
         await page.waitForFunction(()=>redrawProbe.panel.dataset.pdfReady==='1:90',null,{timeout:7000});
+        if(material.body)await page.waitForFunction(()=>redrawProbe.stats().hasText,null,{timeout:7000});
         for(let i=0;i<=5;i++){
+            phase='work';
             if(i)await page.evaluate(n=>redrawProbe.lap(n),8*stride);
+            phase='sample';
             await cdp.send('HeapProfiler.collectGarbage');
             await cdp.send('Memory.simulatePressureNotification',{level:'critical'});
             await page.waitForTimeout(500);
             await cdp.send('HeapProfiler.collectGarbage');
             rows.push({cycle:i*stride,version:browser.version(),...await memory(system),
                 ...await page.evaluate(()=>redrawProbe.stats()),...await cdp.send('Memory.getDOMCounters')});
+            completed++;
         }
+        phase='cleanup';
         assert.equal(await page.evaluate(()=>{
             redrawProbe.panel.cleanup();redrawProbe.panel.remove();return redrawProbe.stats().urls;
         }),0);
@@ -118,4 +156,8 @@ async function run(){
     }finally{await browser.close();}
 }
 // Do not log exceptions that might contain the local launch URL.
-run().catch(()=>{console.error('Redraw probe failed. Exclude this arm.');process.exitCode=1;});
+run().catch(error=>{
+    const reason=['text unavailable','text mismatch','wrong raster'].find(s=>error.message?.includes(s))||'other';
+    console.error('Redraw probe failed. Exclude this arm.',JSON.stringify({phase,completed,reason}));
+    process.exitCode=1;
+});

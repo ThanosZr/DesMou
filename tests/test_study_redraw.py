@@ -27,3 +27,18 @@ class StudyRedraw(unittest.TestCase):
                 rows = self.series()
                 rows[3][key] = 0
                 summarize(rows, 100)
+
+    def test_successful_text_controls_require_exact_work(self):
+        for arm in ('reuse', 'replay', 'consume', 'headers'):
+            rows = self.series()
+            for row in rows:
+                n = row['checks']
+                row.update(textRequests=1, textErrors=0, hasText=True, ok=1 if arm == 'reuse' else n,
+                           wire=n if arm in ('consume', 'headers') else 1,
+                           bodies=n if arm in ('consume', 'replay') else 1)
+            summarize(rows, 100, arm)
+            for key in ('textRequests', 'textErrors', 'ok', 'hasText', 'wire', 'bodies'):
+                with self.subTest(arm=arm, key=key), self.assertRaises(ValueError):
+                    bad = [dict(r) for r in rows]
+                    bad[2][key] = not bad[2][key]
+                    summarize(bad, 100, arm)

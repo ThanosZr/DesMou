@@ -135,6 +135,29 @@ def variant(library, source, items, now):
     return {'id': ident, 'revision': row.revision, 'value': row.value}
 
 
+def matches_statement(ident, original, saved, required, current):
+    """The entire saved manifest must authenticate its own ID, even for a subset match."""
+    if not saved or any(saved.get(slot) != blob for slot, blob in required.items()):
+        return False
+    fingerprint = figure_set(saved)
+    return fingerprint != current and variant_key(original, fingerprint) == ident
+
+
+def statement_matches(library, original, required, current, before):
+    """Most recently edited first. One extra summary signals another page."""
+    def eligible(rows):
+        for row, saved in rows:
+            if matches_statement(row['entity_id'], original, saved, required, current):
+                yield dict(seq=row['seq'], revision=row['revision'], updated=row['created_at'],
+                           fingerprint=figure_set(saved))
+
+    with library.study_manifests(before) as rows:
+        recent = heapq.nlargest(7, eligible(rows), key=lambda item: item['seq'])
+    cursor = recent[5]['seq'] if len(recent) > 6 else None
+    return {'items': [{k: item[k] for k in ('revision', 'updated', 'fingerprint')} for item in recent[:6]],
+            'next': cursor}
+
+
 def history(library, value, *, before=None, details=False):
     """Current heads of the same solution, ordered by first opening then stable ID."""
     cursor = None

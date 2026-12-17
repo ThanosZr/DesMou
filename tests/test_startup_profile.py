@@ -31,5 +31,34 @@ class Profile(unittest.TestCase):
         self.assertEqual(p.diagnostic(), {'markers':['spawn'],'failure':'paint'})
         with self.assertRaises(ValueError): p.fail('arbitrary text')
 
+    def test_batch_uses_canonical_parent_and_distinct_empty_samples(self):
+        from pathlib import Path
+        import tempfile
+        from tools import startup_benchmark as benchmark
+
+        with tempfile.TemporaryDirectory() as root:
+            parent = Path(root).resolve(strict=True)
+            folder = parent / 'real'
+            folder.mkdir()
+            alias = parent / 'alias'
+            try:
+                alias.symlink_to(folder, target_is_directory=True)
+            except OSError:
+                # A noncanonical, valid path also exercises strict resolution on Windows.
+                alias = str(folder / '..' / 'real')
+            def start(path, batch, iteration):
+                self.assertEqual(Path(path), folder / str(iteration-1))
+                Path(path).mkdir()
+                return dict(ready_ms=1, lifetime_ms=2, launch_phases_ms={'ready': 1})
+            with patch.object(benchmark.tempfile, 'TemporaryDirectory') as tmp, \
+                    patch.object(benchmark, 'measure_start', side_effect=start) as measure, patch('builtins.print'):
+                tmp.return_value.__enter__.return_value = str(alias)
+                benchmark.profile_batch(1)
+                self.assertEqual(measure.call_count, 20)
+                tmp.return_value.__enter__.return_value = str(parent / 'absent')
+                with self.assertRaises(FileNotFoundError):
+                    benchmark.profile_batch(2)
+                self.assertEqual(measure.call_count, 20)
+
 
 if __name__ == '__main__': unittest.main()

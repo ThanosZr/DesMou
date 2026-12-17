@@ -207,3 +207,7 @@ Guard Escape in study editors, release closed course and annotation views, move 
 ## 0.68.0 · 17/12/2026 · Statement image choices
 
 [Opening the original statement](DESMOU_STUDY_STATEMENT_068.md) on `lab-desmou-0.68.0-statement-images`, based on approved main 0.67.0. D557–D560, OPT-094. Filter the choice using actual statement placeholders and defer solution images until reveal. Preserve full image identities, private records and the package identifier 0.5.0. Added local redraw controls and more specific smoke-start diagnostics.
+
+## 0.69.0 · 17/12/2026 · Matching statement images
+
+[Earlier work with the same statement](DESMOU_STUDY_MATCHES_069.md) on `lab-desmou-0.69.0-study-matches` from certified main 0.68.0. D561–D564, OPT-094. Explicit local selection, unchanged full-set identities and independent private work. Isolate the intended raster process and canonicalize the parent of startup samples. Keep package identifier 0.5.0 and schema version 2.

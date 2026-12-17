@@ -190,3 +190,45 @@ async function studyStatementChoices(){
     console.log('Study statement: exact slots, unrelated images, partial submissions, legacy and limits passed.');
 }
 studyStatementChoices().catch(error=>{console.error(error);process.exitCode=1;});
+
+async function studyMatchScope(){
+    const crypto=require('node:crypto'),id='study-'+'b'.repeat(64),fingerprint='a'.repeat(64);
+    const q='figures/Question.png',q2='figures/second.png',a='figures/answer.png';
+    const slot=name=>crypto.createHash('sha256').update(id+'\0'+name).digest('hex');
+    const ctx=vm.createContext({crypto:crypto.webcrypto,TextEncoder});
+    vm.runInContext(fs.readFileSync('web/study.js','utf8'),ctx);
+    let response,request,fail;
+    ctx.studySections=()=>({statement:[]});
+    ctx.studyStatementTargets=()=>new Set([q,q2,q]);
+    ctx.studyImageChoice=(_,ref)=>{response=ref;};
+    ctx.wfApi=async(route,payload)=>{
+        if(route.endsWith('/open'))return source;
+        assert.equal(route,'/api/workflow/study/matches');
+        request=JSON.parse(JSON.stringify(payload));
+        if(fail)throw Object.assign(Error('stale'),{status:409});
+        return {items:[],next:null};
+    };
+    const source={format:'markdown',imagesChanged:true,study:{id,revision:'r'},
+        figures:{[q]:'1',[q2]:'2',[a]:'3'},studyFigures:{[q2]:'2'},
+        variant:{fingerprint,exists:true},imageEvidence:{complete:true,valid:true,slots:[slot(q),slot(q2)]}};
+    await ctx.studyOpen(null,{},null);
+    assert.deepEqual(request,{id,expected:'r',fingerprint,slots:[slot(q),slot(q2)],before:null});
+    assert.equal(response.matches.next,null);
+    request=null;
+    await ctx.studyOpen(null,{},null,{},7);
+    assert.equal(request,null);
+    assert.equal(response.variant,null);
+    source.imageEvidence.complete=false;
+    await ctx.studyOpen(null,{},null);
+    assert.equal(request,null);
+    source.imageEvidence.complete=true;
+    delete source.figures[q2];
+    await ctx.studyOpen(null,{},null);
+    assert.equal(request,null);
+    source.figures[q2]='2';fail=true;
+    await ctx.studyOpen(null,{},null);
+    assert.equal(response.variant,null);
+    assert.equal(response.lookupError,'setChanged');
+    console.log('Study matches: statement slots only, PR and partial exclusions, stale listing passed.');
+}
+studyMatchScope().catch(error=>{console.error(error);process.exitCode=1;});
