@@ -3,7 +3,7 @@
   "private": true,
   "type": "commonjs",
   "scripts": {
-    "test": "node --test engine.test.js && node controls.js",
+    "test": "node --test engine.test.js && node realism.cjs && node controls.js",
     "render": "node export.js",
     "verify": "node verify.js"
   },
