@@ -636,16 +636,23 @@ def signed_out_reader(browser):
         page.on('pageerror', lambda e: errors.append(type(e).__name__))
 
         def visit(lang):
+            # A different fragment on the same document would keep the old
+            # language and session. Leave that document before issuing a ticket.
+            page.goto('about:blank')
+            start = len(paths)
             page.goto(app.origin + '/solutions.html#boot:' + app.issue_launch_ticket() + ':' + lang)
             first = page.locator('[data-stage=stamped] [data-study-open]')
             expect(first).to_be_visible()
-            assert page.evaluate("() => !location.hash && document.documentElement.scrollWidth <= innerWidth")
+            assert [p for p in paths[start:] if p.startswith('/api/')] == [
+                '/api/session-claim', '/api/workflow/board']
+            expect(page.locator('html')).to_have_attribute('lang', lang)
+            assert page.evaluate("() => !location.hash")
+            assert page.evaluate("() => document.documentElement.scrollWidth <= innerWidth")
             assert not page.locator('#statement button').count()
             return first
 
         try:
             first = visit('el')
-            assert [p for p in paths if p.startswith('/api/')] == ['/api/session-claim', '/api/workflow/board']
             assert '/app.js' not in paths and '/ocean.js' not in paths
             page.locator('#privacy').press('Enter')
             expect(page.locator('#data')).to_be_visible()
