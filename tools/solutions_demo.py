@@ -42,7 +42,41 @@ PENDING = """# Θέμα 3 — Συνέλιξη
 """
 
 
-def prepare(root, fake, *, pdf=True):
+SECOND = '4ο_Εξάμηνο/Ηλεκτρικά_Κυκλώματα/2026/ΕΠΑΝ'
+EARLIER = FOLDER.replace('2025', '2024').replace('/ΚΑΝ', '/ΕΠΑΝ')
+
+
+def expand(root, fake):
+    """Two courses, three exam folders and enough distinct rows to page."""
+    cache = PublicCache(root)
+    sid, manifest = cache.head()
+    entries = manifest['mplas']['entries']
+    known = {entry['path'] for entry in entries}
+    for folder in (SECOND, EARLIER):
+        for depth in range(1, 5):
+            path = '/'.join(folder.split('/')[:depth])
+            if path not in known:
+                entries.append(dict(path=path, type='tree', mode='040000', sha='d' * 40, size=None))
+                known.add(path)
+    cache.publish(sid, manifest, _Context())
+    fake.put_file(REPO, EARLIER + '/lysi_3/main.md', PENDING.encode(), 'Owner')
+    for n in range(1, 16):
+        # The last problem intentionally references a missing figure.
+        figure = '![Κύκλωμα](figures/missing.png)' if n == 15 else ''
+        body = f"""# Θέμα {n} — Νόμος του Ohm
+## Εκφώνηση
+Σε ιδανικό αντιστάτη {n} kΩ εφαρμόζονται {2*n} V συνεχούς τάσης. Βρες το ρεύμα.
+{figure}
+## Λύση
+### Βήμα 1 — Ρεύμα
+I = V/R = {2*n} V / {n} kΩ = 2 mA.
+### Βήμα 2 — Έλεγχος
+R I = {n} kΩ × 2 mA = {2*n} V.
+"""
+        fake.put_file(REPO, SECOND + f'/lysi_{n}/main.md', body.encode(), 'Owner')
+
+
+def prepare(root, fake, *, pdf=True, expanded=False):
     seed_catalogue(root)
     pin_courses(root)
     seed_course(root)
@@ -77,6 +111,8 @@ def prepare(root, fake, *, pdf=True):
                            ('RevB', 'Επιβεβαίωσα το άθροισμα των πρώτων τριών όρων.'), ('Coord', '')]:
         fake.add_review(REPO, pull, login, 'APPROVED', comment)
     fake.merge_pull(REPO, pull, 'Coord')
+    if expanded:
+        expand(root, fake)
     waiting = fake.open_pull(REPO, 'Solver', {FOLDER + '/lysi_3/main.md': PENDING.encode()},
                              'Θέμα 3 — Συνέλιξη')['number']
     fake.add_review(REPO, waiting, 'RevA', 'CHANGES_REQUESTED',
@@ -84,14 +120,14 @@ def prepare(root, fake, *, pdf=True):
 
 
 @contextmanager
-def exercise(*, pdf=True, focused=False):
+def exercise(*, pdf=True, focused=False, expanded=False):
     """Always use a fresh profile and a throwaway credential store."""
     fake = FakeGitHub().start()
     try:
         with tempfile.TemporaryDirectory() as temp, offline_public_sources(), patch.dict(
                 os.environ, DESMOU_GITHUB_TEST_BASE=fake.base, DESMOU_INFRA_URL=''):
             root = Path(temp).resolve()
-            prepare(root, fake, pdf=pdf)
+            prepare(root, fake, pdf=pdf, expanded=expanded)
             with running_server(root, solutions=focused) as app:
                 app.solutions_reader(demo=True)
                 app.workflow.set_config({'value': {'repo': REPO, 'client_id': '', 'app': '',
@@ -106,10 +142,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--lang', choices=('el', 'en'), default='el')
     parser.add_argument('--focused', action='store_true', help='use the separate solutions reader')
+    parser.add_argument('--expanded', action='store_true', help='two courses, three exam folders and one missing image')
     parser.add_argument('--no-pdf', action='store_true', help='omit both PDFs from the example')
     args = parser.parse_args()
     print('DEMO: simulated GitHub. No sign-in. Use sample text only. Local work disappears on exit.')
-    with exercise(pdf=not args.no_pdf, focused=args.focused) as app:
+    with exercise(pdf=not args.no_pdf, focused=args.focused, expanded=args.expanded) as app:
         page = '/solutions.html' if args.focused else '/'
         url = app.origin + page + '#boot:' + app.issue_launch_ticket() + ':' + args.lang
         if not webbrowser.open(url):

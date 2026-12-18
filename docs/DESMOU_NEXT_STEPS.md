@@ -1,5 +1,11 @@
 # DesMou · Ενεργό πλάνο · v0.4 · 26/11/2026
 
+**18/12/2026 · 0.73.0 · D581–D584.** [Selected offline solutions](DESMOU_OFFLINE_073.md) on `lab-desmou-0.73.0-offline-solutions` from approved 0.72.0 main at `d034640f`. Keep D450, D462, previous branches, isolated 0.59, the media freeze and separate approval for main.
+
+Verify all four workflows and 24 checkouts on the new SHA. Compare [OPT-094](DESMOU_OPTIMIZATION_03.md) after disposal, and the same 80 waits with and without frames on macOS WebKit. Confirm the shared profile across restarts, changing source and offline failure. Next exercise the saved list across courses and repositories with the student and a separate operator. Keep physical phone, screen reader, clean renderer installations and external hosting open. R52 needs owner approval before submission, independent reviews and another coordinator. P10 follows an actual merge. Naming last.
+
+### Historical entries through 0.72.0
+
 **18/12/2026 · 0.72.0 · D576–D579.** [Signed-out solutions reader](DESMOU_SOLUTIONS_072.md) on `lab-desmou-0.72.0-solutions` from certified 0.71.0 main at `d65ee4f0`. Keep the full school application and one shared material format. Retain all labs, isolated 0.59, D450, D462, the media freeze and separate approval for main.
 
 Verify the four push workflows on this SHA, all three study engines, Windows group rehearsal, both WebView2 launches, six mixed PDF reports and optional startup profiles. Next test an expanded set of courses and sessions, user-selected offline reading and missing files across restarts. Confirm the external platform and repository before any live integration. Track [OPT-094](DESMOU_OPTIMIZATION_03.md) after disposal. R52 steps 4–5 require owner approval, two independent reviewers and another coordinator on one revision. P10 follows a real merge. Keep the student and operator, physical phone, screen reader and clean separate-renderer installs open. Naming last.

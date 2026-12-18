@@ -10,7 +10,7 @@ const words={
         title:'Θέματα και λύσεις',privacy:'Δεδομένα',exit:'Έξοδος',close:'Κλείσιμο',code:'Κώδικας στο GitHub ↗',
         demo:'Δοκιμαστικό υλικό και έλεγχοι. Τα πρόχειρα διαγράφονται στο τέλος της δοκιμής.',
         course:'Μάθημα',period:'Εξεταστική',search:'Αναζήτηση',placeholder:'Τίτλος ή αριθμός',
-        filter:'Κατάσταση',all:'Όλα',published:'Δημοσιευμένα',waiting:'Σε έλεγχο',rows:'Αποτελέσματα',
+        filter:'Κατάσταση',saved:'Αποθηκευμένα',all:'Όλα',published:'Δημοσιευμένα',waiting:'Σε έλεγχο',rows:'Αποτελέσματα',
         cached:'Τοπική λίστα',updated:'Ενημερώθηκε',read:'Ανανέωση από GitHub',refresh:'Ανανέωση',
         noItems:'Δεν υπάρχουν διαθέσιμα θέματα στη λίστα.',noList:'Δεν υπάρχει τοπική λίστα. Με την ανανέωση το DesMou θα ζητήσει τη δημόσια λίστα από το GitHub.',
         noRepo:'Επίλεξε αποθετήριο στις ρυθμίσεις GitHub του πλήρους DesMou.',
@@ -20,7 +20,7 @@ const words={
         login:'Ανάγνωση χωρίς λογαριασμό. Η ανανέωση και το άνοιγμα αρχείων που λείπουν από τη συσκευή χρησιμοποιούν το GitHub.',
         local:'Τοπική δοκιμή χωρίς λογαριασμό. Το αποθετήριο λειτουργεί σε αυτόν τον υπολογιστή.',
         device:'Η λίστα, τα αντίγραφα δημοσιευμένων αρχείων και οι εικόνες αποθηκεύονται σε αυτή τη συσκευή. Η τοπική βιβλιοθήκη κρατά αναζητήσιμες μελέτες, πρόχειρα, σημειώσεις, πρόοδο και σελιδοδείκτες. Όποιος χρησιμοποιεί το ίδιο προφίλ μπορεί να τα δει.',
-        network:'Η εκκίνηση διαβάζει την τοπική λίστα. Η ανανέωση, οι προτάσεις και τα αρχεία ή οι εικόνες που λείπουν ζητούνται από το API του GitHub. Το GitHub βλέπει τη διεύθυνση IP και τα αιτήματα για το αποθετήριο και τα αρχεία. Η προβολή δεν χρησιμοποιεί αποθηκευμένη σύνδεση.',
+        network:'Η εκκίνηση διαβάζει την τοπική λίστα. Η ανανέωση, η αποθήκευση εκτός σύνδεσης, η επιδιόρθωση, οι προτάσεις και τα αρχεία ή οι εικόνες που λείπουν ζητούνται από το API του GitHub. Το GitHub βλέπει τη διεύθυνση IP και τα αιτήματα για το αποθετήριο και τα αρχεία. Η προβολή δεν χρησιμοποιεί αποθηκευμένη σύνδεση.',
         actions:'Η αναζήτηση και οι σημειώσεις μένουν εδώ. Η προβολή δεν στέλνει τηλεμετρία ή υποβολές. Ο σύνδεσμος κώδικα ανοίγει το github.com. Η πραγματική υποβολή και αξιολόγηση γίνονται στο πλήρες DesMou με GitHub και τις κατάλληλες άδειες.',
         invalid:'Η συνεδρία δεν είναι διαθέσιμη. Άνοιξε ξανά την εφαρμογή.',loading:'Φόρτωση…',
         failed:'Η ανάγνωση απέτυχε. Έλεγξε τη σύνδεση και ανανέωσε τη λίστα. Τα πρόχειρά σου παραμένουν διαθέσιμα.',
@@ -30,7 +30,7 @@ const words={
         title:'Problems and solutions',privacy:'Privacy',exit:'Exit',close:'Close',code:'Code on GitHub ↗',
         demo:'Sample problems and simulated reviews. Drafts are deleted when this exercise ends.',
         course:'Course',period:'Exam session',search:'Search',placeholder:'Title or number',
-        filter:'Status',all:'All',published:'Published',waiting:'In review',rows:'Results',
+        filter:'Status',saved:'Saved',all:'All',published:'Published',waiting:'In review',rows:'Results',
         cached:'Local list',updated:'Updated',read:'Refresh from GitHub',refresh:'Refresh',
         noItems:'There are no problems in this list.',noList:'No local list yet. Refresh to request the public list from GitHub.',
         noRepo:'Choose a repository in the full DesMou GitHub settings.',
@@ -40,7 +40,7 @@ const words={
         login:'No account required. Refreshing or opening files missing on this device uses GitHub.',
         local:'Signed-out exercise. The simulated repository runs on this computer.',
         device:'This device stores the list and cached published files and images. The local library holds searchable studies, drafts, notes, progress and bookmarks. Anyone using the same profile can read them.',
-        network:'Startup reads the local list. Refreshes, submissions for reading and missing files or images use the GitHub API. GitHub sees your IP address and requests for the repository and files. This reader does not use a saved login.',
+        network:'Startup reads the local list. Refreshes, offline saves, repairs, submissions for reading and missing files or images use the GitHub API. GitHub sees your IP address and requests for the repository and files. This reader does not use a saved login.',
         actions:'Searches and notes stay here. The reader sends no telemetry or submissions. The code link opens github.com. Actual submissions and reviews require GitHub and appropriate permissions in the full DesMou.',
         invalid:'Session unavailable. Reopen the application.',loading:'Loading…',
         failed:'Could not read the file or list. Check your connection and refresh. Your drafts are still available.',
@@ -125,6 +125,7 @@ function entry(exam,row){
     actions.append(meta);
     if(r.comments?.length)actions.append(wfBoardComments(r.comments,JSON.stringify([board.repo,exam.folder,r.path||number])));
     article.append(actions);
+    if(published&&r.offline)article.append(wfCopyControls(board.repo,r));
     return article;
 }
 function options(select,items){
@@ -136,6 +137,7 @@ function render(){
     $('browse').hidden=!board?.items.length;
     $('empty').hidden=!$('browse').hidden;
     $('empty').textContent=word(!board?'noRepo':board.read_at?'noItems':'noList');
+    $('unlisted').replaceChildren(...wfOrphanCopies(board));
     if(!board)return;
     $('origin').textContent=[board.repo,board.read_at?
         word(board.fresh?'updated':'cached')+' · '+wfWhen(board.read_at):''].filter(Boolean).join(' · ');
@@ -153,18 +155,23 @@ function periods(){
     options($('exam'),sessions.map(x=>[x.folder,x.year+' · '+x.period.replaceAll('_',' ')]));
     show();
 }
+function candidatesForCurrentExam(){
+    const exam=board?.items.find(x=>x.folder===$('exam').value);
+    const query=wfNorm($('query').value.trim()).replaceAll('_',' ');
+    return exam?wfBoardRows(exam).filter(({kind,item:r})=>{
+        if(!query)return true;
+        const files=kind==='solution'?wfRepresentations(r):[...(r.markdowns||[]),...r.pdfs];
+        return wfNorm([r.title,r.problem,r.number,...files.map(f=>f.name)].join(' ')).replaceAll('_',' ').includes(query);
+    }):[];
+}
 function show(){
     const exam=board?.items.find(x=>x.folder===$('exam').value);
     if(!exam)return;
     $('statement').replaceChildren(exam.statement?pdfButton(word('statement'),exam.statement):node('span',word('noPdf')));
-    const query=wfNorm($('query').value.trim()).replaceAll('_',' ');
-    const candidates=wfBoardRows(exam).filter(({kind,item:r})=>{
-        if(!query)return true;
-        const files=kind==='solution'?wfRepresentations(r):[...(r.markdowns||[]),...r.pdfs];
-        return wfNorm([r.title,r.problem,r.number,...files.map(f=>f.name)].join(' ')).replaceAll('_',' ').includes(query);
-    });
-    const matches=(row,key)=>key==='all'||(key==='published')===(row.kind==='solution');
-    const filters=['all','published','waiting'].map(key=>{
+    const candidates=candidatesForCurrentExam();
+    const matches=(row,key)=>key==='saved'?!!row.item.offline?.saved:
+        key==='all'||(key==='published')===(row.kind==='solution');
+    const filters=['all','published','waiting','saved'].map(key=>{
         const count=candidates.filter(r=>matches(r,key)).length;
         const b=button(word(key)+' · '+count,()=>{
             filter=key;page=0;show();$('filters').querySelector('[aria-pressed=true]').focus();
@@ -236,6 +243,12 @@ async function boot(){
         try{await wfApi('/api/shutdown',{});session=null;$('reader').replaceChildren(node('h1','DesMou'));}
         catch{message(word('invalid'));}
     };
+    $('list').addEventListener('copychange',event=>{
+        if(filter==='saved'&&event.target.dataset.copyState==='new'){show();$('filters').querySelector('[aria-pressed=true]')?.focus();return;}
+        // Recompute the count with the current search and session, including other pages.
+        const saved=$('filters').querySelector('[data-filter=saved]');
+        if(saved)saved.textContent=word('saved')+' · '+candidatesForCurrentExam().filter(row=>row.item.offline?.saved).length;
+    });
     $('query').oninput=()=>{page=0;show();};
     $('course').onchange=()=>{page=0;periods();};
     $('exam').onchange=()=>{page=0;show();};

@@ -3,7 +3,7 @@ from contextlib import contextmanager, nullcontext
 import json
 import time
 
-from desmou.workers.scheduler import JobContext
+from desmou.workers.scheduler import JobContext, TERMINAL
 from tools.docking_e2e import BrowserRSS, distribution
 from tools.e2e_engine import chromium
 
@@ -109,7 +109,8 @@ class _Steps:
 class MixedTiming:
     """One disposable server, one demo. Never serialize job IDs, payloads or exceptions."""
 
-    def __init__(self, clock, timer):
+    def __init__(self, clock, timer, resource='foundation-demo'):
+        self.resource = resource
         # Admission/deadline use the scheduler's monotonic clock. For the
         # shorter intervals use a separate, high-resolution timebase (on
         # Python 3.12 Windows, monotonic ticks only every 15.625 ms).
@@ -124,7 +125,7 @@ class MixedTiming:
         # Observe the real scheduler's admission and deadline, including queue
         # delay and dispatch. No synthetic sleep or change to the job itself.
         job = ctx._job
-        if not isinstance(payload, dict) or payload.get('steps') != 80 or job['resource'] != 'foundation-demo':
+        if not isinstance(payload, dict) or payload.get('steps') != 80 or job['resource'] != self.resource:
             return original(payload, ctx)
         entered = self.clock()
         steps = _Steps(ctx, self.timer)
@@ -166,8 +167,28 @@ class MixedTiming:
         return report
 
 
+def without_frames(scheduler):
+    """Diagnostic only, after the terminal mixed sample on the same runner."""
+    probe = MixedTiming(time.monotonic, time.perf_counter, 'pdf-idle-control')
+    with scheduler.cv:
+        original = scheduler.handlers['demo']
+        scheduler.handlers['demo'] = lambda payload, ctx: probe.measure(original, payload, ctx)
+    try:
+        probe.key = scheduler.submit('demo', probe.resource, 1, {'steps': 80}, timeout=10)
+        with scheduler.cv:
+            ended = scheduler.cv.wait_for(
+                lambda: scheduler.jobs[probe.key]['state'] in TERMINAL, timeout=12)
+        if not ended:
+            scheduler.cancel(probe.key)
+            return {'state': 'unavailable'}
+        return probe.report(scheduler)
+    finally:
+        with scheduler.cv:
+            scheduler.handlers['demo'] = original
+
+
 @contextmanager
-def observe_mixed_job(scheduler, *, clock=time.monotonic, timer=time.perf_counter):
+def observe_mixed_job(scheduler, *, clock=time.monotonic, timer=time.perf_counter, control=False):
     """Instrument only this fixture's registered demo. Always restore it and emit on failure."""
     probe = MixedTiming(clock, timer)
     with scheduler.cv:
@@ -180,6 +201,12 @@ def observe_mixed_job(scheduler, *, clock=time.monotonic, timer=time.perf_counte
             scheduler.handlers['demo'] = original
         report = probe.report(scheduler)
         print(json.dumps({'pdf_mixed_timing': report}), flush=True)
+        if control and report['state'] in TERMINAL and probe.frame_count == 12:
+            try:
+                baseline = without_frames(scheduler)
+            except Exception:
+                baseline = {'state': 'unavailable'}
+            print(json.dumps({'pdf_without_frames': baseline}), flush=True)
     # Run these checks only after the existing poll succeeded. Never replace
     # a failed frame or a terminal scheduler error with a secondary assertion.
     if not (report['state'] == 'succeeded' and report['frames'] == 12

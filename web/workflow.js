@@ -406,7 +406,7 @@ function wfOpenFile(item,doc,number){
     const route=number?'/api/workflow/board/open':'/api/workflow/published/open';
     const request={path:item.path};
     if(number)request.number=number;
-    if(item.format==='markdown')request.sha=item.sha;
+    if(item.format==='markdown'||(!number&&item.sha))request.sha=item.sha;
     return wfReadFile(doc,route,request);
 }
 function wfMarkdownReader(doc,ref,route,request){
@@ -686,6 +686,106 @@ Object.assign(wf,{board:null,boardLoading:false,boardAuto:false,boardWant:false,
 const WF_STAGES=['stamped','published','ready','changes','review','submitted'];
 const WF_WAITING=new Set(['ready','changes','review','submitted']);
 const wfBoardMounts=new Set(),wfBoardCells=new Set();
+// The same explicit actions on each published row in either view. No request on render.
+function wfCopyMissing(text,row,doc){
+    if(!text)return 0;
+    const listed=new Set();
+    for(const file of wfRepresentations(row)){
+        if(file.format!=='markdown')continue;
+        const root=file.path.slice(0,file.path.lastIndexOf('/')+1);
+        for(const f of file.figures||[])if(f.path.startsWith(root))listed.add(f.path.slice(root.length));
+    }
+    const missing=new Set();
+    for(const img of mdRender(text,doc).querySelectorAll('[data-figure]')){
+        if(!listed.has(img.dataset.figure))missing.add(img.dataset.figure);
+    }
+    return missing.size;
+}
+function wfCopyControls(repo,row,orphan=null){
+    const info=row.offline,el=node('div'),choices=node('div'),notice=node('span');
+    const t=(el,en)=>lang==='el'?el:en;
+    el.className='wf-copy';el.dataset.copy=row.path;
+    notice.setAttribute('role','status');choices.className='wf-copy-actions';
+    let busy=false;
+    const label=()=>info.saved===info.version?t('Αποθηκευμένο','Saved'):
+        info.saved?t('Άλλαξε η έκδοση','Version changed'):t('Διαθέσιμο για λήψη','Available to save');
+    function draw(message){
+        const same=info.saved===info.version;
+        el.dataset.copyState=orphan?'absent':same?'saved':info.saved?'changed':'new';
+        const bytes=info.size>=1048576?(info.size/1048576).toFixed(1)+' MiB':Math.ceil(info.size/1024)+' KiB';
+        const size=info.count+' '+(info.count===1?t('αρχείο','file'):t('αρχεία','files'))+' · '+bytes;
+        const blocked=info.partial?t('Ανανέωσε την πλήρη λίστα','Refresh the complete list'):
+            t('Έλεγξε το μέγεθος των αρχείων','Check the file sizes');
+        notice.textContent=message||(orphan?row.path:label()+' · '+(info.allowed&&!info.partial?size:blocked));
+        choices.replaceChildren();
+        const add=(action,name)=>{
+            const b=button(name,()=>run(action));
+            b.dataset.copyAction=action;
+            b.title=action==='save'?t('Λήψη από το GitHub όσων αρχείων λείπουν από τη συσκευή','Download missing published files from GitHub'):name;
+            choices.append(b);
+        };
+        if(!orphan&&info.allowed&&!info.partial){
+            if(same)add('check',t('Έλεγχος αντιγράφου','Check copy'));
+            add('save',same?t('Επιδιόρθωση','Repair'):info.saved?t('Ενημέρωση αντιγράφου','Update copy'):
+                t('Αποθήκευση εκτός σύνδεσης','Save offline'));
+        }
+        if(info.saved)add('remove',t('Αφαίρεση αντιγράφου','Remove copy'));
+    }
+    async function run(action){
+        if(busy||!el.isConnected)return;
+        const doc=el.ownerDocument;
+        if(action==='remove'&&!doc.defaultView.confirm(t(
+            'Να αφαιρεθεί το επιλεγμένο αντίγραφο; Οι μελέτες και η προσωρινή μνήμη παραμένουν.',
+            'Remove the selected copy? Studies and temporary caches will stay on this device.')))return;
+        const expected=info.saved,remove=action==='remove';
+        const source=row.path.replace(/(?:\/main\.md|\.pdf)$/,'');
+        const request={repo,action,path:remove?source:row.path,version:remove?expected:info.version,expected};
+        busy=true;
+        const focused=choices.contains(doc.activeElement);
+        choices.querySelectorAll('button').forEach(b=>b.disabled=true);
+        notice.textContent=action==='save'?t('Αποθήκευση αρχείων…','Saving files…'):t('Έλεγχος…','Checking…');
+        try{
+            const result=await wfApi('/api/workflow/offline',request);
+            info.saved=result.saved;
+            if(orphan){el.remove();orphan();return;}
+            const missing=wfCopyMissing(result.text,row,doc);
+            el.classList?.toggle('wf-copy-warning',missing>0);
+            draw(remove?t('Το αντίγραφο αφαιρέθηκε.','Copy removed.'):
+                missing?t('Λείπουν εικόνες από τη δημοσίευση','Images missing from publication')+' · '+missing:
+                t('Επαληθευμένα αρχεία','Verified files')+' · '+result.count+'/'+info.count);
+            if(action!=='check')el.dispatchEvent(new doc.defaultView.Event('copychange',{bubbles:true}));
+        }catch(error){
+            el.classList?.toggle('wf-copy-warning',true);
+            draw(error.status===409?t('Η λίστα ή το αντίγραφο άλλαξε. Άνοιξε ξανά τη λίστα.','The list or copy changed. Reopen the list.'):
+                 error.status===507?t('Δεν υπάρχει χώρος. Αφαίρεσε ένα αντίγραφο.','Storage full. Remove one copy.'):
+                 action==='check'?t('Το αντίγραφο είναι ελλιπές. Δοκίμασε επιδιόρθωση.','Copy incomplete. Try Repair.'):
+                 wfRateText(error.message)||t('Η ενέργεια απέτυχε. Έλεγξε τα αρχεία και τη σύνδεση.','Action failed. Check files and connection.'));
+        }finally{
+            busy=false;
+            if(focused&&el.isConnected&&doc.activeElement===doc.body)choices.querySelector('button')?.focus({preventScroll:true});
+        }
+    }
+    draw();el.append(notice,choices);
+    return el;
+}
+function wfOrphanCopies(board){
+    const rows=Object.entries(board?.orphaned||{});
+    if(!rows.length)return [];
+    const panel=node('details');
+    panel.className='wf-orphans';
+    const summary=node('summary');
+    function update(){
+        const count=Object.keys(board.orphaned).length;
+        if(!count)panel.remove();
+        summary.textContent=(lang==='el'?'Αντίγραφα εκτός λίστας':'Unlisted copies')+' · '+count;
+    }
+    update();panel.append(summary);
+    for(const [path,saved] of rows){
+        const record={path,offline:{saved}};
+        panel.append(wfCopyControls(board.repo,record,()=>{delete board.orphaned[path];update();}));
+    }
+    return [panel];
+}
 // The items of one course, and the rows of one exam (its published solutions, then its open submissions), approved first (D301).
 function wfBoardItems(board,courseId){return(board?.items||[]).filter(i=>i.course_id&&i.course_id===courseId);}
 function wfBoardRows(item){
@@ -710,7 +810,11 @@ async function wfBoardEnsure(auto){
         finally{wf.boardLoading=false;}
         wfBoardDrawAll();
     }
-    if(wf.boardWant&&!wf.boardAuto&&wf.board&&!wf.boardLoading){wf.boardAuto=true;wfBoardRefresh();}
+    if(wf.boardWant&&!wf.boardAuto&&wf.board&&!wf.boardLoading){
+        wf.boardAuto=true;
+        // A saved reading set makes refresh an explicit action on this board.
+        if(!wf.board.items.some(e=>e.solutions.some(s=>s.offline?.saved))&&!Object.keys(wf.board.orphaned||{}).length)wfBoardRefresh();
+    }
 }
 async function wfBoardRefresh(){
     if(wf.boardLoading)return;
@@ -772,6 +876,7 @@ function wfBoardRow(row,item,max){
             const copy=button(wfw('copy'),()=>wfBoardRun(async()=>{await navigator.clipboard.writeText(r.stamp.line);wf.boardMsg=wfw('bCopied');}));copy.className='wf-link';copy.title=wfw('bCopyKey');
             k.append(node('span',wfw('bKey')+':'),code,copy);body.append(k);}
         else{const n=node('small',r.pull?wfw('bMergedNoStamp',r.pull):wfw('bNoPull'));n.className='wf-muted';body.append(n);}
+        if(r.offline)files.append(wfCopyControls(wf.board.repo,r));
         el.append(r.stamp?wfAvatar(r.stamp.solver):wfAvatar('·','wf-av-none'),body);
     }else{
         el.dataset.wfPull=String(r.number);
@@ -802,7 +907,7 @@ function wfBoardDraw(el,c){
     const when=node('p',wf.boardLoading?wfw('bReading'):b?.read_at?wfw('bRead',wfWhen(b.read_at)):wfw('bNever'));when.className='wf-muted';when.dataset.wfRead=b?.read_at?'1':'';titles.append(when);
     const refresh=wfIco(button(wfw('bRefresh'),()=>wfBoardRefresh()),'refresh');refresh.className='wf-refresh';refresh.dataset.wfBoardRefresh='1';refresh.disabled=wf.boardLoading;
     head.append(titles,refresh);
-    const parts=[head];
+    const parts=[head,...wfOrphanCopies(b)];
     const filters=node('div');filters.className='wf-chips wf-bfilters';filters.setAttribute('role','group');filters.setAttribute('aria-label',wfw('bFilterLabel'));
     for(const [k,w] of [['all','bAll'],['stamped','bStampedF'],['unstamped','bUnstampedF'],['waiting','bWaitingF']]){
         const f=button(wfw(w),()=>{wf.boardFilter=k;wfBoardDrawAll();});f.className='wf-chip';f.dataset.wfFilter=k;f.setAttribute('aria-pressed',String(wf.boardFilter===k));filters.append(f);}

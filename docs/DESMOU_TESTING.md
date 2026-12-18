@@ -277,3 +277,7 @@ Run `python -m unittest tests.test_study tests.test_pdf_mixed tests.test_study_r
 ### 0.72 · D580
 
 On a single tab, the second navigation to the same reader with just a new fragment can keep the Greek document. Reproduce this with the [first run](https://github.com/ThanosZr/DesMou/actions/runs/50313980355) revision. For each launch in `signed_out_reader` leave the old document with `about:blank` before issuing the ticket. Require one session claim and one board request in that order, the requested language, an empty hash and no horizontal overflow. Keep the same profile and server for both visits. With the GitHub client blocked, the English visit must reopen the saved attempt and the cached image with steps still hidden. A local Chrome replay reproduced the missing second claim before the correction and verified both visits after it.
+
+## 0.73.0 · 18 December 2026 · Selected offline solutions
+
+Run `python -m unittest tests.test_offline_solutions tests.test_study tests.test_workflow_board tests.test_pdf_mixed tests.test_study_redraw` and `python -m tools.study_e2e`. Cover the [expanded demo](DESMOU_OFFLINE_073.md), a failed update and stale listing, both server modes, the two languages and the detached Markdown target check. Capture the separate WebKit control and disposal observations under [OPT-094](DESMOU_OPTIMIZATION_03.md).

@@ -3,7 +3,7 @@
 // and image decoder. Intercept the raster, never change the shipped viewer.
 const {chromium}=require('playwright');
 const fs=require('node:fs'),cp=require('node:child_process'),assert=require('node:assert/strict');
-const {origin,secret,arm,stride,routing,idleMs,...material}=JSON.parse(fs.readFileSync(0,'utf8'));
+const {origin,secret,arm,stride,routing,idleMs,dispose,...material}=JSON.parse(fs.readFileSync(0,'utf8'));
 
 function mountProbe({arm,material}){
     const panel=document.createElement('section');
@@ -60,6 +60,7 @@ function mountProbe({arm,material}){
         return response;
     };
     const mount=window.ptMount;
+    const originalCreate=URL.createObjectURL,originalRevoke=URL.revokeObjectURL;
     window.ptMount=(...args)=>{
         const tools=mount(...args),{draw,clear}=tools;
         tools.draw=()=>{
@@ -80,7 +81,16 @@ function mountProbe({arm,material}){
         if(panel.dataset.pdfReady){counters.loads++;ready();}
     });
     const retry=panel.querySelector('[data-pdf=retry]');
-    window.redrawProbe={panel,stats:()=>({...counters,urls:live.size,
+    window.redrawProbe={panel,dispose:()=>{
+        panel.cleanup();panel.remove();
+        window.ptMount=mount;window.fetch=request;
+        URL.createObjectURL=originalCreate;URL.revokeObjectURL=originalRevoke;
+        // Drop the panel, the retry handler and the injected fetch closures.
+        // Retain plain counters only, independent of the disposed DOM.
+        const end={...counters,urls:live.size,mounted:panel.isConnected};
+        delete window.redrawProbe;
+        return end;
+    },stats:()=>({...counters,urls:live.size,
         hasText:panel.querySelector('.pt-text')?.textContent.includes('DesMou')}),lap:async count=>{
         const start=performance.now();
         for(let i=0;i<count;i++){
@@ -181,9 +191,16 @@ async function run(){
                 ...await page.evaluate(()=>redrawProbe.stats())});
         }
         phase='cleanup';
-        assert.equal(await page.evaluate(()=>{
-            redrawProbe.panel.cleanup();redrawProbe.panel.remove();return redrawProbe.stats().urls;
-        }),0);
+        const end=await page.evaluate(()=>redrawProbe.dispose());
+        assert.equal(end.urls,0);
+        assert.equal(end.mounted,false);
+        if(dispose){
+            phase='disposed';
+            const start=performance.now();
+            await page.waitForTimeout(idleMs);
+            const sample=await memory(system);
+            rows.push({idleMs:performance.now()-start,observed,intercepted,...sample,...end});
+        }
         phase='page-errors';
         assert.equal(errors,0);
         phase='foreign-requests';

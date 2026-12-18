@@ -174,7 +174,7 @@ READER_ASSETS = frozenset({
 })
 READER_POSTS = frozenset({
     '/api/session-claim', '/api/shutdown', '/api/pdf-preview', '/api/pdf-cancel', '/api/pdf-external',
-    '/api/workflow/board', '/api/workflow/board/open', '/api/workflow/published/open',
+    '/api/workflow/board', '/api/workflow/board/open', '/api/workflow/published/open', '/api/workflow/offline',
     *('/api/workflow/study/' + action for action in (
         'open', 'variant', 'matches', 'page', 'statement', 'statement/file', 'release', 'recent',
         'reconnect', 'drafts', 'history', 'draft', 'notes', 'read', 'edit', 'attempt', 'note', 'search')),

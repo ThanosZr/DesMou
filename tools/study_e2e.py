@@ -618,11 +618,11 @@ def run(browser, server, fake, screenshots=None):
 
 def signed_out_reader(browser):
     from playwright.sync_api import expect
-    from tools.solutions_demo import exercise
+    from tools.solutions_demo import exercise, FOLDER, SECOND
     from unittest.mock import patch
 
     # A separate temporary profile. Use the same board and real endpoints.
-    with exercise(pdf=False, focused=True) as app:
+    with exercise(pdf=False, focused=True, expanded=True) as app:
         context = browser.new_context(viewport={'width': 390, 'height': 844}, reduced_motion='reduce')
         errors, foreign, paths = [], [], []
 
@@ -653,6 +653,21 @@ def signed_out_reader(browser):
 
         try:
             first = visit('el')
+            course = page.locator('#course')
+            expect(course.locator('option')).to_have_count(2)
+            expect(page.locator('#exam option')).to_have_count(2)
+            course.select_option(value=SECOND.rsplit('/', 2)[0])
+            expect(page.locator('#list article')).to_have_count(12)
+            page.locator('#pages button').last.press('Enter')
+            expect(page.locator('#list article')).to_have_count(3)
+            page.locator('#query').fill('15')
+            expect(page.locator('#list article')).to_have_count(1)
+            page.locator('[data-copy-action=save]').press('Enter')
+            expect(page.locator('[data-copy] [role=status]')).to_contain_text('Λείπουν εικόνες')
+            page.locator('#query').fill('')
+            course.select_option(value=FOLDER.rsplit('/', 2)[0])
+            page.locator('#exam').select_option(value=FOLDER)
+            expect(first).to_be_visible()
             assert '/app.js' not in paths and '/ocean.js' not in paths
             page.locator('#privacy').press('Enter')
             expect(page.locator('#data')).to_be_visible()
@@ -663,7 +678,14 @@ def signed_out_reader(browser):
             page.locator('[data-stage=changes] .wf-bcomments summary').press('Enter')
             expect(page.locator('[data-stage=changes] .wf-bc-body')).to_contain_text('όρια')
             page.locator('#query').fill('')
+            expect(page.locator('[data-stage=changes] [data-copy]')).to_have_count(0)
             page.locator('[data-filter=published]').press('Space')
+            copy = page.locator('[data-stage=stamped] [data-copy]')
+            copy.locator('[data-copy-action=save]').press('Enter')
+            expect(copy).to_have_attribute('data-copy-state', 'saved')
+            expect(copy.locator('[role=status]')).to_contain_text('2/2')
+            expect(page.locator('[data-filter=saved]')).to_contain_text('1')
+            expect(page.locator('dialog[data-study]')).to_have_count(0)
             first.press('Enter')
             dialog = page.locator('dialog[data-study]')
             image = dialog.locator('.study-statement img.md-figure')
@@ -679,7 +701,12 @@ def signed_out_reader(browser):
             dialog.locator('header button').first.click()
             expect(dialog).to_have_count(0)
             with patch.object(app.workflow, 'client', side_effect=AssertionError('unexpected network')) as network:
-                visit('en').press('Enter')
+                visit('en')
+                page.locator('[data-filter=saved]').press('Space')
+                expect(page.locator('#list article')).to_have_count(1)
+                copy.locator('[data-copy-action=check]').press('Enter')
+                expect(copy.locator('[role=status]')).to_contain_text('Verified files')
+                first.press('Enter')
                 expect(image).to_be_visible()
                 expect(draft).to_have_value('Local sample')
                 expect(dialog.locator('[data-study-steps]')).to_be_hidden()
@@ -690,7 +717,7 @@ def signed_out_reader(browser):
             assert not app.workflow.credentials.public()['signed_in']
         finally:
             context.close()
-    return {'languages': ['el', 'en'], 'width': 390, 'pdf': False, 'offline_reopen': True,
+    return {'languages': ['el', 'en'], 'width': 390, 'pdf': False, 'offline_reopen': True, 'selected_copy': True, 'courses': 2, 'missing_image': True,
             'foreign_requests': 0}
 
 

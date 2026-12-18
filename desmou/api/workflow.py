@@ -22,6 +22,7 @@ import urllib.parse
 from pathlib import Path
 
 from desmou import legacy
+from desmou.api import offline
 from desmou.documents import Documents, IMAGE_MAGIC
 from desmou.library import Library, RevisionConflict, default_root
 from desmou.portable import pairs, reject
@@ -37,7 +38,7 @@ POSTS = ('/api/github/status', '/api/github/config', '/api/github/login/start', 
          '/api/workflow/route', '/api/workflow/pulls', '/api/workflow/pull', '/api/workflow/pull/open',
          '/api/workflow/published', '/api/workflow/published/open', '/api/workflow/review', '/api/workflow/merge', '/api/workflow/key',
          '/api/workflow/verify', '/api/workflow/forum', '/api/workflow/pdf/remove', '/api/workflow/kit', '/api/workflow/qr', '/api/workflow/board', '/api/workflow/board/open',
-         '/api/workflow/study/open', '/api/workflow/study/variant', '/api/workflow/study/matches',
+         '/api/workflow/offline', '/api/workflow/study/open', '/api/workflow/study/variant', '/api/workflow/study/matches',
          '/api/workflow/study/page',
          '/api/workflow/study/statement', '/api/workflow/study/release',
          '/api/workflow/study/recent', '/api/workflow/study/reconnect',
@@ -143,6 +144,7 @@ class WorkflowAPI:
         self._published = None     # the last listing: {repo, branch, tree, truncated, exams, files}
         self._branches = {}        # D404: a repository's default branch, read once per session (one call less per press)
         self._board = None         # D407: the last board (also kept in <root>/community/board.json)
+        self.copies = offline.ReadingCopies(self.root)
         self._board_refresh = threading.Lock()
         self._board_done = 0.0     # D407: when the last refresh ended (monotonic): a press made while it read gets its result
         self._catalogue = None     # D407: (public snapshot id, catalogue) to name the course of an exam folder
@@ -606,6 +608,8 @@ class WorkflowAPI:
             # Only published images from the checked listing. Never reuse PR attachments here.
             cache = self.community if 'number' not in request else None
             data = cache.listed_figure(figure['sha'], figure['size']) if cache else None
+            if data is None and cache:
+                data = self.copies.read(repo, figure)
             hit = data is not None
             if not hit:
                 data = self._read_blob(repo, figure, package.MAX_FILE, 'the file is larger than 10 MiB: open it on GitHub')
@@ -625,6 +629,8 @@ class WorkflowAPI:
         if markdown:
             cache = self.community if study_source else None
             data = cache.listed_source(item['sha'], item['size']) if cache else None
+            if data is None and 'number' not in request:
+                data = self.copies.read(repo, item)
             hit = data is not None
             if not hit:
                 data = self._read_blob(repo, item, package.MAX_MARKDOWN, 'the Markdown solution is larger than 1 MiB')
@@ -671,7 +677,9 @@ class WorkflowAPI:
             cached = self.community.listed_pdf(item['sha'], item['size'], published.MAX_PDF)
             if cached:
                 return {'file': cached, 'name': title[:255]}
-        data = self._read_blob(repo, item, published.MAX_PDF, 'the file is larger than 10 MiB: open it on GitHub')
+        data = self.copies.read(repo, item) if 'number' not in request else None
+        if data is None:
+            data = self._read_blob(repo, item, published.MAX_PDF, 'the file is larger than 10 MiB: open it on GitHub')
         if self.community is None:
             raise Problem(503, 'not available')
         try:
@@ -1160,12 +1168,12 @@ class WorkflowAPI:
             return None
         return lambda key: catalogue.resolve('mplas', key)
 
-    def _board_load(self, repo):
+    def _board_load(self, repo, *, disk=False):
         """The kept board of `repo` ({...} as saved) or None: from memory, else from the file (checked; anything odd is
         dropped, never trusted)."""
         with self.lock:
             kept = self._board
-        if kept is not None and kept['repo'] == repo:
+        if not disk and kept is not None and kept['repo'] == repo:
             return kept
         path = self._board_path()
         try:
@@ -1190,6 +1198,8 @@ class WorkflowAPI:
         except (OSError, ValueError, TypeError, KeyError, AttributeError, RecursionError):
             return None
         kept = {**value, 'exams': exams, 'pulls': pulls, 'roles': roles}
+        if disk:
+            return kept
         with self.lock:
             self._board = kept
         return kept
@@ -1213,10 +1223,88 @@ class WorkflowAPI:
             part.unlink(missing_ok=True)
             raise
 
+    def _selection(self, repo, path, version):
+        # Both the active listing and the durable board must support the
+        # exact selection. Another instance can refresh during a download.
+        if self._repo() != repo:
+            raise RevisionConflict('repository changed')
+        for listing in (self._last_listing(repo), self._board_load(repo, disk=True)):
+            if not listing or listing.get('truncated') is not False:
+                raise RevisionConflict('refresh the complete board')
+            match = next(((e, s) for e in listing['exams'] for s in e['solutions']
+                          if s['path'] == path), None)
+            if not match:
+                raise RevisionConflict('solution missing')
+            source, parts, info = offline.plan(*match)
+            if info['version'] != version:
+                raise RevisionConflict('solution changed')
+            if not info['allowed']:
+                raise Problem(413, 'unsupported selection')
+        return source, parts
+
+    def _copy_part(self, repo, item):
+        data = self.copies.read(repo, item)
+        if data is None and self.community:
+            key, size = item['sha'], item['size']
+            if item['path'].endswith('/main.md'):
+                data = self.community.listed_source(key, size)
+            elif item['path'].endswith('.pdf'):
+                digest = self.community.listed_pdf(key, size, published.MAX_PDF)
+                if digest:
+                    data = self.community.pdf(digest)
+            else:
+                data = self.community.listed_figure(key, size)
+        if data is None:
+            data = self._read_blob(repo, item, offline.limit(item), 'file too large')
+        return offline.verify(item, data)
+
+    def reading_copy(self, request):
+        if (type(request) is not dict or set(request) != {'action', 'repo', 'path', 'version', 'expected'}
+                or request['action'] not in ('save', 'check', 'remove')
+                or any(type(request[k]) is not str for k in ('repo', 'path', 'version'))
+                or (request['expected'] is not None and (type(request['expected']) is not str
+                    or not re.fullmatch('[a-f0-9]{64}', request['expected'])))):
+            raise ValueError('invalid selection')
+        repo, path, action = request['repo'], request['path'], request['action']
+        version, expected = request['version'], request['expected']
+        if action == 'remove':
+            # Deletion works even after the publication has left the board.
+            with self.lock:
+                if repo != self._repo() or not expected or version != expected:
+                    raise RevisionConflict('selection changed')
+                self.copies.replace(repo, path, expected)
+            return {'saved': None}
+        source, parts = self._selection(repo, path, version)
+        try:
+            if action == 'check':
+                if expected != version:
+                    raise RevisionConflict('different version')
+                data = self.copies.check(repo, source, version, parts)
+            else:
+                if self.copies.index(repo).get(source) != expected:
+                    raise RevisionConflict('copy changed')
+                data = [self._copy_part(repo, p) for p in parts]
+            with self.lock:
+                self._selection(repo, path, version)
+                if action == 'save':
+                    self.copies.replace(repo, source, expected, version, parts, data)
+        except RevisionConflict:
+            raise
+        except offline.Full:
+            raise Problem(507, 'reading storage full')
+        except ValueError as exc:
+            raise Problem(422, 'invalid reading copy') from exc
+        # Only the existing Markdown renderer knows which targets are
+        # images. This public text is never mounted or saved as a study.
+        text = next((package.markdown_text(body) for p, body in zip(parts, data)
+                     if p['path'].endswith('/main.md')), '')
+        return {'saved': version, 'text': text, 'count': len(parts)}
+
     def _board_answer(self, kept, fresh):
         course_of = self._course_resolver()
         items = board.build(kept['exams'], kept['pulls'], course_of)
-        return {'repo': kept['repo'], 'read_at': kept['read_at'], 'fresh': fresh, 'truncated': bool(kept.get('truncated')),
+        orphaned = self.copies.describe(kept['repo'], items, bool(kept.get('truncated')))
+        return {'orphaned': orphaned or {}, 'repo': kept['repo'], 'read_at': kept['read_at'], 'fresh': fresh, 'truncated': bool(kept.get('truncated')),
                 'pending': kept['pending'], 'catalogue': course_of is not None, 'items': items, 'max_pdf': published.MAX_PDF,
                 'me': self.credentials.public().get('login'), 'rate': self._rate()}
 
@@ -1582,6 +1670,7 @@ def handle(handler, method):
             '/api/workflow/qr': lambda: api.qr(data),
             '/api/workflow/board': lambda: api.board_state(data),
             '/api/workflow/board/open': lambda: api.board_open(data),
+            '/api/workflow/offline': lambda: api.reading_copy(data),
             '/api/workflow/study/open': lambda: api.published_open(data, study_source=True),
             '/api/workflow/study/variant': lambda: api.study_variant(data),
             '/api/workflow/study/matches': lambda: api.study_matches(data),

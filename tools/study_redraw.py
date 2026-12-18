@@ -103,12 +103,22 @@ def idle_changes(rows, idle, delay):
     return {key: idle[key] - end[key] for key in ('browser', 'renderer', 'GPU')}
 
 
-def measure(arm, stride, data, png, routing=None, idle_ms=0):
+def disposal_changes(idle, disposed, delay):
+    """Compare equal delays on either side of cleanup, with no new work."""
+    if (disposed['idleMs'] < delay or disposed['urls'] or idle['urls'] != 1
+            or disposed['mounted'] or any(idle[k] != disposed[k] for k in (
+                'observed', 'intercepted', 'processes', 'wire', 'bodies', 'draws', 'loads',
+                'checks', 'ok', 'textErrors', 'textRequests'))):
+        raise ValueError('inconsistent post-disposal sample')
+    return {key: disposed[key] - idle[key] for key in ('browser', 'renderer', 'GPU')}
+
+
+def measure(arm, stride, data, png, routing=None, idle_ms=0, dispose=False):
     with tempfile.TemporaryDirectory() as root, offline_public_sources():
         seed(root, courses_panel='popup')
         with running_server(root) as server:
             choose(server, intro=False)
-            options = dict(origin=server.origin, secret=server.secret, arm=arm, stride=stride, routing=routing, idleMs=idle_ms,
+            options = dict(origin=server.origin, secret=server.secret, arm=arm, stride=stride, routing=routing, idleMs=idle_ms, dispose=dispose,
                            file=hashlib.sha256(data).hexdigest(), digest=hashlib.sha256(png).hexdigest(),
                            png=base64.b64encode(png).decode('ascii'))
             if arm in PDF_ARMS:
@@ -125,11 +135,15 @@ def measure(arm, stride, data, png, routing=None, idle_ms=0):
                                  input=json.dumps(options), text=True, stdout=subprocess.PIPE,
                                  timeout=240, check=True)
     rows = json.loads(run.stdout)
+    after = rows.pop() if dispose else None
     idle = rows.pop() if idle_ms else None
     summary = summarize(rows, stride, arm, routing)
     if idle_ms:
         summary['idle_delta_kib'] = idle_changes(rows, idle, idle_ms)
         summary['idle'] = idle
+    if dispose:
+        summary['disposal_delta_kib'] = disposal_changes(idle, after, idle_ms)
+        summary['disposed'] = after
     print(json.dumps(dict(arm=arm, samples=rows, private_memory=summary)), flush=True)
 
 
@@ -141,7 +155,11 @@ def main():
                         help='compare routed/direct then direct/routed at equal pacing for each PDF arm')
     parser.add_argument('--status', action='store_true',
                         help='four fresh direct sessions, 200/404/404/200, read every body, measure idle')
+    parser.add_argument('--dispose', action='store_true',
+                        help='404/200/200/404, idle with viewer, release it and idle again')
     args = parser.parse_args()
+    if args.dispose and (args.status or args.routes or args.arms):
+        parser.error('--dispose has its own fixed sequence')
     if args.status and (args.arms or args.routes):
         parser.error('--status has its own fixed sequence')
     if sys.platform != 'win32':
@@ -153,6 +171,10 @@ def main():
         parser.error('specify PDF arms for --routes')
     data = fixture()
     png = scan_pages(data, 5, 4)[1, 90]['png']
+    if args.dispose:
+        for arm in ('consume404', 'consume', 'consume', 'consume404'):
+            measure(arm, 1 if args.smoke else 100, data, png, 'direct', 1000 if args.smoke else 30000, True)
+        return
     if args.status:
         for arm in ('consume', 'consume404', 'consume404', 'consume'):
             measure(arm, 1 if args.smoke else 100, data, png, 'direct', 1000 if args.smoke else 30000)

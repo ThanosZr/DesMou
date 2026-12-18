@@ -1,5 +1,7 @@
 # DesMou — Open Engineering Workspace
 
+**18/12/2026 · 0.73.0 · D581–D584.** [Selected offline solutions](DESMOU_OFFLINE_073.md) on `lab-desmou-0.73.0-offline-solutions` from approved 0.72.0 main at `d034640f`. Keep D450, D462, previous branches, isolated 0.59, the media freeze and separate approval for main.
+
 **18/12/2026 · 0.72.0 · D576–D579.** [Signed-out solutions reader](DESMOU_SOLUTIONS_072.md) on `lab-desmou-0.72.0-solutions` from certified 0.71.0 main at `d65ee4f0`. Keep the full school application and one shared material format. Retain all labs, isolated 0.59, D450, D462, the media freeze and separate approval for main.
 
 **18/12/2026 · 0.71.0 · D572–D575.** Η main και το lab 0.70.0 επιβεβαιώθηκαν στο `ac5c1ff3` με 24/24. Οι παλιότερες οδηγίες αναμονής για την 0.70.0 είναι ιστορικές. Το `lab-desmou-0.71.0-study-refresh` ξεκίνησε από εκεί. Διάβασε την [ανανέωση λίστας](DESMOU_STUDY_REFRESH_071.md) και τη [δοκιμή λύσεων](DESMOU_SOLUTIONS_DEMO_071.md). Κράτησε το πλήρες εργαλείο για τη Σχολή. Η λιτή προβολή θεμάτων και λύσεων πρέπει να διαβάζει τα ίδια αρχεία με την πλατφόρμα. Ξεχώρισε τη δοκιμή με τοπικά δεδομένα από πραγματική σύνδεση, υποβολή ή έγκριση. Παραμένουν οι D450, D462 και οι περιορισμοί του πλάνου. Κάθε προώθηση στη main απαιτεί νέα ρητή έγκριση.

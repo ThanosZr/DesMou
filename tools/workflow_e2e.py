@@ -419,6 +419,14 @@ def course_board(page, server, fake, view, root, key):
     wait_js(page, "() => document.querySelector('[data-wf-markdown] img.md-figure')?.naturalWidth === 16")
     reader.get_by_role('button', name='Κλείσιμο λύσης').click()
     expect(reader).to_have_count(0)
+    # The published row gains reading controls only after the actual mock merge.
+    copy = published_md.locator('[data-copy]')
+    copy.locator('[data-copy-action=save]').click()
+    expect(copy).to_have_attribute('data-copy-state', 'saved')
+    before = len(fake.calls)
+    with page.expect_response(lambda r: r.url.endswith('/api/workflow/offline')) as checked:
+        copy.locator('[data-copy-action=check]').click()
+    require(checked.value.ok and len(fake.calls) == before, 'checking the selection is local')
     # Light and dark (looked at, D407).
     page.evaluate("() => { document.documentElement.dataset.theme = 'dark'; }")
     page.wait_for_timeout(600)

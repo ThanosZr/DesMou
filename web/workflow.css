@@ -176,3 +176,14 @@ button.wf-chip:hover:not(:disabled) { background: var(--k-eef3f8); }
 .k-repo { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border: 1px solid var(--k-b9dccb); border-radius: 999px; background: var(--k-e7f6ef); color: var(--k-155c41); font-size: .74rem; font-weight: 750; cursor: pointer; }
 .k-repo.k-repo-waiting { border-color: var(--k-e0b84a); background: var(--k-fff8e1); color: var(--k-6b4e00); }
 .k-repo > .k-ico { width: 13px; height: 13px; }
+
+/* Shared by the course board and the focused document. */
+.wf-copy, .wf-copy-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-width: 0; }
+.wf-copy { flex-basis: 100%; justify-content: space-between; border-top: 1px solid var(--k-d5e1ec); padding-top: 10px; margin-top: 10px; font-size: .88rem; }
+.wf-copy [role=status] { color: var(--k-536d81); overflow-wrap: anywhere; }
+.wf-copy[data-copy-state=saved] [role=status] { color: var(--k-0f766e); font-weight: 600; }
+.wf-copy.wf-copy-warning [role=status] { color: var(--k-92400e); }
+.wf-copy-actions button { min-height: 36px; max-width: 100%; padding: 6px 10px; font: inherit; white-space: normal; overflow-wrap: anywhere; }
+.wf-orphans { margin-block: 10px; overflow-wrap: anywhere; }
+.wf-orphans summary { cursor: pointer; }
+@media (max-width: 720px) { .wf-copy-actions button { min-height: 44px; } }

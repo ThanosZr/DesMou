@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 import runpy
+import sys
 import time
 from urllib.parse import urlsplit
 from tools.pdf_mixed import chromium_rss, observe_mixed_job
@@ -182,13 +183,14 @@ def run_pdf(browser, server, refs, expected=None):
         }''', refs)
         assert denied == [403, 400, 404], denied
         cancellation = prove_backend_cancellation(page, server, refs[0], ready)
-        from tools.e2e_engine import chromium
+        from tools.e2e_engine import chromium, engine
         # USER D257: heap and DOM counters from Chromium's DevTools protocol only; elsewhere not measured.
         cdp = context.new_cdp_session(page) if chromium() else None
         send = (lambda method: cdp.send(method)) if cdp else (lambda method: None)
         try:
             send('HeapProfiler.collectGarbage'); heap_before = (send('Runtime.getHeapUsage') or {}).get('usedSize'); dom_before = send('Memory.getDOMCounters')
-            with observe_mixed_job(server.scheduler) as timing:
+            control = sys.platform == 'darwin' and engine() == 'webkit'
+            with observe_mixed_job(server.scheduler, control=control) as timing:
                 mixed_start = time.monotonic()
                 job = page.evaluate("api('/api/jobs',{revision:1,steps:80})")['id']
                 timing.key = job

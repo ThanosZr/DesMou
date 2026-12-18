@@ -258,3 +258,7 @@ The main session sends the D562 query with exactly one selector. Use `before` fo
 `--solutions` starts the loopback server with a small static asset set and an allowlist for the launch, local study, board, PDF and shutdown operations. Session claim and origin checks are unchanged. The reader skips LAN resume and uses empty temporary credentials. The normal launcher keeps the full school environment. The two share a profile, repository settings, local board cache, study editor and revision guards. No new schema or service. [Usage and data flows](DESMOU_SOLUTIONS_072.md).
 
 The separate public figure cache at `community/figures` uses the Markdown cache's atomic writer, revalidation and most-recent access ordering. Up to 32 entries and 64 MiB of payload, plus 32 bytes per digest. Each display still requires an allowed relative path and matching Git blob in the current listing. Recheck size, SHA-256, Git blob and supported image magic. PR figures bypass this cache. Preserve deferred loading for hidden solutions.
+
+## 0.73.0 · 18 December 2026 · Selected offline solutions
+
+[Reading copies](DESMOU_OFFLINE_073.md) live separately from the LRU caches in `community/reading.sqlite3`. Rebuild the listing from checked paths, verify both active and persistent copies of that listing, and bind the set to the repo and solution base path. Gate each use on the current file metadata, SHA-256 and Git blob. One transactional replacement per choice. No credentials, submissions or private study data in this store.

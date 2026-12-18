@@ -371,3 +371,13 @@ Keep the existing order, concurrent 80 steps and 12 uncached frames, 10 s schedu
 **D579 · Measurements.** Track per-wait delay in the mixed PDF run, the missing paint callback and visibility on smoke failure, and local group setup over HTTP. Drain the test server before cleanup. Keep deadlines, load and the 17-field profile. [OPT-094](DESMOU_OPTIMIZATION_03.md) separates idle recovery from the active fit.
 
 **D580 · 18/12/2026 · Independent reader launches.** The [first Browser run](https://github.com/ThanosZr/DesMou/actions/runs/50313980355) on `f1d3ecc5` failed when the test changed only the launch fragment. Chromium, Firefox and WebKit kept the existing document. Leave it before issuing the next ticket, reuse the same browser context and verify the language, ticket claim, local board request, cleared fragment and width on both visits. Keep the offline draft and image checks, all existing deadlines and the production launcher unchanged. The owner approved one corrective push and fresh CI on this lab only. D450 stands for future work. Main still requires separate approval.
+
+## 0.73.0 · 18 December 2026 · Selected offline solutions
+
+**D581 · Approved base.** Main fast-forwarded two commits from `d65ee4f0d48b71e2051da9df8d5a31bbd8216245` to the [verified 0.72.0 lab](DESMOU_OFFLINE_073.md). Preserve all branches. Owner approved a separate 0.73.0 lab. Main requires separate approval again.
+
+**D582 · User-selected published reading sets.** Keep full and focused controls on the same board. Save the exact checked files in a bounded transaction, retain the previous choice on failure, and recheck both publication and selection before replacement. Never create a study or mount a hidden answer for a download. Preserve the existing review and source-identity boundaries.
+
+**D583 · Repeatable exercise.** Add a second course, three exam folders in total, pagination, a missing figure and checks across server starts. Keep old demo defaults, simulated roles, local-only drafts and independent deployment gates.
+
+**D584 · Diagnostic controls.** Measure a matched event-wait series without frames after the macOS WebKit workload. Preserve all original assertions and deadlines. Compare [idle and disposed viewer samples](DESMOU_OPTIMIZATION_03.md) separately from the active fit.

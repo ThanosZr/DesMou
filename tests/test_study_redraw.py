@@ -23,6 +23,16 @@ class StudyRedraw(unittest.TestCase):
             with self.subTest(key=key), self.assertRaises(ValueError):
                 idle_changes(rows, dict(idle, **{key: 0}), 30000)
 
+    def test_disposal_requires_same_work_and_released_view(self):
+        from tools.study_redraw import disposal_changes
+        idle = dict(self.series()[-1], wire=4001, bodies=4001, observed=4001, intercepted=0,
+                    textErrors=4000, textRequests=1, ok=1, idleMs=30005)
+        end = dict(idle, mounted=False, urls=0, renderer=300, GPU=890)
+        self.assertEqual(disposal_changes(idle, end, 30000), dict(browser=0, renderer=-25, GPU=40))
+        for key in ('idleMs', 'mounted', 'urls', 'observed', 'processes', 'loads', 'wire', 'bodies'):
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                disposal_changes(idle, dict(end, **{key: 1}), 30000)
+
     def test_baseline_outside_fit_and_no_smoke_fit(self):
         report = summarize(self.series(), 100)
         self.assertEqual(report['renderer'], dict(initial_kib=5000, final_kib=325, kib_per_100=5))

@@ -54,6 +54,17 @@ class MixedPDF(unittest.TestCase):
         self.assertGreater(report['overlap_ms'], 0)
         self.assertLessEqual(report['steps_during_frames'], 80)
 
+    def test_control_without_frames_keeps_handler_and_no_identifier(self):
+        from tools.pdf_mixed import without_frames
+        report = without_frames(self.scheduler)
+        self.assertIs(self.scheduler.handlers['demo'], demo)
+        self.assertEqual(report['frames'], 0)
+        self.assertEqual(report['budget_ms'], 10000)
+        self.assertEqual(report['state'], 'succeeded')
+        self.assertEqual(report['event_waits']['samples'], 80)
+        self.assertNotIn('id', report)
+        self.assertNotIn('overlap_ms', report)
+
     def test_real_scheduler_timeout_stays_a_failure(self):
         s = self.scheduler
         with self.assertRaisesRegex(JobFailed, 'timed_out'), redirect_stdout(self.output), observe_mixed_job(s) as probe:
