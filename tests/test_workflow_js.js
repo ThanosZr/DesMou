@@ -123,6 +123,13 @@ const sub = (stage, number) => ({ stage, number, reviewers: ['RevA'], required: 
 const board = { items: [boardItem('c1', '2025', 'regular-unspecified', [sol('published'), sol('stamped', '2')], [sub('submitted', 7), sub('changes', 8)]),
   boardItem('c1', '2024', 'resit', [], [sub('review', 3)]), boardItem('c2', '2025', 'regular-unspecified', [sol('stamped')], []), boardItem(null, '2025', 'x', [sol('published')], [])] };
 context.board_ = board;
+context.selected_ = {items: board.items.map(e => ({...e, solutions: e.solutions.map(
+  (s,i) => i ? s : {...s, offline: {saved: 'old', version: 'new'}})}))};
+eq(run('wfSavedExams(null)'), [], 'empty selection');
+eq(run('wfSavedExams(selected_).map(e=>[e.course_id,e.solutions.length,e.submissions.length])'),
+  [['c1',1,0],['c2',1,0],[null,1,0]], 'saved publications across courses including changed and uncatalogued');
+eq(run('wfSavedLabel(wfSavedExams(selected_))'), 'Saved across courses · 3', 'total counts problems only');
+eq(run('selected_.items[0].submissions.length'), 2, 'a saved view leaves the original board intact');
 eq(run(`wfBoardItems(board_, 'c1').map(i => i.year)`), ['2025', '2024'], 'only the course\'s items');
 eq(run(`wfBoardItems(board_, null)`), [], 'an item whose course is not known is on no course page');
 eq(run(`wfBoardItems(null, 'c1')`), [], 'no board yet');
@@ -151,4 +158,18 @@ for (const l of ['el', 'en']) {
   assert.ok(!/git (?:clone|pull|push|commit)/.test(w.bIntro + w.bEmptyHint), l + ' no git command is asked of anyone'); checks++;
 }
 context.lang = 'el';
-console.log(`workflow: ${checks} checks passed`);
+// The old board must not be reinstalled by a late response from the previous repository.
+(async()=>{
+  for(const start of ['wfBoardEnsure(false)','wfBoardRefresh()']){
+    let finish;
+    context.fakeRequest=()=>new Promise(resolve=>{finish=resolve;});
+    const pending=run(`wfApi=fakeRequest; ${start}`);
+    eq(run('wf.boardLoading'), true, 'previous read pending');
+    run("wfResetBoard();wf.board={repo:'New/Repo',items:[]};wf.boardLoading=true");
+    finish({repo:'Old/Repo',items:[]});
+    await pending;
+    eq(run('[wf.board.repo,wf.boardLoading]'), ['New/Repo',true], 'stale response cannot replace current board or clear its busy flag');
+    run('wfResetBoard()');
+  }
+  console.log(`workflow: ${checks} checks passed`);
+})().catch(error=>{console.error(error);process.exitCode=1;});

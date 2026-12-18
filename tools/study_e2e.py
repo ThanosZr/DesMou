@@ -702,6 +702,27 @@ def signed_out_reader(browser):
             expect(dialog).to_have_count(0)
             with patch.object(app.workflow, 'client', side_effect=AssertionError('unexpected network')) as network:
                 visit('en')
+                across = page.locator('#all-saved')
+                expect(across).to_contain_text('2')
+                page.locator('#query').fill('2')
+                across.press('Enter')
+                expect(page.locator('#course')).to_be_hidden()
+                expect(page.locator('#list article')).to_have_count(2)
+                expect(page.locator('#list .source-course').last).to_contain_text('2026')
+                expect(page.locator('#list [data-kind=submission]')).to_have_count(0)
+                page.locator('#query').fill('κυκλωματα')
+                expect(page.locator('#list article')).to_have_count(1)
+                expect(page.locator('#list .source-course')).to_contain_text('Ηλεκτρικά Κυκλώματα')
+                assert page.evaluate("() => document.documentElement.scrollWidth <= innerWidth")
+                page.once('dialog', lambda d: d.accept())
+                page.locator('[data-copy-action=remove]').press('Enter')
+                expect(across).to_contain_text('1')
+                expect(across).to_be_focused()
+                expect(page.locator('#list article')).to_have_count(0)
+                page.locator('#by-exam').press('Space')
+                expect(page.locator('#query')).to_have_value('2')
+                expect(page.locator('#exam')).to_have_value(FOLDER)
+                page.locator('#query').fill('')
                 page.locator('[data-filter=saved]').press('Space')
                 expect(page.locator('#list article')).to_have_count(1)
                 copy.locator('[data-copy-action=check]').press('Enter')
@@ -717,7 +738,7 @@ def signed_out_reader(browser):
             assert not app.workflow.credentials.public()['signed_in']
         finally:
             context.close()
-    return {'languages': ['el', 'en'], 'width': 390, 'pdf': False, 'offline_reopen': True, 'selected_copy': True, 'courses': 2, 'missing_image': True,
+    return {'languages': ['el', 'en'], 'width': 390, 'pdf': False, 'offline_reopen': True, 'selected_copy': True, 'all_saved': True, 'courses': 2, 'missing_image': True,
             'foreign_requests': 0}
 
 

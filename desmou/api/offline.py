@@ -87,6 +87,7 @@ class ReadingCopies:
                            'PRIMARY KEY(repo,source))')
                 db.execute('CREATE TABLE IF NOT EXISTS parts (repo TEXT, source TEXT, path TEXT, '
                            'blob TEXT, digest BLOB, data BLOB, PRIMARY KEY(repo,source,path))')
+                db.execute('CREATE TABLE IF NOT EXISTS boards (repo TEXT PRIMARY KEY, listing BLOB NOT NULL)')
             yield db
             if write:
                 db.commit()
@@ -97,6 +98,24 @@ class ReadingCopies:
         with self.connect() as db:
             return dict(db.execute('SELECT source,version FROM selections WHERE repo=? LIMIT ?',
                                    (repo, MAX_SELECTIONS)))
+
+    def retain_board(self, repo, listing):
+        # Only repositories with a current selection can occupy a slot.
+        with self.connect(write=True) as db:
+            if db.execute('SELECT 1 FROM selections WHERE repo=? LIMIT 1', (repo,)).fetchone():
+                db.execute('INSERT OR REPLACE INTO boards VALUES(?,?)', (repo, listing))
+
+    def saved_board(self, repo, limit):
+        if not self.path.is_file():
+            return None
+        with self.connect() as db:
+            # 0.73 profiles may not have this table yet. Reads never migrate.
+            if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='boards'").fetchone():
+                return None
+            row = db.execute('SELECT listing FROM boards WHERE repo=? AND length(listing)<=? '
+                             'AND EXISTS (SELECT 1 FROM selections WHERE repo=?)',
+                             (repo, limit, repo)).fetchone()
+            return row[0] if row and type(row[0]) is bytes else None
 
     def describe(self, repo, exams, truncated):
         try:
@@ -154,7 +173,10 @@ class ReadingCopies:
             self._guard(db, repo, source, expected)
             db.execute('DELETE FROM parts WHERE repo=? AND source=?', (repo, source))
             db.execute('DELETE FROM selections WHERE repo=? AND source=?', (repo, source))
-            if version is not None:
+            if version is None:
+                db.execute('DELETE FROM boards WHERE repo=? AND NOT EXISTS '
+                           '(SELECT 1 FROM selections WHERE repo=?)', (repo, repo))
+            else:
                 count = db.execute('SELECT count(*) FROM selections').fetchone()[0]
                 used = db.execute('SELECT coalesce(sum(length(data)),0) FROM parts').fetchone()[0]
                 if count >= MAX_SELECTIONS or used + sum(map(len, data)) > MAX_BYTES:

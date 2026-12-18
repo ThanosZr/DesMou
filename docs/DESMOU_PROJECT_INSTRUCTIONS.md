@@ -1,5 +1,7 @@
 # DesMou — Open Engineering Workspace
 
+**0.74.0 · D586–D589.** [Saved solutions across courses and repositories](DESMOU_LIBRARY_074.md) on `lab-desmou-0.74.0-offline-library` from approved 0.73.0 main at `4fa4de4c`. Keep D450, D462, previous branches, isolated 0.59, the independent animation work and the media freeze. Separate approval required for main.
+
 **18/12/2026 · 0.73.0 · D581–D584.** [Selected offline solutions](DESMOU_OFFLINE_073.md) on `lab-desmou-0.73.0-offline-solutions` from approved 0.72.0 main at `d034640f`. Keep D450, D462, previous branches, isolated 0.59, the media freeze and separate approval for main.
 
 **18/12/2026 · 0.72.0 · D576–D579.** [Signed-out solutions reader](DESMOU_SOLUTIONS_072.md) on `lab-desmou-0.72.0-solutions` from certified 0.71.0 main at `d65ee4f0`. Keep the full school application and one shared material format. Retain all labs, isolated 0.59, D450, D462, the media freeze and separate approval for main.

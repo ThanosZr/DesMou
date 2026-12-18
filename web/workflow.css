@@ -178,6 +178,9 @@ button.wf-chip:hover:not(:disabled) { background: var(--k-eef3f8); }
 .k-repo > .k-ico { width: 13px; height: 13px; }
 
 /* Shared by the course board and the focused document. */
+.wf-saved-toggle { max-width: 100%; text-align: left; min-height: 44px; padding: 8px 13px; border-radius: 9px; font-size: .9rem; font-weight: 600; cursor: pointer; color: var(--k-0f766e); background: var(--k-ffffff); border: 1px solid var(--k-b9dccb); }
+.wf-saved-toggle[aria-pressed=true] { color: var(--k-ffffff); background: var(--k-0f766e); }
+.wf-board .wf-saved-toggle { margin-block: 8px; }
 .wf-copy, .wf-copy-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-width: 0; }
 .wf-copy { flex-basis: 100%; justify-content: space-between; border-top: 1px solid var(--k-d5e1ec); padding-top: 10px; margin-top: 10px; font-size: .88rem; }
 .wf-copy [role=status] { color: var(--k-536d81); overflow-wrap: anywhere; }

@@ -173,7 +173,11 @@ class WorkflowAPI:
             raise ValueError('invalid request')
         value = {'app': '', **validate_config('current', request['value'])}
         with self.lock:
+            previous = self.config()[0]['repo']
             row = self.library.save('github', 'current', value, request['expected'])
+            if previous != (value['repo'] or DEFAULT_CONFIG['repo']):
+                self._board = self._published = None
+                self._board_done = 0.0
         return {'value': row.value, 'revision': row.revision}
 
     def _repo(self):
@@ -1180,6 +1184,29 @@ class WorkflowAPI:
             if path.is_symlink() or not path.is_file() or path.stat().st_size > BOARD_MAX_BYTES:
                 return None
             value = json.loads(path.read_text(encoding='utf-8'))
+            archived = (type(value) is dict and value.get('schema') == BOARD_SCHEMA
+                        and type(value.get('repo')) is str and value['repo'] != repo)
+            if archived:
+                raw = self.copies.saved_board(repo, BOARD_MAX_BYTES)
+                if not raw:
+                    return None
+                value = json.loads(raw.decode('utf-8'))
+        except (OSError, ValueError, RecursionError, sqlite3.Error):
+            return None
+        kept = self._checked_board(repo, value)
+        if kept is None:
+            return None
+        if archived:
+            kept.update(published_only=True, pending=0, roles={},
+                        pulls=[p for p in kept['pulls'] if p.get('merged') is True and p.get('open') is False])
+        if not disk:
+            with self.lock:
+                self._board = kept
+        return kept
+
+    @staticmethod
+    def _checked_board(repo, value):
+        try:
             if (type(value) is not dict or value.get('schema') != BOARD_SCHEMA or value.get('repo') != repo or type(value.get('exams')) is not list
                     or type(value.get('pulls')) is not list or type(value.get('roles')) is not dict or type(value.get('read_at')) is not int
                     or type(value.get('branch')) is not str or type(value.get('tree')) is not str or type(value.get('pending')) is not int):
@@ -1195,14 +1222,33 @@ class WorkflowAPI:
                         rep['sources'] = n if type(n) is int and 0 <= n <= published.MAX_ENTRIES else 0
             pulls = [p for p in map(board.kept_entry, value['pulls']) if p is not None]
             roles = {k: model.validate_roles(v) for k, v in value['roles'].items() if model.SHA1.fullmatch(str(k))}
-        except (OSError, ValueError, TypeError, KeyError, AttributeError, RecursionError):
+        except (ValueError, TypeError, KeyError, AttributeError, RecursionError):
             return None
-        kept = {**value, 'exams': exams, 'pulls': pulls, 'roles': roles}
-        if disk:
-            return kept
-        with self.lock:
-            self._board = kept
-        return kept
+        return {**value, 'exams': exams, 'pulls': pulls, 'roles': roles}
+
+    def _retain_displaced_board(self, incoming):
+        # Keep board.json compatible. Before another repository takes its
+        # place, preserve only published material from a selected repository.
+        path = self._board_path()
+        if not self.copies.path.is_file() or path.is_symlink() or not path.is_file() or path.stat().st_size > BOARD_MAX_BYTES:
+            return
+        try:
+            value = json.loads(path.read_text(encoding='utf-8'))
+        except (ValueError, RecursionError):
+            return
+        repo = value.get('repo') if type(value) is dict else None
+        if type(repo) is not str or repo == incoming or not self.copies.index(repo):
+            return
+        old = self._checked_board(repo, value)
+        if old is None:
+            return
+        retained = {k: old[k] for k in ('schema', 'repo', 'branch', 'tree', 'read_at', 'exams')}
+        retained.update(truncated=old.get('truncated') is not False, roles={}, pending=0,
+                        pulls=[p for p in old['pulls'] if p.get('merged') is True and p.get('open') is False])
+        raw = json.dumps(retained, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
+        if len(raw) > BOARD_MAX_BYTES:
+            raise ValueError('invalid retained board size')
+        self.copies.retain_board(repo, raw)
 
     def _board_save(self, kept):
         data = json.dumps(kept, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
@@ -1218,6 +1264,7 @@ class WorkflowAPI:
                 out.write(data)
                 out.flush()
                 os.fsync(out.fileno())
+            self._retain_displaced_board(kept['repo'])
             os.replace(part, self._board_path())
         except BaseException:
             part.unlink(missing_ok=True)
@@ -1255,6 +1302,8 @@ class WorkflowAPI:
             else:
                 data = self.community.listed_figure(key, size)
         if data is None:
+            if self._repo() != repo:
+                raise RevisionConflict('repository changed')
             data = self._read_blob(repo, item, offline.limit(item), 'file too large')
         return offline.verify(item, data)
 
@@ -1304,7 +1353,8 @@ class WorkflowAPI:
         course_of = self._course_resolver()
         items = board.build(kept['exams'], kept['pulls'], course_of)
         orphaned = self.copies.describe(kept['repo'], items, bool(kept.get('truncated')))
-        return {'orphaned': orphaned or {}, 'repo': kept['repo'], 'read_at': kept['read_at'], 'fresh': fresh, 'truncated': bool(kept.get('truncated')),
+        return {'published_only': kept.get('published_only') is True,
+                'orphaned': orphaned or {}, 'repo': kept['repo'], 'read_at': kept['read_at'], 'fresh': fresh, 'truncated': bool(kept.get('truncated')),
                 'pending': kept['pending'], 'catalogue': course_of is not None, 'items': items, 'max_pdf': published.MAX_PDF,
                 'me': self.credentials.public().get('login'), 'rate': self._rate()}
 
@@ -1320,7 +1370,10 @@ class WorkflowAPI:
         if not request['refresh']:
             kept = self._board_load(repo)
             if kept is None:
-                return {'repo': repo, 'read_at': None, 'fresh': False, 'truncated': False, 'pending': 0, 'catalogue': self._course_resolver() is not None,
+                # A pre-0.74 switch could leave bytes without any listing.
+                # Allow removal by exact version, never fabricate a reader row.
+                orphaned = self.copies.describe(repo, [], False)
+                return {'repo': repo, 'orphaned': orphaned or {}, 'read_at': None, 'fresh': False, 'truncated': False, 'pending': 0, 'catalogue': self._course_resolver() is not None,
                         'items': [], 'max_pdf': published.MAX_PDF, 'me': self.credentials.public().get('login'), 'rate': self._rate()}
             return self._board_answer(kept, False)
         asked = time.monotonic()
@@ -1329,6 +1382,8 @@ class WorkflowAPI:
             if kept is not None and self._board_done > asked:
                 return self._board_answer(kept, True)  # asked while another refresh was reading: that one's result, no second reading
             listing = self.published()
+            if listing['repo'] != repo or self._repo() != repo:
+                raise RevisionConflict('repository changed')
             client = self.client(required=False)
             try:
                 pulls = [p for p in client.pulls(repo, 'all') if p['head_ref'].startswith(sandbox.BRANCH_PREFIX)
@@ -1372,12 +1427,14 @@ class WorkflowAPI:
                     'read_at': int(time.time()), 'pending': pending,
                     'exams': listing['exams'], 'pulls': entries, 'roles': keep_roles}
             with self.lock:
+                if repo != self._repo():
+                    raise RevisionConflict('repository changed')
                 self._board = kept
-            self._board_done = time.monotonic()
-            try:
-                self._board_save(kept)
-            except (OSError, ValueError):
-                pass  # not kept on this device this time; the answer is still right
+                self._board_done = time.monotonic()
+                try:
+                    self._board_save(kept)
+                except (OSError, ValueError, sqlite3.Error):
+                    pass  # not kept on this device this time; the answer is still right
             return self._board_answer(kept, True)
 
     def board_open(self, request):

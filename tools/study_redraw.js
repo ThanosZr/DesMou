@@ -3,7 +3,7 @@
 // and image decoder. Intercept the raster, never change the shipped viewer.
 const {chromium}=require('playwright');
 const fs=require('node:fs'),cp=require('node:child_process'),assert=require('node:assert/strict');
-const {origin,secret,arm,stride,routing,idleMs,dispose,...material}=JSON.parse(fs.readFileSync(0,'utf8'));
+const {origin,secret,arm,stride,routing,idleMs,dispose,hold,...material}=JSON.parse(fs.readFileSync(0,'utf8'));
 
 function mountProbe({arm,material}){
     const panel=document.createElement('section');
@@ -90,7 +90,7 @@ function mountProbe({arm,material}){
         const end={...counters,urls:live.size,mounted:panel.isConnected};
         delete window.redrawProbe;
         return end;
-    },stats:()=>({...counters,urls:live.size,
+    },stats:()=>({...counters,urls:live.size,mounted:panel.isConnected,
         hasText:panel.querySelector('.pt-text')?.textContent.includes('DesMou')}),lap:async count=>{
         const start=performance.now();
         for(let i=0;i<count;i++){
@@ -184,6 +184,15 @@ async function run(){
         }
         if(idleMs){
             phase='idle';
+            const start=performance.now();
+            await page.waitForTimeout(idleMs);
+            const sample=await memory(system);
+            rows.push({idleMs:performance.now()-start,observed,intercepted,...sample,
+                ...await page.evaluate(()=>redrawProbe.stats())});
+        }
+        if(hold){
+            assert(idleMs>0&&!dispose);
+            phase='held';
             const start=performance.now();
             await page.waitForTimeout(idleMs);
             const sample=await memory(system);

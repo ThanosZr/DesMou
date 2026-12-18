@@ -427,6 +427,17 @@ def course_board(page, server, fake, view, root, key):
     with page.expect_response(lambda r: r.url.endswith('/api/workflow/offline')) as checked:
         copy.locator('[data-copy-action=check]').click()
     require(checked.value.ok and len(fake.calls) == before, 'checking the selection is local')
+    saved = board.locator('[data-wf-saved]')
+    expect(saved).to_contain_text('1')
+    saved.press('Enter')
+    expect(saved).to_have_attribute('aria-pressed', 'true')
+    expect(board.locator('.wf-brow')).to_have_count(1)
+    expect(published_md).to_have_count(1)
+    expect(board.locator('[data-wf-bexam] .wf-pub-when')).to_contain_text('Σήματα')
+    saved.press('Space')
+    expect(saved).to_have_attribute('aria-pressed', 'false')
+    expect(board.locator('[data-wf-filter=all]')).to_be_visible()
+    require(len(fake.calls) == before, 'browsing saved solutions is local')
     # Light and dark (looked at, D407).
     page.evaluate("() => { document.documentElement.dataset.theme = 'dark'; }")
     page.wait_for_timeout(600)

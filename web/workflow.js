@@ -311,7 +311,9 @@ function wfSettingsCard(root,s){
         wfField(wfw('window'),wfSelect([['browser',wfw('w_browser')],['app',wfw('w_app')]],v.window,x=>{v.window=x;edit();})));
     const keep=node('input');keep.type='checkbox';keep.checked=v.keep_signin;keep.onchange=()=>{v.keep_signin=keep.checked;edit();};
     const kl=node('label');kl.append(keep,node('span',' '+wfw('keep')));card.append(kl);
-    card.append(button(wfw('save'),()=>wfRun(async()=>{await wfApi('/api/github/config',{value:v,expected:s.revision});wf.settingsDraft=null;wf.published=null;wf.pubAuto=false;wf.pubError='';wf.pulls=null;wf.pullsAuto=false;wf.pullsError='';await wfRefreshStatus();wf.message=wfw('saved');})));
+    card.append(button(wfw('save'),()=>wfRun(async()=>{await wfApi('/api/github/config',{value:v,expected:s.revision});
+        if(v.repo!==s.config.repo)wfResetBoard();
+        wf.settingsDraft=null;wf.published=null;wf.pubAuto=false;wf.pubError='';wf.pulls=null;wf.pullsAuto=false;wf.pullsError='';await wfRefreshStatus();wf.message=wfw('saved');})));
 }
 function wfWarning(w){const i=w.indexOf(':');return i<0?wfw('w_'+w):wfw('w_'+w.slice(0,i),w.slice(i+1));}
 function wfSubmitCard(root,s){
@@ -690,6 +692,33 @@ Object.assign(wf,{board:null,boardLoading:false,boardAuto:false,boardWant:false,
 const WF_STAGES=['stamped','published','ready','changes','review','submitted'];
 const WF_WAITING=new Set(['ready','changes','review','submitted']);
 const wfBoardMounts=new Set(),wfBoardCells=new Set();
+let wfBoardGeneration=0;
+function wfResetBoard(){
+    // A previous request may still finish after a repository switch.
+    wfBoardGeneration++;
+    Object.assign(wf,{board:null,boardLoading:false,boardAuto:false,boardWant:false,
+        boardError:'',boardFilter:'all',boardMsg:'',boardFocus:null});
+    wfBoardOpen.clear();
+    for(const {el} of wfBoardMounts)delete el.dataset.allSaved;
+    wfBoardDrawAll();
+    if(wfBoardMounts.size||wfBoardCells.size)wfBoardEnsure(false);
+}
+function wfSavedExams(board){
+    const exams=[];
+    for(const exam of board?.items||[]){
+        const solutions=exam.solutions.filter(row=>row.offline?.saved);
+        if(solutions.length)exams.push({...exam,solutions,submissions:[]});
+    }
+    return exams;
+}
+function wfSavedLabel(exams){
+    const count=exams.reduce((n,e)=>n+e.solutions.length,0);
+    return (lang==='el'?'Αποθηκευμένα όλων των μαθημάτων':'Saved across courses')+' · '+count;
+}
+function wfPublishedOnly(){
+    return lang==='el'?'Τοπικός κατάλογος δημοσιεύσεων. Ανανέωσε για να δεις και τις προτάσεις.':
+        'Local publications only. Refresh to include proposals.';
+}
 // The same explicit actions on each published row in either view. No request on render.
 function wfCopyMissing(text,row,doc){
     if(!text)return 0;
@@ -705,7 +734,7 @@ function wfCopyMissing(text,row,doc){
     }
     return missing.size;
 }
-function wfCopyControls(repo,row,orphan=null){
+function wfCopyControls(repo,row,orphan=null,redraw=null){
     const info=row.offline,el=node('div'),choices=node('div'),notice=node('span');
     const t=(el,en)=>lang==='el'?el:en;
     el.className='wf-copy';el.dataset.copy=row.path;
@@ -757,7 +786,11 @@ function wfCopyControls(repo,row,orphan=null){
             draw(remove?t('Το αντίγραφο αφαιρέθηκε.','Copy removed.'):
                 missing?t('Λείπουν εικόνες από τη δημοσίευση','Images missing from publication')+' · '+missing:
                 t('Επαληθευμένα αρχεία','Verified files')+' · '+result.count+'/'+info.count);
-            if(action!=='check')el.dispatchEvent(new doc.defaultView.Event('copychange',{bubbles:true}));
+            if(action!=='check'){
+                // The user can change course, page or scope while the request runs.
+                if(el.isConnected)el.dispatchEvent(new doc.defaultView.Event('copychange',{bubbles:true}));
+                else redraw?.();
+            }
         }catch(error){
             el.classList?.toggle('wf-copy-warning',true);
             draw(error.status===409?t('Η λίστα ή το αντίγραφο άλλαξε. Άνοιξε ξανά τη λίστα.','The list or copy changed. Reopen the list.'):
@@ -807,12 +840,19 @@ function wfStampText(s){return wfw('bSolver')+' @'+s.solver+' · '+wfw('bReviewe
 // `auto`: the «Λύσεις» tab was opened, the person's own act of looking at the repository (as the GitHub view's «Για έλεγχο»): then,
 // once per page load, GitHub is read again. The grid's chips only draw what is kept: drawing a course page calls nobody.
 async function wfBoardEnsure(auto){
+    const generation=wfBoardGeneration;
     if(auto)wf.boardWant=true;
     if(!wf.board&&!wf.boardError){
         if(wf.boardLoading)return;  // the reading in flight sees boardWant when it ends
         wf.boardLoading=true;
-        try{wf.board=await wfApi('/api/workflow/board',{refresh:false});wf.boardError='';}catch(e){wf.boardError=wfw('bFailed',wfTr(e.message));}
-        finally{wf.boardLoading=false;}
+        try{
+            const board=await wfApi('/api/workflow/board',{refresh:false});
+            if(generation!==wfBoardGeneration)return;
+            wf.board=board;wf.boardError='';
+        }catch(e){
+            if(generation!==wfBoardGeneration)return;
+            wf.boardError=wfw('bFailed',wfTr(e.message));
+        }finally{if(generation===wfBoardGeneration)wf.boardLoading=false;}
         wfBoardDrawAll();
     }
     if(wf.boardWant&&!wf.boardAuto&&wf.board&&!wf.boardLoading){
@@ -823,10 +863,17 @@ async function wfBoardEnsure(auto){
 }
 async function wfBoardRefresh(){
     if(wf.boardLoading)return;
+    const generation=wfBoardGeneration;
     wf.boardLoading=true;wfBoardDrawAll();
-    try{const b=await wfApi('/api/workflow/board',{refresh:true});wf.board=b;wf.rate=b.rate||wf.rate;wf.boardError='';}
-    catch(e){wf.boardError=wfRateText(e.message)||wfw('bFailed',wfTr(e.message));if(e.status===429)await wfRefreshRate();}
-    finally{wf.boardLoading=false;}
+    try{
+        const b=await wfApi('/api/workflow/board',{refresh:true});
+        if(generation!==wfBoardGeneration)return;
+        wf.board=b;wf.rate=b.rate||wf.rate;wf.boardError='';
+    }catch(e){
+        if(generation!==wfBoardGeneration)return;
+        wf.boardError=wfRateText(e.message)||wfw('bFailed',wfTr(e.message));
+        if(e.status===429)await wfRefreshRate();
+    }finally{if(generation===wfBoardGeneration)wf.boardLoading=false;}
     wfBoardDrawAll();
 }
 function wfBoardRun(fn){return(async()=>{wf.boardMsg='';try{await fn();}catch(e){wf.boardMsg=wfRateText(e.message)||wfw('failed',wfTr(e.message));}wfBoardDrawAll();})();}
@@ -837,6 +884,17 @@ function wfBoardDrawAll(){
 // The course page's tab (web/shell.js shellTabDraw 'solutions').
 function wfBoardTab(body,c){
     const el=node('section');el.className='wf-board';el.dataset.wfBoard=c.id;body.append(el);
+    el.addEventListener('copychange',event=>{
+        for(const view of wfBoardMounts){
+            if(view.el===el&&(el.dataset.allSaved!=='1'||event.target.dataset.copyState!=='new')){
+                const toggle=el.querySelector('[data-wf-saved]');
+                if(toggle)toggle.textContent=wfSavedLabel(wfSavedExams(wf.board));
+            }else if(view.el.isConnected){
+                wfBoardDraw(view.el,view.c);
+                if(view.el===el)el.querySelector('[data-wf-saved]')?.focus();
+            }
+        }
+    });
     const mount={el,c};
     wfBoardMounts.add(mount);wfBoardDraw(el,c);wfBoardEnsure(true);
     return ()=>wfBoardMounts.delete(mount);
@@ -881,7 +939,10 @@ function wfBoardRow(row,item,max){
             const copy=button(wfw('copy'),()=>wfBoardRun(async()=>{await navigator.clipboard.writeText(r.stamp.line);wf.boardMsg=wfw('bCopied');}));copy.className='wf-link';copy.title=wfw('bCopyKey');
             k.append(node('span',wfw('bKey')+':'),code,copy);body.append(k);}
         else{const n=node('small',r.pull?wfw('bMergedNoStamp',r.pull):wfw('bNoPull'));n.className='wf-muted';body.append(n);}
-        if(r.offline)files.append(wfCopyControls(wf.board.repo,r));
+        if(r.offline){
+            const owner=wf.board;
+            files.append(wfCopyControls(owner.repo,r,null,()=>{if(wf.board===owner)wfBoardDrawAll();}));
+        }
         el.append(r.stamp?wfAvatar(r.stamp.solver):wfAvatar('·','wf-av-none'),body);
     }else{
         el.dataset.wfPull=String(r.number);
@@ -906,34 +967,44 @@ function wfBoardRow(row,item,max){
     return el;
 }
 function wfBoardDraw(el,c){
-    const b=wf.board,items=wfBoardItems(b,c.id),max=b?.max_pdf||10485760;
+    const b=wf.board,saved=wfSavedExams(b),allSaved=el.dataset.allSaved==='1';
+    const items=allSaved?saved:wfBoardItems(b,c.id),max=b?.max_pdf||10485760;
     const head=node('div');head.className='wf-bhead';
     const titles=node('div');titles.append(node('h3',wfw('bTitle')),node('p',wfw('bIntro',b?.repo||'GitHub')));
     const when=node('p',wf.boardLoading?wfw('bReading'):b?.read_at?wfw('bRead',wfWhen(b.read_at)):wfw('bNever'));when.className='wf-muted';when.dataset.wfRead=b?.read_at?'1':'';titles.append(when);
     const refresh=wfIco(button(wfw('bRefresh'),()=>wfBoardRefresh()),'refresh');refresh.className='wf-refresh';refresh.dataset.wfBoardRefresh='1';refresh.disabled=wf.boardLoading;
     head.append(titles,refresh);
     const parts=[head,...wfOrphanCopies(b)];
+    const toggle=button(wfSavedLabel(saved),()=>{
+        el.dataset.allSaved=allSaved?'0':'1';wfBoardDraw(el,c);el.querySelector('[data-wf-saved]').focus();
+    });
+    toggle.dataset.wfSaved='1';toggle.className='wf-saved-toggle';
+    toggle.setAttribute('aria-pressed',String(allSaved));
+    parts.push(toggle);
     const filters=node('div');filters.className='wf-chips wf-bfilters';filters.setAttribute('role','group');filters.setAttribute('aria-label',wfw('bFilterLabel'));
     for(const [k,w] of [['all','bAll'],['stamped','bStampedF'],['unstamped','bUnstampedF'],['waiting','bWaitingF']]){
         const f=button(wfw(w),()=>{wf.boardFilter=k;wfBoardDrawAll();});f.className='wf-chip';f.dataset.wfFilter=k;f.setAttribute('aria-pressed',String(wf.boardFilter===k));filters.append(f);}
-    parts.push(filters);
+    if(!allSaved)parts.push(filters);
     const notice=(text,act)=>{const n=node('div');n.className='wf-notice';n.append(node('span',text));if(act)n.append(act);parts.push(n);return n;};
     if(wf.boardError){const n=notice(wf.boardError,!wf.status?.account?.signed_in?(()=>{const s=button(wfw('bSignIn'),()=>workspaceOpen('github'));s.className='wf-notice-act';return s;})():null);n.dataset.wfBoardError='1';}
     if(wf.boardMsg){const n=notice(wf.boardMsg);n.dataset.wfBoardMsg='1';}
     if(b&&b.pending){const n=notice(wfw('bPending',b.pending));n.dataset.wfPending=String(b.pending);}
+    if(b?.published_only)notice(wfPublishedOnly());
     if(b?.truncated)notice(wfw('bTruncated'));
     if(b&&!b.catalogue&&b.read_at)notice(wfw('bNoCatalogue'));
     if(b&&!b.me&&b.read_at){const n=node('p',wfw('bSignHint'));n.className='wf-muted';parts.push(n);}
     if(!b&&wf.boardLoading){const sk=node('div');sk.className='wf-skeleton';sk.setAttribute('aria-hidden','true');for(let i=0;i<2;i++)sk.append(node('span'));parts.push(sk);}
+    else if(allSaved&&!items.length)notice(lang==='el'?'Δεν υπάρχουν αποθηκευμένες λύσεις.':'No saved solutions.');
     else if(!items.length){const e=node('div');e.className='wf-empty';e.dataset.wfBoardEmpty='1';e.append(node('strong',wfw('bEmpty')),node('span',wfw('bEmptyHint')));parts.push(e);}
     else{
         let shown=0;
         for(const item of items){
-            const rows=wfBoardRows(item).filter(r=>wfBoardKeep(r,wf.boardFilter));
+            const rows=wfBoardRows(item).filter(r=>allSaved||wfBoardKeep(r,wf.boardFilter));
             if(!rows.length&&!(wf.boardFilter==='all'&&item.statement))continue;
             shown++;
             const ex=node('article');ex.className='wf-bexam';ex.dataset.wfBexam=item.folder;
             const eh=node('div');eh.className='wf-pub-when';const period=node('span',item.period.replace(/_/g,' '));period.className='wf-pill';eh.append(node('strong',item.year),period);
+            if(allSaved)eh.prepend(node('strong',wfCourseTitle(item.folder)));
             if(item.statement)eh.append(wfBoardFile(item.statement,wfw('pubStatement'),'statement',max));
             ex.append(eh);for(const r of rows)ex.append(wfBoardRow(r,item,max));parts.push(ex);
             const f=wf.boardFocus;if(f&&f.course===c.id&&String(item.year)===String(f.year)&&item.period_id===f.period){ex.classList.add('wf-focus');wf.boardFocus=null;requestAnimationFrame(()=>ex.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'}));}

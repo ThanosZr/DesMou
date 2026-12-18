@@ -113,12 +113,20 @@ def disposal_changes(idle, disposed, delay):
     return {key: disposed[key] - idle[key] for key in ('browser', 'renderer', 'GPU')}
 
 
-def measure(arm, stride, data, png, routing=None, idle_ms=0, dispose=False):
+def held_changes(idle, held, delay):
+    if not idle['mounted'] or not held['mounted'] or idle['urls'] != 1 or not held['hasText']:
+        raise ValueError('viewer not retained')
+    return idle_changes([idle], held, delay)
+
+
+def measure(arm, stride, data, png, routing=None, idle_ms=0, dispose=False, hold=False):
+    if (hold or dispose) and (not idle_ms or (hold and dispose)):
+        raise ValueError('choose one second interval')
     with tempfile.TemporaryDirectory() as root, offline_public_sources():
         seed(root, courses_panel='popup')
         with running_server(root) as server:
             choose(server, intro=False)
-            options = dict(origin=server.origin, secret=server.secret, arm=arm, stride=stride, routing=routing, idleMs=idle_ms, dispose=dispose,
+            options = dict(origin=server.origin, secret=server.secret, arm=arm, stride=stride, routing=routing, idleMs=idle_ms, dispose=dispose, hold=hold,
                            file=hashlib.sha256(data).hexdigest(), digest=hashlib.sha256(png).hexdigest(),
                            png=base64.b64encode(png).decode('ascii'))
             if arm in PDF_ARMS:
@@ -135,12 +143,15 @@ def measure(arm, stride, data, png, routing=None, idle_ms=0, dispose=False):
                                  input=json.dumps(options), text=True, stdout=subprocess.PIPE,
                                  timeout=240, check=True)
     rows = json.loads(run.stdout)
-    after = rows.pop() if dispose else None
+    after = rows.pop() if dispose or hold else None
     idle = rows.pop() if idle_ms else None
     summary = summarize(rows, stride, arm, routing)
     if idle_ms:
         summary['idle_delta_kib'] = idle_changes(rows, idle, idle_ms)
         summary['idle'] = idle
+    if hold:
+        summary['held_delta_kib'] = held_changes(idle, after, idle_ms)
+        summary['held'] = after
     if dispose:
         summary['disposal_delta_kib'] = disposal_changes(idle, after, idle_ms)
         summary['disposed'] = after
@@ -157,7 +168,11 @@ def main():
                         help='four fresh direct sessions, 200/404/404/200, read every body, measure idle')
     parser.add_argument('--dispose', action='store_true',
                         help='404/200/200/404, idle with viewer, release it and idle again')
+    parser.add_argument('--paired', action='store_true',
+                        help='two equal idle periods, keep or release the viewer for the second')
     args = parser.parse_args()
+    if args.paired and (args.status or args.routes or args.dispose or args.arms):
+        parser.error('--paired has its own fixed sequence')
     if args.dispose and (args.status or args.routes or args.arms):
         parser.error('--dispose has its own fixed sequence')
     if args.status and (args.arms or args.routes):
@@ -171,6 +186,12 @@ def main():
         parser.error('specify PDF arms for --routes')
     data = fixture()
     png = scan_pages(data, 5, 4)[1, 90]['png']
+    if args.paired:
+        # Reverse the order of the two conditions for the second HTTP status.
+        for arm, release in (('consume404', False), ('consume404', True), ('consume', True), ('consume', False)):
+            measure(arm, 1 if args.smoke else 100, data, png, 'direct', 1000 if args.smoke else 30000,
+                    dispose=release, hold=not release)
+        return
     if args.dispose:
         for arm in ('consume404', 'consume', 'consume', 'consume404'):
             measure(arm, 1 if args.smoke else 100, data, png, 'direct', 1000 if args.smoke else 30000, True)

@@ -32,6 +32,11 @@ main{padding-top:30px}
 .pickers span{display:block;color:var(--k-536d81);font-size:.86rem;font-weight:600;margin-bottom:6px}
 .pickers input,.pickers select{width:100%;text-overflow:ellipsis}
 .exam{margin:22px 0 12px;gap:5px}
+.scope{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.scope button{flex:0 1 auto;text-align:center}
+@media(max-width:540px){.scope button{flex:1;padding:6px 8px;font-size:.86rem}.scope #all-saved{flex:2}}
+#pickers.saved-search{grid-template-columns:1fr;margin-bottom:12px}
+#list .source-course{margin:0 0 8px;color:var(--k-536d81);font-size:.9rem;font-weight:600}
 #filters{gap:6px;max-width:100%;flex-wrap:wrap}
 #filters button{font-size:.9rem;border-radius:22px;background:transparent}
 #filters [aria-pressed=true],.actions [data-study-open]{background:var(--k-0f766e);color:var(--k-ffffff);font-weight:600;border-color:transparent}

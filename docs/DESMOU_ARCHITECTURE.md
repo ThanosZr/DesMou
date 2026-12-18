@@ -262,3 +262,9 @@ The separate public figure cache at `community/figures` uses the Markdown cache'
 ## 0.73.0 · 18 December 2026 · Selected offline solutions
 
 [Reading copies](DESMOU_OFFLINE_073.md) live separately from the LRU caches in `community/reading.sqlite3`. Rebuild the listing from checked paths, verify both active and persistent copies of that listing, and bind the set to the repo and solution base path. Gate each use on the current file metadata, SHA-256 and Git blob. One transactional replacement per choice. No credentials, submissions or private study data in this store.
+
+## 0.74.0 · Repository changes
+
+Before another repository replaces `community/board.json`, reparse its previous content. Keep a publication-only list, with merged review evidence, in `reading.sqlite3` if that repository still has selections. The first write adds the boards table to 0.73 profiles. Reads use the primary file first and consult the retained list only when the primary identifies a different repository. Both follow the same path, blob, stamp, schema and repository checks. A retained list never restores open proposals or role settings. No credentials or private studies enter this store.
+
+The 8 MiB board limit is separate from the 128 MiB selected file budget. At most one extra listing per selected repository and 24 selections per profile. Removing its last selection deletes the retained list in the same SQLite transaction. The filesystem replacement and database transaction are separate. A failed board save may leave the fresh result available in memory only. Recheck both the durable selection and the configured repository before replacing a copy. [Exercise](DESMOU_LIBRARY_074.md).

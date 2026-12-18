@@ -35,7 +35,11 @@
     <p id="message" role="status"></p>
     <div id="unlisted"></div>
     <section id="browse" hidden>
-        <div class="pickers">
+        <div class="scope">
+            <button id="by-exam" class="wf-saved-toggle" aria-controls="list" aria-pressed="true"></button>
+            <button id="all-saved" class="wf-saved-toggle" aria-controls="list" aria-pressed="false"></button>
+        </div>
+        <div class="pickers" id="pickers">
             <label><span data-word="course"></span><select id="course"></select></label>
             <label><span data-word="period"></span><select id="exam"></select></label>
             <label><span data-word="search"></span><input id="query" type="search" maxlength="120"></label>

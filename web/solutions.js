@@ -53,6 +53,8 @@ const dockTitle=view=>view.ref.name,iw=()=>word('file'),dockChanged=()=>{};
 const api=wfApi;
 let board=null,filter='all',page=0,busy=false;
 const size=12;
+let allSaved=false;
+const browseState=[{query:'',page:0},{query:'',page:0}];
 function setBusy(value){
     busy=value;
     $('reader').inert=value;
@@ -99,6 +101,11 @@ function entry(exam,row){
     article.dataset.kind=row.kind;
     const name=published?(r.problem?wfw('pubProblem',r.problem):wfw('pubSolution')):r.title;
     heading.append(node('h2',name),node('span',wfStageText(row)));
+    if(allSaved){
+        const source=node('p',wfCourseTitle(exam.folder)+' · '+exam.year+'\u00a0·\u00a0'+exam.period.replaceAll('_',' '));
+        source.className='source-course';article.append(source);
+        if(exam.statement)actions.append(pdfButton(word('statement'),exam.statement));
+    }
     article.append(heading);
     const files=published?wfRepresentations(r):[...(r.markdowns||[]),...r.pdfs];
     const statement=published?null:r.pdfs.find(f=>f.name==='thema.pdf');
@@ -125,7 +132,10 @@ function entry(exam,row){
     actions.append(meta);
     if(r.comments?.length)actions.append(wfBoardComments(r.comments,JSON.stringify([board.repo,exam.folder,r.path||number])));
     article.append(actions);
-    if(published&&r.offline)article.append(wfCopyControls(board.repo,r));
+    if(published&&r.offline){
+        const owner=board;
+        article.append(wfCopyControls(owner.repo,r,null,()=>{if(board===owner)show();}));
+    }
     return article;
 }
 function options(select,items){
@@ -139,7 +149,7 @@ function render(){
     $('empty').textContent=word(!board?'noRepo':board.read_at?'noItems':'noList');
     $('unlisted').replaceChildren(...wfOrphanCopies(board));
     if(!board)return;
-    $('origin').textContent=[board.repo,board.read_at?
+    $('origin').textContent=[board.repo,board.published_only?wfPublishedOnly():'',board.read_at?
         word(board.fresh?'updated':'cached')+' · '+wfWhen(board.read_at):''].filter(Boolean).join(' · ');
     const courses=new Map(board.items.map(x=>[x.course_key,wfCourseTitle(x.folder)]));
     if(!courses.size){
@@ -155,20 +165,35 @@ function periods(){
     options($('exam'),sessions.map(x=>[x.folder,x.year+' · '+x.period.replaceAll('_',' ')]));
     show();
 }
-function candidatesForCurrentExam(){
-    const exam=board?.items.find(x=>x.folder===$('exam').value);
+function candidatesFor(exams){
     const query=wfNorm($('query').value.trim()).replaceAll('_',' ');
-    return exam?wfBoardRows(exam).filter(({kind,item:r})=>{
+    return exams.flatMap(exam=>wfBoardRows(exam).filter(({kind,item:r})=>{
         if(!query)return true;
         const files=kind==='solution'?wfRepresentations(r):[...(r.markdowns||[]),...r.pdfs];
-        return wfNorm([r.title,r.problem,r.number,...files.map(f=>f.name)].join(' ')).replaceAll('_',' ').includes(query);
-    }):[];
+        const course=allSaved?[wfCourseTitle(exam.folder),exam.year,exam.period]:[];
+        return wfNorm([...course,r.title,r.problem,r.number,...files.map(f=>f.name)].join(' ')).replaceAll('_',' ').includes(query);
+    }).map(row=>({...row,exam})));
+}
+function switchScope(){
+    browseState[Number(allSaved)]={query:$('query').value,page};
+    allSaved=!allSaved;
+    const state=browseState[Number(allSaved)];
+    $('query').value=state.query;page=state.page;
+    show();
 }
 function show(){
     const exam=board?.items.find(x=>x.folder===$('exam').value);
     if(!exam)return;
+    const saved=wfSavedExams(board);
+    $('by-exam').textContent=lang==='el'?'Ανά εξεταστική':'By exam';
+    $('by-exam').setAttribute('aria-pressed',String(!allSaved));
+    $('all-saved').textContent=wfSavedLabel(saved);
+    $('all-saved').setAttribute('aria-pressed',String(allSaved));
+    $('pickers').classList.toggle('saved-search',allSaved);
+    $('course').parentElement.hidden=$('exam').parentElement.hidden=$('filters').parentElement.hidden=allSaved;
+    $('query').placeholder=allSaved?(lang==='el'?'Μάθημα, έτος ή αριθμός θέματος':'Course, year or problem number'):word('placeholder');
     $('statement').replaceChildren(exam.statement?pdfButton(word('statement'),exam.statement):node('span',word('noPdf')));
-    const candidates=candidatesForCurrentExam();
+    const candidates=candidatesFor(allSaved?saved:[exam]);
     const matches=(row,key)=>key==='saved'?!!row.item.offline?.saved:
         key==='all'||(key==='published')===(row.kind==='solution');
     const filters=['all','published','waiting','saved'].map(key=>{
@@ -179,15 +204,20 @@ function show(){
         b.dataset.filter=key;b.setAttribute('aria-pressed',String(filter===key));return b;
     });
     $('filters').replaceChildren(...filters);
-    const rows=candidates.filter(row=>matches(row,filter));
+    const rows=allSaved?candidates:candidates.filter(row=>matches(row,filter));
     const last=Math.max(0,Math.ceil(rows.length/size)-1);
     page=Math.min(last,page);
     const start=page*size;
     $('count').classList.toggle('quiet',!!rows.length);
     $('count').textContent=rows.length?word('rows')+' · '+rows.length:word('noMatch');
-    $('list').replaceChildren(...rows.slice(start,start+size).map(r=>entry(exam,r)));
-    if(!rows.length)$('list').append(button(word('reset'),()=>{
-        $('query').value='';filter='all';show();$('query').focus();
+    $('list').replaceChildren(...rows.slice(start,start+size).map(r=>entry(r.exam,r)));
+    if(allSaved&&!saved.length){
+        $('count').textContent=lang==='el'?'Δεν υπάρχουν αποθηκευμένες λύσεις.':'No saved solutions.';
+        $('list').append(button(lang==='el'?'Επιστροφή στα θέματα':'Browse problems',()=>{
+            switchScope();$('by-exam').focus();
+        }));
+    }else if(!rows.length)$('list').append(button(word('reset'),()=>{
+        $('query').value='';if(!allSaved)filter='all';show();$('query').focus();
     }));
     const jump=n=>{page=n;show();$('list').querySelector('button:not(:disabled),summary')?.focus();};
     $('pages').replaceChildren();
@@ -243,11 +273,18 @@ async function boot(){
         try{await wfApi('/api/shutdown',{});session=null;$('reader').replaceChildren(node('h1','DesMou'));}
         catch{message(word('invalid'));}
     };
+    $('all-saved').onclick=()=>{if(!allSaved)switchScope();};
+    $('by-exam').onclick=()=>{if(allSaved)switchScope();};
     $('list').addEventListener('copychange',event=>{
+        $('all-saved').textContent=wfSavedLabel(wfSavedExams(board));
+        if(allSaved){
+            if(event.target.dataset.copyState==='new'){show();$('all-saved').focus();}
+            return;
+        }
         if(filter==='saved'&&event.target.dataset.copyState==='new'){show();$('filters').querySelector('[aria-pressed=true]')?.focus();return;}
         // Recompute the count with the current search and session, including other pages.
         const saved=$('filters').querySelector('[data-filter=saved]');
-        if(saved)saved.textContent=word('saved')+' · '+candidatesForCurrentExam().filter(row=>row.item.offline?.saved).length;
+        if(saved)saved.textContent=word('saved')+' · '+candidatesFor(board.items.filter(x=>x.folder===$('exam').value)).filter(row=>row.item.offline?.saved).length;
     });
     $('query').oninput=()=>{page=0;show();};
     $('course').onchange=()=>{page=0;periods();};

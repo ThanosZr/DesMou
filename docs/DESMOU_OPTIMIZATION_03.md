@@ -233,3 +233,20 @@ For the mixed PDF fixture inspect signed event wait minus requested milliseconds
 Windows Chrome, `python -m tools.study_redraw --dispose`. Four fresh direct sessions, 404/200/200/404. Keep 4,001 requests and bodies, 500 cycles, six active samples and 30 seconds idle. Release the panel and injected hooks, require zero live object URLs and a disconnected panel, then measure after another 30 seconds without a new pressure notification. Reject process changes and extra work. Report the second delta relative to the mounted idle sample. Neither idle reading enters the active fit. Elapsed time and release are confounded. Compare repeated controls before attributing a leak.
 
 On macOS WebKit only, after the 12-frame job is terminal, run the same 80-step demo on the same scheduler without driving frames. Report `pdf_without_frames` separately. Each scheduler budget is 10 seconds. An incomplete control cannot change the original result. Order, worker scheduling and background activity limit inference. No changes to the production viewer.
+
+## 0.74.0 · OPT-094 · Matched idle control
+
+On Windows run `python -m tools.study_redraw --paired` with local Chrome. Use `--smoke` for the short functional check only. Four new direct sessions consume all responses. After the first successful viewer request, use 404 with the panel retained, 404 with release, 200 with release, then 200 with retention. Keep the six active samples and 4,001 checked responses per session. Take two idle readings separated by at least 30 s, keeping the panel mounted during the first interval. In the retained condition require text, the same work counts, one live object URL and a connected panel. Release requires a disconnected panel and zero live URLs. Reject a change in process counts. No second pressure signal. Report the second minus first idle reading separately from the active slope. One pair per status is exploratory.
+
+### Local results on Windows · Chrome 159.0.8154.59
+
+The four sessions each completed 500 cycles, 4,001 checked responses, and two idle waits of at least 30 seconds. Synthetic raster and real local text endpoint. Private renderer memory in KiB.
+
+| Repeated response | Second interval | Active slope per 100 cycles | Second idle minus first |
+|---|---|---:|---:|
+| 404 | Keep | 41,754.4 | −56 |
+| 404 | Release | 39,949.2 | −3,756 |
+| 200 | Release | 38,342.8 | −3,156 |
+| 200 | Keep | 36,820.8 | −12 |
+
+Release coincided with an additional decrease of 3,700 KiB for 404 and 3,144 KiB for 200. Both released panels had zero live URLs. The two retained panels still held one. The exercise ran during development, with other local tests sharing the machine. The diagnostic script stayed fixed. Four sessions cannot establish a leak, prove causality or predict production PDF performance.

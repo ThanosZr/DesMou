@@ -1,6 +1,8 @@
 # DesMou — Open Engineering Workspace
 
-**0.73.0 lab** · [Ανάγνωση εκτός σύνδεσης / Save offline](docs/DESMOU_OFFLINE_073.md) · `python -m tools.solutions_demo --focused --expanded` opens two sample courses and three exam sessions.
+**0.74.0 lab** · [Αποθηκευμένα όλων των μαθημάτων / Saved across courses](docs/DESMOU_LIBRARY_074.md) · Find saved solutions across exam sessions and keep the published list when switching repositories.
+
+**0.73.0** · [Ανάγνωση εκτός σύνδεσης / Save offline](docs/DESMOU_OFFLINE_073.md) · `python -m tools.solutions_demo --focused --expanded` opens two sample courses and three exam sessions.
 
 **0.72.0** · [Θέματα και λύσεις / Solutions](docs/DESMOU_SOLUTIONS_072.md) · `python -m desmou --solutions --lang el` opens the signed-out reader. Try `python -m tools.solutions_demo --focused` for a disposable synthetic example. The default launch retains the full school workspace.
 
