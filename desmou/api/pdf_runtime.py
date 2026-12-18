@@ -112,7 +112,14 @@ def worker_path(platform=None, base=None, distribution=None, isolated=None):
 
 
 def worker_env(env, platform=None, base=None):
-    """`env` (the worker's environment) with DESMOU_PDF_PATH set when the worker needs it."""
+    """Provide the package path and the Windows architecture to the isolated PDF worker."""
+    # Wasmtime uses platform.machine(). A stripped Windows environment can
+    # return an empty machine when WMI is unavailable. Use the Python build
+    # that will run the worker, without forwarding the host environment.
+    if (sys.platform if platform is None else platform) == 'win32':
+        arch = {'win-amd64': 'AMD64', 'win-arm64': 'ARM64'}.get(sysconfig.get_platform())
+        if arch:
+            env['PROCESSOR_ARCHITECTURE'] = arch
     paths = worker_path(platform, base)
     if paths:
         env[ENV] = os.pathsep.join(paths)

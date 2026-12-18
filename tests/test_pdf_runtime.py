@@ -192,6 +192,16 @@ class InstallTests(unittest.TestCase):
 
 
 class PathTests(unittest.TestCase):
+    def test_isolated_worker_uses_only_known_windows_build_architectures(self):
+        with patch.object(pdf_runtime, 'worker_path', return_value=[]), \
+                patch.dict(os.environ, {'PROCESSOR_ARCHITECTURE': 'untrusted', 'PYTHONPATH': 'private'}):
+            for tag, arch in (('win-amd64', 'AMD64'), ('win-arm64', 'ARM64'), ('win32', None)):
+                with self.subTest(tag=tag), patch('sysconfig.get_platform', return_value=tag):
+                    expected = {'PROCESSOR_ARCHITECTURE': arch} if arch else {}
+                    self.assertEqual(pdf_runtime.worker_env({}, 'win32'), expected)
+                    for other in ('linux', 'darwin'):
+                        self.assertEqual(pdf_runtime.worker_env({}, other), {})
+
     def test_worker_path_names_only_folders_outside_the_isolated_path(self):
         class Dist:
             def __init__(self, where):

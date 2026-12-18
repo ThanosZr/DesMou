@@ -134,6 +134,10 @@ Object.assign(wfWords.el,{chooseOptionalPdf:'Επισύναψη PDF (προαι�
 const wfw=(k,n,m)=>{const s=(wfWords[typeof lang==='string'&&lang==='el'?'el':'en'][k])??wfWords.en[k]??k;return s.replace('{n}',n===undefined?'':String(n)).replace('{a}',n===undefined?'':String(n)).replace('{b}',m===undefined?'':String(m));};
 // The backend's reasons are English (logs, tests); in Greek they are shown with these renderings.
 const WF_EL=[
+    [/^unsupported selection$/,'Η επιλογή υπερβαίνει τα όρια αποθήκευσης ή έχει ελλιπή στοιχεία αρχείων.'],
+    [/^reading storage full$/,'Δεν υπάρχει αρκετός χώρος. Αφαίρεσε ένα αποθηκευμένο αντίγραφο.'],
+    [/^invalid reading copy$/,'Το αντίγραφο είναι ελλιπές ή έχει αλλοιωθεί. Δοκίμασε επιδιόρθωση.'],
+    [/^file too large$/,'Το αρχείο υπερβαίνει το όριο λήψης.'],
     [/^no saved notes$/,'Δεν υπάρχουν αποθηκευμένες σημειώσεις'],
     [/^only Markdown solutions can remove their PDF$/,'Η αφαίρεση του PDF γίνεται στις λύσεις Markdown'],
     [/^the figure is not a PNG or JPEG$/,'Το σχήμα δεν είναι PNG ή JPEG'],
@@ -757,7 +761,8 @@ function wfCopyControls(repo,row,orphan=null){
         }catch(error){
             el.classList?.toggle('wf-copy-warning',true);
             draw(error.status===409?t('Η λίστα ή το αντίγραφο άλλαξε. Άνοιξε ξανά τη λίστα.','The list or copy changed. Reopen the list.'):
-                 error.status===507?t('Δεν υπάρχει χώρος. Αφαίρεσε ένα αντίγραφο.','Storage full. Remove one copy.'):
+                 error.status===507?t('Δεν υπάρχει αρκετός χώρος. Αφαίρεσε ένα αποθηκευμένο αντίγραφο.','Storage full. Remove one saved copy.'):
+                 error.status===413?t('Η επιλογή υπερβαίνει τα όρια λήψης.','This selection exceeds the download limits.'):
                  action==='check'?t('Το αντίγραφο είναι ελλιπές. Δοκίμασε επιδιόρθωση.','Copy incomplete. Try Repair.'):
                  wfRateText(error.message)||t('Η ενέργεια απέτυχε. Έλεγξε τα αρχεία και τη σύνδεση.','Action failed. Check files and connection.'));
         }finally{
