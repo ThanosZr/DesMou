@@ -1,0 +1,13 @@
+{
+  "name": "desmou-animation-studio",
+  "private": true,
+  "type": "commonjs",
+  "scripts": {
+    "test": "node --test engine.test.js && node controls.js",
+    "render": "node export.js",
+    "verify": "node verify.js"
+  },
+  "devDependencies": {
+    "playwright": "1.62.1"
+  }
+}
