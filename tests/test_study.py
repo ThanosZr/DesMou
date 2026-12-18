@@ -267,6 +267,22 @@ class Study(unittest.TestCase):
         with patch.object(self.api, 'client', side_effect=AssertionError('unexpected network')):
             first = self.api.study_matches(dict(query, before=None))
             self.assertEqual(len(first['items']), 6)
+            refresh = dict(id=original, slots=query['slots'], fingerprint=select['fingerprint'], refresh=True)
+            self.assertEqual(self.api.study_matches(refresh),
+                             dict(first, expected=root['revision'], current=current['revision']))
+            self.assertEqual(self.api.study_matches(dict(query, original=True))['study']['value'], root['value'])
+            self.assertEqual(self.api.study_variant(dict(select, revision=current['revision'])), current)
+            for stale in (None, 'old'):
+                with self.assertRaises(RevisionConflict):
+                    self.api.study_variant(dict(select, revision=stale))
+            for bad in (dict(refresh, refresh=1), dict(refresh, before=None), dict(refresh, expected='old'),
+                        dict(refresh, match='a'*64), dict(refresh, slots=[]), dict(query, original=1)):
+                with self.assertRaises(ValueError):
+                    self.api.study_matches(bad)
+            for bad in (dict(refresh, slots=['0'*64]), dict(refresh, fingerprint='0'*64),
+                        dict(refresh, id=selected['id'])):
+                with self.assertRaises(RevisionConflict):
+                    self.api.study_matches(bad)
             second = self.api.study_matches(dict(query, before=first['next']))
             self.assertIsNone(second['next'])
             summaries = first['items'] + second['items']
@@ -313,6 +329,7 @@ class Study(unittest.TestCase):
         incomplete = {k: v for k, v in pins.value['items'].items() if k != slot(answer)}
         self.api.library.save('study_figures', selected['id'], {'items': incomplete}, pins.revision)
         self.assertNotIn(summaries[0], self.api.study_matches(dict(query, before=None))['items'])
+        self.assertNotIn(summaries[0], self.api.study_matches(refresh)['items'])
         with self.assertRaises(RevisionConflict):
             self.api.study_matches(match)
         with self.assertRaises(RevisionConflict):
@@ -322,7 +339,23 @@ class Study(unittest.TestCase):
             self.api.study_matches(empty)
         with self.assertRaises(RevisionConflict):
             self.api.study_matches(dict(query, before=None))
+        with self.assertRaises(RevisionConflict):
+            self.api.study_matches(refresh)
+        self.api._published['truncated'] = False
+        file = self.api._published['files'][PATH]
+        with patch.dict(file, sha='f'*40), self.assertRaises(RevisionConflict):
+            self.api.study_matches(refresh)
+        with patch.dict(file, figures=[]), self.assertRaises(RevisionConflict):
+            self.api.study_matches(refresh)
         self.assertEqual(self.api.study_read({'id': original})['value'], root['value'])
+        edited = self.api.study_attempt(dict(id=original, expected=root['revision'], text='New private attempt'))
+        with self.assertRaises(RevisionConflict):
+            self.api.study_matches(dict(query, original=True))
+        result = self.api.study_matches(refresh)
+        self.assertEqual(result['expected'], edited['revision'])
+        self.assertNotIn('private', str(result).lower())
+        updated = dict(query, expected=result['expected'])
+        self.assertEqual(self.api.study_matches(dict(updated, original=True))['study'], edited)
 
     def test_progress_after_s007_restore_edit_and_offline_restart(self):
         from tools.study_rehearsal import prepare
@@ -367,7 +400,11 @@ class Study(unittest.TestCase):
             again.study_matches(preview)
         with self.assertRaises(RevisionConflict):
             again.study_matches(dict(query, match=item['fingerprint'], revision=item['revision']))
-        after = again.study_matches(dict(query, before=None))['items'][0]
+        refresh = {k: v for k, v in query.items() if k != 'expected'}
+        refreshed = again.study_matches(dict(refresh, refresh=True))
+        self.assertEqual(refreshed, dict(again.study_matches(dict(query, before=None)),
+                                         expected=root['revision'], current=None))
+        after = refreshed['items'][0]
         self.assertEqual(after['revision'], updated['revision'])
         self.assertEqual(again.study_matches(dict(preview, revision=after['revision'])),
                          {'revision': updated['revision'], 'completed': 1})
@@ -1375,6 +1412,28 @@ class Study(unittest.TestCase):
         with self.assertRaises(RevisionConflict):
             self.api.study_document(request)
         self.assertEqual(len(self.api.documents.list()['documents']), 1)
+
+
+class SolutionsExercise(unittest.TestCase):
+    def test_signed_out_course_has_both_review_states_and_disposable_notes(self):
+        from tools.solutions_demo import exercise, BODY
+        with exercise() as app:
+            folder = app.workspace_root
+            api = app.workflow
+            self.assertFalse(api.credentials.public()['signed_in'])
+            board = api.board_state({'refresh': False})
+            exam, = board['items']
+            self.assertTrue(exam['course_id'])
+            self.assertEqual([s['stage'] for s in exam['submissions']], ['changes'])
+            row, = exam['solutions']
+            self.assertEqual(row['stage'], 'stamped')
+            self.assertEqual(len(row['stamp']['reviewers']), 2)
+            item = api.published()['exams'][0]['solutions'][0]['markdown']
+            ref = api.published_open(dict(path=item['path'], sha=item['sha']), study_source=True)
+            self.assertEqual(ref['text'], BODY)
+            self.assertEqual(list(ref['figures']), ['figures/signal.png'])
+            api.study_attempt(dict(id=ref['study']['id'], expected=ref['study']['revision'], text='Example'))
+        self.assertFalse(folder.exists())
 
 
 if __name__ == '__main__':

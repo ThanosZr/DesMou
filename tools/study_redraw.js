@@ -18,11 +18,11 @@ function mountProbe({arm,material}){
         if(url==='/api/pdf-text'){
             counters.textRequests++;
             if(material.body){
-                const fetchText=async(network,read)=>{
+                const fetchText=async(network,read,failed=false)=>{
                     if(network)counters.wire++;
                     const response=network?await request.call(window,url,...args):new Response(material.body);
-                    if(response.status!==200){counters.textErrors++;throw Error('text unavailable');}
-                    counters.ok++;
+                    if(response.status!==(failed?404:200))throw Error('unexpected text status');
+                    if(failed)counters.textErrors++;else counters.ok++;
                     if(read){
                         const body=await response.text();
                         if(body!==material.body)throw Error('text mismatch');
@@ -40,7 +40,7 @@ function mountProbe({arm,material}){
                     counters.bodies++;
                     return value;
                 };
-                if(arm!=='reuse')extra=()=>fetchText(arm!=='replay',arm!=='headers');
+                if(arm!=='reuse')extra=()=>fetchText(arm!=='replay',!arm.startsWith('headers'),arm.endsWith('404'));
                 return result;
             }
             if(arm==='cached')return Response.json({page:1,text:'',boxes:[]});
@@ -185,7 +185,7 @@ async function run(){
 }
 // Do not log exceptions that might contain the local launch URL.
 run().catch(error=>{
-    const reason=['text unavailable','text mismatch','wrong raster','Failed to fetch','Target closed','AbortError','Timeout','context was destroyed','InvalidStateError'].find(s=>error.message?.includes(s))||'other';
+    const reason=['unexpected text status','text mismatch','wrong raster','Failed to fetch','Target closed','AbortError','Timeout','context was destroyed','InvalidStateError'].find(s=>error.message?.includes(s))||'other';
     console.error('Redraw probe failed. Exclude this arm.',JSON.stringify({phase,completed,reason}));
     process.exitCode=1;
 });

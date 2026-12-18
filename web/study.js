@@ -19,6 +19,8 @@ const studyWords={
         unknownSet:'Το κείμενο έμεινε ίδιο. Δεν μπορούμε να επιβεβαιώσουμε ότι οι εικόνες της εκφώνησης ταιριάζουν με τις αρχικές.',
         sameStatement:'Μελέτες με τις ίδιες εικόνες εκφώνησης',
         differentFiles:'Διάλεξε μελέτη με βάση την τελευταία αποθήκευση ή τον κωδικό της. Άλλες εικόνες μπορεί να διαφέρουν.',
+        refreshList:'Ανανέωση λίστας',listChanged:'Η μελέτη άλλαξε. Ανανέωσε τη λίστα και επίλεξε ξανά.',
+        refreshed:'Η λίστα ανανεώθηκε. Επίλεξε μελέτη.',noMatches:'Δεν βρέθηκαν άλλες μελέτες με τις ίδιες εικόνες.',
         myProgress:'Η πρόοδός μου',hideProgress:'Απόκρυψη προόδου',
         resumeMatch:'Συνέχεια',matchHelp:'Οι εικόνες της εκφώνησης ταιριάζουν. Εικόνες της λύσης που έχουν αλλάξει δεν θα εμφανιστούν.',
         matchesFailed:'Δεν ήταν δυνατός ο έλεγχος παλιότερων μελετών. Δες τις Εκδόσεις θέματος στα Έγγραφα.',
@@ -116,6 +118,8 @@ const studyWords={
         unknownSet:'The text is unchanged. We could not verify that the statement images match the originals.',
         sameStatement:'Studies with the same statement images',
         differentFiles:'Choose a study by its last save time or code. Other images may differ.',
+        refreshList:'Refresh list',listChanged:'The study changed. Refresh the list and choose again.',
+        refreshed:'List refreshed. Choose a study.',noMatches:'No other studies match these images.',
         myProgress:'My progress',hideProgress:'Hide progress',
         resumeMatch:'Continue',matchHelp:'The statement images match. Changed solution images will stay hidden.',
         matchesFailed:'Could not check earlier studies. See the problem versions in Documents.',
@@ -1054,11 +1058,12 @@ async function studyOpen(doc,item,exam,review={},number){
             try{
                 const slots=await Promise.all([...paths].map(path=>studyImageSlot(ref.study.id,path)));
                 const query={id:ref.study.id,expected:ref.study.revision,fingerprint:decision.variant.fingerprint,slots};
-                decision.matches=await wfApi('/api/workflow/study/matches',{...query,before:null});
                 decision.query=query;
+                decision.matches=await wfApi('/api/workflow/study/matches',{...query,before:null});
             }catch(error){
                 decision.lookupError=[404,409].includes(error.status)?'setChanged':'matchesFailed';
-                if(decision.lookupError==='setChanged')decision.variant=null;
+                if(!decision.query)decision.variant=null;
+                else if(decision.lookupError==='setChanged')decision.lookupError='listChanged';
             }
         }
         if(decision?.imageComparison)return studyImageChoice(doc,{...ref,...decision},exam,review,route,request,parsed);
@@ -1070,7 +1075,8 @@ async function studyOpen(doc,item,exam,review={},number){
 // Decide before opening an editor. The preview renders only the statement,
 // has its own URL lifetime and never receives any private study fields.
 function studyImageChoice(doc,ref,exam,review,route,request,parsed){
-    const dialog=doc.createElement('dialog'),urls=new Map(),controller=new AbortController();
+    const dialog=doc.createElement('dialog'),urls=new Map();
+    let controller=new AbortController();
     const el=(tag,label)=>{const n=doc.createElement(tag);if(label)n.textContent=label;return n;};
     const action=(key,fn)=>{const b=el('button',studyWord(key));b.type='button';b.onclick=fn;return b;};
     dialog.className='study-dialog study-image-choice';
@@ -1085,50 +1091,99 @@ function studyImageChoice(doc,ref,exam,review,route,request,parsed){
     const status=el('p');status.setAttribute('role','status');
     body.append(el('p',studyWord(ref.imageComparison==='different'?'differentSet':'unknownSet')));
     if(ref.lookupError)status.textContent=studyWord(ref.lookupError);
+    const preview=el('details'),article=el('article');
+    article.className='md-preview';preview.append(el('summary',studyWord('previewSet')),article);
     if(ref.variant){
-        const {exists,fingerprint}=ref.variant;
+        const {fingerprint}=ref.variant;
         const matches=el('section'),rows=el('div'),pages=[null],disclosures=[];
-        const current=action(exists?'resumeSet':'startSet',()=>select(current));
+        let query=ref.query,revision=ref.variant.revision,stale=false,busy=false,generation=0;
+        const current=action(ref.variant.exists?'resumeSet':'startSet',()=>select(current));
         choices.append(current);
+        const refresh=action('refreshList',()=>run(refresh,async valid=>{
+            reset();
+            const {id,slots}=query;
+            const page=await wfApi('/api/workflow/study/matches',{id,slots,fingerprint,refresh:true});
+            if(!valid())return;
+            if(!page?.expected||!Array.isArray(page.items)||
+                !(page.current===null||typeof page.current==='string'))throw Error('invalid list');
+            query={...query,expected:page.expected};
+            revision=page.current;
+            current.textContent=studyWord(revision?'resumeSet':'startSet');
+            pages.splice(1);
+            showPage(page);
+            stale=false;
+            preview.hidden=false;
+        }));
+        refresh.className='study-refresh';
         const controls=()=>[original,current,...rows.querySelectorAll('button')];
-        async function run(button,task){
-            if(button.disabled)return;
+        function reset(){
+            stale=true;
+            for(const hide of disclosures)hide(null);
+            disclosures.length=0;
+            rows.replaceChildren();
             for(const b of controls())b.disabled=true;
+            preview.open=false;preview.hidden=true;
+            controller.abort();controller=new AbortController();
+            for(const url of urls.values())URL.revokeObjectURL(url);
+            urls.clear();article.replaceChildren();
+        }
+        function changed(message){
+            generation++;
+            reset();
+            status.textContent=studyWord(message);
+            if(dialog.open&&!busy)refresh.focus();
+        }
+        async function run(button,task){
+            if(busy||button.disabled||!button.isConnected||!dialog.open)return;
+            busy=true;
+            const token=generation,valid=()=>dialog.open&&token===generation;
+            for(const b of controls())b.disabled=true;
+            refresh.disabled=true;
             status.textContent=studyWord('loading');
-            let stale=false;
             try{
-                await task();
-                status.textContent='';
+                await task(valid);
+                if(valid())status.textContent=button===refresh?studyWord('refreshed'):'';
             }catch(error){
-                stale=[404,409].includes(error.status);
-                if(stale)for(const display of disclosures)display(null);
-                status.textContent=studyWord(stale?'setChanged':'failed');
+                if(!valid())return;
+                if([404,409].includes(error.status))changed(button===refresh?'setChanged':'listChanged');
+                else status.textContent=studyWord('failed');
             }finally{
+                busy=false;
                 if(dialog.open){
-                    for(const b of controls())b.disabled=stale&&b!==original;
-                    (stale?original:button.isConnected?button:rows.querySelector('button')||original).focus();
+                    refresh.disabled=false;
+                    for(const b of controls())b.disabled=stale;
+                    (stale?refresh:button!==refresh&&button.isConnected?button:rows.querySelector('button')||original).focus();
                 }
             }
         }
+        original.onclick=()=>select(original);
         function select(button,item){
-            return run(button,async()=>{
-                const result=item?await wfApi('/api/workflow/study/matches',{
-                    ...ref.query,match:item.fingerprint,revision:item.revision
-                }):{study:await wfApi('/api/workflow/study/variant',{
-                    id:ref.study.id,expected:ref.study.revision,fingerprint
+            return run(button,async valid=>{
+                const first=button===original;
+                const result=first||item?await wfApi('/api/workflow/study/matches',first?
+                    {...query,original:true}:{...query,match:item.fingerprint,revision:item.revision}
+                ):{study:await wfApi('/api/workflow/study/variant',{
+                    id:query.id,expected:query.expected,fingerprint,revision
                 }),studyFigures:ref.figures};
-                if(!dialog.open)return;
+                if(!valid())return;
                 const {study,studyFigures}=result;
-                if(study.value.figure_set!==(item?.fingerprint||fingerprint)||study.value.sha!==ref.sha||
-                    !studyFigures||item&&study.revision!==item.revision)throw Error('versionChanged');
+                if(!studyFigures||study.value.sha!==ref.sha||
+                    (first?study.id!==query.id||study.revision!==query.expected:
+                        study.value.figure_set!==(item?.fingerprint||fingerprint)||
+                        (item||revision)&&study.revision!==(item?.revision||revision)))
+                    throw Object.assign(Error('versionChanged'),{status:409});
                 dialog.close();
-                presentStudy(doc,{...ref,study,figures:studyFigures,studyFigures,imagesChanged:false,
-                    matchedStatement:!!item},exam,{},route,request,null,parsed);
+                presentStudy(doc,{...ref,study,figures:first?ref.figures:studyFigures,studyFigures,
+                    imagesChanged:first,matchedStatement:!!item},exam,first?review:{},route,request,null,parsed);
             });
         }
+        let visible=new Set();
         function showPage(page){
+            visible=new Set(page.items.map(item=>item.revision));
+            for(const hide of disclosures)hide(null);
             disclosures.length=0;
             rows.replaceChildren();
+            if(!page.items.length)rows.append(el('p',studyWord('noMatches')));
             for(const item of page.items){
                 const date=new Date(item.updated).toLocaleString(lang==='el'?'el-GR':'en-GB',{hour12:false});
                 const resume=action('resumeMatch',()=>select(resume,item));
@@ -1141,11 +1196,11 @@ function studyImageChoice(doc,ref,exam,review,route,request,parsed){
                 summary.setAttribute('aria-live','polite');
                 const progress=action('myProgress',()=>{
                     if(!summary.hidden){display(null);return;}
-                    return run(progress,async()=>{
+                    return run(progress,async valid=>{
                         const result=await wfApi('/api/workflow/study/matches',{
-                            ...ref.query,progress:item.fingerprint,revision:item.revision
+                            ...query,progress:item.fingerprint,revision:item.revision
                         });
-                        if(!dialog.open||!row.isConnected)return;
+                        if(!valid()||!row.isConnected)return;
                         if(result.revision!==item.revision)throw Object.assign(Error('versionChanged'),{status:409});
                         if(!Number.isInteger(result.completed)||result.completed<0||result.completed>4096)
                             throw Error('invalid progress');
@@ -1169,9 +1224,9 @@ function studyImageChoice(doc,ref,exam,review,route,request,parsed){
             }
             const nav=el('div');
             function link(key,before,advance){
-                const b=action(key,()=>run(b,async()=>{
-                    const next=await wfApi('/api/workflow/study/matches',{...ref.query,before});
-                    if(!dialog.open)return;
+                const b=action(key,()=>run(b,async valid=>{
+                    const next=await wfApi('/api/workflow/study/matches',{...query,before});
+                    if(!valid())return;
                     if(advance)pages.push(before);else pages.pop();
                     showPage(next);
                 }));
@@ -1181,18 +1236,24 @@ function studyImageChoice(doc,ref,exam,review,route,request,parsed){
             if(page.next)link('olderVersions',page.next,true);
             if(nav.childElementCount)rows.append(nav);
         }
-        if(ref.matches?.items.length){
-            // Keep the choices visible from the top on a narrow screen.
-            original.autofocus=false;close.autofocus=true;
-            matches.className='study-matches';
-            matches.append(el('h3',studyWord('sameStatement')),el('p',studyWord('differentFiles')),rows);
-            showPage(ref.matches);
-            body.append(matches);
-        }else body.append(el('p',studyWord('separateWork')));
+        original.autofocus=false;close.autofocus=true;
+        matches.className='study-matches';
+        matches.append(el('h3',studyWord('sameStatement')),el('p',studyWord('differentFiles')),refresh,status,rows);
+        body.append(matches);
+        if(ref.matches)showPage(ref.matches);
+        else changed(ref.lookupError||'matchesFailed');
+        // A notification can invalidate a pending read, never open a study.
+        // On hosts without this API, each action still checks its revision.
+        try{
+            const edits=new BroadcastChannel('desmou-study-changed');
+            edits.onmessage=({data})=>{
+                if(dialog.open&&(data===query.expected||data===revision||visible.has(data)))
+                    changed('listChanged');
+            };
+            dialog.addEventListener('close',()=>edits.close(),{once:true});
+        }catch{/* No cross-window notification on this host. */}
         body.append(el('small',studyWord('currentImages')+' · '+fingerprint.slice(0,10)));
     }else if(!ref.lookupError)body.append(el('p',studyWord('partialSet')));
-    const preview=el('details'),article=el('article');
-    article.className='md-preview';preview.append(el('summary',studyWord('previewSet')),article);
     preview.ontoggle=()=>{
         if(!preview.open||!dialog.open||article.hasChildNodes())return;
         const {statement}=parsed;
@@ -1203,7 +1264,10 @@ function studyImageChoice(doc,ref,exam,review,route,request,parsed){
     dialog.addEventListener('close',()=>{
         controller.abort();for(const url of urls.values())URL.revokeObjectURL(url);dialog.remove();
     },{once:true});
-    body.append(choices,status,preview);dialog.append(head,body);doc.body.append(dialog);dialog.showModal();
+    body.append(choices);
+    if(!status.parentNode)body.append(status);
+    body.append(preview);dialog.append(head,body);doc.body.append(dialog);dialog.showModal();
+    if(ref.lookupError)body.querySelector('.study-refresh')?.focus();
 }
 
 function presentStudy(doc,ref,exam,review,route,request,onReturn,parsed=studySections(ref.text)){

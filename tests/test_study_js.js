@@ -227,8 +227,9 @@ async function studyMatchScope(){
     assert.equal(request,null);
     source.figures[q2]='2';fail=true;
     await ctx.studyOpen(null,{},null);
-    assert.equal(response.variant,null);
-    assert.equal(response.lookupError,'setChanged');
+    assert.equal(response.variant.fingerprint,fingerprint);
+    assert.equal(response.query.expected,'r');
+    assert.equal(response.lookupError,'listChanged');
     console.log('Study matches: statement slots only, PR and partial exclusions, stale listing passed.');
 }
 studyMatchScope().catch(error=>{console.error(error);process.exitCode=1;});

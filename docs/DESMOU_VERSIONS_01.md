@@ -223,3 +223,7 @@ Guard Escape in study editors, release closed course and annotation views, move 
 ## 0.70.0 · 18/12/2026 · Optional progress for matching studies
 
 [My progress](DESMOU_STUDY_PROGRESS_070.md) on `lab-desmou-0.70.0-study-progress`, from approved main 0.69.0. D567–D570. Display only the requested completion count. Retain the package identifier 0.5.0, schema 2, original study identities and all CI workflows. Separate launch, PDF and image timings and add the OPT-094 routing control.
+
+## 0.71.0 · 18/12/2026 · Refresh study matches
+
+D572–D575 on `lab-desmou-0.71.0-study-refresh` from certified main 0.70.0, including D571. [Explicit refresh](DESMOU_STUDY_REFRESH_071.md), [temporary solutions exercise](DESMOU_SOLUTIONS_DEMO_071.md), startup markers and OPT-094 HTTP status controls. Keep package identifier 0.5.0, schema 2 and workflows. Separate main approval required.

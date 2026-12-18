@@ -60,6 +60,24 @@ class LaunchTicketHTTP(unittest.TestCase):
             self.assertTrue(server.launch_replayed)
             self.assertTrue(server.stop.is_set())
 
+    def test_connection_and_rejected_get_do_not_imply_document_or_claim(self):
+        from desmou.api.startup_profile import StartupProfile
+        with tempfile.TemporaryDirectory() as temp, running_server(Path(temp).resolve()) as server:
+            server.startup_profile = profile = StartupProfile()
+            profile.mark('spawn')
+            ticket = server.issue_launch_ticket()
+            self.assertEqual(call(server, '/api/status', ticket, method='GET')[0], 403)
+            early = profile.diagnostic(elapsed=True)
+            self.assertEqual(set(early['since_spawn_ms']), {'connection', 'first_get'})
+            self.assertEqual(early['claim'], 'unobserved')
+            self.assertNotIn(ticket, json.dumps(early))
+            self.assertNotIn('/api/status', json.dumps(early))
+            self.assertEqual(call(server, '/api/session-claim', ticket)[0], 200)
+            later = profile.diagnostic(elapsed=True)
+            self.assertEqual(later['claim'], 'in_time')
+            for key, stamp in early['since_spawn_ms'].items():
+                self.assertEqual(later['since_spawn_ms'][key], stamp)
+
     def test_profile_only_measures_matching_ticket_at_the_expiry_check(self):
         from desmou.api.startup_profile import StartupProfile
         with tempfile.TemporaryDirectory() as temp, running_server(Path(temp).resolve()) as server:

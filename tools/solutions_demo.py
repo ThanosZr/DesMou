@@ -1,0 +1,115 @@
+"""Run a disposable, signed-out Solutions exercise. Synthetic material and local mock GitHub."""
+import argparse
+from contextlib import contextmanager
+import json
+import os
+from pathlib import Path
+import tempfile
+from unittest.mock import patch
+import webbrowser
+
+from desmou.sync import PublicCache, git_hash
+from desmou.workflow import sandbox
+from desmou.workflow.auth import Credentials, MemoryStore
+from tools.browser_e2e import running_server
+from tools.fake_github import FakeGitHub
+from tools.pdftools_e2e import text_pdf
+from tools.study_e2e import signal_png
+from tools.synthetic_cache import _Context, offline_public_sources, seed_catalogue, pin_courses
+from tools.workflow_e2e import REPO, FOLDER, seed_course
+
+
+BODY = """# Θέμα 2 — Ενέργεια διακριτού σήματος
+## Εκφώνηση
+Δίνεται το σήμα x[n] = (1/2)ⁿ για n ≥ 0 και x[n] = 0 για n < 0. Υπολόγισε την ενέργειά του.
+![Δείγματα](figures/signal.png)
+## Λύση
+### Βήμα 1 — Υπολόγισε το τετράγωνο
+Κάθε δείγμα συνεισφέρει |x[n]|² = (1/4)ⁿ. Οι πρώτοι όροι είναι 1, 1/4 και 1/16.
+### Βήμα 2 — Άθροισε τη γεωμετρική σειρά
+Ο λόγος είναι 1/4. Επομένως E = 1/(1 − 1/4) = 4/3.
+### Βήμα 3 — Έλεγξε το αποτέλεσμα
+Το άθροισμα των πρώτων τριών όρων είναι 1,3125. Με τους υπόλοιπους θετικούς όρους πλησιάζουμε το 4/3 από κάτω.
+"""
+
+PENDING = """# Θέμα 3 — Συνέλιξη
+## Εκφώνηση
+Υπολόγισε τη συνέλιξη δύο μοναδιαίων βημάτων διακριτού χρόνου.
+## Λύση
+### Βήμα 1 — Γινόμενο
+Για σταθερό n το γινόμενο u[k]u[n−k] είναι ένα όταν 0 ≤ k ≤ n και μηδέν αλλού.
+### Βήμα 2 — Άθροισμα
+Για n ≥ 0 υπάρχουν n+1 όροι. Για n < 0 το αποτέλεσμα είναι μηδέν.
+"""
+
+
+def prepare(root, fake):
+    seed_catalogue(root)
+    pin_courses(root)
+    seed_course(root)
+    statement = text_pdf([[(54, 735, 18, 'Demo: Signals and Systems'),
+                           (54, 690, 12, '2. Compute the energy of x[n] = 2^(-n) u[n].'),
+                           (54, 655, 12, '3. Compute the convolution of u[n] with itself.')]])
+    solution = text_pdf([[(54, 735, 18, 'Problem 2: Signal energy'),
+                          (54, 690, 12, 'Sum 1 + 1/4 + 1/16 + ... = 1 / (1 - 1/4) = 4/3.')]])
+    cache = PublicCache(root)
+    sid, manifest = cache.head()
+    blob = git_hash(statement)
+    cache.put(blob, statement, _Context())
+    path = FOLDER + '/thema.pdf'
+    manifest['mplas']['entries'].append(dict(path=path, sha=blob, type='blob', mode='100644', size=len(statement)))
+    cache.publish(sid, manifest, _Context())
+
+    repo = fake.add_repo(REPO, 'Owner')
+    for login in ('Solver', 'RevA', 'RevB', 'Coord'):
+        repo.permissions[login.lower()] = 'write'
+    repo.code_owners = {'coord'}
+    roles = sandbox.roles_file(['Coord'], ['RevA', 'RevB'], maintainers=['Owner'])
+    fake.put_file(REPO, '.desmou/roles.json', json.dumps(roles).encode(), 'Owner')
+    fake.put_file(REPO, path, statement, 'Owner')
+    files = {FOLDER + '/lysi_2/main.md': BODY.encode(), FOLDER + '/lysi_2.pdf': solution,
+             FOLDER + '/lysi_2/figures/signal.png': signal_png()}
+    pull = fake.open_pull(REPO, 'Solver', files, 'Σήματα και Συστήματα')['number']
+    for login, comment in [('RevA', 'Έλεγξα τον λόγο της γεωμετρικής σειράς.'),
+                           ('RevB', 'Επιβεβαίωσα το άθροισμα των πρώτων τριών όρων.'), ('Coord', '')]:
+        fake.add_review(REPO, pull, login, 'APPROVED', comment)
+    fake.merge_pull(REPO, pull, 'Coord')
+    waiting = fake.open_pull(REPO, 'Solver', {FOLDER + '/lysi_3/main.md': PENDING.encode()},
+                             'Θέμα 3 — Συνέλιξη')['number']
+    fake.add_review(REPO, waiting, 'RevA', 'CHANGES_REQUESTED',
+                    'Στο δεύτερο βήμα χρειάζεται να φαίνονται και τα όρια του αθροίσματος.')
+
+
+@contextmanager
+def exercise():
+    """Always use a fresh profile and a throwaway credential store."""
+    fake = FakeGitHub().start()
+    try:
+        with tempfile.TemporaryDirectory() as temp, offline_public_sources(), patch.dict(
+                os.environ, DESMOU_GITHUB_TEST_BASE=fake.base, DESMOU_INFRA_URL=''):
+            root = Path(temp).resolve()
+            prepare(root, fake)
+            with running_server(root) as app:
+                app.workflow.credentials = Credentials(MemoryStore())
+                app.workflow.set_config({'value': {'repo': REPO, 'client_id': '', 'app': '',
+                                                   'window': 'browser', 'keep_signin': False}, 'expected': None})
+                app.workflow.board_state({'refresh': True})
+                yield app
+    finally:
+        fake.stop()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--lang', choices=('el', 'en'), default='el')
+    args = parser.parse_args()
+    print('DEMO: simulated GitHub. No sign-in. Use sample text only. Local work disappears on exit.')
+    with exercise() as app:
+        url = app.origin + '/#boot:' + app.issue_launch_ticket() + ':' + args.lang
+        if not webbrowser.open(url):
+            raise SystemExit('No browser available.')
+        input('Courses > Signals and Systems (semester 3) > Solutions. Close the tab and press Enter to finish. ')
+
+
+if __name__ == '__main__':
+    main()

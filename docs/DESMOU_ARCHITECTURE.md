@@ -248,3 +248,7 @@ Explicit selection rechecks the publication and the selected local revision. Int
 ### 0.70 · D568 · Progress for one matching study
 
 The main session sends the D562 query with exactly one selector. Use `before` for discovery, `progress` with the selected full fingerprint and `revision` for a count, or `match` with the fingerprint and `revision` to resume. Older servers reject the new shape. A preview shares all D563 guards and returns only `revision` and `completed` from the checked record, including zero for absent progress. No step numbers, images, text, bookmarks or derived note or draft flags. Recheck on resume. [UI lifetime and tests](DESMOU_STUDY_PROGRESS_070.md).
+
+## 0.71.0 · Explicit refresh of study matches
+
+[Refresh](DESMOU_STUDY_REFRESH_071.md) is a distinct summary request with a stable original ID, public figure-set fingerprint and required statement slots. Under the workflow lock the server reads the original revision, verifies the same source and complete listing and returns the first page with current revision guards. Explicit selection of the original, a current variant or an older match rechecks its guard. A same-origin channel can invalidate visible revisions. It conveys only an obsolete revision identifier and grants no read authority. Keep publication, local study and disclosure state separate. The [solutions exercise](DESMOU_SOLUTIONS_DEMO_071.md) substitutes a local repository and disposable profile at startup. It shares the normal UI, publication reader and local study path.

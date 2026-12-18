@@ -199,3 +199,14 @@ The [D570 code](https://github.com/ThanosZr/DesMou/commit/b659efbe69f70048c202db
 Reading every response reduced the observed slope in each comparison. The viewer itself requested text once in every session. Only the harness added the other 4000 requests. Growth remained with reuse and direct observation. The arm order, two observations per combination, synthetic raster and concurrent local work limit causal attribution. Next isolate unsuccessful responses with otherwise matched work. Preserve the working viewer and measure both request and body counts.
 
 Separately, D570 Linux PSS (whole browser / renderer KiB per 100 cycles) measured [4×8 mixed](https://github.com/ThanosZr/DesMou/actions/runs/50178159675/job/154743703440) 43210.9 / 33498.1, [4×8 documents and courses](https://github.com/ThanosZr/DesMou/actions/runs/50178159675/job/154743703273) 54844.9 / 41632.2 and 28201.9 / 24030.9, [0×8 tabs](https://github.com/ThanosZr/DesMou/actions/runs/50178159675/job/154743703473) 25436.2 / 7638.5 and 2251.5 / 2244.5.
+
+### 0.71.0 · Synthetic HTTP failures at matched load on Windows
+
+Run `python -m tools.study_redraw --routes headers404 consume404`. The first authenticated PDF text response succeeds. For each of 4,000 repeated requests the disposable server changes the status of the same cached response to 404. Same endpoint, payload, checks and draw cadence. The viewer keeps the first result. Each fresh Windows Chrome 159.0.8154.59 session has five paced 100-cycle blocks, 24 s each, eight loads per cycle and six samples. Each ends with 4,001 draws, 4,001 observed requests, one success and 4,000 errors. Only the routed runs intercept requests. Read bodies count is 1 or 4,001 respectively. No missed blocks. The production server and viewer are unchanged by this experiment.
+
+| Renderer private KiB per 100 cycles | Routed | Direct | Direct | Routed |
+|---|---:|---:|---:|---:|
+| headers404 | 76088 | 78414 | 78296.8 | 77678.8 |
+| consume404 | 41639.2 | 39332.4 | 39854.4 | 40921.6 |
+
+The separation by body consumption persists in both routing modes. Compare the earlier successful rows above. Different session times, concurrent development and two repetitions per cell limit inference. These results do not establish a leak or isolate a status effect. Next interleave successful and failed blocks across fresh sessions, sample idle recovery by process including GPU, and keep body policy and work fixed. No runtime cache or timeout change.

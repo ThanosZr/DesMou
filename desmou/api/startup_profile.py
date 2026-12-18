@@ -47,7 +47,7 @@ class StartupProfile:
             return result
 
     def mark(self, name):
-        if name not in ('spawn', 'form_shown', 'document', 'asset', 'ready', 'usable'):
+        if name not in ('spawn', 'form_shown', 'connection', 'first_get', 'document', 'asset', 'ready', 'usable'):
             raise ValueError('invalid startup marker')
         with self._lock:
             if name == 'asset':

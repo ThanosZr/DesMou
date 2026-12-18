@@ -451,6 +451,9 @@ class Server(ThreadingHTTPServer):
 
     def get_request(self):
         sock, address = super().get_request()
+        if self.startup_profile is not None and not self.ready.is_set():
+            # A local socket alone says nothing about the peer or its ticket.
+            self.startup_profile.mark('connection')
         sock.settimeout(3)
         return sock, address
 
@@ -595,6 +598,8 @@ class Handler(BaseHTTPRequestHandler):
                 remaining -= len(chunk)
 
     def do_GET(self):
+        if self.server.startup_profile is not None and not self.server.ready.is_set():
+            self.server.startup_profile.mark('first_get')
         if not self.allowed():
             return self.deny()
         if self.path in self.server.assets:

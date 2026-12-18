@@ -18,7 +18,23 @@ from tools.synthetic_cache import seed, offline_public_sources
 ARMS = ('both', 'draw', 'clear', 'neither')
 
 
-PDF_ARMS = ('reuse', 'replay', 'headers', 'consume')
+FAILURE_ARMS = ('headers404', 'consume404')
+PDF_ARMS = ('reuse', 'replay', 'headers', 'consume', *FAILURE_ARMS)
+
+
+def fail_repeats(server, body):
+    '''Only this disposable server. Keep authentication, cache hits and bytes identical.'''
+    class StatusControl(server.RequestHandlerClass):
+        def reply(self, status, data, *args, **kwargs):
+            if self.path == '/api/pdf-text' and status == 200 and data == body:
+                with server.pdf_text_lock:
+                    if server.sent_fixture:
+                        status = 404
+                    server.sent_fixture = True
+            return super().reply(status, data, *args, **kwargs)
+
+    server.sent_fixture = False
+    server.RequestHandlerClass = StatusControl
 
 
 def fixture_response():
@@ -56,11 +72,12 @@ def summarize(rows, stride, arm=None, routing=None):
             raise ValueError('URL or process count changed')
         if arm in PDF_ARMS:
             # One viewer fetch. Extra operations run beside the cached viewer.
-            wire = expected if arm in ('headers', 'consume') else 1
-            bodies = expected if arm in ('consume', 'replay') else 1
+            wire = 1 if arm in ('reuse', 'replay') else expected
+            bodies = expected if arm in ('consume', 'consume404', 'replay') else 1
             responses = 1 if arm == 'reuse' else expected
-            if (row['textRequests'] != 1 or row['textErrors'] or row['wire'] != wire
-                    or row['bodies'] != bodies or row['ok'] != responses or not row['hasText']):
+            errors = expected - 1 if arm in FAILURE_ARMS else 0
+            if (row['textRequests'] != 1 or row['textErrors'] != errors or row['wire'] != wire
+                    or row['bodies'] != bodies or row['ok'] != responses - errors or not row['hasText']):
                 raise ValueError('incomplete PDF text work')
             if routing is not None:
                 if (routing not in ('direct', 'routed') or row['routing'] != routing
@@ -92,6 +109,8 @@ def measure(arm, stride, data, png, routing=None):
                 server.workflow._statements['probe'] = (options['file'], data)
                 server.pdf_texts[options['file'], 1] = response
                 options['body'] = response.decode()
+                if arm in FAILURE_ARMS:
+                    fail_repeats(server, response)
             run = subprocess.run(['node', str(Path(__file__).with_suffix('.js'))],
                                  input=json.dumps(options), text=True, stdout=subprocess.PIPE,
                                  timeout=240, check=True)
@@ -102,7 +121,7 @@ def measure(arm, stride, data, png, routing=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('arms', nargs='*', help='both, draw, clear, neither, cached, reuse, replay, headers or consume')
+    parser.add_argument('arms', nargs='*', help='both, draw, clear, neither, cached, reuse, replay, headers, consume, headers404 or consume404')
     parser.add_argument('--smoke', action='store_true', help='five cycles per arm, no slope')
     parser.add_argument('--routes', action='store_true',
                         help='compare routed/direct then direct/routed at equal pacing for each PDF arm')
@@ -113,7 +132,7 @@ def main():
     if any(arm not in (*ARMS, 'cached', *PDF_ARMS) for arm in arms):
         parser.error('unknown arm')
     if args.routes and any(arm not in PDF_ARMS for arm in arms):
-        parser.error('specify successful PDF arms for --routes')
+        parser.error('specify PDF arms for --routes')
     data = fixture()
     png = scan_pages(data, 5, 4)[1, 90]['png']
     for arm in arms:

@@ -265,3 +265,7 @@ Read [the mixed record](DESMOU_STUDY_MATCHES_069.md#mixed-pdf-timings) alongside
 ### 0.70 · D571
 
 For the [startup and workspace correction](DESMOU_STUDY_PROGRESS_070.md#startup-and-workspace-correction), run `python -m unittest -v tests.test_startup_profile tests.test_launch_ticket tests.test_window_host tests.test_build_app`, `node tests/test_settings_js.js` and `node tests/test_spaces_js.js`. Check the Linux first-start probe, the separate Windows and macOS batches and both WebKit jobs. For a delayed save, hold the response to the first Courses write until Alt+2 shows Community. Release it and check each space transition and the stored value on a fresh page. The course must stay hidden after Alt+2.
+
+## 0.71.0 · S007 and startup diagnostics
+
+See [test cases and results](DESMOU_STUDY_REFRESH_071.md). At 390 px check both languages, actual writes in another window, stale requests without a notification, old detached buttons, multiple visible counts, pagination, keyboard focus and a second conflict. Never disclose a count, private field or solution automatically. Run the signed-out [exercise](DESMOU_SOLUTIONS_DEMO_071.md) on synthetic data. Reject mixing refresh and selection. Check launch markers on a rejected GET before authentication and verify the successful 17-field profile. Keep mixed PDF deadlines and check [OPT-094](DESMOU_OPTIMIZATION_03.md) error, byte and process controls separately.

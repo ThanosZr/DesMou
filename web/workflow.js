@@ -216,6 +216,16 @@ async function wfApi(path,body){
     const r=await fetch(path,{method:'POST',headers:{'X-DesMou-Session':session,'Content-Type':'application/json'},cache:'no-store',credentials:'omit',body:JSON.stringify(body||{})});
     let value=null;try{value=await r.json();}catch{value=null;}
     if(!r.ok){const e=Error(value?.error||('HTTP '+r.status));e.status=r.status;e.details=value?.details||null;throw e;}
+    // A chooser in another window can discard the superseded revision.
+    // Send only its random UUID. Notification failure cannot fail a save.
+    if(/^\/api\/workflow\/study\/(attempt|edit|note)$/.test(path)&&body?.expected&&
+        value?.revision&&body.expected!==value.revision&&typeof BroadcastChannel==='function'){
+        try{
+            const channel=new BroadcastChannel('desmou-study-changed');
+            channel.postMessage(body.expected);
+            channel.close();
+        }catch{/* Selection still checks the server revision. */}
+    }
     return value;
 }
 function wfPanel(panel){wfPanels.add(panel);wfDraw();if(!wf.status)wfRefreshStatus();}

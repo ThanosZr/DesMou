@@ -350,3 +350,12 @@ Keep the existing order, concurrent 80 steps and 12 uncached frames, 10 s schedu
 **D570 · OPT-094.** Compare Playwright route interception with direct, counted loopback traffic using the same successful response, fixed work blocks, blocked outside traffic and fresh sessions. Preserve failures separately and leave the production viewer untouched. [Protocol](DESMOU_OPTIMIZATION_03.md).
 
 **D571 · 18/12/2026 · Startup profiles and pending workspace choices.** The [first D570 Browser run](https://github.com/ThanosZr/DesMou/actions/runs/50178159675) on `b659efbe` failed in the startup probe and Ubuntu WebKit. Match all 17 successful app timings by name and exercise the real benchmark reader with launcher output. Keep the latest queued space visible while an older save finishes. A selection made before that queue drains replaces the older pending space. Preserve timings, tests, privacy boundaries, workflows and D450. [Evidence](DESMOU_STUDY_PROGRESS_070.md#startup-and-workspace-correction).
+
+## 0.71.0 · 18/12/2026 · Refresh and solutions exercise
+
+| ID | Date | Status | Decision |
+|---|---|---|---|
+| D572 | 18/12/2026 | VERIFIED | Approved 0.70.0 main and lab at `ac5c1ff3b7ee0b53e0d7174f6f06a2582e5a9ac9`. All 24 successful jobs include this checkout. D571 is present. Start a separate lab from this parent. [Runs](DESMOU_STUDY_REFRESH_071.md). |
+| D573 | 18/12/2026 | IMPLEMENTED | Invalidate progress, previews and old actions on a detected conflict. Only explicit refresh can re-anchor a summary to the same checked publication and return to page one. Require another choice for progress or study. [S007](DESMOU_STUDY_REFRESH_071.md). |
+| D574 | 18/12/2026 | OWNER DIRECTION / LOCAL EXERCISE | Keep the complete school workspace. Plan a smaller solutions view using the same files and reader. The [temporary example](DESMOU_SOLUTIONS_DEMO_071.md) uses the existing workspace, local synthetic files and simulated reviews. No live integration or R52 submission. |
+| D575 | 18/12/2026 | DIAGNOSTICS | Record receipt of a connection and a GET independently of ticket authentication. Keep the 17 timings and limits. [OPT-094](DESMOU_OPTIMIZATION_03.md) compares matched requests with HTTP 404 in a disposable server only. |

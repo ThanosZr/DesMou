@@ -57,3 +57,18 @@ class StudyRedraw(unittest.TestCase):
                     broken = [dict(r) for r in rows]
                     broken[2][key] = 'other' if key == 'routing' else -1
                     summarize(broken, 100, 'headers', routing)
+
+    def test_404_only_after_success_and_same_wire_work(self):
+        for arm in ('headers404', 'consume404'):
+            rows = self.series()
+            for row in rows:
+                n = row['checks']
+                row.update(textRequests=1, textErrors=n-1, ok=1, hasText=True, wire=n,
+                           bodies=n if arm == 'consume404' else 1, routing='direct',
+                           observed=n, intercepted=0, blockMs=24000, missedBlocks=0)
+            summarize(rows, 100, arm, 'direct')
+            for key in ('textRequests', 'textErrors', 'ok', 'wire', 'bodies', 'observed'):
+                with self.subTest(key=key, arm=arm), self.assertRaises(ValueError):
+                    broken = [dict(r) for r in rows]
+                    broken[3][key] += 1
+                    summarize(broken, 100, arm, 'direct')

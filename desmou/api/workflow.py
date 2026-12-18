@@ -657,7 +657,8 @@ class WorkflowAPI:
                 if result['imagesChanged'] and listed and complete and study_source:
                     fingerprint = study.figure_set(listed)
                     other = self.library.get('study', study.variant_key(kept['id'], fingerprint))
-                    result['variant'] = {'fingerprint': fingerprint, 'exists': bool(other and other.value)}
+                    result['variant'] = {'fingerprint': fingerprint, 'exists': bool(other and other.value),
+                                         'revision': other.revision if other and other.value else None}
             return result
         if self.community is not None and 'number' not in request:
             cached = self.community.listed_pdf(item['sha'], item['size'], published.MAX_PDF)
@@ -697,10 +698,15 @@ class WorkflowAPI:
 
     def study_variant(self, request):
         """Explicit selection from the same complete published listing. No network or field copy."""
-        if type(request) is not dict or set(request) != {'id', 'expected', 'fingerprint'}:
+        fields = {'id', 'expected', 'fingerprint'}
+        if type(request) is not dict or set(request) not in (fields, fields | {'revision'}):
             raise ValueError('invalid study variant')
         with self.lock:
             source, _, items = self._checked_listing(request)
+            if 'revision' in request:
+                current = self.library.get('study', study.variant_key(request['id'], request['fingerprint']))
+                if request['revision'] != (current.revision if current and current.value else None):
+                    raise RevisionConflict('study variant changed')
             return study.variant(self.library, source, items, int(time.time()))
 
     def study_matches(self, request):
@@ -709,8 +715,11 @@ class WorkflowAPI:
         # A distinct request shape prevents an older server from treating a
         # progress preview as permission to disclose the entire study.
         if type(request) is not dict or set(request) not in (
-                common | {'before'}, common | {'match', 'revision'}, common | {'progress', 'revision'}):
+                common | {'before'}, common | {'match', 'revision'}, common | {'progress', 'revision'},
+                common | {'original'}, (common - {'expected'}) | {'refresh'}):
             raise ValueError('invalid study match')
+        if request.get('refresh', True) is not True or request.get('original', True) is not True:
+            raise ValueError('invalid study selector')
         slots = request['slots']
         if (type(slots) is not list or not 1 <= len(slots) <= package.MAX_FILES
                 or any(type(k) is not str or not re.fullmatch('[0-9a-f]{64}', k) for k in slots)
@@ -721,12 +730,31 @@ class WorkflowAPI:
             raise ValueError('invalid study cursor')
         original, current = request['id'], request['fingerprint']
         with self.lock:
-            _, files, items = self._checked_listing(request)
+            # Only a summary refresh can re-anchor to the latest original
+            # revision. No change of Markdown identity or public image set.
+            if 'refresh' in request:
+                if type(original) is not str or not study.ID.fullmatch(original):
+                    raise ValueError('invalid study source')
+                root = self.library.get('study', original)
+                if not root or not root.value:
+                    raise RevisionConflict('study removed')
+                request = dict(request, expected=root.revision)
+            source, files, items = self._checked_listing(request)
             if not set(slots).issubset(items):
                 raise RevisionConflict('statement images changed')
             required = {slot: items[slot] for slot in slots}
+            if 'refresh' in request:
+                other = self.library.get('study', study.variant_key(original, current))
+                return dict(study.statement_matches(self.library, original, required, current, None),
+                            expected=root.revision, current=other.revision if other and other.value else None)
             if 'before' in request:
                 return study.statement_matches(self.library, original, required, current, before)
+            if 'original' in request:
+                pins = self.library.get('study_figures', original)
+                saved = pins.value['items'] if pins and pins.value else {}
+                matched = {name: blob for name, blob in files if saved.get(study.figure_slot(original, name)) == blob}
+                return {'study': {'id': original, 'revision': request['expected'], 'value': source},
+                        'studyFigures': matched}
             match = request['progress'] if 'progress' in request else request['match']
             if (type(match) is not str or not re.fullmatch('[0-9a-f]{64}', match)
                     or type(request['revision']) is not str):

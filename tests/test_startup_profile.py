@@ -9,6 +9,9 @@ class Profile(unittest.TestCase):
         with patch('desmou.api.startup_profile.time.perf_counter', side_effect=[1, 2, 3, 4, 5, 6]):
             for name in ('spawn', 'document', 'asset', 'asset', 'ready', 'usable'):
                 p.mark(name)
+        # Failure-only connection evidence must not change the D571 fields.
+        p.mark('connection')
+        p.mark('first_get')
         self.assertEqual(p.snapshot(), {'spawn_to_document_ms': 1000,
                          'document_to_last_asset_ms': 2000, 'last_asset_to_ready_ms': 1000,
                          'ready_to_usable_ms': 1000, 'spawn_to_usable_ms': 5000})
