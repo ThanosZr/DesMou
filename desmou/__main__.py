@@ -57,6 +57,7 @@ def main(argv=None):
     parser.add_argument('--lang', choices=('en', 'el'), default='en')
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument('--status', action='store_true')
+    modes.add_argument('--solutions', action='store_true', help='open the signed-out solutions reader')
     modes.add_argument('--browser', action='store_true', help='explicit system browser fallback')
     modes.add_argument('--smoke-browser', action='store_true', help='launch, await authenticated UI, close')
     parser.add_argument('--window', action='store_true',
@@ -64,7 +65,7 @@ def main(argv=None):
     modes.add_argument('--package-check', action='store_true',
                        help='check what this build needs to start (offline, no window); prints JSON')
     args = parser.parse_args(argv)
-    if args.window and (args.browser or args.status or args.package_check):
+    if args.window and (args.browser or args.solutions or args.status or args.package_check):
         parser.error('--window goes alone or with --smoke-browser')
     if args.smoke_browser or args.package_check:
         try:
@@ -82,6 +83,8 @@ def main(argv=None):
     from .legacy import migrate, report
     report(migrate(), sys.stderr)
     from .api.launcher import launch
+    if args.solutions:
+        return launch(lang=args.lang, solutions=True)
     return launch(args.browser, args.lang, args.smoke_browser, window=args.window)
 
 

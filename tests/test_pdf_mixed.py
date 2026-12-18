@@ -24,6 +24,14 @@ class MixedPDF(unittest.TestCase):
         self.assertIs(self.scheduler.handlers['demo'], demo)
         return json.loads(raw)['pdf_mixed_timing']
 
+    def test_partial_drift_keeps_early_wake_and_largest_step(self):
+        from tools.pdf_mixed import event_drift
+        self.assertEqual(event_drift([.020]*3, [.042, .125, .001]), dict(
+            by_step_ms=[22, 105, -19], over_20_ms=2, over_100_ms=1, worst_step=2, total_ms=108))
+        self.assertIsNone(event_drift([], [])['worst_step'])
+        with self.assertRaises(ValueError):
+            event_drift([.020], [])
+
     def test_real_demo_and_unchanged_status(self):
         s = self.scheduler
         with redirect_stdout(self.output), observe_mixed_job(s) as probe:
@@ -106,6 +114,8 @@ class MixedPDF(unittest.TestCase):
         self.assertEqual(report['requested_ms'], 1600)
         self.assertEqual(report['waits']['total_ms'], 1840)
         self.assertEqual(report['event_waits']['total_ms'], 1760)
+        self.assertEqual(report['event_drift'], dict(by_step_ms=[2]*80, over_20_ms=0, over_100_ms=0,
+                                                     worst_step=1, total_ms=160))
         self.assertEqual(report['cancellation_checks']['total_ms'], 80)
         self.assertEqual(report['progress_updates']['total_ms'], 160)
         self.assertEqual(report['whole_steps']['p95_ms'], 25)

@@ -1,0 +1,75 @@
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;color:var(--k-17344d);background:var(--k-f7fafc);font:1rem/1.5 system-ui,sans-serif}
+button,select,input{font:inherit;color:inherit;background:var(--k-ffffff);border:1px solid var(--k-ccd9e3);border-radius:9px;padding:8px 13px;min-height:44px}
+button,summary,select{cursor:pointer}
+button:hover,select:hover{border-color:var(--k-0f766e)}
+button:disabled{opacity:.62;cursor:default}
+button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--k-007b83);outline-offset:3px}
+a,summary,#refresh,#statement button,#privacy{color:var(--k-0f766e)}
+#reader{max-width:980px;margin:auto;padding:0 clamp(16px,4vw,48px) 28px;overflow-wrap:anywhere}
+.bar,.line,.actions,#filters,footer,.brand{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.bar{padding:18px 0;border-bottom:1px solid var(--k-ccd9e3);gap:8px}
+.brand{font-size:1.28rem;letter-spacing:-.04em;margin-right:auto;gap:8px}
+.bar button,#refresh,#statement button{border:0;background:transparent;padding:6px}
+.bar button:hover,#refresh:hover,#statement button:hover{text-decoration:underline}
+#locale{font-weight:650;min-width:44px}
+.line,footer{justify-content:space-between}
+main{padding-top:30px}
+#reader h1,#reader h2{margin:0;line-height:1.2}
+#reader h1{font-size:clamp(1.6rem,4vw,2.1rem);letter-spacing:-.035em}
+#reader h2{font-size:1.16rem}
+#shelf{gap:8px}
+#shelf button{font-size:.92rem;font-weight:550}
+#source,#count,#demo,#statement,footer{font-size:.9rem;color:var(--k-536d81)}
+#source{gap:4px;margin:6px 0 16px}
+#source button{font-weight:600}
+#demo{background:var(--k-eaf0f6);border-radius:8px;padding:10px 14px;margin:0 0 20px}
+#message:empty,#pages:empty{display:none}
+#message,#empty{padding:12px;background:var(--k-ffffff);border-left:3px solid var(--k-0f766e)}
+.pickers{display:grid;grid-template-columns:1.4fr .7fr 1fr;gap:14px}
+.pickers label{min-width:0}
+.pickers span{display:block;color:var(--k-536d81);font-size:.86rem;font-weight:600;margin-bottom:6px}
+.pickers input,.pickers select{width:100%;text-overflow:ellipsis}
+.exam{margin:22px 0 12px;gap:5px}
+#filters{gap:6px}
+#filters button{font-size:.9rem;border-radius:22px;background:transparent}
+#filters [aria-pressed=true],.actions [data-study-open]{background:var(--k-0f766e);color:var(--k-ffffff);font-weight:600;border-color:transparent}
+#filters [aria-pressed=true]:hover,.actions [data-study-open]:hover{filter:brightness(.9)}
+#count{margin:0 0 10px}
+#count.quiet{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+#list{display:grid;gap:14px}
+#list article{min-width:0;background:var(--k-ffffff);border:1px solid var(--k-d5e1ec);border-radius:14px;padding:20px;box-shadow:0 4px 14px var(--k-17344d12)}
+#list .line span{font-size:.85rem;font-weight:600;background:var(--k-eaf0f6);padding:4px 10px;border-radius:6px}
+#list [data-stage=stamped] .line span{background:var(--k-6eaebb28);color:var(--k-0f766e)}
+#list [data-stage=changes] .line span{background:var(--k-fff6df);color:var(--k-92400e)}
+.actions{margin-top:16px;gap:6px 12px;font-size:.94rem}
+.actions details{min-width:0}
+.actions details[open]{flex-basis:100%}
+.actions summary{padding:10px 4px;min-height:44px}
+.actions p,.actions code{overflow-wrap:anywhere}
+#pages,footer{margin-top:24px}
+footer{padding-top:16px;border-top:1px solid var(--k-ccd9e3);gap:12px}
+footer span{flex:1 1 400px}
+#data,.sheet{border-radius:16px;background:var(--k-ffffff);color:inherit;padding:22px;border:1px solid var(--k-ccd9e3);overflow:auto;overflow-wrap:anywhere}
+#data{width:min(94vw,600px)}
+#data::backdrop{background:var(--k-071019b8)}
+.sheet>button{position:sticky;top:0;z-index:1;background:var(--k-ffffff)}
+.sheet .pdf-viewport{max-height:58vh}
+@media(max-width:720px){
+    main{padding-top:20px}
+    .bar{padding:10px 0;gap:3px;font-size:.9rem}
+    .brand{font-size:1.1rem;gap:4px}
+    .pickers{grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:10px}
+    .pickers label:first-child{grid-column:1/-1}
+    .pickers select,.pickers input{padding:8px}
+    #filters button{font-size:.82rem;padding:6px 9px}
+    #list article{padding:15px}
+    #source{margin-bottom:10px}
+    .exam{margin-top:16px}
+    #source{font-size:.83rem}
+    #demo{font-size:.82rem;margin-bottom:12px}
+    .actions{gap:6px;font-size:.88rem}
+    .actions button{padding:8px 10px}
+    .study-dialog{overflow-wrap:anywhere}
+}

@@ -10,7 +10,6 @@ import webbrowser
 
 from desmou.sync import PublicCache, git_hash
 from desmou.workflow import sandbox
-from desmou.workflow.auth import Credentials, MemoryStore
 from tools.browser_e2e import running_server
 from tools.fake_github import FakeGitHub
 from tools.pdftools_e2e import text_pdf
@@ -43,7 +42,7 @@ PENDING = """# Θέμα 3 — Συνέλιξη
 """
 
 
-def prepare(root, fake):
+def prepare(root, fake, *, pdf=True):
     seed_catalogue(root)
     pin_courses(root)
     seed_course(root)
@@ -52,13 +51,14 @@ def prepare(root, fake):
                            (54, 655, 12, '3. Compute the convolution of u[n] with itself.')]])
     solution = text_pdf([[(54, 735, 18, 'Problem 2: Signal energy'),
                           (54, 690, 12, 'Sum 1 + 1/4 + 1/16 + ... = 1 / (1 - 1/4) = 4/3.')]])
-    cache = PublicCache(root)
-    sid, manifest = cache.head()
-    blob = git_hash(statement)
-    cache.put(blob, statement, _Context())
-    path = FOLDER + '/thema.pdf'
-    manifest['mplas']['entries'].append(dict(path=path, sha=blob, type='blob', mode='100644', size=len(statement)))
-    cache.publish(sid, manifest, _Context())
+    if pdf:
+        cache = PublicCache(root)
+        sid, manifest = cache.head()
+        blob = git_hash(statement)
+        cache.put(blob, statement, _Context())
+        path = FOLDER + '/thema.pdf'
+        manifest['mplas']['entries'].append(dict(path=path, sha=blob, type='blob', mode='100644', size=len(statement)))
+        cache.publish(sid, manifest, _Context())
 
     repo = fake.add_repo(REPO, 'Owner')
     for login in ('Solver', 'RevA', 'RevB', 'Coord'):
@@ -66,9 +66,12 @@ def prepare(root, fake):
     repo.code_owners = {'coord'}
     roles = sandbox.roles_file(['Coord'], ['RevA', 'RevB'], maintainers=['Owner'])
     fake.put_file(REPO, '.desmou/roles.json', json.dumps(roles).encode(), 'Owner')
-    fake.put_file(REPO, path, statement, 'Owner')
-    files = {FOLDER + '/lysi_2/main.md': BODY.encode(), FOLDER + '/lysi_2.pdf': solution,
+    if pdf:
+        fake.put_file(REPO, path, statement, 'Owner')
+    files = {FOLDER + '/lysi_2/main.md': BODY.encode(),
              FOLDER + '/lysi_2/figures/signal.png': signal_png()}
+    if pdf:
+        files[FOLDER + '/lysi_2.pdf'] = solution
     pull = fake.open_pull(REPO, 'Solver', files, 'Σήματα και Συστήματα')['number']
     for login, comment in [('RevA', 'Έλεγξα τον λόγο της γεωμετρικής σειράς.'),
                            ('RevB', 'Επιβεβαίωσα το άθροισμα των πρώτων τριών όρων.'), ('Coord', '')]:
@@ -81,16 +84,16 @@ def prepare(root, fake):
 
 
 @contextmanager
-def exercise():
+def exercise(*, pdf=True, focused=False):
     """Always use a fresh profile and a throwaway credential store."""
     fake = FakeGitHub().start()
     try:
         with tempfile.TemporaryDirectory() as temp, offline_public_sources(), patch.dict(
                 os.environ, DESMOU_GITHUB_TEST_BASE=fake.base, DESMOU_INFRA_URL=''):
             root = Path(temp).resolve()
-            prepare(root, fake)
-            with running_server(root) as app:
-                app.workflow.credentials = Credentials(MemoryStore())
+            prepare(root, fake, pdf=pdf)
+            with running_server(root, solutions=focused) as app:
+                app.solutions_reader(demo=True)
                 app.workflow.set_config({'value': {'repo': REPO, 'client_id': '', 'app': '',
                                                    'window': 'browser', 'keep_signin': False}, 'expected': None})
                 app.workflow.board_state({'refresh': True})
@@ -102,13 +105,18 @@ def exercise():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--lang', choices=('el', 'en'), default='el')
+    parser.add_argument('--focused', action='store_true', help='use the separate solutions reader')
+    parser.add_argument('--no-pdf', action='store_true', help='omit both PDFs from the example')
     args = parser.parse_args()
     print('DEMO: simulated GitHub. No sign-in. Use sample text only. Local work disappears on exit.')
-    with exercise() as app:
-        url = app.origin + '/#boot:' + app.issue_launch_ticket() + ':' + args.lang
+    with exercise(pdf=not args.no_pdf, focused=args.focused) as app:
+        page = '/solutions.html' if args.focused else '/'
+        url = app.origin + page + '#boot:' + app.issue_launch_ticket() + ':' + args.lang
         if not webbrowser.open(url):
             raise SystemExit('No browser available.')
-        input('Courses > Signals and Systems (semester 3) > Solutions. Close the tab and press Enter to finish. ')
+        if not args.focused:
+            print('Courses > Signals and Systems (semester 3) > Solutions.')
+        input('Close the tab and press Enter to finish. ')
 
 
 if __name__ == '__main__':

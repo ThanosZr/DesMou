@@ -381,7 +381,9 @@ async function studyLibrary(doc=document,initial=null){
                 }}
                 finally{if(current()&&!created&&!stale)copy.disabled=false;}
             });
-            copy.disabled=!snapshot.notes.length;area.append(copy,noteStatus);
+            if(typeof docsOpenEditor==='function'){
+                copy.disabled=!snapshot.notes.length;area.append(copy,noteStatus);
+            }
         }catch(e){if(alive)area.replaceChildren(el('p',studyWord('failed')));}
         finally{if(alive)readButton.disabled=false;}
     }
@@ -1810,7 +1812,10 @@ function presentStudy(doc,ref,exam,review,route,request,onReturn,parsed=studySec
                 }catch{if(alive){install.disabled=false;message.textContent=studyWord('mathFailed');}}
             };
             try{await api('/api/assets/install',{});if(alive)poll();}catch{if(alive){install.disabled=false;message.textContent=studyWord('mathFailed');}}
-        });notice.append(message,install);meta.after(notice);
+        });
+        notice.append(message);
+        if(typeof runJob==='function')notice.append(install);
+        meta.after(notice);
     });
     if(onReturn)studyImagePicker(dialog,statement,ref,el,act,controller.signal,urls);
     else statementImages=wfMarkdownFigures(statement,studyRef.figures,route,request,controller.signal,urls);

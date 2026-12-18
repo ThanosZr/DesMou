@@ -168,6 +168,17 @@ ASSETS = {'/': ('index.html', 'text/html; charset=utf-8'), '/app.js': ('app.js',
           '/file-viewer.js': ('file_viewer.js', 'text/javascript; charset=utf-8'),
           # D064 auxiliary window shell: no credential, no application state.
           '/viewhost.html': ('viewhost.html', 'text/html; charset=utf-8'), '/viewhost.js': ('viewhost.js', 'text/javascript; charset=utf-8')}
+READER_ASSETS = frozenset({
+    '/theme.css', '/docs.css', '/study.css', '/pdf-viewer.css', '/workflow.css',
+    '/markdown.js', '/study.js', '/pdf-viewer.js', '/workflow.js', '/brand/desmou/icon.svg',
+})
+READER_POSTS = frozenset({
+    '/api/session-claim', '/api/shutdown', '/api/pdf-preview', '/api/pdf-cancel', '/api/pdf-external',
+    '/api/workflow/board', '/api/workflow/board/open', '/api/workflow/published/open',
+    *('/api/workflow/study/' + action for action in (
+        'open', 'variant', 'matches', 'page', 'statement', 'statement/file', 'release', 'recent',
+        'reconnect', 'drafts', 'history', 'draft', 'notes', 'read', 'edit', 'attempt', 'note', 'search')),
+})
 ROOT = Path(__file__).resolve().parents[2] / 'web'
 # Bundled, licensed public scenery; kept out of the eager startup asset cache.
 OCEAN_MEDIA = {f'/ocean-drive/media/{name}': (ROOT / 'ocean-drive' / 'media' / name, mime)
@@ -198,7 +209,8 @@ class Server(ThreadingHTTPServer):
     # Pending connections hold no thread; the 8 request slots still bound concurrent work.
     request_queue_size = 64
 
-    def __init__(self, workspace_root=None):
+    def __init__(self, workspace_root=None, *, solutions=False):
+        self.solutions = solutions
         self.startup_profile = None
         self.workspace_root = workspace_root
         self.catalogue_slot = threading.BoundedSemaphore(1)
@@ -270,7 +282,8 @@ class Server(ThreadingHTTPServer):
         self.pm_slot = threading.BoundedSemaphore(1)
         self.navigator_models = NavigatorModels(workspace_root)
         self.ocr_models = OcrModels(workspace_root)  # USER D240: image → LaTeX, nothing loaded until asked  # USER D222: optional, nothing loaded until asked
-        self.chat.lan_resume()  # D202: only if the person left the local-network connection on
+        if not solutions:
+            self.chat.lan_resume()  # D202: only if the person left the local-network connection on
         # T007 slice 2 (D105/D106): the local search index, in memory, built on first use.
         self.search_slot = threading.BoundedSemaphore(1)
         self._search = None
@@ -297,7 +310,10 @@ class Server(ThreadingHTTPServer):
         self.pdf_texts, self.pdf_text_lock = OrderedDict(), threading.Lock()  # USER D231 (4): page texts by PDF hash
         self.pdf_external = ExternalPdfs()  # USER D231 (3): Chromium's viewer, on a click, while the renderer is missing
         self.scheduler = Scheduler({'demo': demo, **public_handlers(workspace_root), 'pdf-renderer-install': install_job})
-        self.assets = {p: ((ROOT / name).read_bytes(), mime) for p, (name, mime) in ASSETS.items()}
+        self.assets = {p: ((ROOT / name).read_bytes(), mime) for p, (name, mime) in ASSETS.items()
+                       if not solutions or p in READER_ASSETS}
+        if solutions:
+            self.solutions_reader()
         super().__init__(('127.0.0.1', 0), Handler)
         self.host = f'127.0.0.1:{self.server_port}'
         self.origin = 'http://' + self.host
@@ -399,6 +415,17 @@ class Server(ThreadingHTTPServer):
         listing['forum_host'] = host
         listing['forum_window'] = self.forum_window.status(self.browser_exe)
         return listing
+
+    def solutions_reader(self, *, demo=False):
+        """Install the separate entry point before launch. Never reuse a saved GitHub login."""
+        from desmou.workflow.auth import Credentials, MemoryStore
+        self.workflow.credentials = Credentials(MemoryStore())
+        for ext, mime in [('html', 'text/html'), ('css', 'text/css'), ('js', 'text/javascript')]:
+            name = 'solutions.' + ext
+            body = (ROOT / name).read_bytes()
+            if demo and ext == 'html':
+                body = body.replace(b'<html ', b'<html data-demo="true" ', 1)
+            self.assets['/' + name] = (body, mime + '; charset=utf-8')
 
     def issue_launch_ticket(self, ttl=30):
         """One-time ticket for the URL of a launched window. The launcher issues one; a test
@@ -610,8 +637,10 @@ class Handler(BaseHTTPRequestHandler):
                 self.server.startup_profile.mark('document' if self.path == '/' else 'asset')
             # D081: the sub-resources hold no credential or private data and each launch has a
             # fresh profile and port; the document itself always stays no-store.
-            cache = 'private, max-age=86400, immutable' if self.server.static_cache and self.path != '/' else 'no-store'
+            cache = 'private, max-age=86400, immutable' if self.server.static_cache and self.path not in ('/', '/solutions.html') else 'no-store'
             return self.reply(200, data, mime, cache=cache, policy=WORKER_POLICIES.get(self.path))
+        if self.server.solutions and not self.path.startswith(('/vendor/katex/', '/pdf-external/')):
+            return self.deny()
         if self.path.startswith('/vendor/katex/'):
             return documents_http.katex_asset(self)
         if self.path.startswith('/scene-assets/'):
@@ -788,6 +817,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         if not self.allowed(api=True, post=True):
+            return self.deny()
+        if self.server.solutions and self.path not in READER_POSTS:
             return self.deny()
         if self.path == '/api/inbox/import':
             return self.inbox_import()

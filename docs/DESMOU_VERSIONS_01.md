@@ -227,3 +227,7 @@ Guard Escape in study editors, release closed course and annotation views, move 
 ## 0.71.0 · 18/12/2026 · Refresh study matches
 
 D572–D575 on `lab-desmou-0.71.0-study-refresh` from certified main 0.70.0, including D571. [Explicit refresh](DESMOU_STUDY_REFRESH_071.md), [temporary solutions exercise](DESMOU_SOLUTIONS_DEMO_071.md), startup markers and OPT-094 HTTP status controls. Keep package identifier 0.5.0, schema 2 and workflows. Separate main approval required.
+
+## 0.72.0 · 18/12/2026 · Signed-out solutions reader
+
+**18/12/2026 · 0.72.0 · D576–D579.** [Signed-out solutions reader](DESMOU_SOLUTIONS_072.md) on `lab-desmou-0.72.0-solutions` from certified 0.71.0 main at `d65ee4f0`. Keep the full school application and one shared material format. Retain all labs, isolated 0.59, D450, D462, the media freeze and separate approval for main. [Offline figures and diagnostics](DESMOU_OPTIMIZATION_03.md). Package identifier 0.5.0 and schema 2 retained.

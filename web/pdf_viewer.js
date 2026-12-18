@@ -67,7 +67,7 @@ function pdfPanel(panel,t,onPageState){
     // T007 slice 8 (D144): SyncTeX of a compiled document (web/srcsync.js): marks and double click.
     const sync=typeof syncPdfMount==='function'?syncPdfMount(panel,t,{stage,image,status}):null;
     panel.pdfGoto=(p,z=t.zoom)=>change(p,z);
-    function syncControls(){page.value=String(t.page);page.max=String(pages??100000);zoom.value=String(t.zoom);counter.textContent='/ '+(pages??'?');prev.disabled=t.page<=1;next.disabled=pages!==null&&t.page>=pages;out.disabled=t.zoom<=10;inn.disabled=t.zoom>=1000;download.disabled=!connected||!!active||reading;}
+    function syncControls(){page.value=String(t.page);page.max=String(pages??100000);zoom.value=String(t.zoom);counter.textContent='/ '+(pages??'?');prev.disabled=t.page<=1;next.disabled=pages!==null&&t.page>=pages;out.disabled=t.zoom<=10;inn.disabled=t.zoom>=1000;if(!t.ref.file&&!t.ref.doc)download.disabled=!connected||!!active||reading;}
     function clearImage(){image.hidden=true;image.removeAttribute('src');if(objectURL){URL.revokeObjectURL(objectURL);objectURL=null;}delete panel.dataset.pdfReady;onPageState?.();notes?.draw();sync?.draw();tools?.clear();}
     function change(p,z){const nextPage=pdfBound(p,1,pages??100000,t.page),nextZoom=pdfBound(z,10,1000,t.zoom);if(nextPage===t.page&&nextZoom===t.zoom){syncControls();return;}t.page=nextPage;t.zoom=nextZoom;syncControls();dockChanged();load();}
     // Moving the view into another window (D064 adoptNode) while its raster decodes rejects
@@ -105,7 +105,10 @@ function pdfPanel(panel,t,onPageState){
             }while(performance.now()<deadline);
             if(!current())return;
             if(!response.ok){panel.dataset.pdfError='status:'+response.status;const missing=response.status===503?(await response.json().catch(()=>null))?.renderer:null;if(!current())return;
-                if(PDF_RENDERER_MISSING.includes(missing)){panel.dataset.pdfError='renderer:'+missing;status.textContent=pdfWord('r_'+missing);install.hidden=!PDF_INSTALLABLE.includes(missing);external.hidden=false;return;}
+                if(PDF_RENDERER_MISSING.includes(missing)){panel.dataset.pdfError='renderer:'+missing;status.textContent=typeof runJob!=='function'&&PDF_INSTALLABLE.includes(missing)?
+                    (lang==='el'?'Ο προβολέας PDF δεν είναι εγκατεστημένος. Άνοιξε το τοπικό αντίγραφο στο πρόγραμμα περιήγησης ή εγκατάστησε τον προβολέα στο πλήρες DesMou.':
+                    'The PDF renderer is unavailable. Open the local copy in your browser or install the renderer in the full DesMou.'):pdfWord('r_'+missing);
+                    install.hidden=typeof runJob!=='function'||!PDF_INSTALLABLE.includes(missing);external.hidden=false;return;}
                 status.textContent=pdfWord(response.status===404?'missing':response.status===400?'invalid':'unavailable');return;}
             const count=Number(response.headers.get('X-DesMou-Pages')),actual=Number(response.headers.get('X-DesMou-Page'));
             if(!Number.isSafeInteger(count)||count<1||count>100000||actual!==Math.min(requestedPage,count)||response.headers.get('Content-Type')!=='image/png')throw Error('invalid raster response');

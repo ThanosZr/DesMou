@@ -24,6 +24,16 @@ def _summary(durations):
     return {**distribution([v * 1000 for v in durations]), 'total_ms': _ms(sum(durations))}
 
 
+def event_drift(requested, actual):
+    # Compare each completed wait with its own request. Keep early wakes signed
+    # (including cancellation). Never divide a partial run by the planned 80.
+    deltas = [_ms(observed - target) for target, observed in zip(requested, actual, strict=True)]
+    return dict(by_step_ms=deltas, over_20_ms=sum(d > 20 for d in deltas),
+                over_100_ms=sum(d > 100 for d in deltas),
+                worst_step=1 + deltas.index(max(deltas)) if deltas else None,
+                total_ms=_ms(sum(actual) - sum(requested)))
+
+
 class _TimedEvent:
     def __init__(self, event, clock):
         self.event, self.clock = event, clock
@@ -142,6 +152,7 @@ class MixedTiming:
                       handler_ms=_ms(stop-start), submit_to_exit_ms=_ms(ended-created),
                       remaining_at_exit_ms=_ms(deadline-ended), requested_ms=_ms(sum(steps.requested)),
                       waits=_summary(steps.waits), event_waits=_summary(steps.measured.event.durations),
+                      event_drift=event_drift(steps.requested, steps.measured.event.durations),
                       cancellation_checks=_summary(steps.measured.checks),
                       progress_updates=_summary(steps.updates),
                       whole_steps=_summary(steps.step_durations),

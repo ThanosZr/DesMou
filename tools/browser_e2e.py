@@ -69,9 +69,9 @@ def foreign_request(url, origin):
     return (target.scheme, target.netloc) != (origin.scheme, origin.netloc)
 
 @contextmanager
-def running_server(root):
+def running_server(root, *, solutions=False):
     from desmou.api.server import Server
-    server = Server(Path(root).resolve(strict=True))  # macOS: the real path of the temporary folder (USER D257)
+    server = Server(Path(root).resolve(strict=True), solutions=solutions)  # macOS: the real path of the temporary folder (USER D257)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:

@@ -3,7 +3,7 @@
 // and image decoder. Intercept the raster, never change the shipped viewer.
 const {chromium}=require('playwright');
 const fs=require('node:fs'),cp=require('node:child_process'),assert=require('node:assert/strict');
-const {origin,secret,arm,stride,routing,...material}=JSON.parse(fs.readFileSync(0,'utf8'));
+const {origin,secret,arm,stride,routing,idleMs,...material}=JSON.parse(fs.readFileSync(0,'utf8'));
 
 function mountProbe({arm,material}){
     const panel=document.createElement('section');
@@ -171,6 +171,14 @@ async function run(){
                 ...(routing?{routing,observed,intercepted,blockMs,missedBlocks}:{}),...await memory(system),
                 ...await page.evaluate(()=>redrawProbe.stats()),...await cdp.send('Memory.getDOMCounters')});
             completed++;
+        }
+        if(idleMs){
+            phase='idle';
+            const start=performance.now();
+            await page.waitForTimeout(idleMs);
+            const sample=await memory(system);
+            rows.push({idleMs:performance.now()-start,observed,intercepted,...sample,
+                ...await page.evaluate(()=>redrawProbe.stats())});
         }
         phase='cleanup';
         assert.equal(await page.evaluate(()=>{

@@ -148,7 +148,7 @@ def packaged_tls(data_root, platform=None):
         return None  # HTTPS then fails closed on the certificate; offline use is unaffected
 
 
-def launch(tab=False, lang='en', smoke=False, window=False):
+def launch(tab=False, lang='en', smoke=False, window=False, *, solutions=False):
     profile_startup = smoke and os.environ.get('DESMOU_STARTUP_PROFILE') == '1'
     phases = {}
     last = time.perf_counter()
@@ -174,11 +174,11 @@ def launch(tab=False, lang='en', smoke=False, window=False):
         print('DesMou smoke check: %s.' % error, file=sys.stderr)
         return 2
     packaged_tls(data_root)
-    s = Server(data_root)
+    s = Server(data_root, solutions=True) if solutions else Server(data_root)
     options = launch_options(data_root)  # D076/D081 opt-in; defaults on a missing or broken store
     s.static_cache = bool(options.get('static_cache'))
     s.browser_exe = exe  # R56: the Forum window uses the same Chromium (None otherwise: the system browser)
-    if host == 'window' and detail == 'edgechromium':
+    if not solutions and host == 'window' and detail == 'edgechromium':
         embedded.prepare_window_styles(s.assets)
     s.app_host = host  # USER D257: the page offers what this window can do (separate windows: only 'app' and 'tab')
     switches = launch_switches(options)
@@ -192,7 +192,8 @@ def launch(tab=False, lang='en', smoke=False, window=False):
     profile = tempfile.TemporaryDirectory(prefix='desmou-profile-')
     phase('profile_creation_ms')
     # D080: only a one-time ticket goes into the browser's command line, never the session.
-    url = s.origin + '/#boot:' + s.issue_launch_ticket() + ':' + lang
+    page = '/solutions.html' if solutions else '/'
+    url = s.origin + page + '#boot:' + s.issue_launch_ticket() + ':' + lang
     # D064: separate windows are same-realm auxiliary documents of this app window. The
     # earlier separate-Chromium host stays available only behind an explicit flag.
     if host == 'app' and not smoke and os.environ.get('DESMOU_NATIVE_WINDOWS') == '1':

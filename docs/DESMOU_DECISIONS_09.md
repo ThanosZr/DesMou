@@ -359,3 +359,13 @@ Keep the existing order, concurrent 80 steps and 12 uncached frames, 10 s schedu
 | D573 | 18/12/2026 | IMPLEMENTED | Invalidate progress, previews and old actions on a detected conflict. Only explicit refresh can re-anchor a summary to the same checked publication and return to page one. Require another choice for progress or study. [S007](DESMOU_STUDY_REFRESH_071.md). |
 | D574 | 18/12/2026 | OWNER DIRECTION / LOCAL EXERCISE | Keep the complete school workspace. Plan a smaller solutions view using the same files and reader. The [temporary example](DESMOU_SOLUTIONS_DEMO_071.md) uses the existing workspace, local synthetic files and simulated reviews. No live integration or R52 submission. |
 | D575 | 18/12/2026 | DIAGNOSTICS | Record receipt of a connection and a GET independently of ticket authentication. Keep the 17 timings and limits. [OPT-094](DESMOU_OPTIMIZATION_03.md) compares matched requests with HTTP 404 in a disposable server only. |
+
+## 18 December 2026 · 0.72.0 · Focused reading
+
+**D576 · Verified base.** Main and the retained 0.71.0 lab matched `d65ee4f0d48b71e2051da9df8d5a31bbd8216245`, tree `7ab83db5c57f50e29ea82d3e78d6d512f0a34c0a`. Verified all 24 successful push checkouts without rerunning them. [Foundation](https://github.com/ThanosZr/DesMou/actions/runs/50194279658), [Package](https://github.com/ThanosZr/DesMou/actions/runs/50194279725), [Portable](https://github.com/ThanosZr/DesMou/actions/runs/50194279757), [Browser](https://github.com/ThanosZr/DesMou/actions/runs/50194279647). New lab only.
+
+**D577 · Owner direction and implementation.** Keep the full school application. Offer a [focused reader](DESMOU_SOLUTIONS_072.md) without a login or introduction using the same board, source paths and local studies. Explicit refresh. Show what stays local and when GitHub is contacted. No LAN resume, account reuse or submission routes in this mode. Deployment and source mapping remain open.
+
+**D578 · Offline figures.** Cache only verified published figures that were requested. Require a matching listing and verify both digests. Preserve the existing source, revision, disclosure and attachment checks. Never grant a PR a cache hit on the published image path.
+
+**D579 · Measurements.** Track per-wait delay in the mixed PDF run, the missing paint callback and visibility on smoke failure, and local group setup over HTTP. Drain the test server before cleanup. Keep deadlines, load and the 17-field profile. [OPT-094](DESMOU_OPTIMIZATION_03.md) separates idle recovery from the active fit.

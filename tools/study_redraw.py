@@ -93,12 +93,22 @@ def summarize(rows, stride, arm=None, routing=None):
     return summary
 
 
-def measure(arm, stride, data, png, routing=None):
+def idle_changes(rows, idle, delay):
+    """Idle snapshots are separate from the six active samples."""
+    end = rows[-1]
+    if idle['idleMs'] < delay or any(idle[k] != end[k] for k in (
+            'observed', 'intercepted', 'processes', 'wire', 'bodies', 'draws', 'loads', 'checks',
+            'clears', 'urls', 'ok', 'textErrors', 'textRequests', 'hasText')):
+        raise ValueError('work or processes changed during idle')
+    return {key: idle[key] - end[key] for key in ('browser', 'renderer', 'GPU')}
+
+
+def measure(arm, stride, data, png, routing=None, idle_ms=0):
     with tempfile.TemporaryDirectory() as root, offline_public_sources():
         seed(root, courses_panel='popup')
         with running_server(root) as server:
             choose(server, intro=False)
-            options = dict(origin=server.origin, secret=server.secret, arm=arm, stride=stride, routing=routing,
+            options = dict(origin=server.origin, secret=server.secret, arm=arm, stride=stride, routing=routing, idleMs=idle_ms,
                            file=hashlib.sha256(data).hexdigest(), digest=hashlib.sha256(png).hexdigest(),
                            png=base64.b64encode(png).decode('ascii'))
             if arm in PDF_ARMS:
@@ -115,7 +125,11 @@ def measure(arm, stride, data, png, routing=None):
                                  input=json.dumps(options), text=True, stdout=subprocess.PIPE,
                                  timeout=240, check=True)
     rows = json.loads(run.stdout)
+    idle = rows.pop() if idle_ms else None
     summary = summarize(rows, stride, arm, routing)
+    if idle_ms:
+        summary['idle_delta_kib'] = idle_changes(rows, idle, idle_ms)
+        summary['idle'] = idle
     print(json.dumps(dict(arm=arm, samples=rows, private_memory=summary)), flush=True)
 
 
@@ -125,7 +139,11 @@ def main():
     parser.add_argument('--smoke', action='store_true', help='five cycles per arm, no slope')
     parser.add_argument('--routes', action='store_true',
                         help='compare routed/direct then direct/routed at equal pacing for each PDF arm')
+    parser.add_argument('--status', action='store_true',
+                        help='four fresh direct sessions, 200/404/404/200, read every body, measure idle')
     args = parser.parse_args()
+    if args.status and (args.arms or args.routes):
+        parser.error('--status has its own fixed sequence')
     if sys.platform != 'win32':
         parser.error('this private-memory measurement needs Windows')
     arms = args.arms or (*ARMS, *reversed(ARMS))
@@ -135,6 +153,10 @@ def main():
         parser.error('specify PDF arms for --routes')
     data = fixture()
     png = scan_pages(data, 5, 4)[1, 90]['png']
+    if args.status:
+        for arm in ('consume', 'consume404', 'consume404', 'consume'):
+            measure(arm, 1 if args.smoke else 100, data, png, 'direct', 1000 if args.smoke else 30000)
+        return
     for arm in arms:
         for routing in (('routed', 'direct', 'direct', 'routed') if args.routes else (None,)):
             measure(arm, 1 if args.smoke else 100, data, png, routing)

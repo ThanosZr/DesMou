@@ -12,6 +12,17 @@ class StudyRedraw(unittest.TestCase):
                      browser=42, renderer=5000 if not i else 300+5*i, GPU=900-10*i)
                 for i in range(6)]
 
+    def test_idle_must_preserve_work_and_stay_out_of_fit(self):
+        from tools.study_redraw import idle_changes
+        rows = self.series()
+        rows[-1].update(observed=4001, intercepted=0, wire=4001, bodies=4001, ok=1,
+                        textErrors=4000, textRequests=1, hasText=True)
+        idle = dict(rows[-1], idleMs=30100, renderer=250, GPU=870)
+        self.assertEqual(idle_changes(rows, idle, 30000), dict(browser=0, renderer=-75, GPU=20))
+        for key in ('idleMs', 'observed', 'processes', 'bodies', 'loads', 'textErrors'):
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                idle_changes(rows, dict(idle, **{key: 0}), 30000)
+
     def test_baseline_outside_fit_and_no_smoke_fit(self):
         report = summarize(self.series(), 100)
         self.assertEqual(report['renderer'], dict(initial_kib=5000, final_kib=325, kib_per_100=5))

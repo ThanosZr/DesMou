@@ -42,6 +42,17 @@ class Profile(unittest.TestCase):
                 p.fail(bad)
         self.assertEqual(p.failure, 'catalogue_finish')
 
+    def test_paint_callback_and_visibility_are_closed_categories(self):
+        p = StartupProfile()
+        for frame in ('first', 'second'):
+            for visibility in ('visible', 'hidden'):
+                key = 'paint_' + frame + '_' + visibility
+                p.fail(key)
+                self.assertEqual(p.diagnostic()['failure'], key)
+        for key in ('paint_third_visible', 'paint_first_url', 'paint_first_hidden_private'):
+            with self.assertRaises(ValueError):
+                p.fail(key)
+
     def test_redacted_diagnostic(self):
         p = StartupProfile(); p.mark('spawn'); p.fail('paint')
         self.assertEqual(p.diagnostic(), {'markers':['spawn'],'failure':'paint'})

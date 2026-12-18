@@ -20,6 +20,7 @@ class StartupProfile:
 
     def fail(self, stage):
         if stage not in ('layout', 'catalogue', 'paint', 'bootstrap',
+                         'paint_first_hidden', 'paint_second_hidden', 'paint_first_visible', 'paint_second_visible',
                          'catalogue_busy', 'catalogue_fetch', 'catalogue_http', 'catalogue_decode',
                          'catalogue_429', 'catalogue_503', 'catalogue_apply', 'catalogue_render',
                          'catalogue_views', 'catalogue_finish'):

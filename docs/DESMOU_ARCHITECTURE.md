@@ -252,3 +252,9 @@ The main session sends the D562 query with exactly one selector. Use `before` fo
 ## 0.71.0 · Explicit refresh of study matches
 
 [Refresh](DESMOU_STUDY_REFRESH_071.md) is a distinct summary request with a stable original ID, public figure-set fingerprint and required statement slots. Under the workflow lock the server reads the original revision, verifies the same source and complete listing and returns the first page with current revision guards. Explicit selection of the original, a current variant or an older match rechecks its guard. A same-origin channel can invalidate visible revisions. It conveys only an obsolete revision identifier and grants no read authority. Keep publication, local study and disclosure state separate. The [solutions exercise](DESMOU_SOLUTIONS_DEMO_071.md) substitutes a local repository and disposable profile at startup. It shares the normal UI, publication reader and local study path.
+
+## 0.72.0 · Signed-out reader
+
+`--solutions` starts the loopback server with a small static asset set and an allowlist for the launch, local study, board, PDF and shutdown operations. Session claim and origin checks are unchanged. The reader skips LAN resume and uses empty temporary credentials. The normal launcher keeps the full school environment. The two share a profile, repository settings, local board cache, study editor and revision guards. No new schema or service. [Usage and data flows](DESMOU_SOLUTIONS_072.md).
+
+The separate public figure cache at `community/figures` uses the Markdown cache's atomic writer, revalidation and most-recent access ordering. Up to 32 entries and 64 MiB of payload, plus 32 bytes per digest. Each display still requires an allowed relative path and matching Git blob in the current listing. Recheck size, SHA-256, Git blob and supported image magic. PR figures bypass this cache. Preserve deferred loading for hidden solutions.

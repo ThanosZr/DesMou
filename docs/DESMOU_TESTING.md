@@ -269,3 +269,7 @@ For the [startup and workspace correction](DESMOU_STUDY_PROGRESS_070.md#startup-
 ## 0.71.0 · S007 and startup diagnostics
 
 See [test cases and results](DESMOU_STUDY_REFRESH_071.md). At 390 px check both languages, actual writes in another window, stale requests without a notification, old detached buttons, multiple visible counts, pagination, keyboard focus and a second conflict. Never disclose a count, private field or solution automatically. Run the signed-out [exercise](DESMOU_SOLUTIONS_DEMO_071.md) on synthetic data. Reject mixing refresh and selection. Check launch markers on a rejected GET before authentication and verify the successful 17-field profile. Keep mixed PDF deadlines and check [OPT-094](DESMOU_OPTIMIZATION_03.md) error, byte and process controls separately.
+
+## 0.72.0 · D576–D579
+
+Run `python -m unittest tests.test_study tests.test_pdf_mixed tests.test_study_redraw tests.test_startup_profile tests.test_pm_groups.HTTP`, `node tests/test_web_globals_js.js` and `python -m tools.study_e2e`. Check [the same example](DESMOU_SOLUTIONS_072.md) in both views. The browser exercise adds two 390 px launches with no PDF, keyboard operation, corrections, a saved draft and an offline reopen with GitHub client construction blocked. Verify the title, image and hidden steps. Check PDF fallback independently and keep the full editor and installation tests. For D579 inspect event_drift, group_rehearsal_http_ms and paint callback labels on failures. The 10 s job, 80 waits, 12 frames and 5 s paint gate remain unchanged.

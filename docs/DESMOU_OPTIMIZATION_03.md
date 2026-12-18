@@ -210,3 +210,20 @@ Run `python -m tools.study_redraw --routes headers404 consume404`. The first aut
 | consume404 | 41639.2 | 39332.4 | 39854.4 | 40921.6 |
 
 The separation by body consumption persists in both routing modes. Compare the earlier successful rows above. Different session times, concurrent development and two repetitions per cell limit inference. These results do not establish a leak or isolate a status effect. Next interleave successful and failed blocks across fresh sessions, sample idle recovery by process including GPU, and keep body policy and work fixed. No runtime cache or timeout change.
+
+### 0.72.0 · Focused reader and OPT-094
+
+The focused example loads 13 static entries (395,942 bytes) on the local server. A full application server for the same profile holds 130 (2,964,035 bytes). This is an asset count and payload comparison. It excludes Python objects, browser allocations, dynamic responses, optional packages and streaming media.
+
+`python -m tools.study_redraw --status` ran four fresh direct Windows Chrome 159.0.8154.59 sessions. Same fixture, read every body, initial successful text load, five paced 100-cycle blocks with eight loads per cycle, no missed blocks. The middle two sessions returned 404 for all 4,000 repeated requests. The six active samples per session retain D575 controls. Sample again after 30 seconds idle without another pressure notification. Check unchanged work and process counts and exclude idle from the fit.
+
+| Repeated status | Renderer slope | GPU slope | Renderer idle change | GPU idle change |
+| --- | ---: | ---: | ---: | ---: |
+| 200 | 38520.8 | -2849.2 | -2148 | -285460 |
+| 404 | 41655.2 | -1551.6 | -1412 | -284668 |
+| 404 | 40629.2 | -2369.2 | -1652 | -284356 |
+| 200 | 36876.4 | -2437.2 | -1484 | -284780 |
+
+Slopes are private KiB per 100 cycles. Idle changes are private KiB from the last active point to the idle sample. GPU process memory falls substantially during idle. Renderer memory remains close to its last active level. The two 404 slopes are higher than the two 200 slopes here. The small sample, sequence and concurrent local work do not establish causality or a leak. Next distinguish retention after panel disposal from idle with the panel mounted, reversing the sequence. No viewer cache policy change from this experiment.
+
+For the mixed PDF fixture inspect signed event wait minus requested milliseconds, the largest step and counts above 20 and 100 ms of excess. A cancelled wait can wake early. In the smoke profile the existing paint deadline reports which callback is still missing and document visibility at timeout. A callback is only a scheduling signal, not proof of pixels on screen.

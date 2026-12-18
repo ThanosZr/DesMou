@@ -5,7 +5,8 @@ They are public data from GitHub, not the person's: they never go into the priva
 ``<root>/community/files/<sha256>`` holds at most MAX_FILES files and MAX_TOTAL bytes, the least recently
 opened going first. The viewer names such a file like a private one (``{file: sha256, name}``); the backend
 looks it up by hash, never by a path. Study Markdown has its own limit of 32 sources
-(1 MiB each plus a 32-byte digest) under community/sources, keyed by Git blob.
+(1 MiB each plus a 32-byte digest) under community/sources, keyed by Git blob. Published figures use a separate
+32-entry, 64 MiB cache. Both limits exclude the 32-byte digests for figures.
 """
 import hashlib
 from contextlib import suppress
@@ -16,7 +17,7 @@ from threading import RLock
 from uuid import uuid4
 
 from desmou.library import default_root, directory
-from desmou.workflow.package import MAX_MARKDOWN
+from desmou.workflow.package import MAX_FILE, MAX_MARKDOWN
 from desmou.workflow.key import git_blob_sha
 
 SHA = re.compile(r'[0-9a-f]{64}')
@@ -100,9 +101,15 @@ class CommunityFiles:
 
     def listed_source(self, blob, size):
         """Only for a pinned, published study. Recheck bytes before parsing."""
-        if (not BLOB.fullmatch(blob) or type(size) is not int or not 0 < size <= MAX_MARKDOWN):
+        return self._listed('sources', blob, size, MAX_MARKDOWN)
+
+    def listed_figure(self, blob, size):
+        return self._listed('figures', blob, size, MAX_FILE)
+
+    def _listed(self, kind, blob, size, limit):
+        if not BLOB.fullmatch(blob) or type(size) is not int or not 0 < size <= limit:
             return None
-        folder = self.folder.parent / 'sources'
+        folder = self.folder.parent / kind
         path = folder / blob
         with self.lock, suppress(OSError):
             if (folder.parent.is_symlink() or folder.is_symlink() or path.is_symlink()
@@ -118,10 +125,15 @@ class CommunityFiles:
 
     def keep_source(self, blob, data):
         """Best effort. Only verified source bytes, never notes or drafts."""
-        if (not BLOB.fullmatch(blob) or not 0 < len(data) <= MAX_MARKDOWN
-                or git_blob_sha(data) != blob):
+        self._keep('sources', blob, data, MAX_MARKDOWN)
+
+    def keep_figure(self, blob, data):
+        self._keep('figures', blob, data, MAX_FILE)
+
+    def _keep(self, kind, blob, data, limit):
+        if not BLOB.fullmatch(blob) or not 0 < len(data) <= limit or git_blob_sha(data) != blob:
             raise ValueError('invalid source')
-        folder = self.folder.parent / 'sources'
+        folder = self.folder.parent / kind
         with self.lock, suppress(OSError, ValueError):
             directory(folder.parent)
             directory(folder)
@@ -140,8 +152,12 @@ class CommunityFiles:
             older = sorted((p for p in folder.iterdir() if BLOB.fullmatch(p.name)
                             and p != path and not p.is_symlink() and p.is_file()),
                            key=lambda p: p.stat().st_mtime_ns, reverse=True)
-            for entry in older[MAX_SOURCES - 1:]:
-                entry.unlink(missing_ok=True)
+            remaining = 64 * 1024 * 1024 - len(data)
+            for index, entry in enumerate(older):
+                if kind == 'figures':
+                    remaining -= max(0, entry.stat().st_size - 32)
+                if index >= MAX_SOURCES - 1 or remaining < 0:
+                    entry.unlink(missing_ok=True)
 
     @staticmethod
     def _verified(path, sha, limit):

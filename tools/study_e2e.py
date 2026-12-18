@@ -616,6 +616,77 @@ def run(browser, server, fake, screenshots=None):
             'private_shelf_edit': True, 'independent_step_conflicts': True, 'local_revision_search': True, 'private_notes_to_editor': True}
 
 
+def signed_out_reader(browser):
+    from playwright.sync_api import expect
+    from tools.solutions_demo import exercise
+    from unittest.mock import patch
+
+    # A separate temporary profile. Use the same board and real endpoints.
+    with exercise(pdf=False, focused=True) as app:
+        context = browser.new_context(viewport={'width': 390, 'height': 844}, reduced_motion='reduce')
+        errors, foreign, paths = [], [], []
+
+        def observe(request):
+            if foreign_request(request.url, urlsplit(app.origin)):
+                foreign.append(request.method)
+            paths.append(urlsplit(request.url).path)
+
+        context.on('request', observe)
+        page = context.new_page()
+        page.on('pageerror', lambda e: errors.append(type(e).__name__))
+
+        def visit(lang):
+            page.goto(app.origin + '/solutions.html#boot:' + app.issue_launch_ticket() + ':' + lang)
+            first = page.locator('[data-stage=stamped] [data-study-open]')
+            expect(first).to_be_visible()
+            assert page.evaluate("() => !location.hash && document.documentElement.scrollWidth <= innerWidth")
+            assert not page.locator('#statement button').count()
+            return first
+
+        try:
+            first = visit('el')
+            assert [p for p in paths if p.startswith('/api/')] == ['/api/session-claim', '/api/workflow/board']
+            assert '/app.js' not in paths and '/ocean.js' not in paths
+            page.locator('#privacy').press('Enter')
+            expect(page.locator('#data')).to_be_visible()
+            page.keyboard.press('Escape')
+            expect(page.locator('#data')).to_be_hidden()
+            page.locator('#query').fill('συνελιξη')
+            expect(page.locator('#list article')).to_have_count(1)
+            page.locator('[data-stage=changes] .wf-bcomments summary').press('Enter')
+            expect(page.locator('[data-stage=changes] .wf-bc-body')).to_contain_text('όρια')
+            page.locator('#query').fill('')
+            page.locator('[data-filter=published]').press('Space')
+            first.press('Enter')
+            dialog = page.locator('dialog[data-study]')
+            image = dialog.locator('.study-statement img.md-figure')
+            expect(image).to_be_visible()
+            expect(dialog.locator('[data-study-steps]')).to_be_hidden()
+            dialog.locator('.study-try').click()
+            draft = dialog.locator('[data-study-attempt]')
+            draft.fill('Local sample')
+            with page.expect_response(lambda response: response.url.endswith('/study/attempt')) as saving:
+                draft.press('Control+s')
+            assert saving.value.ok
+            expect(dialog.locator('.study-attempt [role=status]')).to_have_text('Αποθηκεύτηκε σε αυτή την έκδοση.')
+            dialog.locator('header button').first.click()
+            expect(dialog).to_have_count(0)
+            with patch.object(app.workflow, 'client', side_effect=AssertionError('unexpected network')) as network:
+                visit('en').press('Enter')
+                expect(image).to_be_visible()
+                expect(draft).to_have_value('Local sample')
+                expect(dialog.locator('[data-study-steps]')).to_be_hidden()
+                dialog.locator('[data-study-reveal]').click()
+                expect(dialog.locator('[data-study-steps]')).to_contain_text('4/3')
+                network.assert_not_called()
+            assert not errors and not foreign
+            assert not app.workflow.credentials.public()['signed_in']
+        finally:
+            context.close()
+    return {'languages': ['el', 'en'], 'width': 390, 'pdf': False, 'offline_reopen': True,
+            'foreign_requests': 0}
+
+
 def main():
     from playwright.sync_api import sync_playwright
     p = argparse.ArgumentParser(description=__doc__)
@@ -645,6 +716,7 @@ def main():
                 browser = launch(pw, **({'executable_path': args.browser} if args.browser else {}))
                 try:
                     result = run(browser, server, fake, args.screenshots)
+                    result['solutions_reader'] = signed_out_reader(browser)
                 finally:
                     browser.close()
     finally:

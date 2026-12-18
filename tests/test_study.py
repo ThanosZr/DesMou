@@ -1415,6 +1415,84 @@ class Study(unittest.TestCase):
 
 
 class SolutionsExercise(unittest.TestCase):
+    def test_focused_launcher_uses_a_separate_document_and_ignores_saved_login(self):
+        from unittest.mock import patch
+        from desmou import __main__ as entry
+        from tools.browser_e2e import running_server
+        with patch('desmou.legacy.migrate', return_value=[]), patch(
+                'desmou.api.launcher.launch', return_value=0) as launch:
+            self.assertEqual(entry.main(['--solutions', '--lang', 'el']), 0)
+            launch.assert_called_once_with(lang='el', solutions=True)
+        with tempfile.TemporaryDirectory() as root, running_server(root) as server:
+            self.assertNotIn('/solutions.html', server.assets)
+            original = server.assets['/']
+            saved = Credentials(MemoryStore())
+            server.workflow.credentials = saved
+            with patch.object(saved, 'token', side_effect=AssertionError('saved account used')):
+                server.solutions_reader()
+                self.assertIsNot(server.workflow.credentials, saved)
+                self.assertIsNone(server.workflow.credentials.token(None))
+            self.assertEqual(server.assets['/'], original)
+            html = server.assets['/solutions.html'][0]
+            self.assertIn(b'/study.js', html)
+            self.assertNotIn(b'data-demo', html)
+            self.assertNotIn(b'/app.js', html)
+
+    def test_reader_only_server_does_not_resume_lan_or_offer_other_apis(self):
+        import http.client
+        from unittest.mock import patch
+        from tools.browser_e2e import running_server
+        with tempfile.TemporaryDirectory() as root, patch('desmou.api.chat.ChatAPI.lan_resume') as resume, \
+                running_server(root, solutions=True) as server:
+            resume.assert_not_called()
+            self.assertIn('/solutions.html', server.assets)
+            self.assertNotIn('/', server.assets)
+            self.assertNotIn('/app.js', server.assets)
+            headers = {'Origin': server.origin, 'X-DesMou-Session': server.secret, 'Content-Type': 'application/json'}
+            for method, path in [('GET', '/'), ('GET', '/api/documents'), ('POST', '/api/github/status'),
+                                 ('POST', '/api/workflow/submit'), ('POST', '/api/workflow/study/document')]:
+                conn = http.client.HTTPConnection('127.0.0.1', server.server_port, timeout=5)
+                try:
+                    conn.request(method, path, body=b'{}' if method == 'POST' else None, headers=headers)
+                    self.assertEqual(conn.getresponse().status, 403, path)
+                finally:
+                    conn.close()
+
+    def test_signed_out_without_pdf_offline_after_restart_and_corrupt_figure(self):
+        from unittest.mock import patch
+        from tools.solutions_demo import exercise, BODY
+        with exercise(pdf=False) as app:
+            api = app.workflow
+            exam, = api.board_state({'refresh': False})['items']
+            self.assertFalse(exam['statement'])
+            row, = exam['solutions']
+            self.assertEqual(row['format'], 'markdown')
+            source = dict(path=row['path'], sha=row['sha'])
+            ref = api.published_open(source, study_source=True)
+            api.study_attempt(dict(id=ref['study']['id'], expected=ref['study']['revision'], text='Private'))
+            name, blob = next(iter(ref['figures'].items()))
+            query = dict(path=row['path'], sha=blob, figure=name)
+            mime, image = api.published_open(query)
+            self.assertEqual(mime, 'image/png')
+            fresh = WorkflowAPI(app.workspace_root, credentials=Credentials(MemoryStore()))
+            fresh.community = CommunityFiles(app.workspace_root)
+            with patch.object(fresh, 'client', side_effect=AssertionError('network')) as network:
+                self.assertEqual(fresh.board_state({'refresh': False})['items'], [exam])
+                reopened = fresh.published_open(source, study_source=True)
+                self.assertEqual(reopened['text'], BODY)
+                self.assertEqual(reopened['study']['value']['attempt'], 'Private')
+                self.assertEqual(fresh.published_open(query), (mime, image))
+                with self.assertRaises(Problem):
+                    fresh.published_open(dict(query, sha='0'*40))
+                network.assert_not_called()
+            cache = fresh.community
+            self.assertIsNone(cache.listed_source(blob, len(image)))
+            self.assertIsNone(cache.listed_figure(blob, len(image)+1))
+            (app.workspace_root / 'community' / 'figures' / blob).write_bytes(b'x'*(32+len(image)))
+            self.assertIsNone(cache.listed_figure(blob, len(image)))
+            self.assertEqual(api.published_open(query), (mime, image))
+            self.assertEqual(cache.listed_figure(blob, len(image)), image)
+
     def test_signed_out_course_has_both_review_states_and_disposable_notes(self):
         from tools.solutions_demo import exercise, BODY
         with exercise() as app:

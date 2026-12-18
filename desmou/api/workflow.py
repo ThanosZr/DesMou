@@ -603,9 +603,16 @@ class WorkflowAPI:
                            and f['sha'] == request['sha']), None) if markdown else None
             if figure is None:
                 raise Problem(404, 'that file is not in the last list')
-            data = self._read_blob(repo, figure, package.MAX_FILE, 'the file is larger than 10 MiB: open it on GitHub')
+            # Only published images from the checked listing. Never reuse PR attachments here.
+            cache = self.community if 'number' not in request else None
+            data = cache.listed_figure(figure['sha'], figure['size']) if cache else None
+            hit = data is not None
+            if not hit:
+                data = self._read_blob(repo, figure, package.MAX_FILE, 'the file is larger than 10 MiB: open it on GitHub')
             for magic, ext in IMAGE_MAGIC:
                 if ext != '.pdf' and data.startswith(magic):
+                    if cache and not hit and len(data) == figure['size']:
+                        cache.keep_figure(figure['sha'], data)
                     return ('image/png' if ext == '.png' else 'image/jpeg'), data
             raise Problem(409, 'the figure is not a PNG or JPEG')
         if 'sha' in request and request['sha'] != item['sha']:

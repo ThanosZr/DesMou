@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>DesMou</title>
+<link rel="icon" type="image/svg+xml" href="/brand/desmou/icon.svg">
+<link rel="stylesheet" href="/theme.css">
+<link rel="stylesheet" href="/pdf-viewer.css">
+<link rel="stylesheet" href="/workflow.css">
+<link rel="stylesheet" href="/docs.css">
+<link rel="stylesheet" href="/study.css">
+<link rel="stylesheet" href="/solutions.css">
+<script defer src="/markdown.js"></script>
+<script defer src="/pdf-viewer.js"></script>
+<script defer src="/workflow.js"></script>
+<script defer src="/study.js"></script>
+<script defer src="/solutions.js"></script>
+</head>
+<body>
+<div id="reader">
+<header class="bar">
+    <strong class="brand"><img alt="" width="31" height="31" src="/brand/desmou/icon.svg">DesMou</strong>
+    <button id="privacy" data-word="privacy"></button>
+    <button id="locale"></button>
+    <button id="quit" data-word="exit" hidden></button>
+</header>
+<main>
+    <p id="demo" data-word="demo" hidden></p>
+    <div class="line"><h1 data-word="title"></h1><div id="shelf" class="line"></div></div>
+    <div id="source" class="line">
+        <span id="origin"></span><button id="refresh" disabled></button>
+    </div>
+    <p id="message" role="status"></p>
+    <section id="browse" hidden>
+        <div class="pickers">
+            <label><span data-word="course"></span><select id="course"></select></label>
+            <label><span data-word="period"></span><select id="exam"></select></label>
+            <label><span data-word="search"></span><input id="query" type="search" maxlength="120"></label>
+        </div>
+        <div class="line exam"><div id="filters" role="group"></div><div id="statement"></div></div>
+        <p id="count" role="status"></p>
+        <div id="list"></div>
+        <div id="pages" class="line"></div>
+    </section>
+    <p id="empty" hidden></p>
+    <footer><span id="hint"></span><a href="https://github.com/ThanosZr/DesMou" target="_blank" rel="noopener noreferrer" data-word="code"></a></footer>
+</main>
+</div>
+<dialog id="data"><h2 data-word="privacy"></h2><div id="policy"></div><button data-word="close" autofocus></button></dialog>
+</body>
+</html>

@@ -5,13 +5,13 @@ The authors have names that are not in `chat.NAMES`. The local transport is not 
 import http.client
 import json
 import tempfile
-import threading
+import time
 import unittest
 from pathlib import Path
 
 from desmou.api.chat import ChatAPI
 from desmou.api.pm import PmAPI
-from desmou.api.server import Server
+from tools.browser_e2e import running_server
 from desmou.community import pm, pm_group as pg
 from desmou.community.pm_local import LocalHub
 
@@ -521,18 +521,10 @@ class Rehearsal(unittest.TestCase):
 
 class HTTP(unittest.TestCase):
     def setUp(self):
-        self.temp = tempfile.TemporaryDirectory()
-        self.server = Server(self.temp.name)
-        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
-        self.thread.start()
+        # Match D450 cleanup even when a client times out during rehearsal.
+        root = self.enterContext(tempfile.TemporaryDirectory())
+        self.server = self.enterContext(running_server(root))
         self.write = {'X-DesMou-Session': self.server.secret, 'Origin': self.server.origin, 'Content-Type': 'application/json'}
-
-    def tearDown(self):
-        self.server.shutdown()
-        self.thread.join()
-        self.server.server_close()
-        self.server.scheduler.close()
-        self.temp.cleanup()
 
     def post(self, path, body, headers=None):
         conn = http.client.HTTPConnection('127.0.0.1', self.server.server_port, timeout=10)
@@ -545,7 +537,11 @@ class HTTP(unittest.TestCase):
             conn.close()
 
     def test_the_group_routes_work_and_refuse_what_is_wrong(self):
-        status, view = self.post('/api/pm/group/rehearsal', {'lang': 'en'})
+        start = time.perf_counter()
+        try:
+            status, view = self.post('/api/pm/group/rehearsal', {'lang': 'en'})
+        finally:
+            print('group_rehearsal_http_ms', round(1000 * (time.perf_counter() - start), 2), flush=True)
         self.assertEqual((status, view['groups'][0]['name']), (200, 'Rehearsal group'))
         gid = view['groups'][0]['id']
         self.assertEqual(self.post('/api/pm/group/send', {'id': gid, 'ch': 'general', 'text': 'over HTTP'})[0], 200)

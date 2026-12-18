@@ -1,5 +1,7 @@
 # DesMou — Open Engineering Workspace
 
+**0.72.0 lab** · [Θέματα και λύσεις / Solutions](docs/DESMOU_SOLUTIONS_072.md) · `python -m desmou --solutions --lang el` opens the signed-out reader. Try `python -m tools.solutions_demo --focused` for a disposable synthetic example. The default launch retains the full school workspace.
+
 Version 0.4.0 · DESMOU-T004 private SQLite library candidate. Not yet a complete workspace.
 
 Offline-first engineering workspace for exam solutions, documents, tools and materials.
