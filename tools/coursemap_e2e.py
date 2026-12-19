@@ -234,7 +234,7 @@ def run(browser, server, root, refs):
         expect(page.locator('#org-message')).to_contain_text('Άνοιξε:')
         base = Path(root) / 'Μαθήματα'
         require(opened == [base], 'the base folder opened: %r' % opened)
-        copies = sorted(str(p.relative_to(base)) for p in base.rglob('*.pdf'))
+        copies = sorted(p.relative_to(base).as_posix() for p in base.rglob('*.pdf'))
         require(copies == ['1ο εξάμηνο/DesMou Synthetic PDF/Θέματα/2026/ΚΑΝ/beta.pdf', '1ο εξάμηνο/DesMou Synthetic PDF/Θέματα/2026/ΚΑΝ/Θέμα Φεβρουάριος.pdf'],
                 'course folder copies: %r' % copies)
         # ChatGPT: the folder of the file, the instructions, the pasted answer as a solution.
@@ -285,8 +285,12 @@ def run(browser, server, root, refs):
                                 icon: getComputedStyle(b, '::before').content, over: b.scrollWidth > b.clientWidth + 1});
             return {nav: nav.map(info), course: [...document.querySelectorAll('.course-context > button')].map(info)};
         }''')
-        require(len(look['nav']) == 17 and all(x['icon'] not in ('none', 'normal', '') for x in look['nav']), 'sidebar symbols %r' % look['nav'])  # 17: D216 ✨, plan D ♥, D413 👤
-        require(len({x['accent'] for x in look['nav']}) == 17, 'one colour per sidebar button %r' % [x['accent'] for x in look['nav']])
+        from desmou.core.settings import MENU_IDS
+        require(sorted(x['id'] for x in look['nav']) == sorted(MENU_IDS) and 'web' in MENU_IDS,
+                'every configured action appears once %r' % look['nav'])
+        require(all(x['icon'] not in ('none', 'normal', '') for x in look['nav']), 'sidebar symbols %r' % look['nav'])
+        require(len({x['accent'] for x in look['nav']}) == len(MENU_IDS),
+                'one colour per sidebar button %r' % [x['accent'] for x in look['nav']])
         require(not any(x['over'] for x in look['nav'] + look['course']), 'no label overflows %r' % look)
         # The accessible name as Chromium computes it (its accessibility tree, not the test library's own
         # name algorithm, which differs between Playwright versions): the symbol is not part of it.
@@ -300,7 +304,7 @@ def run(browser, server, root, refs):
                 node = cdp.send('DOM.querySelector', {'nodeId': root, 'selector': '#' + b['id']})['nodeId']
                 ax = cdp.send('Accessibility.getPartialAXTree', {'nodeId': node, 'fetchRelatives': False})['nodes']
                 names[b['id']] = next((n.get('name', {}).get('value') for n in ax if n.get('role', {}).get('value') == 'button'), None)
-        require(names == text and names.get('chat') == 'Chat' and names.get('features') in ('What DesMou does', 'Τι κάνει το DesMou'), 'the symbol is not part of the name %r %r' % (names, text))
+        require(names == text and names.get('web') == 'Web' and names.get('chat') == 'Chat' and names.get('features') in ('What DesMou does', 'Τι κάνει το DesMou'), 'the symbol is not part of the name %r %r' % (names, text))
         require(page.evaluate('() => document.getElementById("features").title') == text['features'], 'the features button has its words as tooltip')
         if cdp:
             cdp.detach()
