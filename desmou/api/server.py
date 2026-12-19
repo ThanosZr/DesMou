@@ -153,6 +153,7 @@ ASSETS = {'/': ('index.html', 'text/html; charset=utf-8'), '/app.js': ('app.js',
           '/scene/parts/globe-parts.js': ('scene/parts/globe-parts.js', 'text/javascript; charset=utf-8'),
           '/globe.js': ('globe.js', 'text/javascript; charset=utf-8'), '/globe.css': ('globe.css', 'text/css; charset=utf-8'),
           '/workflow.js': ('workflow.js', 'text/javascript; charset=utf-8'), '/workflow.css': ('workflow.css', 'text/css; charset=utf-8'),
+          '/online.js': ('online.js', 'text/javascript; charset=utf-8'), '/online.css': ('online.css', 'text/css; charset=utf-8'),
           '/study.js': ('study.js', 'text/javascript; charset=utf-8'), '/study.css': ('study.css', 'text/css; charset=utf-8'),
           '/navigator.js': ('navigator.js', 'text/javascript; charset=utf-8'),
           '/inbox.js': ('inbox.js', 'text/javascript; charset=utf-8'),
@@ -169,7 +170,7 @@ ASSETS = {'/': ('index.html', 'text/html; charset=utf-8'), '/app.js': ('app.js',
           # D064 auxiliary window shell: no credential, no application state.
           '/viewhost.html': ('viewhost.html', 'text/html; charset=utf-8'), '/viewhost.js': ('viewhost.js', 'text/javascript; charset=utf-8')}
 READER_ASSETS = frozenset({
-    '/theme.css', '/docs.css', '/study.css', '/pdf-viewer.css', '/workflow.css',
+    '/online.js', '/online.css', '/theme.css', '/docs.css', '/study.css', '/pdf-viewer.css', '/workflow.css',
     '/markdown.js', '/study.js', '/pdf-viewer.js', '/workflow.js', '/brand/desmou/icon.svg',
 })
 READER_POSTS = frozenset({
@@ -266,7 +267,7 @@ class Server(ThreadingHTTPServer):
         # Forum post); GitHub is called from the backend only, after the person's action.
         self.workflow_slot = threading.BoundedSemaphore(4)
         self.workflow = workflow_http.WorkflowAPI(workspace_root, self.documents, self.settings)
-        self.workflow.open_link = lambda url: threading.Thread(target=self.opener, args=(url,), daemon=True).start()
+        self.workflow.open_link = self.open_link
         self.workflow.revealer = lambda folder: self.inbox.revealer(folder)
         self.workflow.community = self.community
         self.github_window = GitHubWindow(workspace_root)
@@ -360,6 +361,8 @@ class Server(ThreadingHTTPServer):
         if extra:
             head = self.INTRO_OFF[1] if off else self.INTRO_OFF[0]
             page = page.replace(head, head[:-1] + extra + b'>', 1)
+        if self.workflow.demo:
+            page = page.replace(b'<html ', b'<html data-demo="true" ', 1)
         return page
 
     def server_bind(self):
@@ -388,7 +391,7 @@ class Server(ThreadingHTTPServer):
         # and a Chromium browser is known; otherwise the system browser, as before.
         if forum['window'] == 'app' and self.browser_exe:
             return {'opened': True, 'where': 'window', 'window': self.forum_window.open(self.browser_exe, url, forum['keep_signin'])}
-        threading.Thread(target=self.opener, args=(url,), daemon=True).start()
+        self.open_link(url)
         return {'opened': True, 'where': 'browser'}
 
     def open_discord(self, keep):
@@ -396,12 +399,13 @@ class Server(ThreadingHTTPServer):
         Chromium browser is known (the person signs in there), otherwise the system browser."""
         if self.browser_exe:
             return {'opened': True, 'where': 'window', 'window': self.discord_window.open(self.browser_exe, DiscordWindow.URL, keep)}
-        threading.Thread(target=self.opener, args=(DiscordWindow.URL,), daemon=True).start()
+        self.open_link(DiscordWindow.URL)
         return {'opened': True, 'where': 'browser'}
 
     def open_link(self, url):
-        """Open one of DesMou's fixed install-guide addresses in the system browser."""
-        threading.Thread(target=self.opener, args=(url,), daemon=True).start()
+        """Wait for dispatch on the request worker. A refused launch is not a success."""
+        if self.opener(url) is False:
+            raise OSError('browser refused to open')
 
     def configured_forum_host(self):
         url = self.settings.read()['value']['forum']['url']
@@ -420,6 +424,7 @@ class Server(ThreadingHTTPServer):
         """Install the separate entry point before launch. Never reuse a saved GitHub login."""
         from desmou.workflow.auth import Credentials, MemoryStore
         self.workflow.credentials = Credentials(MemoryStore())
+        self.workflow.demo = demo
         for ext, mime in [('html', 'text/html'), ('css', 'text/css'), ('js', 'text/javascript')]:
             name = 'solutions.' + ext
             body = (ROOT / name).read_bytes()

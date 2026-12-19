@@ -28,6 +28,10 @@ function discordSetKeep(on){try{localStorage.setItem('desmou.discord.keep',on?'t
 async function discordOpen(keep=discordKeep()){
     try{const r=await api('/api/discord/open',{keep});discordMessage=r.where==='window'?'d_opened':'d_browser';}catch{discordMessage='d_error';}
     forumDrawAll();
+    if(typeof onlineNotice==='function'){
+        const state=await api('/api/discord/status',{}).catch(()=>null);
+        onlineNotice(fw(discordMessage),state?.url,discordMessage==='d_error');
+    }
     if(discordMessage==='d_opened'&&typeof inboxRefresh==='function')inboxRefresh();
     return discordMessage!=='d_error';
 }
@@ -126,6 +130,8 @@ async function forumOpen(url){
     try{const r=await api('/api/open-external',{url});forumMessage=r.where==='window'?'openedWindow':'opened';}catch{forumMessage='error';}
     forumDrawAll();
     // R56: the Inbox is listed every 3 s while the Forum window is open.
+    if(typeof onlineNotice==='function'&&forumHost(url)&&forumHost(url)===forumHost(settingsValue?.forum?.url))
+        onlineNotice(fw(forumMessage),url,forumMessage==='error');
     if(forumMessage==='openedWindow'&&typeof inboxRefresh==='function')inboxRefresh();
     return forumMessage!=='error';
 }

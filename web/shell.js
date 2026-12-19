@@ -94,6 +94,7 @@ const SHELL_TIPS = {
   planner: [['Planner', 'Το πρόγραμμα διαβάσματος, οι εξετάσεις και οι εργασίες σου· και στο κινητό ή στο ημερολόγιο.'], ['Planner', 'Your study plan, exams and tasks; on the phone or in a calendar too.']],
   navigator: [['Navigator', 'Ρώτα με δικά σου λόγια και σε πηγαίνει εκεί που χρειάζεσαι (Ctrl+K).'], ['Navigator', 'Ask in your own words and it takes you where you need (Ctrl+K).']],
   forum: [['Forum', 'Το Forum της ΣΗΜΜΥ στο δικό του παράθυρο· οι λήψεις στα Εισερχόμενα.'], ['Forum', 'The ΣΗΜΜΥ Forum in its own window; downloads go to the Inbox.']],
+  web: [['Web', 'Αναζήτηση ή άνοιγμα ιστοσελίδας στον περιηγητή.'], ['Web', 'Search the web or open a website in your browser.']],
   discord: [['Discord', 'Το Discord της ΣΗΜΜΥ και τα φωνητικά του κανάλια.'], ['Discord', 'The ΣΗΜΜΥ Discord and its voice channels.']],
   chat: [['Chat', 'Κανάλια ανά μάθημα και μηνύματα, μέσα στο DesMou.'], ['Chat', 'Channels per course and messages, inside DesMou.']],
   feed: [['Τι νέο', 'Απαντήσεις σε σένα, νέα στα μαθήματά σου και νέα αρχεία θεμάτων, όλα από αυτόν τον υπολογιστή.'], ['What’s new', 'Replies to you, what is new in your courses and new exam files, all from this computer.']],
@@ -267,6 +268,7 @@ const SHELL_ICONS = {
   smile: [['c', 12, 12, 8.5], 'M8.5 14.2a4.2 4.2 0 0 0 7 0', ['d', 9.2, 9.8, .6], ['d', 14.8, 9.8, .6]],
   block: [['c', 12, 12, 8.5], 'M6 6l12 12'],
   trash: ['M4.5 7h15', 'M9.5 7V4.5h5V7', 'M6.5 7l.8 12.5h9.4L17.5 7', 'M10 11v5', 'M14 11v5'],
+  earth: [['c',12,12,9], 'M3 12h18 M12 3c-5 5-5 13 0 18 M12 3c5 5 5 13 0 18'],
   pin: ['M9 4h6l-.9 5.2 3 3.1v1.2H6.9v-1.2l3-3.1z', 'M12 13.5V20'],
   chevron: ['M9.5 6l6 6-6 6'],  // D426
   chevronleft: ['M14.5 6l-6 6 6 6'],  // D426
@@ -274,7 +276,7 @@ const SHELL_ICONS = {
   trophy: ['M8 4.5h8v5a4 4 0 0 1-8 0z', 'M8 6H4.5v1.5A3.5 3.5 0 0 0 8 11', 'M16 6h3.5v1.5A3.5 3.5 0 0 1 16 11', 'M12 13.5V17', 'M8.5 20h7', 'M9.5 17h5'],
 };
 const SHELL_NAV_ICONS = { help: 'bulb', features: 'sparkles', reload: 'folder', sync: 'refresh', cancel: 'stop', planner: 'calendar', navigator: 'compass', forum: 'forum',
-  discord: 'headset', chat: 'chat', feed: 'heart', inbox: 'inbox', docs: 'doc', organize: 'grid', github: 'branch', profile: 'user', static: 'image', 'settings-open': 'sliders', exit: 'power' };
+  discord: 'headset', web: 'earth', chat: 'chat', feed: 'heart', inbox: 'inbox', docs: 'doc', organize: 'grid', github: 'branch', profile: 'user', static: 'image', 'settings-open': 'sliders', exit: 'power' };
 function shellIcon(name, doc) {
   doc = doc || document;
   const span = doc.createElement('span');

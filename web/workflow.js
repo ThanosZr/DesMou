@@ -38,7 +38,7 @@ const wfWords={en:{
     s4t:'The sandbox files (DesMou → github.com)',s4:'Fill in here: Maintainer your own username (not the organization), Coordinators yours, Reviewers the usernames of the two reviewers separated by commas (not yours: a coordinator never counts as a reviewer), Solvers empty. Press «Create the files»: the sandbox-kit folder opens. Then «Upload files» → drag README.md, .desmou and .github together (not rulesets; the new README replaces the old one) → «Commit directly to the main branch» → Commit changes. Done when the repository shows .github, .desmou and README.md. If folders starting with a dot do not upload: Add file → Create new file, name .desmou/roles.json, paste the content (the same for the other two). Before step 5: after the rules not even you can write to main directly.',
     s5t:'Rules (github.com)',s5:'New ruleset ▾ → Import a ruleset → sandbox-kit/rulesets/desmou-default-branch.json → check Enforcement: Active and an empty Bypass list → Create. Again with desmou-submission-branches.json; there the Bypass list has «Repository admin» → Create. Done when the list shows «DesMou: default branch» and «DesMou: submission branches», both Active. Note for the development session whether Import took both files (if it showed an error, its exact text) and what the Bypass list of the second shows: someone reading without signing in cannot see these. To change something later (e.g. roles): ruleset → Disabled → change → Active.',
     s6t:'GitHub App (github.com)',s6:'The button opens the organization\'s form filled in (name, homepage, webhook off, Contents and Pull requests: Read and write, Only on this account). You only tick «Enable Device Flow» (a link cannot fill it) and leave «Expire user authorization tokens» ticked → Create GitHub App. Copy the Client ID (Iv…). Do not press «Generate a new client secret» or «Generate a private key»; ignore a note about a private key. Then: Install App → Install → Only select repositories → the sandbox → Install.',
-    s7t:'Client ID and sign-in (DesMou)',s7:'Settings → «GitHub App client ID» → Save. Then in the «Sign-in» box: «Sign in with GitHub (device code)» → «Copy» → «Open github.com/login/device» → paste → Continue → Authorize. Done when it says «Signed in as @…».',
+    s7t:'Client ID and sign-in (DesMou)',s7:'Settings → «GitHub App client ID» → Save. Then in the «Sign-in» box: «Sign in with GitHub (device code)» → «Copy» → paste at github.com/login/device in the window that opened → Continue → Authorize. Done when it says «Signed in as @…».',
     s8t:'First real pull request (DesMou)',s8:'Documents → «New document» with synthetic text → «Print / PDF» → Save as PDF. Then «⇪ Submit» → exam folder → «Choose PDF» → «Preview what will be sent» → «I understand…» → «Prepare (outbox)» → «My submissions» → «Send as a pull request». The merge must be blocked (3 approvals; the author never counts). Do not close it: give its link to the development session to check.',
     s9t:'The other people (github.com)',s9:'People → Invite member (role Member); once they accept: Collaborators of the sandbox → Add people → role Write. The usernames must be those of roles.json (step 4). If someone uses a token and it shows pending: the organization\'s Settings → Personal access tokens → approve.',
     s10t:'Full test',s10:'Solver: DesMou 0.9.0, the same repository and client ID, sign-in, «⇪ Submit». Reviewers need no DesMou: on the pull request (link or QR) → Files changed → Review changes → Approve. Coordinator: «To review» → «Approve this version» (the key goes in) → «Publish (merge)» → «Prepare the Forum post» (no Forum post in a test). Anyone: «Check a key».',
@@ -91,7 +91,7 @@ el:{
     s4t:'Τα αρχεία του sandbox (DesMou → github.com)',s4:'Συμπλήρωσε εδώ: Maintainer το δικό σου username (όχι το organization), Συντονιστές το δικό σου, Ελεγκτές τα usernames των δύο ελεγκτών χωρισμένα με κόμμα (όχι το δικό σου: ο συντονιστής δεν μετρά ποτέ και ως ελεγκτής), Λύτες κενό. Πάτα «Δημιουργία αρχείων»: ανοίγει ο φάκελος sandbox-kit. Μετά «Ανέβασμα αρχείων» → σύρε μαζί README.md, .desmou και .github (όχι το rulesets· το νέο README αντικαθιστά το παλιό) → «Commit directly to the main branch» → Commit changes. Έτοιμο όταν το repository δείχνει .github, .desmou και README.md. Αν οι φάκελοι με τελεία δεν ανεβαίνουν: Add file → Create new file, όνομα .desmou/roles.json, επικόλληση του περιεχομένου (το ίδιο για τα άλλα δύο). Πριν από το βήμα 5: μετά τους κανόνες ούτε εσύ δεν γράφεις απευθείας στο main.',
     s5t:'Κανόνες (github.com)',s5:'New ruleset ▾ → Import a ruleset → sandbox-kit/rulesets/desmou-default-branch.json → έλεγξε Enforcement: Active και κενό Bypass list → Create. Ξανά με το desmou-submission-branches.json· εκεί το Bypass list έχει «Repository admin» → Create. Έτοιμο όταν η λίστα δείχνει «DesMou: default branch» και «DesMou: submission branches», και τα δύο Active. Σημείωσε για τη συνεδρία ανάπτυξης αν το Import δέχτηκε και τα δύο αρχεία (αν έβγαλε σφάλμα, το κείμενό του αυτούσιο) και τι δείχνει το Bypass list του δεύτερου: αυτά δεν τα βλέπει όποιος διαβάζει χωρίς σύνδεση. Για αλλαγή αργότερα (π.χ. ρόλοι): ruleset → Disabled → αλλαγή → Active.',
     s6t:'GitHub App (github.com)',s6:'Το κουμπί ανοίγει τη φόρμα του organization συμπληρωμένη (όνομα, homepage, webhook off, Contents και Pull requests: Read and write, Only on this account). Εσύ τσεκάρεις μόνο το «Enable Device Flow» (δεν συμπληρώνεται από link) και αφήνεις τσεκαρισμένο το «Expire user authorization tokens» → Create GitHub App. Αντέγραψε το Client ID (Iv…). Μην πατήσεις «Generate a new client secret» ή «Generate a private key»· αγνόησε μήνυμα για private key. Μετά: Install App → Install → Only select repositories → το sandbox → Install.',
-    s7t:'Client ID και σύνδεση (DesMou)',s7:'Ρυθμίσεις → «Client ID του GitHub App» → «Αποθήκευση». Μετά στο κουτί «Σύνδεση»: «Σύνδεση με GitHub (κωδικός συσκευής)» → «Αντιγραφή» → «Άνοιγμα github.com/login/device» → επικόλληση → Continue → Authorize. Έτοιμο όταν γράφει «Συνδεδεμένος ως @…».',
+    s7t:'Client ID και σύνδεση (DesMou)',s7:'Ρυθμίσεις → «Client ID του GitHub App» → «Αποθήκευση». Μετά στο κουτί «Σύνδεση»: «Σύνδεση με GitHub (κωδικός συσκευής)» → «Αντιγραφή» → επικόλληση στο github.com/login/device που άνοιξε → Continue → Authorize. Έτοιμο όταν γράφει «Συνδεδεμένος ως @…».',
     s8t:'Πρώτο πραγματικό pull request (DesMou)',s8:'Έγγραφα → «Νέο έγγραφο» με συνθετικό κείμενο → «Εκτύπωση / PDF» → Αποθήκευση ως PDF. Μετά «⇪ Υποβολή» → φάκελος θέματος → «Επιλογή PDF» → «Προεπισκόπηση όσων θα σταλούν» → «Κατάλαβα ότι…» → «Προετοιμασία (outbox)» → «Οι υποβολές μου» → «Αποστολή ως pull request». Το merge πρέπει να είναι μπλοκαρισμένο (3 εγκρίσεις· ο συντάκτης δεν μετρά). Μην το κλείσεις: δώσε το link στη συνεδρία ανάπτυξης για έλεγχο.',
     s9t:'Τα άλλα άτομα (github.com)',s9:'People → Invite member (ρόλος Member)· όταν αποδεχτούν: «Συνεργάτες του sandbox» → Add people → ρόλος Write. Τα usernames πρέπει να είναι αυτά του roles.json (βήμα 4). Αν κάποιος χρησιμοποιήσει token και φαίνεται pending: Settings του organization → Personal access tokens → έγκριση.',
     s10t:'Πλήρης δοκιμή',s10:'Λύτης: DesMou 0.9.0, ίδιο repository και Client ID, σύνδεση, «⇪ Υποβολή». Οι ελεγκτές δεν χρειάζονται DesMou: στο pull request (link ή QR) → Files changed → Review changes → Approve. Συντονιστής: «Για έλεγχο» → «Έγκριση αυτής της έκδοσης» (μπαίνει το κλειδί) → «Δημοσίευση (merge)» → «Ετοιμασία της ανάρτησης» (όχι ανάρτηση στο Forum σε δοκιμή). Οποιοσδήποτε: «Έλεγχος κλειδιού».',
@@ -131,9 +131,24 @@ Object.assign(wfWords.en,{chooseOptionalPdf:'Attach PDF (optional)',removePdf:'R
 Object.assign(wfWords.el,{chooseOptionalPdf:'Επισύναψη PDF (προαιρετικά)',removePdf:'Αφαίρεση του PDF',
     pdf_null:'χωρίς συνημμένο',openMarkdown:'Ανάγνωση της λύσης στο DesMou',readerClose:'Κλείσιμο λύσης',
     postMarkdownHint:'Επικόλλησε το κείμενο στο Forum. Περιέχει σύνδεσμο προς την εγκεκριμένη λύση Markdown.'});
+Object.assign(wfWords.el,{
+    demoOnly:'Δοκιμή με εικονικό GitHub. Κλείσε τη δοκιμή και άνοιξε το DesMou-Full.cmd για σύνδεση με πραγματικό λογαριασμό.',
+    deviceHelp:'Στη σελίδα του GitHub βάλε τον κωδικό, έλεγξε την εφαρμογή και τα δικαιώματα και επίστρεψε εδώ. Μην κοινοποιήσεις τον κωδικό.',
+    noBrowser:'Δεν άνοιξε ο περιηγητής. Πάτησε τον σύνδεσμο ή πληκτρολόγησε τη διεύθυνση στον περιηγητή σου.',
+    reopen:'Άνοιγμα ξανά',copyFailed:'Επίλεξε το κείμενο και αντίγραψέ το χειροκίνητα.',
+    autoDevice:'Θα ανοίξει το github.com/login/device στον περιηγητή σου.'
+});
+Object.assign(wfWords.en,{
+    demoOnly:'This demo uses a simulated GitHub. Close it and open DesMou-Full.cmd to sign in with a real account.',
+    deviceHelp:'Enter the code on GitHub, check the app and permissions, then return here. Keep this code private.',
+    noBrowser:'The browser did not open. Click the link or enter the address in your browser.',
+    reopen:'Open again',copyFailed:'Select the text and copy it manually.',
+    autoDevice:'Your browser will open github.com/login/device.'
+});
 const wfw=(k,n,m)=>{const s=(wfWords[typeof lang==='string'&&lang==='el'?'el':'en'][k])??wfWords.en[k]??k;return s.replace('{n}',n===undefined?'':String(n)).replace('{a}',n===undefined?'':String(n)).replace('{b}',m===undefined?'':String(m));};
 // The backend's reasons are English (logs, tests); in Greek they are shown with these renderings.
 const WF_EL=[
+    [/^GitHub sign-in is unavailable in the demo$/,'Η σύνδεση στο GitHub δεν διατίθεται στη δοκιμή.'],
     [/^unsupported selection$/,'Η επιλογή υπερβαίνει τα όρια αποθήκευσης ή έχει ελλιπή στοιχεία αρχείων.'],
     [/^reading storage full$/,'Δεν υπάρχει αρκετός χώρος. Αφαίρεσε ένα αποθηκευμένο αντίγραφο.'],
     [/^invalid reading copy$/,'Το αντίγραφο είναι ελλιπές ή έχει αλλοιωθεί. Δοκίμασε επιδιόρθωση.'],
@@ -236,7 +251,7 @@ function wfPanel(panel){wfPanels.add(panel);wfDraw();if(!wf.status)wfRefreshStat
 function wfDraw(){for(const p of [...wfPanels]){if(!p.isConnected&&!dockMounts.has(p.dataset.panelView)){wfPanels.delete(p);continue;}wfRender(p);}}
 async function wfRun(fn){if(wf.busy)return;wf.busy=true;wf.message=wfw('busy');wfDraw();try{await fn();if(wf.message===wfw('busy'))wf.message='';}catch(e){wf.message=wfw('failed',wfTr(e.message))+(e.details&&Array.isArray(e.details)?' · '+e.details.map(wfTr).join(' · '):'');}finally{wf.busy=false;wfDraw();}}
 async function wfRefreshStatus(){wf.route=undefined;try{wf.status=await wfApi('/api/github/status');wf.login=wf.status.login;if(wf.status.rate)wf.rate=wf.status.rate;}catch(e){wf.message=wfw('failed',e.message);}wfDraw();if(wf.login?.status==='waiting')wfPoll();}
-function wfPoll(){clearTimeout(wf.timer);wf.timer=setTimeout(async()=>{try{wf.login=await wfApi('/api/github/login/state');}catch{wf.login=null;}if(wf.login?.status==='waiting')wfPoll();else await wfRefreshStatus();wfDraw();},2000);}
+function wfPoll(){clearTimeout(wf.timer);wf.timer=setTimeout(async()=>{try{wf.login=await wfApi('/api/github/login/state');}catch{wf.login=null;}if(wf.login?.status==='waiting')wfPoll();else await wfRefreshStatus();},2000);}
 // The editor's "Submit" button opens this view with the document chosen.
 function wfSubmitButton(st){const b=button('⇪ '+(lang==='el'?'Υποβολή':'Submit'),()=>wfSubmitDoc(st.id));b.dataset.wfSubmit='1';b.title=wfw('submit');return b;}
 async function wfSubmitDoc(id){if(typeof docsFlushAll==='function')await docsFlushAll();wf.doc=id;wf.preview=null;wf.consent=false;wf.update=null;wf.folder='';wf.docs=null;/* a list read earlier may not hold a document made since: the card would fall back to the first one */workspaceOpen('github');await wfLoadDocs();wfDraw();}
@@ -257,7 +272,23 @@ function wfField(label,input){const l=node('label');l.className='wf-field';l.app
 function wfInput(value,max,onInput,type='text'){const i=node('input');i.type=type;i.maxLength=max;i.value=value||'';i.oninput=()=>onInput(i.value);return i;}
 function wfSelect(options,value,onChange){const s=node('select');for(const [v,t] of options){const o=node('option',t);o.value=v;o.selected=v===value;s.append(o);}s.onchange=()=>onChange(s.value);return s;}
 function wfOpen(what,number){return wfRun(async()=>{await wfApi('/api/github/open',number?{what,number}:{what});});}
-function wfCopy(text){try{navigator.clipboard.writeText(text);wf.message=wfw('copied');}catch{wf.message='';}wfDraw();}
+async function wfCopy(text){
+    try{await navigator.clipboard.writeText(text);wf.message=wfw('copied');}
+    catch{wf.message=wfw('copyFailed');}
+    wfDraw();
+}
+async function wfDevicePage(){
+    // Only the server chooses the destination. The code never goes in the URL.
+    try{await wfApi('/api/github/open',{what:'device'});}
+    catch{wf.message=wfw('noBrowser');}
+}
+async function wfBeginLogin(){
+    wf.login=await wfApi('/api/github/login/start');
+    if(wf.login?.status!=='waiting')return;
+    wfDraw();
+    wfPoll();
+    await wfDevicePage();
+}
 function wfRender(panel){
     const root=node('div');root.className='wf-root';root.dataset.wfRoot='1';
     const head=node('div');head.className='planner-head';head.append(node('h2',wfw('title')),node('p',wfw('intro')));root.append(head);
@@ -265,6 +296,12 @@ function wfRender(panel){
     const status=node('p',wf.message);status.className='planner-status';status.setAttribute('role','status');status.dataset.wfMessage='1';root.append(status);  // moved under the bar once the status is known
     const s=wf.status;
     if(!s){root.append(node('p',wfw('busy')));panel.replaceChildren(root);return;}
+    if(s.demo){
+        head.querySelector('p')?.remove();
+        const note=plannerCard(root,wfw('account'));note.dataset.wfDemo='1';
+        note.append(node('p',wfw('demoOnly')));
+        panel.replaceChildren(root);return;
+    }
     wfBar(root,s);root.append(status);  // D404: the bar under the title, the status line under it
     // What the person does comes first (send, see what others published, review); the one-time setup (settings, the owner's guide) comes last,
     // except while no sandbox is set, when the settings are the first thing needed.
@@ -288,12 +325,18 @@ function wfAccountCard(root,s){
     const l=wf.login;
     if(l&&l.status==='waiting'){
         card.append(node('p',wfw('codeIs')));const code=node('p',l.user_code);code.className='wf-code';code.dataset.wfCode='1';card.append(code);
-        const row=node('div');row.className='wf-actions';row.append(button(wfw('openDevice'),()=>wfOpen('device')),button(wfw('copy'),()=>wfCopy(l.user_code)),
+        if(l.verification_uri==='https://github.com/login/device'){
+            const link=node('a',l.verification_uri);
+            link.href=l.verification_uri;link.target='_blank';link.rel='noopener noreferrer';link.dataset.wfDevice='1';
+            card.append(link,node('p',wfw('deviceHelp')));
+        }
+        const row=node('div');row.className='wf-actions';row.append(button(wfw('copy'),()=>wfCopy(l.user_code)),
+            button(wfw('reopen'),()=>wfRun(wfDevicePage)),
             button(wfw('cancel'),()=>wfRun(async()=>{await wfApi('/api/github/login/cancel');wf.login=null;})));card.append(row,node('p',wfw('waiting')));
     }else{
         if(l&&l.status!=='done')card.append(node('p',wfw('l_'+l.status,wfTr(l.reason||''))));
-        const start=button(wfw('signIn'),()=>wfRun(async()=>{wf.login=await wfApi('/api/github/login/start');wfPoll();}));start.dataset.wfSignin='1';start.classList.add('wf-primary');
-        start.disabled=!s.config.client_id;card.append(start);if(!s.config.client_id)card.append(node('p',wfw('needClient')));
+        const start=button(wfw('signIn'),()=>wfRun(wfBeginLogin));start.dataset.wfSignin='1';start.classList.add('wf-primary');
+        start.disabled=!s.config.client_id;card.append(start,node('p',wfw(s.config.client_id?'autoDevice':'needClient')));
     }
     const t=node('details');t.append(node('summary',wfw('withToken')),node('p',wfw('tokenHelp')));
     t.open=!!wf.tokenText;

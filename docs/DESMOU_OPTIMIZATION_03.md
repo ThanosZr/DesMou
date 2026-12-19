@@ -250,3 +250,7 @@ The four sessions each completed 500 cycles, 4,001 checked responses, and two id
 | 200 | Keep | 36,820.8 | −12 |
 
 Release coincided with an additional decrease of 3,700 KiB for 404 and 3,144 KiB for 200. Both released panels had zero live URLs. The two retained panels still held one. The exercise ran during development, with other local tests sharing the machine. The diagnostic script stayed fixed. Four sessions cannot establish a leak, prove causality or predict production PDF performance.
+
+## 0.75.0 · Waiting for device authorization
+
+`wfPoll` used to rebuild the GitHub panel every two seconds even while the device state stayed pending. Keep the existing poll interval and leave the DOM intact while waiting so the verification link and selected code stay usable. Render status changes and explicit actions. Verify the pending state, retry and cancellation in the browser. No timing improvement claimed.

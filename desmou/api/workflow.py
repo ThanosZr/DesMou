@@ -135,6 +135,7 @@ class WorkflowAPI:
         self.lock = threading.RLock()
         self.login = None
         self._library = None
+        self.demo = False
         self.open_link = None      # set by the server: opens an address in the system browser
         self.open_window = None    # set by the server: (url, keep) -> opens the GitHub window, or None
         self.revealer = None       # set by the server: opens a folder in the file manager
@@ -199,7 +200,7 @@ class WorkflowAPI:
         value, revision = self.config()
         with self.lock:
             login = self.login.state() if self.login else None
-        return {'config': value, 'revision': revision, 'account': self.credentials.public(), 'login': login,
+        return {'demo': self.demo, 'config': value, 'revision': revision, 'account': self.credentials.public(), 'login': login,
                 'window': self.open_window is not None, 'rate': self._rate()}
 
     def _rate(self, client=None):
@@ -304,7 +305,8 @@ class WorkflowAPI:
                 return {'opened': True, 'where': 'window', 'url': url, 'window': started}
         if self.open_link is None:
             raise Problem(503, 'no browser opener')
-        self.open_link(url)
+        if self.open_link(url) is False:
+            raise Problem(503, 'no browser opener')
         return {'opened': True, 'where': 'browser', 'url': url}
 
     # ------------------------------------------------------------ submissions
@@ -1697,6 +1699,9 @@ def handle(handler, method):
         if path == PDF_ROUTE:
             return handler.reply(200, _upload(handler, api)) or True
         data = _body(handler)
+        # A sample must never issue a plausible device code or accept credentials.
+        if api.demo and path.startswith('/api/github/') and path != '/api/github/status':
+            raise Problem(403, 'GitHub sign-in is unavailable in the demo')
         routes = {
             '/api/github/status': lambda: api.status(),
             '/api/github/config': lambda: api.set_config(data),

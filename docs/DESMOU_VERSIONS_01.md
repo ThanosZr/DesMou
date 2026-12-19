@@ -239,3 +239,7 @@ D572–D575 on `lab-desmou-0.71.0-study-refresh` from certified main 0.70.0, inc
 ## 0.74.0 · Saved solutions across courses
 
 **0.74.0 · D586–D589.** [Saved solutions across courses and repositories](DESMOU_LIBRARY_074.md) on `lab-desmou-0.74.0-offline-library` from approved 0.73.0 main at `4fa4de4c`. Keep D450, D462, previous branches, isolated 0.59, the independent animation work and the media freeze. Separate approval required for main. Package identifier 0.5.0 and private schema 2 retained. Adds a table to the separate reading store on write. No change to workflows, deadlines or production PDF rendering.
+
+## 0.75.0 · Browser access
+
+**0.75.0 · D590–D593.** [Browser access, device sign-in and demo separation](DESMOU_BROWSER_075.md) on `lab-desmou-0.75.0-browser` from certified 0.74.0 main at `80d552c2`. Preserve D450, D462, existing branches and media. Main needs separate approval. Private schema, package identifier, CI limits and authorization scopes unchanged.

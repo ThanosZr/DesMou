@@ -171,5 +171,32 @@ context.lang = 'el';
     eq(run('[wf.board.repo,wf.boardLoading]'), ['New/Repo',true], 'stale response cannot replace current board or clear its busy flag');
     run('wfResetBoard()');
   }
+  {
+    const browser = vm.createContext({URL, document:{getElementById:()=>null}});
+    vm.runInContext(web('online.js'), browser);
+    const target = browser.onlineTarget;
+    for(const bad of ['javascript:alert(1)','file:///tmp/test','http://example.org','https://user'+'@example.org/',
+       'https://127.0.0.1/','https://localhost/','https://a.internal','https://host.test:1234',
+       '//example.org','127.0.0.1/#boot:test:el','a'.repeat(1025)])
+       eq(target(bad,'Google'),null,'unsafe address refused');
+    eq(target('ntua.gr/study','Google').url,'https://ntua.gr/study','direct');
+    eq(target('','DuckDuckGo').url,'https://duckduckgo.com/','blank opens search page');
+    for(const engine of ['Google','DuckDuckGo']){
+        const u=new URL(target('Σήματα & x + y',engine).url);
+        eq(u.hostname,engine==='Google'?'www.google.com':'duckduckgo.com','provider');
+        eq([...u.searchParams],[['q','Σήματα & x + y']],'only typed text');
+    }
+    const login = vm.createContext({lang:'el', setTimeout:()=>0, clearTimeout:()=>{}});
+    vm.runInContext(web('workflow.js'),login);
+    const calls=[];
+    login.wfApi=async (route,body)=>{
+        calls.push([route,body||{}]);
+        if(route.endsWith('/start'))return {status:'waiting',user_code:'sample'};
+        throw Error('browser unavailable');
+    };
+    await login.wfBeginLogin();
+    eq(calls,[['/api/github/login/start',{}],['/api/github/open',{what:'device'}]],'one dispatch, no code');
+    eq(vm.runInContext("wf.login.status==='waiting'&&wf.message===wfw('noBrowser')",login),true,'retry remains possible');
+  }
   console.log(`workflow: ${checks} checks passed`);
 })().catch(error=>{console.error(error);process.exitCode=1;});

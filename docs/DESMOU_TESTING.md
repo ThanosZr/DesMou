@@ -285,3 +285,7 @@ Run `python -m unittest tests.test_offline_solutions tests.test_study tests.test
 ## 0.74.0 · Saved solutions
 
 Run `python -m unittest tests.test_offline_solutions tests.test_workflow_board tests.test_study_redraw`, `node tests/test_workflow_js.js`, `python -m tools.workflow_e2e` and `python -m tools.study_e2e`. Cover two repositories with the same path, three exam sessions, a restart with no network, an old store, invalid retained lists, read and removal guards, delayed responses and both reader interfaces. The 390 px check covers both languages, accent-insensitive search, keyboard navigation and return to the original exam. Run the [paired diagnostic](DESMOU_OPTIMIZATION_03.md) separately on Windows. Device and human acceptance remain open.
+
+## 0.75.0 · External links
+
+Run `python -m unittest tests.test_online tests.test_inbox tests.test_workflow_github tests.test_study tests.test_settings`, the JS contracts and `python -m tools.workflow_e2e` with its local fake. Exercise normal and temporary modes of both editions. Intercept destinations, verify the issued device code is absent from URLs, force a refused launch, retry, cancel and check the demo rejects credentials. Check Web on desktop and at 390 px, including opener and referrer isolation. Live sign-in is an owner action.

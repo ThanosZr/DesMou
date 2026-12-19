@@ -1,5 +1,11 @@
 # DesMou · Ενεργό πλάνο · v0.4 · 26/11/2026
 
+**0.75.0 · D590–D593.** [Browser access, device sign-in and demo separation](DESMOU_BROWSER_075.md) on `lab-desmou-0.75.0-browser` from certified 0.74.0 main at `80d552c2`. Preserve D450, D462, existing branches and media. Main needs separate approval.
+
+Check all four workflows at the new SHA. Validate Windows dispatch with the owner, then compare the real and sample starts with a student and a separate operator. Keep the early save during a board refresh open. Source, hosting, physical mobile and screen reader checks remain open. R52 needs owner approval, two independent reviewers and another coordinator on the same revision. P10 follows an actual merge. Naming stays last.
+
+### Historical entries through 0.74.0
+
 **0.74.0 · D586–D589.** [Saved solutions across courses and repositories](DESMOU_LIBRARY_074.md) on `lab-desmou-0.74.0-offline-library` from approved 0.73.0 main at `4fa4de4c`. Keep D450, D462, previous branches, isolated 0.59, the independent animation work and the media freeze. Separate approval required for main.
 
 Confirm four workflows on the exact new SHA and compare the two idle controls in [OPT-094](DESMOU_OPTIMIZATION_03.md). Watch the macOS WebKit 80-step PDF margin without changing its deadline. Next exercise the saved list with a student and a separate operator, a physical phone, a screen reader and a clean PDF installation. Confirm the repository and hosting agreement. Complete the independent sandbox role setup before an authorized R52 submission, with two reviewers and another coordinator on the same head. Signed-out P10 follows an actual merge. Keep School-only verification separate. Naming remains last.

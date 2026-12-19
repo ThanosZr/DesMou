@@ -393,3 +393,13 @@ Keep the existing order, concurrent 80 steps and 12 uncached frames, 10 s schedu
 **D588 · Repository changes.** An A → B → A exercise with a restart returned zero of three selections on the old build. Preserve the displaced publication list for repositories with a saved selection, validate on return and drop the retained list on final removal. Clear the old visible board when switching. Older profiles without that listing need a refresh or explicit removal. [Behavior and limits](DESMOU_LIBRARY_074.md).
 
 **D589 · Viewer measurement.** Compare two matched idle windows with the viewer kept or released during the second. Reverse the order for the next HTTP status. Keep all existing deadlines and tests. [OPT-094](DESMOU_OPTIMIZATION_03.md).
+
+## 0.75.0 · 19 December 2026
+
+**D590 · Verified base.** Main and the 0.74.0 lab matched at `80d552c2e8811e8a9bc46e59be42ef0a77ee38b7`. All 24 jobs in runs 50399606830, 50399606846, 50399606849 and 50399606819 reported that checkout. The separately delivered Windows demo used a local simulation and suppressed external links. The owner reported silent clicks and an unusable device code.
+
+**D591 · Launch modes.** Full uses the real application. Solutions keeps its signed-out scope. Explicit Demo is temporary. Its GitHub screen explains the difference and the HTTP API refuses sign-in and token operations. Demo results cannot establish live access.
+
+**D592 · Opening pages.** After a user starts GitHub device sign-in, request the fixed verification page once, show the canonical address, allow retry without a new code and keep cancellation available. Preserve the existing browser choice. Report refused external dispatch. Give Discord and Forum a clickable fallback.
+
+**D593 · Web.** The owner requested browser access and web search. Provide a separate Web action in both editions. Only the user's explicit input is sent through a new top-level browser context. Retain the local search, the same-origin API and the signed-out reader restrictions. [Use and limits](DESMOU_BROWSER_075.md).

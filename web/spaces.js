@@ -13,8 +13,8 @@ const SPACE_KINDS = {
 };
 // The rail's buttons of each space; Home, Help, What DesMou does, the Navigator, the Forum and Discord are in both (D420 (2)).
 const SPACE_RAIL = {
-  courses: new Set(['home', 'help', 'features', 'reload', 'sync', 'cancel', 'planner', 'navigator', 'forum', 'discord', 'inbox', 'docs', 'organize', 'github']),
-  community: new Set(['home', 'help', 'features', 'navigator', 'forum', 'discord', 'chat', 'feed', 'profile']),
+  courses: new Set(['home', 'help', 'features', 'reload', 'sync', 'cancel', 'planner', 'navigator', 'forum', 'discord', 'web', 'inbox', 'docs', 'organize', 'github']),
+  community: new Set(['home', 'help', 'features', 'navigator', 'forum', 'discord', 'web', 'chat', 'feed', 'profile']),
 };
 const SPACE_WORDS = {
   el: { courses: 'Μαθήματα', community: 'Κοινότητα', all: 'Όλα μαζί', label: 'Χώρος', went: '→ {n}', key: 'Alt+{n}', friends: 'Φίλοι', convs: 'Συνομιλίες',
