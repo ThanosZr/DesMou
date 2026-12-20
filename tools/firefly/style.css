@@ -1,0 +1,54 @@
+/* Photo by default. Keep the whole picture and all native movie controls accessible. */
+#dm-intro.ff-host, .hero .sky-scene.ff-host { background:#09121c; isolation:isolate; }
+#dm-intro.ff-host .ff-poster,.hero .sky-scene.ff-host .ff-poster {
+  display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;
+  object-position:50% 49%;transform:none;opacity:1;filter:none;
+}
+#dm-intro.ff-host .dm-stack {
+  pointer-events:none;align-items:flex-start;top:3%;left:3%;right:auto;
+  padding:0;gap:0;filter:drop-shadow(0 1px 5px #05121a);
+}
+#dm-intro.ff-host .dm-logo {width:clamp(112px,17vw,224px);height:auto;margin:0}
+#dm-intro.ff-host .dm-orient-line {font-size:11px;letter-spacing:.22em;align-self:center;}
+#dm-intro.ff-host .dm-enter {background:rgb(6 25 36 / .84);border:1px solid #fff9;box-shadow:0 6px 25px #0005;bottom:6%}
+#dm-intro.ff-host .dm-enter:is(:hover,:focus-visible){background:#153947;outline:2px solid #fff;outline-offset:3px}
+#dm-intro.ff-playing .dm-stack,#dm-intro.ff-playing .dm-enter,.ff-playing .ff-poster {visibility:hidden}
+.hero .sky-scene.ff-host,.hero .sky-wide.ff-host:has(.flight-tools) {display:block;position:relative;aspect-ratio:16/9!important;height:auto;width:100%;overflow:hidden;}
+.ff-host .ff-video {
+  position:absolute;display:block;inset:0;z-index:5;width:100%;height:100%;object-fit:contain;
+  pointer-events:auto;user-select:auto;background:#000;
+}
+#dm-intro .ff-tools,.hero .sky-scene.ff-host .ff-tools {
+  position:absolute;inset:14px 14px auto auto;z-index:10;margin:0;display:grid;
+  width:max-content;max-width:calc(100% - 28px);justify-items:end;gap:7px;pointer-events:auto;
+}
+.ff-tools .ff-menu {
+  background:rgb(8 23 32 / .96);border:1px solid #ffffff36;box-shadow:0 6px 22px #0004;
+  border-radius:16px;padding:5px;width:min(218px,65vw);display:grid;gap:3px;
+}
+.ff-host .ff-tools button,#dm-intro .ff-back,.hero .sky-scene.ff-host .ff-back {
+  display:flex;align-items:center;justify-content:flex-start;gap:10px;cursor:pointer;pointer-events:auto;
+  min-height:38px;min-width:38px;padding:8px 14px;margin:0;border:1px solid #ffffff55;
+  border-radius:22px;background:#071821dc;color:#fff;font:600 14px/1.2 system-ui,sans-serif;
+}
+.ff-host .ff-tools .ff-menu button {border-radius:11px;background:transparent;border:0;text-align:start}
+.ff-host .ff-tools .ff-menu [aria-pressed=true] {background:#153e41;color:#b9f4e3}
+.ff-toggle:before {content:'‹';font-size:21px;line-height:14px}
+.ff-toggle[aria-expanded=true]:before {content:'⌄';transform:translateY(-3px)}
+.ff-menu button:before {width:16px;text-align:center;content:'▧';font-size:17px}
+.ff-menu .ff-play:before {content:'▶';font-size:13px}
+.ff-menu .ff-loop:before {content:'↻'}
+.ff-hd {margin-left:auto;font-size:11px;color:#c3d6e0}
+#dm-intro .ff-back,.hero .sky-scene.ff-host .ff-back {
+  position:absolute;inset:14px auto auto 14px;z-index:10;width:38px;height:38px;
+  justify-content:center;padding:0;font-size:25px;font-weight:400;
+}
+.ff-host .ff-notice:not(:empty) {position:absolute;top:70px;right:14px;background:#09121c;color:white;border-radius:10px;padding:12px;z-index:7}
+.ff-host .ff-tools [hidden],#dm-intro .ff-back[hidden],.hero .ff-host .ff-back[hidden] {display:none!important}
+@media (max-aspect-ratio: 5/4) {#dm-intro.ff-host .ff-poster {object-fit:contain}}
+@media(max-width:600px){
+  .hero .sky-scene.ff-host .ff-tools {top:5px;right:5px}
+  .hero .ff-host .ff-tools button {min-height:32px;padding:5px 10px;font-size:12px}
+  .hero .ff-host .ff-menu {gap:0;padding:3px}
+  .hero .sky-scene.ff-host .ff-back {top:5px;left:5px}
+}

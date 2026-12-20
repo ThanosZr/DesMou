@@ -1,0 +1,39 @@
+using System;
+using System.IO;
+using System.Diagnostics;
+using System.Windows.Forms;
+using System.Reflection;
+[assembly: AssemblyTitle("DesMou")]
+[assembly: AssemblyProduct("DesMou - Open Engineering Workspace")]
+[assembly: AssemblyVersion("0.76.0.0")]
+class Desktop {
+    static int Run(string option) {
+        string root = AppDomain.CurrentDomain.BaseDirectory;
+        string python = Path.Combine(root, "runtime", "python.exe");
+        string app = Path.Combine(root, "app");
+        if (!File.Exists(python) || !File.Exists(Path.Combine(app, "desmou", "__main__.py"))) return 3;
+        var info = new ProcessStartInfo(python, "-I -B -X utf8 -u -m desmou --lang el " + option);
+        info.WorkingDirectory = app;
+        info.UseShellExecute = false;
+        info.CreateNoWindow = true;
+        using (var p = Process.Start(info)) {
+            p.WaitForExit();
+            return p.ExitCode;
+        }
+    }
+    [STAThread]
+    static int Main(string[] args) {
+        string arg = args.Length == 0 ? "" : args[0];
+        if (args.Length > 1 || (arg != "" && arg != "--browser" && arg != "--smoke-browser" && arg != "--package-check")) return 64;
+        bool check = arg == "--smoke-browser" || arg == "--package-check";
+        int code = 1;
+        try {
+            code = Run(arg);
+            if (code == 2 && arg == "" && MessageBox.Show("Δεν άνοιξε ξεχωριστό παράθυρο. Να δοκιμάσω σε καρτέλα του προγράμματος περιήγησης;", "DesMou", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+                code = Run("--browser");
+        } catch (Exception) {code = 1;}
+        if (!check && code != 0)
+            MessageBox.Show("Η εφαρμογή δεν ξεκίνησε. Κάνε εξαγωγή όλου του ZIP σε νέο τοπικό φάκελο και έλεγξε τις οδηγίες START-HERE.txt.", "DesMou", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        return code;
+    }
+}
