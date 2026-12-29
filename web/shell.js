@@ -823,6 +823,7 @@ function shellTabDraw(body, key, c, t) {
       for (const slot of shellThreadSlots) if (body.contains(slot.td)) shellThreadSlots.delete(slot);
     };
   } else if (key === 'solutions') {
+    if (!childNonce && typeof dmFocus !== 'undefined') dmFocus.course(body, c);
     if (childNonce) body.append(node('p', shw('solutionsMain'))); // a separate window runs no application code (D064)
     else if (typeof wfBoardTab === 'function') return wfBoardTab(body, c); // D407: published solutions with and without a stamp, submissions, comments
   } else if (key === 'files') {

@@ -61,7 +61,9 @@ def run_background(browser, server, screenshots):
                 page.locator('#dm-intro .dm-enter').click()
                 photo = page.locator('.hero.sky-live .sky-ibiza-photo')
                 expect(photo).to_be_visible(timeout=15000)
-                expect(photo).to_have_js_property('naturalWidth', 2048)
+                expect(photo).to_have_attribute('src', '/ocean-drive/media/nephele.webp')
+                expect(photo).to_have_js_property('naturalWidth', 1920)
+                expect(photo).to_have_js_property('naturalHeight', 1080)
                 expect(page.locator('.hero .od-background-ready canvas.od-live')).to_have_count(1, timeout=90000)
                 expect(page.locator('.hero video')).to_have_count(0)
             assert not errors, errors

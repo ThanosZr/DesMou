@@ -562,6 +562,16 @@ function docsEditorBuild(panel,st){
     if(typeof syncButtons==='function')for(const b of syncButtons(st))bar.append(b);
     // T007 slice 3 (D114): equation and table builders, cover page (web/doctools.js).
     if(typeof dtToolButtons==='function')for(const b of dtToolButtons(st))bar.append(b);
+    if(document.documentElement.dataset.compactEditor==='yes'){
+        const more=el('details','','dm-editor-more'),summary=el('summary',lang==='el'?'Εργαλεία':'Tools');
+        const list=el('div','','dm-editor-list');
+        for(const item of [...bar.children]){
+            if(![ui.toggle,ui.compile,ui.stop,ui.file].includes(item))list.append(item);
+        }
+        more.append(summary,list);bar.append(more);
+        list.addEventListener('click',e=>{if(e.target.closest('button'))more.open=false;});
+        more.onkeydown=e=>{if(e.key==='Escape'){more.open=false;summary.focus();}};
+    }
     const findBar=typeof fbBar==='function'?fbBar(st):null,exportBox=typeof mtPanel==='function'?mtPanel(st):null;
     const tool=typeof dtPanel==='function'?dtPanel(st):null;
     ui.conflict=el('div','','docs-conflict');ui.conflict.setAttribute('role','alert');

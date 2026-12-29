@@ -32,7 +32,7 @@ from desmou.workflow.github import Client, GitHubError, Waiting
 from desmou.workflow.store import OUTBOX_ID, validate_config
 from desmou.workflow import study
 
-POSTS = ('/api/github/status', '/api/github/config', '/api/github/login/start', '/api/github/login/state', '/api/github/login/cancel',
+POSTS = ('/api/workflow/focus', '/api/github/status', '/api/github/config', '/api/github/login/start', '/api/github/login/state', '/api/github/login/cancel',
          '/api/github/token', '/api/github/logout', '/api/github/open',
          '/api/workflow/preview', '/api/workflow/prepare', '/api/workflow/outbox', '/api/workflow/send', '/api/workflow/discard',
          '/api/workflow/route', '/api/workflow/pulls', '/api/workflow/pull', '/api/workflow/pull/open',
@@ -150,6 +150,8 @@ class WorkflowAPI:
         self._board_done = 0.0     # D407: when the last refresh ended (monotonic): a press made while it read gets its result
         self._catalogue = None     # D407: (public snapshot id, catalogue) to name the course of an exam folder
         self.http = None           # tests may inject a transport
+        from desmou.api.focus import Focus
+        self.focus = Focus(self)
         self.poll_interval = None  # tests against the fake GitHub only
 
     @property
@@ -1703,6 +1705,7 @@ def handle(handler, method):
         if api.demo and path.startswith('/api/github/') and path != '/api/github/status':
             raise Problem(403, 'GitHub sign-in is unavailable in the demo')
         routes = {
+            '/api/workflow/focus': lambda: api.focus.handle(data),
             '/api/github/status': lambda: api.status(),
             '/api/github/config': lambda: api.set_config(data),
             '/api/github/login/start': lambda: api.login_start(),
