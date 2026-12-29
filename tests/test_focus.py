@@ -164,6 +164,23 @@ class FocusTests(unittest.TestCase):
         self.assertRaises(Problem,self.preview,'First\nSecond\n')
         self.assertEqual(self.git.calls,[])
 
+    def test_study_pages_and_integrity_without_duplicate_pdf(self):
+        self.app.load()
+        sha='1'*40+'2'*24
+        page=b'one page'
+        folder=self.root/'previews'/sha
+        folder.mkdir(parents=True)
+        path=folder/'1.webp'
+        path.write_bytes(page)
+        self.app.rows[self.item]['docs']=[dict(sha=sha, pagesOnly=True, label='Study copy',
+                                              answer=False, pages=[hashlib.sha256(page).hexdigest()])]
+        self.assertTrue(self.call('start')['rows'][0]['docs'][0]['pagesOnly'])
+        self.assertEqual(self.call('document', item=self.item, part=0, page=1), ('image/webp',page))
+        self.assertRaises(Problem, self.call, 'document',item=self.item, part=0, page=0)
+        path.write_bytes(b'changed')
+        self.assertRaises(Problem, self.call, 'document',item=self.item, part=0, page=1)
+        self.assertEqual(self.git.calls, [])
+
     def test_pins_are_local_and_limited_to_the_collection(self):
         self.assertEqual(self.call('start')['pins'], [])
         for _ in range(2):

@@ -158,7 +158,7 @@ const dmFocus = (() => {
     for(const e of document.querySelectorAll('body>header,body>.layout'))e.inert=false;
     if(target==='courses'){$id('home').click();$id('query').focus();}
     else if(target)$id(target)?.click();
-    else entry.focus();
+    else (entry.closest('#k-more-pop')?$id('k-more'):entry).focus();
   }
   async function exit(){await leave();$id('exit').click();}
   function startAt(){
@@ -279,6 +279,26 @@ const dmFocus = (() => {
     search.oninput=()=>{filter=search.value;draw();};
     choice.onchange=()=>{only=choice.value;draw();};draw();
   }
+  // Offline study copies use the same PDF writer as the document editor.
+  async function pageCopy(requestDoc,total,label,button){
+    const pages=[],caption=button.textContent;
+    try{
+      for(let i=1;i<=total;i++){
+        button.textContent=i+' / '+total;
+        const bitmap=await createImageBitmap(await requestDoc(i));
+        const canvas=el('canvas'),width=canvas.width=bitmap.width,height=canvas.height=bitmap.height;
+        try{
+          const ctx=canvas.getContext('2d',{alpha:false});
+          ctx.drawImage(bitmap,0,0);
+          const jpeg=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.94));
+          if(!jpeg||jpeg.type!=='image/jpeg')throw Error('JPEG');
+          const scale=842/Math.max(width,height);
+          pages.push({width,height,wpt:scale*width,hpt:scale*height,jpeg:new Uint8Array(await jpeg.arrayBuffer())});
+        }finally{bitmap.close();canvas.width=canvas.height=0;}
+      }
+      return new Blob([ptPdfBuild(pages,label)],{type:'application/pdf'});
+    }finally{button.textContent=caption;}
+  }
   async function openRow(group,row,select,part=null){
     const {panel,split,results}=courseList;
     const id=++epoch;
@@ -346,9 +366,10 @@ const dmFocus = (() => {
       prev.setAttribute('aria-label',t('Προηγούμενη σελίδα','Previous page'));next.setAttribute('aria-label',t('Επόμενη σελίδα','Next page'));
       const scale=btn('＋',()=>{zoom=(zoom+1)%3;pos.zoom=zoom;photo.dataset.zoom=zoom;scale.textContent=zoom===2?'−':'＋';});
       scale.setAttribute('aria-label',t('Μεγέθυνση ή επαναφορά','Zoom or reset'));photo.dataset.zoom=zoom;
-      tools.append(prev,el('span','',p+' / '+doc.pages),next,scale,btn('PDF ↓',async()=>{
-        const pdf=await requestDoc(0),url=URL.createObjectURL(pdf),a=el('a');
-        a.href=url;a.download=row.id+'-'+(n+1)+'.pdf';a.click();setTimeout(()=>URL.revokeObjectURL(url),20000);
+      tools.append(prev,el('span','',p+' / '+doc.pages),next,scale,btn(doc.pagesOnly?t('Αντίγραφο PDF ↓','PDF copy ↓'):'PDF ↓',async button=>{
+        const pdf=doc.pagesOnly?await pageCopy(requestDoc,doc.pages,row.title,button):await requestDoc(0);
+        const url=URL.createObjectURL(pdf),a=el('a');
+        a.href=url;a.download=row.id+'-'+(n+1)+(doc.pagesOnly?'-copy':'')+'.pdf';a.click();setTimeout(()=>URL.revokeObjectURL(url),20000);
       }));
       if(doc.answer)tools.append(el('small','',t('Προσχέδιο · χωρίς έγκριση','Draft · not approved')));
     }
@@ -633,8 +654,29 @@ const dmFocus = (() => {
     };
     search.oninput=draw;search.onkeydown=e=>{if(e.key==='Enter')list.querySelector('button')?.click();};
     dialog.append(box(search,btn(t('Κλείσιμο','Close'),()=>dialog.close())),list);
-    draw();document.body.append(dialog);dialog.onclose=()=>{dialog.remove();openButton.focus();};
+    draw();document.body.append(dialog);dialog.onclose=()=>{dialog.remove();(openButton.closest('#k-more-pop')?$id('k-more'):openButton).focus();};
     dialog.showModal();search.focus();
+  }
+  function placeLayoutActions(){
+    const header=document.querySelector('body>header'),brand=header.querySelector('.brand');
+    const small=matchMedia('(max-width:1240px)');
+    const arrange=()=>{
+      const menu=$id('k-more-pop');
+      const actions=[entry,openButton,...header.querySelectorAll('[data-layout-tool]')];
+      const compact=menu&&small.matches&&document.documentElement.dataset.shell==='new';
+      const target=compact?menu:header;
+      if(actions.every(a=>a.parentElement===target))return;
+      if(compact)menu.prepend(...actions);
+      else brand.after(...actions);
+    };
+    header.addEventListener('click',e=>{
+      if(e.target.closest('#k-more-pop')&&e.target.closest('#fq-launch,#fq-open,[data-layout-tool]'))shellMoreToggle(false);
+    });
+    small.addEventListener('change',arrange);
+    const observer=new MutationObserver(arrange);
+    observer.observe(header,{childList:true});
+    observer.observe(document.documentElement,{attributes:true,attributeFilter:['data-shell']});
+    arrange();
   }
   async function boot(){
     if(hasBooted||childNonce)return;
@@ -651,7 +693,7 @@ const dmFocus = (() => {
     if(state.settings.preset!=='full')entry.textContent=name(state.settings.preset);
     openButton=btn(t('Ανοιχτά','Open views'),listViews);
     openButton.id='fq-open';openButton.setAttribute('aria-haspopup','dialog');
-    document.querySelector('body>header .brand').after(entry,openButton);
+    placeLayoutActions();
     setList(state.settings.list);
     document.documentElement.dataset.compactEditor=state.settings.compact?'yes':'no';
     root.addEventListener('keydown',e=>{

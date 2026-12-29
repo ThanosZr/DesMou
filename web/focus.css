@@ -150,3 +150,17 @@ html[data-focus-nav=list] #strip .current .strip-tab{max-width:min(26vw,360px)}
  #dm-focus.fq-quiet,#dm-focus.fq-quiet .fq-split{grid-template-columns:minmax(0,1fr)}
  #dm-focus.fq-quiet .fq-side,#dm-focus.fq-quiet .fq-list{display:none}
 }
+html[data-shell=new] #k-more-pop :is(#fq-launch,#fq-open,[data-layout-tool]){max-width:none;width:100%;text-align:left;justify-content:flex-start;padding:7px 12px}
+@media(min-width:901px) and (max-width:1120px){
+ html[data-shell=new] body>header .kword,html[data-shell=new] body>header .dm-orient{display:none}
+ html[data-shell=new] body>header{gap:5px}
+}
+@media(max-width:540px){
+ html[data-shell=new] body>header{padding-inline:6px;gap:3px}
+ html[data-shell=new] body>header #k-side{margin:0;position:static;flex:none}
+ html[data-shell=new] body>header #k-search{min-width:36px;width:36px;justify-content:center;padding:0}
+ html[data-shell=new] body>header #k-search :is(kbd,span:not(.k-ico)){display:none}
+}
+@media(max-width:400px){
+ html[data-shell=new] body>header .brand{display:none}
+}

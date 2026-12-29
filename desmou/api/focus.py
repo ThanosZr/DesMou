@@ -117,7 +117,8 @@ class Focus:
         updates = self.read(self.scope + 'updates', {})
         rows = [dict(id=k, title=r['title'], code=r['code'], slot=r['slot'], group=r['group'], label=r['label'],
                      state=r['state'], answer=bool(r.get('revision') or k in updates), changed=k in updates,
-                     docs=[dict(label=d['label'], answer=d['answer'], pages=len(d['pages'])) for d in r['docs']])
+                     docs=[dict(label=d['label'], answer=d['answer'], pages=len(d['pages']),
+                                pagesOnly=bool(d.get('pagesOnly'))) for d in r['docs']])
                 for k, r in self.rows.items()]
         return dict(rows=rows, repo=self.repo, account=self.account() if self.repo else {}, settings=self.preferences(),
                     checked=self.read(self.scope+'checked'), presets=DEFAULTS, custom=self.read('custom'),
@@ -130,6 +131,7 @@ class Focus:
         doc = docs[part]
         check(re.fullmatch('[a-f0-9]{64}', doc['sha']))
         if page == 0:
+            check(not doc.get('pagesOnly'), 'pages_only', 404)
             check(Path(doc['name']).name == doc['name'] and doc['name'].endswith('.pdf'))
             raw = (self.folder / 'records' / item / doc['name']).read_bytes()
             check(fingerprint(raw) == doc['sha'], 'damaged', 409)
