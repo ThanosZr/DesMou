@@ -151,7 +151,9 @@ class WorkflowAPI:
         self._catalogue = None     # D407: (public snapshot id, catalogue) to name the course of an exam folder
         self.http = None           # tests may inject a transport
         from desmou.api.focus import Focus
+        from desmou.api.rehearsal import PracticeRoutes
         self.focus = Focus(self)
+        self.focus_routes = PracticeRoutes(self.focus)
         self.poll_interval = None  # tests against the fake GitHub only
 
     @property
@@ -1705,7 +1707,7 @@ def handle(handler, method):
         if api.demo and path.startswith('/api/github/') and path != '/api/github/status':
             raise Problem(403, 'GitHub sign-in is unavailable in the demo')
         routes = {
-            '/api/workflow/focus': lambda: api.focus.handle(data),
+            '/api/workflow/focus': lambda: api.focus_routes.handle(data),
             '/api/github/status': lambda: api.status(),
             '/api/github/config': lambda: api.set_config(data),
             '/api/github/login/start': lambda: api.login_start(),

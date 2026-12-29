@@ -354,9 +354,14 @@ class Focus:
             else:
                 client = self.api.client()
                 login = self.account()['login']
-            self.remote(client)
+            metadata = self.remote(client)
             if op == 'connect':
-                return {'login':login, 'roles': self.roles(client,client.ref(self.repo,'main')) is not None}
+                base = client.ref(self.repo, 'main')
+                rules = self.roles(client, base)
+                permissions = metadata.get('permissions') or {}
+                return dict(login=login, roles=rules is not None, base=base,
+                            assigned=model.roles_of(rules, login) if rules else [],
+                            canPush=permissions.get('push'), required=rules['required_reviews'] if rules else None)
             if op == 'update':
                 return self.update(client)
             if op == 'queue':

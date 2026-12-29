@@ -4,6 +4,7 @@ strict JSON, one recognition at a time (429 when busy).
 GET  /api/ocr-model             the model, its runtime, whether installed, the install job
 POST /api/ocr-model/install     {}: the runtime's pinned wheels and the model's pinned files
 POST /api/ocr-model/cancel      {}
+POST /api/ocr-line              {width, rgb, install} → {text} or {missing: true}
 POST /api/ocr-model/recognize   {pixels: base64 RGB bytes, width, height} → {latex, tokens, ms, review}
 """
 import base64
@@ -13,7 +14,7 @@ import json
 from desmou.portable import pairs, reject
 
 LIMIT = 1024 * 1024  # 384 × 384 × 3 bytes as base64, with room
-POSTS = ('/api/ocr-model/install', '/api/ocr-model/cancel', '/api/ocr-model/recognize')
+POSTS = ('/api/ocr-line', '/api/ocr-model/install', '/api/ocr-model/cancel', '/api/ocr-model/recognize')
 
 
 def _body(handler):
@@ -42,6 +43,22 @@ def handle(handler, method):
         if method == 'GET':
             return handler.reply(200, models.state()) or True
         data = _body(handler)
+        if path == '/api/ocr-line':
+            from desmou import ocr_line
+            if s.solutions:
+                return handler.deny(403) or True
+            if not models.busy.acquire(blocking=False):
+                raise BlockingIOError('busy')
+            try:
+                existing = ocr_line.pcl_file() if s.workspace_root is None else getattr(s, 'pcl_ocr', None)
+                result = ocr_line.read_line(data, models.root, existing)
+            except (ValueError, TypeError, binascii.Error):
+                raise ValueError('invalid line')
+            except Exception:
+                return handler.deny(503) or True
+            finally:
+                models.busy.release()
+            return handler.reply(200, result) or True
         if path == '/api/ocr-model/install' and not data:
             return handler.reply(202, models.start_install()) or True
         if path == '/api/ocr-model/cancel' and not data:

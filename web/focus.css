@@ -164,3 +164,33 @@ html[data-shell=new] #k-more-pop :is(#fq-launch,#fq-open,[data-layout-tool]){max
 @media(max-width:400px){
  html[data-shell=new] body>header .brand{display:none}
 }
+#dm-focus .fq-exercise{padding:9px 16px;justify-content:space-between;background:var(--k-ffeddb);color:var(--k-82311b);font-size:14px;border-bottom:1px solid var(--k-d6e0e9)}
+#dm-focus .fq-exercise :is(button,select){padding:5px 9px;min-height:34px;font-size:13px}
+#dm-focus.practice-active .fq-side :is([data-focus=settings],[data-focus=github],[data-focus=full]){display:none}
+#dm-focus.practice-active .fq-side::before{content:"";height:0}
+@media (max-width:660px){#dm-focus .fq-exercise{padding:6px;gap:4px}#dm-focus .fq-exercise strong{width:100%;font-size:12px}#dm-focus .fq-exercise select{max-width:60%}}
+#dm-focus .fq-formula{margin:8px 0;padding:10px 12px;max-height:38vh;overflow:auto;flex:none}
+#dm-focus .fq-formula .fq-row{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+#dm-focus .fq-formula :is(input,p){min-width:0;max-width:100%;flex:1 1 190px}
+#dm-focus .fq-formula input[type=text]{font:15px/1.4 Consolas,monospace;padding:7px}
+#dm-focus .fq-formula .fq-scan{background:var(--k-ffffff);border-radius:4px;max-width:100%;height:auto;max-height:48px;object-fit:contain;min-width:0}
+#dm-focus .fq-formula .fq-suggestion{font:600 16px/1.4 Consolas,monospace;overflow-wrap:anywhere;white-space:pre-wrap;unicode-bidi:isolate}
+#dm-focus .fq-formula .fq-row:empty{display:none}
+
+
+#dm-focus .fq-exercise[hidden]{display:none}
+#dm-focus .fq-exercise{flex-wrap:wrap;flex-shrink:0}
+#dm-focus .fq-actor summary,#dm-focus .fq-team summary{cursor:pointer;font-weight:600}
+#dm-focus .fq-members{display:grid;gap:8px}
+#dm-focus .fq-members .fq-row{display:flex;flex-wrap:wrap;gap:6px}
+#dm-focus .fq-members input{flex:1 1 155px;min-width:0}
+#dm-focus .fq-team pre{max-height:210px;overflow:auto}
+#dm-focus .fq-formula .fq-note{margin:0}
+#dm-focus .fq-formula .fq-scan{flex:0 1 auto}
+#dm-focus .fq-exercise :is(select,button){max-width:100%}
+@media(max-width:660px){
+ #dm-focus .fq-exercise{gap:4px;padding-block:4px}
+ #dm-focus .fq-exercise select{max-width:65%}
+ #dm-focus .fq-formula{max-height:48vh}
+ #dm-focus .fq-members .fq-row{padding-block:6px;border-bottom:1px solid var(--k-dae2eb)}
+}

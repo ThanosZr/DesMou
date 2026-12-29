@@ -11,6 +11,7 @@ start and after an install; a runtime installed with pip in the environment work
 import importlib
 import sys
 from pathlib import Path
+import sysconfig
 
 from desmou.api import pdf_runtime
 
@@ -21,7 +22,17 @@ NUMPY = '2.5.5' if sys.version_info >= (3, 12) else '2.4.6'  # 2.5 needs Python 
 PINS = {'onnxruntime': '1.22.1', 'tokenizers': '0.23.3', 'numpy': NUMPY}
 
 
+# The embedded Windows interpreter has no pip, and 1.22.1 lacks a cp314 wheel.
+WIN314 = (sys.implementation.cache_tag == 'cpython-314' and sysconfig.get_platform() == 'win-amd64')
+if WIN314:
+    from desmou import windows_models
+    PINS = {name.split('-')[0]: name.split('-')[1] for name, _, _ in windows_models.WHEELS}
+
+
 def folder(base=None):
+    if base is None and WIN314:
+        from desmou.library import default_root
+        base = default_root() / 'cache' / 'runtime-py314-1'
     return (BASE if base is None else Path(base)) / pdf_runtime.tag()
 
 
@@ -43,6 +54,8 @@ def activate(base=None, path=None):
 
 def install(checkpoint=lambda progress=None: None, base=None, **kwargs):
     """pip with the pinned hashes into DesMou's folder, then on the import path; RuntimeError(category)."""
+    if WIN314:
+        return windows_models.install(checkpoint, base=base, **kwargs)
     name = pdf_runtime.install(checkpoint, base=BASE if base is None else base, requirements=REQUIREMENTS, want=PINS, **kwargs)
     activate(base)
     return name

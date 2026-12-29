@@ -201,6 +201,18 @@ class FocusTests(unittest.TestCase):
         self.assertRaises(Problem,self.call,'send',ticket=t,text='Changed\n')
         self.assertFalse(any(m!='GET' for m,p in self.git.calls))
 
+    def test_connection_reports_only_current_role_and_revision(self):
+        self.login('one')
+        status = self.call('connect')
+        self.assertEqual(status['base'], self.git.refs['main'])
+        self.assertEqual(status['assigned'], ['reviewers'])
+        self.assertEqual(status['required'], 2)
+        self.assertIsNone(status['canPush'])
+        self.git.rules = None
+        self.assertFalse(self.call('connect')['roles'])
+        self.assertEqual(self.call('connect')['assigned'], [])
+        self.assertFalse(any(m != 'GET' for m, p in self.git.calls))
+
     def test_roles_absent_and_author_review(self):
         self.git.rules=None
         self.login('solver')

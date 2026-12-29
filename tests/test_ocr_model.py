@@ -154,7 +154,10 @@ class RuntimeTests(unittest.TestCase):
                 found.setdefault(name, set()).add(version)
         self.assertEqual(found, {'onnxruntime': {'1.22.1'}, 'tokenizers': {'0.23.3'}, 'numpy': {'2.4.6', '2.5.5'}})
         for name, version in model_runtime.PINS.items():
-            self.assertIn(version, found[name])
+            if model_runtime.WIN314 and name == 'onnxruntime':
+                self.assertEqual(version, '1.24.4')
+            else:
+                self.assertIn(version, found[name])
         self.assertIn('desmou/model-runtime/', (ROOT / '.gitignore').read_text(encoding='utf-8').splitlines())
 
     def test_activate_and_install(self):
@@ -169,11 +172,21 @@ class RuntimeTests(unittest.TestCase):
             self.assertTrue(model_runtime.activate(directory, path))
             self.assertTrue(model_runtime.activate(directory, path))
             self.assertEqual(path, ['/x', str(folder)])  # once, after the person's own entries
-        with patch('desmou.api.pdf_runtime.install', return_value='tag') as install, patch('desmou.model_runtime.activate') as activate:
+        with patch.object(model_runtime, 'WIN314', False), patch('desmou.api.pdf_runtime.install', return_value='tag') as install, patch('desmou.model_runtime.activate') as activate:
             self.assertEqual(model_runtime.install(), 'tag')
             kwargs = install.call_args.kwargs
             self.assertEqual((kwargs['requirements'], kwargs['want'], kwargs['base']), (model_runtime.REQUIREMENTS, model_runtime.PINS, model_runtime.BASE))
             activate.assert_called_once()
+
+    def test_windows_embedded_runtime_uses_pinned_wheels_without_pip(self):
+        from desmou import windows_models
+        self.assertEqual({name.split('-')[0] for name, _, _ in windows_models.WHEELS}, set(model_runtime.PINS))
+        for name, _, digest in windows_models.WHEELS:
+            self.assertRegex(digest, '^[0-9a-f]{64}$')
+        with patch.object(model_runtime, 'WIN314', True), patch.object(model_runtime, 'windows_models', windows_models, create=True), \
+                patch.object(windows_models, 'install', return_value='tag') as install:
+            self.assertEqual(model_runtime.install(base=ROOT), 'tag')
+            self.assertEqual(install.call_args.kwargs['base'], ROOT)
 
 
 if __name__ == '__main__':

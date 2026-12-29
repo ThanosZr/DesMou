@@ -84,6 +84,12 @@ const dmFocus = (() => {
       409:t('Η έκδοση άλλαξε. Έλεγξε τις ενημερώσεις και ξαναδιάβασε την πρόταση.','The revision changed. Refresh and review it again.'),
       429:t('Πολλά αιτήματα. Περίμενε λίγο πριν ξαναδοκιμάσεις.','Too many requests. Try again shortly.'),
       author:t('Δεν μπορείς να αξιολογήσεις δική σου λύση.','You cannot review your own solution.'),
+      practice_one:t('Μία πρόταση ανά δοκιμή. Συνέχισε από τις υποβολές ή ξεκίνα νέα δοκιμή.','One proposal per rehearsal. Open My submissions or start over.'),
+      practice_expired:t('Ο ρόλος ή η δοκιμή άλλαξε. Άνοιξε ξανά την εφαρμογή.','Role or rehearsal changed. Reopen the app.'),
+      team_incomplete:t('Χρειάζονται λύτης, δύο αξιολογητές και συντονιστής.','Include a solver, two reviewers and a coordinator.'),
+      team_login:t('Έλεγξε τα ονόματα χρηστών GitHub.','Check GitHub usernames.'),
+      team_duplicate:t('Δώσε ξεχωριστά ονόματα για κάθε μέλος χωρίς ψευδώνυμα της δοκιμής.','Use distinct usernames without rehearsal aliases.'),
+      invalid_roles:t('Το αρχείο ρόλων δεν είναι έγκυρο. Έλεγξε τη σύνθεση της ομάδας.','Invalid roles file. Check the team configuration.'),
       unchanged:t('Κάνε πρώτα μια αλλαγή στο κείμενο.','Edit the text first.'),
       expired:t('Η προεπισκόπηση έληξε. Άνοιξέ την ξανά.','Preview expired. Open it again.'),
       text_size:t('Χρειάζεται κείμενο έως 48 KB.','Enter up to 48 KB of text.'),
@@ -102,7 +108,7 @@ const dmFocus = (() => {
     if(!r.ok){const err=await r.json().catch(()=>({}));throw Object.assign(Error('request'),{status:r.status,code:err.error});}
     return bytes?r.blob():r.json();
   }
-  const ask=(op,fields={},bytes=false)=>request('/api/workflow/focus',{...fields,op},bytes);
+  const ask=(op,fields={},bytes=false)=>request('/api/workflow/focus',{...fields,op,...(state?.practice?{practice:state.practice,asActor:state.actor}:{})},bytes);
   const gh=(op,fields={})=>request('/api/github/'+op,fields);
   const btn=(label,action,cls='',glyph)=>{
     const a=el('button',cls);a.type='button';
@@ -140,10 +146,10 @@ const dmFocus = (() => {
     const tools=state.settings.preset==='full'?state.presets.solver:state.settings.tools;
     for(const id of tools)if(id!=='github')links.append(add(id));
     const foot=el('div','fq-foot');
-    if(tools.includes('github')||(state.repo&&tools.some(k=>['papers','reviews','mine','updates'].includes(k))))foot.append(add('github',state.account.login||t('Σύνδεση GitHub','GitHub sign in')));
+    if(tools.includes('github')||tools.some(k=>['papers','reviews','mine','updates'].includes(k)))foot.append(add('github',state.account.login||t('Σύνδεση GitHub','GitHub sign in')));
     layout.dataset.focus='settings';
     foot.append(add('full',name('full'),()=>full()),add('exit',name('exit'),exit));
-    side.replaceChildren(logo,layout,links,foot);
+    side.replaceChildren(logo,layout,links,foot);exerciseTools();
     if(tools.includes('papers')&&state.repo){
       foot.before(el('div','fq-shortcuts'));shortcuts();
     }
@@ -195,6 +201,21 @@ const dmFocus = (() => {
       await full();
     });
     toggle.id='fq-list-toggle';
+    const help=el('details','fq-card');
+    const status=note('');
+    help.append(el('summary','',t('Οδηγίες και έλεγχος','Help and checks')),
+      note(t('Στη διάταξη «Λύτες ΣΗΜΜΥ» διάλεξε «Σύνδεση GitHub» για την ομάδα ή «Δοκιμή με 4 ρόλους» για τοπική πρόβα.',
+        'In ECE solvers choose GitHub sign in for your team, or Try all 4 roles for a local rehearsal.')),
+      note(t('Στην επεξεργασία λύσης διάλεξε «OCR τύπου». Έλεγξε το LaTeX και σύγκρινε με την εικόνα πριν από την εισαγωγή.',
+        'In the solution editor choose Formula OCR. Check the LaTeX against the image before inserting.')),
+      note(state.repo?t('Η τοπική συλλογή είναι διαθέσιμη.','Local collection available.'):
+        t('Χωρίς τοπική συλλογή. Υπάρχει ένα παράδειγμα για δοκιμή.','No local collection. A practice example is available.')),
+      btn(t('Έλεγχος OCR στη συσκευή','Check OCR on this device'),async()=>{
+        const info=await imgtexModel(true);
+        status.textContent=imgtexReady(info)?t('Το μοντέλο LaTeX είναι διαθέσιμο.','The LaTeX model is available.'):
+          t('Χρειάζεται η προαιρετική εγκατάσταση από το «OCR τύπου».','Optional setup is available under Formula OCR.');
+      }),status);
+    view.append(help);
     view.append(box(toggle,note(t('Στην πλήρη εφαρμογή, βρες κάθε εργασία από τα «Ανοιχτά».','In Full, find your work under Open views.'))));
     const grid=el('div','fq-grid');
     async function apply(preset,tools,compact,list=preset!=='full'){
@@ -232,7 +253,7 @@ const dmFocus = (() => {
     })));
   }
   const norm=s=>s.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().trim();
-  const when=r=>(r.slot.startsWith('K')?t('Κανονική','Regular'):t('Επαναληπτική','Resit'))+' 20'+r.slot.slice(1)+(r.group?' · '+r.group:'');
+  const when=r=>state.synthetic?t('Δοκιμαστικό παράδειγμα','Practice example'):(r.slot.startsWith('K')?t('Κανονική','Regular'):t('Επαναληπτική','Resit'))+' 20'+r.slot.slice(1)+(r.group?' · '+r.group:'');
   const label=r=>lang==='el'?r.label:({draft:'Draft or analysis',ready:'Unsolved paper',partial:'Partial paper',evidence:'Incomplete source',unconfirmed:'Unconfirmed date'}[r.state]||r.label);
   function papers(){
     const list=el('div','fq-list'),panel=el('div','fq-panel'),split=el('div','fq-split');
@@ -268,8 +289,8 @@ const dmFocus = (() => {
         results.append(b);
       }
       if(!groups.length){
-        epoch++;stopPage();panel.replaceChildren(note(state.repo?t('Δεν βρέθηκε μάθημα.','No matching course.'):t('Δεν υπάρχει τοπική συλλογή. Άνοιξε τον πίνακα GitHub της εφαρμογής.','No local collection. Open the GitHub board.')));
-        if(!state.repo)panel.append(primary('GitHub',()=>full('github')));
+        epoch++;stopPage();panel.replaceChildren(note(state.repo?t('Δεν βρέθηκε μάθημα.','No matching course.'):t('Δεν υπάρχει τοπική συλλογή. Δοκίμασε τη συνεργασία με ένα παράδειγμα.','No local collection. Try the workflow with an example.')));
+        if(!state.repo)panel.append(primary(t('Δοκιμή με 4 ρόλους','Try all 4 roles'),beginPractice));
         return;
       }
       const group=groups.find(a=>a.some(x=>x.id===current))||groups[0];
@@ -330,7 +351,7 @@ const dmFocus = (() => {
     const bar=el('div','fq-actions'),stage=el('div','fq-stage'),tools=el('div','fq-docbar');
     panel.append(head,bar,tools,stage);
     const contents=row.docs.map((d,i)=>[i,d.answer?t('Λύση','Solution'):i===0?t('Εκφώνηση','Paper'):d.label]);
-    if(row.changed)contents.unshift([-1,t('Νέο κείμενο','New text')]);
+    if(row.changed||!row.docs.length)contents.unshift([-1,row.changed?t('Νέο κείμενο','New text'):t('Κείμενο','Text')]);
     const pick=el('select');pick.setAttribute('aria-label',t('Έγγραφο','Document'));
     for(const [i,s] of contents){
       const o=el('option','',row.changed&&row.docs[i]?.answer?t('Αρχική λύση PDF','Original PDF'):s);
@@ -373,7 +394,7 @@ const dmFocus = (() => {
       }));
       if(doc.answer)tools.append(el('small','',t('Προσχέδιο · χωρίς έγκριση','Draft · not approved')));
     }
-    const selected=part??(mark?.part===-1&&!row.changed?0:mark?.part)??(row.changed?-1:0);
+    const selected=!row.docs.length?-1:part??(mark?.part===-1&&!row.changed?0:mark?.part)??(row.changed?-1:0);
     await loadPart(selected,part===null&&mark?mark.page:1);
     if(part===null&&mark&&id===epoch){
       const image=stage.querySelector('img');
@@ -404,6 +425,172 @@ const dmFocus = (() => {
   function goLogin(fn){
     returnTo=fn;return go('github');
   }
+  // Fit a single line of ink to the PP-OCRv6 recognizer without changing aspect ratio.
+  function formulaLine(img){
+    const canvas=el('canvas'),s=Math.min(1,2048/Math.max(img.width,img.height));
+    const w=canvas.width=Math.max(1,Math.round(img.width*s));
+    const h=canvas.height=Math.max(1,Math.round(img.height*s));
+    const c=canvas.getContext('2d',{willReadFrequently:true});
+    c.fillStyle='white';c.fillRect(0,0,w,h);c.drawImage(img,0,0,w,h);
+    const image=c.getImageData(0,0,w,h),pixels=image.data;
+    const light=i=>pixels[i]*3+pixels[i+1]*6+pixels[i+2];
+    const border=[];
+    for(let x=0;x<w;x++)border.push(light(4*x),light(4*(w*(h-1)+x)));
+    for(let y=0;y<h;y++)border.push(light(4*y*w),light(4*(y*w+w-1)));
+    border.sort((a,b)=>a-b);
+    const bg=border[border.length>>1],dark=bg<1280;
+    const threshold=Math.min(2000,(dark?2550-bg:bg)-320);
+    let l=w,r=0,a=h,b=0,previous=-1,gap=0;
+    for(let i=0;i<pixels.length;i+=4){
+      if((dark?2550-light(i):light(i))>=threshold)continue;
+      const x=(i/4)%w,y=Math.floor(i/4/w);
+      if(previous>=0)gap=Math.max(gap,y-previous);
+      previous=y;
+      l=Math.min(l,x);r=Math.max(r,x+1);a=Math.min(a,y);b=Math.max(b,y+1);
+    }
+    if(b-a<4||r-l<3||gap>Math.max(4,(b-a)*.30))return null;
+    if(dark){
+      const rgba=pixels;
+      for(let i=0;i<rgba.length;i+=4){
+        rgba[i]=255-rgba[i];rgba[i+1]=255-rgba[i+1];rgba[i+2]=255-rgba[i+2];
+      }
+      c.putImageData(image,0,0);
+    }
+    const pad=Math.max(1,Math.round((b-a)*.14)),height=b-a+2*pad;
+    const width=Math.ceil((r-l+2*pad)*48/height);
+    if(width<4||width>1280)return null;
+    const preview=el('canvas','fq-scan');
+    preview.width=width;preview.height=48;
+    preview.setAttribute('role','img');
+    preview.setAttribute('aria-label',t('Αρχική εικόνα τύπου','Original formula'));
+    const p=preview.getContext('2d');
+    p.fillStyle='white';p.fillRect(0,0,width,48);
+    const padX=pad*width/(r-l+2*pad),padY=pad*48/height;
+    p.drawImage(canvas,l,a,r-l,b-a,padX,padY,width-2*padX,48-2*padY);
+    const data=p.getImageData(0,0,width,48).data;
+    let bytes='';
+    for(let i=0;i<data.length;i+=4)bytes+=String.fromCharCode(data[i],data[i+1],data[i+2]);
+    return {preview,width,rgb:btoa(bytes)};
+  }
+  function formulaButton(content,body,bar){
+    const remove=()=>{bar.parentElement?.querySelector('.fq-formula')?.remove();};
+    remove();
+    return btn(t('OCR τύπου','Formula OCR'),async()=>{
+      if(bar.parentElement.querySelector('.fq-formula')){remove();return;}
+      const dock=el('div','fq-card fq-formula');
+      const info=note(t('Έλεγχος μοντέλου…','Checking model…'));
+      const controls=box(),result=box();
+      const sessionId=epoch;
+      const active=()=>dock.isConnected&&epoch===sessionId&&content.isConnected;
+      const fail=()=>{info.textContent=t('Η αναγνώριση δεν ολοκληρώθηκε. Δοκίμασε μια καθαρή εικόνα ενός τύπου.','Try a clear image of a single formula.')};
+      dock.append(box(info,btn(t('Κλείσιμο','Close'),remove)),controls,result);
+      body.before(dock);
+      const choose=()=>{
+        info.textContent=t('Ένας τύπος ανά εικόνα. Επίλεξε αρχείο ή πάτησε Ctrl+V εδώ.','One formula per image. Choose a file or paste here.');
+        const file=el('input');file.type='file';file.accept='image/png,image/jpeg,image/webp';
+        file.setAttribute('aria-label',t('Εικόνα μαθηματικού τύπου','Formula image'));
+        const second=box();result.after(second);
+        let reading=false,serial=0;
+        const read=async(blob)=>{
+          if(reading||!blob)return;
+          const current=++serial;
+          result.replaceChildren();second.replaceChildren();
+          if(!['image/png','image/jpeg','image/webp'].includes(blob.type)||blob.size>12*1024*1024){fail();return;}
+          reading=true;file.disabled=true;
+          info.textContent=t('Ανάγνωση στη συσκευή…','Reading on device…');
+          let img;
+          try{
+            img=await imgtexDecode(blob);
+            const line=formulaLine(img);
+            let value;
+            try{value=await imgtexRecognize(img,null,document);}
+            catch(e){if(!line)throw e;value={latex:''};}
+            if(!active())return;
+            const latex=el('input');latex.type='text';latex.setAttribute('aria-label','LaTeX');latex.value=value.latex||'';
+            info.textContent=t('Έλεγξε ψηφία, σύμβολα και δείκτες πριν την εισαγωγή.','Review digits, symbols and indices before inserting.');
+            const insert=btn(t('Εισαγωγή τύπου','Insert formula'),()=>{
+              const x=latex.value.trim();
+              if(!x||!active())return;
+              content.setRangeText('\n$$\n'+x+'\n$$\n',content.selectionStart,content.selectionEnd,'end');
+              content.dispatchEvent(new Event('input',{bubbles:true}));remove();content.focus();
+            });
+            result.replaceChildren(latex,insert);latex.focus();
+            if(!line)return;
+            if(!latex.value)info.textContent=t('Δεν προέκυψε LaTeX. Δοκίμασε τον έλεγχο γραμμής.','No LaTeX returned. Try the line check.');
+            const {preview,width,rgb}=line;
+            const check=btn(t('Έλεγχος γραμμής','Check single line'),()=>compare(false));
+            const compare=async(install)=>{
+              second.replaceChildren(preview,note(t('Έλεγχος στη συσκευή…','Checking locally…')));
+              try{
+                const res=await api('/api/ocr-line',{width,rgb,install});
+                if(!active()||current!==serial)return;
+                if(res.missing){
+                  second.replaceChildren(preview,note(t('RapidOCR για μονή γραμμή. Η εικόνα μένει εδώ.','RapidOCR for one line. The image stays local.')),
+                    btn(t('Λήψη 21 MB από ModelScope','Download 21 MB from ModelScope'),()=>compare(true)));
+                  return;
+                }
+                const alt=(res.text||'').trim();
+                if(!alt)throw Error('empty');
+                const same=alt.replace(/\s/g,'')===latex.value.replace(/\s/g,'');
+                const label=note(t('Ανάγνωση γραμμής','Line reading')+'   ');
+                label.append(el('strong','fq-suggestion',alt));
+                second.replaceChildren(preview,label);
+                // Plain text isn't structured LaTeX. Leave unusual symbols for manual typing.
+                const simple=x=>/^[a-zA-Z0-9 .,+*()=<>:/\-]*$/.test(x);
+                if(!same&&simple(alt)&&simple(latex.value)){
+                  let previous=null;
+                  const swap=btn(t('Χρήση γραμμής','Use line'),()=>{
+                    if(previous===null){
+                      if(!simple(latex.value))return;
+                      previous=latex.value;latex.value=alt;
+                      swap.textContent=t('Αναίρεση επιλογής','Undo selection');
+                    }else{
+                      latex.value=previous;previous=null;
+                      swap.textContent=t('Χρήση γραμμής','Use line');
+                    }
+                    latex.focus();
+                  });
+                  latex.oninput=()=>{previous=null;swap.remove();};
+                  second.append(swap);
+                }
+                info.textContent=same?t('Οι αναγνώσεις συμφωνούν. Έλεγξε τον τύπο στην εικόνα.','Both readings agree. Verify against the image.'):
+                  t('Οι αναγνώσεις διαφέρουν. Έλεγξε ψηφία, μονάδες και εκθέτες στην εικόνα.','Readings differ. Check digits, units and exponents against the image.');
+              }catch{
+                if(active()&&current===serial)second.replaceChildren(preview,note(t('Η δεύτερη ανάγνωση δεν ολοκληρώθηκε. Το LaTeX παραμένει διαθέσιμο.','Line check unavailable. You can still edit the LaTeX.')),check);
+              }
+            };
+            second.replaceChildren(preview,check);
+          }catch{if(active())fail()}finally{reading=false;file.disabled=false;img?.close?.();}
+        };
+        file.onchange=()=>{const blob=file.files[0];file.value='';read(blob);};dock.tabIndex=0;
+        dock.onpaste=e=>{const f=e.clipboardData?.files?.[0];if(f){e.preventDefault();read(f);}};
+        controls.replaceChildren(file);dock.focus();
+      };
+      const install=async()=>{
+        const status=await imgtexModel(true);
+        if(!active())return;
+        if(imgtexReady(status))return choose();
+        info.textContent=t('Pix2Text-MFR · Μία λήψη από PyPI και Hugging Face. Η εικόνα μένει εδώ.','Pix2Text-MFR · One download from PyPI and Hugging Face. Images stay local.');
+        const size=Math.ceil(((status.installed?0:status.bytes)+(status.runtime_missing?.length?29000000:0))/1e6);
+        controls.replaceChildren(btn(t('Εγκατάσταση','Install')+' · ~'+size+' MB',async()=>{
+          try{
+            const now=await imgtexModel(true);
+            if(now.job?.state!=='running')await api('/api/ocr-model/install',{});
+            controls.replaceChildren(btn(t('Ακύρωση','Cancel'),()=>api('/api/ocr-model/cancel',{})));
+            while(active()){
+              const state=await imgtexModel(true);
+              if(imgtexReady(state))return choose();
+              if(state.job?.state!=='running'){await install();info.textContent=t('Η λήψη δεν ολοκληρώθηκε. Έλεγξε Internet και χώρο.','Download interrupted. Check network and space.');return;}
+              info.textContent=t('Εγκατάσταση… ','Installing… ')+(state.job.progress||0)+'%';
+              await new Promise(resolve=>setTimeout(resolve,750));
+            }
+          }catch{if(active())fail()}
+        }));
+      };
+      try{await install()}catch{if(active())fail()}
+    });
+  }
+
   async function editRow(row,d=null){
     const quiet=root.classList.contains('fq-quiet');
     await leave();const id=reset(),item=row.id,number=d?.pr.number||0,head=d?.pr.head||null;
@@ -466,17 +653,20 @@ const dmFocus = (() => {
     }
     function edit(){
       show('');bar.replaceChildren(btn(t('Προεπισκόπηση','Preview'),preview),primary(t('Έλεγχος αλλαγών','Check changes'),confirmSend));
-      bar.prepend(btn(sideBySide?t('Μόνο κείμενο','Text only'):t('Δίπλα δίπλα','Side by side'),()=>{sideBySide=!sideBySide;edit();}));
+      if(row.docs.length)bar.prepend(btn(sideBySide?t('Μόνο κείμενο','Text only'):t('Δίπλα δίπλα','Side by side'),()=>{sideBySide=!sideBySide;edit();}));
+      bar.append(formulaButton(content,body,bar));
       body.classList.toggle('fq-compare',sideBySide);
       if(sideBySide)compare().catch(failed);else {stopPage();body.replaceChildren(content);}
       content.focus();
     }
     function preview(){
+      area.querySelector('.fq-formula')?.remove();
       body.classList.remove('fq-compare');stopPage();
       bar.replaceChildren(btn(t('Επεξεργασία','Edit'),edit),primary(t('Έλεγχος αλλαγών','Check changes'),confirmSend));
       body.replaceChildren(markdown(content.value));
     }
     async function confirmSend(){
+      area.querySelector('.fq-formula')?.remove();
       if(!resolved)return show(t('Έλεγξε πρώτα τις διαφορές.','Review the changes first.'),'fail');
       await save();
       const text=content.value;
@@ -484,13 +674,13 @@ const dmFocus = (() => {
       if(epoch!==id||content.value!==text)return;
       body.classList.remove('fq-compare');stopPage();
       const target=el('div','fq-target');
-      target.append(el('b','',t('Ιδιωτικό GitHub','Private GitHub')+' · '+receipt.repo),el('code','',receipt.path),
-        note(t('Αποστέλλεται μόνο το παρακάτω αρχείο. Έλεγξε για προσωπικά στοιχεία.','Only the file below will be sent. Check it for personal details.')));
+      target.append(el('b','',(state.practice?t('Τοπικό αντίγραφο','Local copy'):t('Ιδιωτικό GitHub','Private GitHub'))+' · '+receipt.repo),el('code','',receipt.path),
+        note((state.practice?t('Η πρόταση μένει στην τοπική δοκιμή.','This proposal stays in the rehearsal.'):t('Αποστέλλεται μόνο το παρακάτω αρχείο. Έλεγξε για προσωπικά στοιχεία.','Only the file below will be sent. Check it for personal details.'))));
       const details=el('details');details.append(el('summary','',t('Ολόκληρο το αρχείο','Entire file')),el('pre','',text));
       body.replaceChildren(target,reviewDiff(original,text),details);
       const send=async()=>{
         if(!state.account.signed_in)return goLogin(()=>editRow(row,d));
-        writing=true;show(t('Υποβολή στο GitHub…','Submitting to GitHub…'));
+        writing=true;show((state.practice?t('Τοπική υποβολή…','Submitting locally…'):t('Υποβολή στο GitHub…','Submitting to GitHub…')));
         try{
           const answer=await ask('send',{ticket:receipt.ticket,text});
           onLeave=null;clearTimeout(ed.timer);editor=null;
@@ -501,13 +691,13 @@ const dmFocus = (() => {
         }finally{writing=false;}
       };
       bar.replaceChildren(btn(t('Επεξεργασία','Edit'),edit),primary(!state.account.signed_in?t('Σύνδεση για υποβολή','Sign in to submit'):
-        number?t('Ενημέρωση υποβολής','Update proposal'):t('Υποβολή στο GitHub','Submit to GitHub'),send));
+        number?t('Ενημέρωση υποβολής','Update proposal'):(state.practice?t('Υποβολή στη δοκιμή','Submit locally'):t('Υποβολή στο GitHub','Submit to GitHub')),send));
     }
     edit();
   }
   function account(){
     const a=state.account,accountEpoch=epoch;
-    view.append(title('GitHub'));
+    view.append(title('GitHub'));offerPractice();teamEditor();
     if(!state.repo){
       view.append(note(t('Άνοιξε τη σύνδεση του πλήρους χώρου.','Use the full workspace sign-in.')),primary('GitHub',()=>full('github')));return;
     }
@@ -519,7 +709,12 @@ const dmFocus = (() => {
       const resume=returnTo;returnTo=null;
       if(resume){reset();return resume();}
       view.replaceChildren();account();
-      show(check.roles?t('Η σύνδεση επαληθεύτηκε.','Connection checked.'):t('Η σύνδεση έγινε. Εκκρεμεί ο ορισμός ρόλων για επίσημη έγκριση.','Connected. Formal approvals require a roles file.'));
+      const assigned=check.assigned.map(k=>k==='maintainers'?t('Διαχειριστής','Maintainer'):roleLabel(k));
+      const details=check.roles?(assigned.join(', ')||t('Χωρίς ανάθεση','No assigned role'))+
+        t(' · Απαιτούμενες αξιολογήσεις ',' · Required reviews ')+check.required:
+        t('Χωρίς αρχείο ρόλων. Η επίσημη έγκριση είναι κλειδωμένη.','Missing roles file. Formal approval is locked.');
+      show('@'+check.login+' · main '+check.base.slice(0,8)+' · '+details+
+        (check.canPush===false?t(' · Χωρίς δικαίωμα εγγραφής.',' · No push access.'):''));
     };
     if(a.signed_in){
       view.append(el('h3','','@'+a.login),box(primary(t('Έλεγχος πρόσβασης','Check access'),after),
@@ -603,7 +798,7 @@ const dmFocus = (() => {
       const body=input.value;
       if(event!=='APPROVE'&&event!=='merge'&&!body.trim())return show(t('Γράψε σχόλιο πρώτα.','Write a comment first.'),'fail');
       confirm.replaceChildren(el('p','fq-target',caption+'  ·  '+state.repo+'  ·  #'+number+'  ·  '+head.slice(0,8)),
-        el('p','fq-comment',event==='merge'?t('Θα αλλάξει η main του ιδιωτικού αποθετηρίου.','Changes the private repository’s main branch.'):body),
+        el('p','fq-comment',event==='merge'?(state.practice?t('Θα αλλάξει μόνο το δοκιμαστικό αντίγραφο.','Only the rehearsal copy changes.'):t('Θα αλλάξει η main του ιδιωτικού αποθετηρίου.','Changes the private repository’s main branch.')):body),
         box(primary(t('Επιβεβαίωση','Confirm'),async()=>{
           writing=true;
           try{await ask(event==='merge'?'merge':'review',{number,head,body,event});}finally{writing=false;}
@@ -620,12 +815,13 @@ const dmFocus = (() => {
     feedback.append(input,actions,confirm);view.append(feedback);
   }
   function updates(){
-    view.append(title(name('updates')),note(t('Ενημερώνεται το κείμενο των λύσεων από την ιδιωτική main. Τα αρχικά PDF και τα δικά σου προσχέδια διατηρούνται.','Refresh solution text from private main. The bundled PDFs and your drafts are kept.')));
+    view.append(title(name('updates')),note((state.practice?t('Ανανέωσε το κείμενο από τη δοκιμαστική ενσωμάτωση.','Refresh the text from the local rehearsal.'):t('Ενημερώνεται το κείμενο των λύσεων από την ιδιωτική main. Τα αρχικά PDF και τα δικά σου προσχέδια διατηρούνται.','Refresh solution text from private main. The bundled PDFs and your drafts are kept.'))));
     if(state.checked)view.append(note(new Date(state.checked.time*1000).toLocaleString(lang)+'  ·  '+state.checked.sha.slice(0,8)));
     const changed=state.rows.filter(r=>r.changed);
     if(!gate(()=>go('updates')))view.append(primary(t('Έλεγχος και λήψη','Check for updates'),async()=>{
       const id=epoch;show(t('Έλεγχος εκδόσεων…','Checking revisions…'));
-      const r=await ask('update');state=r;for(const item of r.updates)positions.delete(item);
+      const r=await ask('update');if(id!==epoch||state.practice!==r.practice)return;
+      state=r;for(const item of r.updates)positions.delete(item);
       if(id===epoch){await go('updates');show(r.updates.length?t('Ενημερώθηκαν ','Updated ')+r.updates.length:t('Έχεις την τελευταία έκδοση.','Up to date.'));}
     }));
     for(const row of changed)view.append(btn(row.title+'  ·  '+when(row),()=>{filter='';only='all';positions.delete(row.id);return backTo(row);},'fq-proposal'));
@@ -678,6 +874,119 @@ const dmFocus = (() => {
     observer.observe(document.documentElement,{attributes:true,attributeFilter:['data-shell','data-focus-nav']});
     arrange();
   }
+  let exerciseBar;
+  function exerciseTools(){
+    if(!exerciseBar){
+      exerciseBar=el('div','fq-row fq-exercise');
+      root.querySelector('.fq-work').prepend(exerciseBar);
+    }
+    const active=!!state.practice;
+    exerciseBar.hidden=!active;exerciseBar.replaceChildren();
+    root.classList.toggle('practice-active',active);
+    if(!active)return;
+    const role=el('select');role.id='practice-role';role.setAttribute('aria-label',t('Ρόλος δοκιμής','Practice role'));
+    const counts={};
+    state.people.forEach((v,i)=>{
+      const kind=state.kinds[i];
+      counts[kind]=(counts[kind]||0)+1;
+      const a=el('option','',roleLabel(kind)+' '+counts[kind]+' · '+v);
+      a.value=i;role.append(a);
+    });
+    role.value=state.actor;
+    role.onchange=async()=>{
+      if(writing){role.value=state.actor;return;}
+      const actor=+role.value;
+      role.disabled=true;
+      try{
+        await leave();
+        state=await ask('switchActor',{actor});
+        returnTo=null;
+        const mine=state.kinds[actor]==='solvers';
+        await go(mine?(state.practiceOpen?'mine':'papers'):'reviews');
+      }catch(e){role.value=state.actor;role.disabled=false;failed(e);}
+    };
+    const close=btn(t('Λήξη δοκιμής','End rehearsal'),async()=>{
+      await leave();
+      state=await ask('endPractice');
+      current=undefined;filter='';only='all';recent=[];positions.clear();returnTo=null;
+      setList(state.settings.list);
+      await go('github');
+    });
+    const add=el('details','fq-actor'),kind=roleSelector();
+    add.append(el('summary','',t('Προσθήκη μέλους','Add member')),box(kind,btn(t('Προσθήκη','Add'),async()=>{
+      state=await ask('addActor',{role:kind.value});
+      exerciseTools();
+      show(t('Προστέθηκε στη δοκιμή το ','Added to rehearsal ')+state.people.at(-1));
+    })));
+    if(state.people.length>=32)add.hidden=true;
+    exerciseBar.append(el('strong','',t('Τοπική δοκιμή · εκτός GitHub','Local rehearsal · offline')),role,add,close);
+  }
+  async function beginPractice(){
+      await leave();
+      state=await ask('beginPractice');
+      current=state.rows.find(r=>r.answer&&r.state==='draft')?.id;
+      filter='';only='all';recent=[];positions.clear();returnTo=null;
+      await go('papers');
+      if(state.synthetic)courseList.split.classList.add('fq-selected');
+      show(state.synthetic?t('Διόρθωσε το δοκιμαστικό λάθος x = 0. Υπόβαλε την πρόταση τοπικά και άλλαξε ρόλο από πάνω.',
+        'Correct the example error x = 0. Submit locally and switch roles above.'):
+        t('Άλλαξε μία λύση και υπόβαλέ την στη δοκιμή. Μετά άλλαξε ρόλο από πάνω.','Edit one answer, submit locally, then switch roles above.'));
+  }
+  function offerPractice(){
+    const a=el('div','fq-card');
+    const start=primary(t('Δοκιμή με 4 ρόλους','Try all 4 roles'),beginPractice);
+    start.id='practice-start';
+    a.append(start,note(t('Μία πρόταση με τέσσερα φανταστικά ονόματα. Δοκίμασε και τους δύο αξιολογητές πριν από τον συντονιστή. Η δοκιμή διαγράφεται στη λήξη. Δεν στέλνεται τίποτα.','One proposal with four fictional accounts. Try both reviewers before the coordinator. Everything stays offline and is discarded on exit.')));
+    view.append(a);
+  }
+
+  const kinds=['solvers','reviewers','coordinators'];
+  function roleLabel(kind){
+    return {solvers:t('Λύτης','Solver'),reviewers:t('Αξιολογητής','Reviewer'),coordinators:t('Συντονιστής','Coordinator')}[kind];
+  }
+  function roleSelector(selected='solvers'){
+    const select=el('select');select.setAttribute('aria-label',t('Ρόλος','Role'));
+    for(const k of kinds){const opt=el('option','',roleLabel(k));opt.value=k;select.append(opt);}
+    select.value=selected;return select;
+  }
+  // An explicit local draft. Do not copy test accounts or install it on GitHub.
+  function teamEditor(){
+    const card=el('details','fq-card fq-team'),members=el('div','fq-members'),result=el('div');
+    let revision=0;
+    const clear=()=>{revision++;result.replaceChildren();};
+    const add=(role)=>{
+      clear();
+      const login=el('input');login.type='text';login.placeholder='GitHub username';login.autocomplete='off';login.maxLength=39;
+      login.setAttribute('aria-label',t('Όνομα χρήστη GitHub','GitHub username'));
+      const select=roleSelector(role);
+      const row=box(select,login,btn(t('Αφαίρεση','Remove'),()=>{row.remove();clear();}));
+      login.oninput=select.onchange=clear;members.append(row);
+      return login;
+    };
+    ['solvers','reviewers','reviewers','coordinators'].forEach(add);
+    card.append(el('summary','',t('Ομάδα GitHub και ρόλοι','GitHub team and roles')),
+      note(t('Πρόταση για έλεγχο από τον διαχειριστή. Συμπλήρωσε τέσσερις διαφορετικούς λογαριασμούς. Η προσθήκη εδώ δεν δίνει πρόσβαση ούτε στέλνει πρόσκληση.',
+        'Local proposal for administrator review. Enter four distinct accounts. Adding names here does not grant access or send invitations.')),
+      members,box(btn(t('Προσθήκη μέλους','Add member'),()=>add('solvers').focus()),
+        primary(t('Έλεγχος ρόλων','Check roles'),async()=>{
+          clear();
+          const seq=revision;
+          const people=Array.from(members.children,row=>({login:row.querySelector('input').value.trim(),role:row.querySelector('select').value}));
+          const rules=await ask('teamProposal',{people});
+          if(seq!==revision||!card.isConnected)return;
+          show('');
+          const text=JSON.stringify(rules,null,2)+'\n';
+          result.append(el('pre','',text),note(t('Έλεγξε την πρόταση μαζί με τους υπάρχοντες ρόλους πριν από οποιαδήποτε αλλαγή στο αποθετήριο.',
+            'Compare this proposal with existing roles before changing the repository.')),
+            btn(t('Λήψη πρότασης','Download proposal'),()=>{
+              const a=el('a');a.download='roles.proposed.json';
+              a.href=URL.createObjectURL(new Blob([text],{type:'application/json'}));a.click();
+              setTimeout(()=>URL.revokeObjectURL(a.href),20000);
+            }));
+        })),result);
+    view.append(card);
+  }
+
   async function boot(){
     if(hasBooted||childNonce)return;
     hasBooted=true;

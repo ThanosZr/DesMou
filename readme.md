@@ -1,5 +1,7 @@
 # DesMou — Open Engineering Workspace
 
+**0.77.0** · [Διατάξεις, OCR τύπου και δοκιμή με 4 ρόλους](docs/DESMOU_LAYOUTS_077.md) · In Full choose Layout → ECE solvers → GitHub sign in → Try all 4 roles. The offline exercise works with a synthetic example and requires no account.
+
 **0.74.0 lab** · [Αποθηκευμένα όλων των μαθημάτων / Saved across courses](docs/DESMOU_LIBRARY_074.md) · Find saved solutions across exam sessions and keep the published list when switching repositories.
 
 **0.73.0** · [Ανάγνωση εκτός σύνδεσης / Save offline](docs/DESMOU_OFFLINE_073.md) · `python -m tools.solutions_demo --focused --expanded` opens two sample courses and three exam sessions.
