@@ -2106,6 +2106,8 @@ function dockStripRender() {
   }
   bar.setAttribute("aria-label", dw("stripLabel"));
   bar.replaceChildren(...items);
+  // Replacing a group can shift the selected tab out of its hit area before a drag.
+  if (current) dockRevealTab(bar, bar.querySelector(".strip-item.current"));
 }
 function dockStripItem(g, v, current, key, tg = null) {
   const color = tg ? tg.color : key !== null ? dockKeyColor(key) : null;

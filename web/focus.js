@@ -663,7 +663,7 @@ const dmFocus = (() => {
     const arrange=()=>{
       const menu=$id('k-more-pop');
       const actions=[entry,openButton,...header.querySelectorAll('[data-layout-tool]')];
-      const compact=menu&&small.matches&&document.documentElement.dataset.shell==='new';
+      const compact=menu&&(small.matches||!state.settings.list)&&document.documentElement.dataset.shell==='new';
       const target=compact?menu:header;
       if(actions.every(a=>a.parentElement===target))return;
       if(compact)menu.prepend(...actions);
@@ -675,7 +675,7 @@ const dmFocus = (() => {
     small.addEventListener('change',arrange);
     const observer=new MutationObserver(arrange);
     observer.observe(header,{childList:true});
-    observer.observe(document.documentElement,{attributes:true,attributeFilter:['data-shell']});
+    observer.observe(document.documentElement,{attributes:true,attributeFilter:['data-shell','data-focus-nav']});
     arrange();
   }
   async function boot(){
