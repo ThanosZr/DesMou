@@ -245,6 +245,7 @@ def switch_route(page, route, target, index):
 
 
 def run(browser, server, screenshots):
+    server.legacy_ibiza = True  # Explicitly exercise the archived photo film.
     from PIL import Image, ImageChops, ImageStat
     from playwright.sync_api import expect
 

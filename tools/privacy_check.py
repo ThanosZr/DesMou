@@ -14,6 +14,18 @@ SUFFIX = {'.py', '.md', '.html', '.css', '.js', '.json', '.toml', '.txt', '.yml'
 BRAND_DIR, BRAND_SUFFIX, RASTER_SUFFIX = 'web/brand/', {'.svg'}, {'.gif'}
 # Reviewed public media only. See web/ocean-drive/credits.html for each source and licence.
 OCEAN_MEDIA_PINS = {
+    'web/ocean-drive/media/nephele.webp': (329686, '5130167ed2dea7ead5ddac6a50fc6a57b0a3da2a06639790c5bb8f389903eba1'),
+    'web/ocean-drive/media/Mia-Thesi-Final-1080p.mp4.00': (9000000, 'eb20b72ff88e9489ebf0447228292adda3de5a9c4ca1f548319580dfb9e5c82f'),
+    'web/ocean-drive/media/Mia-Thesi-Final-1080p.mp4.01': (9000000, '7095c11026f06984975442edaf17f00e0f2722d93aa3a857925edf95fa0a31be'),
+    'web/ocean-drive/media/Mia-Thesi-Final-1080p.mp4.02': (9000000, 'c7a3550b1275cb090951064098f9775f4fc315cfd2595031121983a5fdfa4586'),
+    'web/ocean-drive/media/Mia-Thesi-Final-1080p.mp4.03': (9000000, '1030675987b6cf1c1c884ac015e8a628f9c39477feefe1bb06419183ffe1847e'),
+    'web/ocean-drive/media/Mia-Thesi-Final-1080p.mp4.04': (9000000, 'ba74091bf1f6776ebda4cb928bd69a5ebfc5a156150e1b1f886b915d1c1062d7'),
+    'web/ocean-drive/media/Mia-Thesi-Final-1080p.mp4.05': (9000000, 'a88413603b0165864b93ecbec4b6eb4136bb978a27eec9709cdd5ee3eaa9f699'),
+    'web/ocean-drive/media/Mia-Thesi-Final-1080p.mp4.06': (9000000, '6a154cf1b311296a722571b15d74d285a6a095c44d7a533a8e3729dc8436f008'),
+    'web/ocean-drive/media/Mia-Thesi-Final-1080p.mp4.07': (9000000, '029902bcb336b061700131a496dc1edcdefbc66123c0c94a6e35eaa534c8a52e'),
+    'web/ocean-drive/media/Mia-Thesi-Final-1080p.mp4.08': (9000000, '48ab54e7815075260e6b14773091ce4f184d0efe7bebd84e3b4ca15534196ccf'),
+    'web/ocean-drive/media/Mia-Thesi-Final-1080p.mp4.09': (9000000, 'cc61b1fd3ee560f386c7b0ba783a83dab4be6cee6f36828c27a8c8cde7ea0062'),
+    'web/ocean-drive/media/Mia-Thesi-Final-1080p.mp4.10': (404723, 'e8caa6714b6d8b00243158bdaaccc45451856267ee2a45a7830272840969591a'),
     'web/ocean-drive/media/ibiza-flight.webm': (8290658, 'fc54057e7e622f3de950e41feb0882de8ffda5509bc524e84117f20b96273084'),
     'web/ocean-drive/media/ibiza-flight.mp4': (9087113, '1f99b0348366210f2ef77d3eca083c74d0a3fb05631b16c680f16a7e84e2c810'),
     'web/ocean-drive/media/music.flac': (3049797, '7ef2a6c50b3e58951aed7773bb2f8e321f33fe92feb337df0f9442549b3e1248'),

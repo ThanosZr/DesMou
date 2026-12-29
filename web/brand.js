@@ -52,7 +52,7 @@ function dmIntroPlay(force) {
   const scene = document.createElement('img'), stack = document.createElement('div'), line = document.createElement('div');
   scene.className = 'dm-scene';
   scene.alt = '';
-  scene.src = DM_BRAND + (still ? 'scene-miami-still.svg' : 'scene-miami.svg');  // an <img> does not see «reduce motion»: the still one has no motion at all
+  scene.src = oceanPresentation() === 'poster' && !legacyIbiza() ? OCEAN_DRIVE_MEDIA + 'nephele.webp' : DM_BRAND + (still ? 'scene-miami-still.svg' : 'scene-miami.svg');  // an <img> does not see «reduce motion»: the still one has no motion at all
   stack.className = 'dm-stack';
   line.className = 'dm-orient-line';
   line.textContent = DM_ORIENTATION.short;
@@ -102,16 +102,16 @@ function dmIntroReady() {
   b.addEventListener('click', dmIntroEnd);
   box.removeAttribute('aria-hidden'); box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'DesMou');
   box.classList.add('dm-ready'); box.append(b);
-  try { b.focus({ preventScroll: true }); } catch { /* an old engine */ }
+  if (!box.classList.contains('ff-playing')) try { b.focus({ preventScroll: true }); } catch { /* an old engine */ }
 }
 // Before «Είσοδος» a key does nothing to the page underneath (it is still loading); after it, Enter, Space or Escape lets the person in.
 function dmIntroKey(e) {
   if (!dmIntro || dmIntro.classList.contains('dm-out')) return;
   if (!dmIntro.classList.contains('dm-ready')) return;
   if (e.key === 'Escape' && dmIntroFilm?.collapse?.()) { e.preventDefault(); e.stopPropagation(); return; }
-  if (e.target?.closest?.('.flight-tools, .flight-stop') && e.key !== 'Escape' && e.key !== 'Tab') return;
+  if (e.target?.closest?.('.flight-tools, .flight-stop, .ff-video') && e.key !== 'Escape' && e.key !== 'Tab') return;
   if (e.key === 'Tab') {
-    const buttons = [...dmIntro.querySelectorAll('button, a[href]')].filter(b => !b.disabled && b.getClientRects().length);
+    const buttons = [...dmIntro.querySelectorAll('button, a[href], video[controls]')].filter(b => !b.disabled && b.getClientRects().length && getComputedStyle(b).visibility !== 'hidden');
     const at = buttons.indexOf(document.activeElement);
     e.preventDefault();
     buttons[(at + (e.shiftKey ? -1 : 1) + buttons.length) % buttons.length]?.focus();

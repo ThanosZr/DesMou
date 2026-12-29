@@ -1,5 +1,7 @@
 # DesMou · Ενεργό πλάνο · v0.4 · 26/11/2026
 
+**29/12/2026 · [D597](DESMOU_DECISIONS_10.md)** · [Είσοδος και Αρχική](DESMOU_FIREFLY_076.md) με τη φωτογραφία και την ταινία «Μία θέση» στο αποθετήριο. Η Ίμπιζα απαιτεί προαιρετική εκκίνηση.
+
 **23/12/2026 · [D596](DESMOU_DECISIONS_10.md) · [Κώδικας μέσα στην άσκηση](DESMOU_CODE_STUDY.md).** Σχεδιασμός για προβολή, εκτέλεση και οπτικοποίηση κώδικα μέσα στη μελέτη, με προαιρετικό online εργαλείο. Πρώτη δοκιμή με συνθετικό παράδειγμα. Μελλοντική βοήθεια και δημιουργία περιβάλλοντος από τον Navigator. Εκκρεμεί η υλοποίηση.
 
 **0.75.0 · D590–D593.** [Browser access, device sign-in and demo separation](DESMOU_BROWSER_075.md) on `lab-desmou-0.75.0-browser` from certified 0.74.0 main at `80d552c2`. Preserve D450, D462, existing branches and media. Main needs separate approval.

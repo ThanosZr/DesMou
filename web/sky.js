@@ -1,5 +1,5 @@
 'use strict';
-// The Ibiza panorama backs the default flight and remains available on its own.
+// Entry and Home use the same local photo unless the legacy presentation was requested.
 // Startup and the interactive drive have independent lifecycles.
 // Classic and the legacy procedural scene retain the D390 SVG artwork and motion.
 const SKY_DIR = '/brand/desmou/', SKY_STILL = 'hero-miami-still.svg';
@@ -36,8 +36,8 @@ function mountSky(heroNow, isStaticNow, isUsableNow = () => true) {
     if (ibiza) {
       still.className = 'sky-still sky-ibiza-photo';
       still.alt = ''; still.draggable = false; still.decoding = 'async';
-      still.width = 2048; still.height = 682;
-      still.src = OCEAN_DRIVE_MEDIA + 'ibiza-home.webp';
+      still.width = legacyIbiza() ? 2048 : 1920; still.height = legacyIbiza() ? 682 : 1080;
+      still.src = OCEAN_DRIVE_MEDIA + (legacyIbiza() ? 'ibiza-home.webp' : 'nephele.webp');
     }
     scene.prepend(still);  // always under the layers, whichever of the two the page got to first (the observer can start the layers before this runs)
     const live = () => { if (!disposed && still.parentNode === scene) hero.classList.add('sky-live'); };
@@ -132,7 +132,7 @@ function mountSky(heroNow, isStaticNow, isUsableNow = () => true) {
     const mode = oceanPresentation();
     if (presentation === mode) { go(); return; }
     scene.classList.toggle('sky-ibiza', ['street', 'poster', 'miami'].includes(mode));
-    scene.classList.toggle('sky-wide', mode === 'street' || mode === 'miami');
+    scene.classList.toggle('sky-wide', (mode === 'poster' && !legacyIbiza()) || mode === 'street' || mode === 'miami');
     presentation = mode;
     if (mode === 'film' || mode === 'still') {
       film = oceanFilmMount(scene, {

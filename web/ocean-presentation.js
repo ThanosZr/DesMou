@@ -2,11 +2,16 @@
 
 const OCEAN_DRIVE_MEDIA = '/ocean-drive/media/';
 
+function legacyIbiza(doc = globalThis.document) {
+  return doc?.documentElement?.dataset?.legacyIbiza === 'on';
+}
+
 function oceanPresentation(doc = document) {
   const { scene, sceneEngine } = doc.documentElement.dataset;
+  if (!legacyIbiza(doc) && !['miami', 'classic', 'new'].includes(sceneEngine)) return 'poster';
   if (sceneEngine === 'poster' || sceneEngine === 'miami') return sceneEngine;
   if (sceneEngine === 'classic' || sceneEngine === 'film' || sceneEngine === 'still') return sceneEngine;
-  return scene === 'on' && sceneEngine === 'new' ? 'new' : 'street';
+  return scene === 'on' && sceneEngine === 'new' ? 'new' : legacyIbiza(doc) ? 'street' : 'poster';
 }
 
 function oceanWanted(doc) {
@@ -15,12 +20,13 @@ function oceanWanted(doc) {
   return mode === 'miami' || mode === 'classic' || mode === 'new';
 }
 
-function oceanSceneSelection(workspace) {
+function oceanSceneSelection(workspace, doc = globalThis.document) {
   const choice = workspace.scene_engine;
   if (choice === 'ibiza-poster' || choice === 'miami-3d') return choice;
-  if (choice === 'classic-scene' || choice === 'photo-film' || choice === 'still') return choice;
+  if (choice === 'classic-scene') return choice;
+  if (legacyIbiza(doc) && (choice === 'photo-film' || choice === 'still')) return choice;
   if (choice === 'deprecated-procedural' && workspace.scene) return choice;
-  return 'street';
+  return legacyIbiza(doc) ? 'street' : 'ibiza-poster';
 }
 
 function oceanApplyPresentation(workspace) {
@@ -320,6 +326,7 @@ async function flightInstall(file) {
 }
 
 function oceanFlightMount(host, intro, ready) {
+  if (!legacyIbiza(host.ownerDocument)) return fireflyMount(host, intro, ready);
   const doc = host.ownerDocument, root = doc.documentElement, prefs = root.dataset;
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   const scope = new AbortController(), events = {signal:scope.signal};

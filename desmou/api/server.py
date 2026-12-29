@@ -1,6 +1,8 @@
 """Loopback-only HTTP/JSON boundary; fixed bundled assets and no CORS."""
 import hmac
+import os
 from collections import OrderedDict
+from contextlib import ExitStack
 import json
 import re
 import secrets
@@ -163,6 +165,8 @@ ASSETS = {'/': ('index.html', 'text/html; charset=utf-8'), '/app.js': ('app.js',
           # T007 slice 8 (D144): find/replace, Markdown -> LaTeX, source <-> preview/PDF.
           '/findbar.js': ('findbar.js', 'text/javascript; charset=utf-8'), '/mdtex.js': ('mdtex.js', 'text/javascript; charset=utf-8'),
           '/srcsync.js': ('srcsync.js', 'text/javascript; charset=utf-8'),
+          '/firefly.js': ('firefly.js', 'text/javascript; charset=utf-8'),
+          '/firefly.css': ('firefly.css', 'text/css; charset=utf-8'),
           '/sky.js': ('sky.js', 'text/javascript; charset=utf-8'), '/sky.css': ('sky.css', 'text/css; charset=utf-8'),
           '/pdf-viewer.js': ('pdf_viewer.js', 'text/javascript; charset=utf-8'),
           '/pdf-viewer.css': ('pdf_viewer.css', 'text/css; charset=utf-8'),
@@ -181,9 +185,15 @@ READER_POSTS = frozenset({
         'reconnect', 'drafts', 'history', 'draft', 'notes', 'read', 'edit', 'attempt', 'note', 'search')),
 })
 ROOT = Path(__file__).resolve().parents[2] / 'web'
+# Serve the approved MP4 as one seekable URL. Never concatenate it in memory
+# or expose the individual storage paths to the browser.
+FIREFLY_URL = '/ocean-drive/media/Mia-Thesi-Final-1080p.mp4'
+FIREFLY_PARTS = tuple(ROOT / f'{FIREFLY_URL[1:]}.{n:02}' for n in range(11))
+
 # Bundled, licensed public scenery; kept out of the eager startup asset cache.
 OCEAN_MEDIA = {f'/ocean-drive/media/{name}': (ROOT / 'ocean-drive' / 'media' / name, mime)
-               for name, mime in {'day.mp4': 'video/mp4', 'night.mp4': 'video/mp4',
+               for name, mime in {'nephele.webp': 'image/webp',
+                                  'day.mp4': 'video/mp4', 'night.mp4': 'video/mp4',
                                   'day.webm': 'video/webm', 'night.webm': 'video/webm',
                                   'day.webp': 'image/webp', 'night.webp': 'image/webp',
                                   'ibiza-flight.mp4': 'video/mp4', 'music.flac': 'audio/flac',
@@ -244,6 +254,8 @@ class Server(ThreadingHTTPServer):
         self.documents_slot = threading.BoundedSemaphore(1)
         self.tex_probe_slot = threading.BoundedSemaphore(1)
         self.doc_assets = Assets(workspace_root)
+        # Local opt-in only. A pre-existing workspace must never enable Ibiza.
+        self.legacy_ibiza = os.environ.get('DESMOU_LEGACY_IBIZA') == '1'
         self.hd_flight = flight_http.FlightCache(workspace_root)
         self.scene_assets = SceneAssets(workspace_root)  # D432: the Ocean Drive scene's CC0 assets, installed on a press
         self.scene_engine = SceneEngine(workspace_root)  # D440: the scene engine's libraries (three.js, postprocessing, Rapier), installed on a press
@@ -357,6 +369,8 @@ class Server(ThreadingHTTPServer):
             extra += b' data-flight-photo="toast"'
         if w.get('flight_hd'):
             extra += b' data-flight-hd="on"'
+        if getattr(self, 'legacy_ibiza', False):
+            extra += b' data-legacy-ibiza="on"'
         page = data.replace(*self.INTRO_OFF, 1) if off else data
         if extra:
             head = self.INTRO_OFF[1] if off else self.INTRO_OFF[0]
@@ -596,16 +610,21 @@ class Handler(BaseHTTPRequestHandler):
         return {'ready': True, 'profile_startup': s.startup_profile is not None, 'native_windows': s.native_windows.launch is not None, 'host': s.app_host}
 
     def ocean_media(self):
-        try:
-            if self.path == flight_http.MEDIA:
-                stream, mime = self.server.hd_flight.open_verified(), 'video/mp4'
-            else:
-                path, mime = OCEAN_MEDIA[self.path]
-                stream = path.open('rb')
-        except OSError:
-            return self.deny(404)
-        with stream:
-            size = stream.seek(0, 2)
+        with ExitStack() as opened:
+            try:
+                if self.path == flight_http.MEDIA:
+                    streams, mime = [opened.enter_context(self.server.hd_flight.open_verified())], 'video/mp4'
+                else:
+                    if self.path == FIREFLY_URL:
+                        paths, mime = FIREFLY_PARTS, 'video/mp4'
+                    else:
+                        path, mime = OCEAN_MEDIA[self.path]
+                        paths = (path,)
+                    streams = [opened.enter_context(path.open('rb')) for path in paths]
+                sizes = [stream.seek(0, 2) for stream in streams]
+            except OSError:
+                return self.deny(404)
+            size = sum(sizes)
             header = self.one('Range') if mime.startswith(('video/', 'audio/')) or mime == 'image/png' else None
             start, end = 0, size - 1
             headers = {'Accept-Ranges': 'bytes'}
@@ -619,15 +638,22 @@ class Handler(BaseHTTPRequestHandler):
                 if start > end:
                     return self.reply(416, b'', mime, headers={'Content-Range': f'bytes */{size}'})
                 headers['Content-Range'] = f'bytes {start}-{end}/{size}'
-            stream.seek(start)
             remaining = end - start + 1
             self.reply_headers(206 if header is not None else 200, remaining, mime, headers=headers)
-            while remaining:
-                chunk = stream.read(min(remaining, 256 * 1024))
-                if not chunk:
+            for stream, length in zip(streams, sizes):
+                if start >= length:
+                    start -= length
+                    continue
+                stream.seek(start)
+                start = 0
+                while remaining:
+                    chunk = stream.read(min(remaining, 256 * 1024))
+                    if not chunk:
+                        break
+                    self.wfile.write(chunk)
+                    remaining -= len(chunk)
+                if not remaining:
                     break
-                self.wfile.write(chunk)
-                remaining -= len(chunk)
 
     def do_GET(self):
         if self.server.startup_profile is not None and not self.server.ready.is_set():
@@ -652,7 +678,7 @@ class Handler(BaseHTTPRequestHandler):
             return scene_assets_http.serve(self)
         if self.path.startswith('/scene-lib/'):
             return scene_engine_http.serve(self)
-        if self.path == flight_http.MEDIA or self.path in OCEAN_MEDIA:
+        if self.path in (flight_http.MEDIA, FIREFLY_URL) or self.path in OCEAN_MEDIA:
             return self.ocean_media()
         if self.path.startswith('/scene-world/'):
             return scene_world_http.serve(self)

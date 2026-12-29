@@ -1,6 +1,16 @@
 # DesMou 0.76.0 · Full Windows package
 
-D595 is a packaging change based on the 0.75.0 Full archive from commit `1a3cbe267ac1abbfeac927c121ea751bad95b99d`. Running the development checkout still uses its existing scene preferences. This recipe applies the new entry and Home experience to a fresh copy during packaging.
+## Entry and Home from source · D597
+
+Start with `python run.py --lang el`. Choose **Προβολή → Μία θέση** for the 1080p film. Closing playback restores the group photo, as does reaching the end with repeat off. Existing saved flight preferences cannot start the movie. Explicit 3D choices and the setting that skips Entry are preserved.
+
+For a legacy Ibiza session set `DESMOU_LEGACY_IBIZA=1` for the process only. In Windows Command Prompt use `cmd /d /c "set DESMOU_LEGACY_IBIZA=1&& python run.py --lang el"`. On Linux or macOS use `DESMOU_LEGACY_IBIZA=1 python run.py --lang el`. The usual launch returns to Firefly.
+
+The approved WebP and eleven ordered parts of the original MP4 are bundled under `web/ocean-drive/media`. Full serves the parts through a single local URL with HTTP byte ranges. No network download, transcoding, manual assembly or additional cache is needed. The source and package share the player and stylesheet. Verify with `python -m unittest tests.test_firefly`.
+
+## Original portable edition · D595
+
+The following procedure builds the original Windows distribution from the verified 0.75.0 Full archive at `1a3cbe267ac1abbfeac927c121ea751bad95b99d`.
 
 ## Build
 

@@ -38,7 +38,22 @@ def main():
                 page.on('pageerror', lambda _: errors.append(True))
                 page.on('request', lambda r: foreign.append(r.url) if not r.url.startswith(server.origin + '/') else fetched.append(r.url.rsplit('/', 1)[-1]) if '/brand/desmou/hero-miami' in r.url else None)
 
-            # Check the default film before verifying the explicit full panorama.
+            # Old profiles must not request the flight or preload the new film.
+            first = browser.new_page(viewport={'width': 1280, 'height': 800})
+            watch(first)
+            requests = []
+            first.on('request', lambda r: requests.append(r.url))
+            first.goto(server.origin + '/#' + server.secret + ':el')
+            poster = first.locator('.hero .ff-poster')
+            expect(poster).to_be_visible(timeout=12000)
+            expect(poster).to_have_attribute('src', '/ocean-drive/media/nephele.webp')
+            expect(first.locator('.hero video')).to_have_count(0)
+            first.locator('.hero .ff-toggle').click()
+            expect(first.locator('.hero .ff-play')).to_contain_text('Μία θέση')
+            assert not any('ibiza-flight' in url or 'Mia-Thesi-Final' in url for url in requests)
+            first.close()
+            # Retain regression coverage for the opt-in legacy player.
+            server.legacy_ibiza = True
             default = browser.new_context(viewport={'width': 1280, 'height': 800}, reduced_motion='no-preference')
             page = default.new_page()
             watch(page)
@@ -94,6 +109,7 @@ def main():
                 expect(page.locator('.hero :is(canvas,video,.sky-layer,.od-background-status)')).to_have_count(0)
             assert not fetched, fetched
             default.close()
+            server.legacy_ibiza = False
             # Exercise the original D390 checks under the explicit Classic setting.
             choose(server, scene=True, scene_engine='classic-scene')
             # 1. Reduce motion: the poster in CSS at once, the still twin over it, no layer, nothing moves.

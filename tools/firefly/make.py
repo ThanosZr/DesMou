@@ -1,5 +1,5 @@
 """Build a portable Full distribution from the verified 0.75.0 Full archive.
-Input media and Windows runtime are supplied separately and stay out of Git.
+The Windows runtime is supplied separately. Use the same player as the source build.
 """
 from pathlib import Path
 import argparse
@@ -35,7 +35,7 @@ def edit(file, patches):
 
 def frontend(web):
     def source(name):
-        return (HERE / name).read_text('utf-8')
+        return (HERE.parents[1] / 'web' / name).read_text('utf-8')
 
     js = web / 'ocean-presentation.js'
     original = js.read_text('utf-8')
@@ -47,7 +47,7 @@ def frontend(web):
     header = '\n'.join(line for line in header.splitlines() if not any(
         item in line for item in ('flightChanges', 'dataset.flight', "choice === 'photo-film'",
                                   "choice === 'still'", 'dm-flight-options')))
-    js.write_text(header + '\n' + source('player.js'), 'utf-8', newline='\n')
+    js.write_text(header + '\n' + source('firefly.js').replace('function fireflyMount(', 'function oceanFlightMount('), 'utf-8', newline='\n')
     brand = web / 'brand.js'
     sky = web / 'sky.js'
     edit(brand, [
@@ -73,7 +73,7 @@ def frontend(web):
         content = '\n'.join(line for line in content.split('\n') if 'oceanFilmCredit(' not in line)
         file.write_text(content, 'utf-8', newline='\n')
     css = web / 'sky.css'
-    css.write_text(css.read_text('utf-8') + '\n' + source('style.css'), 'utf-8', newline='\n')
+    css.write_text(css.read_text('utf-8') + '\n' + source('firefly.css'), 'utf-8', newline='\n')
     edit(web / 'settings.js', [
         ("[['street','street'],['miami-3d','miami'],['ibiza-poster','poster'],['classic-scene','classic'],['photo-film','film'],['still','still'],",
          "[['ibiza-poster','poster'],['miami-3d','miami'],['classic-scene','classic'],"),

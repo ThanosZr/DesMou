@@ -1,5 +1,5 @@
 // Entry and Home each own a short-lived player. A saved preference cannot start it.
-function oceanFlightMount(host, intro, ready) {
+function fireflyMount(host, intro, ready) {
   const doc = host.ownerDocument;
   const el = doc.documentElement.lang === 'el' || location.hash.endsWith(':el');
   const lifetime = new AbortController();
