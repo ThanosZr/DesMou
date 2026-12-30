@@ -8,8 +8,6 @@ import threading
 import urllib.request
 import zipfile
 
-from desmou import model_runtime as runtime
-
 # Exact CPython 3.14 Windows x64 wheels and SHA-256 from the release pages at pypi.org.
 WHEELS = (
     ('numpy-2.5.5-cp314-cp314-win_amd64.whl',
@@ -30,6 +28,8 @@ def download(url):
 
 
 def install(checkpoint=lambda progress=None:None, base=None, *, fetch=download):
+    # model_runtime reads WHEELS during its own initialization on Windows 3.14.
+    from desmou import model_runtime as runtime
     with LOCK:
         target = runtime.folder(base)
         if runtime.ready(base):

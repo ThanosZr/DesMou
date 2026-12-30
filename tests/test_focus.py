@@ -201,6 +201,27 @@ class FocusTests(unittest.TestCase):
         self.assertRaises(Problem,self.call,'send',ticket=t,text='Changed\n')
         self.assertFalse(any(m!='GET' for m,p in self.git.calls))
 
+    def test_send_does_not_clear_a_newer_draft_from_a_second_window(self):
+        self.login('solver')
+        text = 'Changed\n'
+        self.call('draft', item=self.item, text=text, sha=self.sha)
+        ticket = self.preview(text)['ticket']
+        other = Focus(self.api, self.root)
+        other.handle(dict(op='draft', item=self.item, text='Newer edit', sha=self.sha))
+        head = self.call('send', ticket=ticket, text=text)['head']
+        self.assertEqual(self.call('read', item=self.item)['draft']['text'], 'Newer edit')
+        self.assertEqual(self.git.blobs[self.git.entry['sha']], b'Changed\r\n')
+        self.call('draft', item=self.item, number=1, text='Revision', sha=self.sha, head=head)
+        self.send('Revision', number=1, head=head)
+        self.assertIsNone(self.call('read', item=self.item, number=1)['draft'])
+        self.assertEqual(self.call('read', item=self.item)['draft']['text'], 'Newer edit')
+
+    def test_only_the_exact_submitted_draft_is_cleared(self):
+        self.login('solver')
+        self.call('draft', item=self.item, text='Changed\n', sha=self.sha)
+        self.send()
+        self.assertIsNone(self.call('read', item=self.item)['draft'])
+
     def test_connection_reports_only_current_role_and_revision(self):
         self.login('one')
         status = self.call('connect')

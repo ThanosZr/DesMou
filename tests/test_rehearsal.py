@@ -61,6 +61,21 @@ class ExerciseTests(unittest.TestCase):
         self.assertNotEqual(self.state['people'], old['people'])
         self.assertIsNone(self.call('read', item=DEMO)['draft'])
 
+    def test_reopening_keeps_work_and_each_profile_keeps_its_own_pins(self):
+        self.call('pin', item=DEMO, on=True)
+        self.call('draft', item=DEMO, text='Local change')
+        again = self.route(dict(op='beginPractice'))
+        self.assertEqual(again['practice'], self.state['practice'])
+        self.assertEqual(again['people'], self.state['people'])
+        self.assertEqual(again['pins'], [DEMO])
+        self.switch(2)
+        self.assertEqual(self.state['pins'], [])
+        self.assertIsNone(self.call('read', item=DEMO)['draft'])
+        self.switch(0)
+        self.assertEqual(self.state['pins'], [DEMO])
+        self.assertEqual(self.call('read', item=DEMO)['draft']['text'], 'Local change')
+        self.assertFalse(self.api.focus.db.exists())
+
     def test_correction_independence_and_refresh(self):
         self.state = self.call('addActor', role='reviewers')
         self.assertEqual(len(set(self.state['people'])), 5)
@@ -90,6 +105,16 @@ class ExerciseTests(unittest.TestCase):
         self.assertEqual(self.call('read', item=DEMO)['text'], EXAMPLE.decode())
         self.assertEqual(self.call('update')['updates'], [DEMO])
         self.assertIn('since', self.call('read', item=DEMO)['text'])
+        for actor in (0, 1, 2, 4):
+            self.switch(actor)
+            self.assertIsNone(self.state['checked'])
+            self.assertEqual(self.call('read', item=DEMO)['text'], EXAMPLE.decode())
+            self.assertEqual(self.call('update')['updates'], [DEMO])
+            self.assertIn('since', self.call('read', item=DEMO)['text'])
+            self.assertEqual(self.call('update')['updates'], [])
+        self.switch(3)
+        self.assertIsNotNone(self.state['checked'])
+        self.assertEqual(self.call('update')['updates'], [])
         self.assertFalse(self.api.focus.db.exists())
 
     def test_local_team_proposal(self):

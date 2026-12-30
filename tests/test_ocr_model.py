@@ -141,6 +141,15 @@ class TidyTests(unittest.TestCase):
 
 
 class RuntimeTests(unittest.TestCase):
+    def test_windows_wheel_manifest_can_be_read_before_runtime(self):
+        # This must work in a fresh process, including embedded Windows CPython 3.14.
+        import subprocess
+        probe = ("import sys; from desmou import windows_models as w; "
+                 "assert 'desmou.model_runtime' not in sys.modules; "
+                 "from desmou import model_runtime as m; "
+                 "assert {name.split('-')[0] for name, _, _ in w.WHEELS} == set(m.PINS)")
+        subprocess.run([sys.executable, '-B', '-c', probe], cwd=ROOT, timeout=30, check=True)
+
     def test_requirements_pin_the_runtime(self):
         text = (ROOT / 'requirements-models.txt').read_text(encoding='utf-8')
         self.assertIn('--only-binary :all:', text)

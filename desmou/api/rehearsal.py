@@ -197,14 +197,15 @@ class Practice(Focus):
                     kinds=self.transport.kinds[:], synthetic=self.synthetic,
                     practiceOpen=bool(self.transport.pr and self.transport.pr['state'] == 'open'))
 
-    def storage_key(self, name):
-        return (self.actor, name) if ':draft:' in name else name
-
     def read(self, name, default=None):
-        return self.storage.get(self.storage_key(name), default)
+        return self.storage.get((self.actor, name), default)
 
     def save(self, name, value):
-        self.storage[self.storage_key(name)] = value
+        self.storage[self.actor, name] = value
+
+    def clear_submitted(self, name, expected):
+        if self.read(name) == expected:
+            del self.storage[self.actor, name]
 
     def handle(self, q):
         op = q['op']
@@ -233,7 +234,9 @@ class PracticeRoutes:
         with self.lock:
             if q.get('op') == 'beginPractice':
                 check(set(q) == {'op'})
-                self.exercise = Practice(self.real)
+                # An extra click or a second window must not discard the current work.
+                if self.exercise is None:
+                    self.exercise = Practice(self.real)
                 return self.exercise.catalog()
             if 'practice' not in q:
                 # A missing marker must never turn a rehearsal write into a real one.

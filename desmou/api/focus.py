@@ -79,6 +79,13 @@ class Focus:
             db.execute('CREATE TABLE IF NOT EXISTS local(name TEXT PRIMARY KEY,value TEXT NOT NULL)')
             db.execute('INSERT OR REPLACE INTO local VALUES(?,?)', (name, json.dumps(value)))
 
+    def clear_submitted(self, name, expected):
+        # A second editor may have saved a newer revision while the preview was open.
+        # Compare and delete in a single statement, using the same encoding as save().
+        if self.db.exists():
+            with closing(sqlite3.connect(self.db)) as db, db:
+                db.execute('DELETE FROM local WHERE name=? AND value=?', (name, json.dumps(expected)))
+
     def preferences(self):
         default = self.config['default']
         return self.read('settings', {'preset': default, 'tools': DEFAULTS[default], 'compact': default != 'full', 'list': default != 'full'})
@@ -276,7 +283,8 @@ class Focus:
             check(pr['head']==draft['created'] and pr['state']=='open', 'moved', 409)
             number = pr['number']
         del self.pending[token]
-        self.save(self.scope+'draft:'+item+':'+str(draft['number'] or 0), None)
+        self.clear_submitted(self.scope+'draft:'+item+':'+str(draft['number'] or 0),
+                             dict(text=draft['text'], sha=draft['sha'], head=draft['head']))
         return {'number':number, 'head':draft['created']}
 
     def decision(self, client, login, q):

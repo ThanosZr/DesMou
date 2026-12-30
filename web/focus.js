@@ -607,16 +607,20 @@ const dmFocus = (() => {
     const top=box(btn('‹ '+t('Πίσω','Back'),cancel),status,focusToggle());
     area.append(top,title(row.title),note(when(row)+' · '+item+(number?' · #'+number:'')),bar,body);
     view.append(area);
-    const ed={timer:null,dirty:()=>last!==content.value};editor=ed;
-    let last=content.value,resolved=!outdated,chain=Promise.resolve();
+    let last=content.value,resolved=!outdated,chain=Promise.resolve(),saving=0;
+    const ed={timer:null,dirty:()=>saving>0||last!==content.value};editor=ed;
     function save(){
       const text=content.value;
-      if(text===last)return chain;
       const base=resolved?{sha,head}:{sha:saved.draft.sha,head:saved.draft.head};
+      saving++;
       chain=chain.catch(()=>{}).then(async()=>{
-        await ask('draft',{item,number,...base,text});
-        last=text;if(text===content.value)status.textContent=t('Αποθηκεύτηκε τοπικά','Saved on this device');
-      });
+        // Compare after earlier saves finish, including when a quick undo restores the old text.
+        if(text!==last){
+          await ask('draft',{item,number,...base,text});
+          last=text;
+        }
+        if(text===content.value)status.textContent=t('Αποθηκεύτηκε τοπικά','Saved on this device');
+      }).finally(()=>{saving--;});
       return chain;
     }
     onLeave=save;
@@ -900,7 +904,7 @@ const dmFocus = (() => {
       try{
         await leave();
         state=await ask('switchActor',{actor});
-        returnTo=null;
+        current=undefined;filter='';only='all';recent=[];positions.clear();returnTo=null;
         const mine=state.kinds[actor]==='solvers';
         await go(mine?(state.practiceOpen?'mine':'papers'):'reviews');
       }catch(e){role.value=state.actor;role.disabled=false;failed(e);}
